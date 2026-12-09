@@ -344,5 +344,72 @@
         "refusal": "foreign_tenant"
       }
     }
+  ],
+  "singlePublicationCases": [
+    {
+      "name": "a dedicated stack with a tenant and the declaration serves one publication",
+      "mode": "dedicated",
+      "tenantEnv": "alpha",
+      "declared": "true",
+      "identity": {
+        "claims": {
+          "sub": "u1",
+          "papyrus_tenant_editor": "alpha"
+        }
+      },
+      "expect": true
+    },
+    {
+      "name": "a dedicated stack with a tenant and no declaration does not",
+      "mode": "dedicated",
+      "tenantEnv": "alpha",
+      "declared": null,
+      "identity": {
+        "claims": {
+          "sub": "u1",
+          "papyrus_tenant_editor": "alpha"
+        }
+      },
+      "expect": false
+    },
+    {
+      "name": "the declaration counts only when it is exactly true",
+      "mode": "dedicated",
+      "tenantEnv": "alpha",
+      "declared": "True",
+      "identity": {
+        "claims": {
+          "sub": "u1",
+          "papyrus_tenant_editor": "alpha"
+        }
+      },
+      "expect": false
+    },
+    {
+      "name": "a dedicated stack with no tenant never serves one tenant's publication",
+      "mode": "dedicated",
+      "tenantEnv": null,
+      "declared": "true",
+      "identity": {
+        "claims": {
+          "sub": "u1",
+          "papyrus_tenant_editor": "alpha"
+        }
+      },
+      "expect": false
+    },
+    {
+      "name": "a shared stack never does, whatever it declares",
+      "mode": "shared",
+      "tenantEnv": null,
+      "declared": "true",
+      "identity": {
+        "claims": {
+          "sub": "u1",
+          "papyrus_tenant_editor": "alpha"
+        }
+      },
+      "expect": false
+    }
   ]
 }

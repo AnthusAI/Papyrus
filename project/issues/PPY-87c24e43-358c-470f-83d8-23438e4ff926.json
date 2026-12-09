@@ -3,17 +3,32 @@
   "title": "Skill sync entry points fail: top-level await under tsx's CJS transform",
   "description": "`papyrus-app alexa-sync` spawns `tsx amplify/plugins/alexa/sync/cli.ts`, and `scripts/alexa/ask-deploy.ts` runs the same code; both use top-level await. tsx compiles them as CJS and fails with 'Top-level await is currently not supported with the cjs output format', found running the sync by hand on 2026-10-31. Make the entry points `.mts` or wrap them in an async main, and add a test that runs the real entry point (not only runCli) against fake ports.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-a541d0a9-3452-4f4c-8f08-6ff659ec3f43",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e57a8e5b-b9b2-4176-aa9b-b0602922c3d9",
+      "author": "home",
+      "text": "Done on develop: PR #961 (b670b1499) the skill sync entry points start without top-level await.",
+      "created_at": "2026-12-08T21:20:35.597926Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a6fc41ac-4196-449b-a820-71fa5f506bf2",
+      "author": "home",
+      "text": "Done on develop: PR #961 (b670b1499) the skill sync entry points start without top-level await.",
+      "created_at": "2026-12-08T21:20:51.025873Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-31T19:52:07.254534Z",
-  "updated_at": "2026-10-31T19:52:07.254562Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:51.026162Z",
+  "closed_at": "2026-12-08T21:20:35.717479Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

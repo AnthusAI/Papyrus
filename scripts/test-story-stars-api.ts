@@ -6,6 +6,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { build } from "esbuild";
+import type { AttributeValue, GetItemCommandInput, TransactWriteItemsCommandInput } from "@aws-sdk/client-dynamodb";
+function unmarshall(row: Record<string, AttributeValue>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => {
+    if (value.M) return [key, unmarshall(value.M)];
+    if (value.N !== undefined) return [key, Number(value.N)];
+    return [key, value.S ?? null];
+  }));
+}
 import { Kind, parse, valueFromASTUntyped } from "graphql";
 import { schema } from "../amplify/data/schema";
 import { projectContentItemBoard } from "../lib/newsroom-board";
@@ -50,14 +58,43 @@ async function main() {
   const rows = new Map<string, Row>();
   const writes: Array<{ model: string; operation: string; input: Row }> = [];
   let conflict = false;
-  const client = { graphql: async ({ variables }: { variables: { input: Row; condition: Record<string, {eq?: unknown; attributeExists?: boolean}> } }) => {
-    const row = rows.get(variables.input.id)!;
-    if (conflict) row.starRevision = "other";
-    const valid = Object.entries(variables.condition).every(([key, rule]) => rule.attributeExists === false ? row[key] == null : row[key] === rule.eq);
-    if (!valid) return { errors: [{ message: "ConditionalCheckFailed" }] };
-    rows.set(row.id, { ...row, ...clone(variables.input) });
-    return { data: { updateItem: { id: row.id } } };
-  }, models: {
+  const history: Record<string, unknown>[] = [];
+  const transactions: TransactWriteItemsCommandInput[] = [];
+  const receipts = new Map<string, Record<string, AttributeValue>>();
+  class Transaction { constructor(readonly input: TransactWriteItemsCommandInput) {} }
+  class ReadReceipt { constructor(readonly input: GetItemCommandInput) {} }
+  class Database {
+    async send(command: Transaction | ReadReceipt) {
+      if (command instanceof ReadReceipt) return { Item: receipts.get(command.input.Key!.storyKey.S!) };
+      transactions.push(clone(command.input));
+      const [change, ...puts] = command.input.TransactItems!;
+      const mutation = change.Update ?? change.ConditionCheck!;
+      const row = rows.get(mutation.Key!.id.S!)!;
+      const values = unmarshall(mutation.ExpressionAttributeValues!);
+      const receipt = puts.map(write => write.Put?.Item).find(record => record?.eventKey?.S === "receipt");
+      const exists = receipt && receipts.has(receipt.storyKey.S!);
+      const stale = conflict || Object.values(mutation.ExpressionAttributeNames!).some(key => {
+        return (row[key] ?? null) !== (values[":" + key] ?? null);
+      });
+      if (stale || exists) throw Object.assign(new Error("write conflict"), { name: "TransactionCanceledException",
+        CancellationReasons: command.input.TransactItems!.map((_, index, entries) => ({ Code: (stale && !index) || (exists && index === entries.length - 1) ? "ConditionalCheckFailed" : "None" })) });
+      if (change.Update) {
+        const input = { id: row.id, starRevision: values[":newRevision"], starRating: values[":newStars"] ?? null,
+          starRatedAt: values[":newAt"] ?? null, starRatedBy: values[":newBy"] ?? null };
+        for (const key of ["starRevision", "starRating", "starRatedAt", "starRatedBy"]) assert.ok(change.Update.UpdateExpression!.includes("#" + key));
+        if (!input.starRating) assert.match(change.Update.UpdateExpression!, /REMOVE #starRating, #starRatedBy, #starRatedAt/);
+        Object.assign(row, input);
+        writes.push({ model: "Item", operation: "update", input });
+      }
+      for (const { Put } of puts) {
+        assert.equal(Put!.ConditionExpression, "attribute_not_exists(storyKey)");
+        if (Put!.Item!.eventKey.S === "receipt") receipts.set(Put!.Item!.storyKey.S!, Put!.Item!);
+        else history.push(unmarshall(Put!.Item!));
+      }
+      return {};
+    }
+  }
+  const client = { models: {
     Item: {
       get: async ({ id }: { id: string }) => ({ data: clone(rows.get(id) ?? null) }),
       listItemsByLineageAndVersion: async ({ lineageId }: { lineageId: string }) => ({ data: [...rows.values()].filter((row) => row.lineageId === lineageId).map(clone), nextToken: null }),
@@ -86,6 +123,7 @@ async function main() {
     }
   }
   const modules: Record<string, unknown> = {
+    "@aws-sdk/client-dynamodb": { DynamoDBClient: Database, TransactWriteItemsCommand: Transaction, GetItemCommand: ReadReceipt },
     "@aws-sdk/client-lambda": { LambdaClient: FakeLambdaClient, InvokeCommand: FakeInvokeCommand },
     "node:async_hooks": asyncHooks,
     "node:crypto": crypto,
@@ -96,7 +134,7 @@ async function main() {
   };
   const bundle = await build({
     absWorkingDir: root, entryPoints: ["amplify/functions/category-action/handler.ts"], bundle: true, write: false, platform: "node", format: "cjs", logLevel: "silent",
-    external: ["@aws-amplify/backend/function/runtime", "aws-amplify", "aws-amplify/data", "@aws-sdk/client-lambda"],
+    external: ["@aws-amplify/backend/function/runtime", "aws-amplify", "aws-amplify/data", "@aws-sdk/client-lambda", "@aws-sdk/client-dynamodb"],
     plugins: [{ name: "offline-payload-storage", setup(builder) { builder.onResolve({ filter: /\/shared\/model-payloads$/ }, () => ({ path: "fixture:model-payloads", external: true })); } }],
   });
   const fixtureModule = { exports: {} as { handler?: (event: Event) => Promise<Record<string, unknown>> } };
@@ -105,19 +143,42 @@ async function main() {
     require: (name: string) => { assert.ok(Object.hasOwn(modules, name), `no unmocked cloud or network dependency: ${name}`); return modules[name]; },
   });
   const handler = fixtureModule.exports.handler!;
-  const editor = { sub: "fixture-editor", claims: { sub: "fixture-editor", email: "fixture@example.test", "cognito:groups": ["editor"] } };
-  const stars = (itemId: string, count: number | null) => handler({ info: { fieldName: "setItemStars" }, identity: editor, arguments: { itemId, stars: count } });
+  environment.env.PAPYRUS_ITEM_TABLE = "Item";
+  environment.env.PAPYRUS_STORY_ACTIVITY_TABLE = "StoryActivity";
+  environment.env.CURATION_WEB_CLIENT_ID = "web-fixture-client";
+  environment.env.CURATION_MCP_CLIENT_ID = "mcp-fixture-client";
+  // A Cognito token always names its app client; the newsroom's web client is the session these checks are about.
+  const sessionOf = (client: string) => ({ sub: "fixture-editor", claims: { sub: "fixture-editor", aud: client, token_use: "id", email: "fixture@example.test", "cognito:groups": ["editor"] } });
+  const editor = sessionOf("web-fixture-client");
+  const person = { actorKind: "person" };
+  const ai = { actorKind: "agent", executionMode: "interactive", agentVendor: "Anthropic", agentProduct: "Claude", modelName: "test", modelVersionStatus: "unavailable" };
+  const stars = (itemId: string, count: number | null) => handler({ info: { fieldName: "setItemStars" }, identity: editor, arguments: { itemId, stars: count, provenance: person } });
 
   rows.set("story-v1", { id: "story-v1", lineageId: "story", versionNumber: 1, versionState: "superseded", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "copywriting", updatedAt: "2026-11-01T09:00:00Z" });
   rows.set("story-v2", { id: "story-v2", lineageId: "story", versionNumber: 2, versionState: "current", versionCreatedAt: "2026-11-01T10:00:00Z", type: "article", status: "published", stage: "published", updatedAt: "2026-11-01T10:00:00Z", publishedAt: "2026-11-01T10:00:00Z" });
   rows.set("page-v1", { id: "page-v1", lineageId: "page", versionNumber: 1, versionState: "current", type: "page", status: "draft" });
 
   const agent = (expectedStarRevision: string | null, count = 4) => handler({ info: { fieldName: "agentSetItemStars" }, identity: editor,
-    arguments: { itemId: "story-v2", lineageId: "story", stars: count, expectedUpdatedAt: "2026-11-01T10:00:00Z", expectedStarRevision } });
+    arguments: { provenance: person, itemId: "story-v2", lineageId: "story", stars: count, expectedUpdatedAt: "2026-11-01T10:00:00Z", expectedStarRevision } });
   await assert.rejects(handler({ info: { fieldName: "agentSetItemStars" }, identity: {},
-    arguments: { itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z" } }), /cannot rate Stories|neither a user pool identity nor an IAM identity/);
+    arguments: { provenance: person, itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z" } }), /cannot rate Stories|neither a user pool identity nor an IAM identity/);
+  const asClient = (client: string, fieldName: string) => handler({ info: { fieldName }, identity: sessionOf(client), arguments: { provenance: person, itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z" } });
+  await assert.rejects(asClient("unconfigured-client", "agentSetItemStars"), /cannot rate Stories/, "a token from a client the site does not know cannot rate");
+  environment.env.CURATION_CLI_CLIENT_ID = "cli-fixture-client";
+  // A CLI session rates as the person it is signed in as, with a note on where it came from and which agent drove it; --agent is that note.
+  await asClient("cli-fixture-client", "agentSetItemStars");
+  assert.equal(rows.get("story-v2")!.starRatedBy, "fixture@example.test via cli", "a CLI session rates as the person via cli");
+  await handler({ info: { fieldName: "agentSetItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { provenance: ai, itemId: "story-v2", lineageId: "story", stars: 4, expectedUpdatedAt: "2026-11-01T10:00:00Z", expectedStarRevision: String(rows.get("story-v2")!.starRevision), agentLabel: "Claude" } });
+  assert.deepEqual(history.at(-1)!.provenance, { ...ai, actorSub: "fixture-editor", onBehalfOfSub: "fixture-editor" });
+  assert.equal(rows.get("story-v2")!.starRatedBy, "fixture@example.test via cli (Claude)", "the agent label is recorded after via cli");
+  // clear removes the rating through the same conditional write.
+  await handler({ info: { fieldName: "agentSetItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { provenance: person, itemId: "story-v2", lineageId: "story", stars: 0, clear: true, expectedUpdatedAt: "2026-11-01T10:00:00Z", expectedStarRevision: String(rows.get("story-v2")!.starRevision) } });
+  assert.deepEqual([rows.get("story-v2")!.starRating, rows.get("story-v2")!.starRatedBy], [null, null], "clear removes the rating, who and when");
+  rows.get("story-v2")!.starRevision = null;
+  delete environment.env.CURATION_CLI_CLIENT_ID;
+  await assert.rejects(asClient("unconfigured-client", "setItemStars"), /not recognized/);
   await agent(null);
-  assert.equal(rows.get("story-v2")!.starRatedBy, "agent:fixture-editor");
+  assert.equal(rows.get("story-v2")!.starRatedBy, "fixture@example.test via signed-in", "a signed-in session rates as the person, never as an agent");
   assert.ok(rows.get("story-v2")!.starRevision);
   conflict = true;
   await assert.rejects(agent(String(rows.get("story-v2")!.starRevision), 5), /stale_revision/);
@@ -128,6 +189,15 @@ async function main() {
   rows.get("story-v2")!.starRatedBy = null;
   rows.get("story-v2")!.starRevision = null;
 
+  const protectedHistory = history.slice();
+  writes.length = 0;
+  history.length = 0;
+  transactions.length = 0;
+  await assert.rejects(handler({ info: { fieldName: "setItemStars" }, identity: editor,
+    arguments: { itemId: "story-v2", stars: 5, provenance: { ...ai, publicDisplayName: "A different person" } } }), /Unexpected Story provenance field/);
+  await assert.rejects(handler({ info: { fieldName: "setItemStars" }, identity: editor,
+    arguments: { itemId: "story-v2", stars: 5, provenance: { ...ai, modelVersion: "secret" } } }), /Unexpected Story provenance field/);
+  assert.equal(history.length, 0);
   const first = await stars("story-v1", 4);
   assert.deepEqual([first.ok, first.itemId, first.lineageId, first.stars], [true, "story-v2", "story", 4], "the rating goes on the Story's working record, whichever version was named");
   const row = () => rows.get("story-v2")!;
@@ -145,6 +215,21 @@ async function main() {
   assert.equal(row().starRating, 2, "the newest rating wins");
   await stars("story-v2", null);
   assert.deepEqual([row().starRating, row().starRatedAt, row().starRatedBy], [null, null, null], "clearing removes who and when too");
+  assert.deepEqual(history.map(entry => [entry.storyKey, entry.visibility, (entry.before as Row).stars, (entry.after as Row).stars]),
+    [[JSON.stringify([null, "story"]), "private", null, 4], [JSON.stringify([null, "story"]), "private", 4, 2], [JSON.stringify([null, "story"]), "private", 2, null]]);
+  const retry = () => handler({ info: { fieldName: "setItemStars" }, identity: editor,
+    arguments: { itemId: "story-v2", stars: 3, operationId: "stable-rating-request", provenance: person } });
+  await retry();
+  await stars("story-v2", 2);
+  await retry();
+  assert.equal(row().starRating, 2, "replaying an earlier successful request cannot overwrite a later rating");
+  await stars("story-v2", 2);
+  assert.equal(history.length, 5, "neither a replay nor a no-op adds an event");
+  const ratingTransactions = transactions.slice();
+  const beforeForeign = history.length;
+  rows.set("foreign", { ...row(), id: "foreign", tenantId: "other" });
+  await assert.rejects(stars("foreign", 4), /outside this site/);
+  assert.equal(history.length, beforeForeign);
   await assert.rejects(stars("story-v2", 6), /stars must be an integer from 1 to 5/);
   await assert.rejects(stars("story-v2", 0), /stars must be an integer from 1 to 5/);
   await assert.rejects(stars("page-v1", 3), /Only Stories can be rated/, "a system page is not a Story");
@@ -170,7 +255,12 @@ async function main() {
   const base = { lineageId: "s", versionNumber: 1, stage: "copywriting", type: "article", status: "draft", slug: "s" };
   const board = projectContentItemBoard({ contentItemVersions: [{ ...base, id: "rated-v1", lineageId: "rated", starRating: 4 }, { ...base, id: "unrated-v1", lineageId: "unrated", starRating: null }, { ...base, id: "unknown-v1", lineageId: "unknown" }] });
   assert.deepEqual(board.map((issue) => [issue.nativeId, issue.starRating]), [["rated", 4], ["unrated", null], ["unknown", undefined]]);
-  console.log("story stars API: auth, privacy of the schema, rating rules, working-record choice and plain-update behaviour pass");
+  environment.env.CURATION_CLI_CLIENT_ID = "cli-fixture-client";
+  rows.set("cli-v1", { id: "cli-v1", lineageId: "cli-lineage", versionNumber: 1, versionState: "current", versionCreatedAt: "2026-11-01T09:00:00Z", type: "article", status: "draft", stage: "copywriting", updatedAt: "2026-11-01T09:00:00Z" });
+  const cliRated = await handler({ info: { fieldName: "setItemStars" }, identity: sessionOf("cli-fixture-client"), arguments: { provenance: person, itemId: "cli-v1", stars: 4 } });
+  assert.equal(cliRated.ok, true, "the CLI federation client rates as the person");
+  if (process.env.PAPYRUS_SHOW_RATING_HISTORY === "1") console.log(JSON.stringify({ protectedHistory, history, ratingTransactions }));
+  console.log("Story ratings preserve private history, authority, concurrency and retry semantics.");
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });

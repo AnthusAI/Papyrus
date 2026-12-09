@@ -12,7 +12,7 @@ EventBridge Scheduler schedule) and ``scheduleState`` (``scheduled``, ``publishi
 * **Time zones.** Only the UTC instant is stored. A time typed without an offset is read in the publication's time zone; a wall-clock time that does not exist
   (the spring-forward gap) is refused and one that happens twice (fall back) asks which.
 
-The operations ``OPERATIONS`` are the one table the content-actions Lambda, the ``papyrus stories schedule`` / ``schedule-list`` commands and the MCP tools
+The operations ``OPERATIONS`` are the one table the content-actions Lambda, the ``papyrus stories schedule-publish`` / ``schedule-list`` commands and the MCP tools
 ``stories_schedule`` / ``stories_schedule_list`` all use.
 """
 
@@ -44,7 +44,7 @@ NAME_PREFIX_ENV = "PAPYRUS_SCHEDULE_NAME_PREFIX"
 PUBLISH_GROUPS = ("editor", "admin")
 BLOCKED_MESSAGE = "A newer version was saved after this was scheduled. Schedule it again."
 UNRATED_NOTE = "Unrated: it will publish but will not be listed or announced until it is rated."
-REQUIRED_RATING_NOTE = ("This site requires a rating before a Story publishes: rate it (papyrus stories set-stars) before the scheduled time, "
+REQUIRED_RATING_NOTE = ("This site requires a rating before a Story publishes: rate it (papyrus stories set-rating) before the scheduled time, "
                         "or the publish is refused and it shows as overdue.")
 REVIEW_REQUEST_RAISED_BY = "scheduled-publishing"
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
@@ -577,7 +577,11 @@ def run_operation(name: str, arguments: Mapping[str, Any], service: ScheduleServ
 
 def call_remote(client: Any, name: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
     """The CLI's and the MCP tools' door: ask the site's ``scheduleItem`` mutation (content-actions) to run one operation of the table."""
-    data = client.graphql("mutation Schedule($input: AWSJSON!) { scheduleItem(input: $input) }", {"input": json.dumps({"operation": name, "arguments": dict(arguments)})})
+    from .story_provenance import current_provenance
+    inputs = {"operation": name, "arguments": dict(arguments)}
+    if name == "schedule" and current_provenance() is not None:
+        inputs["provenance"] = current_provenance()
+    data = client.graphql("mutation Schedule($input: AWSJSON!) { scheduleItem(input: $input) }", {"input": json.dumps(inputs)})
     response = data.get("scheduleItem")
     return json.loads(response) if isinstance(response, str) else (response or {})
 

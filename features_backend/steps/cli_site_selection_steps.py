@@ -154,7 +154,7 @@ def ask_endpoint(context):
 @when('a command asks for the site\'s GraphQL endpoint after the person names "{host}" with the leading site flag')
 def ask_endpoint_with_flag(context, host):
     world = _world(context)
-    assert _consume_leading_flags(['--site', host, 'editorial', 'context']) == ['editorial', 'context']
+    assert _consume_leading_flags(['--site', host, 'guidelines', 'show-editorial-context']) == ['guidelines', 'show-editorial-context']
     world.endpoint = _try(world, env.graphql_endpoint)
 
 
@@ -351,7 +351,7 @@ def still_unsupported(context):
 @then('it names "{host}" and version {version} and the upgrade command')
 def names_upgrade(context, host, version):
     message = context.selection.error
-    assert f'{host} runs {version}' in message and 'pipx upgrade papyrus-newsroom' in message, message
+    assert f'{host} runs {version}' in message and site_selection.upgrade_command() in message and ' or ' not in message.split('Upgrade with')[-1], message
 
 
 @then('the failure says only that the command is unsupported')
@@ -368,7 +368,7 @@ def login_succeeds(context):
 @then('a warning on standard error says this CLI is older than "{host}" and how to upgrade')
 def warns_older(context, host):
     err = context.selection.stderr
-    assert f'older than {host}' in err and 'pipx upgrade papyrus-newsroom' in err, err
+    assert f'older than {host}' in err and site_selection.upgrade_command() in err, err
 
 
 @then('the line was flushed immediately')
@@ -411,6 +411,29 @@ PUBLISHED_POOL = 'us-east-1:00000000-0000-4000-8000-000000000000'
 @given('"{host}" publishes its media bucket and identity pool in its site file')
 def publishes_bucket_and_pool(context, host):
     _world(context).documents[host] = {'media_bucket': PUBLISHED_BUCKET, 'identity_pool_id': PUBLISHED_POOL}
+
+
+@given('"{host}" publishes the tenant "{tenant}" and declares that it serves one publication')
+def publishes_single_publication(context, host, tenant):
+    _world(context).documents[host] = {'tenant_id': tenant, 'single_publication': True}
+
+
+@when('the CLI asks whether the site serves one publication')
+def ask_single_publication(context):
+    world = _world(context)
+    world.single_publication = _try(world, env.site_single_publication)
+
+
+@then('the site is said to serve one publication')
+def serves_one_publication(context):
+    assert context.selection.error is None, context.selection.error
+    assert context.selection.single_publication is True
+
+
+@then('the site is not said to serve one publication')
+def does_not_serve_one_publication(context):
+    assert context.selection.error is None, context.selection.error
+    assert context.selection.single_publication is False
 
 
 @given('the CLI kept an older site file for "{host}" that names a tenant only')

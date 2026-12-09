@@ -357,13 +357,13 @@ def test_the_profile_commands_save_diff_and_resolve_through_the_same_handlers(tm
     backend.add_story("story-1")
     document = tmp_path / "style.json"
     document.write_text(json.dumps({"schemaVersion": 2, "identity": {"masterPrompt": "Flat."}}), encoding="utf-8")
-    status, saved = command(backend, ["profile", "save", "--file", str(document), "--reason", "First", "--expected-current-version-id", "none"])
+    status, saved = command(backend, ["save-style", "--file", str(document), "--reason", "First", "--expected-current-version-id", "none"])
     assert status == 0 and saved["result"]["versionNumber"] == 1
-    status, diff = command(backend, ["profile", "diff", "--file", str(document)])
+    status, diff = command(backend, ["diff-style", "--file", str(document)])
     assert status == 0 and diff["result"]["changes"] == []
-    status, resolved = command(backend, ["profile", "resolve", "--story", "story-1", "--use", "cover"])
+    status, resolved = command(backend, ["resolve-style", "--story", "story-1", "--use", "cover"])
     assert status == 2 and resolved["error"]["code"] == "image_type_required"   # a profile with no types has no default
-    status, history = command(backend, ["profile", "history"], {"PAPYRUS_ACTOR_KIND": "agent"})
+    status, history = command(backend, ["list-style-versions"], {"PAPYRUS_ACTOR_KIND": "agent"})
     assert status == 0 and history["result"]["versions"][0]["by"] == "Edie Editor"
 
 
@@ -374,7 +374,7 @@ def test_an_agent_on_the_command_line_cannot_edit_constraints(tmp_path):
     document = tmp_path / "style.json"
     document.write_text(json.dumps({"constraints": []}), encoding="utf-8")
     guard = run(backend, "image_profile_get", {})["result"]["itemId"]
-    status, answer = command(backend, ["profile", "save", "--file", str(document), "--reason", "Drop", "--expected-current-version-id", guard], {"PAPYRUS_ACTOR_KIND": "agent"})
+    status, answer = command(backend, ["save-style", "--file", str(document), "--reason", "Drop", "--expected-current-version-id", guard], {"PAPYRUS_ACTOR_KIND": "agent"})
     assert status == 2 and answer["error"]["code"] == "human_required"
 
 

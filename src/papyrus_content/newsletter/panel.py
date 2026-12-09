@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Mapping
 
 from . import addresses, records
+from .issue_records import ISSUE_ID, ledger_token
 from .issues import ADMINS, EDITORS, FORBIDDEN, allowed, failure, input_of, reply
 from .manage import mask
 from .pause import resume_site
@@ -254,16 +255,17 @@ def deliveries(svc: Any, event: Mapping[str, Any]) -> dict[str, Any]:
         return FORBIDDEN
     wanted = input_of(event)
     issue_id = wanted.get("issueId")
-    if not isinstance(issue_id, str) or not issue_id.isalnum() or len(issue_id) > 40 or svc.issues.issues.get(issue_id) is None:
+    if not isinstance(issue_id, str) or not ISSUE_ID.fullmatch(issue_id) or svc.issues.find(wanted) is None:
         return failure(404, "not_found", "No such issue.")
+    token = ledger_token(issue_id)
     store = svc.store
     start = decode_cursor(wanted.get("cursor"))
-    if start is not None and start["pk"]["S"] != f"ISSUE#{issue_id}":
+    if start is not None and start["pk"]["S"] != f"ISSUE#{token}":
         start = None
     response = store.client.query(
         TableName=store.table_name,
         KeyConditionExpression="pk = :pk AND begins_with(sk, :prefix)",
-        ExpressionAttributeValues=_ser({":pk": f"ISSUE#{issue_id}", ":prefix": "SEND#"}),
+        ExpressionAttributeValues=_ser({":pk": f"ISSUE#{token}", ":prefix": "SEND#"}),
         Limit=DELIVERY_PAGE,
         **({"ExclusiveStartKey": start} if start else {}),
     )

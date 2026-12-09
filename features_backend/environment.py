@@ -60,7 +60,7 @@ def _check_head_stage_keys(scenario) -> None:
 # Variables that choose a GraphQL lane or a signed-in site. A developer's machine often has a real `papyrus login` session in
 # ~/.config/papyrus and a lane in the shell; CI has neither. Every scenario starts like CI: signed out, in an empty sign-in
 # directory, with no lane named (the signed-in lane is the default). A scenario that wants a lane or a session sets it (PPY-5f119a).
-SIGN_IN_ENVIRONMENT = ("PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_CLI_AUTH_CONFIG", "PAPYRUS_SITE", "PAPYRUS_CLI_STATE_DIR")
+SIGN_IN_ENVIRONMENT = ("PAPYRUS_GRAPHQL_ENDPOINT", "PAPYRUS_GRAPHQL_AUTH", "PAPYRUS_CLI_AUTH_CONFIG", "PAPYRUS_SITE", "PAPYRUS_CLI_STATE_DIR")
 
 
 def _start_signed_out(context):
@@ -81,6 +81,7 @@ def _restore_sign_in(context):
 def _start_as_a_person_at_a_terminal():
     from papyrus_content import actor_identity
 
+    os.environ["PAPYRUS_PROVENANCE"] = '{"actorKind":"person"}'
     actor_identity.terminal_is_interactive = lambda: True
     for name in (actor_identity.ACTOR_KIND_VARIABLE, *actor_identity.AGENT_RUNTIME_MARKERS):
         os.environ.pop(name, None)

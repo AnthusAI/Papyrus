@@ -3,7 +3,7 @@
   "title": "Build the ranked Opportunities inbox for newsroom editors",
   "description": "Ryan authorized filing and proceeding. Rank accepted, site-scoped Papyrus References against exact public X conversations; present one useful sourced contribution first. Persist the exact target and Reference, rationale, draft and editor save/dismiss decision. Deduplicate within site by conversation; honor dismissals across runs. Show coverage limits and verify old roots, prior replies and unavailable targets before calling a match ready. Reopening decisions costs no X reads. Never post, rotate credentials or schedule searches. Verify with recorded fixtures and a second site; update the public guide. Search history is the foundation in https://github.com/AnthusAI/Papyrus/pull/1943; agent CLI/MCP admission and live rollout are separate.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -34,11 +34,49 @@
         "model": "gpt-6.2",
         "name": "the dot"
       }
+    },
+    {
+      "id": "9845a3e8-a2ec-4560-9cf9-67e131860dc5",
+      "author": "home",
+      "text": "Dec 6 MVP readback: #1943 merged the ranking and first-decision store, but the released newsroom still lists captured posts, offers JSON download and opens the manual composer. It does not invoke the matcher or persist editor decisions in that path. Keep in progress. MVP acceptance: given one verified captured run with an accepted Reference and two eligible public threads, show the best supported suggestion with exact target and its evidence inside the newsroom; save or dismiss, reopen without provider reads, and keep the dismissal suppressed on rerun. Refuse a mismatched site/run/reference and show incomplete thread coverage or an unavailable target without calling the suggestion ready. Verify zero provider writes and the same flow on a second configured site or explicitly separate that acceptance. Do not add auto-posting, scheduled discovery, or credential changes.",
+      "created_at": "2026-12-06T15:56:29.017456Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "844d8061-5e88-41d0-afc9-d6eb457d05a2",
+      "author": "home",
+      "text": "Live search and manual handoff independently verified in deployed MoM (Dec 6, 17:53 UTC, 10 posts, $0.12 estimated). The deployed UI does not have ranked save/dismiss. Use this real captured result in local validation if possible; confirm save/reopen, suppression and separate release proof. Second-site validation is a follow-up.",
+      "created_at": "2026-12-06T17:54:31.978279Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2",
+        "name": "the dot"
+      }
+    },
+    {
+      "id": "bd7d9ed2-3591-480f-8988-758d20b64967",
+      "author": "home",
+      "text": "Draft inbox implementation in PR #2087 reuses existing GraphQL and storage. Against the actual sanitized MoM capture, the local ranked handler dismissed the first conversation, suppressed it on replay, saved the next and reopened both decisions without a provider call. Live provider search/receipt/composer were checked separately in the currently deployed newsroom. The remaining first-site check is a post-release smoke on the newly shipped ranked UI.",
+      "created_at": "2026-12-06T17:56:30.958526Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2",
+        "name": "the dot"
+      }
+    },
+    {
+      "id": "30a846e6-db7c-4765-ba2f-9944fb20e9be",
+      "author": "home",
+      "text": "Editor MVP delivered in https://github.com/AnthusAI/Papyrus/pull/2087 (engine 5.169.0) and verified on Machines on Machines after https://github.com/AnthusAI/Machines-on-Machines/actions/runs/47695658794/job/146229170140. One real search with an accepted four-star Reference returned 10 posts; the /tmp/finish-opportunities-board.sh.15 receipt and exact saved target 2129671744977797473 persisted across reload without a second provider search. Save was tested live; dismiss/suppression and reopen were tested locally against an actual sanitized X capture. Earlier live pilot verified the exact X composer handoff without posting; the production saved candidate was marked verification-only, not an editorial recommendation. Public guide verified: https://p.apyr.us/opportunities.html. Board branch board/opportunities-mvp-closeout.",
+      "created_at": "2026-12-06T22:20:35.404953Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T21:36:37.186932Z",
-  "updated_at": "2026-11-30T22:42:58.817873Z",
-  "closed_at": null,
+  "updated_at": "2026-12-06T22:20:35.524763Z",
+  "closed_at": "2026-12-06T22:20:35.524385Z",
   "agent": {
     "platform": "codex",
     "model": "gpt-6.2",

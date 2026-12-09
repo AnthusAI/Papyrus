@@ -37,6 +37,8 @@ export const editorialChecksSchemaDefinitions = {
         id: a.id().required(),
         tenantId: a.string(),
         settings: a.json().required(),
+        spimesRolloutAt: a.datetime(),
+        spimesMode: a.string(),
       })
       .disableOperations(["subscriptions"])
       .secondaryIndexes((index) => [index("tenantId").sortKeys(["id"]).queryField("listEditorialCheckSettingsByTenant")])

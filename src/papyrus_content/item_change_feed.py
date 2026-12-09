@@ -204,7 +204,8 @@ def wake_request(change: Change, listener: Mapping[str, Any], site: Site) -> dic
                     **({"story": change.lineage} if change.subject is None else {"subject": dict(change.subject)}), "version": change.version,
                     "title": f"{procedure}: {change.change.replace('_', ' ')}"[:200], "summary": _reason(change, agent),
                     "paid": bool(listener.get("paid")), "serialBy": listener.get("serialBy"), "safeToRepeat": bool(listener.get("safeToRepeat")), "responsibility": listener.get("responsibility"), "actorKind": change.actor_kind,
-                    "actorLabel": change.actor_label, "at": change.at},
+                    "actorLabel": change.actor_label, "at": change.at,
+                    **({"foldedBy": listener["foldedBy"]} if listener.get("foldedBy") else {})},
     }
     for name, value in (("tenantId", site.tenant_id), ("siteBucket", site.site_bucket), ("openaiKeyParameter", site.openai_key_parameter),
                         ("siteOrigin", site.site_origin)):
@@ -222,7 +223,7 @@ def wakes_for(change: Change, index: Mapping[str, Any] | None, site: Site) -> li
 
 def handle(records: list[Mapping[str, Any]], *, decode: Callable[[Any], Any], listeners: Callable[[], Mapping[str, Any]], send: Callable[[dict], Any],
            site: Site, normalize: Callable[[Mapping[str, Any], Mapping[str, Any] | None, Mapping[str, Any] | None], list[Change]] | None = None,
-           wakes: Callable[[Change, Mapping[str, Any] | None, Site], list[dict[str, Any]]] | None = None, feed: str = "item", gate: Any = None) -> dict[str, Any]:
+           wakes: Callable[[Change, Mapping[str, Any] | None, Site], list[dict[str, Any]]] | None = None, feed: str = "item", gate: Any = None, record_activity: Callable | None = None) -> dict[str, Any]:
     """Process one stream batch in order. The index is read once, and only if some record is a change. A record whose wakes cannot all be sent reports itself
     (and Lambda retries from it: every key is the same on the retry, so what was already sent starts nothing again). The other tables' feeds (``change_feeds.py``)
     pass their own ``normalize`` (a record and its decoded images to the changes it makes) and ``wakes``; the loop, the tenant guard and the retry are this one.
@@ -237,9 +238,11 @@ def handle(records: list[Mapping[str, Any]], *, decode: Callable[[Any], Any], li
         if site.tenant_id and (new or {}).get("tenantId") not in (None, "", site.tenant_id):
             continue   # a row of another tenant is not this site's change: nothing about it is read or sent
         found = normalize(record, old, new) if normalize else changes_of(old, new, record.get("eventName") or "")
-        if not found:
-            continue
         try:
+            if record_activity:
+                record_activity(record, old, new)
+            if not found:
+                continue
             if index is None:
                 index = listeners()
             if gate is not None:

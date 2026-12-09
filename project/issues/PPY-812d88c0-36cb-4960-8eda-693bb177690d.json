@@ -3,7 +3,7 @@
   "title": "Administration screen for content shapes",
   "description": "Add a Shapes page under /newsroom/administration next to Policies and Sections: ordered list, edit form for every attribute, enable/retire, preview of how the board will show the shape. Reuse the Policies/Sections patterns and theme tokens.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -15,10 +15,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6d76621c-ac7e-4f93-bed6-4597d9024702",
+      "author": "home",
+      "text": "Superseded by 'Story types belong to the site' (Ryan 2026-12-08).",
+      "created_at": "2026-12-09T00:14:31.440917Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-21T01:08:01.163607Z",
-  "updated_at": "2026-10-21T01:08:07.226739Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:31.559907Z",
+  "closed_at": "2026-12-09T00:14:31.559878Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

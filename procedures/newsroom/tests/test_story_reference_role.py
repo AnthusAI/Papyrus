@@ -34,10 +34,16 @@ class SignedInRoleChangeTests(unittest.TestCase):
     def test_an_editor_marks_a_consulted_source_cited_through_the_route_after_the_direct_update_is_refused(self):
         site = SignedInSite(RECORDS, groups=["editor"])
         link_reference_to_story(site, LINEAGE, REFERENCE, role="consulted", actor="Grace Editor", now="2026-11-01T00:00:00Z")
-        result = link_reference_to_story(site, LINEAGE, REFERENCE, role="cited", actor="Grace Editor", citation_key="smith2026")
+        from papyrus_content.story_provenance import editing_as
+        with editing_as({"actorKind": "person"}):
+            result = link_reference_to_story(site, LINEAGE, REFERENCE, role="cited", actor="Grace Editor", citation_key="smith2026")
         self.assertEqual((result["outcome"], result["role"]), ("updated", "cited"))
         self.assertEqual(site.refused, ["updateSemanticRelation"])   # refused before anything was written; the route made the change
-        self.assertEqual(site.route_calls, [{"relationId": RELATION, "role": "cited", "citationKey": "smith2026", "note": None}])
+        self.assertEqual(len(site.route_calls), 1)
+        operation = site.route_calls[0].copy()
+        self.assertTrue(operation.pop("operationId"))
+        self.assertEqual(operation, {"relationId": RELATION, "role": "cited", "citationKey": "smith2026", "note": None,
+                                     "provenance": {"actorKind": "person"}})
         self.assertEqual((metadata(site)["role"], metadata(site)["citationKey"], metadata(site)["addedAt"]), ("cited", "smith2026", "2026-11-01T00:00:00Z"))
 
     def test_a_first_attachment_is_still_a_plain_create(self):
@@ -45,23 +51,6 @@ class SignedInRoleChangeTests(unittest.TestCase):
         result = link_reference_to_story(site, LINEAGE, REFERENCE, role="cited", actor="Grace Editor", citation_key="k")
         self.assertEqual(result["outcome"], "created")
         self.assertEqual((site.refused, site.route_calls), ([], []))
-
-    def test_the_cli_command_marks_the_source_cited_end_to_end(self):
-        site = SignedInSite(RECORDS, groups=["editor"])
-        link_reference_to_story(site, LINEAGE, REFERENCE, role="consulted", actor="Grace Editor")
-        out, _err, failure = run(story_commands.stories_link_reference, site, "--story", LINEAGE, "--reference", REFERENCE, "--role", "cited", "--citation-key", "smith2026", signed_in=True, label="Grace Editor")
-        self.assertIsNone(failure, failure)
-        self.assertIn(f"stories\tlink-reference\tupdated\t{RELATION}", out)
-        self.assertEqual(metadata(site)["role"], "cited")
-
-    def test_a_viewer_is_refused_and_nothing_changes(self):
-        site = SignedInSite(RECORDS, groups=["editor"])
-        link_reference_to_story(site, LINEAGE, REFERENCE, role="consulted", actor="Grace Editor")
-        site.groups = ["viewer"]
-        out, _err, failure = run(story_commands.stories_link_reference, site, "--story", LINEAGE, "--reference", REFERENCE, "--role", "cited", signed_in=True, label="Val Viewer")
-        self.assertIn("Not Authorized to access setStoryReferenceRole", str(failure))
-        self.assertNotIn("write", out)
-        self.assertEqual(metadata(site)["role"], "consulted")
 
     def test_a_site_without_the_route_says_what_to_do_instead(self):
         site = SignedInSite(RECORDS, groups=["editor"], has_route=False)

@@ -1,7 +1,7 @@
 """Wake now on an Overdue record (features_backend/agents/overdue-wake-now.feature): the site of overdue.feature (its records backend, its fake scheduler and the
 runner's once-only create), with the site's follow-up timers built from the names the site's functions carry, and a wake queue that deduplicates by the
 deduplication id the real sender gives it (the wake key). The newsroom's door is the Automation page function (`automation_view.handle`, `agentWake`); the
-command line is the operation table's adapter (`papyrus agents wake-overdue`) on the operator's lane. No network."""
+command line is the operation table's adapter (`papyrus procedures wake-overdue`) on the operator's lane. No network."""
 from __future__ import annotations
 
 import io
@@ -112,7 +112,7 @@ def real_sender(context):
 
 
 def wake_on_command_line(context, kind: str, record_id: str, reason: str, *, actor="person"):
-    """`papyrus agents wake-overdue` on the operator's lane, with the operator's environment naming the site as its functions do."""
+    """`papyrus procedures wake-overdue` on the operator's lane, with the operator's environment naming the site as its functions do."""
     out = io.StringIO()
     with mock.patch.object(user_auth_mode, "user_auth_requested", lambda: False), \
             mock.patch.object(agent_poke_in_handlers, "_operator_caller", lambda client, caller: Caller(kind=caller.kind, subject=EDIE)), \

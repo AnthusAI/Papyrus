@@ -3594,7 +3594,13 @@
       "effect": "write",
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why it is paused, in a few words. It is kept beside who paused and when."
+          }
+        },
         "required": [],
         "additionalProperties": false
       },
@@ -3632,7 +3638,13 @@
       "effect": "write",
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why it is resumed, in a few words. It is kept with who resumed and when (`settings show` lists it as the pause's lastResume)."
+          }
+        },
         "required": [],
         "additionalProperties": false
       },
@@ -3647,6 +3659,13 @@
           },
           "paused": {
             "type": "boolean"
+          },
+          "lastResume": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Who resumed, when and why: by, at and detail."
           }
         },
         "required": [
@@ -3729,6 +3748,10 @@
                 "type": "boolean",
                 "description": "On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule."
               },
+              "articleThreads": {
+                "type": "boolean",
+                "description": "On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default."
+              },
               "budget": {
                 "type": [
                   "number",
@@ -3755,7 +3778,7 @@
               },
               "pause": {
                 "type": "object",
-                "description": "paused, reason (budget, disconnected or manual), detail, by and at."
+                "description": "paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why)."
               },
               "editWindows": {
                 "type": "array",
@@ -3962,6 +3985,10 @@
             "type": "boolean",
             "description": "On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site."
           },
+          "articleThreads": {
+            "type": "boolean",
+            "description": "On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's permission to upload media (X's `media` scope, or the older `media.write`) and a Caducus that can post a thread."
+          },
           "budget": {
             "type": "string",
             "minLength": 1,
@@ -4080,6 +4107,10 @@
                 "type": "boolean",
                 "description": "On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule."
               },
+              "articleThreads": {
+                "type": "boolean",
+                "description": "On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default."
+              },
               "budget": {
                 "type": [
                   "number",
@@ -4106,7 +4137,7 @@
               },
               "pause": {
                 "type": "object",
-                "description": "paused, reason (budget, disconnected or manual), detail, by and at."
+                "description": "paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why)."
               },
               "editWindows": {
                 "type": "array",
@@ -4315,6 +4346,10 @@
             "type": "boolean",
             "description": "On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site."
           },
+          "articleThreads": {
+            "type": "boolean",
+            "description": "On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's permission to upload media (X's `media` scope, or the older `media.write`) and a Caducus that can post a thread."
+          },
           "budget": {
             "type": "string",
             "minLength": 1,
@@ -4433,6 +4468,10 @@
                 "type": "boolean",
                 "description": "On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule."
               },
+              "articleThreads": {
+                "type": "boolean",
+                "description": "On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default."
+              },
               "budget": {
                 "type": [
                   "number",
@@ -4459,7 +4498,7 @@
               },
               "pause": {
                 "type": "object",
-                "description": "paused, reason (budget, disconnected or manual), detail, by and at."
+                "description": "paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why)."
               },
               "editWindows": {
                 "type": "array",
@@ -4719,7 +4758,7 @@
     {
       "name": "announcements_blocked",
       "audience": "staff",
-      "description": "List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting again, a failed check).",
+      "description": "List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting again, a failed check) and the next step that moves it.",
       "agentAllowed": true,
       "agentRung": "observe",
       "agentRefusal": "human_required",
@@ -4766,6 +4805,10 @@
                   "minLength": 1
                 },
                 "words": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "nextStep": {
                   "type": "string",
                   "minLength": 1
                 },
@@ -4827,6 +4870,59 @@
         "required": [
           "id",
           "state"
+        ]
+      }
+    },
+    {
+      "name": "announcements_scheduled",
+      "audience": "staff",
+      "description": "The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words.",
+      "agentAllowed": true,
+      "agentRung": "observe",
+      "agentRefusal": "human_required",
+      "effect": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The size of a page, 1 to 100; 25 when left out.",
+            "maximum": 100
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Only Deliveries due before this time."
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Only Deliveries due after this time: pass the `next` of the last page to continue."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scheduled": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as after for the next page; null on the last page."
+          }
+        },
+        "required": [
+          "scheduled"
         ]
       }
     },
@@ -5373,6 +5469,99 @@
           "version",
           "versions",
           "candidates"
+        ]
+      }
+    },
+    {
+      "name": "announcements_preview",
+      "audience": "staff",
+      "description": "Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel.",
+      "agentAllowed": true,
+      "agentRung": "observe",
+      "agentRefusal": "human_required",
+      "effect": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "delivery": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Delivery's id."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Show this saved version; the newest when left out."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Show these words instead, before they are saved. Nothing is saved."
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The language the words are written in, so rule files for that language are decided."
+          }
+        },
+        "required": [
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "False when the words shown are the ones given, not a saved version."
+          },
+          "rendering": {
+            "type": "object",
+            "description": "How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url."
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Each check with its name, passed and problems: length for X and rules for every channel."
+          },
+          "rules": {
+            "type": "object",
+            "description": "The channel's rule files laid over the writing guidelines: applied (name, severity, scope), findings (what a program decided) and notChecked (what needs judgement)."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "False when a check failed, which a finding at error severity or a post over X's limit does."
+          },
+          "guidelines": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "The guideline layers read."
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "rendering",
+          "checks",
+          "rules",
+          "passed"
         ]
       }
     },
@@ -6168,6 +6357,21 @@
                           "null"
                         ]
                       },
+                      "editing": {
+                        "type": "object",
+                        "description": "The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open)."
+                      },
+                      "lastEditor": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "description": "Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet."
+                      },
+                      "humanTouched": {
+                        "type": "object",
+                        "description": "Whether any person has changed the words, in words and a mark: touched, words and mark."
+                      },
                       "attention": {
                         "type": "array",
                         "items": {
@@ -6420,6 +6624,21 @@
                           "null"
                         ]
                       },
+                      "editing": {
+                        "type": "object",
+                        "description": "The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open)."
+                      },
+                      "lastEditor": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "description": "Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet."
+                      },
+                      "humanTouched": {
+                        "type": "object",
+                        "description": "Whether any person has changed the words, in words and a mark: touched, words and mark."
+                      },
                       "attention": {
                         "type": "array",
                         "items": {
@@ -6589,6 +6808,21 @@
                     "string",
                     "null"
                   ]
+                },
+                "editing": {
+                  "type": "object",
+                  "description": "The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open)."
+                },
+                "lastEditor": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet."
+                },
+                "humanTouched": {
+                  "type": "object",
+                  "description": "Whether any person has changed the words, in words and a mark: touched, words and mark."
                 },
                 "attention": {
                   "type": "array",

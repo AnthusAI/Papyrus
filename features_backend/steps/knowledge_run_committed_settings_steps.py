@@ -116,7 +116,7 @@ def step_log_stale(context):
 
 @then("the topic configuration was given the committed stop words file")
 def step_topic(context):
-    topic = next(call for call in context.shell.calls if call[:3] == ["papyrus", "knowledge", "topic-config"])
+    topic = next(call for call in context.shell.calls if call[:4] == ["papyrus", "knowledge", "topics", "write-config"])
     assert topic[topic.index("--stop-words") + 1] == str(context.run_.config_dir / "stop-words.txt")
     assert (context.run_.config_dir / "stop-words.txt").read_text() == COMMITTED["stop-words.txt"]
 

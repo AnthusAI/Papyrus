@@ -3,17 +3,32 @@
   "title": "Index cards show no cover when the original file is missing",
   "description": "Machines on Machines 2026-11-09: four stories' cards were coverless while the article page showed the picture. Cause 1: save-version --images renumbered a changed picture (chart.png to chart-2.png) and rewrote the body but left the front-matter image on the old path, which the site never held (it predates media.originals, and an unchanged re-upload sends no bucket event). Cause 2: cards drew the front-matter path itself, so a missing original meant no cover. Fix branch fix/card-image-src: save-version moves front-matter card pictures with the body; every page img that names a stored picture uses the rendition the article page uses. Related: PPY-dc320c7d (hotlinked images).",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "71547630-5909-4fcb-986b-d1a286917529",
+      "author": "home",
+      "text": "Done on develop: PR #1357 (becf5abfa) cards show the rendition the article page shows; save-version moves front-matter card pictures.",
+      "created_at": "2026-12-08T21:20:39.591526Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ddf4708a-a48a-4187-bee5-24572af97ac4",
+      "author": "home",
+      "text": "Done on develop: PR #1357 (becf5abfa) cards show the rendition the article page shows; save-version moves front-matter card pictures.",
+      "created_at": "2026-12-08T21:20:53.355825Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-10T01:10:43.326486Z",
-  "updated_at": "2026-11-10T01:10:43.326515Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:53.356080Z",
+  "closed_at": "2026-12-08T21:20:39.707554Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

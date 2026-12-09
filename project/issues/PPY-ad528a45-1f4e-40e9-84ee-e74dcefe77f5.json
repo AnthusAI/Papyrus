@@ -1,0 +1,39 @@
+{
+  "id": "PPY-ad528a45-1f4e-40e9-84ee-e74dcefe77f5",
+  "title": "Multi-site and multi-tenant support in CLI and MCP (sites list and stateless --site)",
+  "description": "## User story\nAs a user who runs multiple Papyrus publications—either via separate dedicated MCP servers or a single multi-tenant Papyrus SaaS MCP server (PPY-25ffa3)—I want the CLI and MCP to list the sites I have access to and let every command target a specific site cleanly without fragile server-side session state.\n\n## Requirements & acceptance criteria\n1. **Site discovery**: `papyrus sites list` returns every publication the authenticated user can access (site id/slug, display name, domain, user's role, and default status).\n2. **Stateless `--site <site>` targeting**:\n   - Every site-scoped command accepts `--site <site>` (matching the CLI's leading `--site` convention).\n   - **Zero-friction single-site default**: When the connection/user only has access to 1 site (e.g., a dedicated deployment like `papyrus-mom`, or a single-site SaaS account), `--site` is optional and defaults automatically.\n   - **Safe multi-site refusal**: When the user has access to >1 site and omits `--site`, the command refuses cleanly and prints the available sites (never guesses, never relies on mutable server-side \"current site\" state that concurrent agents could clobber).\n   - On the local CLI, `PAPYRUS_SITE` env var continues to work as a per-terminal convenience.\n3. **Connect to multi-tenant auth (`PPY-25ffa3`)**:\n   - Design and document how a single multi-tenant MCP server resolves `--site <tenant>` against `TenantMembership` and AppSync tenant-claim isolation (`papyrus_tenant_<role>`)—evaluating per-request tenant-scoped credential exchange vs. site-scoped OAuth consent as an interim milestone.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp",
+    "cli",
+    "multi-tenant"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "6e78b15e-6266-45be-a527-19a092bf778e",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2205 open (base develop). Done: papyrus CLI runs the grammar (grammar_cli.py: --json, --body-file, stateless --site), sites list, site_required refusal with several sites, dedicated MCP server site entry, docs and Gherkin (cli-grammar-front-end, mcp-sites-and-today). Extension point for other slices: Group.cli_migrated, Former/FORMER, TEXT_RENDERERS, named_tool, via_grammar, LEGACY_ROUTES, Verb.cli_flags, Verb.cli_function.",
+      "created_at": "2026-12-08T04:32:12.836774Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4540288f-03be-4248-b941-b6ec5c1f90db",
+      "author": "home",
+      "text": "Verified live on Machines on Machines on 2026-12-08 in Ryan's acceptance run of the two-tool papyrus / papyrus_write MCP (5.176.1): progressive help (help, --help, guide), rename hints, sites list, announcements list-scheduled, procedures list, monitors list, system deployments status, system costs summary and positional stories show all work. The remaining defects from that run are tracked as PPY-df0e97, PPY-ae8c0a, PPY-e0e2aa and PPY-57d844 under PPY-6326a5.",
+      "created_at": "2026-12-08T20:58:18.518889Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T22:51:59.091728Z",
+  "updated_at": "2026-12-08T20:58:18.701009Z",
+  "closed_at": "2026-12-08T20:58:18.700963Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

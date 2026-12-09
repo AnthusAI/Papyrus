@@ -1,0 +1,23 @@
+{
+  "id": "PPY-10a13abc-af70-4ebd-a12c-157d9e6492b7",
+  "title": "Fix: signed-in announcements withdraw refused (Delivery write bypassed the write door)",
+  "description": "The unified papyrus command/tool built the announcements handlers with the person's session client, which switched off routing through the announcementsWrite door (client_factory is None test). withdraw, release, retry, unlock, draft, candidate-choose, pinned-change and delivery-review-set wrote the Delivery model with the user-pool token and got Not Authorized to access updateDelivery. Fix: route them through the door (uses_write_door, door=True), add retry and record-manual to the door. correct still writes directly.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T02:22:19.456231Z",
+  "updated_at": "2026-12-09T02:22:24.081293Z",
+  "closed_at": "2026-12-09T02:22:24.081254Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

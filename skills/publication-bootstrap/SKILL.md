@@ -100,7 +100,7 @@ Papyrus-visible registration contract.
    open `curation.reference-intake` assignment per pending reference.
 8. Curate an initial accepted evidence set.
 9. Export accepted-only analysis and scope-training manifests.
-10. Preview analysis command plans with `analysis reindex-plan`.
+10. Preview analysis command plans with `system analysis preview-reindex`.
 11. Create `analysis.reindex` assignments with `analysis create-reindex-assignment`.
 12. Claim and execute those assignments explicitly in later worker/operator
     steps; assignment creation must not execute Biblicus.
@@ -110,11 +110,11 @@ Papyrus-visible registration contract.
 Materialize config:
 
 ```bash
-poetry run papyrus ops categories sandbox-steering-config \
+poetry run papyrus knowledge topics write-sandbox-steering-config \
   --config corpora/papyrus-steering.yml \
   --output .papyrus-runs/<run-id>/sandbox-steering.yml
 
-poetry run papyrus ops corpora worker-bootstrap \
+poetry run papyrus system corpora bootstrap-worker \
   --config .papyrus-runs/<run-id>/sandbox-steering.yml \
   --json
 
@@ -124,8 +124,8 @@ poetry run papyrus references prepare-catalog \
   --catalog corpora/<corpus-key>/metadata/catalog.json \
   --output .papyrus-runs/<run-id>/<corpus-key>-prepared-catalog.json
 
-poetry run papyrus ops categories import-config --config <steering.yml>
-poetry run papyrus knowledge concepts import-types --config corpora/papyrus-semantic-relation-types.yml
+poetry run papyrus knowledge topics import-config --config <steering.yml>
+poetry run papyrus knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml
 ```
 
 Register source materials:
@@ -156,13 +156,13 @@ poetry run papyrus references export-scope-training \
 Preview and create re-index work:
 
 ```bash
-poetry run papyrus analysis reindex-plan \
+poetry run papyrus system analysis preview-reindex \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile global-topic-granularity \
   --corpus-key <corpus-key> \
   --override targetTopicRange=10:20
 
-poetry run papyrus analysis create-reindex-assignment \
+poetry run papyrus --auth iam system analysis create-reindex-assignment \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile global-topic-granularity \
   --corpus-key <corpus-key> \
@@ -173,14 +173,14 @@ poetry run papyrus analysis create-reindex-assignment \
 Execute from claimed assignment metadata:
 
 ```bash
-poetry run papyrus analysis execute-assignment \
+poetry run papyrus --auth iam system analysis run-assignment \
   --assignment <analysis-assignment-id>
 ```
 
 Immediate assignment-backed run (create, claim, execute, complete):
 
 ```bash
-poetry run papyrus analysis run-now \
+poetry run papyrus --auth iam system analysis run-profile \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile global-topic-granularity \
   --corpus-key <corpus-key> \
@@ -224,19 +224,19 @@ When expected top-level topics are missing or unclear, sculpt a draft category
 set instead of trying to tune BERTopic into the exact desired taxonomy:
 
 ```bash
-poetry run papyrus knowledge topics draft-create \
+poetry run papyrus knowledge topics create-draft \
   --from-category-set <current-category-set-id> \
   --title "Initial topic sculpting pass" \
 
 
-poetry run papyrus knowledge topics draft-add-topic \
+poetry run papyrus knowledge topics add-draft-topic \
   --category-set <draft-category-set-id> \
   --display-name "<expected topic>" \
   --short-title "<one-or-two-word label>" \
   --subtitle "<short description>" \
 
 
-poetry run papyrus references label \
+poetry run papyrus references add-label \
   --reference <accepted-reference-id-or-item-id> \
   --category <category-key-or-lineage-id> \
   --category-set <draft-category-set-id> \
@@ -258,7 +258,7 @@ poetry run papyrus knowledge topics export-classifier-seed-manifest \
 Use that manifest in `canonical-topic-classifier` retraining:
 
 ```bash
-poetry run papyrus analysis preview-reindex \
+poetry run papyrus system analysis preview-reindex \
   --profiles corpora/papyrus-analysis-profiles.yml \
   --profile canonical-topic-classifier \
   --corpus-key <corpus-key> \
@@ -292,7 +292,7 @@ When rehearsing destructive sandbox rebuilds, GraphQL payload rows and S3
 payload objects must be kept together. Use:
 
 ```bash
-poetry run papyrus ops content delete all --yes --delete-attachments
+poetry run papyrus system content delete all --yes --delete-attachments
 ```
 
 to reset GraphQL records and delete associated `newsroom/payloads/` objects.
@@ -300,8 +300,8 @@ If a previous reset deleted rows but left S3 payloads behind, run a dry-run
 first, then apply:
 
 ```bash
-poetry run papyrus sections prune-attachments
-poetry run papyrus sections prune-attachments
+poetry run papyrus system content prune-attachments
+poetry run papyrus system content prune-attachments
 ```
 
 This cleanup is only for operational payload attachments. Do not use it for

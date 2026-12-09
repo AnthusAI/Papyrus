@@ -11,14 +11,17 @@ from typing import TYPE_CHECKING, Any, Mapping
 
 from papyrus_content import console_links
 
-from . import budget as budget_module, link_reads
+from . import blocked_drafts
+from . import budget as budget_module
+from . import link_reads, thread
+from .channel import reported
 from .deliveries import Deliveries
 from .drafting import DraftRefused, draft_announcement
 from .eligibility import verdict
 from .post import tagged_link
 from .records import ATTEMPT_SENT, BLOCKED, attempt_log
 from .rules import OFF, SettingsIncomplete, money
-from .x_account import NOT_CONNECTED, AnnouncementError
+from .x_account import NOT_CONNECTED, AnnouncementError, has_media_permission
 from .x_runner import SpendControl, resume_blocked
 
 if TYPE_CHECKING:   # the X part imports the review policy, which imports the operation table that imports this module's handlers
@@ -71,7 +74,7 @@ def proposed_settings(services: Services, changes: Mapping[str, Any]) -> dict[st
     proposed = dict(document)
     if any(name in changes for name in ("rules", "addRules", "changeRules", "removeRules")):
         proposed["rules"] = edited_rules(document["rules"], changes)
-    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireReviewedSource"):
+    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireReviewedSource", "requireNativeImage", "articleThreads"):
         if name in changes:
             proposed[name] = changes[name]
     if "spacing" in changes:
@@ -91,24 +94,51 @@ def proposed_settings(services: Services, changes: Mapping[str, Any]) -> dict[st
     return proposed
 
 
+def _check_native_image_connection(services: Services, proposed: Mapping[str, Any]) -> None:
+    """Do not enable native image delivery until the existing OAuth grant includes upload scope."""
+    if not proposed.get("requireNativeImage"):
+        return
+    connection = services.control.connection()
+    if not reported(connection, "nativeImageUpload"):
+        raise AnnouncementError("native_image_unsupported", "The installed Caducus release cannot attach required native cover images yet. No post was sent.")
+    scopes = set(connection.get("scopes") or ())
+    if not has_media_permission(scopes):
+        raise AnnouncementError("media_scope_needed", "Reconnect the connected X account and grant it permission to upload media before requiring native cover images. No post was sent.")
+
+
+def _check_thread_connection(services: Services, proposed: Mapping[str, Any]) -> None:
+    """Do not turn illustrated threads on, with announcements On, until the Caducus that sends (the backend's, as its X status reports it) can post one and the existing OAuth grant
+    includes upload scope. The caller's own install is never asked: it is not the sender."""
+    connection = services.control.connection()
+    refusal = thread.setting_refusal(proposed, connection.get("scopes") or (), reported(connection, "articleThreads"))
+    if refusal:
+        raise AnnouncementError(*refusal)
+
+
 def check_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
     """The settings the changes would make, every rule checked and each rule's ``effectiveFrom`` set as a save would set it; nothing is written (``settings check``, ``settings set --dry-run``)."""
-    return services.control.settings.checked(proposed_settings(services, changes), services.control.connection().get("connection") or NOT_CONNECTED)
+    proposed = proposed_settings(services, changes)
+    _check_native_image_connection(services, proposed)
+    _check_thread_connection(services, proposed)
+    return services.control.settings.checked(proposed, services.control.connection().get("connection") or NOT_CONNECTED)
 
 
 def update_settings(services: Services, changes: Mapping[str, Any], *, by: str) -> dict[str, Any]:
     """Apply flat changes to the settings document, which checks every rule (``settings.AnnouncementSettings.save``) and raises ``AnnouncementError`` with a plain
     sentence. Deliveries that waited on a guard are put back when the change lifts it (a bigger budget, a connected account, a billing cycle day)."""
-    services.control.settings.save(proposed_settings(services, changes), services.control.connection().get("connection") or NOT_CONNECTED)
+    proposed = proposed_settings(services, changes)
+    _check_native_image_connection(services, proposed)
+    _check_thread_connection(services, proposed)
+    services.control.settings.save(proposed, services.control.connection().get("connection") or NOT_CONNECTED)
     return {"settings": services.control.settings.read(), "released": _release(services, by)}
 
 
-def pause_announcements(services: Services, *, by: str) -> dict[str, Any]:
-    return services.control.settings.manual_pause(True, by)
+def pause_announcements(services: Services, *, by: str, reason: str | None = None) -> dict[str, Any]:
+    return services.control.settings.manual_pause(True, by, reason)
 
 
-def resume_announcements(services: Services, *, by: str) -> dict[str, Any]:
-    document = services.control.settings.manual_pause(False, by)
+def resume_announcements(services: Services, *, by: str, reason: str | None = None) -> dict[str, Any]:
+    document = services.control.settings.manual_pause(False, by, reason)
     return {"released": _release(services, by), "settings": document}
 
 
@@ -121,14 +151,20 @@ def preview(services: Services, lineage_id: str) -> dict[str, Any]:
     link = tagged_link(services.x.site_origin().rstrip("/") + story.path)
     learned = services.x.learned() if services.x.learned is not None else None
     try:
-        draft = draft_announcement(story, link, guidelines=services.x.guidelines_for(story), llm=services.x.llm, judge=services.x.judge, rule_lane=services.x.rule_lane,
-                                   model=services.x.model, learned=learned.prompt if learned else "",
-                                   hashtags=services.x.hashtags(story.lineage_id) if services.x.hashtags else None, activity=services.x.activity)
+        if thread.enabled(settings, story):
+            draft = thread.draft_thread(story, link, guidelines=services.x.guidelines_for(story), llm=services.x.llm, judge=services.x.judge, rule_lane=services.x.rule_lane,
+                                        model=services.x.model, prices=settings["prices"])
+        else:
+            draft = draft_announcement(story, link, guidelines=services.x.guidelines_for(story), llm=services.x.llm, judge=services.x.judge, rule_lane=services.x.rule_lane,
+                                       model=services.x.model, learned=learned.prompt if learned else "",
+                                       hashtags=services.x.hashtags(story.lineage_id) if services.x.hashtags else None, activity=services.x.activity,
+                                       previous=services.x.said(story) if services.x.said else None)
     except DraftRefused as refused:
         return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": "", "post": "", "link": link, "weight": 0, "checks": [], "passed": False,
                 "failures": [str(refused)], "sent": False}
     return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": draft.text, "post": draft.post, "link": link,
-            "weight": draft.weight, "checks": draft.checks, "passed": draft.passed, "failures": draft.failures, "sent": False, "hashtags": draft.hashtags}
+            "weight": draft.weight, "checks": draft.checks, "passed": draft.passed, "failures": draft.failures, "sent": False, "hashtags": draft.hashtags,
+            **({"thread": [{"kind": post.kind, "text": post.text, "media": post.media} for post in draft.posts]} if isinstance(draft, thread.ThreadDraft) else {})}
 
 
 #: The window the budget suggestion reads: the site's own pace over the last two months (the design's "last two months").
@@ -188,7 +224,7 @@ def blocked_stories(services: Services) -> list[dict[str, Any]]:
             continue
         stories = [{"lineageId": link["objectLineageId"]} for link in link_reads.stories_of_announcement(services.client, row["announcementId"])]
         waiting.append({"delivery": row["id"], "announcementId": row["announcementId"], "stories": stories, "reason": row.get("blockedReason") or "", "words": f"Blocked: {row.get('blockedReason') or 'waiting'}",
-                        "since": row.get("updatedAt")})
+                        "nextStep": blocked_drafts.next_step(row), "since": row.get("updatedAt")})
     return waiting
 
 

@@ -23,6 +23,20 @@ def procedure_version() -> str:
         return "papyrus-newsroom (source checkout)"
 
 
+def _hand_back_to_dispatcher(client, wanted: dict[str, Any], *, run_key: str, reason: str, automation_id: str | None) -> None:
+    """Put the request back to ``wanted`` under an automation, since the dispatcher starts only a request that names one: the run's own, else the one the request
+    already names, else the site's translate-on-publish automation (a person's in-process run has none of the first two). With none of them there is nobody to start
+    the next wake, so the request says that and ends ``waiting``, never ``wanted`` for a dispatcher that will skip it."""
+    from .auto import site_automation
+
+    continuing = automation_id or wanted.get("automationId") or site_automation(client)
+    if continuing:
+        desired_state.requeue(client, wanted, run_key=run_key, reason=reason, automation_id=continuing)
+    else:
+        desired_state.record_outcome(client, wanted, state="waiting", run_key=run_key,
+                                     reason=f"{reason} No automation continues it: run `papyrus stories localize` again, or name one with `languages.auto`.")
+
+
 def localize_story(client, *, story: str, language: str, ceiling_usd: float | None = None, source_version: int | None = None, automation_id: str | None = None,
                    procedure_key: str | None = None, deadline: float | None = None, clock: Callable[[], float] | None = None,
                    models: Callable[[Spend], LocalizeModels] | None = None) -> dict[str, Any]:
@@ -74,7 +88,7 @@ def localize_story(client, *, story: str, language: str, ceiling_usd: float | No
         finish(request, stages, outcome)
     state = "unchanged" if outcome.get("repeated") else outcome["outcome"]
     if outcome.get("requeue"):   # the time window ended the run, not a verdict: the request goes back to the dispatcher for a new wake
-        desired_state.requeue(client, wanted, run_key=request.run_key, reason=outcome["reason"])
+        _hand_back_to_dispatcher(client, wanted, run_key=request.run_key, reason=outcome["reason"], automation_id=automation_id)
     else:
         desired_state.record_outcome(client, wanted, state=state, run_key=request.run_key, reason=outcome["reason"])
     return {"story": request.localization_lineage, "language": request.language, "version": version,

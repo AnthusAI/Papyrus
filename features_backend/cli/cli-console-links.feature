@@ -125,7 +125,7 @@ Feature: The CLI hands an editor the console link of the item it worked on
     Examples:
       | command      | ending                                           |
       | stories create | /newsroom/articles/item-created-v1             |
-      | stories save-version | /newsroom/articles/item-story-v3         |
+      | stories save-revision-from-files | /newsroom/articles/item-story-v3         |
       | stories show | /newsroom/articles/item-story-v2                 |
 
   Scenario: references show prints the Reference's console link
@@ -140,7 +140,7 @@ Feature: The CLI hands an editor the console link of the item it worked on
     And the links command output is complete and nothing failed
 
   Scenario: A draft save names the exact version, never only the lineage
-    When the person runs the "stories save-version" command
+    When the person runs the "stories save-revision-from-files" command
     Then the "story" console row is the editor page of the version just saved
     And the "story" console row has no "open=" drawer query
     And a "console" row for the "story-board" link ends with "/newsroom/articles?open=contentItem%3Aitem-story"

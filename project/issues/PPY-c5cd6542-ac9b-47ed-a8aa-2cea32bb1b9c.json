@@ -3,7 +3,7 @@
   "title": "Pinned translation block under changed English was published silently",
   "description": "A person's pinned block whose English source changed or was removed was kept and recorded as a conflict in provenance, but the run did not hold, so a stale paragraph (the 'relaunch' paragraph in the Spanish journalism translation) went out. Fixed on branch fix/localize-conflict-holds: a conflict now holds the run with the paragraph numbers.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,25 @@
       "text": "Merged as PR 1670 on 2026-11-18: a pinned block under changed English now holds the run.",
       "created_at": "2026-11-18T12:40:27.196158Z",
       "comment_type": "default"
+    },
+    {
+      "id": "34245596-ead7-4803-a001-d30d5884efb5",
+      "author": "home",
+      "text": "Done on develop: PR #1670 (c28078b75) holds a translation run whose pinned wording no longer matches the English.",
+      "created_at": "2026-12-08T21:20:27.054382Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9a8381b1-50c0-446f-b851-63e1bfc05df3",
+      "author": "home",
+      "text": "Done on develop: PR #1670 (c28078b75) holds a translation run whose pinned wording no longer matches the English.",
+      "created_at": "2026-12-08T21:20:46.152314Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-18T12:24:35.342982Z",
-  "updated_at": "2026-11-18T12:40:27.196900Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:46.152537Z",
+  "closed_at": "2026-12-08T21:20:27.169705Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

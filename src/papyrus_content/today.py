@@ -16,15 +16,13 @@ A responsibility's row is keyed by the run's `responsibility` (slice A1); a run 
 with neither by its procedure. Outcomes are the five words of `run_outcomes`, each shown with its mark; a run that has no outcome is
 counted in words too (`Not finished yet`, `Recorded before outcomes`), so every run is in exactly one count.
 
-Above what ran come Waiting for you, Needs attention and Due today (`today_attention`): the things only a person can move, each with its one
+Above what ran come Waiting for you, Going out unless you stop it, Needs attention and Due today (`today_attention`): the things only a person can move, each with its one
 action, then what will happen in the day unless someone acts. The day and every time on it are in the site's time zone (its publication.timeZone)
 unless the caller names another; a site that names none is shown in UTC, and Today says so.
 """
 from __future__ import annotations
 
-import json
 import re
-import sys
 from datetime import datetime, time, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -201,6 +199,7 @@ def today_overview(client, *, day: str | None = None, time_zone: str | None = No
     return {
         "state": "ready", "asOf": _instant(moment), **bounds, "timeZoneSource": source, "timeZoneNote": NO_SITE_ZONE if source == "none" else None,
         "waiting": today_attention.waiting_for_you(open_requests, zone, bounds["day"]),
+        "goingOut": today_attention.going_out(client, moment, zone, bounds["day"]),
         "attention": today_attention.needs_attention(run_attention.list_attention(client), overdue_entries, open_requests, zone, bounds["day"]),
         "due": today_attention.due_today(client, bounds, zone, automation_rows, open_requests, moment),
         "overdue": overdue_entries, "rows": rows, "didNotRun": did_not_run(records, runs), "sends": sends_of_day(client, bounds),
@@ -272,6 +271,11 @@ def waiting_text(entry: dict[str, Any]) -> str:
     return f"{body}  [{action['words']}{command}]"
 
 
+def going_out_text(entry: dict[str, Any]) -> str:
+    """One line of Going out unless you stop it: the mark, the words, and its one action with the command that does it."""
+    return f"⏳ {entry['words']}  [{entry['action']['words']}: {entry['action']['command']}]"
+
+
 def due_text(entry: dict[str, Any]) -> str:
     detail = f" ({entry['detail']})" if entry.get("detail") else ""
     return f"{entry['local']}  {entry['words']}: {entry['title']}{detail}"
@@ -286,10 +290,14 @@ def render(overview: dict[str, Any]) -> list[str]:
     totals = overview["totals"]
     for heading, entries, empty, shown in (
             ("WAITING FOR YOU", overview["waiting"], "Nothing is waiting for you.", waiting_text),
+            ("GOING OUT UNLESS YOU STOP IT", overview.get("goingOut") or [], "Nothing is going out on its own.", going_out_text),
             ("NEEDS ATTENTION", overview["attention"], "Nothing needs attention.", waiting_text),
             ("DUE TODAY", overview["due"], "Nothing is due in this day.", due_text)):
-        lines.append(f"{heading} ({len(entries)})")
+        total = overview.get("attentionCount", len(entries)) if entries is overview["attention"] else len(entries)
+        lines.append(f"{heading} ({len(entries)} of {total})" if total > len(entries) else f"{heading} ({total})")
         lines.extend([f"  {shown(entry)}" for entry in entries] or [f"  {empty}"])
+        if entries is overview["attention"] and overview.get("attentionNextToken"):
+            lines.append(f"  more: papyrus today --attention-next-token {overview['attentionNextToken']} (--attention-limit N sets the page, 1 to 200)")
     lines.append(f"WHAT RAN · {totals['runs']} run{'' if totals['runs'] == 1 else 's'} · {cost_text(totals)}")
     if not overview["rows"]:
         lines.append("  Nothing ran in this day.")
@@ -300,7 +308,7 @@ def render(overview: dict[str, Any]) -> list[str]:
                 mark, words = OUTCOME_SHOWN[outcome]
                 lines.append(f"    {mark} {words}: {reasons_text(group['reasons'][outcome])}")
         for target in group["automationIds"]:
-            lines.append(f"    runs: papyrus automations runs --id {target}")
+            lines.append(f"    runs: papyrus procedures list-runs --id {target}")
     if overview["sends"]:
         lines.append(f"SENDS · {len(overview['sends'])} email send{'' if len(overview['sends']) == 1 else 's'}")
         lines.extend(f"  {send_text(send)}" for send in overview["sends"])
@@ -311,41 +319,15 @@ def render(overview: dict[str, Any]) -> list[str]:
     return lines
 
 
-def print_runs(overview: dict[str, Any], out) -> None:
+def run_lines(overview: dict[str, Any]) -> list[str]:
+    """One tab-separated line per run, under the text of Today, for ``papyrus today --runs``."""
+    lines = []
     for group in overview["rows"]:
         for run in group["runs"]:
             reason = run["error"] or ""
             cost = "cost unknown" if run["costUsd"] is None else dollars(run["costUsd"])
-            print("\t".join(str(part) for part in ("run", group["title"], run["requestedAt"] or "", run["outcomeShown"], run["runId"] or "-", cost, reason)), file=out)
-
-
-def command(options: dict[str, Any], *, as_json: bool, client=None, out=None, now: datetime | None = None) -> int:
-    """`papyrus today [--day YYYY-MM-DD] [--time-zone ZONE] [--runs] [--json] [--site HOST]`. Asks the site's own `todayOverview` with the
-    signed-in session (editors and admins); the server does the index reads."""
-    from . import signed_in_lane as lane
-    from .options import parse_boolean_option
-    out = out or sys.stdout
-    try:
-        day = options.get("day") if isinstance(options.get("day"), str) else None
-        zone = options.get("time-zone") if isinstance(options.get("time-zone"), str) else None
-        site = options.get("site") if isinstance(options.get("site"), str) else None
-        client = client or lane.client(site)
-        overview = lane.fetch(client, OVERVIEW_QUERY, "todayOverview", {"day": day, "timeZone": zone}, noun="Today",
-                              forbidden=lambda: lane.Refusal("Refused: Today is for editors and admins; your signed-in account does not have that access."))
-        if overview.get("state") != "ready":
-            raise lane.Refusal("Today is unavailable for this site right now." if overview.get("state") == "unavailable"
-                               else f"Today refused the request: {overview.get('message') or overview.get('error') or 'bad request'}")
-    except lane.Refusal as refusal:
-        print(str(refusal), file=sys.stderr)
-        return 2
-    if as_json:
-        print(json.dumps({"ok": True, "command": "today", **overview}, indent=2, default=str), file=out)
-        return 0
-    for line in render(overview):
-        print(line, file=out)
-    if parse_boolean_option(options.get("runs"), False, "--runs"):
-        print_runs(overview, out)
-    return 0
+            lines.append("\t".join(str(part) for part in ("run", group["title"], run["requestedAt"] or "", run["outcomeShown"], run["runId"] or "-", cost, reason)))
+    return lines
 
 
 OVERVIEW_QUERY = "query TodayOverview($day: String, $timeZone: String) { todayOverview(day: $day, timeZone: $timeZone) }"

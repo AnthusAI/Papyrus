@@ -21,17 +21,28 @@ export type AnnouncementRule = {
   effectiveFrom?: string | null;
 };
 
+/** The pause. After it is lifted the record keeps the pause that was lifted and who resumed it, when and why, so the page (and `papyrus announcements show-settings`) can still say. */
+export type PauseState = {
+  paused: boolean; reason: PauseReason | null; detail: string | null; by: string | null; at: string | null;
+  lastPause?: { reason: PauseReason | null; detail: string | null; by: string | null; at: string | null } | null;
+  lastResume?: { by: string; at: string; detail?: string | null } | null;
+};
+
 export type AnnouncementSettings = {
   mode: AnnouncementMode;
-  pause: { paused: boolean; reason: PauseReason | null; detail: string | null; by: string | null; at: string | null };
+  pause: PauseState;
   /** Ordered; may be empty (nothing is announced while it is). Rules are numbered from 1 in this order. */
   rules: AnnouncementRule[];
   /** Site-wide; the page does not edit it and sends it back unchanged. */
   requireReviewedSource?: boolean;
+  /** Fail closed unless an automated single-Story announcement has a validated native X cover. */
+  requireNativeImage?: boolean;
+  /** Off by default. When on, an Article (never a Post) is announced as an illustrated thread (src/papyrus_content/announcements/thread.py). */
+  articleThreads?: boolean;
   budget: number | null;
   billingCycleDay?: number | null;
   opportunities?: OpportunitySettings;
-  prices: { createPost: number; createPostWithUrl: number; deletePost: number; readPost: number; asOf: string };
+  prices: { createPost: number; createPostWithUrl: number; deletePost: number; readPost: number; mediaUpload?: number | null; asOf: string };
   labelConfirmed: boolean;
   /** How long a Delivery stays a draft that people edit, and how long before its release it locks (src/papyrus_content/announcements/edit_windows.py). */
   editWindows?: EditWindow[];
@@ -51,6 +62,8 @@ export type XStatus = {
   connectedAt: string | null;
   lastRefreshAt: string | null;
   refreshHealth: { healthy: boolean; error: string | null };
+  /** What the Caducus that sends (the backend's) can do, reported by the backend; absent from a backend that predates it. */
+  capabilities?: { articleThreads?: boolean; nativeImageUpload?: boolean };
 };
 
 export type XUsage = { postsThisCycle: string | null; postCap: string | null; capResetDay: number | null };
@@ -161,6 +174,21 @@ export function pauseText(pause: AnnouncementSettings["pause"]): string {
   return `Paused${who}${when}: ${why}.${pause.detail && pause.reason !== "manual" ? ` ${pause.detail}` : ""}`;
 }
 
+/** The last pause and the last resume, who and when and why, in words. Empty when announcements were never paused. Kept after a resume so it can be checked. */
+export function pauseHistoryWords(pause: PauseState): { kind: "pause" | "resume"; text: string }[] {
+  const lines: { kind: "pause" | "resume"; text: string }[] = [];
+  const last = pause.paused ? { reason: pause.reason, detail: pause.detail, by: pause.by, at: pause.at } : pause.lastPause;
+  if (last && !pause.paused) {
+    const who = last.by && last.by !== "system" ? ` by ${last.by}` : last.by === "system" ? " by the system" : "";
+    lines.push({ kind: "pause", text: `Last paused${who}, ${formatWhen(last.at)}${last.detail ? `: ${last.detail}` : ""}` });
+  }
+  if (pause.lastResume) {
+    const { by, at, detail } = pause.lastResume;
+    lines.push({ kind: "resume", text: `Last resumed${by === "system" ? " by the system" : ` by ${by}`}, ${formatWhen(at)}${detail ? `: ${detail}` : ""}` });
+  }
+  return lines;
+}
+
 export function connectionWords(status: XStatus): string {
   if (status.connection === "connected") return `Connected: @${status.handle}`;
   if (status.connection === "needs_reconnecting") return `Needs reconnecting${status.handle ? ` (@${status.handle})` : ""}`;
@@ -186,3 +214,7 @@ export function failureText(failure: AnnouncementFailure): string {
 export function toggled<T>(list: readonly T[], value: T): T[] {
   return list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value];
 }
+
+/** X renamed its media upload scope to `media`; `media.write` is the deprecated alias, and connections that hold it keep working. */
+export const hasMediaPermission = (scopes: readonly string[] | undefined | null): boolean =>
+  Boolean(scopes?.includes("media") || scopes?.includes("media.write"));

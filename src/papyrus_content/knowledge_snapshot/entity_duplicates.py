@@ -14,7 +14,7 @@ candidate, and the AI review asks it before it accepts a generated node.
 * ``containment``: one name is a whole-word start or end of the other (``Redwood``, ``Redwood Research``), for organizations.
 
 A hit says what to do: ``resolve`` (the same thing under another spelling: link the mention to the entity and add the name as an alias) or
-``propose`` (it looks the same; a person decides). Nothing is merged here; ``entities merge`` is the command that merges two entities.
+``propose`` (it looks the same; a person decides). Nothing is merged here; ``knowledge concepts merge`` is the command that merges two entities.
 
 Pure: rows in, a hit or ``None`` out. A rejected or superseded node is never a target. Names of different kinds are never duplicates (a model and the
 lab that made it share a name); that is an ambiguity, which ``entities add`` tags with the disambiguation concept.
@@ -343,7 +343,7 @@ def duplicate_proposal(
     now: str,
 ) -> dict:
     """The ``SteeringProposal`` that asks a person about a hit. For a candidate that is a node (the AI review) it is a ``merge-graph-entity``: merge the
-    candidate into the entity (``entities merge``). For a candidate that is only a name (the extractor) it is an ``entity-alias-edit``: add the name to
+    candidate into the entity (``knowledge concepts merge``). For a candidate that is only a name (the extractor) it is an ``entity-alias-edit``: add the name to
     the entity (``entities alias``). One proposal per candidate and entity, so a rerun files nothing new, and the row is created once (a person's decision on it stays)."""
     merge = candidate is not None
     summary = json.dumps(
@@ -370,7 +370,7 @@ def duplicate_proposal(
         "summary": summary,
         "graphEntityId": hit.key,
         "displayName": hit.candidate_name,
-        "description": hit.sentence() + (f" Merge it with `knowledge entities merge --from {candidate['nodeKey']} --into {hit.key}`." if merge else f" Add it with `knowledge entities alias --key {hit.key} --add {hit.candidate_name!r}`."),
+        "description": hit.sentence() + (f" Merge it with `knowledge concepts merge {candidate['nodeKey']} --into {hit.key} --revision <the Concept's revision from knowledge proposals show>`." if merge else f" Add it with `knowledge concepts edit-aliases --key {hit.key} --add {hit.candidate_name!r}`."),
         "proposedAt": now,
         "updatedAt": now,
     }

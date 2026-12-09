@@ -1,12 +1,12 @@
 """Optional step of the scheduled knowledge run, after trend-drafts: write up the items the site's monitors found (docs/knowledge-cloud-run.md).
 
-Runs `papyrus ideas monitor-stories --site <publication> --store items --limit <N> --json` once. It files private ideas (Items at the `idea` stage, one per chosen item, each citing its source and naming the monitor) and raises one soft review request; nothing is published. The
+Runs `papyrus ideas generate-from-monitors --site <publication> --store items --limit <N> --json` once. It files private ideas (Items at the `idea` stage, one per chosen item, each citing its source and naming the monitor) and raises one soft review request; nothing is published. The
 command picks the items itself, from the References the site's monitors delivered, ranked by the relevance Cyclotron's verdict, and never
 drafts the same Reference twice, so the step can run on every execution.
 
 It records its cost in the run ledger like a stage: one row, `<ISO week>#<execution>#monitor-stories`, with `details.cost` (Fargate compute
 for the step plus the model calls the command made, priced from the usage the API returned). The run's own total, written by `projection`,
-does not include it (it is written before this step runs); `papyrus knowledge runs` shows the row.
+does not include it (it is written before this step runs); `papyrus knowledge runs list` shows the row.
 
 This script never fails the run: every problem is logged as `monitor-stories: skipped: <reason>` or `monitor-stories: failed: <reason>` and
 the exit status is 0. It reads the OpenAI key from SSM at run time and hands it to the child process only; the key is never printed. Accounting
@@ -53,7 +53,7 @@ def exclude_flags(environment: Mapping[str, str]) -> list[str]:
 def command_for(publication: str, limit: int, corpus_key: str = "", excluded_hosts: list[str] | None = None) -> list[str]:
     """``corpus_key`` is the knowledge corpus the site's References live in; empty means the corpus named like the publication."""
     corpus = ["--corpus-key", corpus_key] if corpus_key and corpus_key != publication else []
-    return ["papyrus", "ideas", "monitor-stories", "--site", publication, *corpus, "--store", "items", "--limit", str(limit), *(excluded_hosts or []), "--json"]
+    return ["papyrus", "ideas", "generate-from-monitors", "--site", publication, *corpus, "--store", "items", "--limit", str(limit), *(excluded_hosts or []), "--json"]
 
 
 def read_openai_key(parameter: str) -> str:
@@ -142,7 +142,7 @@ def run(environment: Mapping[str, str], *, read_key: Callable[[str], str] = read
         print("+ " + " ".join(command), flush=True)
         status, output = execute(command, child_environment)
         if status != 0:
-            raise RuntimeError(f"`papyrus ideas monitor-stories` exited with {status}")
+            raise RuntimeError(f"`papyrus ideas generate-from-monitors` exited with {status}")
         run_record = parse_run(output)
     except Exception as error:
         ledger.fail(STAGE, f"{type(error).__name__}: {error}", cost_of(run_record, environment, clock, attempt, ledger, task_info))

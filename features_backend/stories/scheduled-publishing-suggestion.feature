@@ -4,7 +4,7 @@ Feature: The newsroom suggests a time for a scheduled Story from the publication
   with the moment of the first one. It reads nothing else about the past: no Story is read to make a suggestion. The suggestion is the earliest hour after both now and
   the latest scheduled time plus the publication's mean gap between first publications, in the hour of the following day the publication has used most. There is no fixed
   spacing and no fixed window, so a publication that publishes hourly gets hourly slots and one that publishes twice a week gets that. An editor may always pick another
-  time. A publication with no history gets no suggestion, and is told why. The same read serves the console, `papyrus stories schedule-suggest` and the agents' tool.
+  time. A publication with no history gets no suggestion, and is told why. The same read serves the console, `papyrus stories suggest-publish-time` and the agents' tool.
 
   Background:
     Given the publication's time zone is America/New_York
@@ -46,12 +46,12 @@ Feature: The newsroom suggests a time for a scheduled Story from the publication
   Scenario: The command line suggests a time
     Given the publication first published a Story at 09:00 New York time on each weekday from 26 October to 6 November 2026
     And the Story "Robots in the warehouse" has 3 versions
-    When an agent types "papyrus stories schedule-suggest"
+    When an agent types "papyrus stories suggest-publish-time"
     Then the output suggests "Wed 11 Nov 2026, 09:00 EST"
 
   Scenario: The command line says when there is nothing to suggest
     Given the publication has published nothing yet
-    When an agent types "papyrus stories schedule-suggest"
+    When an agent types "papyrus stories suggest-publish-time"
     Then the output says there is no suggestion yet
 
   Scenario: The agents' tool is the same table

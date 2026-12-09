@@ -34,8 +34,8 @@ Feature: The rating agent is the first core agent definition
     When the engine's core definitions are validated
     Then the definition "rate" names no rung, pause, budget or model
 
-  Scenario: papyrus agents validate accepts the engine's core definitions
-    When papyrus agents validate is run on the engine's core definitions with the network closed
+  Scenario: papyrus procedures validate-definitions accepts the engine's core definitions
+    When papyrus procedures validate-definitions is run on the engine's core definitions with the network closed
     Then the command exits with status 0
     And the answer lists "rate" among the definitions using the operation "guidelines_resolve"
 

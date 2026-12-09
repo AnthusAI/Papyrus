@@ -61,8 +61,8 @@ class Functions:
 
         return AnnouncementSettings(Snapshot(self.read()), time.time).checked(proposed, connection_status)
 
-    def manual_pause(self, paused: bool, by: str) -> dict:
-        return self._call("announcementsPause", {"paused": paused}, mutation=True)["settings"]
+    def manual_pause(self, paused: bool, by: str, reason: str | None = None) -> dict:
+        return self._call("announcementsPause", {"paused": paused, **({"reason": reason} if reason else {})}, mutation=True)["settings"]
 
     def status(self) -> dict:
         return self._call("announcementsXStatus", {})["status"]
@@ -143,13 +143,27 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
 
         return learned_examples.load(Deliveries(client), channel="x", kind="story_published", words_of=lambda text: LINK.sub("", text).strip())
 
+    def said(story):
+        from . import previous_said
+        from .x_announce import CHANNEL
+
+        settings = functions.read()
+        account = str(settings.get("accountId") or "")
+        if not account:
+            return None
+        def concepts_of(lineage):
+            return story_hashtags(client, lineage)
+
+        about = {story.lineage_id, *concepts_of(story.lineage_id)}
+        return previous_said.read_previous(Deliveries(client), channel=CHANNEL, account_id=account, about=about, subject_of=previous_said.subject_reader(client, concepts_of))
+
     if model and llm is None:
         llm, judge = _lazy_model()
     functions = functions or Functions(client)
     style = environment.get(STYLE_ENV, "html")
-    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, item_url_style=style), site_origin=origin,
+    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, item_url_style=style, site_origin=origin()), site_origin=origin,
                      guidelines_for=guidelines_for, llm=llm, judge=judge, model=DEFAULT_LLM_MODEL, learned=learned, guideline_layers=guideline_layers,
-                     hashtags=lambda lineage: story_hashtags(client, lineage), activity=site_activity(environment, functions.status))
+                     hashtags=lambda lineage: story_hashtags(client, lineage), activity=site_activity(environment, functions.status), said=said)
 
 
 def build_services(client: Any, environ: Mapping[str, str] | None = None, *, model: bool = False, llm: Any = None, judge: Any = None, guidelines_text: str | None = None,
@@ -178,14 +192,14 @@ def dry_run(client, arguments: dict, caller: Caller, services: Services) -> Outc
 
 
 def pause(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
-    settings = _refusal(lambda: operations.pause_announcements(services, by=_caller_name(caller)))
+    settings = _refusal(lambda: operations.pause_announcements(services, by=_caller_name(caller), reason=arguments.get("reason")))
     return Outcome({"paused": settings["pause"]["paused"], "pausedBy": settings["pause"]["by"], "pausedAt": settings["pause"]["at"], "pauseReason": settings["pause"]["detail"]},
                    _publication(client))
 
 
 def resume(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
-    done = _refusal(lambda: operations.resume_announcements(services, by=_caller_name(caller)))
-    return Outcome({"released": done["released"], "paused": done["settings"]["pause"]["paused"]}, _publication(client))
+    done = _refusal(lambda: operations.resume_announcements(services, by=_caller_name(caller), reason=arguments.get("reason")))
+    return Outcome({"released": done["released"], "paused": done["settings"]["pause"]["paused"], "lastResume": done["settings"]["pause"].get("lastResume")}, _publication(client))
 
 
 def settings_show(client, arguments: dict, caller: Caller, services: Services) -> Outcome:
@@ -254,7 +268,7 @@ ANNOUNCEMENT_HANDLERS: dict[str, tuple[Callable[..., Outcome], bool]] = {
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ: Mapping[str, str] | None = None, *, llm: Any = None, judge: Any = None, guidelines_text: str | None = None,
-                       files: Any = None, functions: Any = None, now: Callable[[], Any] | None = None) -> dict[str, Handler]:
+                       files: Any = None, functions: Any = None, now: Callable[[], Any] | None = None, door: bool | None = None) -> dict[str, Handler]:
     def factory():
         if client_factory is not None:
             return client_factory()
@@ -262,10 +276,14 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, environ:
 
         return create_authoring_client()[0]
 
-    def wrap(function, drafts: bool):
+    def wrap(name: str, function, drafts: bool):
         def handler(arguments: dict, caller: Caller) -> Outcome:
+            from .review_handlers import through_write_door, uses_write_door
+
             client = factory()
+            if uses_write_door(name, client_factory, door):   # a Delivery is the pipeline's record: a person's retry is written by the announcements write door
+                return through_write_door(name, arguments, caller, client)
             return function(client, arguments, caller, build_services(client, environ, model=drafts, llm=llm, judge=judge, guidelines_text=guidelines_text, files=files, functions=functions, now=now))
         return handler
 
-    return {name: wrap(function, drafts) for name, (function, drafts) in ANNOUNCEMENT_HANDLERS.items()}
+    return {name: wrap(name, function, drafts) for name, (function, drafts) in ANNOUNCEMENT_HANDLERS.items()}

@@ -6,7 +6,7 @@ is stored twice and no Message is written: the labels are read from the Items, w
 
 Two uses, both read-only:
 
-* ``feedback_entries``: ``{title, verdict, note}`` entries in the shape ``ideas synthesize --feedback`` and review steering already use, so a declined
+* ``feedback_entries``: ``{title, verdict, note}`` entries in the shape ``ideas generate-from-digest --feedback`` and review steering already use, so a declined
   angle is not proposed again and the model sees the reasons.
 * ``export_rows``: JSON Lines rows in the priming import shape (``priming_export``), one per decided idea, for a Cyclotron over ideas (classifier
   ``idea-accept``: accepted is ``include``, declined is ``exclude``; the explanation is the editor's reason).
@@ -61,7 +61,7 @@ def decided_ideas(client: Any) -> list[tuple[dict[str, Any], dict[str, Any], dic
 
 
 def feedback_entries(client: Any) -> list[dict[str, Any]]:
-    """Reviewer feedback from the decisions, in the shape ``ideas synthesize`` already takes."""
+    """Reviewer feedback from the decisions, in the shape ``ideas generate-from-digest`` already takes."""
     return [
         {"title": item.get("title") or "", "verdict": "accept" if decision["label"] == "include" else "decline", "note": scrubbed(decision["reason"]), "source": "stage-move"}
         for item, _generated, decision in decided_ideas(client)

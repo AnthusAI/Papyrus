@@ -18,12 +18,14 @@ import json
 import re
 from typing import Any
 
-from . import edit_windows
+from . import edit_windows, pacing
 from .x_account import CONNECTED, AnnouncementError, utc_iso
 
 MODES = ("off", "dry_run", "on")
 STORY_TYPES = ("article", "post")
 PAUSE_REASONS = ("budget", "disconnected", "manual")
+#: What a pause keeps after it is lifted: the pause that was lifted and who lifted it, so the record can say who paused and who resumed last.
+HISTORY_KEYS = ("lastPause", "lastResume")
 # The site's quality floor: nothing below three stars is public or announced (the 3-star decision, PPY-0e8d66).
 QUALITY_FLOOR_STARS = 3
 MAX_STARS = 5
@@ -38,6 +40,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # No rule announces nothing: the owner adds the rules (``validate`` asks for one before Dry run or On).
     "rules": [],
     "requireReviewedSource": False,
+    # Optional opt-in. When enabled, single-Story X deliveries must carry a verified cover.
+    "requireNativeImage": False,
+    # Off by default. When on, an Article (never a Post) is announced as an illustrated thread (thread.py); a Post keeps its one X post.
+    "articleThreads": False,
     "budget": None,
     # The day of the month the owner's X billing cycle starts (1 to 31): the budget is per cycle, so the spend counter needs to know where a cycle begins.
     "billingCycleDay": None,
@@ -83,7 +89,7 @@ RULE_KEYS = ("storyTypes", "sections", "minStars", "effectiveFrom")
 
 def validate_rules(value: Any) -> list[dict[str, Any]]:
     """The rule list checked, each rule in its stored shape but without ``effectiveFrom`` (the server stamps that: ``AnnouncementSettings.save``). Rules are numbered from 1 in every message,
-    the way ``papyrus announcements settings show`` and the console number them. An empty list is allowed (nothing is announced); ``validate`` asks for a rule before Dry run or On."""
+    the way ``papyrus announcements show-settings`` and the console number them. An empty list is allowed (nothing is announced); ``validate`` asks for a rule before Dry run or On."""
     if value is None:
         return []
     if not isinstance(value, list):
@@ -146,6 +152,12 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     require_reviewed = proposed.get("requireReviewedSource", False)
     if not isinstance(require_reviewed, bool):
         raise _fail("require_reviewed_source_invalid", "Reviewed only is on or off.")
+    require_native_image = proposed.get("requireNativeImage", False)
+    if not isinstance(require_native_image, bool):
+        raise _fail("native_image_setting_invalid", "Require a native cover image is on or off.")
+    article_threads = proposed.get("articleThreads", False)
+    if not isinstance(article_threads, bool):
+        raise _fail("article_threads_invalid", "Announce Articles as threads is on or off.")
     spacing = _spacing(proposed.get("spacing"))
     from .opportunity_search import validated_settings
 
@@ -164,6 +176,13 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     count_price = prices.get("countRecent")
     if count_price is not None and (isinstance(count_price, bool) or not isinstance(count_price, (int, float)) or count_price < 0):
         raise _fail("price_invalid", "Each price is an amount of money, zero or more.")
+    media_upload_price = prices.get("mediaUpload")
+    if media_upload_price is not None and (isinstance(media_upload_price, bool) or not isinstance(media_upload_price, (int, float)) or media_upload_price < 0):
+        raise _fail("price_invalid", "Each price is an amount of money, zero or more.")
+    if require_native_image and media_upload_price is None:
+        raise _fail("native_image_price_needed", "Set a checked media-upload price before requiring native cover images.")
+    if article_threads and media_upload_price is None:
+        raise _fail("thread_price_needed", "Set a checked media-upload price before announcing Articles as illustrated threads.")
     if not isinstance(prices.get("asOf"), str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", prices["asOf"]):
         raise _fail("price_date_invalid", "Give the date you copied the prices from X, as year-month-day.")
     label = bool(proposed.get("labelConfirmed"))
@@ -183,9 +202,11 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
         "mode": mode,
         "rules": rules,
         "requireReviewedSource": require_reviewed,
+        "requireNativeImage": require_native_image,
+        "articleThreads": article_threads,
         "budget": budget,
         "billingCycleDay": cycle_day,
-        "prices": {name: prices[name] for name in ("createPost", "createPostWithUrl", "deletePost", "readPost", "countRecent", "asOf") if name in prices},
+        "prices": {name: prices[name] for name in ("createPost", "createPostWithUrl", "deletePost", "readPost", "countRecent", "mediaUpload", "asOf") if name in prices},
         "labelConfirmed": label,
         edit_windows.KEY: windows,
         "spacing": spacing,
@@ -193,7 +214,7 @@ def validate(proposed: dict[str, Any], connection_status: str) -> dict[str, Any]
     }
 
 
-def _spacing(value: Any) -> dict[str, int]:
+def _spacing(value: Any) -> dict[str, int | dict]:
     """Post spacing by channel account: the minutes between one post and the next on that account. An account with no entry has none; an empty setting means no
     account has any."""
     if value in (None, {}):
@@ -203,6 +224,12 @@ def _spacing(value: Any) -> dict[str, int]:
     for account, minutes in value.items():
         if not isinstance(account, str) or account.count("#") != 1 or not all(account.split("#")):
             raise _fail("spacing_invalid", f"Name the account as <channel>#<account>, such as x#handle; not {account!r}.")
+        if isinstance(minutes, dict):
+            try:
+                pacing.validate(minutes)
+            except ValueError as error:
+                raise _fail("spacing_invalid", f"Pacing for {account}: {error}") from error
+            continue
         if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 1:
             raise _fail("spacing_invalid", f"Post spacing for {account} is a whole number of minutes, 1 or more; leave the account out for no spacing.")
     return dict(value)
@@ -210,7 +237,8 @@ def _spacing(value: Any) -> dict[str, int]:
 
 def spacing_minutes(document: dict[str, Any], channel: str, account_id: str) -> int | None:
     """The minutes of spacing the owner set for one channel account, or None when there is none."""
-    return (document.get("spacing") or {}).get(f"{channel}#{account_id}")
+    setting = (document.get("spacing") or {}).get(f"{channel}#{account_id}")
+    return setting["minMinutes"] if isinstance(setting, dict) else setting
 
 
 class Snapshot:
@@ -253,21 +281,35 @@ class AnnouncementSettings:
         return updated
 
     def pause(self, reason: str, detail: str, by: str, at: str) -> None:
+        """Pause for ``reason`` (budget, disconnected or manual). The pause keeps the last resume (``lastResume``) so the record still says who resumed and when; the pause itself
+        is also kept as ``lastPause`` after a resume wipes ``paused``, ``by`` and ``at``."""
         if reason not in PAUSE_REASONS:
             raise _fail("pause_reason_invalid", "A pause has a reason: budget, disconnected or manual.")
         current = self.read()
-        self.store.put({**current, "pause": {"paused": True, "reason": reason, "detail": detail, "by": by, "at": at}})
+        kept = {key: current["pause"][key] for key in HISTORY_KEYS if current["pause"].get(key)}
+        self.store.put({**current, "pause": {"paused": True, "reason": reason, "detail": detail, "by": by, "at": at, **kept}})
 
-    def resume(self) -> None:
-        self.store.put({**self.read(), "pause": copy.deepcopy(DEFAULT_SETTINGS["pause"])})
+    def resume(self, by: str = "system", at: str | None = None, detail: str | None = None) -> None:
+        """Lift the pause. The pause's own fields go back to their defaults, but the record keeps the pause that was lifted (``lastPause``) and who resumed it, when and why
+        (``lastResume``), so the settings can always answer who paused and who resumed last. Resuming what is not paused changes nothing."""
+        current = self.read()
+        was = current["pause"]
+        if not was.get("paused"):
+            return
+        kept = {key: was[key] for key in HISTORY_KEYS if was.get(key)}
+        kept["lastPause"] = {key: was.get(key) for key in ("reason", "detail", "by", "at")}
+        kept["lastResume"] = {"by": by, "at": at or utc_iso(self.clock()), "detail": detail}
+        self.store.put({**current, "pause": {**copy.deepcopy(DEFAULT_SETTINGS["pause"]), **kept}})
 
     def resume_if(self, reason: str) -> None:
         if self.read()["pause"].get("reason") == reason:
             self.resume()
 
-    def manual_pause(self, paused: bool, by: str) -> dict[str, Any]:
+    def manual_pause(self, paused: bool, by: str, reason: str | None = None) -> dict[str, Any]:
+        """A person pauses or resumes announcements. ``reason`` is what they say it is for; it is kept as the pause's detail and shown beside it."""
+        said = (reason or "").strip()
         if paused:
-            self.pause("manual", "Paused by hand.", by, utc_iso(self.clock()))
+            self.pause("manual", said or "Paused by hand.", by, utc_iso(self.clock()))
         else:
-            self.resume()
+            self.resume(by, utc_iso(self.clock()), said or None)
         return self.read()

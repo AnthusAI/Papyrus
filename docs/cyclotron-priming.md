@@ -125,7 +125,7 @@ poetry run papyrus references decide-relevance --apply --doctrine <path>    # de
 > The dry run keeps the default but prints which doctrine file it would use and
 > that file's first mission line (`references decide-relevance doctrine default
 > <path> <line>`), so check it names your site before you apply. The same guard
-> covers `references decide-site-sections --apply`, and `sections import-doctrine`
+> covers `references decide-site-sections --apply`, and `knowledge doctrine import-from-file`
 > requires an explicit `--config <path>`.
 
 Run it after research intake (`assignments research-intake-now --apply`) and on
@@ -359,7 +359,7 @@ authorization.
   with that name is reused as-is, whatever its image or settings, so remove or rename a stale one to pick
   up new defaults. CrossRef consolidation is off unless `BIBLICUS_GROBID_CONSOLIDATE_HEADER` or
   `BIBLICUS_GROBID_CONSOLIDATE_CITATIONS` is set to a truthy value (`1`, `true`, `yes`, `on`).
-  `papyrus references process-fetch-url-text` runs its preflight through that same launcher
+  `papyrus references extract-text` runs its preflight through that same launcher
   (`biblicus.grobid_runtime.ensure_grobid_running`); Papyrus has no launcher of its own, and `--grobid-url` only
   chooses the endpoint that Biblicus then verifies or starts.
 - Human-input page (temporary loopback process, never a persistent service):
@@ -395,7 +395,7 @@ source pin follows publication approval.
 
 ## Exporting a publication's labels for a new Cyclotron
 
-`papyrus cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]` writes a
+`papyrus system cyclotron export-priming --publication <id> --corpus-key <key> [--include-unlabeled] [--out FILE]` writes a
 publication's editor decisions as JSON Lines, one item per line, in the shape the lab's priming import takes. It only
 reads: use `PAPYRUS_GRAPHQL_AUTH=iam` and `PAPYRUS_GRAPHQL_ENDPOINT` for the site's backend (any credentials that can
 read it). The code is `papyrus_content.priming_export`; the behaviour is specified in
@@ -750,7 +750,7 @@ two tenants with different Sections each have a cyclotron with only their own
 classifiers and one tenant's sweep never supersedes the other's decisions. The
 steering config, including the decision model and `approvedProofPath`, is
 shared. A tenant with no Sections is refused with the command that seeds them:
-`papyrus newsroom import-sections --tenant <id>`.
+`papyrus knowledge sections import-from-file --tenant <id>`.
 
 - One `decide` per pending Reference answers every classifier. Each answer is
   its own current `SemanticRelation` with predicate `site_decision_is` and
@@ -758,7 +758,7 @@ shared. A tenant with no Sections is refused with the command that seeds them:
   probabilities, version, fingerprint and provenance, and superseding that
   Reference's previous current relation for the same classifier. Every one is a
   suggestion; curation status is never changed.
-- A delegated accept comes from a delegation a person approved: the agent requests it with `papyrus references request-delegation`, keeps the secret in a private file, and a person approves the short code in the Newsroom (see "Getting a delegation without pasting a secret" in `docs/story-reporting.md`). A pending, denied or unapproved delegation is refused.
+- A delegated accept comes from a delegation a person approved: the agent requested it with the retired `references request-delegation` command, keeps the secret in a private file, and a person approves the short code in the Newsroom (see "Getting a delegation without pasting a secret" in `docs/story-reporting.md`). A pending, denied or unapproved delegation is refused.
 - Teaching comes only from an explicit human or delegated accept that names a
   Section (`human_section_for_review`). For a Reference placed in Section S the
   selector learns S, `section-fit-S` learns `fits`, and every other

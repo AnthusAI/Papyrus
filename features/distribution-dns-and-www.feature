@@ -31,3 +31,18 @@ Feature: A site that creates its own distribution can point its hosts at it and 
   Scenario: wwwRedirect needs both hosts
     Given wwwRedirect true and aliases that do not list both example.org and www.example.org
     Then the configuration is refused naming wwwRedirect
+
+  Scenario: A distribution behind a host site's CDN names the host's origin
+    Given a distribution that is created with the alias "articles.example.org" and publicOrigin "https://example.org"
+    When the backend is synthesized
+    Then the projection's public origin is https://example.org, so its pages are production when site.productionUrl is https://example.org
+
+  Scenario: Without publicOrigin the public origin is the first alias
+    Given a distribution that is created with the alias "news.example.org" and no publicOrigin
+    When the backend is synthesized
+    Then the projection's public origin is https://news.example.org
+
+  Scenario: publicOrigin must be a bare https origin on a created distribution
+    Given publicOrigin "https://example.org/articles", or "http://example.org", or a distribution that is not created
+    Then the configuration is refused naming publicOrigin
+

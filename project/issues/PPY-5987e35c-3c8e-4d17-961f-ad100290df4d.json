@@ -3,17 +3,32 @@
   "title": "Idea run vector pass: suggestions reach Machines on Machines (suggest-backlog task, parked unindexable References)",
   "description": "Live run 2026-11-03: indexed 11, suggestionsWritten 0, suggestionsRemaining 8123. 42 s of the 119 s vector slice before the first Reference; then a walk of 3,464 unindexable References (25/s) in API order that never ends, so suggestions never start. Fix: suggestions first and independent of the sync, parked/owed memory in the router table, sync in plan order, set-based id filter, hourly suggest-backlog task (FAN_OUT_TASKS), per-step timings in the log line.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "947f6041-57c2-4142-a191-d74e229bc2ff",
+      "author": "home",
+      "text": "Done on develop: PR #1094 (dc617c299) makes idea-run suggestions reach Machines on Machines.",
+      "created_at": "2026-12-08T21:20:35.127581Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "b5979c7e-5927-4e88-b791-73e1ab14438a",
+      "author": "home",
+      "text": "Done on develop: PR #1094 (dc617c299) makes idea-run suggestions reach Machines on Machines.",
+      "created_at": "2026-12-08T21:20:50.746402Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-03T05:59:29.994180Z",
-  "updated_at": "2026-11-03T05:59:29.994249Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:50.746637Z",
+  "closed_at": "2026-12-08T21:20:35.243007Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

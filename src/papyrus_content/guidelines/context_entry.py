@@ -10,7 +10,7 @@ from .store import GuidelineStore
 #: (kind, the entry's name in the editorial context, what the guidelines are called in the pointer)
 ENTRIES = (("writing", "writing-guidelines", "writing guidelines"), ("image", "visual-style", "image style guidelines"))
 #: Image guidelines are resolved for a use and a Story by the image resolver, not by the guidelines door.
-IMAGE_COMMAND = "papyrus images profile resolve"
+IMAGE_COMMAND = "papyrus images resolve-style"
 
 
 def pointer_text(label: str, scope: str, kind: str, row: dict, section: str | None) -> str:

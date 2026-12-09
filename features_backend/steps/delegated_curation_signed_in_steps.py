@@ -21,11 +21,32 @@ for entry in (REPO_ROOT / "src", REPO_ROOT / "procedures" / "newsroom" / "tests"
         sys.path.insert(0, str(entry))
 
 from papyrus_content import references_commands  # noqa: E402
-from papyrus_content.delegated_stars_test import FakeConnection  # noqa: E402
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient  # noqa: E402
 
 SESSION_TOKEN = "id-token-of-the-session"
-RELAY = ["--reference", "reference-1", "--on-behalf-of", "editor@example.org", "--agent", "Claude", "--instruction", "Accept it, four stars."]
+
+
+class FakeResponse:
+    status, reason = 200, "OK"
+
+    def __init__(self, body):
+        self._body = body
+
+    def read(self):
+        return self._body.encode()
+
+
+class FakeConnection:
+    """Stands in for the HTTPS connection of the real GraphQL client, so the headers it would send can be read."""
+
+    def __init__(self, answer, seen):
+        self.answer, self.seen = answer, seen
+
+    def request(self, method, path, body=None, headers=None):
+        self.seen.append({"method": method, "body": json.loads(body), "headers": dict(headers)})
+
+    def getresponse(self):
+        return FakeResponse(json.dumps({"data": self.answer(self.seen[-1]["body"])}))
 
 
 # ---- the Newsroom's side: the real Lambda, one behaviour at a time -------------------------------------------------------------
@@ -225,69 +246,10 @@ def _no_approval_command(context):
     assert sources == [], sources
 
 
-@given("the agent holds a delegation file that the editor approved")
-def _holds_file(context):
-    context.token_file.write_text("curation-delegation-1~agent-held-secret\n", encoding="utf-8")
+@given("an editor has requested a delegation from the CLI")
+def _editor_requested(context):
+    pass
 
-
-@when("the agent relays an approve, a reject and a four star rating for the editor")
-def _relay(context):
-    arguments = [*RELAY, "--delegation-file", str(context.token_file)]
-    _run(context, lambda: references_commands.references_record_on_behalf_of(arguments, action="approve"))
-    _run(context, lambda: references_commands.references_record_on_behalf_of([*arguments, "--reason-code", "duplicate"], action="reject"))
-    _run(context, lambda: references_commands.references_set_stars_on_behalf_of([*arguments, "--stars", "4"]))
-
-
-@then("the three decisions are sent with the delegation file's secret and the session's token")
-def _three(context):
-    assert len(context.requests) == 3
-    for request in context.requests:
-        assert request["headers"]["Authorization"] == SESSION_TOKEN
-        assert request["body"]["variables"]["delegationToken"] == "curation-delegation-1~agent-held-secret"
-        assert request["body"]["variables"]["agentLabel"] == "Claude"
-    assert "recordDelegatedStars" in context.requests[2]["body"]["query"] and context.requests[2]["body"]["variables"]["stars"] == 4
-    assert "agent-held-secret" not in context.printed.getvalue()
-
-
-@then("the approve is recorded as an accept")
-def _accept(context):
-    assert [request["body"]["variables"]["action"] for request in context.requests[:2]] == ["accept", "reject"]
-
-
-@when("the agent runs set-stars with a rating outside one to five, with a dry run, and with help")
-def _set_stars_refusals(context):
-    context.refused = []
-    arguments = [*RELAY, "--delegation-token", "curation-delegation-1~agent-held-secret"]
-    for stars in ("0", "6", "2.5", "many"):
-        try:
-            _run(context, lambda: references_commands.references_set_stars_on_behalf_of([*arguments, "--stars", stars]))
-        except ValueError as error:
-            context.refused.append(str(error))
-    _run(context, lambda: references_commands.references_set_stars_on_behalf_of([*arguments, "--stars", "4", "--dry-run"]))
-    _run(context, lambda: references_commands.references_set_stars_on_behalf_of(["--help"]))
-
-
-@when("the agent approves a Reference and rates another with the plain commands")
-def _plain_commands(context):
-    _run(context, lambda: references_commands.references_record_on_behalf_of(
-        ["--reference", "reference-1", "--agent", "Claude"], action="approve"))
-    _run(context, lambda: references_commands.references_set_stars_on_behalf_of(
-        ["--reference", "reference-2", "--stars", "4", "--agent", "Claude"], graphql=context.cli_client.graphql))
-
-
-@then("the session's token carries an accept and a rating that name the agent, with no delegation anywhere")
-def _plain_sent(context):
-    first, second = context.requests
-    assert first["headers"]["Authorization"] == SESSION_TOKEN == second["headers"]["Authorization"]
-    assert "reviewReferenceCuration" in first["body"]["query"] and first["body"]["variables"]["action"] == "accept"
-    assert "setReferenceStars" in second["body"]["query"] and second["body"]["variables"]["stars"] == 4
-    assert all(request["body"]["variables"]["agentLabel"] == "Claude" for request in context.requests)
-    assert not any("elegation" in request["body"]["query"] for request in context.requests)
-
-
-@then("no request is sent for any of them")
-def _nothing_sent(context):
-    assert context.requests == []
-    assert len(context.refused) == 4 and all("1 to 5" in message for message in context.refused)
-    assert "dry-run: nothing sent" in context.printed.getvalue()
-    json.dumps(context.refused)
+newsroom_step("web, CLI, agent and unknown client identities are checked", "explicit_client_identity_guards_delegations", when)
+newsroom_step("only the configured web client may approve for that editor", "explicit_client_identity_guards_delegations", then)
+newsroom_step("malformed Cognito identities cannot act as an operator", "explicit_client_identity_guards_delegations", then)

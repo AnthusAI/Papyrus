@@ -3,17 +3,25 @@
   "title": "The SES account stack also creates a configuration set and event topic",
   "description": "The Humorus site.json uses email mode existing with configurationSet and eventTopicName that nothing creates yet. Extend infra/account/stacks/ses.yaml with an AWS::SES::ConfigurationSet and the SNS topic for events (names as parameters), so newsletter sending works without a managed second identity.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 3,
   "assignee": null,
   "creator": null,
   "parent": "PPY-9bd776ab-8690-4a0a-8007-ad062adbefa8",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d57b6a25-0d43-4370-90c8-5e2315b6987d",
+      "author": "home",
+      "text": "Done: infra/account/stacks/ses.yaml on develop now creates the AWS::SES::ConfigurationSet and the SNS event topic (names as parameters). Closed in the 2026-12-08 review of open children of closed epics.",
+      "created_at": "2026-12-09T00:14:39.980386Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-12T04:14:47.668217Z",
-  "updated_at": "2026-11-12T04:14:47.668255Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:40.095084Z",
+  "closed_at": "2026-12-09T00:14:40.095045Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

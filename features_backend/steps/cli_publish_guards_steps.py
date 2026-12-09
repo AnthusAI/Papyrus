@@ -16,7 +16,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures/newsroom/tes
 
 from papyrus_content.publish_commands import content_publish, content_unpublish  # noqa: E402
 from papyrus_content.publishing import ItemFields, publish_item, save_item  # noqa: E402
-from papyrus_content.story_commands import stories_move  # noqa: E402
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient  # noqa: E402
 from procedures.newsroom.tests.test_publish_stages import as_job  # noqa: E402
 
@@ -178,7 +177,7 @@ def nothing_written(context) -> None:
 def json_facts(context) -> None:
     payload = json.loads(context.stdout)
     assert (payload["ok"], payload["dataPublished"], payload["pagePublished"]) == (False, True, False)
-    assert payload["retry"] == f"papyrus ops content publish --id {ITEM_ID}"
+    assert payload["retry"] == f"papyrus stories publish --id {ITEM_ID}"
 
 
 # -- stories move --
@@ -192,8 +191,18 @@ def story_on_board(context) -> None:
     save(context, "hello")
 
 
-def move(context, stage: str, *extra: str) -> None:
-    invoke(context, stories_move, ["--story", ITEM_ID, "--stage", stage, *extra])
+def move(context, stage: str) -> None:
+    from papyrus_content.story_operations_test import FakeDynamo
+    from papyrus_content.story_operations import Services
+    from stories_bridge import SiteOverFake, quote, run_stories
+
+    site = SiteOverFake(context.client, lane="cli-session", actor="Operator via cli", person=None, services=Services(dynamodb=FakeDynamo(context.client), item_table="Item", activity_table="StoryActivity"))
+    row = context.client.tables["Item"][ITEM_ID]
+    row.setdefault("lineageId", ITEM_ID)
+    row.update(versionState="current", updatedAt=NOW)
+    with mock.patch("papyrus_content.story_triggers.deliver_from_environment", return_value={}):
+        context.ran = run_stories(site, f"stories move-stage {ITEM_ID} {quote(site, ITEM_ID)} --stage {stage}")
+    context.stdout, context.stderr = context.ran.out, context.ran.err
 
 
 @when('the operator moves the story to the "{stage}" stage')
@@ -201,15 +210,9 @@ def operator_moves(context, stage: str) -> None:
     move(context, stage)
 
 
-@when('the operator previews moving the story to the "{stage}" stage')
-def operator_previews_move(context, stage: str) -> None:
-    move(context, stage, "--dry-run")
-
-
-@then('the warning says no page is published and names "{command}"')
-def move_warning(context, command: str) -> None:
-    assert "No page is published" in context.stderr and command in context.stderr, context.stderr
-    assert "warning" not in context.stdout
+@then('the move is refused saying "{text}"')
+def move_refused(context, text: str) -> None:
+    assert context.ran.status != 0 and text in context.ran.err, context.ran.text
 
 
 @then('the story\'s stage is "{stage}"')

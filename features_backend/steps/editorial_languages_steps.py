@@ -34,7 +34,7 @@ class LanguageSiteStore:
     def get_settings(self):
         return self.settings
 
-    def put_settings(self, values, *, exists):
+    def put_settings(self, values, *, exists, expected_updated_at=None):
         self.settings = {"id": "settings", "settings": json.dumps(values)}
 
     def list_feedback(self):
@@ -333,20 +333,15 @@ def step_again(context):
 
 # --- the command line ---------------------------------------------------------------------------------------------------------------------------
 
-@when('an operator checks a "{language}" draft saying "{text}" with papyrus editorial check')
+@when('an operator checks a "{language}" draft saying "{text}" with papyrus guidelines run-editorial-checks')
 def step_cli_language(context, language, text):
-    from papyrus_content.editorial_commands import editorial_check
+    from papyrus_content.editorial_commands import PackFileStore, draft_check
 
     pack = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
     json.dump(builtin_pack("ai-writing-tells-zh-hans"), pack, ensure_ascii=False)
     pack.close()
-    draft = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8")
-    draft.write(text)
-    draft.close()
-    output = io.StringIO()
-    with contextlib.redirect_stdout(output):
-        editorial_check(["--draft", draft.name, "--pack", pack.name, "--language", language])
-    context.cli_result = json.loads(output.getvalue())
+    # papyrus guidelines run-editorial-checks checks with the site's policies; the same check runs here against a policy-pack file's rules.
+    context.cli_result = draft_check(text, editorial.Services(store=PackFileStore(Path(pack.name))), language=language)
 
 
 @then('the printed result names the language pack "{tag}"')

@@ -3,17 +3,32 @@
   "title": "Knowledge-query OpenAI key: fall back to shared SSM path",
   "description": "Semantic search failed with ParameterNotFound: knowledge-query used only path from AMPLIFY_SSM_ENV_CONFIG; key lives at sharedPath. Fix in PR #1082 (path, then sharedPath on ParameterNotFound only). Same single-path pattern remains in src/papyrus_content/amplify_ssm_secrets.py:65 and amplify/functions/shared/amplify-secrets.ts:55.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1b14354a-cf5a-459b-b67f-0bf8668254fd",
+      "author": "home",
+      "text": "Done on develop: PR #1082 (8362a61b1, bc6a88353) semantic search falls back to the shared SSM path.",
+      "created_at": "2026-12-08T21:20:40.785706Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "b42d4661-7f3d-44e3-8ed2-2c4b64dddd23",
+      "author": "home",
+      "text": "Done on develop: PR #1082 (8362a61b1, bc6a88353) semantic search falls back to the shared SSM path.",
+      "created_at": "2026-12-08T21:20:54.230933Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-03T04:10:47.188971Z",
-  "updated_at": "2026-11-03T04:10:47.189967Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:54.231228Z",
+  "closed_at": "2026-12-08T21:20:40.906082Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

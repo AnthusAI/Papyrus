@@ -17,6 +17,57 @@ with open(os.environ['GH_LOG'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\\n')
 if sys.argv[1:3] == ['pr', 'list']:
     print('[]')
+if sys.argv[1] == 'api':
+    # The base branch's required checks: a ruleset (rules/branches), or classic protection (404 when there is none).
+    if os.environ.get('FAKE_REQUIRED_CHECKS') == 'ruleset' and '/rules/branches/' in sys.argv[2]:
+        print('[{"type": "required_status_checks"}]')
+    elif os.environ.get('FAKE_REQUIRED_CHECKS') == 'ruleset':
+        sys.exit(1)
+    elif os.environ.get('FAKE_REQUIRED_CHECKS') == 'protection' and sys.argv[2].endswith('/protection/required_status_checks'):
+        print('{}')
+    elif '/rules/branches/' in sys.argv[2]:
+        print('[]')
+    else:
+        sys.exit(1)
+if sys.argv[1:3] == ['pr', 'merge'] and os.environ.get('FAKE_AUTO_MERGE_OFF'):
+    print('Auto merge is not allowed for this repository', file=sys.stderr)
+    sys.exit(1)
+"""
+
+
+# A stand-in for `npx --package @anthusai/papyrus@X papyrus-infra print-buildspec ... --app APP`: the spec is a pure function of version and app.
+# FAKE_NPX_FAIL="VERSION:MESSAGE" makes that version fail with MESSAGE on stderr, as a real papyrus-infra error would.
+FAKE_NPX = """#!/usr/bin/env python3
+import os, sys
+args = sys.argv[1:]
+version = args[args.index('--package') + 1].rsplit('@', 1)[1]
+failing, _, message = os.environ.get('FAKE_NPX_FAIL', '').partition(':')
+if version == failing:
+    print('npm warn exec The following package was not found and will be installed', file=sys.stderr)
+    print(message, file=sys.stderr)
+    sys.exit(1)
+print(f"build spec of papyrus {version} for {args[args.index('--app') + 1]}")
+"""
+
+# A stand-in for `npm view @anthusai/papyrus@X version`. Each call is logged. FAKE_NPM_VIEW_AFTER=N answers E404 (as npm 11 does for a
+# version it does not serve yet) until the Nth call, or always when N is "never"; FAKE_NPM_VIEW_ERROR makes every call fail with that text.
+FAKE_NPM = """#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+if args[:1] != ['view']:
+    sys.exit(f'fake npm only answers view, not {args}')
+with open(os.environ['NPM_LOG'], 'a') as log:
+    log.write(json.dumps(args) + '\\n')
+if os.environ.get('FAKE_NPM_VIEW_ERROR'):
+    print(os.environ['FAKE_NPM_VIEW_ERROR'], file=sys.stderr)
+    sys.exit(1)
+calls = len(open(os.environ['NPM_LOG']).read().splitlines())
+after = os.environ.get('FAKE_NPM_VIEW_AFTER', '1')
+if after == 'never' or calls < int(after):
+    print('npm error code E404', file=sys.stderr)
+    print('npm error 404 No match found for version', file=sys.stderr)
+    sys.exit(1)
+print(args[1].rsplit('@', 1)[1])
 """
 
 
@@ -96,9 +147,17 @@ def step_site(context, pin):
     gh = bin_dir / 'gh'
     gh.write_text(FAKE_GH)
     gh.chmod(0o755)
+    npx = bin_dir / 'npx'
+    npx.write_text(FAKE_NPX)
+    npx.chmod(0o755)
+    npm = bin_dir / 'npm'
+    npm.write_text(FAKE_NPM)
+    npm.chmod(0o755)
     context.gh_log = root / 'gh.log'
     context.gh_log.write_text('')
-    context.env = dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}', GH_LOG=str(context.gh_log))
+    context.npm_log = root / 'npm.log'
+    context.npm_log.write_text('')
+    context.env = dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}', GH_LOG=str(context.gh_log), NPM_LOG=str(context.npm_log))
 
 
 def _publish(context, pypi, npm):
@@ -117,19 +176,78 @@ def step_split(context, pypi, npm):
     _publish(context, [v for v in ['1.0.0', '1.1.0', '1.2.0', '1.3.0'] if v <= pypi], [v for v in ['1.0.0', '1.1.0', '1.2.0', '1.3.0'] if v <= npm])
 
 
-def _run(context, *extra):
+def _run(context, *extra, succeeds=True):
     context.result = subprocess.run(
         [sys.executable, str(SCRIPT), '--site', str(context.site), '--papyrus', str(context.papyrus), '--base', 'develop',
-         '--pypi-url', context.pypi, '--npm-url', context.npm, *extra],
+         '--pypi-url', context.pypi, '--npm-url', context.npm, '--npm-poll-seconds', '0.01', *extra],
         capture_output=True, text=True, env=context.env, timeout=120)
-    assert context.result.returncode == 0, context.result.stderr + context.result.stdout
+    if succeeds:
+        assert context.result.returncode == 0, context.result.stderr + context.result.stdout
+    else:
+        assert context.result.returncode != 0, context.result.stdout
     context.gh_calls = [json.loads(line) for line in context.gh_log.read_text().splitlines()]
     context.create = next((c for c in context.gh_calls if c[:2] == ['pr', 'create']), None)
+
+
+@given('develop requires a status check')
+def step_required(context):
+    context.env['FAKE_REQUIRED_CHECKS'] = 'ruleset'
+
+
+@given('develop is protected with a required status check')
+def step_protected(context):
+    context.env['FAKE_REQUIRED_CHECKS'] = 'protection'
+
+
+@given('the repository does not allow auto-merge')
+def step_no_auto(context):
+    context.env['FAKE_AUTO_MERGE_OFF'] = '1'
 
 
 @when('the bump runs')
 def step_run(context):
     _run(context)
+
+
+@when('the bump runs and fails')
+def step_run_fails(context):
+    _run(context, succeeds=False)
+
+
+@when('the bump runs with a {seconds:d} second npm wait and fails')
+def step_run_wait_fails(context, seconds):
+    _run(context, '--npm-wait-seconds', str(seconds), succeeds=False)
+
+
+@given('npm view returns {version} only on its third try')
+def step_npm_late(context, version):
+    context.env['FAKE_NPM_VIEW_AFTER'] = '3'
+
+
+@given('npm view never returns {version}')
+def step_npm_never(context, version):
+    context.env['FAKE_NPM_VIEW_AFTER'] = 'never'
+
+
+@given('npm view fails with "{message}"')
+def step_npm_error(context, message):
+    context.env['FAKE_NPM_VIEW_ERROR'] = message
+
+
+@given('papyrus-infra {version} fails with "{message}"')
+def step_npx_fails(context, version, message):
+    context.env['FAKE_NPX_FAIL'] = f'{version}:{message}'
+
+
+@then('npm view was asked for "{spec}" {count:d} times')
+def step_npm_asked(context, spec, count):
+    calls = [json.loads(line) for line in context.npm_log.read_text().splitlines()]
+    assert calls == [['view', spec, 'version']] * count, calls
+
+
+@then('the bump fails saying "{text}"')
+def step_fails_saying(context, text):
+    assert text in context.result.stderr, context.result.stderr
 
 
 @when('the bump is dry-run')
@@ -218,3 +336,56 @@ def step_not_names(context, table):
 @then('infra/site.json still pins {version}')
 def step_still(context, version):
     assert version in (context.site / 'infra' / 'site.json').read_text()
+
+
+def _auto_merges(context):
+    return [c for c in context.gh_calls if c[:2] == ['pr', 'merge']]
+
+
+@then('auto-merge is enabled with a squash on the bump branch')
+def step_auto(context):
+    merges = _auto_merges(context)
+    branch = 'chore/bump-papyrus-' + _opt(context.create, '--title').rsplit(' ', 1)[1]
+    assert merges == [['pr', 'merge', branch, '--auto', '--squash']], context.gh_calls
+
+
+@then('auto-merge is not asked for')
+def step_no_merge(context):
+    assert _auto_merges(context) == [], context.gh_calls
+
+
+@then('the bump says "{text}"')
+def step_says(context, text):
+    assert text in context.result.stdout, context.result.stdout
+
+
+def _commit_all(site):
+    git(site, 'add', '-A')
+    git(site, 'commit', '-q', '-m', 'spec')
+
+
+@given('the site\'s amplify.yml is the build spec Papyrus {version} generates for "{app}"')
+def step_generated_spec(context, version, app):
+    write(context.site / 'amplify.yml', f'build spec of papyrus {version} for {app}\n')
+    _commit_all(context.site)
+
+
+@given('the site\'s amplify.yml is hand-written and installs papyrus-newsroom {version}')
+def step_handwritten_spec(context, version):
+    write(context.site / 'amplify.yml', f'- uv pip install "papyrus-newsroom=={version}"\n- echo hand written\n')
+    _commit_all(context.site)
+
+
+@then('amplify.yml is exactly what Papyrus {version} generates for "{app}"')
+def step_spec_regenerated(context, version, app):
+    assert (context.site / 'amplify.yml').read_text() == f'build spec of papyrus {version} for {app}\n'
+
+
+@then('amplify.yml installs papyrus-newsroom {version} and is otherwise unchanged')
+def step_spec_repinned(context, version):
+    assert (context.site / 'amplify.yml').read_text() == f'- uv pip install "papyrus-newsroom=={version}"\n- echo hand written\n'
+
+
+@then('the bump does not say "{text}"')
+def step_does_not_say(context, text):
+    assert text not in context.result.stdout, context.result.stdout

@@ -3,7 +3,7 @@
 * `user` (the default): the person signed in with `papyrus login <site>`, whose site broker issued a Cognito token.
 * `iam`: the process's own AWS credentials (SigV4). Only when named: `papyrus --auth iam ...` or `PAPYRUS_GRAPHQL_AUTH=iam`.
   Workers, scheduled jobs and deploy or CI steps that run as their own role name it in their definition.
-* `guest`: read-only published content for `ops content export-published`.
+* `guest`: read-only published content for `system content export-published`.
 
 Nothing falls back from one lane to another: with no lane named and no `papyrus login` session, a request refuses with
 `NOT_SIGNED_IN` (PPY-5f119a).

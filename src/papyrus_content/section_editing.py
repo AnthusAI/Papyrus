@@ -1,4 +1,4 @@
-"""`papyrus sections doctrine set` and `papyrus sections update`: edit publication doctrine and newsroom sections.
+"""`papyrus knowledge doctrine update` and `papyrus knowledge sections update`: edit publication doctrine and newsroom sections.
 
 These make the same writes the newsroom does: the doctrine Item body (topic-steering workspace) and the NewsroomSection
 update (Administration > Sections).
@@ -44,11 +44,11 @@ def _current_doctrine_record(client, slug: str) -> dict[str, Any] | None:
 
 
 def sections_doctrine_set(flags: list[str]) -> None:
-    """papyrus sections doctrine set --kind mission|policy --file <md> [--dry-run]"""
+    """papyrus knowledge doctrine update --kind mission|policy --file <md> [--dry-run]"""
     if not flags or flags[0] != "set":
-        raise ValueError("Usage: papyrus sections doctrine set --kind mission|policy --file <md> [--dry-run]")
+        raise ValueError("Usage: papyrus knowledge doctrine update --kind mission|policy --file <md> [--dry-run]")
     options = parse_options(flags[1:])
-    apply = resolve_mutation_apply(options, "sections doctrine set")
+    apply = resolve_mutation_apply(options, "knowledge doctrine update")
     kind = normalize_string(options.get("kind"))
     if kind not in DOCTRINE_KINDS:
         raise ValueError("--kind must be mission or policy.")
@@ -80,9 +80,9 @@ def sections_doctrine_set(flags: list[str]) -> None:
 
 
 def sections_update(flags: list[str]) -> None:
-    """papyrus sections update --id <section id> [--editorial-mission-file F] [--editorial-policy-file F] [--assignment-guidance-file F] [--kill-criteria-file F] [--enabled true|false] [--dry-run]"""
+    """papyrus knowledge sections update --id <section id> [--editorial-mission-file F] [--editorial-policy-file F] [--assignment-guidance-file F] [--kill-criteria-file F] [--enabled true|false] [--dry-run]"""
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "sections update")
+    apply = resolve_mutation_apply(options, "knowledge sections update")
     section_id = normalize_string(options.get("id"))
     if not section_id:
         raise ValueError("--id is required.")
@@ -118,3 +118,8 @@ def sections_update(flags: list[str]) -> None:
         payload["enabledStatus"] = "enabled" if changes["enabled"] else "disabled"
     client.update_record("NewsroomSection", payload)
     print(f"sections\tupdate\tsaved\t{section_id}")
+
+
+def doctrine_update(argv: list[str]) -> None:
+    """papyrus knowledge doctrine update --kind mission|policy --file <md> [--dry-run]"""
+    sections_doctrine_set(["set", *argv])

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "7dcc70c4-0142-49d6-a4d8-993d4bf198a0",
+  "issue_id": "PPY-afcd9481-c996-4273-8c87-a89f8d766c63",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T15:24:33.772Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Public draft preview with a DRAFT overlay, or 404 when the site disallows it",
+    "description": "## Behaviour\n- A site setting controls public draft previews. When it is on (the default for sites configured to allow it), an unpublished Story has a public preview address in production, reachable by its stable id.\n- The preview renders the Story as it would publish, with a large transparent \"DRAFT\" overlay written across the content so no reader mistakes it for a published Story.\n- Previews are never indexed (noindex, no sitemap or feed entry, no canonical as a published page) and never announced.\n- When the site does not allow previews, the preview address returns 404.\n\n## Acceptance\n- Gherkin: setting on shows the draft with the overlay and noindex; setting off returns 404; a published Story at its public address has no overlay.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": []
+  }
+}

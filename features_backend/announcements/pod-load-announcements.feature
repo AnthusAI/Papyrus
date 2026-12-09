@@ -50,7 +50,7 @@ Feature: A pod's Announcement and Delivery notes load as history and send nothin
     And the pod is a git repository with everything committed
 
   Scenario: The notes become an Announcement and a Delivery, as history
-    When I load the pod with "papyrus pod load POD"
+    When I load the pod with "papyrus pods load POD"
     Then the pod command exits with status 0
     And the newsroom has 1 Announcement and 1 Delivery
     And the loaded Delivery for "x" is "sent" in manual mode with the words "Rain kept on the land a little longer. Slow water, new this week. #water"
@@ -59,22 +59,22 @@ Feature: A pod's Announcement and Delivery notes load as history and send nothin
     And the pod report says "1 Announcement, 1 Delivery note(s) loaded as the newsroom's own records"
 
   Scenario: A load sends nothing and the loaded Delivery waits for nothing
-    When I load the pod with "papyrus pod load POD"
+    When I load the pod with "papyrus pods load POD"
     Then the loaded Delivery for "x" is in no sparse index of work to do
     And the load opened no attempt beyond the one the note records
 
   Scenario: Neither note is ever a page
-    When I load the pod with "papyrus pod load POD"
+    When I load the pod with "papyrus pods load POD"
     Then the newsroom has 1 story, the Article, and no story for the Announcement or the Delivery note
 
   Scenario: A dry run says what would be loaded and writes nothing
-    When I load the pod with "papyrus pod load POD --dry-run"
+    When I load the pod with "papyrus pods load POD --dry-run"
     Then the pod command exits with status 0
     And the pod report says "history: 1 Announcement, 1 Delivery note(s) would be loaded"
     And the newsroom has 0 Announcements and 0 Deliveries
 
   Scenario: Loading again finds what the first load wrote
     Given the pod is loaded
-    When I load the pod again with "papyrus pod load POD"
+    When I load the pod again with "papyrus pods load POD"
     Then the newsroom has 1 Announcement and 1 Delivery
     And the pod report says "0 announcement(s) written, 1 already there)"

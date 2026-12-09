@@ -130,7 +130,7 @@ def step_pinned_requirement(context, requirement):
     install = [call for call in context.shell.calls if call[:2] == ["pip", "install"]][0]
     assert Path(install[install.index("-r") + 1]).read_text().strip() == requirement
     names = [" ".join(call[:2]) for call in context.shell.calls]
-    assert names.index("pip install") < names.index("papyrus ops")
+    assert names.index("pip install") < names.index("papyrus system")
 
 
 @given("the pinned release lacks the projection lease")
@@ -147,7 +147,7 @@ def step_deployed(context):
 @then("the pinned release from requirements-publication.txt was installed before the project command")
 def step_pinned_installed(context):
     names = [" ".join(call[:2]) for call in context.shell.calls]
-    assert names.index("pip install") < names.index("papyrus ops")
+    assert names.index("pip install") < names.index("papyrus system")
 
 
 @then("the project command ran with the pinned release first on the Python path")
@@ -218,9 +218,9 @@ def step_identity_not(context, text):
 
 @then("the archive command has the snapshot's options and the Monday of the week \"{monday}\"")
 def step_archive(context, monday):
-    snapshot = called(context, "knowledge snapshot")[0]
-    archive = called(context, "knowledge archive")[0]
-    assert snapshot[3:] == archive[3:] and archive[archive.index("--as-of") + 1] == monday
+    snapshot = called(context, "knowledge snapshot write")[0]
+    archive = called(context, "knowledge snapshot archive")[0]
+    assert snapshot[4:] == archive[4:] and archive[archive.index("--as-of") + 1] == monday
 
 
 @then('the wiki publish command was given "{flag}"')
@@ -389,7 +389,7 @@ def step_each_fails(context, stages):
         start(context, "manual-1", context.extra)
         context.run_.services.variables["PAPYRUS_PLUGINS"] = ""
         assert stages_module.run_stage(stage, context.run_) == 1, stage
-        site_calls = [call for call in context.shell.calls if call[:2] == ["papyrus", "knowledge"] or call[:3] == ["papyrus", "ops", "content"]]
+        site_calls = [call for call in context.shell.calls if call[:2] == ["papyrus", "knowledge"] or call[:3] == ["papyrus", "system", "content"]]
         assert site_calls == [], (stage, site_calls)
 
 

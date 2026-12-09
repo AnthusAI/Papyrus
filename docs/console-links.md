@@ -15,7 +15,7 @@ or read, so you rarely need `links` by itself:
 | Command | Row it adds |
 | --- | --- |
 | `stories create` | `stories create console story <url>` (the first version), and the drawer and checklist rows |
-| `stories save-version` | the editor page of the version just saved |
+| `stories save-revision` | the editor page of the version just saved |
 | `stories show` | the editor page of the current version |
 | `references show` | `console: <url>` of the Reference |
 
@@ -24,12 +24,12 @@ reported on gets its `story-board` link (always the latest version, with the che
 
 ## Required step for agents
 
-**Required step: show the editor the console link.** Whenever you create a Story, save a version of one, or materially change one (or file or curate a Reference or Concept) for the editor, show the editor the console link to that exact item before you ask for anything, and certainly before you ask to publish. They review the draft in the web console, not on a production page. Use the `console` row that `stories create`, `stories save-version` and `stories show` print, or `papyrus links ...`. Link the exact VERSION (the `story` row) for a draft you wrote; use the `story-board` (drawer) row only to mean "the latest". If the row says `unavailable`, or you have not opened the link, say so plainly; never guess an address or call a link tested when it was not.
+**Required step: show the editor the console link.** Whenever you create a Story, save a version of one, or materially change one (or file or curate a Reference or Concept) for the editor, show the editor the console link to that exact item before you ask for anything, and certainly before you ask to publish. They review the draft in the web console, not on a production page. Use the `console` row that `stories create`, `stories save-revision` and `stories show` print, or `papyrus links ...`. Link the exact VERSION (the `story` row) for a draft you wrote; use the `story-board` (drawer) row only to mean "the latest". If the row says `unavailable`, or you have not opened the link, say so plainly; never guess an address or call a link tested when it was not.
 
 Copy-paste, after a save:
 
 ```bash
-papyrus stories save-version --story LINEAGE --body-file draft.md --reason "what changed" --author-label "AI"
+papyrus stories save-revision LINEAGE --version-id <version-id> --body-file draft.md --reason "what changed" --author-label "AI"
 # prints: stories<TAB>save-version<TAB>console<TAB>story<TAB>https://.../articles/<VERSION ID>
 # Tell the editor: "Draft v3 is ready to review: https://.../articles/<VERSION ID> (link built from the saved version id; not opened)."
 papyrus links --concept "Voice cloning" --reference REFERENCE_ID   # for other items you filed or curated
@@ -50,7 +50,7 @@ address: `src/papyrus_content/console_links.py`.
 
 | Item | Address | Needs | Wrong id | Not signed in |
 | --- | --- | --- | --- | --- |
-| Story, one exact version (draft or published) | `BASE/articles/<version id>` | the version record id (`stories versions` prints it) | "That article was not found." banner. A lineage id here is a wrong id. | Editor sign-in gate; sign-in returns to this page |
+| Story, one exact version (draft or published) | `BASE/articles/<version id>` | the version record id (`stories list-versions` prints it) | "That article was not found." banner. A lineage id here is a wrong id. | Editor sign-in gate; sign-in returns to this page |
 | Story, by lineage id (drawer) | `BASE/articles?open=contentItem%3A<lineage id>` | query `open` | The board opens with no drawer, silently. Also silent when the Story's column is not loaded (published and spiked columns load when opened) | Editor sign-in gate; the query survives sign-in |
 | Story checklist | same as the drawer | | | The checklist is a panel inside the drawer; it has no address, hash or anchor of its own |
 | Reference | `BASE/references/<lineage id>` | the lineage id (`reference-...`), not the `-v1` record id | "Reference not found: <id>" | Editor sign-in gate |

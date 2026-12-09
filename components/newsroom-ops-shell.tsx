@@ -7,10 +7,12 @@ import { cn } from "../lib/utils";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Globe, Menu, Search, PanelLeftClose, PanelLeftOpen, Plug, Settings, UserRound, LogIn, LogOut } from "lucide-react";
+import { Globe, Menu, Search, PanelLeftClose, PanelLeftOpen, Plug, Settings, Unplug, UserRound, LogIn, LogOut } from "lucide-react";
 import { ORGANIZER_NAV_GROUPS, ORGANIZER_PRIMARY_NAV, ORGANIZER_SETTINGS_DESTINATION } from "../lib/newsroom-organizer-nav";
 import { browserPathToInternalNewsroomPath } from "../lib/newsroom-base-path";
 import { CONNECT_CLI_PATH } from "../lib/cli-connect";
+import { MCP_CONNECTIONS_PATH } from "../lib/mcp/connections-link";
+import { useMcpConnectionsLink } from "./use-mcp-connections-link";
 import { getNewsroomNavHref } from "../lib/newsroom-nav";
 import { SITE_BRAND } from "../lib/site-brand";
 import { useOptionalNewsDeskClient } from "./news-desk-client-provider";
@@ -80,6 +82,7 @@ function Account({ placement }: { placement: "sidebar" | "header" }) {
   const auth = session?.shell.auth ?? { status: "loading" as const, label: "Checking sign-in" };
   const [open, setOpen] = useState(false);
   const accountSummary = useProspectusAccountSummary();
+  const showConnections = useMcpConnectionsLink() && auth.status === "signedIn";
   useEffect(() => {
     const media = matchMedia("(max-width: 900px)");
     const close = () => setOpen(false);
@@ -97,6 +100,7 @@ function Account({ placement }: { placement: "sidebar" | "header" }) {
         <ProspectusAccountChooser />
         <DropdownMenuItem render={<Link href={getNewsroomNavHref(ORGANIZER_SETTINGS_DESTINATION.path)} />}><Settings aria-hidden="true" />{ORGANIZER_SETTINGS_DESTINATION.label}</DropdownMenuItem>
         <DropdownMenuItem render={<Link href={getNewsroomNavHref(CONNECT_CLI_PATH)} />}><Plug aria-hidden="true" />Connect the CLI or an agent</DropdownMenuItem>
+        {showConnections ? <DropdownMenuItem render={<a href={MCP_CONNECTIONS_PATH} />}><Unplug aria-hidden="true" />Agent connections</DropdownMenuItem> : null}
         <ReaderAuthControl authState={auth} renderAction={({ disabled, onClick, signedIn }) => <DropdownMenuItem disabled={disabled} closeOnClick={false} onClick={onClick}>
           {signedIn ? <LogOut aria-hidden="true" /> : <LogIn aria-hidden="true" />}{signedIn ? "Sign out" : "Sign in"}
         </DropdownMenuItem>} />

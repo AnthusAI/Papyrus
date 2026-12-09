@@ -17,7 +17,7 @@ records). A Section is set only when the selector is confident enough, and "conf
   so editors see it and change or clear it like any automatic accept, and it never teaches the cyclotron.
 
 Two entry points share one phase (``auto_section_phase``): the site sweep (``references decide-site-sections --apply``), which tags the References
-accepted since its last pass (the on-accept path), and ``references auto-section``, the backfill. Both select from the accepted-status index, newest
+accepted since its last pass (the on-accept path), and ``references assign-sections-automatically``, the backfill. Both select from the accepted-status index, newest
 first, and stop at the stored watermark; only a first pass (or ``--all``) reads the whole accepted partition, a named sweep.
 """
 from __future__ import annotations
@@ -447,7 +447,7 @@ def format_lines(result: AutoSectionResult) -> list[str]:
 
 
 def references_auto_section(flags: list[str]) -> None:
-    """papyrus references auto-section [--config <steering.yml>] [--doctrine <doctrine.yml>] [--all] [--worker <name>] [--dry-run] [--json]
+    """papyrus references assign-sections-automatically [--config <steering.yml>] [--doctrine <doctrine.yml>] [--all] [--worker <name>] [--dry-run] [--json]
 
     Writes by default: gives each accepted Reference with no Section (and no person's clear) the Section the site cyclotron's selector chose, when
     it is at least as confident as the threshold learned from the approved Section proof. ``--dry-run`` decides in a throwaway copy of the store
@@ -466,7 +466,7 @@ def references_auto_section(flags: list[str]) -> None:
     options = parse_options(flags)
     dry_run = bool(options.get("dry-run"))
     if not dry_run:
-        require_explicit_doctrine(options, "references auto-section")
+        require_explicit_doctrine(options, "references assign-sections-automatically")
     config_path = options.get("config") if isinstance(options.get("config"), str) else None
     steering_config = require_steering_config(config_path)
     if not steering_config.get("siteCyclotron"):

@@ -3,7 +3,7 @@
 A ``see_also`` or concept link only shows on a story's page once something renders that page again; writing the link does not. The link commands
 (``stories link-story``, ``stories link-concept``) and the agent tools (``papyrus_link_stories``, ``papyrus_link_concepts``) therefore ask the site to
 re-render exactly the published stories whose page changed, through the page-refresh operation ``site_rerender_pages`` with scope ``story`` and
-``invalidate: false`` (the lane of ``papyrus ops content rerender --story LINEAGE --no-invalidate``: a signed-in editor asks the ``refreshSitePages``
+``invalidate: false`` (the lane of ``papyrus system pages rerender --story LINEAGE --no-invalidate``: a signed-in editor asks the ``refreshSitePages``
 mutation, an operator invokes the content-actions function). Nothing is purged: the site's HTML lifetime is five minutes, so the change shows within
 about five minutes, and CloudFront bills each purged path (compute once on change; docs/surfable-site.md).
 
@@ -26,11 +26,11 @@ VISIBLE_LINE = "visible on the site within about five minutes; nothing was purge
 
 
 def manual_command(lineage: str) -> str:
-    return f"papyrus ops content rerender --story {lineage} --no-invalidate"
+    return f"papyrus system pages rerender --story {lineage} --no-invalidate"
 
 
 def request_story_rerender(client, lineage: str, *, signed_in: bool = False) -> dict[str, Any]:
-    """One story's page re-rendered with no invalidation, over the same two lanes as ``papyrus ops content rerender``. Returns the operation's result."""
+    """One story's page re-rendered with no invalidation, over the same two lanes as ``papyrus system pages rerender``. Returns the operation's result."""
     from .page_refresh.cli import operation_for, rerender_with_job, run_operator, run_signed_in
     from .user_auth_mode import user_auth_requested
 

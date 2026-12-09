@@ -317,12 +317,12 @@ def run_cli(context, flags):
     held.backfill = next(line for line in held.cli if line["autoAccept"] == "rule-backfill")
 
 
-@when('the operator runs references auto-accept for "{site}" as a dry run')
+@when('the operator runs references accept-automatically for "{site}" as a dry run')
 def step_cli_dry(context, site):
     run_cli(context, ["--site", site, "--dry-run"])
 
 
-@when('the operator runs references auto-accept for "{site}"')
+@when('the operator runs references accept-automatically for "{site}"')
 def step_cli(context, site):
     run_cli(context, ["--site", site])
 

@@ -45,6 +45,21 @@ class FakeLedgerTable:
         row["updatedAt"] = ExpressionAttributeValues[":stamp"]
         return {"Attributes": dict(row)} if ReturnValues == "ALL_NEW" else {}
 
+    def put_item(self, Item, ConditionExpression=None, ExpressionAttributeValues=None):
+        """The one conditional put the last-post record makes: not-exists, or one named field equal to a value."""
+        key = (Item["pk"], Item["sk"])
+        held = self.rows.get(key)
+        if ConditionExpression == "attribute_not_exists(pk)":
+            holds = held is None
+        elif ConditionExpression:
+            field, name = ConditionExpression.split(" = ")
+            holds = held is not None and held.get(field) == ExpressionAttributeValues[name]
+        else:
+            holds = True
+        if not holds:
+            raise ClientError({"Error": {"Code": "ConditionalCheckFailedException", "Message": "The conditional request failed"}}, "PutItem")
+        self.rows[key] = dict(Item)
+
     def get_item(self, Key, ConsistentRead=False):
         row = self.rows.get((Key["pk"], Key["sk"]))
         return {"Item": dict(row)} if row else {}

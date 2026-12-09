@@ -146,6 +146,12 @@ def assemble(
     )
 
 
+def require_native_image_support(announcement_settings: Mapping[str, object], x_channel_type: type) -> None:
+    """Fail closed if the site opts into native covers but its installed Caducus cannot upload them."""
+    if announcement_settings.get("requireNativeImage") and not getattr(x_channel_type, "NATIVE_IMAGE_UPLOAD_SUPPORTED", False):
+        raise RuntimeError("This Caducus release cannot attach required native cover images; no X post was sent.")
+
+
 def build_runtime(environment: Mapping[str, str] = os.environ) -> Runtime:
     import boto3
 
@@ -201,6 +207,7 @@ def x_wiring(environment: Mapping[str, str], ssm: Any) -> XWiring:
 
     dynamodb = boto3.resource("dynamodb")
     announcement_settings = AnnouncementSettings(DynamoSettings(dynamodb.Table(environment["ANNOUNCEMENT_SETTINGS_TABLE"]), time.time), time.time)
+    require_native_image_support(announcement_settings.read(), XChannel)
     accounts = XAccounts(
         site_id=environment["SITE_ID"],
         endpoints=XEndpoints(authorize_url=environment["X_AUTHORIZE_URL"], token_url=environment["X_TOKEN_URL"], revoke_url=environment["X_REVOKE_URL"], api_base=environment["X_API_BASE"]),

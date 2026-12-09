@@ -10,7 +10,7 @@ from typing import Any, Mapping
 
 
 #: The front matter keys that hold a Story's dek, in precedence order. ``dek`` is the canonical spelling (the one the guides, the console editor and
-#: ``papyrus stories save-version`` use); the others are accepted so that a Story written with them keeps its deck. The first non-blank one wins.
+#: ``papyrus stories save-revision`` use); the others are accepted so that a Story written with them keeps its deck. The first non-blank one wins.
 DEK_KEYS = ("dek", "deck", "standfirst", "description")
 
 

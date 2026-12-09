@@ -1,7 +1,7 @@
 """Published content read from a directory of Markdown files instead of the CMS.
 
 A site whose content lives in its repository (and is built by CI, not edited in the CMS) can still use the standard
-front end: ``papyrus ops content project --all --from-dir content --static-dir web --out dist`` reads ``content/``
+front end: ``papyrus system pages project --all --from-dir content --static-dir web --out dist`` reads ``content/``
 through this source and runs the same projection as a CMS-backed site would.
 
 Every ``.md`` file is one published item. The first directory is its section (``guides/start.md`` is the ``start``

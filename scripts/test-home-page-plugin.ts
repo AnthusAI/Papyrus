@@ -193,7 +193,7 @@ const behaviours: Record<string, () => Promise<unknown>> = {
     const tuned = wireFake(["home-page"], { staticDir: siteDirectory({ homePage: { threads: { enabled: true }, freshness: { threadDebounceSeconds: 2 } } }) });
     assert.equal(threadEnvironment(tuned.templates()[0])?.PAPYRUS_HOME_PAGE_THREAD_DEBOUNCE_SECONDS, "2");
     assert.throws(() => resolveHomePageConfig({ name: "home-page", threadDebounceSeconds: 0 }), /whole number of seconds/);
-    assert.deepEqual(JSON.parse(homePageMessageStreamFilterPattern()).$or[1], { dynamodb: { NewImage: { messageKind: { S: ["comment"] } } } });
+    assert.deepEqual(JSON.parse(homePageMessageStreamFilterPattern()).$or[1], { dynamodb: { NewImage: { messageKind: { S: ["comment", "note", "research_packet", "reporting_context_packet", "draft_note", "editor_note"] } } } });
     assert.equal(new Set(mappings.map((mapping) => JSON.stringify(mapping.Properties.FunctionName))).size, 1, "one trigger function");
     const withoutThreads = wireFake(["home-page"], { staticDir: siteDirectory({ homePage: {} }) });
     assert.equal(threadEnvironment(withoutThreads.templates()[0])?.PAPYRUS_HOME_PAGE_THREAD_DEBOUNCE_SECONDS, undefined, "no Message stream, no thread window");

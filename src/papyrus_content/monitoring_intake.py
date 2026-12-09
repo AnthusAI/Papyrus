@@ -72,7 +72,7 @@ def listing_for(client) -> ReferenceListing | None:
 
 class ReferenceIntake:
     def __init__(self, client, monitor: Monitor, *, auth_mode: str, persist=None, listing: ReferenceListing | None = None,
-                 tenant_id: str | None = None):
+                 tenant_id: str | None = None, canonical_corpus_key: str | None = None):
         if auth_mode != "iam":
             raise ValueError("This Monitor worker requires explicitly configured IAM; editorial-session intake is owned by PR367. No IAM fallback.")
         # `tenant_id` is the tenant the publication names (its router entry's `tenantId`), or None. The client must be scoped to exactly that tenant:
@@ -84,7 +84,7 @@ class ReferenceIntake:
             raise ValueError("Monitor endpoint/tenant binding does not match the selected worker client")
         corpora = [r for r in own_corpora(client.list_records("KnowledgeCorpus"), tenant_id) if r.get("role") == "canonical"]
         if (len(corpora) != 1 or corpora[0].get("id") != monitor.corpus_id
-                or knowledge_corpus_id({"key": monitor.publication}, tenant_id) != monitor.corpus_id):
+                or knowledge_corpus_id({"key": canonical_corpus_key or monitor.publication}, tenant_id) != monitor.corpus_id):
             raise ValueError("Monitor binding requires the publication's single verified canonical KnowledgeCorpus")
         self.client, self.monitor = client, monitor
         self.listing = listing   # a run that delivers many items passes one, so the table is read once (see ReferenceListing); without it each delivery reads the table
@@ -127,7 +127,7 @@ class ReferenceIntake:
                 "discoveryDetails": json.dumps(item.details, sort_keys=True) if item.details else None,
                 **({"discoveryRule": json.dumps({"system": "direct", "rule": decision.get("rule")}, sort_keys=True)} if direct else {})}
 
-    def __call__(self, item: SourceItem, provenance: dict, extra_records=None, *, reference_id=None) -> dict:
+    def __call__(self, item: SourceItem, provenance: dict, extra_records=None, *, reference_id=None, _trusted_selection=False) -> dict:
         """`extra_records(reference)` may return more records for the same persist batch (the router's lab
         decision relation), so they land with the Reference or not at all."""
         for key, value in self.monitor.binding.items():
@@ -168,10 +168,13 @@ class ReferenceIntake:
                 (found for alias in item.aliases if (found := gate.existing_for({"sourceUri": alias}, corpus_id=self.monitor.corpus_id))), None)
             if identity_match:
                 matches = [identity_match]
+        if matches and _trusted_selection:
+            return {"createdAccepted": False}
         source = catalog_item_with_external_item_id({
             "source_uri": item.canonical_url, "title": item.title, "media_type": item.media_type,
             "published_at": item.published_at, "retrieved_at": provenance["observedAt"],
-            "curation_status": "pending", "ingestion_rationale":
+            "curation_status": "accepted" if _trusted_selection else "pending",
+            "ingestion_rationale": "Selected for the newsroom by an editor." if _trusted_selection else
                 f"Discovered through {self.monitor.source_name} Monitor {self.monitor.id} for {self.monitor.publication}; pending human review. {item.source_item_url}"
                 + self._details_note(item) + self._machine_decision_note(provenance),
         })
@@ -185,7 +188,14 @@ class ReferenceIntake:
             # The catalog factory builds an import intermediate. Canonical Reference
             # has no metadata column; the monitor and the source's details ride on the Reference itself.
             proposed.pop("metadata", None)
-            proposed.update(self._discovery_fields(item, provenance))
+            if _trusted_selection:
+                from .reference_vote import RULE, RULE_ACTOR, vote_fields
+
+                proposed.update(curationStatusUpdatedBy=RULE_ACTOR,
+                                curationStatusReason="Accepted by the newsroom's editor-selection rule.",
+                                **vote_fields(RULE))
+            else:
+                proposed.update(self._discovery_fields(item, provenance))
             try:
                 # Normal model create is conditional on absent identity; never upsert
                 # a Reference, which could reset another worker's human curation.
@@ -197,6 +207,8 @@ class ReferenceIntake:
                 if (not existing or existing.get("corpusId") != self.monitor.corpus_id
                         or canonical_url(existing.get("sourceUri") or "") != item.canonical_url):
                     raise
+                if _trusted_selection:
+                    return {"createdAccepted": False}
             reference = self.client.get_record("Reference", proposed["id"])
             if not reference or reference.get("corpusId") != self.monitor.corpus_id:
                 raise ValueError("Reference creation has no verified persisted readback")
@@ -232,6 +244,8 @@ class ReferenceIntake:
         extras = list(extra_records(reference)) if extra_records else []
         attachments = [] if identity_match else reference_attachment_records(source, reference, context)
         self.persist([run, *attachments, *extras])
+        if _trusted_selection:
+            return {"createdAccepted": True}
         return {"referenceId": reference["id"], "referenceLineageId": reference["lineageId"],
                 "referenceVersion": reference.get("versionNumber") or 1,
                 "referenceReused": bool(matches), **({"identityMatched": True} if identity_match else {}),

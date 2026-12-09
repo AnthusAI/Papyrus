@@ -1,4 +1,4 @@
-"""The stages of ``papyrus ops content publish``, each reported on its own, with an exit code per failed stage (PPY-f3b296, PPY-4611d5, PPY-0515e1).
+"""The stages of ``papyrus stories publish``, each reported on its own, with an exit code per failed stage (PPY-f3b296, PPY-4611d5, PPY-0515e1).
 
 A publish does four things, and any of the later ones can fail while the earlier ones are done:
 

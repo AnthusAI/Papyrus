@@ -261,7 +261,7 @@ def test_audit_events_carry_only_stage_outcome_and_opaque_grant():
     with pytest.raises(g.InvalidGrant): grants.refresh('bad.value', client='client', resource=args['resource'])
     assert [(e['stage'], e['outcome']) for e in events] == [
         ('issue', 'ok'), ('exchange', 'ok'), ('refresh', 'ok'), ('refresh', 'replay_revoked'), ('refresh', 'refused')]
-    assert all(set(e) == {'stage', 'outcome', 'grant'} for e in events)
+    assert all({'stage', 'outcome', 'grant'} <= set(e) <= {'stage', 'outcome', 'grant', 'kind', 'expires'} for e in events)
     text = json.dumps(events)
     key = code.split('.')[0]
     for secret in (key, code, tokens['access_token'], tokens['refresh_token'], 'upstream-access-fixture', 'upstream-id-fixture', 'v' * 43):

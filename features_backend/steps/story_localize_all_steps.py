@@ -903,7 +903,7 @@ def _command(context, words, *, iam: bool):
     from papyrus_content import story_commands
 
     flags = shlex.split(words)[3:]
-    assert shlex.split(words)[:3] == ["papyrus", "stories", "localize"], words
+    assert shlex.split(words)[:3] == ["papyrus", "stories", "localize-all"], words
     context.failing = getattr(context, "failing", {})
     context.outcomes = getattr(context, "outcomes", {})
     context.client.endpoint = "https://mom.example.test/graphql"
@@ -931,7 +931,7 @@ def _command(context, words, *, iam: bool):
             mock.patch("papyrus_content.publishing.publish_item", _publish_stub(context)), \
             contextlib.redirect_stdout(out):
         try:
-            story_commands.stories_localize(flags)
+            story_commands.stories_localize_all_command(flags)
         except ValueError as error:
             context.refusal = str(error)
     context.output_lines = out.getvalue().splitlines()
@@ -1051,37 +1051,134 @@ def _handler(context):
     return context.handler
 
 
-@when('the content-actions function finds that "{story}" is live')
-def step_announce(context, story):
-    handler = _handler(context)
+def _command_line_publish(context, story):
+    """What ``papyrus content publish`` does in its own process: save the Story, then ``publish_item`` on the CLI's client (the function is asked afterwards
+    and finds nothing left to publish)."""
+    from papyrus_content.publishing import ItemFields, publish_item, save_item
+
     context.logged = []
+    save_item(context.client, ItemFields(id=story, type="article", slug=story, section="articles", front_matter_yaml=f"title: {story}\n", body_markus="Body.\n", aliases=[]),
+              actor="papyrus-cli", now="2026-11-14T00:00:00Z")
     with mock.patch("papyrus_content.localize.auto.settings_from", lambda store: context.settings), \
             mock.patch("builtins.print", lambda *args, **kwargs: context.logged.append(args[0] if args else "")):
-        handler.story_is_live(context.client, context.stories[story]["id"], f"published-{story}")
+        context.publish_result = publish_item(context.client, story, actor="papyrus-cli", now="2026-11-14T00:00:00Z")
 
 
-@when('the translation requests cannot be written and the function finds that "{story}" is live')
-def step_announce_failing(context, story):
-    handler = _handler(context)
-    context.logged = []
+@when('the command line publishes a new Story "{story}"')
+def step_cli_publish(context, story):
+    _command_line_publish(context, story)
 
+
+@given('the command line published a new Story "{story}"')
+def step_cli_published(context, story):
+    _command_line_publish(context, story)
+
+
+@when('the translation requests cannot be written and the command line publishes a new Story "{story}"')
+def step_cli_publish_failing(context, story):
     def broken(*args, **kwargs):
         raise RuntimeError("the table is unavailable")
 
-    with mock.patch("papyrus_content.localize.auto.request_translations", broken), \
-            mock.patch("builtins.print", lambda *args, **kwargs: context.logged.append(args[0] if args else "")):
-        handler.story_is_live(context.client, context.stories[story]["id"], f"published-{story}")
+    with mock.patch("papyrus_content.localize.auto.request_translations", broken):
+        _command_line_publish(context, story)
 
 
-@then("no other function is told")
-def step_told_nothing(context):
-    assert not hasattr(_handler(context), "announce_published"), "a publish tells no other function"
-    assert not [line for line in context.logged if "announce_failed" in str(line)], context.logged
+@when('the content-actions function publishes "{story}" again')
+def step_function_repeats(context, story):
+    from papyrus_content.publishing import publish_item
+
+    context.before = json.dumps(context.client.tables.get("LocalizationRequest", {}), sort_keys=True)
+    context.client.calls.clear()
+    context.result = {"requested": []}
+    with mock.patch("papyrus_content.localize.auto.settings_from", lambda store: context.settings):
+        context.publish_result = publish_item(context.client, story, actor="papyrus-cli", now="2026-11-14T01:00:00Z")
 
 
-@then("the failure is logged with its cause and the publish stands")
-def step_announced_logged(context):
-    assert any("papyrus_translation_request_failed" in line and "the table is unavailable" in line for line in context.logged), context.logged
+@then('the Story "{story}" has requests for "{first}" and "{second}" naming source version {number:d}, the automation "{automation}" and the publish choice')
+def step_requests_of(context, story, first, second, number, automation):
+    for language in (first, second):
+        row = context.client.tables["LocalizationRequest"][f"{story}#{language}"]
+        assert row["sourceVersionNumber"] == number and row["automationId"] == automation and row["publish"] is True and row["state"] == "wanted", row
+
+
+def _logged_events(context):
+    return [json.loads(line) for line in context.logged if str(line).startswith("{")]
+
+
+@then('the log says that translations of "{story}" were requested')
+def step_log_requested(context, story):
+    events = [event for event in _logged_events(context) if event["event"] == "papyrus_translations_requested" and event["itemId"] == story]
+    assert events and sorted(events[0]["requests"]) == [f"{story}#es-419", f"{story}#zh-Hans"], context.logged
+
+
+@then('the log says that "{story}" was not requested because "{reason}"')
+def step_log_skipped(context, story, reason):
+    events = [event for event in _logged_events(context) if event["event"] == "papyrus_translations_skipped" and event["itemId"] == story]
+    assert events and events[0]["reason"] == reason, context.logged
+
+
+@then("the publish stands")
+def step_publish_stands(context):
+    assert context.publish_result.changed is True
+    assert context.client.tables["PublishedItem"]
+
+
+@then("the failure is logged with its cause")
+def step_failure_logged(context):
+    assert any("papyrus_translation_request_failed" in str(line) and "the table is unavailable" in str(line) for line in context.logged), context.logged
+
+
+# --- a run stopped by its time window ----------------------------------------------------------------------------------------
+
+
+def _put_back(context, story, language):
+    from papyrus_content.localize import run as localize_run
+
+    row = dict(desired_state.current(context.client, story, language))
+    context.putback_old = dict(row, state="started", requestedAt="2026-11-15T00:00:00Z")   # as it stood when the run began, some time before the put-back
+    with mock.patch("papyrus_content.localize.auto.settings_from", lambda store: context.settings):
+        localize_run._hand_back_to_dispatcher(context.client, row, run_key="run-key", reason="the run reached its time window; the run continues in a new wake",
+                                              automation_id=None)
+
+
+@when("the person's run reaches its time window and puts its request back")
+def step_person_putback(context):
+    _put_back(context, "story-a", "es-419")
+
+
+@when('the "{language}" run reaches its time window and puts its request back')
+def step_run_putback(context, language):
+    _put_back(context, "story-a", language)
+
+
+@then('the "{language}" request is wanted again under the automation "{automation}"')
+def step_wanted_under(context, language, automation):
+    row = context.client.tables["LocalizationRequest"][f"story-a#{language}"]
+    assert row["state"] == "wanted" and row["automationId"] == automation, row
+
+
+@when("the dispatcher sees the request put back")
+def step_dispatch_putback(context):
+    row = context.client.tables["LocalizationRequest"]["story-a#es-419"]
+    context.publish_asked = []
+    context.invoked.clear()
+    _dispatch(context, [{"old": context.putback_old, "new": dict(row)}])
+
+
+@then('a run of "{automation}" is started for "{language}" of "{story}"')
+def step_run_for(context, automation, language, story):
+    assert [(request["input"]["story"], request["input"]["language"], request["procedureKey"]) for request in context.invoked] == [(story, language, automation)], (context.invoked, context.outcome)
+
+
+@then('the "{language}" request is started')
+def step_request_started(context, language):
+    assert context.client.tables["LocalizationRequest"][f"story-a#{language}"]["state"] == "started"
+
+
+@then('the "{language}" request is waiting and says that no automation continues it')
+def step_waiting_says(context, language):
+    row = context.client.tables["LocalizationRequest"][f"story-a#{language}"]
+    assert row["state"] == "waiting" and "No automation continues it" in row["reason"], row
 
 
 @given("the site requires a person's approval to publish")

@@ -1,8 +1,8 @@
-"""``papyrus proposals``: file, decide, steer and publish proposals (docs/reader-steering.md).
+"""``papyrus readers`` proposal commands: file, decide, steer and publish proposals (docs/reader-steering.md).
 
-``create|list|show|transition|publish`` are the filing and deciding commands. The editor tier adds ``approve``, ``decline``,
-``override``, ``pin``, ``unpin``, ``hold``, ``release``, ``exclude-votes``, ``undo-exclusion`` and ``needs-a-look``: editors and
-admins only (an IAM operator is refused all of them by the function).
+``file-proposal|list-proposals|show-proposal|move-proposal|publish-proposals`` are the filing and deciding commands. The editor tier adds ``approve-proposal``,
+``decline-proposal``, ``override-proposal``, ``pin-proposal``, ``unpin-proposal``, ``hold-proposal``, ``release-proposal``, ``exclude-votes``, ``restore-votes`` and
+``list-vote-alerts``: editors and admins only (an IAM operator is refused all of them by the function).
 
 A proposal is a change to the map written down where readers can see it. These commands call the ``fileProposal`` and
 ``transitionProposal`` mutations as the signed-in editor or admin (``papyrus login``), or, for an unattended run, with
@@ -25,19 +25,19 @@ from .options import normalize_string, parse_options, parse_repeated_option
 
 USAGE = (
     "Usage:\n"
-    "  papyrus proposals create --kind KIND --title TITLE (--body TEXT | --body-file FILE) [--summary LINE]\n"
+    "  papyrus readers file-proposal --kind KIND --title TITLE (--body TEXT | --body-file FILE) [--summary LINE]\n"
     "      [--target TYPE:ID ...] [--signals N --source TEXT] [--json]\n"
-    "  papyrus proposals list [--state STATE] [--json]\n"
-    "  papyrus proposals show PROPOSAL_ID [--json]\n"
-    "  papyrus proposals transition PROPOSAL_ID --to STATE [--reason TEXT] [--result approved|declined] [--json]\n"
-    "  papyrus proposals approve PROPOSAL_ID [--reason TEXT] [--json]       (editor review -> approved)\n"
-    "  papyrus proposals decline PROPOSAL_ID [--reason TEXT] [--json]       (draft or editor review -> declined)\n"
-    "  papyrus proposals override PROPOSAL_ID --result approved|declined --reason TEXT [--json]   (against the community; the reason is public)\n"
-    "  papyrus proposals pin|unpin|hold|release PROPOSAL_ID [--json]\n"
-    "  papyrus proposals exclude-votes PROPOSAL_ID --rule new-accounts-24h [--json]   (prints the exclusion id)\n"
-    "  papyrus proposals undo-exclusion PROPOSAL_ID --exclusion EXCLUSION_ID [--json]\n"
-    "  papyrus proposals needs-a-look [--json]   (editor-only: vote spikes, new-account surges, community vs AI)\n"
-    "  papyrus proposals publish [--json]   (writes public files only if the site sets proposals.publish)\n"
+    "  papyrus readers list-proposals [--state STATE] [--json]\n"
+    "  papyrus readers show-proposal PROPOSAL_ID [--json]\n"
+    "  papyrus readers move-proposal PROPOSAL_ID --to STATE [--reason TEXT] [--result approved|declined] [--json]\n"
+    "  papyrus readers approve-proposal PROPOSAL_ID [--reason TEXT] [--json]       (editor review -> approved)\n"
+    "  papyrus readers decline-proposal PROPOSAL_ID [--reason TEXT] [--json]       (draft or editor review -> declined)\n"
+    "  papyrus readers override-proposal PROPOSAL_ID --result approved|declined --reason TEXT [--json]   (against the community; the reason is public)\n"
+    "  papyrus readers pin-proposal|unpin-proposal|hold-proposal|release-proposal PROPOSAL_ID [--json]\n"
+    "  papyrus readers exclude-votes PROPOSAL_ID --rule new-accounts-24h [--json]   (prints the exclusion id)\n"
+    "  papyrus readers restore-votes PROPOSAL_ID --exclusion EXCLUSION_ID [--json]\n"
+    "  papyrus readers list-vote-alerts [--json]   (editor-only: vote spikes, new-account surges, community vs AI)\n"
+    "  papyrus readers publish-proposals [--json]   (writes public files only if the site sets proposals.publish)\n"
     "With PAPYRUS_GRAPHQL_AUTH=iam (an operator role of the site's own account) create, transition (draft to in_steering or declined only) and publish\n"
     "work; list and show, every other transition and every editor action above need an editor session (papyrus login).\n"
     "Kinds: story_draft, new_concept, rename, merge, split, new_column, element_symbol.\n"
@@ -124,7 +124,7 @@ def read_body(options: dict[str, Any]) -> str:
         with open(path, encoding="utf-8") as handle:
             return handle.read()
     if not inline:
-        raise ValueError("proposals create requires --body or --body-file (Markus).")
+        raise ValueError("readers file-proposal requires --body or --body-file (Markus).")
     return inline
 
 
@@ -154,7 +154,7 @@ def create_command(flags: list[str]) -> None:
     options = parse_options(strip_repeated(flags, "target"))
     kind, title = normalize_string(options.get("kind")), normalize_string(options.get("title"))
     if not kind or not title:
-        raise ValueError("proposals create requires --kind and --title.")
+        raise ValueError("readers file-proposal requires --kind and --title.")
     variables: dict[str, Any] = {"kind": kind, "title": title, "body": read_body(options)}
     summary = normalize_string(options.get("summary"))
     if summary:
@@ -206,7 +206,7 @@ def summary_of(row: dict[str, Any]) -> dict[str, Any]:
 
 def show_command(flags: list[str]) -> None:
     if not flags or flags[0].startswith("--"):
-        raise ValueError("proposals show requires a proposal id.")
+        raise ValueError("readers show-proposal requires a proposal id.")
     options = parse_options(flags[1:])
     client, _ = create_authoring_client()
     try:
@@ -238,12 +238,12 @@ def show_command(flags: list[str]) -> None:
 
 def transition_command(flags: list[str]) -> None:
     if not flags or flags[0].startswith("--"):
-        raise ValueError("proposals transition requires a proposal id.")
+        raise ValueError("readers move-proposal requires a proposal id.")
     proposal_id = flags[0]
     options = parse_options(flags[1:])
     state = normalize_string(options.get("to"))
     if not state:
-        raise ValueError("proposals transition requires --to STATE.")
+        raise ValueError("readers move-proposal requires --to STATE.")
     variables = {"proposalId": proposal_id, "state": state, "reason": normalize_string(options.get("reason")), "result": normalize_string(options.get("result"))}
     client, _ = create_authoring_client()
     receipt(client.graphql(TRANSITION_MUTATION, variables), "transitionProposal")
@@ -273,9 +273,9 @@ def override_command(flags: list[str]) -> None:
     proposal_id, options = proposal_argument(flags, "override")
     result, reason = normalize_string(options.get("result")), normalize_string(options.get("reason"))
     if result not in ("approved", "declined"):
-        raise ValueError("proposals override requires --result approved or --result declined.")
+        raise ValueError("readers override-proposal requires --result approved or --result declined.")
     if not reason:
-        raise ValueError("proposals override requires --reason: the reason is public.")
+        raise ValueError("readers override-proposal requires --reason: the reason is public.")
     variables = {"proposalId": proposal_id, "state": "overridden_by_editor", "reason": reason, "result": result}
     client, _ = create_authoring_client()
     receipt(client.graphql(TRANSITION_MUTATION, variables), "transitionProposal")
@@ -298,7 +298,7 @@ def exclude_votes_command(flags: list[str]) -> None:
     proposal_id, options = proposal_argument(flags, "exclude-votes")
     rule = normalize_string(options.get("rule"))
     if not rule:
-        raise ValueError("proposals exclude-votes requires --rule (for example new-accounts-24h).")
+        raise ValueError("readers exclude-votes requires --rule (for example new-accounts-24h).")
     client, _ = create_authoring_client()
     exclusion = receipt(client.graphql(EDIT_MUTATION, {"proposalId": proposal_id, "action": "exclude_votes", "rule": rule}), "editProposal")
     emit(options, {"ok": True, "command": "proposals exclude-votes", "id": proposal_id, "exclusion": exclusion, "rule": rule}, f"proposals\texclude-votes\t{proposal_id}\t{exclusion}")
@@ -308,7 +308,7 @@ def undo_exclusion_command(flags: list[str]) -> None:
     proposal_id, options = proposal_argument(flags, "undo-exclusion")
     exclusion = normalize_string(options.get("exclusion"))
     if not exclusion:
-        raise ValueError("proposals undo-exclusion requires --exclusion EXCLUSION_ID (papyrus proposals show lists them).")
+        raise ValueError("readers restore-votes requires --exclusion EXCLUSION_ID (papyrus readers show-proposal lists them).")
     client, _ = create_authoring_client()
     receipt(client.graphql(EDIT_MUTATION, {"proposalId": proposal_id, "action": "undo_exclusion", "exclusionId": exclusion}), "editProposal")
     emit(options, {"ok": True, "command": "proposals undo-exclusion", "id": proposal_id, "exclusion": exclusion}, f"proposals\tundo-exclusion\t{proposal_id}\t{exclusion}")
@@ -339,7 +339,7 @@ def publish_command(flags: list[str]) -> None:
     options = parse_options(flags)
     result = trigger_projection({"task": "reader-snapshot"})
     if not result.get("ok"):
-        raise ValueError(f"Could not start the snapshot: {result.get('error')}. Retry: papyrus proposals publish")
+        raise ValueError(f"Could not start the snapshot: {result.get('error')}. Retry: papyrus readers publish-proposals")
     emit(options, {"ok": True, "command": "proposals publish", **result}, f"proposals\tpublish\t{result.get('scheduled') or result.get('ran')}\t{result.get('via')}")
 
 
@@ -370,8 +370,70 @@ def proposals_command(command: str, flags: list[str]) -> None:
     handler = COMMANDS.get(command)
     if handler is None:
         print(USAGE, file=sys.stderr)
-        raise ValueError(f"Unsupported papyrus proposals command: {command}")
+        raise ValueError(f"Unsupported papyrus readers proposal command: {command}")
     try:
         handler(flags)
     except ProposalRefused as error:
         raise ValueError(str(error)) from error
+
+
+# --- the papyrus readers commands (PPY-e509d3): one named function for each, so the grammar can name it; a refusal is still a ValueError ---
+def file_proposal(argv: list[str]) -> None:
+    proposals_command("create", argv)
+
+
+def list_proposals_command(argv: list[str]) -> None:
+    proposals_command("list", argv)
+
+
+def show_proposal(argv: list[str]) -> None:
+    proposals_command("show", argv)
+
+
+def move_proposal(argv: list[str]) -> None:
+    proposals_command("transition", argv)
+
+
+def approve_proposal(argv: list[str]) -> None:
+    proposals_command("approve", argv)
+
+
+def decline_proposal(argv: list[str]) -> None:
+    proposals_command("decline", argv)
+
+
+def override_proposal(argv: list[str]) -> None:
+    proposals_command("override", argv)
+
+
+def pin_proposal(argv: list[str]) -> None:
+    proposals_command("pin", argv)
+
+
+def unpin_proposal(argv: list[str]) -> None:
+    proposals_command("unpin", argv)
+
+
+def hold_proposal(argv: list[str]) -> None:
+    proposals_command("hold", argv)
+
+
+def release_proposal(argv: list[str]) -> None:
+    proposals_command("release", argv)
+
+
+def exclude_votes(argv: list[str]) -> None:
+    proposals_command("exclude-votes", argv)
+
+
+def restore_votes(argv: list[str]) -> None:
+    proposals_command("undo-exclusion", argv)
+
+
+def list_vote_alerts(argv: list[str]) -> None:
+    proposals_command("needs-a-look", argv)
+
+
+def publish_proposals(argv: list[str]) -> None:
+    proposals_command("publish", argv)
+# --- end the papyrus readers commands ---

@@ -3,7 +3,7 @@
   "title": "Reference search: one box, words and meaning together, on the References page",
   "description": "Phase 1 (Ryan approved 2026-11-02). One search box on the newsroom References page runs keyword and semantic search together and returns normal Reference cards, rated or not, so an editor can find a Reference again. Backend: searchReferences query on the knowledgeQuery Lambda (in-memory inverted index over title, authors, source URL, externalItemId, filled incrementally from listReferencesByVersionStateAndUpdatedAt; query_by_vector over reference_summary vectors; Reciprocal Rank Fusion; opaque cursor). Frontend: box above Sort and Show, ?q= in the URL, Relevance sort label, Matched: labels. CLI: papyrus references search. Not in scope: rejected vectors, S3 cached index, body-word search, top-bar search, /newsroom/search.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "Reference search ranking fix in PR #1101 (fix/reference-search-ranking). Cause: the meaning lane's knee_cut_count (largest single drop) kept one hit of a smoothly falling neighbour list, so no meaning-only card appeared, while single common title words flooded the word lane. Fix: search_cut_count (bend of the whole curve), question stop words, rarity-weighted terms, low-coverage partials dropped for 3+ term queries, and tiers: exact title phrase, all terms in title/author, all terms anywhere, meaning, partial words. Not merged or released.",
       "created_at": "2026-11-03T07:45:11.758982Z",
       "comment_type": "default"
+    },
+    {
+      "id": "7ea19ed2-8069-4ab4-ab80-6a1e6116f66f",
+      "author": "home",
+      "text": "Done on develop: feat: search the References page by words and meaning together (1b0902b8b).",
+      "created_at": "2026-12-08T21:31:09.105505Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-03T03:53:06.102500Z",
-  "updated_at": "2026-11-03T07:45:11.759560Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:09.242295Z",
+  "closed_at": "2026-12-08T21:31:09.242258Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

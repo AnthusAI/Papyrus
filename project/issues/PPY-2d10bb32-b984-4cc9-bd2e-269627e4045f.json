@@ -1,0 +1,55 @@
+{
+  "id": "PPY-2d10bb32-b984-4cc9-bd2e-269627e4045f",
+  "title": "13 · Review desktop and mobile with Ryan",
+  "description": "Use a controlled story demonstrating a corrected paragraph, replaced cover and rating-only change. Review actual production-shaped rendered output on the Mac, including narrow screen, keyboard and a sensitive-content case. Iterate locally; record Ryan’s visual acceptance and explicit decision on the final release.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-d7a3624c-3259-4b71-9eb7-ef55e0c7a5bb",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "fb72bba9-1fcb-45d9-87d7-6631997fd9f9",
+      "author": "ryan",
+      "text": "Use the Explainable Journalism example to verify the affected version, dated correction link, corrected amount, recorded reason, public evidence and approval. Check the rollout boundary on desktop and mobile.",
+      "created_at": "2026-12-08T17:27:46.289654Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "7d21d9ac-9ab8-4261-a40f-6d7f15cc4436",
+      "author": "ryan",
+      "text": "Ryan approved the local six-version reader preview, including published text, byline and chart changes. Proceeding with release integration.",
+      "created_at": "2026-12-09T00:13:48.927363Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6",
+        "name": "Codex"
+      }
+    }
+  ],
+  "created_at": "2026-12-08T17:22:42.666993Z",
+  "updated_at": "2026-12-09T01:04:32.846643Z",
+  "closed_at": "2026-12-09T01:04:32.846615Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

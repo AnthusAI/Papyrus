@@ -1,6 +1,6 @@
 @backend @reference-text
 Feature: An agent reads the text the newsroom captured for a Reference
-  `papyrus references text --reference ID|LINEAGE [--offset N] [--limit N] [--json]` prints a slice of the stored capture, so an agent reads it instead of
+  `papyrus references read-text ID|LINEAGE [--offset N] [--length N] [--json]` prints a slice of the stored capture, so an agent reads it instead of
   fetching the page again. The slice comes with the total length, the offset, the source, when it was captured, and whether the capture itself was cut at the
   reader's size guard (`truncated`). The command only reads. A Reference with no captured text says so and exits non-zero. Nothing here reaches a real site.
 

@@ -3,7 +3,7 @@
   "title": "Expose the shared image workflow through Papyrus MCP",
   "description": "As an editor working with an agent, I want the MCP server to offer the same image operations as the CLI so that I can review or delegate image choices in a conversation.\n\nFeature: Image curation through MCP\n  Scenario: Discover and select image candidates\n    Given an authorized MCP client connected to a site\n    When it requests image candidates and applies one to an item\n    Then it receives the same candidate identity, metadata and saved result as the shared service and CLI\n  Scenario: A site permission is missing\n    Given an MCP client without permission to update the item\n    When it attempts to apply an image\n    Then the operation is denied and the item remains unchanged\n  Scenario: Generation is unavailable\n    Given the publication has no generation provider configured\n    When an MCP client requests generation\n    Then the tool returns an actionable error without invoking a provider\n\nIntegrate with the in-progress authenticated MCP implementation and its site-bound permissions. Do not create a second image workflow or bypass existing authentication.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -26,11 +26,18 @@
       "text": "Build step 8 of the image toolchain, under the new epic PPY-dbfcbc. Generated from the shared operation table; waits for the hosted MCP server (PPY-2bc3e8, PR 1244) to merge.",
       "created_at": "2026-11-07T18:39:22.132896Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d5d01d82-e889-4d40-b479-264be516ebbb",
+      "author": "home",
+      "text": "Done on develop: the images group (show-capabilities, generate, select, apply, and so on) is the shared image workflow on the unified CLI/MCP grammar (#2210, 9234d1016; operation table #1285, 090aa3901).",
+      "created_at": "2026-12-08T21:39:41.375289Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-06T14:42:19.066484Z",
-  "updated_at": "2026-11-07T18:39:22.133187Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:39:41.494904Z",
+  "closed_at": "2026-12-08T21:39:41.494867Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

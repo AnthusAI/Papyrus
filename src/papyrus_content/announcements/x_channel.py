@@ -18,6 +18,7 @@ from typing import Any, Callable, Mapping
 
 from .attempts import ANSWER_FAILED, ANSWER_REFUSED, ANSWER_SENT, QUEUED, Answer
 from .channel import FAILED, REFUSED, SENT, WITHDRAWN, Broadcaster, DeliveryView
+from . import thread
 from .post import LINK
 from .records import BUDGET_REACHED_CODE, PAUSED_CODE, RecordError
 
@@ -31,6 +32,11 @@ class Removal:
     by: str | None
     at: str | None
     cost: str | None
+
+
+def post_url(post_id: str) -> str:
+    """The address of a post at X from its id alone (X redirects ``/i/status/<id>`` to the author's own page, so no handle is needed)."""
+    return f"https://x.com/i/status/{post_id}"
 
 
 def link_of(post: str) -> str:
@@ -53,7 +59,27 @@ class XChannel:
     def submit(self, row: Mapping[str, Any], text: str, event_id: str) -> None:
         if row["channel"] != CHANNEL:
             raise RecordError(f"{row['id']} is a {row['channel']} Delivery; this is the x channel.")
-        self.broadcaster.submit(account_id=row["accountId"], event_id=event_id, text=text, url=link_of(text))
+        if thread.is_thread(row):
+            return self._submit_thread(row, text, event_id)
+        image = row.get("shareImage")
+        required = row.get("shareImageRequired") is True
+        self.broadcaster.submit(account_id=row["accountId"], event_id=event_id, text=text, url=link_of(text),
+                                image=image if isinstance(image, Mapping) else None, image_required=required)
+
+    def _submit_thread(self, row: Mapping[str, Any], text: str, event_id: str) -> None:
+        """The whole ordered thread in one event. Each picture goes with the description the link guard verified at this handoff (``row["threadMedia"]``, aligned with the posts), never
+        with one recorded earlier; the posts an earlier attempt confirmed go with it so Caducus continues after them."""
+        posts = thread.posts_of(row, text)
+        verified = row.get("threadMedia") or []
+        pictures = [post for post in posts if post.media]
+        if len(verified) != len(pictures):
+            raise RecordError(f"{row['id']} has {len(pictures)} pictures and {len(verified)} verified ones; nothing was handed to X.")
+        described = iter(verified)
+        self.broadcaster.submit_thread(account_id=row["accountId"], event_id=event_id, url=link_of(posts[-1].text), after=thread.posted_before(row),
+                                       posts=[{"text": post.text, "media": {**next(described), "alt": post.media["alt"]} if post.media else None} for post in posts])
+
+    def supports_threads(self) -> bool:
+        return self.broadcaster.supports_threads()
 
     def delivery(self, event_id: str) -> Answer | None:
         view = self.broadcaster.delivery(event_id)
@@ -63,11 +89,13 @@ class XChannel:
             return Answer(QUEUED)
         # A post that was deleted afterwards was sent: the attempt's answer does not change, and the deletion is read with ``removal``.
         if view.status in (SENT, WITHDRAWN):
-            return Answer(ANSWER_SENT, provider_id=view.post_id, cost=view.cost)
+            return Answer(ANSWER_SENT, provider_id=view.post_id, url=post_url(view.post_id) if view.post_id else None, cost=view.cost, posted=view.posts)
         if view.status == FAILED:
-            return Answer(ANSWER_FAILED, code=view.reason or "refused by X", cost=view.cost)
+            if view.ambiguous:
+                return Answer(ANSWER_FAILED, code=thread.RECONCILE_CODE, cost=view.cost, posted=view.posts)
+            return Answer(ANSWER_FAILED, code=view.reason or "refused by X", cost=view.cost, posted=view.posts)
         code = BUDGET_REACHED_CODE if "udget" in (view.reason or "") else PAUSED_CODE
-        return Answer(ANSWER_REFUSED, code=code, cost=view.cost, wait_until=self.budget_wait_until() if code == BUDGET_REACHED_CODE else None)
+        return Answer(ANSWER_REFUSED, code=code, cost=view.cost, wait_until=self.budget_wait_until() if code == BUDGET_REACHED_CODE else None, posted=view.posts)
 
     # --- taking a post down -------------------------------------------------------------------------------------------------------------------------
 

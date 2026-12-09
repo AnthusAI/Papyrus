@@ -3,7 +3,7 @@
   "title": "next.34+ builds fail in consumers: Module parse failed on TypeScript source of node_modules/cyclotron (add to transpilePackages in withPapyrus)",
   "description": "Evidence: Threat-Intelligence PR #16 (pin bump to @anthusai/papyrus 1.0.0-next.35, merged e41feb5) -> Amplify app dzefa11i80jyq main job 11 FAILED at BUILD: Module parse failed on TypeScript sources under node_modules/cyclotron/trace-ui/src/ (cyclotron-status.tsx, review-control.tsx, cyclotronStatus.ts), imported by components/newsroom-references-view.tsx and topic-steering-workspace.tsx (Papyrus#168-#170). next.31 had no cyclotron dependency. Planned fix: add cyclotron to default transpilePackages in withPapyrus (src/with-papyrus.mjs), regression test, verify-packages check, prove with real consumer build. Live TI deployment remains job 10 (next.31).",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
@@ -40,11 +40,25 @@
       "text": "2026-10-09 ~21:00Z results. Release with the fix: @anthusai/papyrus 1.0.0-next.37 (PR #182, 61ae4a7). Threat-Intelligence: PR #17 pinned next.36 by mistake (job 12 FAILED, live job 10 untouched), PR #18 pinned next.37 (03bc631), main job 13 SUCCEED, staging fast-forwarded, staging job 3 SUCCEED; gates green (/ 307 to /2026/july/04 200, /newsroom 200, video 307 to 206, staging anon 307 to /newsroom noindex). p.apyr.us (ds6yswxui41yi): PR #5 pin next.37 (c455dfa, job 7 SUCCEED, all paths 200, legacy redirects 308); PR #6 backups on (d624ec5, job 8 SUCCEED, stack UPDATE_COMPLETE), vault papyrus-p-apyr-us-5cd1c908-media-vault, second build job 9 SUCCEED, vault name unchanged.",
       "created_at": "2026-10-09T21:02:01.191103Z",
       "comment_type": "default"
+    },
+    {
+      "id": "a55ea699-54bd-403e-b6f4-cada843717f8",
+      "author": "home",
+      "text": "Done on develop: PR #182 (61ae4a7e0) transpiles the cyclotron UI package in withPapyrus; released in 1.0.0-next.37.",
+      "created_at": "2026-12-08T21:20:36.778672Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "657e3671-5c35-4724-b604-ac60525d4e80",
+      "author": "home",
+      "text": "Done on develop: PR #182 (61ae4a7e0) transpiles the cyclotron UI package in withPapyrus; released in 1.0.0-next.37.",
+      "created_at": "2026-12-08T21:20:51.578319Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-09T19:51:22.858822Z",
-  "updated_at": "2026-10-09T21:02:01.191140Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:51.578616Z",
+  "closed_at": "2026-12-08T21:20:36.893284Z",
   "right_now_summary": "The fix shipped in Papyrus next.37, and consumer builds now pass.",
   "right_now_updated_at": "2026-10-09T21:02:02.201502Z",
   "custom": {}

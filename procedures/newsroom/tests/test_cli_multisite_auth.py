@@ -272,11 +272,11 @@ def test_whoami_lists_every_signed_in_site(world, capsys):
     assert 'refresh-' not in json.dumps(lines)
 
 
-def test_whoami_for_one_site_and_auth_status(world, capsys):
+def test_whoami_for_one_site_and_without_renewing(world, capsys):
     command(['login', 'a.anth.us', 'b.anth.us']); capsys.readouterr()
     assert command(['whoami', 'b.anth.us']) == 0
     assert [l['publication'] for l in out(capsys)] == ['https://b.anth.us']
-    assert command(['auth', 'status']) == 0
+    assert command(['whoami', '--no-renew']) == 0
     assert len(out(capsys)) == 2
 
 

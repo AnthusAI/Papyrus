@@ -1,6 +1,6 @@
 Feature: A site's build can register the site's own procedures
   A site's Amplify build installs Papyrus with the extra the generated build spec names, then registers the site's
-  procedures with `papyrus procedures seed-required`. Registering a site's own Tactus procedure parses it with tactus,
+  procedures with `python -m papyrus.site_build seed-required`. Registering a site's own Tactus procedure parses it with tactus,
   so the extra the build installs carries tactus. Distinctive Mark has three site procedures; a build without tactus
   stopped at that step.
 

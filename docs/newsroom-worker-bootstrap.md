@@ -25,7 +25,7 @@ reference state agree, and accepted references have extracted text attachments.
    values point at the sandbox bucket from `amplify_outputs.json`:
 
    ```bash
-   poetry run papyrus ops categories sandbox-steering-config \
+   poetry run papyrus knowledge topics write-sandbox-steering-config \
      --config corpora/papyrus-steering.yml \
      --output .papyrus-runs/<run-id>/sandbox-steering.yml
    ```
@@ -33,7 +33,7 @@ reference state agree, and accepted references have extracted text attachments.
 4. Inspect worker readiness:
 
    ```bash
-   poetry run papyrus ops corpora worker-bootstrap \
+   poetry run papyrus system corpora bootstrap-worker \
      --config <steering.yml> \
      --json
    ```
@@ -41,12 +41,12 @@ reference state agree, and accepted references have extracted text attachments.
 5. Pull corpus files from S3 into the local Biblicus working copy:
 
    ```bash
-   poetry run papyrus ops corpora sync-from-cloud \
+   poetry run papyrus system corpora sync-from-cloud \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --dry-run
 
-   poetry run papyrus ops corpora sync-from-cloud \
+   poetry run papyrus system corpora sync-from-cloud \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
 
@@ -55,7 +55,7 @@ reference state agree, and accepted references have extracted text attachments.
 6. Recheck readiness before claiming analysis work:
 
    ```bash
-   poetry run papyrus ops corpora status \
+   poetry run papyrus system corpora check-local \
      --config <steering.yml> \
      --corpus-key <corpus-key> \
      --json
@@ -64,7 +64,7 @@ reference state agree, and accepted references have extracted text attachments.
 Only after this should the worker claim or execute `analysis.reindex`
 assignments.
 
-`analysis run-now` and `analysis execute-assignment` also pull from S3
+`system analysis run-profile` and `system analysis run-assignment` also pull from S3
 automatically when the local `metadata/catalog.json` is missing or does not
 match the configured `s3Prefix` catalog. That step uses the same semantics as
 `corpora sync-from-cloud` (no `--delete`, `analysis/` excluded unless
@@ -77,12 +77,12 @@ When new source material is added locally, push the corpus accession to S3
 before registering or analyzing it:
 
 ```bash
-poetry run papyrus ops corpora sync-to-cloud \
+poetry run papyrus system corpora sync-to-cloud \
   --config <steering.yml> \
   --corpus-key <corpus-key> \
   --dry-run
 
-poetry run papyrus ops corpora sync-to-cloud \
+poetry run papyrus system corpora sync-to-cloud \
   --config <steering.yml> \
   --corpus-key <corpus-key> \
 
@@ -146,5 +146,5 @@ An accepted-only analysis run requires:
 
 If `corpora status` reports `s3_not_registered_in_graphql`, run
 `references prepare-catalog` and `references create-from-catalog`. If it reports
-`missing_extracted_text`, run `references process-status`,
-`references process-extract-text-now`, and `references process-attach-extracted-text`.
+`missing_extracted_text`, run `references show-process-status`,
+`references extract-text-now`, and `references attach-extracted-text`.

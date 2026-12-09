@@ -1,0 +1,37 @@
+{
+  "id": "PPY-f8ebe1fb-1ca4-4f21-a095-e60a6874a9a3",
+  "title": "MCP tool errors flatten all ValueError failures into opaque 'The request could not be accepted.'",
+  "description": "## User impact\nCalling `stories_show(lineageId=\"does-not-exist-123\")` returned only:\n`The request could not be accepted.`\n\nIn `amplify/functions/mcp-tools/handler.py`, every `ValueError` other than `stale_revision`/`stale_version` is collapsed into that single generic string. Agents cannot tell whether a record was not found, an argument was malformed, a flag was out of range, or how to fix the call.\n\n## Expected behavior (Product / User acceptance)\n1. Return distinct, safe, actionable error codes and messages: e.g., `not_found` (\"Story 'does-not-exist-123' was not found\"), `invalid_argument` (naming the bad field and expected format/range), `stale_revision`, `forbidden`.\n2. Never leak secrets or raw stack traces, while giving the agent enough information to self-correct on the next turn.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bc3e82b-f0a9-4331-8e9a-cb861a449dd9",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2bee412e-4bb5-4b50-aa3c-bc05bc46bdbf",
+      "author": "home",
+      "text": "Fixed in branch fix/mcp-tool-acceptance-bugs. Tool failures now raise typed errors written in mcp_tools.py (NotFound, InvalidArgument naming the field, StaleRevision, ToolForbidden) and the hosted handler returns their codes not_found, invalid_argument, stale_revision, forbidden with the safe message (e.g. Story 'x' was not found). Unclassified ValueErrors still return a generic invalid_request and are never echoed, so no ARNs, secrets or traces leak. Tests: mcp_story_tools_test.py, amplify/functions/mcp-tools/test_handler.py (new error tests), feature scenario 'A tool refusal says what was wrong'. Left in progress until verified live.",
+      "created_at": "2026-12-07T23:08:00.471820Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "66c3f210-e2f3-4113-80f0-aa9b35326563",
+      "author": "ryan",
+      "text": "Verified live on papyrus-mom (2026-12-07 20:01 EST): stories_show(lineageId='does-not-exist-123') returned clear error: \"Story 'does-not-exist-123' was not found.\" Closing.",
+      "created_at": "2026-12-08T01:02:34.511749Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T22:51:13.647203Z",
+  "updated_at": "2026-12-08T01:02:34.656417Z",
+  "closed_at": "2026-12-08T01:02:34.656373Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

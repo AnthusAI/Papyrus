@@ -1,0 +1,20 @@
+{
+  "id": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "title": "Stable story addresses and public draft previews",
+  "description": "## Problem\nNewsroom links name a Story by an id that embeds its slug, e.g. `/newsroom/stories?open=contentItem%3Acontent-item-who-should-be-able-to-slow-down-ai-680dc2407a262204`. The slug is expected to change while a Story is developed, so these links break or mislead during exactly the period they are shared most.\n\n## Outcome\n- Stories have an id-only address that never changes; the slug form keeps working.\n- A site can let anyone preview an unpublished Story in production, clearly marked as a draft; otherwise the preview is a 404.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T15:24:33.398985Z",
+  "updated_at": "2026-12-09T15:24:33.399098Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

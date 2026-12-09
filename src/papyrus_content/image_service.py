@@ -37,6 +37,49 @@ DOOR_GROUP = {"imageRead": "images", "imageWrite": "images", "guidelinesRead": "
 DOOR_FOR = {("images", True): "imageRead", ("images", False): "imageWrite", ("guidelines", True): "guidelinesRead", ("guidelines", False): "guidelinesWrite",
             ("announcements", True): "announcementsRead", ("announcements", False): "announcementsWrite"}
 WRITE_DOORS = ("imageWrite", "guidelinesWrite", "announcementsWrite")
+# Reuse the staff doors. This explicit map cannot dispatch a paid search or
+# any operation outside private opportunity review.
+OPPORTUNITY_REVIEW_DOORS = {
+    "opportunities_inbox": ("announcementsRead", "opportunitiesInbox"),
+    "opportunities_decide": ("announcementsWrite", "opportunitiesDecide"),
+}
+
+
+def _invoke_opportunity_review(env, field, identity, payload):
+    import boto3
+    target = env.get("OPPORTUNITIES_HANDLER")
+    if not target:
+        return {"ok": False, "error": "opportunity_inbox_unavailable", "message": "The inbox is not configured on this site."}
+    event = {"fieldName": field, "identity": identity, "arguments": {"input": payload}}
+    answer = boto3.client("lambda").invoke(FunctionName=target, InvocationType="RequestResponse",
+                                            Payload=json.dumps(event).encode())
+    if answer.get("FunctionError"):
+        raise RuntimeError("Opportunity review failed")
+    return json.loads(answer["Payload"].read())
+
+
+def _opportunity_review(door, name, arguments, identity, dispatch):
+    expected, field = OPPORTUNITY_REVIEW_DOORS[name]
+    if door != expected:
+        return {"ok": False, "error": "invalid_input", "message": "Use the matching editor review action."}
+    if arguments.get("actorKind") not in (None, "person"):
+        return {"ok": False, "error": "person_only", "message": "Only a signed-in person reviews opportunities."}
+    if door == "announcementsWrite":
+        request_id = arguments.get("requestId")
+        if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:
+            return {"ok": False, "error": "invalid_input", "message": "A review request ID is required."}
+    try:
+        payload = _arguments(arguments.get("input"))
+        if not isinstance(payload, dict):
+            raise ValueError()
+    except ValueError:
+        return {"ok": False, "error": "invalid_input", "message": "Use a JSON object for review input."}
+    try:
+        return dispatch(field, identity, payload)
+    except Exception as error:
+        LOG.error("opportunities review unavailable: %s", type(error).__name__)
+        return {"ok": False, "error": "opportunity_inbox_unavailable", "message": "The newsroom inbox is unavailable."}
+
 
 
 def announcement_write_door_operations() -> tuple[str, ...]:
@@ -81,7 +124,8 @@ def site_delivery_timers(env: Any) -> Any:
 
 
 def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | None = None, files_factory: Callable[[Any], Any] | None = None,
-           delivery_files_factory: Callable[[Any], Any] | None = None, delivery_timers_factory: Callable[[], Any] | None = None) -> dict:
+           delivery_files_factory: Callable[[Any], Any] | None = None, delivery_timers_factory: Callable[[], Any] | None = None,
+           opportunity_dispatch: Callable[..., Any] | None = None) -> dict:
     """AppSync resolver entry for the four door fields. Returns the envelope as the field's JSON.
 
     ``files_factory(client)`` supplies where guideline documents are kept (S3 by default); tests pass an in-memory one. ``delivery_timers_factory()`` supplies the site's
@@ -100,6 +144,9 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
         return error_envelope(str(name), "invalid_input", "Give an op, through imageRead, imageWrite, guidelinesRead, guidelinesWrite, announcementsRead or announcementsWrite.", details={"path": "op"})
     if not has_editor_rights(groups):
         return error_envelope(name, "not_authorized")
+    if name in OPPORTUNITY_REVIEW_DOORS:
+        return _opportunity_review(door, name, arguments, identity, opportunity_dispatch or
+                                   (lambda field, who, payload: _invoke_opportunity_review(env, field, who, payload)))
     item = operation(name)
     write_door_serves = item is None or item.group != "announcements" or item.effect == "read" or item.name in announcement_write_door_operations()
     if item is not None and (item.group != DOOR_GROUP[door] or item.effect not in DOORS[door] or not write_door_serves):
@@ -126,12 +173,12 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
             from .announcements.review_handlers import door_write_handlers
 
             timers = delivery_timers_factory() if delivery_timers_factory else (site_delivery_timers(env) if client_factory is None else None)
-            return execute(name, payload, caller, door_write_handlers(client, delivery_files_factory(client) if delivery_files_factory else None, timers))
+            return execute(name, payload, caller, door_write_handlers(client, delivery_files_factory(client) if delivery_files_factory else None, timers, env))
         if DOOR_GROUP[door] == "announcements":
             from .announcements.list_handlers import with_client as announcements_with_client
 
-            return execute(name, payload, caller, announcements_with_client(client))
+            return execute(name, payload, caller, announcements_with_client(client, guideline_files=files, delivery_files=delivery_files_factory(client) if delivery_files_factory else None))
         return execute(name, payload, caller, with_client(client, section_fields=SECTION_STYLE_FIELD, files=files))
-    except Exception as error:   # the browser gets a state; the cause goes to the log by type only
-        LOG.error("image operation failed: %s %s", name, type(error).__name__)
+    except Exception as error:   # the browser gets a state; the cause goes to the log: its type and its message, which names a missing module (a module the bundle does not carry)
+        LOG.error("image operation failed: %s %s: %s", name, type(error).__name__, str(error)[:300])
         return error_envelope(name, "service_unavailable")

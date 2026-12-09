@@ -277,3 +277,55 @@ def _rules_file(context, name):
 @when('a person types "{line}" with the rules file {name}')
 def _with_file(context, line, name):
     base.run_cli(context, line.replace(f"{{{name}}}", str(Path(context.directory) / name)))
+
+
+# --- a review after the move still announces a Story (PPY-ddbda4) -----------------------------------------------------------------------------------------
+
+MOVED_AT = "2026-11-30T12:00:00Z"
+BEFORE_THE_MOVE = ("2026-11-20T09:00:00Z", "2026-11-20T09:30:00Z")
+REVIEWED_BEFORE_THE_MOVE, REVIEWED_AFTER_THE_MOVE = "2026-11-21T09:00:00Z", "2026-12-01T09:00:00Z"
+
+
+@given("the site requires a person's review of a Story before it is announced")
+def _requires_review(context):
+    _old_shape(context, 5, "on")
+
+
+@given("a {stars:d}-star Article went live and was rated before the rules were moved to the list")
+def _before_the_move(context, stars):
+    base.story(context, stars=stars)
+    times(context, *BEFORE_THE_MOVE)
+    context.unannounced = context.lineage
+
+
+@given("a {stars:d}-star Article went live, was rated and was reviewed before the rules were moved to the list")
+def _reviewed_before_the_move(context, stars):
+    _before_the_move(context, stars)
+    context.reviewed_stories[context.unannounced] = REVIEWED_BEFORE_THE_MOVE
+
+
+@when("the deploy moves the announcement rules to the list")
+def _move(context):
+    context.migration = rules_migration.ensure_rules_are_a_list(graphql_over(context), context.marker, now=lambda: MOVED_AT)
+
+
+@when("a person reviews the Article")
+def _person_reviews(context):
+    context.reviewed_stories[context.unannounced] = REVIEWED_AFTER_THE_MOVE
+
+
+@when("the announce agent looks at the Article")
+@when("the announce agent looks at the Article again")
+def _looks_at_the_article(context):
+    context.lineage = context.unannounced
+    base.wake(context)
+
+
+@then("the Story is announced on X once")
+def _announced_once(context):
+    assert len(base.x_rows(context)) == 1, base.x_rows(context)
+
+
+@then("the Article is not announced")
+def _article_not_announced(context):
+    assert not base.x_rows(context), base.x_rows(context)

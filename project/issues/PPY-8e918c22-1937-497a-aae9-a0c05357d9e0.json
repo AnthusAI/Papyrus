@@ -1,0 +1,30 @@
+{
+  "id": "PPY-8e918c22-1937-497a-aae9-a0c05357d9e0",
+  "title": "10 · Derive the editorial update date",
+  "description": "Add a reusable template value or include for the latest eligible editorial event. Original publication stays stable. Test a later rating, link, tag or image change, private-only activity under approved policy, pre-publication-only activity, equal dates and publish/republish. Cache and render work must never advance the date. Ryan decided private ratings, notes and unpublished drafts do not advance public Updated. Only changes to public content or public metadata qualify.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-fc07f4ca-80b0-44e5-bf1f-e7b2b2d48736",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-08T17:22:41.226420Z",
+  "updated_at": "2026-12-09T01:04:51.658707Z",
+  "closed_at": "2026-12-09T01:04:51.658677Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

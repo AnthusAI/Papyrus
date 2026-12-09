@@ -242,6 +242,11 @@ def _put_pages(context: ProjectionContext, report: ProjectionReport, pages: list
 def _write_item_pages(
     context: ProjectionContext, report: ProjectionReport, pages: dict[str, bytes], versions: dict[str, int | None]
 ) -> None:
+    item_assets = getattr(context.projector, "item_assets", None)
+    if item_assets:
+        assets = item_assets(pages)
+        if assets:
+            _write_static(context, report, assets)
     _put_pages(context, report, [(key, _marked(context, key, pages[key], versions.get(key)), versions.get(key), None) for key in _page_order(pages)])
 
 
@@ -777,7 +782,7 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
     projector = context.projector
     items = context.source.all_published_items()
     summaries = tuple(item.summary for item in items)
-    site = SiteIndex(items=summaries, load_item=context.source.load_item, story_stars=context.source.story_stars(summaries), relations=context.source.site_relations(summaries))
+    site = SiteIndex(items=summaries, load_item=context.source.load_item, load_spime=getattr(context.source, "load_spime", None), story_stars=context.source.story_stars(summaries), relations=context.source.site_relations(summaries))
     rendered: dict[str, bytes] = {}
     states: list[ItemState] = []
     sibling_keys: set[str] = set()
@@ -861,7 +866,7 @@ def project_item_pages(
     else:
         items = context.source.all_published_items()
         summaries = tuple(item.summary for item in items)
-        site = SiteIndex(items=summaries, load_item=context.source.load_item, story_stars=context.source.story_stars(summaries), relations=context.source.site_relations(summaries))
+        site = SiteIndex(items=summaries, load_item=context.source.load_item, load_spime=getattr(context.source, "load_spime", None), story_stars=context.source.story_stars(summaries), relations=context.source.site_relations(summaries))
     for item in items:
         if item.summary.item_id == except_item_id:
             continue
@@ -1050,6 +1055,49 @@ def _reconcile(context: ProjectionContext, *, dry_run: bool, only: str | None = 
 
     _reconcile_redirects(context, report, site, dry_run)
     return report
+
+
+def remove_superseded_pages(context: ProjectionContext, report: ReconcileReport) -> list[str]:
+    """Delete the orphan pages the projector can prove nothing renders any more, and take them out of ``report``; return the keys deleted.
+
+    Two kinds are proven, both only after a full render, which has already written every page the site has now:
+
+    - the old address of a page that is written now (``superseded_page_keys``: an edition whose path segments were translated, ``es/articles/`` for
+      ``es/articulos/``): when that page is in the store, and a redirect the edge answers for the old address exists (the redirect store holds it) or none is
+      expected for it;
+    - the file of a paged Reference list chunk that the list no longer has (``stale_reference_list_files``): the chunks are named by the Reference that starts
+      them, so a list that changes leaves the files of the chunks that went, in each language edition (``es/reference-lists/...``). Nothing links to them.
+
+    Any other orphan is left, reported, as before."""
+    superseded_of = getattr(context.projector, "superseded_page_keys", None)
+    stale_of = getattr(context.projector, "stale_reference_list_files", None)
+    if (superseded_of is None and stale_of is None) or not report.orphan_pages:
+        return []
+    with context.leased():
+        site = context.source.site_index()
+        superseded = superseded_of(site) if superseded_of is not None else {}
+        candidates = [key for key in report.orphan_pages if key in superseded]
+        proven: list[str] = []
+        if candidates:
+            expected = context.projector.redirects(site)
+            current = context.redirect_store.list_all() if context.redirect_store is not None else None
+            stored = {entry.key for entry in context.writer.list()}
+            for key in candidates:
+                if superseded[key] not in stored:
+                    continue   # the replacement is not there: the old page may be the only one
+                sources = [path for path in _request_paths(context.projector, key) if path in expected]
+                if sources and (current is None or any(current.get(path) != expected[path] for path in sources)):
+                    continue   # an address that should redirect does not yet: removing the page would make it a 404
+                proven.append(key)
+        if stale_of is not None:
+            proven.extend(sorted(stale_of(report.orphan_pages) - set(proven)))
+        if not proven:
+            return []
+        cleanup = ProjectionReport()
+        _delete_pages(context, cleanup, proven)
+        _finish(context, cleanup)
+    report.orphan_pages = [key for key in report.orphan_pages if key not in set(proven)]
+    return sorted(proven)
 
 
 def _guard_reconcile(

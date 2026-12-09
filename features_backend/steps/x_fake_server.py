@@ -23,6 +23,8 @@ class FakeX:
         self.refuse_refresh = False
         self.codes: dict[str, dict[str, str]] = {}
         self.valid_refresh: set[str] = set()
+        self.refresh_scopes: dict[str, str] = {}
+        self.scope_replacements: dict[str, str | None] = {}   # a requested scope X grants as another one (or, None, does not grant)
         self.expires_in = 7200
         self._lock = threading.Lock()
         fake = self
@@ -77,16 +79,19 @@ class FakeX:
         """The owner signs in at X and approves: returns the code X would send back to the callback."""
         query = {key: values[0] for key, values in urllib.parse.parse_qs(urllib.parse.urlparse(authorize_url).query).items()}
         code = f"code-{len(self.codes) + 1}"
-        self.codes[code] = {"challenge": query["code_challenge"], "method": query["code_challenge_method"], "redirect": query["redirect_uri"]}
+        granted = [self.scope_replacements.get(scope, scope) for scope in query["scope"].split()]
+        self.codes[code] = {"challenge": query["code_challenge"], "method": query["code_challenge_method"], "redirect": query["redirect_uri"],
+                            "scope": " ".join(scope for scope in granted if scope)}
         return code
 
-    def _next_tokens(self) -> dict[str, Any]:
+    def _next_tokens(self, scope: str = SCOPES) -> dict[str, Any]:
         with self._lock:
             self.issued += 1
             number = self.issued
         refresh = f"refresh-{number}"
         self.valid_refresh.add(refresh)
-        return {"access_token": f"access-{number}", "refresh_token": refresh, "expires_in": self.expires_in, "scope": SCOPES, "token_type": "bearer"}
+        self.refresh_scopes[refresh] = scope
+        return {"access_token": f"access-{number}", "refresh_token": refresh, "expires_in": self.expires_in, "scope": scope, "token_type": "bearer"}
 
     def _token(self, form: dict[str, str]) -> tuple[int, dict[str, Any]]:
         if form["grant_type"] == "authorization_code":
@@ -96,12 +101,13 @@ class FakeX:
             digest = base64.urlsafe_b64encode(hashlib.sha256(form["code_verifier"].encode()).digest()).decode().rstrip("=")
             if grant["method"] != "S256" or digest != grant["challenge"] or form["redirect_uri"] != grant["redirect"]:
                 return 400, {"error": "invalid_grant", "error_description": "code_verifier did not match."}
-            return 200, self._next_tokens()
+            return 200, self._next_tokens(grant["scope"])
         time.sleep(self.refresh_delay)
         if self.refuse_refresh or form["refresh_token"] not in self.valid_refresh:
             return 400, {"error": "invalid_request", "error_description": "Value passed for the token was invalid."}
         self.valid_refresh.discard(form["refresh_token"])  # refresh tokens are single use
-        return 200, self._next_tokens()
+        scope = self.refresh_scopes.pop(form["refresh_token"], SCOPES)
+        return 200, self._next_tokens(scope)
 
     def count(self, path: str) -> int:
         return sum(1 for request in self.requests if request["path"].split("?")[0] == path)

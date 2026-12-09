@@ -77,7 +77,8 @@
  [
   "papyrus",
   "knowledge",
-  "topic-config",
+  "topics",
+  "write-config",
   "--out",
   "<work>/runs/2026-W44/topic-modeling.yml",
   "--stop-words",
@@ -125,7 +126,8 @@
  [
   "papyrus",
   "knowledge",
-  "publish-run",
+  "runs",
+  "publish",
   "--auth",
   "iam",
   "--amplify-outputs",
@@ -142,7 +144,8 @@
  [
   "papyrus",
   "knowledge",
-  "publish-run",
+  "runs",
+  "publish",
   "--auth",
   "iam",
   "--amplify-outputs",
@@ -160,8 +163,8 @@
  [
   "papyrus",
   "knowledge",
-  "entities",
-  "registry",
+  "concepts",
+  "write-registry",
   "--auth",
   "iam",
   "--amplify-outputs",
@@ -174,7 +177,8 @@
  [
   "papyrus",
   "knowledge",
-  "extract-entities",
+  "runs",
+  "extract-concepts",
   "--corpus",
   "<work>/corpus",
   "--vocabulary",
@@ -191,7 +195,8 @@
  [
   "papyrus",
   "knowledge",
-  "publish-run",
+  "runs",
+  "publish",
   "--auth",
   "iam",
   "--amplify-outputs",
@@ -218,7 +223,8 @@
  [
   "papyrus",
   "knowledge",
-  "publish-run",
+  "runs",
+  "publish",
   "--auth",
   "iam",
   "--amplify-outputs",
@@ -246,7 +252,8 @@
  [
   "papyrus",
   "knowledge",
-  "publish-run",
+  "runs",
+  "publish",
   "--auth",
   "iam",
   "--amplify-outputs",
@@ -275,6 +282,7 @@
   "papyrus",
   "knowledge",
   "snapshot",
+  "write",
   "--auth",
   "iam",
   "--amplify-outputs",
@@ -299,6 +307,7 @@
  [
   "papyrus",
   "knowledge",
+  "snapshot",
   "archive",
   "--auth",
   "iam",
@@ -391,8 +400,8 @@
  ],
  [
   "papyrus",
-  "ops",
-  "content",
+  "system",
+  "pages",
   "project",
   "--all",
   "--static-dir",

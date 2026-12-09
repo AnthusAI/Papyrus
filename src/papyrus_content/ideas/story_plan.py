@@ -24,6 +24,14 @@ drafted nor rejected, is planned again by the first daily plan under the budget.
 judged against the agent's history (an unusual cost raises one flag and stops nothing), and kept on its DONE row, so a redelivered step counts them again and the
 ledger's marker makes that a no-op. There is no cost ceiling on a step: the site's budget is the one limit.
 
+A plan that one invocation cannot write in full CONTINUES (PPY-a8e87b). It commits the steps it wrote, marks its head ``planning: open`` and the router's handler
+starts the function again, asynchronously, with ``{"task": "monitor-stories", "publicationId": ..., "planId": ...}``. The follow-up reads the publication again
+with a whole time budget, skips every step the stored plan already holds (by subject), writes the rest under the same plan, with the next numbers, and closes
+the head when nothing is left unplanned. While a head is open no worker finishes the plan, whatever the steps' DONE rows say: the follow-up that closes it
+finishes it, if the workers are done by then. A plan the time stopped before its first step (the reading used the budget) is stored all the same, with no step and
+an open head, and asks for one follow-up: the vector pass saved its progress, so the follow-up has the time left for the plan. A follow-up that wrote nothing asks for no further follow-up; the next daily task finds the open plan by its pointer
+and continues it, so a lost follow-up costs a day and not the plan. A follow-up for a plan that has finished, or that a newer plan replaced, does nothing.
+
 Rows expire (``ttl``) with the queue's own message retention, the real limit on how long a step can wait.
 """
 from __future__ import annotations
@@ -105,6 +113,12 @@ def encode(value: Any) -> str:
 
 def decode(text: str) -> Any:
     return json.loads(zlib.decompress(base64.b64decode(text)).decode("utf-8"))
+
+
+def segment_name(name: str, segment: int) -> str:
+    """The name of a list's part rows in one invocation of a plan: the first invocation's keep the plain name, a follow-up's carry its number, so a follow-up never
+    overwrites some of the rows the head of the plan before it counted."""
+    return name if not segment else f"{name}-{segment}"
 
 
 def encode_parts(values: list[Any], limit: int = PART_ROW_BYTES) -> list[str]:
@@ -227,8 +241,9 @@ class QueuePlanner:
     visible only through the head and the pointer, which are written after every step row, and a plan that cannot write its first request stops before writing."""
 
     def __init__(self, store: Any, monitor_id: str, publication_id: str, plan_id: str, *, sqs: Any, queue_url: str, now: float, suggestions_waiting: bool = False,
-                 out_of_time: Callable[[], bool] = lambda: False, write_out_of_time: Callable[[], bool] | None = None) -> None:
+                 out_of_time: Callable[[], bool] = lambda: False, write_out_of_time: Callable[[], bool] | None = None, resume: Mapping[str, Any] | None = None) -> None:
         self.store, self.monitor_id, self.publication_id, self.plan_id = store, monitor_id, publication_id, plan_id
+        self.resume = resume   # a follow-up of a stored plan (``resume_state``): its head and the subjects of the steps already stored
         self.sqs, self.queue_url, self.now, self.suggestions_waiting = sqs, queue_url, now, suggestions_waiting
         self.out_of_time = out_of_time   # no whole-publication read (the link feed) may start
         self.write_out_of_time = write_out_of_time or out_of_time   # no further step request may start: the last seconds are kept for the head, the pointer and the queue
@@ -259,39 +274,87 @@ class QueuePlanner:
         return {"planId": self.plan_id, "steps": 0, "queued": 0, "packs": 0, "items": 0, "stoppedBy": "time", "unplanned": steps}
 
     def __call__(self, plan: PlanInput) -> dict[str, Any]:
-        steps = plan.steps
-        if steps and (self.write_out_of_time() or (self.out_of_time() and any(kind == "item" for kind, _ in steps))):
-            return self.stopped(len(steps))   # nothing was written: the time is gone before the link feed or the first request
-        if any(kind == "item" for kind, _ in steps):
+        earlier = self.resume["head"] if self.resume else None
+        stored = self.resume["stored"] if self.resume else {}
+        base = int(earlier["total"]) if earlier else 0
+        steps = [(kind, subject) for kind, subject in plan.steps if step_subject(kind, subject) not in stored]   # a follow-up writes only what the stored plan lacks
+        no_time = bool(steps) and (self.write_out_of_time() or (self.out_of_time() and any(kind == "item" for kind, _ in steps)))   # the time is gone before the link feed or the first request
+        if no_time and earlier:
+            return self.stopped(len(steps))   # a follow-up that can write nothing leaves the stored plan as it is
+        if steps and not no_time and any(kind == "item" for kind, _ in steps):
             plan.knowledge.load_links()   # the one read of the link feed, for every step
         written, messages = 0, []
-        for start in range(0, len(steps), ROW_BATCH):
+        for start in range(0, 0 if no_time else len(steps), ROW_BATCH):
             if start and self.write_out_of_time():
                 break
             batch = steps[start:start + ROW_BATCH]
-            rows = [self.row(entry_key(self.publication_id, self.plan_id, start + offset), kind=kind, payload=encode(self.payload_of(kind, subject, plan)))
-                    for offset, (kind, subject) in enumerate(batch, start=1)]
+            payloads = [self.payload_of(kind, subject, plan) for kind, subject in batch]
+            rows = [self.row(entry_key(self.publication_id, self.plan_id, base + start + offset), kind=kind, subject=data["subject"], payload=encode(data))
+                    for offset, ((kind, _), data) in enumerate(zip(batch, payloads), start=1)]
             self.store.put_many(self.monitor_id, rows)
-            messages += [step_message(self.monitor_id, self.publication_id, self.plan_id, start + offset) for offset in range(1, len(batch) + 1)]
+            messages += [step_message(self.monitor_id, self.publication_id, self.plan_id, base + start + offset) for offset in range(1, len(batch) + 1)]
             written += len(batch)
         planned = steps[:written]
+        segment = int(earlier.get("segment") or 0) + 1 if earlier else 0
         proposals = [{"id": row.get("id"), "title": row.get("title") or "", "summary": row.get("summary") or "", "state": row.get("state"), "targets": row.get("targets")}
                      for row in plan.proposals]
         ratings = [{"referenceId": rating.reference_id, "lineageId": rating.lineage_id, "title": rating.title, "stars": rating.stars, "status": rating.status}
                    for rating in (getattr(getattr(plan.signal_run, "inputs", None), "ratings", None) or ())]
-        ratings_parts = self.put_parts("ratings", ratings)
+        ratings_name, candidates_name = segment_name("ratings", segment), segment_name("candidates", segment)
+        ratings_parts = self.put_parts(ratings_name, ratings)
         left_for_next = {subject.lineage_id for kind, subject in steps[written:] if kind == "item"}   # offered again by the next plan, so not this plan's candidates
-        candidate_parts = self.put_parts("candidates", [item.lineage_id for item in plan.candidates if item.lineage_id not in left_for_next])
-        head = {"total": written, "publication": self.publication_id, "inputs": {key: value for key, value in plan.run["inputs"].items() if isinstance(value, int)},
-                "suggestionsWaiting": self.suggestions_waiting, "kinds": {"pack": sum(kind == "pack" for kind, _ in planned), "item": sum(kind == "item" for kind, _ in planned)},
-                "candidateParts": candidate_parts, "ratingParts": ratings_parts, "stoppedBy": "time" if written < len(steps) else None, "neighbourCut": getattr(plan.knowledge, "neighbour_cut", None),
+        candidate_parts = self.put_parts(candidates_name, [item.lineage_id for item in plan.candidates if item.lineage_id not in left_for_next])
+        total = base + written
+        kinds = {kind: int((earlier or {}).get("kinds", {}).get(kind) or 0) + sum(k == kind for k, _ in planned) for kind in ("pack", "item")}
+        # The plan is still being planned when the time stopped it before its last step (even before its first: the reading used the time, and the plan is stored with no
+        # step so that the follow-up and the next daily task continue it, PPY-a8e87b), or stopped the reading of the publication after it wrote steps: its head says so, no
+        # worker finishes it, and the follow-up that finds nothing left closes it. A plan with nothing unplanned and no step has nothing to follow up.
+        unfinished = written < len(steps) or (plan.run.get("stoppedBy") == "time" and total > 0)
+        head = {"total": total, "publication": self.publication_id, "inputs": {key: value for key, value in plan.run["inputs"].items() if isinstance(value, int)},
+                "suggestionsWaiting": self.suggestions_waiting, "kinds": kinds, "segment": segment, "planning": "open" if unfinished else "closed",
+                "candidateParts": candidate_parts, "ratingParts": ratings_parts, "candidateName": candidates_name, "ratingName": ratings_name,
+                "stoppedBy": "time" if unfinished else None, "neighbourCut": getattr(plan.knowledge, "neighbour_cut", None),
                 "context": encode(plan.context), "proposals": encode(proposals), "covered": len(plan.covered),
                 "duplicateThreshold": plan.run["duplicateCut"]["threshold"]}   # learned once from the editors' decisions (duplicate_cut.py); a step does not read them again
         self.store.put_any(self.monitor_id, self.row(head_key(self.publication_id, self.plan_id), **head))
-        self.store.put_any(self.monitor_id, self.row(pointer_key(self.publication_id), total=written, finalized=not written))
+        self.store.put_any(self.monitor_id, self.row(pointer_key(self.publication_id), total=total, finalized=not total and not unfinished))
         sent = send_steps(self.sqs, self.queue_url, messages) if messages else 0
-        return {"planId": self.plan_id, "steps": written, "queued": sent, **{f"{kind}s": count for kind, count in head["kinds"].items()},
-                **({"stoppedBy": "time", "unplanned": len(steps) - written} if written < len(steps) else {})}
+        return {"planId": self.plan_id, "steps": written, "queued": sent, "total": total, **({"resumed": True} if earlier else {}),
+                **{f"{kind}s": sum(k == kind for k, _ in planned) for kind in ("pack", "item")},
+                **({"stoppedBy": "time", "unplanned": len(steps) - written} if unfinished else {})}
+
+
+def step_subject(kind: str, subject: Any) -> str:
+    """The retry memory's name for a step's subject, the same one its row stores: a pack by its signal and anchor, an item by its lineage."""
+    return retry_rules.pack_subject(subject.signal_type, subject.anchor) if kind == "pack" else retry_rules.single_subject(subject.lineage_id)
+
+
+def resume_state(store: Any, monitor_id: str, publication_id: str, plan_id: str) -> dict[str, Any] | None:
+    """What a follow-up needs of a stored plan: its head and the subjects of the steps the head counts (a row beyond the head's total was written by an invocation that
+    died before it committed, and is written again). None when the plan has no head."""
+    head = store.get_any(monitor_id, head_key(publication_id, plan_id))
+    if head is None:
+        return None
+    stored: dict[str, int] = {}
+    for row in store.query_prefix(monitor_id, f"{plan_prefix(publication_id, plan_id)}E#"):
+        number = int(row["sk"].rsplit("#", 1)[1])
+        if number <= int(head["total"]):
+            stored[row.get("subject") or decode(row["payload"])["subject"]] = number
+    return {"head": head, "stored": stored}
+
+
+def follow_up_state(store: Any, monitor_id: str, publication_id: str, plan_id: str) -> tuple[str, dict[str, Any] | None]:
+    """What a follow-up for ``plan_id`` finds: ``("resume", state)`` for a plan that is still being planned, else why it has nothing to do: ``finished`` (the plan's FINAL
+    row exists), ``gone`` (its rows expired), ``replaced`` (a newer plan holds the publication's pointer) or ``planned`` (planned in full: only its steps are left)."""
+    if store.get_any(monitor_id, final_key(publication_id, plan_id)):
+        return "finished", None
+    pointer = store.get_any(monitor_id, pointer_key(publication_id))
+    state = resume_state(store, monitor_id, publication_id, plan_id)
+    if state is None:
+        return "gone", None
+    if not pointer or pointer.get("planId") != plan_id:
+        return "replaced", None
+    return ("resume", state) if state["head"].get("planning") == "open" else ("planned", None)
 
 
 def read_parts(store: Any, monitor_id: str, publication_id: str, plan_id: str, name: str, count: int) -> list[Any]:
@@ -303,12 +366,16 @@ def read_parts(store: Any, monitor_id: str, publication_id: str, plan_id: str, n
 
 
 def open_plan(store: Any, monitor_id: str, publication_id: str) -> dict[str, Any] | None:
-    """The publication's latest plan when it has not finished (its pointer row says so), else None."""
+    """The publication's latest plan when it has not finished (its pointer row says so), else None. ``planning`` is true when the plan is still being planned: a
+    follow-up (or the next daily task) continues it, whatever its steps' DONE rows say."""
     pointer = store.get_any(monitor_id, pointer_key(publication_id))
     if not pointer or pointer.get("finalized"):
         return None
+    head = store.get_any(monitor_id, head_key(publication_id, pointer["planId"])) if pointer.get("planId") else None
+    planning = bool(head and head.get("planning") == "open")
     done = len(store.query_prefix(monitor_id, done_prefix(publication_id, pointer["planId"])))
-    return {"planId": pointer["planId"], "total": int(pointer.get("total") or 0), "done": done} if done < int(pointer.get("total") or 0) else None
+    total = int(pointer.get("total") or 0)
+    return {"planId": pointer["planId"], "total": total, "done": done, "planning": planning} if planning or done < total else None
 
 
 # --- one step -----------------------------------------------------------------------------------------------------------------
@@ -466,13 +533,13 @@ def finish_if_complete(store: Any, monitor_id: str, publication: Mapping[str, An
 
     publication_id = publication["publicationId"]
     head = store.get_any(monitor_id, head_key(publication_id, plan_id))
-    if head is None:
-        return None
+    if head is None or head.get("planning") == "open":
+        return None   # a plan still being planned is finished by the follow-up that plans its last step, not by the steps drafted so far
     rows = store.query_prefix(monitor_id, done_prefix(publication_id, plan_id))
     if len(rows) < int(head["total"]):
         return None
-    candidates = read_parts(store, monitor_id, publication_id, plan_id, "candidates", int(head["candidateParts"]))
-    ratings = read_parts(store, monitor_id, publication_id, plan_id, "ratings", int(head["ratingParts"]))
+    candidates = read_parts(store, monitor_id, publication_id, plan_id, head.get("candidateName") or "candidates", int(head["candidateParts"]))
+    ratings = read_parts(store, monitor_id, publication_id, plan_id, head.get("ratingName") or "ratings", int(head["ratingParts"]))
     if not store.put_new(monitor_id, {"pk": f"MONITOR#{monitor_id}", "sk": final_key(publication_id, plan_id), "finishedAt": iso(now), "ttl": int(now.timestamp() + PLAN_TTL_SECONDS)}):
         return None
     drafted = [idea for row in rows for idea in row.get("drafted") or []]

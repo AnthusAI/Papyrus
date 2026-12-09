@@ -45,12 +45,14 @@ export type ImageOperationName =
   | "announcements_hashtags"
   | "announcements_blocked"
   | "announcements_retry"
+  | "announcements_scheduled"
   | "announcements_review_show"
   | "announcements_review_set"
   | "announcements_delivery_review_set"
   | "announcements_draft"
   | "announcements_candidate_choose"
   | "announcements_versions"
+  | "announcements_preview"
   | "announcements_pinned_change"
   | "announcements_release"
   | "announcements_unlock"
@@ -1037,7 +1039,10 @@ export type AnnouncementsDryRunResult = {
 };
 
 /** Pause announcements: nothing is posted, and an X Delivery that comes due waits as Blocked: paused. */
-export type AnnouncementsPauseInput = Record<string, unknown>;
+export type AnnouncementsPauseInput = {
+  /** Why it is paused, in a few words. It is kept beside who paused and when. */
+  reason?: string;
+};
 
 export type AnnouncementsPauseResult = {
   paused: boolean;
@@ -1047,11 +1052,16 @@ export type AnnouncementsPauseResult = {
 };
 
 /** Resume announcements and put back the X Deliveries that waited. */
-export type AnnouncementsResumeInput = Record<string, unknown>;
+export type AnnouncementsResumeInput = {
+  /** Why it is resumed, in a few words. It is kept with who resumed and when (`settings show` lists it as the pause's lastResume). */
+  reason?: string;
+};
 
 export type AnnouncementsResumeResult = {
   released: Record<string, unknown>[];
   paused: boolean;
+  /** Who resumed, when and why: by, at and detail. */
+  lastResume?: Record<string, unknown> | null;
 };
 
 /** Show the site's announcement settings: mode, the rules (numbered, each with its Story types, sections, bar and when it took effect), account, budget, prices and the pause. */
@@ -1073,6 +1083,8 @@ export type AnnouncementsSettingsShowResult = {
     })[];
     /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
     requireReviewedSource?: boolean;
+    /** On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default. */
+    articleThreads?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;
@@ -1081,7 +1093,7 @@ export type AnnouncementsSettingsShowResult = {
     labelConfirmed?: boolean;
     /** Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing. */
     spacing?: Record<string, unknown>;
-    /** paused, reason (budget, disconnected or manual), detail, by and at. */
+    /** paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why). */
     pause?: Record<string, unknown>;
     editWindows?: {
       /** The kind of Announcement, such as story_published or roundup. Absent: every kind. */
@@ -1139,6 +1151,8 @@ export type AnnouncementsSettingsSetInput = {
   removeRules?: number[];
   /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site. */
   requireReviewedSource?: boolean;
+  /** On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's permission to upload media (X's `media` scope, or the older `media.write`) and a Caducus that can post a thread. */
+  articleThreads?: boolean;
   /** Dollars for each X billing cycle, such as 10.00. No default. */
   budget?: string;
   /** The day of the month your X billing cycle starts. */
@@ -1178,6 +1192,8 @@ export type AnnouncementsSettingsSetResult = {
     })[];
     /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
     requireReviewedSource?: boolean;
+    /** On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default. */
+    articleThreads?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;
@@ -1186,7 +1202,7 @@ export type AnnouncementsSettingsSetResult = {
     labelConfirmed?: boolean;
     /** Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing. */
     spacing?: Record<string, unknown>;
-    /** paused, reason (budget, disconnected or manual), detail, by and at. */
+    /** paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why). */
     pause?: Record<string, unknown>;
     editWindows?: {
       /** The kind of Announcement, such as story_published or roundup. Absent: every kind. */
@@ -1243,6 +1259,8 @@ export type AnnouncementsSettingsCheckInput = {
   removeRules?: number[];
   /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site. */
   requireReviewedSource?: boolean;
+  /** On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. Needs a checked media-upload price in `prices`, and, with the mode On, the connection's permission to upload media (X's `media` scope, or the older `media.write`) and a Caducus that can post a thread. */
+  articleThreads?: boolean;
   /** Dollars for each X billing cycle, such as 10.00. No default. */
   budget?: string;
   /** The day of the month your X billing cycle starts. */
@@ -1282,6 +1300,8 @@ export type AnnouncementsSettingsCheckResult = {
     })[];
     /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
     requireReviewedSource?: boolean;
+    /** On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default. */
+    articleThreads?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;
@@ -1290,7 +1310,7 @@ export type AnnouncementsSettingsCheckResult = {
     labelConfirmed?: boolean;
     /** Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing. */
     spacing?: Record<string, unknown>;
-    /** paused, reason (budget, disconnected or manual), detail, by and at. */
+    /** paused, reason (budget, disconnected or manual), detail, by and at; and, once a pause was lifted, lastPause (the pause that was lifted: reason, detail, by, at) and lastResume (who resumed it, when and why). */
     pause?: Record<string, unknown>;
     editWindows?: {
       /** The kind of Announcement, such as story_published or roundup. Absent: every kind. */
@@ -1364,7 +1384,7 @@ export type AnnouncementsHashtagsResult = {
   hashtags: string[];
 };
 
-/** List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting again, a failed check). */
+/** List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting again, a failed check) and the next step that moves it. */
 export type AnnouncementsBlockedInput = Record<string, unknown>;
 
 export type AnnouncementsBlockedResult = {
@@ -1376,6 +1396,7 @@ export type AnnouncementsBlockedResult = {
     }[];
     reason: string;
     words: string;
+    nextStep?: string;
     since?: string;
   }[];
 };
@@ -1390,6 +1411,22 @@ export type AnnouncementsRetryResult = {
   id: string;
   /** The Delivery's state afterwards: ready. */
   state: string;
+};
+
+/** The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words. */
+export type AnnouncementsScheduledInput = {
+  /** The size of a page, 1 to 100; 25 when left out. */
+  limit?: number;
+  /** Only Deliveries due before this time. */
+  before?: string;
+  /** Only Deliveries due after this time: pass the `next` of the last page to continue. */
+  after?: string;
+};
+
+export type AnnouncementsScheduledResult = {
+  scheduled: Record<string, unknown>[];
+  /** Pass as after for the next page; null on the last page. */
+  next?: string | null;
 };
 
 /** Show the publication's announcement review and each override, and what a channel and kind would get. */
@@ -1537,6 +1574,36 @@ export type AnnouncementsVersionsResult = {
   candidates: Record<string, unknown>[];
   /** The words asked for. */
   text?: string;
+};
+
+/** Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel. */
+export type AnnouncementsPreviewInput = {
+  /** The Delivery's id. */
+  delivery: string;
+  /** Show this saved version; the newest when left out. */
+  version?: number;
+  /** Show these words instead, before they are saved. Nothing is saved. */
+  text?: string;
+  /** The language the words are written in, so rule files for that language are decided. */
+  language?: string;
+};
+
+export type AnnouncementsPreviewResult = {
+  id: string;
+  channel: string;
+  version?: number;
+  /** False when the words shown are the ones given, not a saved version. */
+  saved?: boolean;
+  /** How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url. */
+  rendering: Record<string, unknown>;
+  /** Each check with its name, passed and problems: length for X and rules for every channel. */
+  checks: Record<string, unknown>[];
+  /** The channel's rule files laid over the writing guidelines: applied (name, severity, scope), findings (what a program decided) and notChecked (what needs judgement). */
+  rules: Record<string, unknown>;
+  /** False when a check failed, which a finding at error severity or a post over X's limit does. */
+  passed: boolean;
+  /** The guideline layers read. */
+  guidelines?: Record<string, unknown>[];
 };
 
 /** Change or unpin a block a person pinned, as the next version. */
@@ -1753,6 +1820,12 @@ export type AnnouncementsWhereResult = {
       /** The last attempt: number, at, outcome, code, words and mark. */
       lastAttempt?: Record<string, unknown> | null;
       resultUrl?: string | null;
+      /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
+      editing?: Record<string, unknown>;
+      /** Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet. */
+      lastEditor?: Record<string, unknown> | null;
+      /** Whether any person has changed the words, in words and a mark: touched, words and mark. */
+      humanTouched?: Record<string, unknown>;
       /** What needs a person's eye: Overdue (due, with no attempt), Outcome unknown (an attempt with no answer yet, until Caducus settles it), or a failed check. */
       attention: ({
         kind: "overdue" | "outcome_unknown" | "check_failed";
@@ -1815,6 +1888,12 @@ export type AnnouncementsRecentResult = {
       /** The last attempt: number, at, outcome, code, words and mark. */
       lastAttempt?: Record<string, unknown> | null;
       resultUrl?: string | null;
+      /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
+      editing?: Record<string, unknown>;
+      /** Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet. */
+      lastEditor?: Record<string, unknown> | null;
+      /** Whether any person has changed the words, in words and a mark: touched, words and mark. */
+      humanTouched?: Record<string, unknown>;
       /** What needs a person's eye: Overdue (due, with no attempt), Outcome unknown (an attempt with no answer yet, until Caducus settles it), or a failed check. */
       attention: ({
         kind: "overdue" | "outcome_unknown" | "check_failed";
@@ -1855,6 +1934,12 @@ export type AnnouncementsRecentResult = {
     /** The last attempt: number, at, outcome, code, words and mark. */
     lastAttempt?: Record<string, unknown> | null;
     resultUrl?: string | null;
+    /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
+    editing?: Record<string, unknown>;
+    /** Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet. */
+    lastEditor?: Record<string, unknown> | null;
+    /** Whether any person has changed the words, in words and a mark: touched, words and mark. */
+    humanTouched?: Record<string, unknown>;
     /** What needs a person's eye: Overdue (due, with no attempt), Outcome unknown (an attempt with no answer yet, until Caducus settles it), or a failed check. */
     attention: ({
       kind: "overdue" | "outcome_unknown" | "check_failed";
@@ -2247,12 +2332,14 @@ export interface ImageOperations {
   announcements_hashtags: { input: AnnouncementsHashtagsInput; result: AnnouncementsHashtagsResult };
   announcements_blocked: { input: AnnouncementsBlockedInput; result: AnnouncementsBlockedResult };
   announcements_retry: { input: AnnouncementsRetryInput; result: AnnouncementsRetryResult };
+  announcements_scheduled: { input: AnnouncementsScheduledInput; result: AnnouncementsScheduledResult };
   announcements_review_show: { input: AnnouncementsReviewShowInput; result: AnnouncementsReviewShowResult };
   announcements_review_set: { input: AnnouncementsReviewSetInput; result: AnnouncementsReviewSetResult };
   announcements_delivery_review_set: { input: AnnouncementsDeliveryReviewSetInput; result: AnnouncementsDeliveryReviewSetResult };
   announcements_draft: { input: AnnouncementsDraftInput; result: AnnouncementsDraftResult };
   announcements_candidate_choose: { input: AnnouncementsCandidateChooseInput; result: AnnouncementsCandidateChooseResult };
   announcements_versions: { input: AnnouncementsVersionsInput; result: AnnouncementsVersionsResult };
+  announcements_preview: { input: AnnouncementsPreviewInput; result: AnnouncementsPreviewResult };
   announcements_pinned_change: { input: AnnouncementsPinnedChangeInput; result: AnnouncementsPinnedChangeResult };
   announcements_release: { input: AnnouncementsReleaseInput; result: AnnouncementsReleaseResult };
   announcements_unlock: { input: AnnouncementsUnlockInput; result: AnnouncementsUnlockResult };
@@ -2282,79 +2369,81 @@ export interface ImageOperations {
 
 /** What each operation is, for the transport: read operations are queries, write and spend operations are mutations. */
 export const IMAGE_OPERATIONS = {
-  image_profile_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images profile get" },
-  image_profile_resolve: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images profile resolve" },
-  image_profile_diff: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images profile diff" },
-  image_profile_save: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus images profile save" },
-  image_profile_history: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images profile history" },
-  image_profile_init: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images profile init" },
-  image_profile_example_add: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus images profile example add" },
-  image_profile_example_remove: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus images profile example remove" },
-  image_capabilities: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images capabilities" },
-  image_brief_draft: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images brief" },
-  image_prompt_preview: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images prompt" },
-  image_search: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images search" },
+  image_profile_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus guidelines show --kind image" },
+  image_profile_resolve: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images resolve-style" },
+  image_profile_diff: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus guidelines diff --kind image" },
+  image_profile_save: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus guidelines save-version --kind image" },
+  image_profile_history: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus guidelines list-versions --kind image" },
+  image_profile_init: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images draft-style" },
+  image_profile_example_add: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus images add-style-example" },
+  image_profile_example_remove: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "images", command: "papyrus images remove-style-example" },
+  image_capabilities: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images show-capabilities" },
+  image_brief_draft: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
+  image_prompt_preview: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images preview-prompt" },
+  image_search: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_generate: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images generate" },
-  image_figure_add: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images figure add" },
-  image_round_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images round" },
-  image_candidate_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images show" },
-  image_list: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images list" },
-  image_retry: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images retry" },
-  image_iterate: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images iterate" },
+  image_figure_add: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
+  image_round_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images list-candidates" },
+  image_candidate_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images show-candidate" },
+  image_list: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
+  image_retry: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
+  image_iterate: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_select: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images select" },
-  image_unapply: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images unapply" },
-  image_review: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "images", command: "papyrus images review" },
-  image_review_queue: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images review-queue" },
+  image_unapply: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
+  image_review: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
+  image_review_queue: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_apply: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images apply" },
   image_discard: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images discard" },
   guidelines_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines show" },
   guidelines_resolve: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines resolve" },
   guidelines_diff: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines diff" },
-  guidelines_save: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines save" },
-  guidelines_history: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines history" },
-  announcements_dry_run: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements dry-run" },
+  guidelines_save: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines save-version" },
+  guidelines_history: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines list-versions" },
+  announcements_dry_run: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements preview" },
   announcements_pause: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements pause" },
   announcements_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements resume" },
-  announcements_settings_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements settings show" },
-  announcements_settings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements settings set" },
-  announcements_settings_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements settings check" },
-  announcements_account_status: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements account status" },
-  announcements_account_connect: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements account connect" },
-  announcements_account_set_app: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements account set-app" },
-  announcements_hashtags: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements hashtags" },
-  announcements_blocked: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements blocked" },
+  announcements_settings_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements show-settings" },
+  announcements_settings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements update-settings" },
+  announcements_settings_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements check-settings" },
+  announcements_account_status: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements show-budget" },
+  announcements_account_connect: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements show-connect-link" },
+  announcements_account_set_app: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements save-x-app-keys" },
+  announcements_hashtags: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements list-hashtags" },
+  announcements_blocked: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements list-blocked" },
   announcements_retry: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements retry" },
-  announcements_review_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements review show" },
-  announcements_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements review set" },
-  announcements_delivery_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements delivery review" },
-  announcements_draft: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements draft" },
-  announcements_candidate_choose: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements candidate choose" },
-  announcements_versions: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements versions" },
-  announcements_pinned_change: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements pinned" },
+  announcements_scheduled: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements list-scheduled" },
+  announcements_review_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements show-review" },
+  announcements_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements set-review" },
+  announcements_delivery_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements set-delivery-review" },
+  announcements_draft: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements save-draft" },
+  announcements_candidate_choose: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements choose-candidate" },
+  announcements_versions: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements list-versions" },
+  announcements_preview: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements preview-delivery" },
+  announcements_pinned_change: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements change-pinned-block" },
   announcements_release: { effect: "write", agentAllowed: true, agentRung: "publish_auto", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements release" },
   announcements_unlock: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements unlock" },
-  announcements_example: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements example" },
-  announcements_preferred: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements preferred" },
+  announcements_example: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements record-example" },
+  announcements_preferred: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements save-preferred-version" },
   announcements_correct: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements correct" },
-  announcements_record_manual: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements record-manual" },
+  announcements_record_manual: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements record-manual-post" },
   announcements_withdraw: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements withdraw" },
-  announcements_where: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements where" },
-  announcements_recent: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements recent" },
+  announcements_where: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements list-for-story" },
+  announcements_recent: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements history" },
   announcements_explain: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements explain" },
-  ratings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus ratings set" },
-  ratings_suggest: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus ratings suggest" },
-  ratings_confirm: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus ratings confirm" },
-  ratings_suggestions_review: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus ratings suggestions-review" },
+  ratings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories set-rating" },
+  ratings_suggest: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus stories suggest-rating" },
+  ratings_confirm: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories confirm-rating" },
+  ratings_suggestions_review: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus stories raise-rating-review" },
   translations_save: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "translations", command: "papyrus translations save" },
-  handoffs_request: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "handoffs", command: "papyrus handoffs request" },
-  agents_pause: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus agents pause" },
-  agents_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus agents resume" },
-  agents_pauses: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus agents pauses" },
-  agents_wake: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents wake" },
-  agents_redirect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents redirect" },
-  agents_wake_overdue: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents wake-overdue" },
-  agents_run_writes: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus agents writes" },
-  agents_undo: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus agents undo" },
+  handoffs_request: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "handoffs", command: "papyrus assignments create --kind handoff" },
+  agents_pause: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures pause" },
+  agents_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures resume" },
+  agents_pauses: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures list-pauses" },
+  agents_wake: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures wake" },
+  agents_redirect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures redirect" },
+  agents_wake_overdue: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures wake-overdue" },
+  agents_run_writes: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures show-run" },
+  agents_undo: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures undo-run" },
 } as const;
 
 /** `group` says which door: images go through imageRead and imageWrite, guidelines through guidelinesRead and guidelinesWrite; announcements, ratings, handoffs and translations have no door yet (the console reads and writes their models directly); agents go through agentPolicyChange (pause, resume, pauses) and agentWake (wake). */

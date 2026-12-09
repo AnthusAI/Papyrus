@@ -9,7 +9,7 @@ replaces a publication policy with the same key -- and Humanus is called with
 that language (``editorial_languages``; PPY-d0132d).
 
 The site's editorial-checks function (core to every Papyrus backend) routes its GraphQL fields through
-``handle``; the ``papyrus editorial`` CLI uses the same operations.
+``handle``; the ``papyrus guidelines`` commands use the same operations.
 """
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ class EditorialStore(Protocol):
     def list_feedback(self) -> list[dict[str, Any]]: ...
     def create_policy(self, record: dict[str, Any]) -> None: ...
     def update_policy(self, record: dict[str, Any]) -> None: ...
-    def put_settings(self, values: dict[str, Any], *, exists: bool) -> None: ...
+    def put_settings(self, values: dict[str, Any], *, exists: bool, expected_updated_at: str | None = None) -> None: ...
     def get_item(self, item_id: str) -> dict[str, Any] | None: ...
     def put_check_run(self, record: dict[str, Any]) -> None: ...
     def get_check_run(self, item_id: str) -> dict[str, Any] | None: ...
@@ -221,7 +221,7 @@ def policy_language(record: dict[str, Any]) -> str:
     if not language:
         raise PolicyLanguageMissing(
             f"Editorial policy {record.get('id') or record.get('policyKey')} names no language. A deploy writes the language of every older policy; "
-            "run `papyrus editorial policies ensure-defaults` to write it now."
+            "run `papyrus guidelines ensure-default-policies` to write it now."
         )
     return str(language)
 
@@ -243,11 +243,16 @@ def settings_from_row(stored: dict[str, Any] | None) -> dict[str, Any]:
     return settings
 
 
-def put_languages(store: EditorialStore, languages: dict[str, Any]) -> None:
-    """Store a new ``languages`` setting and keep every other stored setting exactly as it is (only what the row holds, never the defaults)."""
+def put_languages(store: EditorialStore, languages: dict[str, Any], expected_updated_at: str | None = None) -> None:
+    """Store a new ``languages`` setting and keep every other stored setting exactly as it is (only what the row holds, never the defaults). With
+    ``expected_updated_at`` the write holds only while the stored row still has that ``updatedAt``."""
     row = store.get_settings()
     stored = _json((row or {}).get("settings"), {})
-    store.put_settings({**stored, "languages": languages}, exists=row is not None)
+    store.put_settings({**stored, "languages": languages}, exists=row is not None, **({"expected_updated_at": expected_updated_at} if expected_updated_at is not None else {}))
+
+
+class StaleLanguageSettings(ValueError):
+    """The language settings changed since the revision the caller read (``papyrus guidelines list-languages``). The tools function turns it into a stale revision."""
 
 
 class EditorialChecksDisabled(ValueError):
@@ -518,7 +523,7 @@ def ensure_default_policies(store: EditorialStore, packs: tuple[str, ...] | None
     """A publication starts with working policies in every language it writes: each default starter pack is imported once.
 
     ``packs`` defaults to the starter packs of the site's enabled languages, so enabling Chinese or Spanish in the settings brings that
-    language's starter rules on the next deploy (or ``papyrus editorial policies ensure-defaults``). The packs applied are recorded in the stored
+    language's starter rules on the next deploy (or ``papyrus guidelines ensure-default-policies``). The packs applied are recorded in the stored
     settings (``defaultStarterPacks``), so a policy an admin later edits, disables or deletes is never added back. Policies that already exist with
     the same scope, language and key are left alone. Older policies without a language get theirs written first.
     """
@@ -675,7 +680,7 @@ def check_draft(arguments: dict[str, Any], services: Services, *, story: str | N
     """Check draft text the way a saved version is checked: the Humanus lanes, then the cross-story boilerplate check.
 
     ``arguments`` are those of ``check_editorial``; ``story`` names the story the draft revises, so its own saved
-    versions are not counted as other stories. ``papyrus editorial check|suggest --draft`` use this.
+    versions are not counted as other stories. ``papyrus guidelines run-editorial-checks|suggest --draft`` use this.
     """
     result = check_editorial(arguments, services)
     item = {"id": "draft", "bodyMarkus": arguments["body"]}
@@ -690,7 +695,7 @@ def _counts(findings: list[dict[str, Any]]) -> dict[str, int]:
 def check_item_version(arguments: dict[str, Any], services: Services) -> dict[str, Any]:
     """Check one saved version of a story against its section's pack and store the result with the version.
 
-    Every save path (the article editor, ``stories save-version``, imports, copywriting) calls this, so drafts written
+    Every save path (the article editor, ``stories save-revision``, imports, copywriting) calls this, so drafts written
     by people and by agents are copy-edited the same way. Turned-off checks are a skip, not an error. A version whose
     content, section and policies were already checked is not checked again: its stored result is kept or copied to it,
     and the answer says ``reused`` with the time of the check it came from, so a reused result never reads as a fresh one.
@@ -801,7 +806,7 @@ LIST_POLICIES_BY_TENANT = (
     "query ListEditorialPoliciesByTenant($tenantId: String!, $nextToken: String) { "
     f"listEditorialPoliciesByTenant(tenantId: $tenantId, limit: 500, nextToken: $nextToken) {{ items {{ {_POLICY_SELECTION} }} nextToken }} }}"
 )
-GET_SETTINGS = "query GetEditorialCheckSettings($id: ID!) { getEditorialCheckSettings(id: $id) { id tenantId settings } }"
+GET_SETTINGS = "query GetEditorialCheckSettings($id: ID!) { getEditorialCheckSettings(id: $id) { id tenantId settings updatedAt } }"
 LIST_FEEDBACK = "query ListEditorialFeedbacks($nextToken: String) { listEditorialFeedbacks(limit: 1000, nextToken: $nextToken) { items { policyId detectorId lane probability decision text } nextToken } }"
 LIST_FEEDBACK_BY_TENANT = (
     "query ListEditorialFeedbackByTenant($tenantId: String!, $nextToken: String) { "
@@ -822,6 +827,8 @@ CREATE_CHECK_RUN = "mutation CreateEditorialCheckRun($input: CreateEditorialChec
 UPDATE_CHECK_RUN = "mutation UpdateEditorialCheckRun($input: UpdateEditorialCheckRunInput!) { updateEditorialCheckRun(input: $input) { id } }"
 CREATE_SETTINGS = "mutation CreateEditorialCheckSettings($input: CreateEditorialCheckSettingsInput!) { createEditorialCheckSettings(input: $input) { id } }"
 UPDATE_SETTINGS = "mutation UpdateEditorialCheckSettings($input: UpdateEditorialCheckSettingsInput!) { updateEditorialCheckSettings(input: $input) { id } }"
+UPDATE_SETTINGS_IF = ("mutation UpdateEditorialCheckSettingsIf($input: UpdateEditorialCheckSettingsInput!, $condition: ModelEditorialCheckSettingsConditionInput) "
+                      "{ updateEditorialCheckSettings(input: $input, condition: $condition) { id } }")
 
 
 class GraphQLEditorialStore:
@@ -920,8 +927,22 @@ class GraphQLEditorialStore:
     def update_policy(self, record: dict[str, Any]) -> None:
         self._execute(UPDATE_POLICY, {"input": self._stamped(policy_input(record))})
 
-    def put_settings(self, values: dict[str, Any], *, exists: bool) -> None:
-        self._execute(UPDATE_SETTINGS if exists else CREATE_SETTINGS, {"input": self._stamped({"id": SETTINGS_ID, "settings": json.dumps(values)})})
+    def put_settings(self, values: dict[str, Any], *, exists: bool, expected_updated_at: str | None = None) -> None:
+        """Store the settings. With ``expected_updated_at`` the update is one conditional write that holds only while the row still has that ``updatedAt``;
+        a row that changed since raises ``StaleLanguageSettings``."""
+        payload = {"input": self._stamped({"id": SETTINGS_ID, "settings": json.dumps(values)})}
+        if not (exists and expected_updated_at is not None):
+            self._execute(UPDATE_SETTINGS if exists else CREATE_SETTINGS, payload)
+            return
+        stale = StaleLanguageSettings("The language settings changed. Read them again and retry.")
+        try:
+            result = self._execute(UPDATE_SETTINGS_IF, {**payload, "condition": {"updatedAt": {"eq": expected_updated_at}}})
+        except Exception as error:   # noqa: BLE001 - only a failed condition is an answer
+            if "ConditionalCheckFailed" in str(error):
+                raise stale from error
+            raise
+        if not (result or {}).get("updateEditorialCheckSettings"):
+            raise stale
 
     def get_item(self, item_id: str) -> dict[str, Any] | None:
         return self._own(self._execute(GET_ITEM, {"id": item_id})["getItem"])

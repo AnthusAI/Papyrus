@@ -17,14 +17,6 @@ Feature: An agent on the signed-in CLI accepts, rejects and rates as the signed-
     And the agent is told that only a person in the Newsroom can approve it
     And the CLI has no command that approves a delegation
 
-  Scenario: After the editor approves the code in the Newsroom the agent relays an accept, a reject and a star rating
-    Given the CLI is signed in to a site and has no AWS credentials
-    And the agent holds a delegation file that the editor approved
-    When the agent relays an approve, a reject and a four star rating for the editor
-    Then the three decisions are sent with the delegation file's secret and the session's token
-    And the approve is recorded as an accept
-    And the Newsroom records the agent's request, the editor's approval and the relayed decisions
-
   Scenario: A request that no person has approved records nothing
     Given a site that signs its CLI in on its own client
     When the agent asks for a delegation from a signed-in session
@@ -93,16 +85,6 @@ Feature: An agent on the signed-in CLI accepts, rejects and rates as the signed-
     And the newest rating wins and a clear removes who and when
     And rating a pending Reference accepts it as the editor's decision relayed by the agent, and a rating never changes an accept or reject already made
 
-  Scenario: An agent accepts and rates as the signed-in editor with no delegation at all
-    Given the CLI is signed in to a site and has no AWS credentials
-    When the agent approves a Reference and rates another with the plain commands
-    Then the session's token carries an accept and a rating that name the agent, with no delegation anywhere
-
-  Scenario: The command refuses a bad rating and a dry run sends nothing
-    Given the CLI is signed in to a site and has no AWS credentials
-    When the agent runs set-stars with a rating outside one to five, with a dry run, and with help
-    Then no request is sent for any of them
-
   Scenario: A token whose sign-in client cannot be read can do nothing with delegations
     Given a site that signs its CLI in on its own client
     And the agent asked for a delegation from a signed-in session
@@ -127,3 +109,9 @@ Feature: An agent on the signed-in CLI accepts, rejects and rates as the signed-
     When the deployed authorization of the delegation routes is read
     Then the agent routes allow the operator lane and the editor and admin groups
     And the person routes allow the editor and admin groups only
+
+  Scenario: Only the configured web client can approve a delegation
+    Given an editor has requested a delegation from the CLI
+    When web, CLI, agent and unknown client identities are checked
+    Then only the configured web client may approve for that editor
+    And malformed Cognito identities cannot act as an operator

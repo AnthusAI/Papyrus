@@ -62,7 +62,7 @@ export function batchHasIdeasWaiting(request: Pick<ReviewRequest, "links">, stag
 /**
  * The cards for review requests. A batch of ideas is one card while an idea of it waits in the Idea column (plus batches that were open
  * when this visit began, kept in `stay`, so a card does not vanish under the editor's thumb). A batch that names no stories (it was raised
- * when ideas were Proposals) is left out: `papyrus ideas migrate-proposals` turns those Proposals into ideas, which appear in the column.
+ * when ideas were Proposals) is left out: `papyrus ideas convert-old-proposals` turns those Proposals into ideas, which appear in the column.
  */
 export function buildNotificationItems(input: {
   requests: ReviewRequest[];

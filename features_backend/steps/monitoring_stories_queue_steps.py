@@ -385,10 +385,28 @@ def step_step_reads_own(context):
 
 
 @given("the router has no time left for a plan to write")
+@when("the router has no time left for a plan to write")
 def step_no_time(context, ):
     from unittest import mock
 
-    mock.patch("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9).start()
+    state(context).reserve_patch = mock.patch("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9)
+    state(context).reserve_patch.start()
+
+
+@when("the router has its time again")
+def step_time_again(context):
+    state(context).reserve_patch.stop()
+
+
+@then("no step is queued and the plan is stored with no step, still being planned")
+def step_stored_without_step(context):
+    held = state(context)
+    plan_id = held.lines[0]["planned"]["planId"]
+    head = held.store.get_any("hn", story_plan.head_key(held.publication, plan_id))
+    pointer = held.store.get_any("hn", story_plan.pointer_key(held.publication))
+    assert not held.sqs.sent and not [key for key in held.table.items if "#E#" in key[1]], held.table.items.keys()
+    assert (head["total"], head["planning"], pointer["planId"], pointer["finalized"]) == (0, "open", plan_id, False), (head, pointer)
+    assert story_plan.open_plan(held.store, "hn", held.publication)["planning"] is True
 
 
 @then("nothing of the plan is stored and no step is queued")
@@ -444,3 +462,143 @@ def step_plan_sizes(context, sizes):
 def step_second_prefix(context, count, left):
     line = state(context).lines[-1]
     assert (line["status"], line["planned"]["steps"], line["candidates"]) == ("stopped", count, left), line
+
+
+# --- the follow-ups of a plan the time stopped (PPY-a8e87b; features_backend/monitoring/monitoring-stories-continuation.feature) ---------
+
+
+def follow_ups_of(held):
+    """What the router's handler would start after the last run: the payloads ``plan_follow_ups`` makes of the last result."""
+    from papyrus_content.monitoring_router import plan_follow_ups
+
+    return plan_follow_ups({"monitorStories": {held.publication: held.lines[-1]}}, "hn")
+
+
+def run_follow_up(held, plan_id):
+    with_editors_reasons(held.client)
+    _, lines = queue.plan(held.store, held.client, held.sqs, now=held.clock[0], spend=held.spend, time_left=plan_clock(held), plan_id=plan_id)
+    held.lines.append(lines[held.publication])
+
+
+def plan_rows(held):
+    return {key: json.dumps(value, default=str, sort_keys=True) for key, value in held.table.items.items() if any(word in key[1] for word in ("STORYPLAN", "STORYDONE", "storyPlan"))}
+
+
+@then("a follow-up for that plan is asked for")
+def step_follow_up_asked(context):
+    held = state(context)
+    [payload] = follow_ups_of(held)
+    assert payload == {"task": "monitor-stories", "monitorId": "hn", "publicationId": held.publication, "planId": held.lines[0]["planned"]["planId"]}, payload
+
+
+@then("no follow-up is asked for")
+def step_no_follow_up(context):
+    assert follow_ups_of(state(context)) == []
+
+
+@when("the follow-ups run until none is asked for")
+def step_follow_ups_until_none(context):
+    held = state(context)
+    held.sizes = [held.lines[0]["planned"]["steps"]]
+    for _ in range(20):
+        asked = follow_ups_of(held)
+        if not asked:
+            break
+        run_follow_up(held, asked[0]["planId"])
+        held.sizes.append(held.lines[-1]["planned"]["steps"])
+    else:
+        raise AssertionError("the follow-ups never ended")
+
+
+@when("the follow-up runs")
+def step_follow_up_runs(context):
+    held = state(context)
+    run_follow_up(held, held.lines[0]["planned"]["planId"])
+
+
+@when("the follow-up for that plan runs again")
+def step_follow_up_again(context):
+    held = state(context)
+    held.before = (plan_rows(held), len(held.table.batches), len(held.sqs.sent))
+    run_follow_up(held, held.lines[0]["planned"]["planId"])
+
+
+@then("the invocations wrote {sizes} steps of one plan")
+def step_invocation_sizes(context, sizes):
+    held = state(context)
+    assert held.sizes == [int(part) for part in sizes.replace(" and ", ",").split(",")], held.sizes
+    assert {line["planned"]["planId"] for line in held.lines} == {held.lines[0]["planned"]["planId"]}, [line["planned"]["planId"] for line in held.lines]
+
+
+def queued_steps(held):
+    return [(message["body"]["planId"], message["body"]["step"]) for message in held.sqs.sent]
+
+
+@then("the story queue holds steps 1 to {last:d} of that one plan, each once")
+def step_queue_holds(context, last):
+    held = state(context)
+    assert queued_steps(held) == [(held.lines[0]["planned"]["planId"], number) for number in range(1, last + 1)], queued_steps(held)
+    assert len({message["dedup"] for message in held.sqs.sent}) == last
+
+
+@then("the plan has not finished")
+def step_not_finished(context):
+    assert not [line for line in state(context).logs if line.get("monitorStories") == "finished"]
+
+
+@then("the log line for \"{publication}\" says it continued the plan of the first run, with {count:d} steps planned")
+def step_continued(context, publication, count):
+    held = state(context)
+    line = held.lines[-1]
+    assert line["planned"]["planId"] == held.lines[0]["planned"]["planId"] and line["planned"]["resumed"] is True and line["planned"]["steps"] == count, line
+
+
+@then("the story queue holds steps 1 to {last:d} of that one plan, each once, across both runs")
+def step_queue_holds_across(context, last):
+    held = state(context)
+    sent = held.sqs.sent + held.next_sqs.sent
+    assert sorted(message["body"]["step"] for message in sent) == list(range(1, last + 1)) and len({message["body"]["planId"] for message in sent}) == 1, sent
+
+
+@given("the router has time for the vector pass and nothing after it")
+def step_vector_only(context):
+    from unittest import mock
+
+    import papyrus_content.ideas.context as context_module
+    import papyrus_content.monitoring_vectors as vectors
+
+    held = state(context)
+    done = []
+    real_pass, real_context = vectors.run_vector_pass, context_module.load_context
+
+    def vector_pass(*args, **kwargs):
+        try:
+            return real_pass(*args, **kwargs)
+        finally:
+            done.append(True)
+
+    mock.patch.object(vectors, "run_vector_pass", vector_pass).start()
+    held.load_context = mock.patch.object(context_module, "load_context", wraps=real_context).start()
+    held.limit = lambda held: (lambda: 1.0 if done else 1e9)
+
+
+@then("the plan did not read the site's context")
+def step_context_not_read(context):
+    assert state(context).load_context.call_count == 0
+
+
+@then('the log line for "{publication}" says it stopped by time before the context')
+def step_stopped_before_context(context, publication):
+    line = state(context).lines[-1]
+    assert (line["status"], line["stoppedBy"], line["planned"]["stage"], line["planned"]["steps"]) == ("stopped", "time", "context", 0), line
+
+
+@then("the follow-up wrote no row, queued no step and says the plan has finished")
+def step_follow_up_nothing_finished(context):
+    nothing_new(state(context), "the plan has finished")
+
+
+def nothing_new(held, reason):
+    line = held.lines[-1]
+    assert (line["status"], line["reason"]) == ("complete", reason), line
+    assert (plan_rows(held), len(held.table.batches), len(held.sqs.sent)) == held.before, "the follow-up changed the plan's rows or the queue"

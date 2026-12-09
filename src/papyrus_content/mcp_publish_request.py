@@ -6,6 +6,7 @@ from . import publish_gate
 from .publishing import DryRunClient, PublishError, publish_item
 from .publish_commands import refuse_placeholder_slug
 from .projection.runtime import render_preflight
+from .story_reporting import working_rows
 
 
 class _ConditionalReviewClient:
@@ -28,10 +29,16 @@ class _ConditionalReviewClient:
         serializer = TypeSerializer()
         encode = lambda values: {key: serializer.serialize(value) for key, value in values.items()}
         names = {"#state": "versionState", "#lineage": "lineageId", "#updated": "updatedAt", "#hash": "contentHash", "#tenant": "tenantId"}
-        values = {":current": "current", ":lineage": self.item["lineageId"], ":updated": self.item["updatedAt"], ":hash": self.item["contentHash"]}
+        values = {":current": self.item["versionState"], ":lineage": self.item["lineageId"], ":updated": self.item["updatedAt"], ":hash": self.item["contentHash"]}
+        # The Story must be the backend's own: stamped with its tenant, or on a backend with no tenant, stamped with none.
+        tenant = getattr(self.client, "tenant_id", None)
+        tenant_condition = "attribute_not_exists(#tenant)"
+        if tenant:
+            values[":tenant"] = tenant
+            tenant_condition = "#tenant = :tenant"
         try:
             self.dynamodb.transact_write_items(TransactItems=[
-                {"ConditionCheck": {"TableName": self.item_table, "Key": encode({"id": self.item["id"]}), "ConditionExpression": "#state = :current AND #lineage = :lineage AND #updated = :updated AND #hash = :hash AND attribute_not_exists(#tenant)", "ExpressionAttributeNames": names, "ExpressionAttributeValues": encode(values)}},
+                {"ConditionCheck": {"TableName": self.item_table, "Key": encode({"id": self.item["id"]}), "ConditionExpression": "#state = :current AND #lineage = :lineage AND #updated = :updated AND #hash = :hash AND " + tenant_condition, "ExpressionAttributeNames": names, "ExpressionAttributeValues": encode(values)}},
                 {"Put": {"TableName": self.review_table, "Item": encode(prepared), "ConditionExpression": "attribute_not_exists(id)"}},
             ])
         except Exception as error:
@@ -42,15 +49,16 @@ class _ConditionalReviewClient:
         self.created = payload
 
 
-def request_publish(client: Any, dynamodb: Any, item_table: str, review_table: str, *, lineage: str, expected: str, actor: str) -> dict:
-    if getattr(client, "tenant_id", None):
+def request_publish(client: Any, dynamodb: Any, item_table: str, review_table: str, *, lineage: str, expected: str, actor: str, single_publication: bool = False) -> dict:
+    """``single_publication`` is the backend's own declaration that it serves one publication (docs/multi-tenancy.md); a backend that carries a tenant without it is refused."""
+    if getattr(client, "tenant_id", None) and not single_publication:
         raise PermissionError("Publish requests are unavailable on tenant-scoped backends.")
     versions = client.list_by_index("itemsByLineageAndVersion", lineage)
-    current = [row for row in versions if row.get("versionState") == "current"]
+    current = working_rows(versions)   # a Story created and never saved has only its first version, written as a draft: publishing accepts it, so a request for it does too
     if len(current) != 1 or current[0].get("id") != expected or current[0].get("lineageId") != lineage or current[0].get("status") != "draft":
         raise ValueError("stale_version: The current draft changed; reload it.")
     item = client.get_record("Item", expected)
-    if not item or item.get("lineageId") != lineage or item.get("versionState") != "current" or item.get("status") != "draft" or not item.get("contentHash") or not item.get("updatedAt"):
+    if not item or item.get("lineageId") != lineage or item.get("versionState") not in ("current", "draft") or item.get("status") != "draft" or not item.get("contentHash") or not item.get("updatedAt"):
         raise ValueError("stale_version: The current draft changed; reload it.")
     refuse_placeholder_slug(client, expected)
     render_preflight(client, expected)

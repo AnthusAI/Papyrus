@@ -11,7 +11,7 @@ import { wakeQueueArn, wakeQueueNames } from "./wake-queue";
 /**
  * The schedule trigger's group and the role the scheduler assumes (docs/design/always-on-agents-architecture.md, slice C1).
  *
- * Every agent that names a schedule gets one EventBridge Scheduler entry in this group, made by the deploy step (`papyrus agents schedules`,
+ * Every agent that names a schedule gets one EventBridge Scheduler entry in this group, made by the deploy step (`papyrus procedures sync-schedules`,
  * src/papyrus_content/agent_definitions/schedules.py) and by nothing else: no entry is made by hand. An entry's only target is the site's wake queue, and a
  * timer does nothing but put a wake on it.
  *

@@ -30,10 +30,9 @@ from .batched_reads import chunks, current_relations_of_many
 from . import request_meter
 from .ideas.digest import parse_time, relations_of, relevance_of
 from .reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch
-from .reference_vote import CYCLOTRON, RULE, vote_fields
+from .reference_vote import CYCLOTRON, RULE, RULE_ACTOR, vote_fields
 
 AUTO_ACTOR = "auto:cyclotron"
-RULE_ACTOR = "auto:rule"   # a monitor with a fixed delivery rule (decisions "direct") has no confidence: matching the rule is the acceptance
 RULE_ACTOR_KIND = RULE
 ACTOR_LABEL = "Cyclotron (automatic)"
 RULE_ACTOR_LABEL = "Monitor rule (automatic)"

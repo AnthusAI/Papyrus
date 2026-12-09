@@ -65,9 +65,9 @@ class SuggestTests(unittest.TestCase):
         names = [entry["name"] for entry in result["concepts"]]
         self.assertIn("Privacy", names)
         self.assertIn("Voice Cloning", names)
-        self.assertTrue(all(entry["command"].startswith("papyrus stories link-concept --story s9 --concept") for entry in result["concepts"]))
+        self.assertTrue(all(entry["command"].startswith("papyrus stories link-concept s9 --concept") for entry in result["concepts"]))
         articles = result["candidates"]["articles"]
-        self.assertTrue(articles and articles[0]["command"].startswith("papyrus stories link-story --story s9 --to"))
+        self.assertTrue(articles and articles[0]["command"].startswith("papyrus stories link-story s9 --to"))
         self.assertTrue(any("name only" in note for note in result["notes"]))
         self.assertEqual([call for call in client.calls if call[0] in ("create", "update", "delete", "upsert")], [])
 
@@ -83,7 +83,7 @@ class SuggestTests(unittest.TestCase):
         result = ask(client, "reference", "ref-1")
         self.assertEqual(result["item"]["kind"], "reference")
         stories = result["candidates"]["articles"] + result["candidates"]["posts"]
-        self.assertTrue(stories and all(item["command"].endswith("--reference ref-1") for item in stories))
+        self.assertTrue(stories and all(item["command"].endswith("--reference ref-1 --role consulted") for item in stories))
         self.assertTrue(all("references link-concept --reference ref-1" in entry["command"] for entry in result["concepts"] if entry["command"]))
         self.assertTrue(all(item["id"] != "ref-1" for item in result["candidates"]["references"]))
         self.assertEqual([call for call in client.calls if call[0] in ("create", "update", "delete", "upsert")], [])
@@ -106,8 +106,8 @@ class CommandTests(unittest.TestCase):
 
     def test_text_and_json(self):
         text_out = self.run_command("--story", "s9")
-        self.assertIn("papyrus stories link-concept --story s9", text_out)
-        self.assertIn("papyrus stories link-story --story s9 --to", text_out)
+        self.assertIn("papyrus stories link-concept s9", text_out)
+        self.assertIn("papyrus stories link-story s9 --to", text_out)
         data = json.loads(self.run_command("--story", "s9", "--json"))
         self.assertTrue(data["ok"] and data["concepts"])
 

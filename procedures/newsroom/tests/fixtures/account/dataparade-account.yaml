@@ -4,8 +4,8 @@
 # bootstrap with its parameters, the budget, CloudTrail and SES, and the order between them. Nothing is copied from a runbook and nothing is
 # typed into a shell. The templates come from the Papyrus release pinned below.
 #
-#   papyrus account plan      reads the live account and says, for every stack, "no changes" or what has drifted (read-only)
-#   papyrus account render    writes infra/stacks.json, the engine's config for the stacks the service role applies (never edited by hand)
+#   papyrus system account plan      reads the live account and says, for every stack, "no changes" or what has drifted (read-only)
+#   papyrus system account write-stacks-file    writes infra/stacks.json, the engine's config for the stacks the service role applies (never edited by hand)
 #
 # Written values live here. Discovered values (the zone id, the product's CloudFront distributions and Cognito pools) are read from the account
 # when the command runs, so no resource id is in Git. A secret (the budget alert address) is prompted for, kept by its stack, and never written.

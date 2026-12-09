@@ -17,11 +17,12 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content import story_commands  # noqa: E402
 from papyrus_content.operator_errors import GraphQLRequestError  # noqa: E402
 from papyrus_content.story_reporting import story_reference_relation_id  # noqa: E402
 from story_reference_role_site import SignedInSite  # noqa: E402
-from test_story_cli_live_test_edges import run  # noqa: E402
+from fake_client import FakeAuthoringClient  # noqa: E402
+from papyrus_content.story_operations import Services  # noqa: E402
+from stories_bridge import NOW, SiteOverFake, run_stories  # noqa: E402
 
 LINEAGE = "item-reported-story"
 REFERENCE = "reference-knowledge-corpus-ai-ml-research-url-abc123"
@@ -42,11 +43,17 @@ def metadata(context, relation_id=RELATION) -> dict:
     return json.loads(relation(context, relation_id)["metadata"])
 
 
-def run_command(context, command: str, *, signed_in: bool, label: str | None) -> None:
+def run_command(context, command: str, *, label: str) -> None:
+    """Run the command line as the person's CLI session: the site writes with its own rights over the same rows the stand-in holds."""
     words = shlex.split(command)
     assert words[:3] == ["papyrus", "stories", "link-reference"], command
-    flags = ["--story", LINEAGE, "--reference", REFERENCE, *words[3:]]
-    context.out, context.err, context.failure = run(story_commands.stories_link_reference, context.site, *flags, signed_in=signed_in, label=label)
+    ops = FakeAuthoringClient({})
+    ops.tables = context.site.tables
+    site = SiteOverFake(ops, lane="cli-session", actor=f"{label} via cli", person=None, services=Services(clock=lambda: NOW))
+    ran = run_stories(site, f"stories link-reference {LINEAGE} --reference {REFERENCE} {' '.join(words[3:])}")
+    context.out, context.err = ran.out, ran.err
+    context.failure = None if ran.status == 0 else ran.err
+    context.answer = json.loads(ran.out) if ran.status == 0 else {}
 
 
 @given("a Story with one saved version and one Reference it was reported from")
@@ -56,9 +63,9 @@ def _story(context):
 
 @given('the Reference is attached to the Story as consulted by "{name}"')
 def _attached(context, name):
-    run_command(context, "papyrus stories link-reference --role consulted", signed_in=True, label=name)
+    run_command(context, "papyrus stories link-reference --role consulted", label=name)
     assert context.failure is None, context.failure
-    assert metadata(context)["role"] == "consulted" and metadata(context)["addedBy"] == name
+    assert metadata(context)["role"] == "consulted" and metadata(context)["addedBy"] == f"{name} via cli"
     context.site.refused.clear()
     context.site.route_calls.clear()
 
@@ -88,27 +95,7 @@ def _others(context):
 
 @when('a signed-in {who} "{name}" runs "{command}"')
 def _signed_in_runs(context, who, name, command):
-    context.site.groups = GROUPS[who]
-    context.site.label = name
-    run_command(context, command, signed_in=True, label=name)
-
-
-@when('an operator on the IAM lane runs "{command}"')
-def _iam_runs(context, command):
-    context.site = _iam_site(context.site)
-    run_command(context, command, signed_in=False, label=None)
-
-
-def _iam_site(site: SignedInSite) -> SignedInSite:
-    """The same rows behind an IAM caller, which the model's IAM rule lets update a relation."""
-    from fake_client import FakeAuthoringClient
-
-    class IamSite(SignedInSite):
-        upsert = FakeAuthoringClient.upsert
-
-    iam = IamSite({}, groups=[], run_site_code=False)
-    iam.tables = site.tables
-    return iam
+    run_command(context, command, label=name)
 
 
 @when("a signed-in editor tries to rewrite the Story's source relation directly")
@@ -135,10 +122,10 @@ def _route_others(context):
             context.failures.append(str(error))
 
 
-@then("the command succeeds and prints that the link was updated")
+@then("the command succeeds and says that the link was updated")
 def _succeeds(context):
     assert context.failure is None, f"{context.failure!r}\n{context.out}\n{context.err}"
-    assert f"stories\tlink-reference\tupdated\t{RELATION}" in context.out, context.out
+    assert context.answer.get("outcome") == "updated" and context.answer.get("relationId") == RELATION, context.answer
 
 
 @then('the source is cited with the citation key "{key}"')
@@ -151,10 +138,10 @@ def _still_based_on(context, key):
     assert (metadata(context)["role"], metadata(context).get("citationKey")) == ("based_on", key), metadata(context)
 
 
-@then('the change is recorded as made by "{name}" through the CLI, and "{adder}" is still who attached it')
+@then('the change is recorded as made by "{name}" through the command line, and "{adder}" is still who attached it')
 def _recorded(context, name, adder):
     stored = metadata(context)
-    assert (stored["updatedBy"], stored["updatedVia"], stored["addedBy"]) == (name, "cli", adder), stored
+    assert (stored["updatedBy"], stored["addedBy"]) == (name, f"{adder} via cli"), stored
 
 
 @then("the site refused the CLI's direct update before writing anything, and the route made the change")

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .command_registry import BY_ROUTE, RegisteredCommand, argument_name, option_name
+from .command_registry import BY_ROUTE, VERBS_BY_ROUTE, RegisteredCommand, argument_name, option_name
 from .options import parse_options
 
 CLI_PRINCIPAL_SUBJECT = "cli"
@@ -63,13 +63,7 @@ def render_story_next(command: RegisteredCommand, result: dict[str, Any]) -> lis
     return story_next_rows(result)
 
 
-def render_reference_search(command: RegisteredCommand, result: dict[str, Any]) -> list[str]:
-    from .references_search_cli import summarize
-
-    return [summarize(result)]
-
-
-TAB_RENDERERS = {"references:search": render_reference_search, "stories:versions": render_story_versions, "stories:next": render_story_next, "stories:set-stars": render_story_stars, "assignments:list": render_assignments_list, "assignments:show": render_assignment_show, "reviews:list": render_reviews_list,
+TAB_RENDERERS = {"stories:list-versions": render_story_versions, "stories:next-steps": render_story_next, "stories:set-rating": render_story_stars, "assignments:list": render_assignments_list, "assignments:show": render_assignment_show, "reviews:list": render_reviews_list,
                  "reviews:show": render_review, "stories:show": render_story_show, "reviews:answer": render_review}
 
 
@@ -94,6 +88,13 @@ def arguments_from_options(command: RegisteredCommand, options: dict[str, Any]) 
                     raise ValueError
             except (TypeError, ValueError) as error:
                 raise ValueError(f"--{flag} must be a whole number" + (f" from {rule['minimum']} to {rule['maximum']}." if "minimum" in rule and "maximum" in rule else ".")) from error
+        elif rule["type"] == "number":
+            try:
+                value = float(value)
+                if "minimum" in rule and "maximum" in rule and not rule["minimum"] <= value <= rule["maximum"]:
+                    raise ValueError
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"--{flag} must be a number" + (f" from {rule['minimum']} to {rule['maximum']}." if "minimum" in rule and "maximum" in rule else ".")) from error
         elif rule["type"] == "object":
             value = json.loads(value)
         elif rule["type"] == "boolean":
@@ -107,7 +108,7 @@ def arguments_from_options(command: RegisteredCommand, options: dict[str, Any]) 
 
 def run_registered_command(route: str, flags: list[str], *, create_client=None) -> int:
     from .graphql_authoring import create_authoring_client
-    from .mcp_tools import Principal, StaffReads, call_tool
+    from .mcp_tools import Principal, StaffReads, _dispatch
 
     create_authoring_client = create_client or create_authoring_client
 
@@ -119,7 +120,7 @@ def run_registered_command(route: str, flags: list[str], *, create_client=None) 
     if command.signed_in_only:
         return _run_signed_in(command, arguments, site, as_json)
     client, _ = create_authoring_client()
-    result = call_tool(Principal("staff", CLI_PRINCIPAL_SUBJECT, is_operator=True), command.tool_name, arguments, staff=StaffReads(client))
+    result = _dispatch(Principal("staff", CLI_PRINCIPAL_SUBJECT, is_operator=True), command, arguments, staff=StaffReads(client), words=VERBS_BY_ROUTE[command.route][0].words)
     _print_result(command, result, as_json)
     return 0
 
@@ -138,7 +139,7 @@ def _run_signed_in(command: RegisteredCommand, arguments: dict[str, Any], site: 
     import sys
 
     from . import signed_in_lane
-    from .mcp_tools import Principal, StaffReads, call_tool
+    from .mcp_tools import Principal, StaffReads, _dispatch
 
     os.environ["PAPYRUS_GRAPHQL_AUTH"] = "user"
     try:
@@ -146,7 +147,11 @@ def _run_signed_in(command: RegisteredCommand, arguments: dict[str, Any], site: 
             client = signed_in_lane.client(site)
         except ValueError as error:
             raise signed_in_lane.Refusal(f"Not signed in or session unusable: {str(error).splitlines()[0]}") from None
-        result = call_tool(Principal("staff", CLI_PRINCIPAL_SUBJECT, is_operator=True), command.tool_name, arguments, staff=StaffReads(client))
+        from . import env
+
+        declared = bool(getattr(client, "tenant_id", None)) and env.site_single_publication(getattr(client, "endpoint", None))
+        staff = StaffReads(client, single_publication=declared, decides_as_signed_in_person=True)
+        result = _dispatch(Principal("staff", CLI_PRINCIPAL_SUBJECT, is_operator=True), command, arguments, staff=staff, words=VERBS_BY_ROUTE[command.route][0].words)
     except signed_in_lane.Refusal as refusal:
         print(str(refusal), file=sys.stderr)
         return 2

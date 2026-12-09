@@ -9,11 +9,11 @@ Feature: Every Story version knows its language, and translations are sibling St
   than the site's primary language, and it always names the language and the group; every other writer writes the primary language, and the
   authoring client fills that in, with the Story's own lineage as its group, on any Item written without them.
 
-  Every writer goes through that one rule: `papyrus stories save-version`, the console's saves, the agent and ops procedures, `stories create`,
+  Every writer goes through that one rule: `papyrus stories save-revision`, the console's saves, the agent and ops procedures, `stories create`,
   the checklist's step rows and imports. A version written without a language takes the language of the version it follows, so a Story never
   changes language by being saved again; a Story with no earlier version starts in the primary language.
 
-  Rows written before the fields existed, or by a Papyrus older than the release that added them, get them from `papyrus stories languages`. Nothing reads a missing language as the primary: the
+  Rows written before the fields existed, or by a Papyrus older than the release that added them, get them from `papyrus stories backfill-languages`. Nothing reads a missing language as the primary: the
   editorial checks refuse a saved Story version that has none and name the command.
 
   Background:
@@ -35,14 +35,14 @@ Feature: Every Story version knows its language, and translations are sibling St
   Scenario: A version saved with the command line is written in the primary language and can be published
     Given an authoring client for the tenant "mom"
     And the Story "story-rivers" has a saved version with no language, written by a Papyrus older than the language fields
-    When an editor saves a new version of the Story "story-rivers" with `papyrus stories save-version`
+    When an editor saves a new version of the Story "story-rivers" with `papyrus stories save-revision`
     Then the new version "story-rivers-v2" is written with the language "en" and the language group "mom#story-rivers"
     And the version can be published because its language is known
 
   Scenario: A version saved with the command line keeps the language of the Story it follows
     Given an authoring client for the tenant "mom"
     And the Story "story-rivers--zh-Hans" is stored in "zh-Hans" in the language group "mom#story-rivers"
-    When an editor saves a new version of the Story "story-rivers--zh-Hans" with `papyrus stories save-version`
+    When an editor saves a new version of the Story "story-rivers--zh-Hans" with `papyrus stories save-revision`
     Then the new version "story-rivers--zh-Hans-v2" is written with the language "zh-Hans" and the language group "mom#story-rivers"
 
   Scenario: A version written without a language takes the language of the version it follows
@@ -96,12 +96,12 @@ Feature: Every Story version knows its language, and translations are sibling St
 
   Scenario: A saved version without a language is refused, never read as the primary
     Given a saved Story version with no language
-    Then asking its language is refused, naming "papyrus stories languages"
+    Then asking its language is refused, naming "papyrus stories backfill-languages"
 
   Scenario: The backfill gives every older row the primary language and its own lineage as its group
     Given three Item rows written before the language fields existed, one of them superseded
     And one row of the Story "story-old--zh-Hans" already stored in "zh-Hans" in the group "story-old"
-    When the operator backfills the languages with "papyrus stories languages"
+    When the operator backfills the languages with "papyrus stories backfill-languages"
     Then the three older rows have the language "en" and their own lineage as their group
     And each keeps its own update time
     And the "zh-Hans" row is not written
@@ -112,14 +112,14 @@ Feature: Every Story version knows its language, and translations are sibling St
     Given three Item rows written before the language fields existed, one of them superseded
     And two published rows written before the language fields existed
     And the published row of "story-old--zh-Hans" already in "zh-Hans" in the group "story-old"
-    When the operator backfills the languages with "papyrus stories languages"
+    When the operator backfills the languages with "papyrus stories backfill-languages"
     Then the two older published rows have the language "en" and their own lineage as their group
     And the translated published row is not written
     And the published summary says "rows to write 2"
 
   Scenario: Running the backfill again writes nothing
     Given three Item rows written before the language fields existed, one of them superseded
-    When the operator backfills the languages with "papyrus stories languages"
+    When the operator backfills the languages with "papyrus stories backfill-languages"
     And the operator backfills the languages again
     Then the second backfill wrote no row
     And the summary says "rows to write 0"

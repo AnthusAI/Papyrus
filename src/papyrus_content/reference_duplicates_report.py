@@ -1,4 +1,4 @@
-"""Read-only report of duplicate References: `papyrus references duplicates`.
+"""Read-only report of duplicate References: `papyrus references list-duplicates`.
 
 Groups the publication's current References by identity key (reference_identity.py) and counts same-title groups as candidates only.
 It lists what it needs and writes nothing: no record, no attachment, no relation.

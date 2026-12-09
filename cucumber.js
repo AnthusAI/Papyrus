@@ -22,6 +22,21 @@ module.exports = {
     require: ["features/step_definitions/mcp-oauth.steps.js"],
     format: ["summary"],
   },
+  mcpConnections: {
+    paths: ["features/mcp/connections.feature"],
+    require: ["features/step_definitions/mcp-connections.steps.js"],
+    format: ["summary"],
+  },
+  mcpSplitReader: {
+    paths: ["features/mcp/split-origin-reader.feature"],
+    require: ["features/step_definitions/mcp-split-reader.steps.js"],
+    format: ["summary"],
+  },
+  mcpOAuthDiagnostics: {
+    paths: ["features/mcp/oauth-diagnostics.feature"],
+    require: ["features/step_definitions/mcp-oauth-diagnostics.steps.js"],
+    format: ["summary"],
+  },
   mcpSiteIntegration: {
     paths: ["features/mcp/site-integration.feature"],
     require: ["features/step_definitions/mcp-site-integration.steps.js"],
@@ -175,6 +190,11 @@ module.exports = {
     require: ["features/step_definitions/reference-vote-saved.steps.js"],
     format: ["summary"],
   },
+  referenceRatingApproves: {
+    paths: ["features/newsroom-reference-rating-approves.feature"],
+    require: ["features/step_definitions/reference-rating-approves.steps.js"],
+    format: ["summary"],
+  },
   dataTableRecovery: {
     paths: ["features/data-table-point-in-time-recovery.feature"],
     require: ["features/step_definitions/data-table-point-in-time-recovery.steps.js"],
@@ -203,6 +223,16 @@ module.exports = {
   newsroomAnnouncements: {
     paths: ["features/newsroom-announcements.feature"],
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],
+    format: ["summary"],
+  },
+  newsroomAnnouncementsPage: {
+    paths: ["features/newsroom-announcements-page.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],
+    format: ["summary"],
+  },
+  newsroomDraftEditor: {
+    paths: ["features/newsroom-draft-editor.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js"],
     format: ["summary"],
   },
   coverImagePicker: {

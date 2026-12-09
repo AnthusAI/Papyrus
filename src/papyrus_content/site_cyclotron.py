@@ -118,7 +118,7 @@ def newsroom_sections_of_tenant(client, tenant_id: str) -> list[dict[str, Any]]:
     """The tenant's own Section rows, read through its tenant-scoped client."""
     sections = [dict(row) for row in client.list_records("NewsroomSection")]
     if not sections:
-        raise ValueError(f"Tenant {tenant_id} has no newsroom Sections; run `papyrus newsroom import-sections --tenant {tenant_id}` first.")
+        raise ValueError(f"Tenant {tenant_id} has no newsroom Sections; run `papyrus knowledge sections import-from-file --tenant {tenant_id}` first.")
     return sections
 
 

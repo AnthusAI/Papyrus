@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Ban, Check, CircleCheck, CirclePause, CirclePlay, CircleX, Clock, Copy, FlaskConical, KeyRound, ListChecks, Megaphone, Plug, Plus, Power, Save, Send, ShieldCheck, Star, Trash2, TriangleAlert, Unplug, UserCheck,
+  Ban, Check, CircleCheck, CircleX, Clock, Copy, FlaskConical, KeyRound, ListChecks, Megaphone, Plug, Plus, Power, Save, Send, ShieldCheck, Star, Trash2, TriangleAlert, Unplug, UserCheck,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { callAnnouncements, type AnnouncementsApi } from "../lib/announcements-client";
@@ -18,19 +18,24 @@ import {
 } from "../lib/announcement-review-timing";
 import {
   MODE_OPTIONS, QUALITY_FLOOR_STARS, SETUP_INTRO, STAR_CHOICES, STORY_TYPE_OPTIONS, X_PRICING_URL, X_STATE_STORAGE_KEY,
-  ANY_RULE_WORDS, NO_BACKLOG_WORDS, RULES_NEEDED_WORDS, callbackUrl, connectionWords, effectiveFromWords, failureText, formatDate, formatMoney, formatWhen, modeBlockers, newRule, pauseText, ruleWords, setupSteps, toggled,
+  ANY_RULE_WORDS, NO_BACKLOG_WORDS, RULES_NEEDED_WORDS, callbackUrl, connectionWords, hasMediaPermission, effectiveFromWords, failureText, formatDate, formatMoney, formatWhen, modeBlockers, newRule, ruleWords, setupSteps, toggled,
   type AnnouncementFailure, type AnnouncementMode, type AnnouncementRule, type AnnouncementSettings, type OpportunitySettings, type XStatus, type XUsage,
 } from "../lib/announcements-model";
-import { getPublicNewsroomBasePath } from "../lib/newsroom-base-path";
+import { getPublicNewsroomBasePath, newsroomHref } from "../lib/newsroom-base-path";
+import { getNewsroomNavHref } from "../lib/newsroom-nav";
 import { AnnouncementsList } from "./announcement-lines";
+import { AnnouncementsPauseCard } from "./announcements-pause";
 
 import { OpportunitiesRunHistory } from "./opportunities-run-history";
+import { OpportunityBriefFields, OpportunityInbox, RankedOpportunity, type OpportunityBrief, type OpportunityCandidate } from "./opportunities-inbox";
 import { OpportunityXReply } from "./opportunity-x-reply";
 
 type Message = { kind: "ok" | "problem"; text: string } | null;
 type Section = { id: string; title: string };
 type OpportunityCapture = {
   runId?: string;
+  candidate?: OpportunityCandidate | null;
+  candidateError?: string;
   capture: Record<string, { data: { id: string; conversation_id?: string; text: string }[]; meta: { more_available?: boolean } }>;
   receipt: { publicPosts: number; postsReturnedByX: number; usersReturnedByX: number; reservedUsd: string; estimatedUsd: string };
 };
@@ -82,6 +87,9 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
   const [timing, setTiming] = useState<TimingFields>({ windowMinutes: "", lockLeadMinutes: "" });
   const [opportunityQuery, setOpportunityQuery] = useState("");
   const [capture, setCapture] = useState<OpportunityCapture | null>(null);
+  const [opportunityBrief, setOpportunityBrief] = useState<OpportunityBrief | null>(null);
+  const [decisionRevision, setDecisionRevision] = useState(0);
+  const incompleteBrief = opportunityBrief !== null && (!opportunityBrief.keywords.length || !opportunityBrief.evidence.trim() || !opportunityBrief.contribution.trim());
   const captureInFlight = useRef(false);
   const [replyTarget, setReplyTarget] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -155,8 +163,12 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     return { kind: "ok", text: "Secret saved. It is stored encrypted and will not be shown again." };
   });
 
-  const connect = () => act("connect", async () => {
-    const begun = await api<{ authorizeUrl: string; state: string }>("announcementsXBegin", { redirectUri: callback });
+  const connect = (referenceReads = false, mediaWrite = false) => act("connect", async () => {
+    const begun = await api<{ authorizeUrl: string; state: string }>("announcementsXBegin", {
+      redirectUri: callback,
+      ...(referenceReads ? { referenceReads: true } : {}),
+      ...(mediaWrite ? { mediaWrite: true } : {}),
+    });
     if (isFailure(begun)) return { kind: "problem", text: failureText(begun) };
     if (isDemo) {
       await api("announcementsXComplete", { code: "demo", state: begun.state, redirectUri: callback });
@@ -173,13 +185,6 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     if (isFailure(result)) return { kind: "problem", text: failureText(result) };
     await load();
     return { kind: "ok", text: "Disconnected. The permission was removed at X and the stored token was deleted. Announcements are paused." };
-  });
-
-  const setPaused = (paused: boolean) => act("pause", async () => {
-    const result = await api("announcementsPause", { paused });
-    if (isFailure(result)) return { kind: "problem", text: failureText(result) };
-    await load();
-    return { kind: "ok", text: paused ? "Announcements are paused." : "Announcements are running again." };
   });
 
   const saveSettings = () => act("save", async () => {
@@ -223,7 +228,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     captureInFlight.current = true;
     try {
       await act("opportunities", async () => {
-        const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10 });
+        const result = await api<OpportunityCapture>("opportunitiesXSearch", { query: opportunityQuery.trim(), maxResults: 10, ...(opportunityBrief ? { brief: opportunityBrief } : {}) });
         if (live.current) setHistoryRevision((value) => value + 1);
         if (isFailure(result)) {
           const run = result.runId ? ` Search run: ${result.runId}.` : "";
@@ -280,16 +285,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
     <div className="announcements" data-news-desk-admin-panel="announcements">
       <Heading />
 
-      <section className="announcements__pause" data-announcements-pause data-paused={saved.pause.paused ? "true" : "false"} aria-labelledby="ann-pause">
-        {saved.pause.paused ? <CirclePause aria-hidden="true" size={22} /> : <CirclePlay aria-hidden="true" size={22} />}
-        <div>
-          <strong id="ann-pause">{saved.pause.paused ? "Announcements are paused" : "Announcements are not paused"}</strong>
-          <p data-announcements-pause-text>{pauseText(saved.pause)}</p>
-        </div>
-        <button type="button" className="announcements__button" disabled={disabled} onClick={() => void setPaused(!saved.pause.paused)} data-announcements-pause-switch>
-          {saved.pause.paused ? <><CirclePlay aria-hidden="true" size={16} /> Resume announcements</> : <><CirclePause aria-hidden="true" size={16} /> Pause announcements</>}
-        </button>
-      </section>
+      <AnnouncementsPauseCard api={api} pause={saved.pause} canChange={isAdmin} onChanged={load} />
 
       {!isAdmin ? <p className="announcements__quiet" data-announcements-readonly>Only an admin can change these settings.</p> : null}
       {message ? <p className="announcements__notice" data-kind={message.kind} role="status" data-announcements-message>{message.kind === "ok" ? <Check aria-hidden="true" size={18} /> : <TriangleAlert aria-hidden="true" size={18} />} {message.text}</p> : null}
@@ -356,9 +352,19 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           </dl>
         ) : null}
         <div className="announcements__actions">
-          {connected ? (
+          {connected ? (<>
+            {(!status.scopes.includes("bookmark.read") || !status.scopes.includes("like.read")) && !isDemo ? (
+              <button type="button" className="announcements__button" disabled={disabled} onClick={() => void connect(true)}>
+                Allow bookmark and like reads
+              </button>
+            ) : null}
+            {!hasMediaPermission(status.scopes) && isAdmin && !isDemo ? (
+              <button type="button" className="announcements__button" disabled={disabled} onClick={() => void connect(false, true)}>
+                Allow native cover uploads
+              </button>
+            ) : null}
             <button type="button" className="announcements__button" disabled={disabled} onClick={() => void disconnect()} data-announcements-disconnect><Unplug aria-hidden="true" size={16} /> Disconnect</button>
-          ) : (
+          </>) : (
             <button type="button" className="announcements__button announcements__button--primary" disabled={disabled || !status.secretSaved} onClick={() => void connect()} data-announcements-connect>
               <Plug aria-hidden="true" size={16} /> Connect X account
             </button>
@@ -399,7 +405,8 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
             <span>X search query</span>
             <input value={opportunityQuery} maxLength={4096} onChange={(event) => setOpportunityQuery(event.target.value)} disabled={busy !== null} />
           </label>
-          <button type="button" className="announcements__button" disabled={busy !== null || !opportunityQuery.trim()} onClick={() => void runOpportunitySearch()}>
+          <OpportunityBriefFields disabled={busy !== null} onChange={setOpportunityBrief} />
+          <button type="button" className="announcements__button" disabled={busy !== null || !opportunityQuery.trim() || incompleteBrief} onClick={() => void runOpportunitySearch()}>
             Search X (up to {formatMoney(worstSearchCost)} reserved)
           </button>
         </> : <p className="announcements__quiet">Search needs an active connection and enabled search settings.</p>}
@@ -407,6 +414,10 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           <strong>Last successful search: {Object.keys(capture.capture)[0]}</strong>
           <span>{capture.receipt.publicPosts} public posts. Estimated USD {capture.receipt.estimatedUsd}; reserved USD {capture.receipt.reservedUsd}.</span>
           {capture.runId ? <span>Search run: {capture.runId}</span> : null}
+          {capture.candidate && capture.runId ? <RankedOpportunity key={capture.runId} candidate={capture.candidate} runId={capture.runId} api={api}
+            onDecision={() => setDecisionRevision((value) => value + 1)} /> : null}
+          {capture.candidateError ? <p role="status">{capture.candidateError}</p> :
+            capture.candidate === null ? <p>No eligible sourced contribution on this search page.</p> : null}
           {Object.values(capture.capture).flatMap((page) => page.data).length ? <ul>
             {Object.values(capture.capture).flatMap((page) => page.data).filter((post) => /^[0-9]{1,20}$/.test(post.id)).map((post) =>
               <li key={post.id}><p>{post.text}</p>
@@ -424,6 +435,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           {Object.values(capture.capture).some((page) => page.meta.more_available) ? <p>Showing one page. More posts may exist on X.</p> : null}
           <button type="button" className="announcements__button" onClick={downloadOpportunityCapture}>Download for offline matching</button>
         </div> : null}
+        <OpportunityInbox api={api} revision={decisionRevision} />
         <OpportunitiesRunHistory api={api} revision={historyRevision} searchEnabled={savedOpportunities.enabled} />
       </Card> : null}
 
@@ -618,6 +630,26 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           </tbody>
         </table>
         <label className="announcements__field announcements__field--narrow">
+          <span>Media upload price (US dollars, only if confirmed)</span>
+          <input aria-label="Media upload price" type="number" min="0" step="any" inputMode="decimal" value={draft.prices.mediaUpload ?? ""} disabled={disabled}
+            onChange={(event) => patch({ prices: { ...draft.prices, mediaUpload: event.target.value === "" ? null : Number(event.target.value) } })} data-price="mediaUpload" />
+        </label>
+        <p className="announcements__quiet">X&apos;s published price list does not state a separate upload price. Leave this blank until you confirm billing; native-cover announcements stay blocked without a configured price.</p>
+        <label className="announcements__field">
+          <input type="checkbox" checked={Boolean(draft.requireNativeImage)} disabled={disabled}
+            onChange={(event) => patch({ requireNativeImage: event.target.checked })} data-announcements-require-native-image />
+          <span>Require the validated Story cover as a native X image</span>
+        </label>
+        {draft.requireNativeImage && !hasMediaPermission(status?.scopes) ? <p className="announcements__problem" role="alert">Choose “Allow native cover uploads” in Connected account and approve the permission to upload media at X before saving this setting. The current connection is not replaced unless X returns the same account.</p> : null}
+        <label className="announcements__field">
+          <input type="checkbox" checked={Boolean(draft.articleThreads)} disabled={disabled}
+            onChange={(event) => patch({ articleThreads: event.target.checked })} data-announcements-article-threads />
+          <span>Announce Articles as illustrated threads (a Post keeps its one post)</span>
+        </label>
+        {draft.articleThreads && draft.prices.mediaUpload == null ? <p className="announcements__problem" role="alert">Set a checked media-upload price before saving this setting; every picture in a thread is an upload.</p> : null}
+        {draft.articleThreads && draft.mode === "on" && status?.capabilities?.articleThreads !== true ? <p className="announcements__problem" role="alert">This site&apos;s announcement sender cannot post threads yet, so Articles cannot be announced as threads with announcements On.</p> : null}
+        {draft.articleThreads && draft.mode === "on" && !hasMediaPermission(status?.scopes) ? <p className="announcements__problem" role="alert">Choose “Allow native cover uploads” in Connected account and approve the permission to upload media at X before turning announcements On with threads.</p> : null}
+        <label className="announcements__field announcements__field--narrow">
           <span>Date you copied the prices from X</span>
           <input type="date" value={draft.prices.asOf} disabled={disabled} onChange={(event) => patch({ prices: { ...draft.prices, asOf: event.target.value } })} data-announcements-prices-date />
         </label>
@@ -633,7 +665,7 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
       ) : null}
 
       <Card title="Announcements" note="Where each Story was announced, one line for each channel." id="list">
-        <AnnouncementsList door={door} />
+        <AnnouncementsList door={door} editHref={(line) => getNewsroomNavHref(newsroomHref("announcements", encodeURIComponent(line.id)), isDemo)} />
       </Card>
     </div>
   );

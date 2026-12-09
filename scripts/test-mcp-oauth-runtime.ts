@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { App, Stack } from "aws-cdk-lib";
-import { Template } from "aws-cdk-lib/assertions";
+import { Match, Template } from "aws-cdk-lib/assertions";
 import { Code } from "aws-cdk-lib/aws-lambda";
 import { addMcpOAuth, planMcpOAuth } from "../amplify/mcp-oauth/resource";
 import { resolveSiteBackendFeatureFlags } from "../amplify/site-backend-names";
@@ -23,6 +23,11 @@ addMcpOAuth(stack, plan, Code.fromInline("def handler(event, context): return {}
 const template = Template.fromStack(stack);
 template.resourceCountIs("AWS::DynamoDB::Table", 1);
 template.hasResourceProperties("AWS::DynamoDB::Table", { TimeToLiveSpecification: { AttributeName: "expiresAt", Enabled: true } });
+template.hasResourceProperties("AWS::DynamoDB::Table", { GlobalSecondaryIndexes: [{ IndexName: "owner-index",
+  KeySchema: [{ AttributeName: "owner", KeyType: "HASH" }, { AttributeName: "approved", KeyType: "RANGE" }],
+  Projection: { ProjectionType: "INCLUDE", NonKeyAttributes: ["version", "sealed"] } }] });
+template.hasResourceProperties("AWS::IAM::Policy", { PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({ Action: "dynamodb:Query",
+  Resource: Match.objectLike({ "Fn::Join": Match.anyValue() }) })]) } });
 template.hasResourceProperties("AWS::Lambda::Function", { Runtime: "python3.12", Architectures: ["arm64"], Handler: "handler.handler" });
 template.hasResourceProperties("AWS::Lambda::Permission", { Action: "lambda:InvokeFunction", Principal: env.PAPYRUS_MCP_INVOKER_ROLE_ARN });
 template.resourceCountIs("AWS::KMS::Key", 1);

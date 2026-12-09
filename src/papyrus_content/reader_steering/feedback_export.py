@@ -3,7 +3,7 @@
 A reader's comment is a steering signal. When it was written at rating time it carries the rating it explains
 (``ratingContext``), and the export puts that text rationale next to the vote. Records are attributed by ``readerId``
 (the public random id) and carry ``source: "reader"``, so the loop can keep them apart from editor signals. Nothing here
-calls Cyclotron and nothing runs in a reader request: ``papyrus reader feedback export --since <time>`` is a pull the
+calls Cyclotron and nothing runs in a reader request: ``papyrus readers export-feedback --since <time>`` is a pull the
 loop makes when it is ready.
 
 Each line is one JSON object::

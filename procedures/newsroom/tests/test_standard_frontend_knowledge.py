@@ -248,7 +248,7 @@ PAGE = "\n".join([
     "",
 ])
 class KnowledgeSite(DirectorySite):
-    """A directory site whose output directory already holds the snapshot, as after ``papyrus knowledge snapshot``."""
+    """A directory site whose output directory already holds the snapshot, as after ``papyrus knowledge snapshot write``."""
 
     def __init__(self, items, files, *, snapshot=True, base="", **extra):
         super().__init__(settings(pages=[{"id": "knowledge", "path": "knowledge", "title": "Knowledge", "source": "knowledge.md"}], **extra), items, files)

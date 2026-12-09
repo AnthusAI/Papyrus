@@ -1,0 +1,251 @@
+"""The handlers of the automation and distribution commands (PPY-50ce3b): ``procedures``, ``monitors``, ``assignments create`` and every command that runs a row of the
+operation table (``announcements``, the agent controls under ``procedures``).
+
+They are methods of ``StaffAutomationCommands``, a base of ``StaffReads``, so the papyrus command line and the hosted ``papyrus`` and ``papyrus_write`` tools reach the same
+code. Public methods are exactly the registered handlers; helpers start with an underscore. Error classes are imported inside the methods from ``.mcp_tools``, which imports this
+module.
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+from typing import Any
+
+
+def _tools():
+    from . import mcp_tools
+
+    return mcp_tools
+
+
+def _refusal(code: str, message: str):
+    """A ``ToolError`` that carries an operation's error code, so the command line and the hosted tools say what the operation said (``stale_version`` is ``stale_revision``)."""
+    class Refused(_tools().ToolError):
+        pass
+
+    error = Refused(message)
+    error.code = "stale_revision" if code == "stale_version" else code
+    return error
+
+
+def _on_iam_lane(principal) -> bool:
+    """The operator's AWS lane: the process named ``--auth iam`` and the caller is the command line's operator, never a hosted tool's principal."""
+    from .user_auth_mode import iam_requested
+
+    return iam_requested() and (principal.is_operator or principal.subject == "operator")
+
+
+def _actor_label(principal) -> str:
+    return os.environ.get("PAPYRUS_ACTOR_LABEL") or "papyrus-cli"
+
+
+class StaffAutomationCommands:
+    """Commands of the automation and distribution groups. ``self.client`` is the site's GraphQL client."""
+
+    # --- operations of the table ---------------------------------------------------------------------------------------------------------------
+
+    def run_operation(self, principal, name: str, arguments: dict) -> dict:
+        """Run one row of the operation table as the caller, through the same ``execute`` the console door and the old command line used."""
+        from .actor_identity import actor_kind
+        from .images.handlers import Caller, execute
+        from .images.mcp import caller_from_principal
+
+        tools = _tools()
+        arguments = dict(arguments)
+        if "changes" in arguments:
+            import yaml
+
+            try:
+                document = yaml.safe_load(arguments.pop("changes"))
+            except yaml.YAMLError:
+                raise tools.InvalidArgument("changes must be a YAML or JSON document.", field="changes") from None
+            if not isinstance(document, dict):
+                raise tools.InvalidArgument("changes must be a YAML or JSON object of settings.", field="changes")
+            arguments = {**document, **arguments}
+        # A hosted tool is an agent (is_agent). On the command line the actor is whoever is at the terminal, as it always was: a process with no terminal is an agent.
+        caller = caller_from_principal(principal) if principal.is_agent else Caller(kind=actor_kind(), subject=principal.subject or "")
+        envelope = execute(name, arguments, caller, self._operation_handlers())
+        if not envelope["ok"]:
+            error = envelope["error"]
+            raise _refusal(str(error["code"]), str(error["message"]))
+        return envelope["result"]
+
+    def _operation_handlers(self) -> dict:
+        from . import agent_poke_in_handlers, handoff_handlers, rating_handlers
+        from .announcements import edit_handlers, handlers, list_handlers, review_handlers
+
+        def factory():
+            return self.client
+
+        merged: dict = {}
+        for module in (agent_poke_in_handlers, handlers, list_handlers, edit_handlers, review_handlers, handoff_handlers, rating_handlers):
+            # The person's session client may not write Delivery records (PPY-e7a232): the announcements modules send those writes through the write door, as the plain command line does.
+            merged.update(module.signed_in_handlers(factory, **({"door": True} if module in (handlers, edit_handlers, review_handlers) else {})))
+        return merged
+
+    # --- procedures ----------------------------------------------------------------------------------------------------------------------------
+
+    def _fetch(self, query: str, field: str, variables: dict, noun: str) -> Any:
+        """One query or mutation whose result is a JSON field, with its refusals worded as tool errors."""
+        from .signed_in_lane import Refusal, fetch
+
+        tools = _tools()
+        try:
+            return fetch(self.client, query, field, variables, noun=noun, forbidden=lambda: Refusal("forbidden"))
+        except Refusal as refusal:
+            if str(refusal) == "forbidden":
+                raise tools.ToolForbidden(f"{noun} is for editors and admins.") from None
+            raise tools.Unavailable(str(refusal)) from None
+
+    def _overview(self, principal, automation_id: str | None, limit: int | None = None) -> dict:
+        from . import automations
+        from .automations_signed_in import OVERVIEW_QUERY
+
+        tools = _tools()
+        if _on_iam_lane(principal):
+            overview = automations.automation_overview(self.client, reader=automations.monitoring_reader_from_environment(),
+                                                       limit=limit or automations.DEFAULT_RUN_LIMIT, automation_id=automation_id)
+        else:
+            overview = self._fetch(OVERVIEW_QUERY, "automationOverview", {"automationId": automation_id}, "Procedures")
+        if overview.get("state") not in ("ready", "empty"):
+            raise tools.Unavailable("Procedures are unavailable for this site right now.")
+        return overview
+
+    def _procedure(self, principal, automation_id: str, limit: int | None = None) -> dict:
+        found = self._overview(principal, automation_id, limit).get("automations") or []
+        if not found:
+            raise _tools().NotFound(f"Procedure {_tools()._shown(automation_id)} was not found.")
+        return found[0]
+
+    @staticmethod
+    def _last_run(automation: dict) -> dict | None:
+        last = automation.get("lastRun")
+        return {key: last.get(key) for key in ("runId", "status", "outcome", "startedAt")} if last else None
+
+    def procedures_list(self, principal) -> dict:
+        rows = [{"id": item["id"], "title": item.get("title"), "procedureKey": item.get("procedureKey"), "responsibility": item.get("responsibility"),
+                 "trigger": (item.get("trigger") or {}).get("kind"), "enabled": item.get("enabled"), "lastRun": self._last_run(item)}
+                for item in self._overview(principal, None, 1).get("automations") or []]
+        return {"procedures": rows}
+
+    def procedure_get(self, principal, *, id: str) -> dict:
+        item = self._procedure(principal, id, 1)
+        return {"procedure": {**{key: value for key, value in item.items() if key not in ("runs", "outsideRuns", "outsideNotice", "lastRun")}, "lastRun": self._last_run(item)}}
+
+    def procedure_runs(self, principal, *, id: str, limit: int | None = None) -> dict:
+        from .automations import DEFAULT_RUN_LIMIT
+
+        overview = self._overview(principal, id, limit)
+        if overview.get("monitoring") not in (None, "ready"):
+            raise _tools().Unavailable(f"The run history needs the monitoring table: {overview.get('monitoring')}.")
+        item = self._procedure(principal, id, limit)
+        return {"runs": (item.get("runs") or [])[:limit or DEFAULT_RUN_LIMIT], "outsideRuns": item.get("outsideRuns") or [], "outsideNotice": item.get("outsideNotice")}
+
+    def procedure_run_get(self, principal, *, run: str) -> dict:
+        from . import agent_poke_in, agent_run_undo, automations
+        from .agent_run_writes import says
+        from .tenancy import rows_for_tenant
+
+        tools = _tools()
+        row = automations.read_run(self.client, run)
+        if row is None or not rows_for_tenant("ProcedureRun", getattr(self.client, "tenant_id", None), [row]):
+            raise tools.NotFound(f"Run {tools._shown(run)} was not found.")
+        entry = automations.run_entry({"runId": run, "startedAt": row.get("startedAt"), "requestedBy": row.get("requestedBy")}, row)
+        try:
+            written = [{"kind": write["kind"], "id": write["id"], "operation": write["operation"], "says": says(write)} for write in agent_run_undo.recorded_writes(row)]
+            return {"run": {**entry, "writes": written, "writesNote": None}}
+        except agent_poke_in.PokeInError as error:
+            return {"run": {**entry, "writes": None, "writesNote": error.message}}
+
+    def procedure_start(self, principal, *, id: str, input: dict | None = None, dryRun: bool = False) -> dict:
+        from . import agent_wakes, automations
+        from .automations_signed_in import RUN_MUTATION
+
+        tools = _tools()
+        if dryRun and not _on_iam_lane(principal):
+            raise tools.InvalidArgument("Invalid argument: dryRun. A dry run is for the operator's AWS lane (papyrus --auth iam procedures run --dry-run).", field="dryRun")
+        if _on_iam_lane(principal):
+            row = self.client.get_record("Automation", id)
+            if not row:
+                raise tools.NotFound(f"Procedure {tools._shown(id)} was not found.")
+            table = automations.monitoring_table_from_environment()
+            try:
+                return automations.run_now(automations.read_record(row), reader=automations.MonitoringReader(table) if table is not None else None,
+                                           writer=automations.MonitoringWriter(table) if table is not None else None, invoke=agent_wakes.wake_sender(),
+                                           actor=_actor_label(principal), supplied_input=input, dry_run=dryRun)
+            except automations.AutomationError as error:
+                raise tools.InvalidArgument(str(error)) from None
+        result = self._fetch(RUN_MUTATION, "runAutomation", {"automationId": id, "input": None if input is None else json.dumps(input)}, "Run now")
+        if result.get("state") == "refused":
+            raise tools.InvalidArgument(f"Run now refused: {result.get('reason') or 'no reason given'}")
+        if result.get("state") != "started":
+            raise tools.Unavailable("Run now is unavailable: the site could not start the run.")
+        return result
+
+    # --- monitors ------------------------------------------------------------------------------------------------------------------------------
+
+    _MONITOR_LISTS = {"runs": "runs", "router-runs": "routerRuns", "items": "items", "email-submissions": "emailSubmissions", "classifier-status": "cyclotronStatus"}
+
+    def _monitoring(self, principal, section: str, cursor: str | None, held: bool, scope: str) -> dict:
+        from .monitoring_view_cli import OVERVIEW_QUERY, PAGE_QUERY
+        tools = _tools()
+        if _on_iam_lane(principal):
+            raise tools.Unavailable("Monitors read through your papyrus login session: run this without --auth iam.")
+        if held and section != "email-submissions":
+            raise tools.InvalidArgument("Invalid argument: held. It applies only to --section email-submissions.", field="held")
+        if cursor and section == "feeds":
+            raise tools.InvalidArgument("Invalid argument: cursor. It continues a page of one list, not the feeds.", field="cursor")
+        who = "the whole pipeline (--scope all) is for admins, and monitoring is for editors and admins" if scope == "all" else "monitoring is for editors and admins"
+        query, field, variables = ((OVERVIEW_QUERY, "monitoringOverview", {"scope": scope}) if section == "feeds" else
+                                   (PAGE_QUERY, "monitoringPage", {"list": self._MONITOR_LISTS[section], "cursor": cursor, "filter": "held" if held else None, "scope": scope}))
+        try:
+            return self._fetch(query, field, variables, "Monitoring")
+        except tools.ToolForbidden:
+            raise tools.ToolForbidden(f"Refused: {who}.") from None
+
+    def monitors_list(self, principal, *, section: str = "feeds", cursor: str | None = None, held: bool = False, scope: str = "publication") -> dict:
+        data = self._monitoring(principal, section, cursor, held, scope)
+        if section == "feeds":
+            return {key: data.get(key) for key in ("state", "asOf", "scope", "notice", "router", "usage", "feeds") if key in data}
+        return data
+
+    def monitor_get(self, principal, *, id: str) -> dict:
+        data = self._monitoring(principal, "feeds", None, False, "publication")
+        found = next((feed for feed in data.get("feeds") or [] if feed.get("id") == id), None)
+        if found is None:
+            raise _tools().NotFound(f"Monitor {_tools()._shown(id)} was not found.")
+        return {"monitor": found}
+
+    # --- assignments ---------------------------------------------------------------------------------------------------------------------------
+
+    def assignment_create(self, principal, *, story: str, kind: str, title: str | None = None, direction: str | None = None, section: str | None = None,
+                          type: str | None = None, priority: int | None = None, responsibility: str | None = None) -> dict:
+        from . import assignments_workflow
+
+        tools = _tools()
+        if not principal.is_operator:
+            self._story_current(principal, lineageId=story)
+        if kind == "handoff":
+            for name, value in (("responsibility", responsibility), ("direction", direction)):
+                if not value:
+                    raise tools.InvalidArgument(f"Missing required argument: {name}. A handoff names the responsibility to ask and the direction it is given.", field=name)
+            return self.run_operation(principal, "handoffs_request", {"story": story, "responsibility": responsibility, "why": direction})
+        if not title:
+            raise tools.InvalidArgument("Missing required argument: title.", field="title")
+        who = f"agent:{principal.subject}" if principal.is_agent else principal.subject
+        options: dict[str, Any] = {"title": title, "content-item": story, "actor-label": who}
+        for key, value in (("section", section), ("type", type), ("priority", None if priority is None else str(priority))):
+            if value is not None:
+                options[key] = value
+        if direction:
+            options["direction" if kind == "research" else "instructions"] = direction
+        create = assignments_workflow.create_research_assignment if kind == "research" else assignments_workflow.create_reporting_assignment
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                result = create(self.client, options)
+        except ValueError as error:
+            raise tools.InvalidArgument(str(error)) from None
+        return {"assignment": {"id": result["assignmentId"], "assignmentTypeKey": result["assignmentTypeKey"], "queueKey": result["queueKey"], "status": result["status"],
+                               "title": title, "itemLineageId": result["contentItemLineageId"]}}

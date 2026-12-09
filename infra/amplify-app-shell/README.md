@@ -17,7 +17,7 @@ build.
 | CMS app `<siteId>-cms` (`WEB_COMPUTE`) | Branch `main` (production, owns the backend) and, unless `cms.staging` is `false`, `staging` (frontend only, reads the production backend) |
 | Reader app `<siteId>-reader` (`WEB`), `markus-static` only; such a site may omit the `cms` section to get this app alone (no CMS app, roles or `github` section) | Branch `main`; static build from the published content export; catch-all rule `/<*>` -> `/404.html` with status `404-200` (real 404 with the site's `404.html`) |
 | Domains (optional) | CMS `newsroom.<domain>` to `main`, `staging.<domain>` to `staging`, reader apex. Omit `cms.domainName` / `reader.domainName` to create no `AWS::Amplify::Domain` and use the default `amplifyapp.com` URLs |
-| CMS service role | `cms.buildRole`: `administrator` (default, the AWS-managed `AdministratorAccess`; documented risk) or `scoped` (AWS's `AmplifyBackendDeployFullAccess`, this site's explicit grants, and a deny on the pipeline's own `papyrus-pipeline-*`, `papyrus-stack-*` and `papyrus-shared-*` roles and the `papyrus-stack-pipeline` and `papyrus-pipeline-approver` stacks; `lib/build-role.ts`, [rollout](../../docs/site-hosting.md#scoping-the-amplify-build-role)) |
+| CMS service role | `cms.buildRole`: `administrator` (default, the AWS-managed `AdministratorAccess`; documented risk) or `scoped` (AWS's `AmplifyBackendDeployFullAccess`, this site's explicit grants for every build step (parameters, wake queue and schedule group, the monitoring table read, the site store's list and listener objects, the Alexa sync), and a deny on the pipeline's own `papyrus-pipeline-*`, `papyrus-stack-*` and `papyrus-shared-*` roles and the `papyrus-stack-pipeline` and `papyrus-pipeline-approver` stacks; `lib/build-role.ts`, [rollout](../../docs/site-hosting.md#scoping-the-amplify-build-role)) |
 | Compute role | SSR rendering role for the CMS app. Its ARN is the `CmsComputeRoleArn` output, which is the `roleArn` of the site's Prospectus registration |
 | Authoring role `<siteId>-papyrus-authoring` | What the Papyrus CLI signs AppSync requests (SigV4) with: `appsync:GraphQL` on Query/Mutation fields, `media/*` and preview object access in the site's storage bucket, Amplify jobs on the site's apps. Trust is the account root. No token exists. See [Authoring role and the CLI](../../docs/site-hosting.md#authoring-role-and-the-cli) |
 | GitHub CI role `<siteId>-github-ci` (when `github` is set) | Assumed by GitHub Actions through OIDC for the listed branches only; the same statements as the authoring role, optional `cloudformation:*` on this stack (`ciCanDeployInfra`). See [CI access without keys](../../docs/site-hosting.md#ci-access-without-keys) |
@@ -128,13 +128,18 @@ Absent, the templates are unchanged.
 
 Optional `aws` (`profile`, `region`, and the legacy `accountId`) tells operator tooling where the site
 lives. The account is better kept out of Git: set `PAPYRUS_AWS_ACCOUNT_ID` in the deploy environment
-and it wins over `aws.accountId`, which stays a working fallback. `papyrus site google-secrets` asserts the
+and it wins over `aws.accountId`, which stays a working fallback. `papyrus system site set-google-secrets` asserts the
 account with STS before it writes, and `papyrus-infra deploy` checks it against the credentials. See
 [AWS identifiers outside Git](../../docs/site-hosting.md#aws-identifiers-outside-git). The stack's template
 does not depend on it, apart from the account it deploys to. The stack sets `PAPYRUS_AMPLIFY_APP_ID` and
 `PAPYRUS_COMPUTE_ROLE_ARN` on its CMS branches for builds to read.
 
-The generated reader build runs `papyrus ops content export-published --auth guest`
+The generated builds install the Python wheel paired with the site’s npm pin. Its
+`python -m papyrus.site_build` entry point exposes the fixed build tasks. A GitHub Actions or
+Amplify build running these tasks needs no model declaration. Agents using the ordinary CLI or
+MCP tools declare their session as usual.
+
+The generated reader build runs `python -m papyrus.site_build export-published --auth guest`
 (Cognito identity pool guest, no credentials, no SSM token; boto3 comes with the
 `markus` extra), so the reader role has no SSM access. Put
 `PAPYRUS_GRAPHQL_ENDPOINT`, `PAPYRUS_IDENTITY_POOL_ID`, `PAPYRUS_MEDIA_BUCKET` and
@@ -142,7 +147,7 @@ The generated reader build runs `papyrus ops content export-published --auth gue
 
 The generated staging build shares the production backend: it writes `amplify_outputs.json`
 with `ampx generate outputs --branch main` (the "No backend environment association
-found" line in the staging log is expected) and runs the `papyrus` commands with
+found" line in the staging log is expected) and runs the site build tasks with
 `PAPYRUS_ROOT="$PWD"`, because a pip-installed `papyrus` otherwise looks for
 `amplify_outputs.json` inside its virtual environment. Because the staging branch has no
 backend association, Amplify does not put `amplify_outputs.json` into the SSR compute

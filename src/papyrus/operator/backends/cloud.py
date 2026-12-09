@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from typing import Any
@@ -124,27 +123,9 @@ class CloudBackend(OperatorBackend):
     assignment_type: str,
   ) -> list[OperatorRow]:
     fixture_root = self._fixture_root()
-    if fixture_root:
-      payload = load_fixture_json(fixture_root, "cloud-assignments.json")
-      rows = assignment_rows_from_fixture(payload, kind="newsroom-assignment")
-    else:
-      self._ensure_auth()
-      from papyrus_content.graphql_authoring import create_authoring_client
-
-      client, _ = create_authoring_client()
-      from papyrus_content.assignments_commands import operator_assignments_list
-
-      shared_result = operator_assignments_list(client, status=status or None, assignment_type=assignment_type or None)
-      rows = [
-        OperatorRow(
-          kind="newsroom-assignment",
-          status=str(item.get("status") or ""),
-          identifier=str(item.get("id") or ""),
-          title=str(item.get("title") or ""),
-          extra={"type": str(item.get("assignmentTypeKey") or "")},
-        )
-        for item in shared_result["assignments"]
-      ]
+    if not fixture_root:
+      raise OperatorError("The cloud backend lists Assignments through the signed-in site: run papyrus assignments list without --backend local.")
+    rows = assignment_rows_from_fixture(load_fixture_json(fixture_root, "cloud-assignments.json"), kind="newsroom-assignment")
 
     if status:
       rows = [row for row in rows if row.status == status]

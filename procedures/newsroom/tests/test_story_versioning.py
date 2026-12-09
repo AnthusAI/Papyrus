@@ -18,7 +18,6 @@ from papyrus_content.projection.item_state import item_state_key
 from papyrus_content.projection.projector import DEFAULT_THEME, MarkusProjectorSettings, MarkusSiteProjector, read_static_files
 from papyrus_content.projection.source import PublishedContentSource
 from papyrus_content.publishing import ItemFields, publish_item, save_item
-from papyrus_content.story_commands import stories_set_slug
 from papyrus_content.story_reporting import (
     current_story_version,
     latest_story_version,
@@ -181,52 +180,6 @@ class SetSlugRedirects(unittest.TestCase):
         return {key for op, key in self.store.operations if op == "put"} - {
             key for op, key in self.store.operations if op == "delete"
         }
-
-    def set_slug(self, flags: list[str]) -> None:
-        def run_projection(task):
-            project(self.context, task["itemId"])
-            return {"ok": True}
-
-        with mock.patch("papyrus_content.story_commands.create_authoring_client", return_value=(self.client, {})), \
-                mock.patch("papyrus_content.projection_trigger.projection_enabled", return_value=True), \
-                mock.patch("papyrus_content.projection_trigger.trigger_projection", side_effect=run_projection), \
-                mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=False), \
-                contextlib.redirect_stdout(io.StringIO()):
-            stories_set_slug(flags)
-
-    def test_set_slug_uses_the_published_text_redirects_and_removes_the_old_page(self) -> None:
-        make_story(self.client, versions=3)
-        publish_item(self.client, f"{LINEAGE}-v1", actor="t", now=NOW)
-        project(self.context, f"{LINEAGE}-v1")
-        old_pages = self.pages()
-        self.assertTrue(any("hello" in key for key in old_pages))
-        # A different version goes live later (its projection state is remembered under another id).
-        publish_item(self.client, f"{LINEAGE}-v2", actor="t", now=NOW)
-
-        self.set_slug(["--story", LINEAGE, "--slug", "better-name", "--force"])
-
-        published = self.client.tables["PublishedItem"][f"published-{LINEAGE}"]
-        self.assertEqual(published["sourceItemId"], f"{LINEAGE}-v2")
-        self.assertIn("Version 2.", published["bodyMarkus"])
-        self.assertEqual(published["slug"], "better-name")
-        self.assertEqual({row["slug"] for row in self.client.tables["Item"].values()}, {"better-name"})
-        pages = self.pages()
-        self.assertTrue(any("better-name" in key for key in pages))
-        self.assertFalse(any("hello" in key for key in pages), pages)
-        self.assertEqual(self.redirects.mapping.get("/articles/hello.html"), "/articles/better-name.html")
-        self.assertEqual([key for key in self.store._state if key.startswith("_papyrus/items/")], [
-            f"_papyrus/items/{LINEAGE}-v2.json"
-        ])
-
-    def test_set_slug_on_a_stale_record_id_still_targets_the_published_record(self) -> None:
-        make_story(self.client, versions=3)
-        publish_item(self.client, f"{LINEAGE}-v3", actor="t", now=NOW)
-        project(self.context, f"{LINEAGE}-v3")
-        self.set_slug(["--story", f"{LINEAGE}-v1", "--slug", "better-name", "--force"])
-        self.assertEqual(self.client.tables["PublishedItem"][f"published-{LINEAGE}"]["sourceItemId"], f"{LINEAGE}-v3")
-        self.assertIn("Version 3.", self.client.tables["PublishedItem"][f"published-{LINEAGE}"]["bodyMarkus"])
-        self.assertEqual(self.redirects.mapping.get("/articles/hello.html"), "/articles/better-name.html")
-
 
 class StaleSiblingState(SetSlugRedirects):
     """A draft slug's page and state left behind under an older version id while a newer version is published (Distinctive's Wemby ruling)."""

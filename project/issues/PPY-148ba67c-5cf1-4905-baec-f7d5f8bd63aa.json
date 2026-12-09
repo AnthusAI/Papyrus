@@ -3,7 +3,7 @@
   "title": "Newsroom home without a Needs me nav entry",
   "description": "Ryan 11-02: the newsroom home is the wordmark's page, with no Needs me navigation entry. PR https://github.com/AnthusAI/Papyrus/pull/1078 (branch feature/newsroom-home-nav, not merged). Removes the entry from sidebar, More menu and bottom tabs; top-bar wordmark opens the home; titles say Newsroom home; banner reworded to 'Each answer is saved as a label for the Cyclotron.' (votes do not retrain the hosted classifier); bottom tabs centre for any count; phone More menu gets a Back to <site> link (desktop has none now). Gherkin in features/newsroom-notification-center.feature. Open: 'The line is learned from the predictions you confirm' in How this is ordered is a computed median threshold, left as is.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "newsroom"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d7ca45d6-73e4-4471-9a1d-bfe26ec62c9f",
+      "author": "home",
+      "text": "Done on develop: feat: the newsroom home is the wordmark's page, not a Needs me navigation entry (40fb6dfd0).",
+      "created_at": "2026-12-08T21:31:09.637112Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-03T03:49:29.043998Z",
-  "updated_at": "2026-11-03T03:49:29.044449Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:31:09.770783Z",
+  "closed_at": "2026-12-08T21:31:09.770748Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

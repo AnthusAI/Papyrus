@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "c5623644-f174-4b07-ba3b-6e162a0d31d2",
+  "issue_id": "PPY-ad528a45-1f4e-40e9-84ee-e74dcefe77f5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:51:59.091Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Multi-site and multi-tenant support in CLI and MCP (sites list and stateless --site)",
+    "description": "## User story\nAs a user who runs multiple Papyrus publications—either via separate dedicated MCP servers or a single multi-tenant Papyrus SaaS MCP server (PPY-25ffa3)—I want the CLI and MCP to list the sites I have access to and let every command target a specific site cleanly without fragile server-side session state.\n\n## Requirements & acceptance criteria\n1. **Site discovery**: `papyrus sites list` returns every publication the authenticated user can access (site id/slug, display name, domain, user's role, and default status).\n2. **Stateless `--site <site>` targeting**:\n   - Every site-scoped command accepts `--site <site>` (matching the CLI's leading `--site` convention).\n   - **Zero-friction single-site default**: When the connection/user only has access to 1 site (e.g., a dedicated deployment like `papyrus-mom`, or a single-site SaaS account), `--site` is optional and defaults automatically.\n   - **Safe multi-site refusal**: When the user has access to >1 site and omits `--site`, the command refuses cleanly and prints the available sites (never guesses, never relies on mutable server-side \"current site\" state that concurrent agents could clobber).\n   - On the local CLI, `PAPYRUS_SITE` env var continues to work as a per-terminal convenience.\n3. **Connect to multi-tenant auth (`PPY-25ffa3`)**:\n   - Design and document how a single multi-tenant MCP server resolves `--site <tenant>` against `TenantMembership` and AppSync tenant-claim isolation (`papyrus_tenant_<role>`)—evaluating per-request tenant-scoped credential exchange vs. site-scoped OAuth consent as an interim milestone.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+    "labels": [
+      "mcp",
+      "cli",
+      "multi-tenant"
+    ]
+  }
+}

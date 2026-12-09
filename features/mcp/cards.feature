@@ -1,5 +1,5 @@
 Feature: Optional MCP App cards
-  A host that supports MCP Apps can present the same authorized tools as a conversation
+  A host that supports MCP Apps can present the papyrus tools' Story and Reference results as a conversation
   without giving the embedded view its credentials.
 
   Scenario: A reader explores a reference and a story
@@ -13,6 +13,15 @@ Feature: Optional MCP App cards
     When the staff member decides the reference after it has changed
     Then the card reports the stale state and refreshes the reference
     And the card never receives a bearer token
+
+  Scenario: A papyrus result that is neither a Story nor a Reference shows no card
+    Given a host with a papyrus result that holds only text
+    Then the card draws nothing
+
+  Scenario: The card changes a record only through papyrus_write with the command's words
+    Given a host with a seeded reference at revision 3
+    When the staff member accepts a reference and rates a story
+    Then each change is sent to papyrus_write as the words of its command and never to a named tool
 
   Scenario: A client does not support apps
     Given a host that cannot display an app

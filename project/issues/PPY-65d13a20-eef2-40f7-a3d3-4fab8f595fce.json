@@ -3,7 +3,7 @@
   "title": "M5 Pilobol.us onto S3 projection (pre-production)",
   "description": "## Outcome\npilobol.us is served from its S3 projection bucket through the existing papyrus-edge-pilobol-us distribution; publishing an edit updates the live site in seconds; the Amplify reader dpdg1mg84dlwb is no longer used.\n\n## Design\n~/Projects/markus-publication-architecture-v2.md section 9 (Migration, Pilobol.us).\n\n## Checklist\n- [ ] Pilobol.us site config: backend.publication.kind = \"s3-projection\"; deploy CMS backend (create-only for the new resources)\n- [ ] renditions --all; project-all into the bucket\n- [ ] Parity: projected bucket vs today's reader output from the same export (byte-identical) and vs live (capture.py compare)\n- [ ] Swap the reader origin on papyrus-edge-pilobol-us to the bucket (OAC) and attach the function; rollback = swap back\n- [ ] Remove PAPYRUS_READER_AMPLIFY_APP_ID; time Save -> Live for a test edit\n- [ ] Hand the reader app to Ryan for deletion\n\n## Acceptance\n- curl https://pilobol.us/ and every sitemap URL: 200, same content-type, HTML sha256 equal to the projected bucket objects.\n- A test edit in newsroom.pilobol.us is visible on pilobol.us within 60 s; mutation response has live:true.\n\n## Out of scope\nAnth.us; deleting the reader app (Ryan).\n\n## Dependencies\nBlocked by M1, M2, M3, M4.\n\n## Risk\nLow (pre-production; move fast, brief downtime acceptable).\n\n## Estimate\n3-5 agent-hours.",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -54,11 +54,18 @@
       "text": "CMS deploy + real publish test (2026-10-13). Builds on d1eiwl0gedkmnj main: job 11 (f11f6bc, PR65) SUCCEED 06:43-06:51, job 12 (09dc395, PR66) SUCCEED 06:51-06:59; backend stacks UPDATE/CREATE_COMPLETE, no rollback. newsroom.pilobol.us/newsroom 200 (via 307->/), Cognito domain papyrus-pilobol-us-cms ACTIVE on pool us-east-1_Fw8LBiG39 (unchanged). content-actions Lambda env: no PAPYRUS_READER_AMPLIFY_APP_ID/branch; role amplify:StartJob/ListJobs only on CMS app staging branch. Old reader dpdg1mg84dlwb untouched: latest job 16 (SUCCEED) before and after. Publish test, slug zz-publish-test-c90300: publishItem returned live:true, page 200 8.7s after call (projection ~8.3s in Lambda); unpublishItem -> 404 in 3.5s; no Amplify reader build. Deleted the Item; counts before=after: Item 21, PublishedItem 18, MediaAsset 13, PublishedMediaAsset 12; page 404. Image-via-media-bucket test skipped (not cheap). 65-path capture vs phase6 baseline: 65/65 paths, sizes equal, only diffs are ?v= token (56e0dc88fcb6 -> a675b4372af2; HTML hashes equal after normalizing), content-type charset, sitemap application/xml vs text/xml; /articles 200 (was 301). robots Allow, newsroom + staging.pilobol.us 200. Status left for Ryan.",
       "created_at": "2026-10-13T11:19:45.643874Z",
       "comment_type": "default"
+    },
+    {
+      "id": "2f7da019-3d9b-4ae0-8ded-46dcdb2e0a51",
+      "author": "home",
+      "text": "Done: M5 evidence in comments: Pilobol.us PRs #64, #65, #66 merged, CMS builds job 11 and 12 succeeded, parity diff empty, and Papyrus #197 (next.48) ships media originals.",
+      "created_at": "2026-12-08T21:39:43.322624Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-12T18:27:52.075260Z",
-  "updated_at": "2026-10-13T11:19:45.643901Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:39:43.440962Z",
+  "closed_at": "2026-12-08T21:39:43.440924Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",

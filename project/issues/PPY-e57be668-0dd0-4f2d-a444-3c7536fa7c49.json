@@ -1,0 +1,49 @@
+{
+  "id": "PPY-e57be668-0dd0-4f2d-a444-3c7536fa7c49",
+  "title": "Deploy render runs only when rendering inputs change",
+  "description": "ReprojectOnDeploy's DeployToken is job-<AWS_JOB_ID>, so every deploy re-renders the whole site (about 9 of 24 build minutes on MoM; latest run wrote 0 pages). Key the token to a fingerprint of the render code and inputs so unchanged deploys skip it; keep the rollback guard and the job-<n> transition safe. Tests + Gherkin.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3d905dde-4a01-467b-95b8-53abe6f9e1ef",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3d9e25f9-5e49-46c5-81f6-7ca6d26f1b07",
+      "author": "home",
+      "text": "Status 2026-12-07: PR #2167 merged to develop 22:37 (render-code hash shipped in the npm package; fingerprint ignores version-only bumps). Releasing via #2172. Closes when a MoM deploy without render changes shows the ReprojectOnDeploy step skipped.",
+      "created_at": "2026-12-07T22:58:36.281958Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "55618205-92fb-4406-8d82-a0b73f952b9b",
+      "author": "home",
+      "text": "5.174.5 deploy still did a full render, as expected: the fingerprint hashes all of src/papyrus_content. Stays open until the hash covers only deploy_render's import closure and a later deploy shows the step skipped.",
+      "created_at": "2026-12-08T01:32:32.816168Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "dd656d01-0182-4ca9-996e-ded6c39798cb",
+      "author": "home",
+      "text": "Status 2026-12-08 (Eastern): MoM job 210 (5.179.1) still rendered 7.5 min (CFN 03:51:43-03:59:16 UTC, Lambda 441 s, written 0 deleted 0). The module-closure hash was still too broad: 5.179.1 changed only functions the render never calls (announcements, cli_doctor, reference_images.attach_preview_for, site_selection upgrade hint) inside modules the render loads. PR #2305 hashes definitions (render_code_hash.py, names resolved through imports): 5.179.0 and 5.179.1 hash the same; 12 of 17 releases 5.174.1..5.179.1 would skip; a traced real render of the fixtures must find every function it runs in the hash. Stays open: closes when a MoM deploy after a Papyrus bump that touches no render function shows ReprojectOnDeploy skipped (the first deploy after #2305 changes the hash once and renders).",
+      "created_at": "2026-12-09T04:51:35.652744Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "d4ac1dd2-48dc-40d3-8b4b-6258b186844e",
+      "author": "home",
+      "text": "MoM job 211 (5.180.0 -> 5.181.1) rendered (written 26), expected: that release changed render code. Still needs a deploy whose Papyrus change does not touch the render closure to show the step skipped.",
+      "created_at": "2026-12-09T15:34:35.930308Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T21:41:05.992270Z",
+  "updated_at": "2026-12-09T15:34:35.930630Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

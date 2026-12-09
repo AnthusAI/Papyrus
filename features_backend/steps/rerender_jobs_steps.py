@@ -100,7 +100,7 @@ def step_running(context) -> None:
 
 @then("the command names the command that checks on it")
 def step_check(context) -> None:
-    assert "papyrus ops content rerender --story item-big --no-invalidate --status" in context.out, context.out
+    assert "papyrus system pages rerender --story item-big --no-invalidate --status" in context.out, context.out
 
 
 @then('the command says the re-render failed with the reason "{reason}"')
@@ -188,7 +188,7 @@ def step_status_failed(context, reason: str) -> None:
 
 @when("a link between two Stories is saved and their pages are re-rendered")
 def step_link(context) -> None:
-    from procedures.newsroom.tests.test_link_rerender import link
+    from papyrus_content.story_signals_mcp import call_story_signal_tool
     from procedures.newsroom.tests.test_story_links import site as link_site
 
     client = link_site()
@@ -198,7 +198,14 @@ def step_link(context) -> None:
     with mock.patch.object(refresh_cli, "run_signed_in", side_effect=lambda _client, name, arguments: support._signed(context.newsroom, name, arguments)), \
             mock.patch.object(refresh_cli, "rerender_with_job", side_effect=lambda *a, **k: original(*a, sleep=clock.sleep, clock=clock, **k)), \
             mock.patch.dict("os.environ", {"PAPYRUS_PROJECTION_TIMEOUT_SECONDS": "10"}):
-        context.link_out, context.link_err, context.link_failure = link(client, "--story", "item-big", "--to", "item-post-1")
+        # The link command runs on the site now; the agent tool keeps the job-following re-render that this scenario is about.
+        try:
+            done = call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_stories": ["post-1"]}, client, actor="Grace Editor")
+            context.link_failure = None
+        except Exception as error:  # noqa: BLE001
+            done, context.link_failure = {}, error
+    context.link_out = "".join(f"rerender\t{row['lineageId']}\tno purge\t{row['status']}\n" for row in done.get("rerendered") or [])
+    context.link_err = "\n".join(done.get("rerenderWarnings") or [])
 
 
 @then("the link stays saved")
@@ -215,4 +222,4 @@ def step_link_warning(context) -> None:
 
 @then("the warning names the command that checks on it")
 def step_link_check(context) -> None:
-    assert "papyrus ops content rerender --story item-big --no-invalidate --status" in context.link_err, context.link_err
+    assert "papyrus system pages rerender --story item-big --no-invalidate --status" in context.link_err, context.link_err

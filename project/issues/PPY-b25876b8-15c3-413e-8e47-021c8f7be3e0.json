@@ -3,17 +3,25 @@
   "title": "Sites never get the alexa-sync build step: the build spec is not regenerated on a version bump",
   "description": "The Pilobolus deploy of #144 (Papyrus 5.65.0, build 89) ran the old build spec, with no `papyrus-app alexa-sync` line after `ampx pipeline-deploy`, so no skill was created and it had to be done by hand. Find where the Amplify build spec is generated (infra/amplify-app-shell/lib/build-specs.ts) and why a version bump does not apply it (does `papyrus-infra deploy` run in the build, and does it update the app's buildSpec?). Make it apply on the next deploy, and add a check that a deployed site's spec matches the generated one.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-a541d0a9-3452-4f4c-8f08-6ff659ec3f43",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7aa92ec9-acf8-4257-aa8b-b9cdc4a2b8d0",
+      "author": "home",
+      "text": "Done on develop: fb5af8d89 generates the alexa skill sync into the site build spec; infra/amplify-app-shell/lib/build-specs.ts defines ALEXA_SKILL_SYNC (npx papyrus-app alexa-sync) and agent-sync.test.ts asserts it runs after the deploy.",
+      "created_at": "2026-12-08T21:47:09.546620Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-31T19:52:07.340146Z",
-  "updated_at": "2026-10-31T19:52:07.340186Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:47:09.669560Z",
+  "closed_at": "2026-12-08T21:47:09.669513Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

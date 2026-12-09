@@ -868,11 +868,11 @@ def print_reference_accession_assignment_summary(rows: list[dict[str, Any]], cha
 
 def next_reference_source_command(row: dict[str, Any]) -> str:
     if row["state"] == SOURCE_READINESS_STATES["URL_ONLY"]:
-        return f"poetry run papyrus references process-accession-now --reference {row['reference']['id']}"
+        return f"poetry run papyrus references run-accession-now --reference {row['reference']['id']}"
     if row["readiness"].get("textState") == "snapshot_extracted":
-        return "run references process-attach-extracted-text for this corpus"
+        return "run references attach-extracted-text for this corpus"
     if row["state"] == SOURCE_READINESS_STATES["EXTRACTABLE"]:
-        return "run references process-extract-text-now for this corpus"
+        return "run references extract-text-now for this corpus"
     if row["state"] == SOURCE_READINESS_STATES["BLOCKED"]:
         return "add sourceUri or corpus storagePath before extraction"
     return "-"

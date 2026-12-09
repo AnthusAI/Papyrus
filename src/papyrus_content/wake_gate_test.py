@@ -51,6 +51,16 @@ def test_a_free_wake_is_sent_at_once_and_a_paid_one_sets_a_timer_without_the_ver
     assert "version" not in base["input"] and "version" not in base["trigger"] and "wakeKey" not in base
 
 
+def test_a_folded_agents_wakes_wait_on_one_timer_whatever_the_story_is():
+    folded = gate()
+    for story in ("story-1", "story-2"):
+        wake = request(paid=True, actor="person")
+        wake["trigger"].update(story=story, foldedBy="agent")
+        wake["input"]["story"] = story
+        folded.release(wake, lambda sent: None)
+    assert [(kind, record) for kind, record, *_ in folded.timers.set] == [("quiet:fact-check", "fact-check")] * 2   # the same timer, set again, so the second replaces the first
+
+
 @pytest.mark.parametrize("actor, seconds", [("person", 300), ("agent", 1800)])
 def test_the_starting_windows_are_the_shortest_of_the_ruling(actor, seconds):
     assert gate().window_seconds(actor) == seconds

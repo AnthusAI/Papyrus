@@ -3,17 +3,25 @@
   "title": "papyrus images search returns not_implemented while help lists it as available",
   "description": "papyrus images search --story ... --use cover --query '...' returned not_implemented, but the help lists search, selection and application as available and the docs say they are still being built. Help, the MCP tool list and any capability check must separate implemented operations from planned ones (hide or mark planned operations, and make a planned one fail with a clear message that names the issue that will build it). Gherkin: help lists only implemented operations; a planned one says so.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-5c9e9a69-b793-4e6b-b748-a8df631a16d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "fe35869e-9aee-476a-9139-145af6642242",
+      "author": "home",
+      "text": "Superseded by the unified CLI/MCP grammar (PPY-6326a5, #2210): `papyrus images --help` now lists only the operations that exist (show-capabilities, list-candidates, preview-prompt, generate, select, apply), not search.",
+      "created_at": "2026-12-08T21:39:42.344832Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-08T17:09:03.775134Z",
-  "updated_at": "2026-11-08T17:09:03.775196Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:39:42.465199Z",
+  "closed_at": "2026-12-08T21:39:42.465164Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

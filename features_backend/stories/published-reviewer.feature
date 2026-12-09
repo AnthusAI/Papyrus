@@ -10,7 +10,8 @@ Feature: The person who reviewed a published version is on the published record,
   Scenario: A person's review of the published version names that person
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step review_people --state done --note 'Read it through as a reader' --actor-label 'Ana Reviewer'"
+    Given the signed-in editor is named "Ana Reviewer"
+    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read it through as a reader'"
     And the Story is published by an editor
     Then publishing succeeded
     And the published record of "story-1" names the reviewer "Ana Reviewer"
@@ -19,7 +20,7 @@ Feature: The person who reviewed a published version is on the published record,
   Scenario: A delegated review names the person, not the agent
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step review_people --state done --note 'Ana read it on her phone' --agent Claude --on-instruction-of 'Ana Reviewer' --quote 'I read it, mark the review done'"
+    When the editor's agent runs "papyrus stories complete-step story-1 --step review_people --state done --note 'Ana read it on her phone' --on-instruction-of 'Ana Reviewer' --quote 'I read it, mark the review done'"
     And the Story is published by an editor
     Then publishing succeeded
     And the published record of "story-1" names the reviewer "Ana Reviewer"
@@ -44,15 +45,17 @@ Feature: The person who reviewed a published version is on the published record,
   Scenario: A review of an earlier version carries no reviewer
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step review_people --state done --note 'Read it through' --actor-label 'Ana Reviewer'"
-    And I run "stories save-version" with "--story story-1 --body 'A rewritten second paragraph' --reason edit --author-label Ryan --no-check"
+    Given the signed-in editor is named "Ana Reviewer"
+    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read it through'"
+    And the operator saves the Story's next version with the text "A rewritten second paragraph" and the reason "edit"
     And the Story's newest version is published by an editor
     Then the published record of "story-1" names no reviewer
 
   Scenario: A recorded name shaped like an email address is never published
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When I run "stories step" with "--story story-1 --step review_people --state done --note 'Read it through' --actor-label reviewer@example.com"
+    Given the signed-in editor is named "reviewer@example.com"
+    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read it through'"
     And the Story is published by an editor
     Then the published record of "story-1" names no reviewer
 
@@ -60,7 +63,8 @@ Feature: The person who reviewed a published version is on the published record,
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     When the Story is published by an editor
-    And I run "stories step" with "--story story-1 --step review_people --state done --note 'Read it live' --actor-label 'Ana Reviewer'"
+    Given the signed-in editor is named "Ana Reviewer"
+    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read it live'"
     And the Story is published by an editor
     Then the published record of "story-1" names the reviewer "Ana Reviewer"
     And the published record of "story-1" is published version 1
@@ -71,6 +75,6 @@ Feature: The person who reviewed a published version is on the published record,
     And an editor asked for the "es-419" translation of "story-waymo"
     And the English Story is served by a site that publishes Spanish under "es"
     And the translation run for "es-419" has finished
-    When the agent "Claude" marks the translation's review done on the instruction of "Lucia" saying "Lo leí, está bien"
+    When the agent "AI agent" marks the translation's review done on the instruction of "Lucia" saying "Lo leí, está bien"
     And a person publishes the translation
     Then the published record of "story-waymo--es-419" names the reviewer "Lucia"

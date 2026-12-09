@@ -44,6 +44,12 @@ export type S3ProjectionDistributionConfig = {
    * Answer a request for `www.<host>` with a 301 to `https://<host>` (path and query kept), at the edge. Needs aliases that list both `<host>` and `www.<host>`.
    */
   wwwRedirect?: boolean;
+  /**
+   * The origin readers use when this distribution is the origin behind another site's CDN, for example `https://dataparade.io` when that site's
+   * CloudFront forwards `/articles*` here. The projection then names this origin (canonical links, Open Graph URLs, feeds, the sitemap) and treats it as
+   * production when it equals `site.productionUrl`. Without it the public origin is the first alias, else the distribution's own domain name.
+   */
+  publicOrigin?: string;
 };
 
 export type PapyrusPublicationCacheConfig = {
@@ -139,7 +145,7 @@ export type PapyrusPublicationConfig = {
   retainBucketOnDelete?: boolean;
   /**
    * Re-project every published page after each backend deploy, so a theme or code change reaches the
-   * site without a manual `papyrus ops content project --all`. Default: true for the publication a
+   * site without a manual `papyrus system pages project --all`. Default: true for the publication a
    * Markus site gets when it sets none, false when `publication` is written out in the site config.
    */
   reprojectOnDeploy?: boolean;
@@ -249,6 +255,12 @@ export function validatePublicationConfig(publication: unknown): string[] {
     }
     if (distribution.wwwRedirect !== undefined && typeof distribution.wwwRedirect !== "boolean") {
       problems.push("publication.distribution.wwwRedirect must be a boolean");
+    }
+    if (distribution.publicOrigin !== undefined && !isHttpsOrigin(distribution.publicOrigin)) {
+      problems.push("publication.distribution.publicOrigin must be an https origin with no path, for example \"https://example.org\"");
+    }
+    if (distribution.publicOrigin !== undefined && distribution.create !== true) {
+      problems.push("publication.distribution.publicOrigin requires distribution.create to be true");
     }
     if (distribution.wwwRedirect === true) {
       const hasPair = aliases.some((alias) => alias.startsWith("www.") && aliases.includes(alias.slice(4)));
@@ -387,7 +399,18 @@ export type PapyrusSiteBackendConfig = {
     cliRemoteLogin?: boolean;
     /** Opt in to the private MCP grant service. */
     mcp?: boolean;
+    /** Renewable staff MCP access: adds a distinct MCP agent app client to the site's user pool (docs/mcp.md). Needs `mcp`. Off unless true or PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF=true. */
+    mcpRenewableStaff?: boolean;
     /** The CLI signs in on the registered Prospectus federation client (docs/cli-login.md "Which client"). Off unless true or PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT=true. */
     cliOnFederationClient?: boolean;
+    /**
+     * The always-on agents stack (amplify/agents/stack.ts). On unless false or PAPYRUS_ENABLE_AGENTS=false: the one feature on by default, because every
+     * existing site has the stack. A site in an account without the shared procedure runner sets false; its agent definitions still apply, and none can wake.
+     */
+    agents?: boolean;
   };
 };
+
+function isHttpsOrigin(value: unknown): boolean {
+  return typeof value === "string" && /^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(value);
+}

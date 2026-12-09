@@ -24,6 +24,7 @@ from papyrus_content.ideas import connections as connection_rules, story_plan  #
 from papyrus_content.ideas.items import ItemStore  # noqa: E402
 from papyrus_content.ideas.synthesis import SynthesisError  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402
+import papyrus_content.monitoring_router as mr  # noqa: E402
 from papyrus_content.monitoring_router import handle_story_queue, is_story_queue_event, run_router  # noqa: E402
 
 QUEUE_URL = "https://sqs.example/papyrus-monitoring-stories.fifo"
@@ -41,14 +42,14 @@ class FakeSqs:
         return {"Successful": [{"Id": entry["Id"]} for entry in Entries]}
 
 
-def plan(store, client, sqs, *, now=NOW, time_left=lambda: 1e9, spend=None):
-    """The daily task for the example publication, with the story queue; returns the log lines by name."""
+def plan(store, client, sqs, *, now=NOW, time_left=lambda: 1e9, spend=None, plan_id=None):
+    """The daily task for the example publication, with the story queue; returns the log lines by name. With ``plan_id`` it is the follow-up of that plan."""
     endpoints = {tr.ENDPOINT.replace("abc123", "api0"): client}
     out = io.StringIO()
     with redirect_stdout(out):
         result = run_router(store, "hn", now=now.timestamp(), task="monitor-stories", appsync=lambda endpoint: endpoints[endpoint], deliver=tr.Delivery(),
                             time_left=time_left, publication_id=PUBLICATION, story_queue=(sqs, QUEUE_URL), story_transport=None,
-                            monitor_stories_spend=spend or monitor_stories_spend())
+                            monitor_stories_spend=spend or monitor_stories_spend(), plan_id=plan_id)
     lines = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{"monitorStories"')]
     return result, {line["publicationId"]: line for line in lines}
 
@@ -494,15 +495,63 @@ def written_steps(table):
     return sorted(key for batch in table.batches for key in batch if "#E#" in key)
 
 
-def test_a_plan_that_has_no_time_for_its_first_write_writes_nothing_and_says_so(monkeypatch):
+def test_a_plan_that_has_no_time_for_its_first_write_is_stored_with_no_step_and_asks_for_a_follow_up(monkeypatch):
     monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9)
     client = linked_world(4)
     table, store = router()
     sqs = FakeSqs()
     _, lines = plan(store, client, sqs)
     line = lines[PUBLICATION]
+    plan_id = line["planned"]["planId"]
     assert (line["status"], line["stoppedBy"], line["planned"]["steps"], line["planned"]["unplanned"]) == ("stopped", "time", 0, 4)
-    assert not sqs.sent and not [key for key in table.items if "STORYPLAN" in key[1] or "storyPlan" in key[1]]   # no step, head or pointer: a later run finds nothing half-written
+    assert not sqs.sent and not written_steps(table)   # no step row and no message
+    head = store.get_any("hn", story_plan.head_key(PUBLICATION, plan_id))
+    assert (head["total"], head["planning"], head["stoppedBy"]) == (0, "open", "time")   # the plan is stored, still being planned
+    assert store.get_any("hn", story_plan.pointer_key(PUBLICATION))["finalized"] is False
+    assert story_plan.open_plan(store, "hn", PUBLICATION)["planning"] is True
+    assert mr.plan_follow_ups({"monitorStories": {PUBLICATION: line}}, "hn") == [{"task": "monitor-stories", "monitorId": "hn", "publicationId": PUBLICATION, "planId": plan_id}]
+
+
+def test_the_follow_up_of_a_plan_stored_with_no_step_writes_its_steps_and_the_plan_finishes(monkeypatch):
+    monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9)
+    client = linked_world(4)
+    table, store = router()
+    _, lines = plan(store, client, FakeSqs())
+    plan_id = lines[PUBLICATION]["planned"]["planId"]
+    monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 30)   # the time is back
+    follow = FakeSqs()
+    _, lines = plan(store, client, follow, plan_id=plan_id)
+    line = lines[PUBLICATION]
+    assert line["planned"]["steps"] == 4 and line["planned"]["resumed"] is True and "continuePlan" not in line
+    assert [message["body"]["step"] for message in follow.sent] == [1, 2, 3, 4]
+    assert store.get_any("hn", story_plan.head_key(PUBLICATION, plan_id))["planning"] == "closed"
+    logs, failures = work(store, client, RouterModel(), follow.sent, fetch=pages(*range(1, 60)))
+    assert not failures and len(client.filed) == 4 and [row for row in logs if row.get("monitorStories") == "finished"]
+
+
+def test_a_follow_up_of_a_plan_stored_with_no_step_that_still_has_no_time_writes_nothing_and_asks_for_none(monkeypatch):
+    monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 2e9)
+    client = linked_world(4)
+    table, store = router()
+    _, lines = plan(store, client, FakeSqs())
+    plan_id = lines[PUBLICATION]["planned"]["planId"]
+    before = dict(table.items)
+    _, lines = plan(store, client, FakeSqs(), plan_id=plan_id)
+    line = lines[PUBLICATION]
+    assert (line["status"], line["stoppedBy"], line["planned"]["steps"], line["planned"]["unplanned"]) == ("stopped", "time", 0, 4)
+    assert mr.plan_follow_ups({"monitorStories": {PUBLICATION: line}}, "hn") == []   # progress or stop: the next daily task resumes from the pointer
+    assert [key for key in table.items if "STORYPLAN" in key[1] and key not in before] == []
+    monkeypatch.setattr("papyrus_content.monitoring_router.PLAN_RESERVE_SECONDS", 30)   # the time is back
+    _, lines = plan(store, client, FakeSqs(), now=NOW + timedelta(days=1))   # the next daily task finds the open plan by its pointer and continues it
+    assert lines[PUBLICATION]["planned"]["planId"] == plan_id and lines[PUBLICATION]["planned"]["steps"] == 4
+
+
+def test_a_plan_with_nothing_unplanned_and_no_step_asks_for_no_follow_up():
+    client = linked_world(0)
+    table, store = router()
+    _, lines = plan(store, client, FakeSqs())
+    line = lines[PUBLICATION]
+    assert line["planned"]["steps"] == 0 and mr.plan_follow_ups({"monitorStories": {PUBLICATION: line}}, "hn") == []
     assert story_plan.open_plan(store, "hn", PUBLICATION) is None
 
 
@@ -544,3 +593,93 @@ def test_a_plan_larger_than_one_invocation_can_write_is_drafted_in_full_by_the_p
         day += 1
         assert day < 10, (sizes, len(client.filed))
     assert sizes == [3, 3, 2] and len({row["evidence"] for row in client.filed}) == 8   # each plan moved the work on, and no Reference was drafted twice
+
+
+# --- a plan too long for one invocation continues in follow-ups (PPY-a8e87b) -------------------------------------------------------
+
+
+def first_plan_of_eight(monkeypatch):
+    monkeypatch.setattr(story_plan, "ROW_BATCH", SMALL_REQUEST)
+    client = linked_world(8)
+    table, store = router()
+    sqs = FakeSqs()
+    _, lines = plan(store, client, sqs, time_left=time_for_one_request(table))
+    return client, table, store, sqs, lines[PUBLICATION]
+
+
+def test_a_plan_the_time_stopped_asks_for_a_follow_up_with_its_id_and_an_open_head_that_no_worker_finishes(monkeypatch):
+    client, table, store, sqs, line = first_plan_of_eight(monkeypatch)
+    assert mr.plan_follow_ups({"monitorStories": {PUBLICATION: line}}, "hn") == [
+        {"task": "monitor-stories", "monitorId": "hn", "publicationId": PUBLICATION, "planId": line["planned"]["planId"]}]
+    head = store.get_any("hn", story_plan.head_key(PUBLICATION, line["planned"]["planId"]))
+    assert head["planning"] == "open" and story_plan.open_plan(store, "hn", PUBLICATION)["planning"] is True
+    logs, failures = work(store, client, RouterModel(), sqs.sent, fetch=pages(*range(1, 60)))
+    assert not failures and not [row for row in logs if row.get("monitorStories") == "finished"]   # every step so far is done and the plan is not
+
+
+def test_the_follow_up_that_finds_nothing_left_closes_the_plan_and_finishes_it_when_its_steps_are_done(monkeypatch):
+    client = linked_world(3)
+    table, store = router()
+    sqs = FakeSqs()
+    _, lines = plan(store, client, sqs)
+    plan_id = lines[PUBLICATION]["planned"]["planId"]
+    head_sk = story_plan.head_key(PUBLICATION, plan_id)
+    store.put_any("hn", {**store.get_any("hn", head_sk), "planning": "open"})   # as if the reading of the publication had been cut short
+    logs, _ = work(store, client, RouterModel(), sqs.sent, fetch=pages(*range(1, 60)))
+    assert not [row for row in logs if row.get("monitorStories") == "finished"]
+    _, lines = plan(store, client, FakeSqs(), plan_id=plan_id)
+    line = lines[PUBLICATION]
+    assert line["planned"]["steps"] == 0 and line["planned"]["resumed"] is True and "stoppedBy" not in line["planned"] and line.get("curationFlag") is not None
+    assert store.get_any("hn", head_sk)["planning"] == "closed"
+    assert story_plan.open_plan(store, "hn", PUBLICATION) is None
+    assert store.get_any("hn", story_plan.final_key(PUBLICATION, plan_id))
+
+
+def test_a_row_a_dead_invocation_wrote_beyond_the_head_is_written_again_by_the_follow_up(monkeypatch):
+    client, table, store, sqs, line = first_plan_of_eight(monkeypatch)
+    plan_id = line["planned"]["planId"]
+    orphan = story_plan.entry_key(PUBLICATION, plan_id, SMALL_REQUEST + 1)
+    store.put_any("hn", {"pk": "MONITOR#hn", "sk": orphan, "kind": "item", "subject": "item:stale", "payload": story_plan.encode({"subject": "item:stale"})})
+    follow = FakeSqs()
+    plan(store, client, follow, plan_id=plan_id, time_left=lambda: 1e9)
+    assert [message["body"]["step"] for message in follow.sent] == list(range(SMALL_REQUEST + 1, 9))
+    assert store.get_any("hn", orphan)["subject"] != "item:stale"
+    assert story_plan.resume_state(store, "hn", PUBLICATION, plan_id)["head"]["total"] == 8
+
+
+def test_a_follow_up_for_a_plan_that_is_gone_replaced_or_planned_in_full_does_nothing(monkeypatch):
+    client, table, store, sqs, line = first_plan_of_eight(monkeypatch)
+    plan_id = line["planned"]["planId"]
+    before = dict(table.items)
+    assert story_plan.follow_up_state(store, "hn", PUBLICATION, "no-such-plan") == ("gone", None)
+    del table.items[("MONITOR#hn", story_plan.pointer_key(PUBLICATION))]   # an operator cleared the pointer, and a newer plan took it
+    store.put_any("hn", {"pk": "MONITOR#hn", "sk": story_plan.pointer_key(PUBLICATION), "planId": "a-newer-plan", "total": 1, "finalized": False})
+    assert story_plan.follow_up_state(store, "hn", PUBLICATION, plan_id) == ("replaced", None)
+    store.put_any("hn", {"pk": "MONITOR#hn", "sk": story_plan.pointer_key(PUBLICATION), "planId": plan_id, "total": 3, "finalized": False})
+    store.put_any("hn", {**store.get_any("hn", story_plan.head_key(PUBLICATION, plan_id)), "planning": "closed"})
+    assert story_plan.follow_up_state(store, "hn", PUBLICATION, plan_id) == ("planned", None)
+    assert [key for key in table.items if key not in before and "STORYPLAN" in key[1]] == []
+
+
+def test_a_plan_id_belongs_only_to_one_publications_monitor_stories_run(monkeypatch):
+    table, store = router()
+    assert run_router(store, "hn", now=1, task="monitor-stories", plan_id="p")["status"] == "error"
+    assert run_router(store, "hn", now=1, task="auto-accept", publication_id=PUBLICATION, plan_id="p")["status"] == "error"
+
+
+def test_the_handler_starts_each_follow_up_after_the_run_released_its_lock(monkeypatch):
+    started, order = [], []
+    line = {"status": "stopped", "continuePlan": "plan-1"}
+    monkeypatch.setattr(mr, "run_router", lambda store, monitor_id, **options: order.append("run") or {"monitorStories": {PUBLICATION: line, "quiet-site": {"status": "complete"}}, "status": "complete"})
+    monkeypatch.setattr(mr, "invoke_self", lambda context, payload: order.append("invoke") or started.append(payload))
+    monkeypatch.setattr(mr, "RouterStore", lambda t: None)
+    for name in ("monitor_stories_spend_for", "lambda_story_transport", "lambda_openai_key", "story_queue_from_environment", "suggest_queue_from_environment"):
+        monkeypatch.setattr(mr, name, lambda *args, **kwargs: None)
+    monkeypatch.setitem(sys.modules, "boto3", type("B", (), {"resource": staticmethod(lambda n: type("R", (), {"Table": staticmethod(lambda t: None)})()),
+                                                              "client": staticmethod(lambda n: None)}))
+    monkeypatch.setenv("TABLE_NAME", "t")
+    monkeypatch.setattr(mr.agent_wakes, "wake_sender", lambda: None)
+    mr.handler({"task": "monitor-stories", "monitorId": "hn", "publicationId": PUBLICATION}, None)
+    assert started == [{"task": "monitor-stories", "monitorId": "hn", "publicationId": PUBLICATION, "planId": "plan-1"}] and order == ["run", "invoke"]
+    with pytest.raises(ValueError):
+        mr.handler({"task": "monitor-stories", "monitorId": "hn", "publicationId": PUBLICATION, "planId": 7}, None)

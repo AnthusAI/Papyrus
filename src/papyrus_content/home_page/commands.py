@@ -1,4 +1,4 @@
-"""CLI: ``papyrus home-page snapshot``."""
+"""CLI: ``papyrus system pages write-home-page-snapshot``."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def require_standard_site(options: dict, environment: Any = None) -> None:
 
 
 def home_page_snapshot(flags: list[str]) -> None:
-    """``papyrus home-page snapshot [--site KEY] [--site-bucket B | --out DIR] [--static-dir DIR] [--dry-run] [--json]``.
+    """``papyrus system pages write-home-page-snapshot [--site KEY] [--site-bucket B | --out DIR] [--static-dir DIR] [--dry-run] [--json]``.
 
     Writes ``_data/home-page/references.json`` of the site's accepted and recommended References when it changed, then re-renders
     the pages that read it. ``--site KEY`` names the publication when ``homePage.references.corpus`` is not set. ``--dry-run`` writes

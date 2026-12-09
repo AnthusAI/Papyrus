@@ -32,7 +32,7 @@ Feature: The Illustration lifecycle is data, and its step cannot close without a
     And the Story has a stock cover picked by "Ryan" whose image line has no credit
     When the checklist is brought up to date after a change
     Then the checklist item "illustration" is "open"
-    When I run "stories step" with "--story story-1 --step illustration --state done --note 'It looks fine'"
+    When I run "stories complete-step" with "story-1 --step illustration --state done --note 'It looks fine'"
     Then the procedure command was refused saying "a third-party picture is always credited"
 
   Scenario: A third-party picture with its credit closes the step
@@ -49,7 +49,7 @@ Feature: The Illustration lifecycle is data, and its step cannot close without a
     And the Story has a generated cover with no alt text made from the brief "A locked filing cabinet"
     When the checklist is brought up to date after a change
     Then the checklist item "illustration" is "open"
-    When I run "stories step" with "--story story-1 --step illustration --state done --note 'It looks fine'"
+    When I run "stories complete-step" with "story-1 --step illustration --state done --note 'It looks fine'"
     Then the procedure command was refused saying "has no alt text"
 
   Scenario: A generated cover carries no credit

@@ -1,6 +1,6 @@
 """The ``home-page-snapshot`` projection task: read the References, write the public file when it changed, re-render what reads it.
 
-``run_home_page_snapshot`` is also what ``papyrus home-page snapshot`` runs, against a local directory or a site bucket.
+``run_home_page_snapshot`` is also what ``papyrus system pages write-home-page-snapshot`` runs, against a local directory or a site bucket.
 """
 
 from __future__ import annotations
@@ -256,14 +256,15 @@ def _stale_thread_pages(context: Any, stale_files: list[str]) -> list[str]:
 
 
 def _stale_list_files(context: Any) -> list[str]:
-    """The stored files of paged Reference lists (``reference-lists/``) that the snapshot, as it is now, no longer has a chunk for. A projector without
-    paged lists owns none; with listing in the store it is one list request for the prefix, in proportion to the files and not to the Reference rows."""
+    """The stored files of paged Reference lists (``reference-lists/``, and ``es/reference-lists/`` in each language edition) that the snapshot, as it is now, no
+    longer has a chunk for. A projector without paged lists owns none; with listing in the store it is one list request per prefix, in proportion to the files and
+    not to the Reference rows."""
     expected_keys = getattr(context.projector, "reference_list_keys", None)
-    prefix = getattr(context.projector, "reference_list_prefix", None)
-    if expected_keys is None or prefix is None:
+    prefixes = getattr(context.projector, "reference_list_prefixes", None)
+    if expected_keys is None or prefixes is None:
         return []
     expected = expected_keys()
-    return sorted(stored.key for stored in context.writer.list(prefix()) if stored.key not in expected)
+    return sorted(stored.key for prefix in prefixes() for stored in context.writer.list(prefix) if stored.key not in expected)
 
 
 class ProjectorRefused(ValueError):

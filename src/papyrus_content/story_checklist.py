@@ -108,18 +108,18 @@ DELEGATION_REQUIRED = "delegation-required"
 
 #: The template of a translation's checklist. ``human_review`` is optional here and made required by :func:`translation_procedure` where the site requires it.
 TRANSLATION_STEPS: tuple[Step, ...] = (
-    Step(TRANSLATE_KEY, "copywriting", "Translation run", "Translated", "papyrus stories localize --story <original story> --language <language>", LIVE, False,
+    Step(TRANSLATE_KEY, "copywriting", "Translation run", "Translated", "papyrus stories localize <original story> --language <language>", LIVE, False,
          "Proved by the run (or the finished copy a person imported) that saved the version: its provenance names the source version."),
-    Step(FAITHFULNESS_KEY, "copywriting", "Translation run", "Checked against the original", "papyrus stories localize --story <original story> --language <language>", LIVE, False,
+    Step(FAITHFULNESS_KEY, "copywriting", "Translation run", "Checked against the original", "papyrus stories localize <original story> --language <language>", LIVE, False,
          "Proved by the run's parity rules and bilingual judge. The translator agent fixes or dismisses (with a recorded reason) every finding that blocks before the run ends; finished copy a person imported with an error finding left keeps this step open."),
-    Step(COPY_EDIT_KEY, "copywriting", "Translation run", "Copy-edited in its language", "papyrus stories localize --story <original story> --language <language>", LIVE, False,
+    Step(COPY_EDIT_KEY, "copywriting", "Translation run", "Copy-edited in its language", "papyrus stories localize <original story> --language <language>", LIVE, False,
          "Proved by the run's final copy-edit check of every block."),
     Step(HUMAN_REVIEW_KEY, "copywriting", "A person", "Reviewed by a person",
-         "papyrus stories step --story {story} --step human_review --state done --note <findings>", LIVE, True,
+         "papyrus stories complete-step {story} --step human_review --state done --note <findings>", LIVE, True,
          "A person reads the translation and records the findings; this is the translation's human review stamp. An agent records it only on a person's instruction "
          "(--on-instruction-of and --quote). Done against one version: an edit afterwards drops it. Required where the site's procedure requires "
          "its readers' review (the review_people step).", True, versioned=True),
-    Step(PUBLISH_KEY, "published", "A person", "Publish the translation", "papyrus ops content publish --id <item id>", LIVE, False, "The only hard gate."),
+    Step(PUBLISH_KEY, "published", "A person", "Publish the translation", "papyrus stories publish --id <item id>", LIVE, False, "The only hard gate."),
 )
 
 
@@ -237,7 +237,7 @@ def summary_of(rows: list[dict[str, Any]], procedure: Procedure = DEFAULT_PROCED
 def progress_text(summary: dict[str, Any], stale: int = 0) -> str:
     """The card line, for example ``4/9 · 2 skipped``: closed with a done or not-applicable answer over all, then the skipped count.
 
-    ``stale`` is for ``stories next``: done steps recorded against an earlier version are not counted as answered, and the line says how many."""
+    ``stale`` is for ``stories next-steps``: done steps recorded against an earlier version are not counted as answered, and the line says how many."""
     answered = int(summary.get("done") or 0) + int(summary.get("not_applicable") or 0) - stale
     text = f"{answered}/{int(summary.get('total') or 0)}"
     return text + (f" · {summary['skipped']} skipped" if summary.get("skipped") else "") + (f" · {stale} stale" if stale else "")
@@ -307,7 +307,7 @@ def _apply(row: dict[str, Any], state: str, actor: dict[str, Any], now: str, *, 
     }
 
 
-def _write(client, row: dict[str, Any], *, supersede: bool = True) -> None:
+def _write(client, row: dict[str, Any], *, supersede: bool = True, provenance: dict | None = None, note_added: bool = False) -> None:
     """Writes the step's newest change as the next version of its sub-task Item (versions are the history). The version before it is marked
     superseded unless ``supersede`` is False (a role that may create Items but not update them); the newest version is the step either way.
     A version carries the state entry of the last change and the step's whole log of notes, so a note adds a version and changes no state."""
@@ -322,9 +322,12 @@ def _write(client, row: dict[str, Any], *, supersede: bool = True) -> None:
         "sortTitle": f"{int(row['stepOrder']):03d}", "parentLineageId": row["storyLineageId"], "updatedAt": written["at"],
         "metadata": to_aws_json({SUMMARY_KEY: {
             "stepKey": row["stepKey"], "stepOrder": row["stepOrder"], "templateVersion": row["templateVersion"], "command": row.get("command"), "entry": entry,
-            "notes": row.get("notes") or [],
+            "notes": row.get("notes") or [], "change": "note" if note_added else "state",
         }}),
     }
+    if provenance:
+        from uuid import uuid4
+        payload.update(provenance=provenance, operationId=str(uuid4()))
     if number > 1:
         payload["previousVersionId"] = f"{row['id']}-v{number - 1}"
     client.create_record("Item", {key: value for key, value in payload.items() if value is not None})
@@ -523,8 +526,8 @@ def illustration_resolution(lineage: str) -> str:
     """How to resolve an unresolved Illustration, in the words every refusal uses."""
     return (
         "Give the Story a stored cover: a stock picture picked in the newsroom's Cover image, or a figure (`papyrus figures render`, then "
-        f"`papyrus stories save-version --story {lineage} --body-file draft.md --images ./pictures`, with the cover as front matter `image`); the step then closes by itself. "
-        f"Or a person records an exception: `papyrus stories step --story {lineage} --step illustration --state skipped --reason <why>`."
+        f"`papyrus stories save-revision-from-files {lineage} --version-id <version-id> --body-file draft.md --images ./pictures`, with the cover as front matter `image`); the step then closes by itself. "
+        f"Or a person records an exception: `papyrus stories complete-step {lineage} --step illustration --state skipped --reason <why>`."
     )
 
 
@@ -543,7 +546,7 @@ def _illustration_rules(client, lineage: str, key: str, state: str, actor: dict[
     if state in NEEDS_REASON and actor.get("kind") != ACTOR_PERSON:
         raise ChecklistError(
             "Only a person records an exception for Illustration (an agent asks an editor to). "
-            f"An editor runs `papyrus stories step --story {lineage} --step illustration --state {state} --reason <why>`."
+            f"An editor runs `papyrus stories complete-step {lineage} --step illustration --state {state} --reason <why>`."
         )
     return evidence
 
@@ -567,7 +570,7 @@ def _fact_check_rules(client, lineage: str, key: str, state: str, actor: dict[st
     if state in NEEDS_REASON and actor.get("kind") != ACTOR_PERSON:
         raise ChecklistError(
             "Only a person records an exception for Fact-check (an agent fixes or cuts what it cannot verify, or asks an editor). "
-            f"An editor runs `papyrus stories step --story {lineage} --step fact_check --state {state} --reason <why>`."
+            f"An editor runs `papyrus stories complete-step {lineage} --step fact_check --state {state} --reason <why>`."
         )
     return evidence
 
@@ -577,7 +580,7 @@ RATED_KEY = "rated"
 
 def rated_resolution(lineage: str) -> str:
     """How to resolve an unrated Story, in the words every refusal uses."""
-    return f"An editor rates the Story: `papyrus stories set-stars --story {lineage} --stars N` (N from 1 to 5); the step then closes by itself."
+    return f"An editor rates the Story: `papyrus stories set-rating {lineage} --version-id <version-id> --revision <revision> --stars N` (N from 1 to 5); the step then closes by itself."
 
 
 def _rated_rules(client, lineage: str, key: str, state: str, evidence: str | None) -> str | None:
@@ -613,7 +616,7 @@ def agent_review_instruction(key: str, state: str, actor: dict[str, Any], instru
     if not (person and quote):
         raise ChecklistError(
             f"An agent closes the review step '{key}' only on a person's recorded instruction: a person reads the Story and records the review, or tells an agent to. "
-            "Give the person and their words with the change (`papyrus stories step ... --agent <your name> --on-instruction-of <person> --quote \"<their words>\"`).",
+            "Give the person and their words with the change (`papyrus stories complete-step ... --on-instruction-of <person> --quote \"<their words>\"`).",
             code=DELEGATION_REQUIRED,
         )
     return {"person": person, "quote": quote}
@@ -660,7 +663,7 @@ def set_step(client, lineage: str, key: str, state: str, *, actor: dict[str, Any
         story_version, change_kind = _current_version_number(client, lineage), None
     row = _apply(existing or _new_row(lineage, key, procedure), state, actor, now, reason=reason, note=note, evidence=evidence, story_version=story_version,
                  instruction=instruction, change_kind=change_kind)
-    _write(client, row)
+    _write(client, row, provenance=actor.get("provenance"))
     rows[key] = row
     if not translation:   # a translation has no board card to show progress on
         refresh_summary(client, lineage, sorted(rows.values(), key=lambda item: (int(item.get("stepOrder") or 0), item["stepKey"])), now=now)
@@ -690,7 +693,7 @@ def add_note(client, lineage: str, key: str, text: str, *, actor: dict[str, Any]
     note = {k: v for k, v in {"at": now, "actorKind": actor["kind"], "actorLabel": actor.get("label"), "actorSub": actor.get("sub"), "text": text}.items() if v}
     row = {**existing, "notes": [*existing.get("notes", []), note], "versionNumber": int(existing.get("versionNumber") or 0) + 1,
            "written": {"by": actor.get("label") or actor.get("sub"), "at": now, "reason": f"note: {text[:80]}"}}
-    _write(client, row, supersede=supersede)
+    _write(client, row, supersede=supersede, provenance=actor.get("provenance"), note_added=True)
     return row
 
 
@@ -808,7 +811,7 @@ def require_checklist_closed(client, item: dict[str, Any]) -> None:
     if lines:
         raise ChecklistError(
             "Publishing is blocked: these required steps are open: " + "; ".join(lines) + ". Mark each done, skipped with a reason or "
-            f"not applicable with a reason: papyrus stories step --story {lineage} --step <step> --state <state> --reason <why>."
+            f"not applicable with a reason: papyrus stories complete-step {lineage} --step <step> --state <state> --reason <why>."
             + (f" For Fact-check: {citation_check_resolution(lineage)}" if unchecked else "")
             + (f" For Illustration: {illustration_resolution(lineage)}" if problem else "")
             + (f" For Rated: {rated_resolution(lineage)}" if unrated else ""),
@@ -835,7 +838,7 @@ def _require_language_checklist_closed(client, item: dict[str, Any], lineage: st
     raise ChecklistError(
         f"Publishing is blocked: these required steps of the {language} translation are open: "
         + "; ".join(f"{procedure.by_key[key].title} ({key}){why}" for key, why in blocking)
-        + f". Mark each done, skipped with a reason or not applicable with a reason: papyrus stories step --story {lineage} --step <step> --state <state> --reason <why>"
+        + f". Mark each done, skipped with a reason or not applicable with a reason: papyrus stories complete-step {lineage} --step <step> --state <state> --reason <why>"
         + " (a review needs --note with the findings instead).",
         [{"key": key, "label": procedure.by_key[key].title} for key, _ in blocking],
     )
@@ -925,7 +928,7 @@ def mark_published(client, lineage: str, *, actor_label: str) -> None:
 
 
 def steps_for_display(rows: list[dict[str, Any]], lineage: str, procedure: Procedure = DEFAULT_PROCEDURE, current_version: int | None = None) -> list[dict[str, Any]]:
-    """Each stored step with its title and the command that moves it on, for ``stories next`` and for a panel. ``carriedSkip`` is how a skip made on an
+    """Each stored step with its title and the command that moves it on, for ``stories next-steps`` and for a panel. ``carriedSkip`` is how a skip made on an
     earlier version than ``current_version`` reads (``skip_label``)."""
     shown = []
     for row in rows:
@@ -988,7 +991,7 @@ def _backfill_one(client, lineage: str, *, apply: bool) -> dict[str, Any] | None
 
 
 def checklist_lines(shown: list[dict[str, Any]], stale: int = 0) -> list[str]:
-    """The stored checklist as tab-separated lines for ``papyrus stories next``: an ``item`` line each, then the progress."""
+    """The stored checklist as tab-separated lines for ``papyrus stories next-steps``: an ``item`` line each, then the progress."""
     if not shown:
         return ["\t".join(["checklist", "none", "no checklist yet; a write to the Story makes one"])]
     lines = []

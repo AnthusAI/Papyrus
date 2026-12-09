@@ -1,4 +1,4 @@
-"""Credential-free steps for `papyrus monitors overview|page`, through the real CLI dispatcher."""
+"""Credential-free steps for `papyrus monitors list`, through the real CLI dispatcher."""
 import json
 import shlex
 import sys
@@ -60,17 +60,22 @@ def run(context, command):
     context.result = context.monitors_env.run(words, context.monkeypatch)
 
 
-@then("the command succeeds and prints the feed, the run and the item")
+def _quiet(err):
+    return "\n".join(line for line in err.splitlines() if not line.startswith("papyrus requests:"))
+
+
+@then("the command succeeds and prints the feed and the router")
 def prints_overview(context):
     code, out, err = context.result
-    assert code == 0 and err == ""
-    assert "feed-a" in out and "2026-01-02T03:00:00Z" in out and "A synthetic item" in out
+    assert code == 0 and _quiet(err) == ""
+    result = json.loads(out)
+    assert result["feeds"][0]["id"] == "feed-a" and result["router"]["mode"] == "live" and result["usage"]["decisionsToday"] == 4
 
 
-@then("the command succeeds and prints exactly the response the site sent")
+@then("the command succeeds and prints the feeds in the ok envelope")
 def prints_raw(context):
     code, out, _ = context.result
-    assert code == 0 and json.loads(out) == OVERVIEW
+    assert code == 0 and json.loads(out)["ok"] is True and json.loads(out)["result"]["feeds"] == OVERVIEW["feeds"]
 
 
 @then("the request carried the editor's sign-in token and no AWS signature")
@@ -88,7 +93,8 @@ def no_aws_library(context):
 @then("the command succeeds and prints the older item and that the list has ended")
 def prints_page(context):
     code, out, _ = context.result
-    assert code == 0 and "Older item" in out and "End of list." in out
+    result = json.loads(out)
+    assert code == 0 and result["rows"][0]["title"] == "Older item" and result["cursor"] is None
 
 
 def _variables(context):
@@ -108,13 +114,13 @@ def asked_held(context, name):
 
 def _single_line_failure(context, *words):
     code, out, err = context.result
-    assert code != 0 and out == ""
-    assert len(err.strip().splitlines()) == 1 and "Traceback" not in err
+    err = _quiet(err)
+    assert code != 0 and out == "" and "Traceback" not in err
     for word in words:
         assert word in err, err
 
 
-@then('the command fails with a single line telling them to run "papyrus login"')
+@then('the command fails with a message telling them to run "papyrus login"')
 def refuses_signed_out(context):
     _single_line_failure(context, "papyrus login")
 
@@ -124,11 +130,11 @@ def nothing_sent(context):
     assert context.monitors_env.requests == []
 
 
-@then("the command fails with a single line saying monitoring is for editors and admins")
+@then("the command fails saying monitoring is for editors and admins")
 def refuses_non_staff(context):
     _single_line_failure(context, "editors and admins")
 
 
-@then("the command fails with a single line saying the whole pipeline is for admins")
+@then("the command fails saying the whole pipeline is for admins")
 def refuses_non_admin(context):
     _single_line_failure(context, "whole pipeline", "admins")

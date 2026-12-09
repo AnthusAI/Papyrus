@@ -182,29 +182,6 @@ class CommandTests(unittest.TestCase):
                 failure = error
         return out.getvalue(), err.getvalue(), failure
 
-    def test_stories_link_concept_prints_a_line_per_concept_and_records_the_signed_in_person(self):
-        site = Site()
-        out, err, failure = self.link(site, concepts_cmd("stories_link_concept"), "--story", "big", "--concept", "#voice-cloning", "--concept", "#unpublished")
-        self.assertIsNone(failure, err)
-        lines = [line.split("\t") for line in out.splitlines() if line.startswith("stories\t")]   # not the re-render lines
-        self.assertEqual([line[-2:] for line in lines], [["public page", "write"], ["no public page", "write"]])
-        self.assertIn("no public wiki page", err)
-        self.assertEqual({json.loads(row["metadata"])["addedBy"] for row in site.tables["SemanticRelation"].values()}, {"Grace Editor"})
-
-    def test_no_option_can_choose_a_predicate_a_state_or_a_new_concept(self):
-        for flag in ("--predicate", "--relation", "--state", "--create"):
-            site = Site()
-            _out, _err, failure = self.link(site, concepts_cmd("stories_link_concept"), "--story", "big", "--concept", "#voice-cloning", flag, "x")
-            self.assertIn("is not accepted", str(failure), flag)
-            self.assertEqual(site.tables.get("SemanticRelation", {}), {})
-
-    def test_the_iam_lane_needs_a_label_and_records_derived_provenance(self):
-        site = Site()
-        _out, _err, failure = self.link(site, concepts_cmd("references_link_concept"), "--reference", "reference-a", "--concept", "#voice-cloning", signed_in=False)
-        self.assertIn("--author-label is required", str(failure))
-        _out, _err, failure = self.link(site, concepts_cmd("references_link_concept"), "--reference", "reference-a", "--concept", "#voice-cloning", "--author-label", "Codex", signed_in=False)
-        self.assertIsNone(failure)
-        self.assertEqual(json.loads(next(iter(site.tables["SemanticRelation"].values()))["metadata"])["provenance"], "derived")
 
 
 def concepts_cmd(name):

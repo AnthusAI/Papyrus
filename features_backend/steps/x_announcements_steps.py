@@ -19,7 +19,7 @@ for entry in (REPO_ROOT / "src", Path(__file__).resolve().parent):
 from papyrus_content.announcements.actions import handle  # noqa: E402
 from papyrus_content.announcements.settings import AnnouncementSettings  # noqa: E402
 from papyrus_content.announcements.stores import DynamoConnection, DynamoSettings, SsmParameters  # noqa: E402
-from papyrus_content.announcements.x_account import AnnouncementError, XAccounts, XEndpoints  # noqa: E402
+from papyrus_content.announcements.x_account import AnnouncementError, XAccounts, XEndpoints, has_media_permission  # noqa: E402
 from x_fake_server import FakeX  # noqa: E402
 
 REDIRECT = "https://mom.example/newsroom/settings/announcements/x/callback"
@@ -88,9 +88,10 @@ def call(context, who, operation, **payload):
     return answer
 
 
-def connect(context, who="ryan", handle_name="mom_test"):
+def connect(context, who="ryan", handle_name="mom_test", media_write=False):
     context.x.handle = handle_name
-    begun = call(context, who, "announcementsXBegin", redirectUri=REDIRECT)
+    begun = call(context, who, "announcementsXBegin", redirectUri=REDIRECT,
+                  **({"mediaWrite": True} if media_write else {}))
     assert begun["ok"], begun
     context.begun = begun
     code = context.x.approve(begun["authorizeUrl"])
@@ -162,6 +163,33 @@ def choose_connect(context, handle_name):
     assert answer["ok"], answer
 
 
+@step('ryan chooses Connect X account requesting native cover uploads and approves at X as "{handle_name}"')
+def choose_connect_media(context, handle_name):
+    answer = connect(context, handle_name=handle_name, media_write=True)
+    assert answer["ok"], answer
+
+
+@step('X grants the deprecated "media.write" alias in place of "media"')
+def grants_alias(context):
+    context.x.scope_replacements["media"] = "media.write"
+
+
+@step("X grants no permission to upload media")
+def grants_no_media(context):
+    context.x.scope_replacements["media"] = None
+
+
+@step('ryan tries to connect X account requesting native cover uploads and approves at X as "{handle_name}"')
+def try_connect_media(context, handle_name):
+    connect(context, handle_name=handle_name, media_write=True)
+
+
+@step('the media scope asked for was "media" and not the deprecated "media.write"')
+def asked_current_scope(context):
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(context.begun["authorizeUrl"]).query)
+    assert "media" in query["scope"][0].split() and "media.write" not in query["scope"][0].split(), query["scope"]
+
+
 @step('the page shows "Connected: @{handle_name}"')
 def shows_connected(context, handle_name):
     status = context.answer["status"]
@@ -172,7 +200,17 @@ def shows_connected(context, handle_name):
 def asked_scopes(context, scopes):
     query = urllib.parse.parse_qs(urllib.parse.urlparse(context.begun["authorizeUrl"]).query)
     assert query["scope"][0] == scopes, query["scope"]
-    assert "media.write" not in scopes
+
+
+@step('the media upload permission was requested')
+def asked_media_scope(context):
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(context.begun["authorizeUrl"]).query)
+    assert "media" in query["scope"][0].split(), query["scope"]
+
+
+@step('the connection records the media upload permission')
+def records_media_scope(context):
+    assert has_media_permission(context.answer["status"]["scopes"]), context.answer
 
 
 @step("the sign-in used a PKCE challenge and the app's secret in the Authorization header")
@@ -518,6 +556,39 @@ def pause(context):
 @step("ryan resumes announcements")
 def resume(context):
     call(context, "ryan", "announcementsPause", paused=False)
+
+
+@step('ryan pauses announcements because "{reason}"')
+def pause_because(context, reason):
+    call(context, "ryan", "announcementsPause", paused=True, reason=reason)
+
+
+@step('ryan resumes announcements because "{reason}"')
+def resume_because(context, reason):
+    call(context, "ryan", "announcementsPause", paused=False, reason=reason)
+
+
+@step('the pause says "{reason}"')
+def pause_says(context, reason):
+    assert context.settings.read()["pause"]["detail"] == reason
+
+
+@step('the settings keep the last pause by "{who}" for "{reason}"')
+def keeps_last_pause(context, who, reason):
+    last = context.settings.read()["pause"]["lastPause"]
+    assert last["by"] == who and last["detail"] == reason and last["reason"] == "manual" and last["at"], last
+
+
+@step('the settings {still} keep the last resume by "{who}" saying "{reason}"')
+@step('the settings keep the last resume by "{who}" saying "{reason}"')
+def keeps_last_resume(context, who, reason, still=None):
+    last = context.settings.read()["pause"]["lastResume"]
+    assert last["by"] == who and last["detail"] == reason and last["at"], last
+
+
+@step("the settings keep no last resume")
+def keeps_no_resume(context):
+    assert "lastResume" not in context.settings.read()["pause"]
 
 
 @step('the pause names "{who}"')

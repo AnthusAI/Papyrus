@@ -1,4 +1,6 @@
 """Unit tests for the announcement review policy (PPY-97c0f2); the behaviour is specified in features_backend/announcement-review-*.feature."""
+import pytest
+
 from papyrus_content import story_checklist as checklist
 from papyrus_content.agent_policy.document import PolicyError
 from papyrus_content.agent_policy.resolve import PolicyState
@@ -156,3 +158,17 @@ def test_post_spacing_is_empty_by_default_and_a_whole_number_of_minutes_for_a_na
             assert getattr(error, "code", "") == "spacing_invalid", error
         else:
             raise AssertionError(f"{bad!r} was accepted")
+
+
+def test_settings_accept_publication_pacing_groups_and_preserve_legacy_minutes():
+    from papyrus_content.announcements.settings import _spacing, spacing_minutes
+    from papyrus_content.announcements.x_account import AnnouncementError
+
+    grouping = {"minMinutes": 60, "groups": {"report": {"minutes": 720, "sourceField": "type", "sourceValue": "article"}}}
+    document = {"spacing": _spacing({"x#grouped": grouping, "x#legacy": 720})}
+    assert document["spacing"]["x#grouped"] == grouping
+    assert spacing_minutes(document, "x", "grouped") == 60
+    assert spacing_minutes(document, "x", "legacy") == 720
+    for bad in ({**grouping, "minMinutes": True}, {**grouping, "groups": {}}, {**grouping, "extra": 10}):
+        with pytest.raises(AnnouncementError, match="Pacing for"):
+            _spacing({"x#grouped": bad})

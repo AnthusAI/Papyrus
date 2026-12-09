@@ -10,7 +10,9 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+from papyrus_content.newsletter.issue_records import ledger_token  # noqa: E402
 from papyrus_content.newsletter.issues_test import ADMIN, EDITOR, rig_context  # noqa: E402
+from papyrus_content.newsletter.scheduler import schedule_name  # noqa: E402
 from papyrus_content.newsletter.store import iso  # noqa: E402
 
 DAY = 24 * 60 * 60
@@ -64,8 +66,7 @@ def no_postal_address(context) -> None:
 
 @when("an editor changes the issue body")
 def edit_body(context) -> None:
-    item_id = context.rig.issue(context.issue_id)["itemId"]
-    context.rig.content.items[item_id]["bodyMarkus"] += "\nA correction added after approval.\n"
+    context.rig.edit(context.issue_id, context.rig.words(context.issue_id) + "\nA correction added after approval.\n")
 
 
 @when("the schedule fires the send for the issue")
@@ -83,7 +84,7 @@ def drain(context) -> None:
 @when("the queue delivers the same messages again")
 def redeliver(context) -> None:
     for batch in context.delivered:
-        context.rig.sender.process({"issueId": context.issue_id, "hids": batch})
+        context.rig.sender.process(context.rig.message(context.issue_id, batch))
 
 
 @then("the answer is refused")
@@ -98,7 +99,7 @@ def nothing_sent(context) -> None:
 
 @then('the issue is "{status}"')
 def issue_status(context, status: str) -> None:
-    assert context.rig.issue(context.issue_id)["status"] == status
+    assert context.rig.status(context.issue_id) == status, context.rig.status(context.issue_id)
 
 
 @then('the issue note says "{note}"')
@@ -109,7 +110,7 @@ def issue_note(context, note: str) -> None:
 @then("a one-time schedule is set for the issue")
 def schedule_set(context) -> None:
     names = [entry[0] for entry in context.rig.scheduler.created]
-    assert names == [f"papyrus-nl-example-{context.issue_id[:8]}"], names
+    assert names == [schedule_name("example", ledger_token(context.issue_id))], names
 
 
 @then("{count:d} emails are sent, each to a different subscriber")
@@ -128,7 +129,8 @@ def one_click(context) -> None:
 
 @then("the issue is published to the archive")
 def archived(context) -> None:
-    assert context.rig.published_items == [context.rig.issue(context.issue_id)["itemId"]]
+    assert len(context.rig.published_items) == 1
+    assert context.rig.issue(context.issue_id)["archiveUrl"].endswith(f"{context.rig.published_items[0]}.html")
 
 
 @then("the issue is published to the archive once")

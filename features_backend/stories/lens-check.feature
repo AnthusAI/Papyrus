@@ -1,5 +1,5 @@
-Feature: papyrus stories lens-check reports what code can check about a Story for the four audiences
-  An agent about to hand a Story to a person runs papyrus stories lens-check first, fixes what it can and records what it found. The
+Feature: papyrus stories check-lenses reports what code can check about a Story for the four audiences
+  An agent about to hand a Story to a person runs papyrus stories check-lenses first, fixes what it can and records what it found. The
   command reads one Story's current version and, when it is given the site's web directory, the site's settings. It reads nothing else
   from the site, writes nothing, calls no model and shows no number Papyrus made up. Every check ends in one of five states: it looks
   fine, it needs a look, it is a problem, it could not be checked or it does not apply. Each finding is one plain sentence with the
@@ -466,7 +466,7 @@ Feature: papyrus stories lens-check reports what code can check about a Story fo
 
       The harbour.
       """
-    When I run "stories lens-check" with "--story story-1"
+    When I run "stories check-lenses" with "--story story-1"
     Then the lens-check output has a finding line for "P7" that starts with the word "Problem"
     And the lens-check output has a summary line for each of the four lenses
     And the lens-check output has a "blocked" line for "P7"
@@ -478,7 +478,7 @@ Feature: papyrus stories lens-check reports what code can check about a Story fo
       """
       ::image{src="assets/harbour.jpg"}
       """
-    When I run "stories lens-check" with "--story story-1 --lens search --json"
+    When I run "stories check-lenses" with "--story story-1 --lens search --json"
     Then the JSON findings are all in the lens "review_search"
     And the JSON result lists the checks that were not run
     And the JSON result says the site settings were not read
@@ -488,7 +488,7 @@ Feature: papyrus stories lens-check reports what code can check about a Story fo
       """
       Words.
       """
-    When I run "stories lens-check" with "--story story-1 --lens seo"
+    When I run "stories check-lenses" with "--story story-1 --lens seo"
     Then the lens-check command failed saying "Unknown lens"
 
   Scenario: The command reads the site's settings from a web directory
@@ -497,7 +497,7 @@ Feature: papyrus stories lens-check reports what code can check about a Story fo
       """
       Words.
       """
-    When I run "stories lens-check" with "--story story-1 --static" and that web directory
+    When I run "stories check-lenses" with "--story story-1 --static" and that web directory
     Then the lens-check output reads "Looks fine" for "A13"
 
   Scenario: The command reads one Story and nothing else from the site
@@ -505,7 +505,7 @@ Feature: papyrus stories lens-check reports what code can check about a Story fo
       """
       Words.
       """
-    When I run "stories lens-check" with "--story story-1"
+    When I run "stories check-lenses" with "--story story-1"
     Then the command read only the Story's own versions
 
   # The share picture (check C4). A built address is not proof of a file: the check fetches the picture it would name in og:image, reads what came

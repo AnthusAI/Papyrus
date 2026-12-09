@@ -101,8 +101,7 @@ def step_hn(context):
     context.hn = json.loads((ROOT / "infra/monitoring/router-config/hn.json").read_text())
 
 
-@then("its decisions come from the Cyclotron")
-def step_hn_cyclotron(context):
-    assert context.hn.get("decisions", "cyclotron") == "cyclotron", context.hn.get("decisions")
+@then("its decisions are held")
+def step_hn_held(context):
+    assert context.hn.get("decisions") == "hold", context.hn.get("decisions")
     assert context.hn["mode"] == "live" and context.hn["enabled"] is True
-    assert context.hn["cyclotron"]["runId"]

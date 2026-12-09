@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "31e1cb06-6e9b-40c0-a267-18f305348726",
+  "issue_id": "PPY-a0b30249-831c-4b37-b7e6-1d9585b6198c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T04:00:43.403Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Configure independent announcement pacing groups",
+    "description": "MoM owns classification and its 60-minute account and 720-minute Article cooldown. Papyrus accepts generic pacing groups without Post or Article semantics. Retain numeric settings compatibility, use existing atomic account reservation and editorial hold, test local mixed and competing sends, and document rollout without production writes during testing.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": []
+  }
+}

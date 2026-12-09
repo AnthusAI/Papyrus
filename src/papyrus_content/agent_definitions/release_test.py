@@ -1,4 +1,4 @@
-"""``papyrus agents apply`` as the deploy runs it: the command's flags, its output and its exit codes (the rules are in agent-definitions-on-release.feature)."""
+"""``papyrus procedures apply-definitions`` as the deploy runs it: the command's flags, its output and its exit codes (the rules are in agent-definitions-on-release.feature)."""
 import io
 import json
 import shutil
@@ -46,7 +46,7 @@ def test_apply_writes_then_writes_nothing(core, tmp_path):
     site = Site()
     code, body = run([], site, core, tmp_path)
     assert code == 0 and body["result"]["action"] == "apply"
-    assert [(item["definitionId"], item["status"], item["applied"]) for item in body["result"]["definitions"]] == [("announce", "new", True), ("rate", "new", True), ("translate", "new", True)]
+    assert [(item["definitionId"], item["status"], item["applied"]) for item in body["result"]["definitions"]] == [("announce", "new", True), ("assembler", "new", True), ("rate", "new", True), ("translate", "new", True)]
     record = site.rows["rate"]
     assert record["enabled"] is False and record["definitionVersion"] == 1 and "responsibility" not in record
     written = site.writes
@@ -67,7 +67,7 @@ def test_check_exits_2_on_drift_and_0_when_in_step(core, tmp_path):
     assert code == 2 and body["error"]["code"] == "constraint_conflict" and "announce is missing" in body["error"]["message"] and "rate is missing" in body["error"]["message"]
     run([], site, core, tmp_path)
     code, body = run(["--check"], site, core, tmp_path)
-    assert code == 0 and body["result"]["action"] == "check" and site.writes == 6
+    assert code == 0 and body["result"]["action"] == "check" and site.writes == 8
 
 
 def test_unknown_procedure_stops_before_any_write(core, tmp_path):
@@ -195,7 +195,7 @@ def test_an_untenanted_site_plans_from_its_own_untenanted_rows(core):
     from papyrus_content.agent_definitions import release
 
     client, backend = _real_client(None, [_stored("rate"), _stored("elsewhere", tenantId="other-site")])
-    entries, _ = release.plan(client, release.load(None, core), {"rate_items", "announce_story", "story.localize"})
+    entries, _ = release.plan(client, release.load(None, core), {"rate_items", "announce_story", "assemble_issue", "story.localize"})
     assert {entry.definition_id: entry.status for entry in entries}["rate"] != "new", "the untenanted row 'rate' was not found"
     assert not any("ListAutomationsByTenant" in query for query, _ in backend.queries)
     assert "elsewhere" not in {row["id"] for row in client.list_tenant_rows("Automation", "id")}
@@ -216,3 +216,15 @@ def test_an_untenanted_apply_creates_then_writes_nothing(core, tmp_path):
     before = {name: dict(row) for name, row in backend.tables["Automation"].items()}
     assert cli.apply_command(argv, io.StringIO(), client_factory=lambda: client) == 0
     assert backend.tables["Automation"] == before
+
+
+def test_folded_by_is_agent_and_only_for_a_paid_agent():
+    import copy
+
+    from papyrus_content.agent_definitions import definition as agent_definition
+
+    data = copy.deepcopy(yaml.safe_load((agent_definition.CORE_DIRECTORY / "assembler.yaml").read_text(encoding="utf-8")))
+    assert agent_definition.validate_definition("assembler", data) == []
+    for change in ({"foldedBy": "subject"}, {"paid": False}):
+        refused = agent_definition.validate_definition("assembler", {**data, **change})
+        assert [problem.line for problem in refused] == ["foldedBy"], refused

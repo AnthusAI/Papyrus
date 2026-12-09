@@ -15,6 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.knowledge_snapshot import commands as snapshot_commands  # noqa: E402
+from papyrus_content.knowledge_snapshot.commands_test import snapshot_context  # noqa: E402
 from papyrus_content.knowledge_snapshot.keys import slug  # noqa: E402
 from papyrus_content.knowledge_wiki import commands as wiki_commands  # noqa: E402
 from papyrus_content.knowledge_wiki.sync import front_matter_of  # noqa: E402
@@ -167,9 +168,10 @@ def step_publish(context):
 def step_snapshot(context, kinds):
     scene = _scene(context)
     out = scene["dir"] / "snapshot"
-    snapshot_commands.knowledge_snapshot(
-        ["--out", str(out), "--as-of", "2026-10-19", "--entity-href", "/wiki/{slug}/", "--vocabulary", _vocabulary(scene, kinds)]
-    )
+    with mock.patch.object(snapshot_commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"]))):  # the site's projector
+        snapshot_commands.knowledge_snapshot(
+            ["--out", str(out), "--as-of", "2026-10-19", "--entity-href", "/wiki/{slug}/", "--vocabulary", _vocabulary(scene, kinds)]
+        )
     index = json.loads((out / "_data" / "knowledge" / "index.json").read_text())
     scene["snapshot"] = {entity["name"]: entity for entity in index["entities"]}
 
@@ -262,7 +264,7 @@ def step_publish_failing(context):
     import contextlib
     import io
 
-    failing = {"projection": {"ok": False, "error": "the site could not render the page", "retry": "papyrus ops content publish --id ITEM"}}
+    failing = {"projection": {"ok": False, "error": "the site could not render the page", "retry": "papyrus stories publish --id ITEM"}}
     buffer = io.StringIO()
     with mock.patch.object(wiki_commands, "run_site_triggers", lambda *args, **kwargs: failing), contextlib.redirect_stdout(buffer):
         try:
@@ -292,7 +294,7 @@ def step_check_refuses(context, title):
 @then("the publish report names the unprojected page and gives the retry command")
 def step_report_unprojected(context):
     out = _scene(context)["out"]
-    assert "is published but its page was not projected" in out and "retry: papyrus ops content publish --id" in out, out
+    assert "is published but its page was not projected" in out and "retry: papyrus stories publish --id" in out, out
 
 
 @then('the page "{title}" is live')

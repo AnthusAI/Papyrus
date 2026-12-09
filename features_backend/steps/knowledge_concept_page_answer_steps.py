@@ -17,6 +17,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.knowledge_snapshot import commands  # noqa: E402
+from papyrus_content.knowledge_snapshot import review_drivers_test as drivers  # noqa: E402
 from papyrus_content.knowledge_snapshot.loaders import entity_node  # noqa: E402
 from papyrus_content.knowledge_snapshot.model import ItemLink, KnowledgeData  # noqa: E402
 from papyrus_content.knowledge_snapshot.publish_run import FRONT_MATTER_IMPORT_RUN  # noqa: E402
@@ -63,13 +64,13 @@ def step_proposes_unanswered(context, name):
 
 @given('an editor accepted the concept "{name}"')
 def step_accepted(context, name):
-    call(context, commands.knowledge_entities_accept, "--key", node(context, name)["nodeKey"], "--actor", "human", "--actor-name", "Ada")
+    call(context, drivers.knowledge_entities_accept, "--key", node(context, name)["nodeKey"], "--actor", "human", "--actor-name", "Ada")
     assert context.error is None, context.error
 
 
 @given('an editor rejected the concept "{name}"')
 def step_rejected(context, name):
-    call(context, commands.knowledge_entities_reject, "--key", node(context, name)["nodeKey"], "--actor", "human", "--actor-name", "Ada")
+    call(context, drivers.knowledge_entities_reject, "--key", node(context, name)["nodeKey"], "--actor", "human", "--actor-name", "Ada")
 
 
 def decide(context, name, choice):
@@ -154,7 +155,7 @@ def step_filed(context, name):
 
 @when("the concepts are listed")
 def step_list(context):
-    call(context, commands.knowledge_entities_list)
+    call(context, drivers.knowledge_entities_list)
     context.listed = [line.split("\t") for line in context.output.splitlines() if line.count("\t") > 3]
 
 

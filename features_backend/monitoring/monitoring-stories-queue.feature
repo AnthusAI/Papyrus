@@ -119,11 +119,11 @@ Feature: The daily monitor-stories run plans the day's drafting and a queue does
     When the story worker takes only the first step off the queue
     Then that step read the neighbours of its own item and did not read the link feed again
 
-  Scenario: A plan that has no time left to write its first request writes nothing and says so
+  Scenario: A plan that has no time left to write its first request stores itself with no step and says so
     Given 4 accepted References for the queued run
     And the router has no time left for a plan to write
     When the router plans its daily monitor stories
-    Then nothing of the plan is stored and no step is queued
+    Then no step is queued and the plan is stored with no step, still being planned
     And the log line for "example-site" says stopped by time with 4 steps left unplanned
 
   Scenario: A plan the time stops commits the steps it wrote and the next plan offers the rest

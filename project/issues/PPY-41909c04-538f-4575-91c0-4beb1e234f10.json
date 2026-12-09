@@ -3,17 +3,25 @@
   "title": "Editor outline and copywriter draft commands from the standard packs",
   "description": "Ryan 2026-11-03. Decisions: the editor's outline comes after research. Add the `process` layer to every pack, `papyrus stories outline --story L` (editor profile, saves an outline version with the marker) and `papyrus stories draft --story L` (copywriter profile, saves the next version, runs the check that follows a save). GPT-6 Luna. Neither publishes. Try both on the Machines on Machines facial-recognition Story (item-idea-6cfd7da9e098a17e) and report critically. Requires the procedure ticket and the pack ticket.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-aab37edd-ee4e-4784-96a1-974ae040b452",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "52fddecb-9c12-498f-8222-b00183c68cd3",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #1150 from AnthusAI/fix/PPY-41909c-citation-handles (2cfd28191).",
+      "created_at": "2026-12-08T21:30:55.690082Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-04T01:21:24.902434Z",
-  "updated_at": "2026-11-04T01:21:24.902460Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:30:55.833671Z",
+  "closed_at": "2026-12-08T21:30:55.833630Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

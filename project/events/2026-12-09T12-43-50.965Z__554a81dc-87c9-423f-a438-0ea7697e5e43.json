@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "554a81dc-87c9-423f-a438-0ea7697e5e43",
+  "issue_id": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T12:43:50.965Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Concept pages: index the related Stories and References",
+    "description": "## Goal\nMake Concept pages an index of the Stories and References related to that Concept, ranked and laid out like a normal index page.\n\n## Problem\nConcept pages today link Concept to Concept and show metrics about the Concept, but they do not list the related Stories and References, which is the point of the page.\n\n## Direction\n- The core of the page is the index of related Stories and References, using the standard index layouts from the index-page redesign epic (same ranking and sizing).\n- Keep the Concept-to-Concept links and the metrics; they stay on the page, secondary to the index.\n- Find related items through indexes, not scans.\n- Gherkin specs for what the page lists and in what order.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

@@ -18,7 +18,7 @@ Feature: The map keeps one entity for one thing, however the sources spell its n
   a duplicate; it is an ambiguity, which "entities add" tags with the Disambiguation concept.
 
   Three commands finish the job for entities already on the map: "entities add" creates an
-  accepted entity with all its aliases at once, "entities merge" joins two entities that are
+  accepted entity with all its aliases at once, "knowledge concepts merge" (operator credentials) joins two entities that are
   one thing, and "entities duplicates" reports the pairs the rules catch without changing
   anything. Writing commands write unless "--dry-run" is given.
 

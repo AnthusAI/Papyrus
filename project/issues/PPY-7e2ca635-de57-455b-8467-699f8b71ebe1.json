@@ -3,7 +3,7 @@
   "title": "Python newsroom unit tests: environment-dependent tests fail in CI (poetry/uv on PATH, Biblicus checkout, corpora dir)",
   "description": "Found by PPY-302a5f. test_newsroom_tools (3) and test_papyrus_content (2) assume a local dev machine: poetry executable, uv executable, ../Biblicus checkout, corpora/ symlinks (corpus_key AI-ML-research, corpora/threat-intelligence). Make them hermetic with fakes. Excluded from tests.yml until fixed.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,25 @@
     "phase-2"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a1c0212a-8c2f-4553-a22f-05e767def87f",
+      "author": "home",
+      "text": "Done on develop: a479ef131 runs the newsroom tool and content tests in CI and deletes uncalled newsroom code.",
+      "created_at": "2026-12-08T21:20:38.181579Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "b0950bbf-69b3-40cd-8a10-bef221b169da",
+      "author": "home",
+      "text": "Done on develop: a479ef131 runs the newsroom tool and content tests in CI and deletes uncalled newsroom code.",
+      "created_at": "2026-12-08T21:20:52.346768Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-05T20:35:32.657834Z",
-  "updated_at": "2026-10-05T20:35:32.657870Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T21:20:52.347033Z",
+  "closed_at": "2026-12-08T21:20:38.295984Z",
   "right_now_summary": "CI skips five newsroom tests that rely on local tools, checkouts, and corpora paths.",
   "right_now_updated_at": "2026-10-05T20:35:34.091580Z",
   "custom": {}

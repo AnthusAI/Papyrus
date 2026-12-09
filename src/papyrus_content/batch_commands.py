@@ -27,10 +27,10 @@ DEFAULT_INGESTION_RATIONALE = (
 
 def register_catalog_batches(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "batch register-catalog")
+    apply = resolve_mutation_apply(options, "system corpora register-catalog-in-batches")
     corpus_key = normalize_string(options.get("corpus-key"))
     if not corpus_key:
-        raise ValueError("batch register-catalog requires --corpus-key <key>.")
+        raise ValueError("system corpora register-catalog-in-batches requires --corpus-key <key>.")
     config_path = normalize_string(options.get("config")) or DEFAULT_STEERING_CONFIG
     steering_config = load_steering_config(config_path)
     corpus_config = require_corpus_config(steering_config, corpus_key)
@@ -88,7 +88,7 @@ def register_catalog_batches(flags: list[str]) -> None:
             "run",
             "papyrus",
             "references",
-            "register-catalog",
+            "create-from-catalog",
             "--config",
             config_path,
             "--corpus-key",
@@ -134,10 +134,10 @@ def register_catalog_batches(flags: list[str]) -> None:
 
 def run_post_ingestion_enrichment_batches(flags: list[str]) -> None:
     options = parse_options(flags)
-    apply = resolve_mutation_apply(options, "batch enrich-references")
+    apply = resolve_mutation_apply(options, "system corpora enrich-references-in-batches")
     corpus_key = normalize_string(options.get("corpus-key"))
     if not corpus_key:
-        raise ValueError("batch enrich-references requires --corpus-key <key>.")
+        raise ValueError("system corpora enrich-references-in-batches requires --corpus-key <key>.")
 
     batch_size = normalize_positive_integer(options.get("batch-size"), "--batch-size") or 25
     start_batch = normalize_non_negative_integer(options.get("start-batch"), "--start-batch") or 0

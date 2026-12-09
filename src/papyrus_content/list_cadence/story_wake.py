@@ -208,7 +208,7 @@ def site_delivery_timers(environ: Mapping[str, str], client: Any) -> Any:
 
 
 def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, announcements: Announcements, *, lists: Callable[[], Mapping[str, Any]],
-                  functions: Any = None) -> tuple[Callable[[str | None], list[dict[str, Any]]], Callable[[str | None], list[dict[str, Any]]]]:
+                  functions: Any = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None, story_loader: Any = None) -> tuple[Callable[[str | None], list[dict[str, Any]]], Callable[[str | None], list[dict[str, Any]]]]:
     """The deliver steps of a real run, X then email, over ``deliveries`` (which hold the site's timers): ``now -> the Deliveries handed over``. The announce agent runs them after it
     decides, and the engine's ``deliver_due`` run when a Delivery's time comes. ``lists`` reads the lists' settings, which only the email channel needs."""
     from papyrus_content.announcements.handlers import Functions
@@ -226,7 +226,12 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     broadcaster = wired.broadcaster if wired is not None else remote_broadcaster(environ)
     # Email goes to Caducus through the router and delivery log of the site's own notifications function; a site without its email queue has no email channel.
     email = CaducusEmail(wired.router, wired.log, wired.settings.site_id, alert_facts, lists=lists()) if wired is not None else None
-    return (lambda now: send_due(deliveries, announcements, control, broadcaster, now)), (lambda now: send_due_email(deliveries, email, now))
+    send_args = {"site_origin": (environ.get("SITE_ORIGIN") or "").strip(),
+                 "item_url_style": environ.get("ITEM_URL_STYLE", "html"),
+                 "fetch_page": fetch_page, "fetch_image": fetch_image, "fetch_sitemap": fetch_sitemap}
+    if story_loader is not None:
+        send_args["story_loader"] = story_loader
+    return (lambda now: send_due(deliveries, announcements, control, broadcaster, now, **send_args)), (lambda now: send_due_email(deliveries, email, now))
 
 
 def remote_broadcaster(environ: Mapping[str, str]) -> Any:
@@ -254,7 +259,7 @@ def writes_of(result: Result | None, sent: list[Mapping[str, Any]], story: str =
     for key in (result.cancelled if result is not None else ()):
         listed.append(writes.not_reversible(key, "announce", f"Cancelled the earlier issue {key}, which never went, so its items carry forward; no operation un-cancels an Announcement."))
     if result is not None and result.worked and not result.added and not (outcome is not None and outcome.created):
-        listed.append(writes.not_reversible(story, "announce", "Drafted a blocked X Delivery again; the earlier version of its words stays in its version history."))
+        listed.append(writes.not_reversible(story, "announce", "Re-checked a blocked X Delivery: drafted it again (the earlier version of its words stays in its version history) or put it back to ready after the site's address changed."))
     return listed + [writes.entry(writes.DELIVERY_SENT, row["id"], "announce", channel=row.get("channel")) for row in went.values()]
 
 

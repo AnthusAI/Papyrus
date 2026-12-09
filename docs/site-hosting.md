@@ -187,7 +187,7 @@ headers, the fixed export-then-build spec).
 | `redirects` | `[{ source, target, status }]` app-level rules (`status` is `301` by default; also `302`, `200`, `404`, `404-200`). Emitted before the 404 catch-all, which stays last. Reset-proof, unlike rules applied after deploy. |
 | `customHeaders` | `[{ pattern, headers }]` written to the app's `customHeaders`, for example `**/*.html` with a `Cache-Control` value. |
 | `preBuildCommands` | Extra reader `preBuild` commands, run after Python provisioning and before the content export (for example a submodule checkout). |
-| `skipContentExport` | `true` omits `papyrus ops content export-published` for a reader that builds from its own repo content. |
+| `skipContentExport` | `true` omits `papyrus system content export-published` for a reader that builds from its own repo content. |
 
 ## SSR Pretext path (amplify-ssr)
 
@@ -395,13 +395,13 @@ One pattern:
 | --- | --- | --- |
 | GitHub Actions workflows | repository **variables** (Settings, Secrets and variables, Actions, Variables). Variables, not secrets: they only need to stay out of Git | `AWS_ACCOUNT_ID`, `AMPLIFY_APP_ID` |
 | Amplify builds and backend synthesis (`amplify.yml`, `postinstall`, `papyrus.config.ts`, `ampx`) | Amplify **branch environment variables** | `PAPYRUS_AMPLIFY_APP_ID`, `PAPYRUS_COMPUTE_ROLE_ARN` (both set by the app-shell stack), `PAPYRUS_EDGE_DISTRIBUTION_ARN` |
-| Operator tooling and the app-shell CDK app (`cdk synth -c site=`, `papyrus-infra`, `papyrus site google-secrets`, the knowledge-run stack) | the shell or CI environment | `PAPYRUS_AWS_ACCOUNT_ID`, `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` |
+| Operator tooling and the app-shell CDK app (`cdk synth -c site=`, `papyrus-infra`, `papyrus system site set-google-secrets`, the knowledge-run stack) | the shell or CI environment | `PAPYRUS_AWS_ACCOUNT_ID`, `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` |
 
 None of these reaches a browser bundle: they are read at deploy, build and synth time only, and none is `NEXT_PUBLIC_`.
 
 | Variable | Read by | Replaces |
 | --- | --- | --- |
-| `PAPYRUS_AWS_ACCOUNT_ID` | `resolveDeployEnvironment` (`bin/app-shell.ts`, the knowledge-run app), `papyrus-infra synth` and `deploy` (verified against the credentials before `deploy` starts: a mismatch deploys nothing), `papyrus site google-secrets` (asserted with STS before any read or write; `--account` still wins) | `aws.accountId` in `infra/site.json`, and `--account` in a `postinstall` |
+| `PAPYRUS_AWS_ACCOUNT_ID` | `resolveDeployEnvironment` (`bin/app-shell.ts`, the knowledge-run app), `papyrus-infra synth` and `deploy` (verified against the credentials before `deploy` starts: a mismatch deploys nothing), `papyrus system site set-google-secrets` (asserted with STS before any read or write; `--account` still wins) | `aws.accountId` in `infra/site.json`, and `--account` in a `postinstall` |
 | `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` | `parseSiteConfig` | `cms.prospectusAccountsApiStageArn` |
 | `PAPYRUS_AMPLIFY_APP_ID` | the `deploy` and `deploy-edge` guards of `papyrus-infra`; an `amplify.yml` guard such as `test "$AWS_APP_ID" = "${PAPYRUS_AMPLIFY_APP_ID:?...}"` | the literal after `--only-app-id`, and the literal in an `amplify.yml` guard. The app-shell stack sets it on its own production and staging branches, so it needs no manual step on a site that redeploys the stack |
 | `PAPYRUS_COMPUTE_ROLE_ARN` | the `reader-steering` and `newsletter` plugins | `computeRoleArn` in `papyrus.config.ts`. Set by the app-shell stack on its branches |
@@ -423,14 +423,14 @@ Every step is additive until the last one, so the build never breaks: **set the 
 1. **Variables (no code change).**
    - GitHub repository variables `AWS_ACCOUNT_ID` and `AMPLIFY_APP_ID` (`CmsAppId` output).
    - Amplify branch variables on the owning app's production branch (and on any other app that builds the repository): `PAPYRUS_AMPLIFY_APP_ID`. Redeploying the app-shell stack sets this and `PAPYRUS_COMPUTE_ROLE_ARN` on its own branches, and replaces the branch's variables with the stack's, so do it in the one deploy that carries the version bump. Add `PAPYRUS_EDGE_DISTRIBUTION_ARN` by hand before that deploy (and export it in the shell if you deploy the stack from a checkout), because it is the one value the stack cannot derive but does carry through.
-   - Your shell or CI: `PAPYRUS_AWS_ACCOUNT_ID` (and `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` for a site with reader features) wherever you run `cdk`, `papyrus-infra` or `papyrus site google-secrets`.
+   - Your shell or CI: `PAPYRUS_AWS_ACCOUNT_ID` (and `PAPYRUS_PROSPECTUS_ACCOUNTS_API_STAGE_ARN` for a site with reader features) wherever you run `cdk`, `papyrus-infra` or `papyrus system site set-google-secrets`.
 2. **Code that reads them** (one pull request per site, with the version bump):
    - `.github/workflows/deploy.yml`: replace `app-id: <literal>` and `role-to-assume: <literal arn>` with `app-id: ${{ vars.AMPLIFY_APP_ID }}`, `aws-account-id: ${{ vars.AWS_ACCOUNT_ID }}` and `role-name: <siteId>-github-deploy`.
    - `amplify.yml`: replace `test "$AWS_APP_ID" = "<literal>"` with `test "$AWS_APP_ID" = "${PAPYRUS_AMPLIFY_APP_ID:?set PAPYRUS_AMPLIFY_APP_ID on this Amplify branch}"`.
    - `package.json` `postinstall`: replace `--only-app-id <literal>` with `--only-app-id "$PAPYRUS_AMPLIFY_APP_ID"` and delete `--account <literal>`.
    - `papyrus.config.ts`: delete `computeRoleArn` (plugins read `PAPYRUS_COMPUTE_ROLE_ARN`) and `edgeDistributionArn` (read from `PAPYRUS_EDGE_DISTRIBUTION_ARN`) once the branch variables exist. If `computeRoleArn` is the only setting a plugin still needs, keep the plugin entry as the plain name.
    - `infra/site.json`: delete `aws.accountId` and, for Shipped, `cms.prospectusAccountsApiStageArn`. Keep `aws.region`, `aws.profile`.
-3. **Verify**, then delete literals you kept as insurance (GitHub variables are visible in the workflow run; Amplify shows the branch variables in the console). Check the next merge: the workflow started a job, the build ran the guard (`papyrus-infra deploy: ... does not own the stack, skipping` in a non-owning app, a deploy in the owner), and `papyrus site google-secrets check` still asserts the account.
+3. **Verify**, then delete literals you kept as insurance (GitHub variables are visible in the workflow run; Amplify shows the branch variables in the console). Check the next merge: the workflow started a job, the build ran the guard (`papyrus-infra deploy: ... does not own the stack, skipping` in a non-owning app, a deploy in the owner), and `papyrus system site check-google-secrets` still asserts the account.
 4. **Roll back** by putting the literal back; it wins only when the variable is unset.
 
 Per site:
@@ -462,10 +462,19 @@ jobs:
 ```
 
 * **Target.** The newest version published on both PyPI and npm. Nothing is opened when the site is current or a bump pull request for that version is already open; older open bump pull requests are closed as superseded.
-* **Pins.** The current pin is `papyrusVersion` in `infra/site.json`. Every tracked line that names Papyrus and that exact version is rewritten (package files, requirements, README, docs, tests); other versions on such lines are history and stay. Both lockfiles are refreshed with `npm install --package-lock-only`.
+* **Pins.** The current pin is `papyrusVersion` in `infra/site.json`. Every tracked line that names Papyrus and that exact version is rewritten (package files, requirements, README, docs, tests); other versions on such lines are history and stay. Both lockfiles are refreshed with `npm install --package-lock-only`. When the site's `amplify.yml` is exactly what `papyrus-infra print-buildspec --site infra/site.json --app APP` prints at the current pin (`cms-production`, `cms-staging` or `reader`), it is regenerated with the new version's `papyrus-infra` (through `npx --package @anthusai/papyrus@X`), because a release can change the spec beyond the pin; a hand-written spec is only re-pinned. npm can take a few minutes to serve a version it has just published, so before regenerating the bump waits until `npm view @anthusai/papyrus@X version` returns it (up to 5 minutes, checking every 10 seconds; any npm error other than not-found stops it at once). If the new `papyrus-infra` still cannot print the spec, the bump fails with that command's own error output.
 * **Staged bumps.** A deploy can add only one DynamoDB index to a table. The script compares the model indexes in `amplify/` at the two release tags; when any existing table would gain or lose more than one, the pull request is a draft whose body names the tables. Bump release by release in that case.
 * **Checks.** Pull requests and pushes made with `GITHUB_TOKEN` start no workflows, so the job dispatches the site's `ci-workflow` on the bump branch; the checks attach to the pull request head. No secret is involved. The repository setting "Allow GitHub Actions to create and approve pull requests" must be on.
-* **Never merges.** Merging into a production branch is a deploy and stays a person's decision. The schedule only runs from the repository's default branch.
+* **Merges itself once green.** A bump pull request that is not a draft gets auto-merge (`gh pr merge --auto --squash`) as it is opened, so it merges when the checks the integration branch requires pass. It needs the repository setting "Allow auto-merge" and at least one required status check on the integration branch (a ruleset or branch protection); GitHub's auto-merge waits for required checks only, so with none the script leaves the pull request for a person and says so. A draft (a staged bump) is never set to merge. Merging into `develop` builds nothing; the release to `main`, which deploys, has its own workflow in the site (see the site's `release-pr.yml`). The schedule only runs from the repository's default branch.
+
+## Backend synth check in a site's CI
+
+`npx papyrus-infra backend-synth` synthesizes the site's Amplify backend the way `papyrus-infra backend-deploy` does in the build, without deploying and without AWS credentials, and exits non-zero on any synth or assembly error. A site runs it on pull requests so a backend that cannot synthesize (for example a CDK construct written into the Amplify outputs, which fails with "Converting circular structure to JSON") fails the pull request, not the Amplify build.
+
+* **What it runs.** `amplify/backend.ts` is loaded with the site's own `tsx`, `@aws-cdk/toolkit-lib` and `@aws-amplify/platform-core`, with the CDK context ampx sets, and the toolkit validates the assembly. It runs twice, each in its own process: once for the release (no cost tag wave) and once with `PAPYRUS_COST_TAG_WAVE=all`, the two kinds of pass `backend-deploy` makes. The app id and branch are placeholders (`AWS_APP_ID` and `AWS_BRANCH` win when set).
+* **The environment.** The backend reads its features from the build's environment (MCP, the always-on feeds, email). The command synthesizes the site's app shell from `infra/site.json` offline and sets the variables it puts on the Amplify app and branch; a value CloudFormation would assign becomes a placeholder (a well formed one for an ARN). A variable already in the environment wins.
+* **Python bundling.** The backend bundles its Python functions with pip, which needs network access but not Docker. Set `PAPYRUS_BUNDLE_CACHE_DIR` to a directory the CI cache keeps, keyed by the Papyrus pin, and a run installs nothing it installed before.
+* **When to run it.** Only when a change can matter: the pin, `infra/`, `amplify/`, the package files and the site config, and every release pull request. A workflow that always triggers and decides in a first job (a skipped job counts as passed for a required check) can be a required check; a `paths:` filter on the workflow cannot, because a pull request that matches no path never reports it. [Machines on Machines' `backend-synth.yml`](https://github.com/AnthusAI/Machines-on-Machines/blob/develop/.github/workflows/backend-synth.yml) is the pattern.
 
 ## Deploy on merge to main
 
@@ -549,6 +558,62 @@ commit without a receipt.
   read-only (commit statuses) token: `aws ssm put-parameter --name /papyrus/<siteId>/github-status-token --type SecureString --overwrite --value ...`.
   The stack adopts it as it is and never overwrites it.
 
+#### The token-free receipt: `ci.receipt: "aws-ssm"`
+
+A site that wants no long-lived key anywhere sets one more key:
+
+```json
+"autoDeploy": false,
+"ci": { "gate": "leftblock-receipt", "receipt": "aws-ssm" }
+```
+
+`ci.receipt` is `github-status` (the default, everything above) or `aws-ssm`, and is only valid with
+`gate: leftblock-receipt`. With `aws-ssm`, `leftblock ci` (with `ci.receipt_store: aws-ssm:/papyrus/<siteId>/ci-receipts`
+in `.leftblock.yml`) publishes the receipt of the commit it tested as the SSM String parameter
+`/papyrus/<siteId>/ci-receipts/<sha>`, a compact JSON with `sha`, `tree`, `result` (`success` or
+`failure`) and `finished_at`. It writes it with the operator's own short-lived SSO credentials, so the
+operator needs `ssm:PutParameter` on `parameter/papyrus/<siteId>/ci-receipts/*` (an administrator already has it).
+
+- The stack creates **no** `github-status-token` parameter and no generated-secret custom resource for
+  the gate (the provider Lambda exists only when another generated secret of the site needs it). It
+  grants the Amplify build service role `ssm:GetParameter` on `parameter/papyrus/<siteId>/ci-receipts/*`
+  only (statement `ReadCiReceipts`, in the stack's own partition, region and account).
+- The first build commands (before `npm ci`) run `aws ssm get-parameter --name /papyrus/<siteId>/ci-receipts/$AWS_COMMIT_ID`
+  and pass only when the JSON's `result` is `success` and its `sha` equals `$AWS_COMMIT_ID` (checked with
+  `python3`, which the Amplify image has). Otherwise, and when the parameter is missing, the build exits 1
+  with the same `No LeftBlock CI receipt for <sha>: run `leftblock ci` and push again`.
+- `ci.statusContext` belongs to the GitHub status and is rejected with `aws-ssm`.
+- The account execution policy needs no change: the grant is one more IAM statement on the build role,
+  created the same way as today's `ReadGithubStatusToken`, and CloudFormation never calls SSM for it.
+- The site's committed `amplify.yml` changes (the gate lines), so regenerate it in the site repository
+  (`papyrus-infra print-buildspec`, or `python3 scripts/render_amplify_yml.py` where the site has one;
+  `--check` must then pass).
+
+**Switching an existing site from `github-status` to `aws-ssm`.** The app-shell change set then
+**Removes** the token parameter's custom resource and, when nothing else in the stack generates a secret,
+the provider behind it, and Modifies the build role's policy and the Amplify app's build spec. The
+deployer (`app-shell-local`) stops on any Remove that is not listed, so the site adds one reviewed file,
+`infra/allowed-changes.json`, and passes it with `--allowed infra/allowed-changes.json`:
+
+```json
+{
+  "allowed": [
+    { "stack": "<the stack name>", "logicalId": "GithubStatusTokenParameter3D2F98F8", "change": "Remove",
+      "reason": "ci.receipt moved to aws-ssm; the retained SecureString is deleted by hand afterwards." }
+  ]
+}
+```
+
+one entry for each Removed logical id in the change set table (`SecureStringParameterProviderRoleFB100A12`,
+`SecureStringParameterProviderRoleDefaultPolicy3BB3D910`, `SecureStringParameterProviderOnEvent2BC7F475`,
+`SecureStringParameterProviderframeworkonEventServiceRole84EEBB92`,
+`SecureStringParameterProviderframeworkonEventServiceRoleDefaultPolicyF82B71AA` and
+`SecureStringParameterProviderframeworkonEvent04786684` for a site with no other generated secret; read the
+real table first, a site that keeps another generated secret keeps the provider and lists only the first). The deploy
+deletes the Lambda and its roles, not the parameter: the custom resource retains it. Delete the old token
+by hand afterwards (`aws ssm delete-parameter --name /papyrus/<siteId>/github-status-token`) and revoke the
+GitHub token. Remove the file's entries in the site's next pull request.
+
 ## Which releases need a site bump
 
 Every site bump is merged to `develop` and ships in that site's release, which is a push to `main` and therefore a build of about ten minutes, so seven sites cost about 84 minutes per Papyrus release. Two rules keep that bounded without a numeric cap.
@@ -598,11 +663,11 @@ Then sign in and run any authoring command with that profile:
 ```bash
 aws sso login --profile legacy
 export PAPYRUS_GRAPHQL_ENDPOINT=https://<api-id>.appsync-api.us-east-1.amazonaws.com/graphql
-AWS_PROFILE=legacy-authoring papyrus ops content inspect
-AWS_PROFILE=legacy-authoring papyrus ops content import-markus --content-dir content ...
+AWS_PROFILE=legacy-authoring papyrus system config check-access
+AWS_PROFILE=legacy-authoring papyrus system content import-markus --content-dir content ...
 ```
 
-`AWS_PROFILE=legacy papyrus ops content ...` (your SSO administrator profile)
+`AWS_PROFILE=legacy papyrus system content ...` (your SSO administrator profile)
 works as well, because administrators already hold `appsync:GraphQL`. `content
 inspect` prints the caller identity so you can confirm which role signed.
 
@@ -632,11 +697,11 @@ predictable; without it Amplify generates the domain (see
 2. From the site repository, store the client id and secret as the CMS app's Amplify secrets:
 
    ```bash
-   papyrus site google-secrets set      # prompts: client id (visible), secret (hidden)
+   papyrus system site set-google-secrets      # prompts: client id (visible), secret (hidden)
    ```
 
    It reads `infra/site.json`, asserts the AWS account with STS before writing, and prints the exact origin and redirect URI for step 1. For automation: `--client-id <id> --secret-stdin` and pipe the secret in (there is no `--secret` argument, so it cannot reach shell history). Which account, profile and region to use comes from the optional `aws` block of `infra/site.json` (`{"profile": "...", "accountId": "...", "region": "us-east-1"}`) or `--profile`, `--account`, `--region`.
-3. Redeploy the CMS `main` branch so the Cognito Google provider picks up the values, then run `papyrus site google-secrets check`: it reports whether both parameters exist (name, last modified, fingerprint) and whether the deployed Cognito provider uses the same client id. Details: [`google-oauth-setup.md`](google-oauth-setup.md).
+3. Redeploy the CMS `main` branch so the Cognito Google provider picks up the values, then run `papyrus system site check-google-secrets`: it reports whether both parameters exist (name, last modified, fingerprint) and whether the deployed Cognito provider uses the same client id. Details: [`google-oauth-setup.md`](google-oauth-setup.md).
 
 The command never enables or disables Google OAuth. If the CMS branch sets `PAPYRUS_DISABLE_GOOGLE_OAUTH=1`, the backend ignores the secrets and builds no Google provider; `check` reports the variable's state.
 
@@ -649,7 +714,7 @@ Give each site its own Google Cloud project and OAuth client rather than sharing
 1. Create the project and the OAuth client ([`google-oauth-setup.md`](google-oauth-setup.md) Part A).
 2. Choose the **consent screen user type** by who will sign in: **Internal** only when every editor's Google account belongs to the Google Cloud project's own organization. When the editor's Google account is **not** in that organization (a personal Gmail, or another company's Workspace), the consent screen must be **External**; with Internal, Google refuses the sign-in with an `org_internal` error. An External app in Testing needs each editor listed as a test user until the app is published.
 3. Pick a distinct `cms.cognitoDomainPrefix` per site; the Cognito hosted-UI domain, `https://<prefix>.auth.us-east-1.amazoncognito.com`, is region-global and the prefix is what you register in Google.
-4. Put the client id and secret in the Amplify backend secrets of that site's CMS app only (`papyrus site google-secrets set`; never in `site.json`, Git, or a branch variable).
+4. Put the client id and secret in the Amplify backend secrets of that site's CMS app only (`papyrus system site set-google-secrets`; never in `site.json`, Git, or a branch variable).
 
 ### Roles are Cognito groups
 
@@ -690,7 +755,7 @@ After a publish refreshes the reader, `content-actions` invalidates the paths th
 
 | Secret | Where it lives | Set by |
 | --- | --- | --- |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Amplify backend secrets (SSM) | human, `papyrus site google-secrets set` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Amplify backend secrets (SSM) | human, `papyrus system site set-google-secrets` |
 | Revalidate secret | SSM SecureString `/papyrus/<siteId>/revalidate-secret` | the app-shell stack, generated |
 | Prospectus session sealing secret | SSM SecureString `/papyrus/<siteId>/prospectus-session-sealing` | the app-shell stack, generated |
 | Reader poll secret (public-reader sites that set `cms.readerRetirementPoll`) | SSM SecureString `/papyrus/<siteId>/reader-poll-secret` | the app-shell stack, generated |
@@ -791,7 +856,9 @@ A projected page, a section base or a `homePage` segment that starts with one of
 
 ## Scoping the Amplify build role
 
-Every site's production build has run as `AdministratorAccess` (`infra/amplify-app-shell/lib/amplify-app-shell.ts`). The site setting `cms.buildRole` in `infra/site.json` chooses: `"administrator"` (the default; nothing changes for a site that does not set it) or `"scoped"`. A scoped build role is AWS's `AmplifyBackendDeployFullAccess`, plus the grants this site's build commands use (its own `/papyrus/<siteId>/*` parameters, its wake queue, schedule group and scheduler role, its authoring statements) and an explicit deny on every IAM action and `sts:AssumeRole` for `papyrus-pipeline-*`, `papyrus-stack-*` and `papyrus-shared-*` roles and every CloudFormation action on the `papyrus-stack-pipeline` and `papyrus-pipeline-approver` stacks. Moving back is changing the value to `"administrator"` and letting the next build deploy the app shell.
+Every site's production build has run as `AdministratorAccess` (`infra/amplify-app-shell/lib/amplify-app-shell.ts`). The site setting `cms.buildRole` in `infra/site.json` chooses: `"administrator"` (the default; nothing changes for a site that does not set it) or `"scoped"`. A scoped build role is AWS's `AmplifyBackendDeployFullAccess`, plus the grants this site's build commands use (its own `/papyrus/<siteId>/*` parameters, its wake queue, schedule group and scheduler role, its authoring statements, and what the agents, schedules, listeners and Alexa sync steps call: the monitoring table's name parameter and `GetItem`/`Query` on the monitoring stack's table, the site store's `lists` and `listeners` objects in its media bucket, and the Alexa sync's parameters, skill function permission and account-linking client read) and an explicit deny on every IAM action and `sts:AssumeRole` for `papyrus-pipeline-*`, `papyrus-stack-*` and `papyrus-shared-*` roles and every CloudFormation action on the `papyrus-stack-pipeline` and `papyrus-pipeline-approver` stacks. Moving back is changing the value to `"administrator"` and letting the next build deploy the app shell.
+
+**Every build step is covered (checked against the code, 2026-12-06).** The generated production build runs, in order: `papyrus-infra backend-deploy` (CloudFormation reads and the CDK bootstrap roles, from `AmplifyBackendDeployFullAccess`), `papyrus procedures seed-required` and `papyrus procedures apply-definitions` (AppSync only, signed as the build role), `papyrus procedures sync-schedules` (AppSync; the monitoring table's name parameter `ssm:GetParameter /papyrus/monitoring/table-name` and `dynamodb:GetItem`/`Query` on `papyrus-monitoring-MonitoringTable-*`, the monitoring stack's unnamed table, whose id is not known at synth; the site store's `lists` document in the media bucket; `sqs:GetQueueUrl`; the scheduler group's entries; `iam:PassRole` of the scheduler role to the scheduler), `papyrus procedures write-listeners` (AppSync; `s3:GetObject` and `PutObject` on `tenants/*/site/listeners/*` in the media bucket), `papyrus-app alexa-sync` (the four shared `/papyrus/alexa/*` developer parameters, `ssm:PutParameter` on this site's `/papyrus/<siteId>/alexa/*`, `lambda:GetPolicy`, `AddPermission` and `RemovePermission` on this app's `papyrusalexaskill` function, and `cognito-idp:DescribeUserPoolClient`; a site without the plugin skips before any call) and `papyrus-app sync` plus the frontend build (no AWS call). A new build step that calls AWS adds its grant to `lib/build-role.ts` in the same change as the step (`features/build-role-scope.feature`).
 
 **What scoping does not do.** The backend deploy (`ampx pipeline-deploy`) and `papyrus-infra deploy` go through the account's CDK bootstrap roles (`cdk-hnb659fds-*`), whose CloudFormation execution role decides what a deployed template may create. If that role is `AdministratorAccess`, a build can still reach administrator-sized effects through it. Scoping the build role removes the direct reach (another site's tables and secrets, the pipeline roles); narrowing the execution role is the next, separate step.
 
@@ -845,6 +912,9 @@ A new site therefore deploys its backend twice:
    semantic, review, procedures, editorial checks, steering, story variations, tenancy and localization. Nothing else depends on those models, so the schema
    stays valid. A minimal site synthesizes to about 1,700 resources (a site with the `home-page` plugin: 1,678), well
    under the limit. `scripts/test-bootstrap-stage.ts` holds the figure under 2,000. Plugins add their own models (reader-steering plus signup: 2,030), so a site with many plugins has less headroom; check it with `npx tsx scripts/synth-site-backend.mts <dir> '<backend json>'` under `PAPYRUS_BOOTSTRAP_STAGE=1`.
+   The production build spec's registration steps (procedures, agent definitions, schedules, listener index) need the
+   procedure models, so in this stage each one logs that the second deploy runs it and is skipped; the backend deploy itself
+   still has to succeed.
 2. **Second deploy, normal.** Remove the variable and deploy again. This is an ordinary update that adds the deferred
    models (about 1,000 resources, created in the one update).
 
@@ -897,8 +967,14 @@ variable): `consoleResponder` (`PAPYRUS_ENABLE_CONSOLE_RESPONDER`), `inboundEmai
 `storageBackups` (`PAPYRUS_ENABLE_STORAGE_BACKUPS`). **All four are off unless a site
 turns them on**, for every site (the original p.apyr.us pipeline included); a flag that
 is off creates none of that feature's resources. Set all four explicitly in `site.json`
-anyway (`papyrus site init` writes them), so a site's choice is readable (see
+anyway, so a site's choice is readable (see
 `examples/p-apyr-us.site.json`).
+
+`agents` (`PAPYRUS_ENABLE_AGENTS`) is the one switch that is **on unless a site turns it off**: every existing site
+has the always-on agents stack (wake queue, schedule group, change feeds; `amplify/agents/stack.ts`), and turning it
+off removes it. The wake queue's mapping targets the shared `papyrus-procedure-runner` function, so a site in an
+account that does not run that function (DataParade's own account) sets `features: { agents: false }`. Its agent
+definitions still apply in the build; with no wake queue none of them can run.
 
 A feature that is on must carry what it needs, and the build and `papyrus-infra synth`
 both fail, naming the flag and each missing variable, when it does not (nothing is
@@ -1047,7 +1123,7 @@ The environment contract with the Python side:
 | `PAPYRUS_EDGE_INVALIDATION=all` | `cache.invalidation` is `"all"` (the old collapse-to-`/*` purge; billable, discouraged) |
 | (unset) | `cache.invalidation` is unset or `"targeted"`: the default, below |
 | `PAPYRUS_INVALIDATION_MAX_PATHS` | `cache.maxInvalidationPaths` is set (the per-call cap, default 25) |
-| `PAPYRUS_SITE_PUBLIC_URL` | a distribution is created (first alias, else its domain name) |
+| `PAPYRUS_SITE_PUBLIC_URL` | a distribution is created (`distribution.publicOrigin`, else the first alias, else its domain name) |
 | `PAPYRUS_SITE_PROJECTOR=site_projector` | `projector` is set |
 | `PAPYRUS_SITE_STATIC_DIR=/var/task/site_static` | `staticDir` is set |
 
@@ -1057,9 +1133,9 @@ Existing sites are unaffected: with `publication` unset no stack, resource, envi
 
 When `<staticDir>/projection.json` has an `images` section, the `s3-projection` stack also creates a `renditions` Lambda (Python 3.12, arm64, 3008 MB, 5 minutes) with an EventBridge rule on `Object Created` under `media/` in the CMS media bucket (the template switches S3 to EventBridge notifications on for that bucket). Uploading `media/<srcPath>` writes, to the site bucket, the same files the full build writes: `assets/responsive/<dir>/<stem>-<width>.<avif|webp|jpg|png>`, `assets/responsive/<dir>/<stem>.meta.json` (written last) and, with `listing_max_width`, a downscaled listing copy at `assets/content/<srcPath>`. A page render reads the `meta.json`; it never opens or encodes an image, and a missing `meta.json` fails the projection with the command that fixes it.
 
-`images` takes the `ImagePipeline` data fields (`gatsby_parity`, `quality`, `formats`, `max_width`, `widths`, `placeholder`, `eager_first`, ...) plus `listing_max_width`. Existing media are back-filled with `papyrus ops content renditions --backfill` (add `--dry-run` first; it skips images that already have a `meta.json`), and one image is requested again with `papyrus ops content renditions --source <srcPath>`. Both read `PAPYRUS_MEDIA_BUCKET_NAME` and `PAPYRUS_RENDITIONS_FUNCTION_NAME` (also settable with `--media-bucket` and `--function-name`).
+`images` takes the `ImagePipeline` data fields (`gatsby_parity`, `quality`, `formats`, `max_width`, `widths`, `placeholder`, `eager_first`, ...) plus `listing_max_width`. Existing media are back-filled with `papyrus system pages create-renditions --backfill` (add `--dry-run` first; it skips images that already have a `meta.json`), and one image is requested again with `papyrus system pages create-renditions --source <srcPath>`. Both read `PAPYRUS_MEDIA_BUCKET_NAME` and `PAPYRUS_RENDITIONS_FUNCTION_NAME` (also settable with `--media-bucket` and `--function-name`).
 
-A site that serves media as they were uploaded (no image pipeline, pages that reference `assets/...` directly) sets `"media": { "originals": true }` in `projection.json` instead of, or besides, `images`. The same function then writes every object created under `media/` to the site bucket at its key without the `media/` prefix (`media/assets/a/b.jpg` becomes `assets/a/b.jpg`), with its content type, whatever its type. Existing media are back-filled with `papyrus ops content renditions --backfill --originals`, which lists every object, not only images, and skips those already in the site bucket.
+A site that serves media as they were uploaded (no image pipeline, pages that reference `assets/...` directly) sets `"media": { "originals": true }` in `projection.json` instead of, or besides, `images`. The same function then writes every object created under `media/` to the site bucket at its key without the `media/` prefix (`media/assets/a/b.jpg` becomes `assets/a/b.jpg`), with its content type, whatever its type. Existing media are back-filled with `papyrus system pages create-renditions --backfill --originals`, which lists every object, not only images, and skips those already in the site bucket.
 
 ### Edge caching and invalidation
 
@@ -1076,10 +1152,10 @@ A site that serves media as they were uploaded (no image pipeline, pages that re
 
 A publication whose main website is a separate app (its own build, its own account) can serve the projected articles under a path of that website, for example `https://dataparade.io/posts/`, without the host app being rebuilt for a publish. Papyrus epic PPY-116551; first user Data Parade (PPY-d74fb4).
 
-1. **Base path.** Set `urls.basePath` in `web/projection.json` (`"/posts"`). Every key the projection writes and every URL it generates move under it: pages, listings, tags, feeds, the sitemap, `_data/*.json`, the `.md` twins, `llms.txt`, page actions, the files of the static directory, and with `images` the responsive renditions and listing copies (`posts/assets/responsive/<srcPath dir>/...`, `posts/assets/content/<srcPath>`) and with `media.originals` the original media objects (`posts/<srcPath>`). The renditions function (upload time) and the local command write there, and the pages address images as `/posts/assets/responsive/...`, so `og:image` and the structured data carry `https://<host>/posts/assets/...`. The image `src` in a story stays its content path (`assets/draft-unsectioned-<hash>/chart.png`: the media key `media/assets/...` without `media/`); nothing about stories changes. A site that already has renditions at the bucket root must make them again after setting a base path (`papyrus ops content renditions --backfill`), or its pages fail naming the missing `posts/assets/responsive/...` description. `papyrus ops content project --all --from-dir DIR --static-dir web --out OUT` makes the renditions of the images in DIR (and copies them with `media.originals`) into OUT under the base path before it renders. `404.html` and `robots.txt` stay at the bucket root (the distribution's error response and crawlers read them there). Paths you write (nav links, icons, `seo.defaultImage`, `redirects.exact`, aliases, links in articles) are used as written: write `/posts/assets/logo.png`, not `/assets/logo.png`. Add `"redirects": {"exact": {"/": "/posts/"}}` so the root of the Papyrus host lands on the articles.
-2. **Moving an existing site.** The projector owns only keys under the base path, so a full projection (`papyrus ops content project --all`) leaves the old root pages in the bucket, still served. List them with `aws s3 ls s3://<site bucket>/` and remove everything outside `posts/`, `_papyrus/`, `404.html` and `robots.txt` once the new pages are verified; old addresses that people may have linked get `redirects.exact` entries.
+1. **Base path.** Set `urls.basePath` in `web/projection.json` (`"/posts"`). Every key the projection writes and every URL it generates move under it: pages, listings, tags, feeds, the sitemap, `_data/*.json`, the `.md` twins, `llms.txt`, page actions, the files of the static directory, and with `images` the responsive renditions and listing copies (`posts/assets/responsive/<srcPath dir>/...`, `posts/assets/content/<srcPath>`) and with `media.originals` the original media objects (`posts/<srcPath>`). The renditions function (upload time) and the local command write there, and the pages address images as `/posts/assets/responsive/...`, so `og:image` and the structured data carry `https://<host>/posts/assets/...`. The image `src` in a story stays its content path (`assets/draft-unsectioned-<hash>/chart.png`: the media key `media/assets/...` without `media/`); nothing about stories changes. A site that already has renditions at the bucket root must make them again after setting a base path (`papyrus system pages create-renditions --backfill`), or its pages fail naming the missing `posts/assets/responsive/...` description. `papyrus system pages project --all --from-dir DIR --static-dir web --out OUT` makes the renditions of the images in DIR (and copies them with `media.originals`) into OUT under the base path before it renders. `404.html` and `robots.txt` stay at the bucket root (the distribution's error response and crawlers read them there). Paths you write (nav links, icons, `seo.defaultImage`, `redirects.exact`, aliases, links in articles) are used as written: write `/posts/assets/logo.png`, not `/assets/logo.png`. Add `"redirects": {"exact": {"/": "/posts/"}}` so the root of the Papyrus host lands on the articles.
+2. **Moving an existing site.** The projector owns only keys under the base path, so a full projection (`papyrus system pages project --all`) leaves the old root pages in the bucket, still served. List them with `aws s3 ls s3://<site bucket>/` and remove everything outside `posts/`, `_papyrus/`, `404.html` and `robots.txt` once the new pages are verified; old addresses that people may have linked get `redirects.exact` entries.
 3. **Host CDN.** On the host's CloudFront distribution add the Papyrus edge host (the `ApexHost` of `papyrus-edge-<site>`, for example `dataparade.anth.us`) as a custom origin (`https-only`), and one cache behavior `/posts/*` (and `/posts` if the host has no redirect for it) to that origin with the managed `CachingDisabled` cache policy and the `AllViewerExceptHostHeader` origin request policy. The inner distribution keeps doing the work: index rewrites, redirects from the KeyValueStore, Markdown negotiation, caching and the targeted purges, so a publish is visible on the host as soon as it is on the Papyrus host. Nothing crosses accounts except HTTPS between the two distributions; no bucket policy changes.
-4. **Canonical host.** Set `site.productionUrl` to the host origin (`https://dataparade.io`) once the route works, so canonical links, Open Graph URLs, feeds, the sitemap and `llms.txt` name the host. Until then the pages name the Papyrus host. This holds for a backend whose edge is its own stack (`edgeDistributionArn`, as Data Parade has): the projection then takes its origin from `productionUrl`. A backend that creates its distribution sets `PAPYRUS_SITE_PUBLIC_URL` to that distribution's alias, so a different `productionUrl` keeps its pages guarded (`noindex`).
+4. **Canonical host.** Set `site.productionUrl` to the host origin (`https://dataparade.io`) once the route works, so canonical links, Open Graph URLs, feeds, the sitemap and `llms.txt` name the host. Until then the pages name the Papyrus host. This holds for a backend whose edge is its own stack (`edgeDistributionArn`, as Data Parade has): the projection then takes its origin from `productionUrl`. A backend that creates its distribution sets `PAPYRUS_SITE_PUBLIC_URL` to that distribution's first alias, so a different `productionUrl` keeps its pages guarded (`noindex`); when that distribution is the origin behind the host's CDN, set `publication.distribution.publicOrigin` to the host origin (`"https://dataparade.io"`), and the projection names the host and is production when it equals `productionUrl`.
 5. **Recent posts on the host.** With `publicData` on, the host reads `/posts/_data/latest.json` (title, url, summary, tags, date of the newest items) from the same origin in the browser; no CORS and no host rebuild.
 6. **Look.** The `hooks` module supplies the host's header and footer (`masthead`, `footer`) and anything the head needs (`head_extra`, for example a script that follows the host's light/dark switch), and `web/css/site-theme.css` carries the host's tokens.
 
@@ -1091,8 +1167,8 @@ Publishing, saving a live item and unpublishing rewrite only the pages that depe
 - **Write order.** New or edited item: its page, the listing pages that changed (sitemap last), pages that went away (a trailing pagination page), redirects, then the item state. Unpublished item: the listing pages and sitemap first, then the item's pages are deleted, then its redirects. A renamed item (unpublish, change the slug, publish) leaves a redirect from its old address; a page that takes over a redirected address removes the redirect.
 - **Concurrency.** Pages are always rendered from the stored data, never from the request. After writing, the projection reads the published `(id, versionNumber)` set again; if another publish moved it, the pages that depend on the difference (and the item itself, if it was edited again) are rendered again, up to three rounds. The item state is written before that re-read, so the last state written belongs to the last pages written. Two editors saving the same item are still rejected by `expectedContentHash`.
 - **Failure.** A failed projection never fails the save: the response has `live: false`, and the function invokes itself once more asynchronously (`retryAttempts: 1`, on-failure destination: the dead letter queue). Every step is idempotent: the item state is written last, so a half-finished projection is redone from the old state.
-- **Reconcile.** `papyrus ops content project --reconcile [--dry-run] [--json]` compares the published data with the bucket: an item page whose `papyrus-version` is not the published `versionNumber` (or that is missing), the page and state of an item that is no longer published, a listing page whose `papyrus-inputs` is not what the data now yields, a page the projector owns that nothing expects (stale cleanup), and missing or different redirects. It repairs them (or, with `--dry-run`, only reports and exits 1 on drift); a large drift is repaired by `--all`. Theme and code changes are not drift; run `papyrus ops content project --all` after a backend deploy. `--item-pages` re-renders the item pages only. `--only <site-relative prefix>` limits the orphans it considers to that prefix. A reconcile never deletes a plugin's pages unless the plugin is known to be disabled, and a non-dry-run reconcile refuses when the plugin list (from `amplify_outputs.json` `custom.papyrusPlugins`, or `PAPYRUS_PLUGINS`) is unknown or differs from the deployed one; see "Reconcile and plugin pages" in [building-a-papyrus-static-site.md](building-a-papyrus-static-site.md).
-- **Deletion guard.** `project --all` and `--reconcile` (and `papyrus knowledge snapshot --reproject`) refuse, before writing any page, to delete the pages of an item that stays published, or more than a tenth of the stored pages (and more than 20). This is what a site configuration that no longer places a section, such as an out-of-date `--static-dir` checkout, looks like. The error lists the pages per top-level path, the published items and the first 50 keys, and exits 2. Fix the configuration, or pass `--allow-deletions` when the deletions are intended. With `--static-dir` in a git checkout that has an upstream, the command warns on stderr when the checkout is behind. The backend's own publish and deploy-render paths have no guard, and `--dry-run` only reports.
+- **Reconcile.** `papyrus system pages project --reconcile [--dry-run] [--json]` compares the published data with the bucket: an item page whose `papyrus-version` is not the published `versionNumber` (or that is missing), the page and state of an item that is no longer published, a listing page whose `papyrus-inputs` is not what the data now yields, a page the projector owns that nothing expects (stale cleanup), and missing or different redirects. It repairs them (or, with `--dry-run`, only reports and exits 1 on drift); a large drift is repaired by `--all`. Theme and code changes are not drift; run `papyrus system pages project --all` after a backend deploy. `--item-pages` re-renders the item pages only. `--only <site-relative prefix>` limits the orphans it considers to that prefix. A reconcile never deletes a plugin's pages unless the plugin is known to be disabled, and a non-dry-run reconcile refuses when the plugin list (from `amplify_outputs.json` `custom.papyrusPlugins`, or `PAPYRUS_PLUGINS`) is unknown or differs from the deployed one; see "Reconcile and plugin pages" in [building-a-papyrus-static-site.md](building-a-papyrus-static-site.md).
+- **Deletion guard.** `project --all` and `--reconcile` (and `papyrus knowledge snapshot write --reproject`) refuse, before writing any page, to delete the pages of an item that stays published, or more than a tenth of the stored pages (and more than 20). This is what a site configuration that no longer places a section, such as an out-of-date `--static-dir` checkout, looks like. The error lists the pages per top-level path, the published items and the first 50 keys, and exits 2. Fix the configuration, or pass `--allow-deletions` when the deletions are intended. With `--static-dir` in a git checkout that has an upstream, the command warns on stderr when the checkout is behind. The backend's own publish and deploy-render paths have no guard, and `--dry-run` only reports.
 
 ### Publish to visible
 
@@ -1129,7 +1205,7 @@ A publish at a scheduled time is a normal publish (PPY-085d0b, `docs/scheduled-p
 
 ### What `content publish` reports, and its exit codes
 
-`papyrus ops content publish --id ID [--verify] [--verify-seconds N] [--json]` reports four stages on their own (PPY-f3b296). A purge or a check that fails never looks like a failed write.
+`papyrus stories publish --id ID [--verify] [--verify-seconds N] [--json]` reports four stages on their own (PPY-f3b296). A purge or a check that fails never looks like a failed write.
 
 | Stage | Statuses | What it means |
 | --- | --- | --- |
@@ -1159,9 +1235,9 @@ A script must check the exit code, not look for a marker in the text. The first 
 
 The edge keeps a page for the cache lifetime (one hour, `s-maxage=3600`, on the production sites; `publication.cache`), and that stays the default. For the moments an edit must be visible now, explicit operations exist (PPY-105508). They are one definition (`src/papyrus_content/page_refresh/operations.py`) behind the command line, the MCP tools and the `refreshSitePages` mutation, so the three cannot differ.
 
-**The one command an editor or agent needs:** `papyrus ops content update-live --story LINEAGE`. It re-projects the Story's page and Markdown twin, invalidates exactly those pages and the index and section pages that list it (both URL forms), then fetches the public page and checks it shows the published version (the source-version marker, below). It prints the paths, the count, the cost and a verdict (`LIVE`, `PURGED BUT THE EDGE IS STILL STALE`, `PURGED, NOT VERIFIED`, `NOT LIVE`, and for a skipped purge `NOT PURGED, THE PAGE IS STALE` or `PROJECTED, NOT PURGED, NOT VERIFIED`). A Story touches more than 5 paths, so the first call is a dry run that lists them; repeat it with `--run` to do it.
+**The one command an editor or agent needs:** `papyrus system pages update-live --story LINEAGE`. It re-projects the Story's page and Markdown twin, invalidates exactly those pages and the index and section pages that list it (both URL forms), then fetches the public page and checks it shows the published version (the source-version marker, below). It prints the paths, the count, the cost and a verdict (`LIVE`, `PURGED BUT THE EDGE IS STILL STALE`, `PURGED, NOT VERIFIED`, `NOT LIVE`, and for a skipped purge `NOT PURGED, THE PAGE IS STALE` or `PROJECTED, NOT PURGED, NOT VERIFIED`). A Story touches more than 5 paths, so the first call is a dry run that lists them; repeat it with `--run` to do it.
 
-| MCP tool | Command (`papyrus ops content ...`) | What it does |
+| MCP tool | Command (`papyrus system content ...`) | What it does |
 | --- | --- | --- |
 | `site_inspect` | `inspect-page --path /articles/x/` or `--story LINEAGE` [`--fix --run`] | Read only. Says exactly what is wrong with a page, stage by stage: the record (every version with state, stage, author and time, the current version and the published pointer), the stored page (`LastModified`, `papyrus-version`, the version it was rendered from by the marker), and the edge (status, age, last-modified, etag, `x-cache`, `s-maxage`, the marker version) for the `/dir/` and `/dir/index.html` forms and the twin. One verdict: `NOT PUBLISHED`, `PUBLISHED BUT NEVER RE-PROJECTED`, `PROJECTED BUT THE EDGE IS STALE` (with the exact command) or `EVERYTHING CURRENT`. `--fix` makes the smallest repair (update-live, or a purge of that page's three exact paths), subject to the same guard, and inspects again. |
 | `site_update_live` | `update-live --story LINEAGE` | The whole loop above. |
@@ -1197,16 +1273,16 @@ Run these with the site's credentials (the authoring role or an SSO profile) and
 
 | Task | Command | When |
 | --- | --- | --- |
-| Re-render every page from the data | `papyrus ops content project --all` | After a backend or theme deploy, after the projector code changes, after a back-fill, to repair large drift |
-| Re-render one item | `papyrus ops content project --item <item-id>` (add `--unpublished` for an item that is not live) | After `import-markus`, or to fix one page |
-| Re-render all item pages only | `papyrus ops content project --item-pages` | After a change to shared page inputs |
-| Re-render listings only | `papyrus ops content project --listings` | Listing code changed |
-| Check the bucket against the data | `papyrus ops content project --reconcile --dry-run` | Routine check; exits 1 on drift |
-| Repair drift | `papyrus ops content project --reconcile` | After a failed projection, or after the dry run reports drift; add `--allow-deletions` only if it refused and the deletions are intended |
-| Render to a local directory instead of S3 | `papyrus ops content project --all --out DIR --static-dir DIR` | Parity checks against another build, local diff before a deploy |
-| Make image renditions for existing media | `papyrus ops content renditions --backfill --dry-run`, then `--backfill` | After enabling `images` in `projection.json` |
-| Copy media originals to the site bucket | `papyrus ops content renditions --backfill --originals` | Sites with `"media": { "originals": true }` |
-| Redo one image | `papyrus ops content renditions --source <srcPath>` | After the pipeline settings change for it, or when a publish says its renditions are missing. Signed in it needs no AWS login (it rewrites the stored picture to wake the site's image function) |
+| Re-render every page from the data | `papyrus system pages project --all` | After a backend or theme deploy, after the projector code changes, after a back-fill, to repair large drift |
+| Re-render one item | `papyrus system pages project --item <item-id>` (add `--unpublished` for an item that is not live) | After `import-markus`, or to fix one page |
+| Re-render all item pages only | `papyrus system pages project --item-pages` | After a change to shared page inputs |
+| Re-render listings only | `papyrus system pages project --listings` | Listing code changed |
+| Check the bucket against the data | `papyrus system pages project --reconcile --dry-run` | Routine check; exits 1 on drift |
+| Repair drift | `papyrus system pages project --reconcile` | After a failed projection, or after the dry run reports drift; add `--allow-deletions` only if it refused and the deletions are intended |
+| Render to a local directory instead of S3 | `papyrus system pages project --all --out DIR --static-dir DIR` | Parity checks against another build, local diff before a deploy |
+| Make image renditions for existing media | `papyrus system pages create-renditions --backfill --dry-run`, then `--backfill` | After enabling `images` in `projection.json` |
+| Copy media originals to the site bucket | `papyrus system pages create-renditions --backfill --originals` | Sites with `"media": { "originals": true }` |
+| Redo one image | `papyrus system pages create-renditions --source <srcPath>` | After the pipeline settings change for it, or when a publish says its renditions are missing. Signed in it needs no AWS login (it rewrites the stored picture to wake the site's image function) |
 
 `project --all` also uploads the site's static files (CSS, scripts, robots, 404 page) and the redirect entries. After a backend deploy that changes the projector or the theme, run `project --all` once; until then pages keep the previous chrome. With `reprojectOnDeploy: true` the deploy does this itself, with no personal credentials (below). A full run of the Anth.us site (230 files and 520 redirects) took 77 seconds.
 
@@ -1214,8 +1290,8 @@ Run these with the site's credentials (the authoring role or an SSO profile) and
 
 A projection that fails never fails the save. The response says `live: false`, the function invokes itself once more asynchronously, and if that also fails Lambda puts the event on the SQS dead-letter queue (its URL is `PAPYRUS_PROJECTION_DLQ_URL` on `content-actions`). A message in the queue means a page may be behind its data. Repair, in this order:
 
-1. Run `papyrus ops content project --reconcile --dry-run` to see what is behind.
-2. Run `papyrus ops content project --reconcile` to fix it. Stale pages, missing redirects and pages of unpublished items are all handled.
+1. Run `papyrus system pages project --reconcile --dry-run` to see what is behind.
+2. Run `papyrus system pages project --reconcile` to fix it. Stale pages, missing redirects and pages of unpublished items are all handled.
 3. Purge the queue only after reconcile reports no drift. The queue is a signal, not a work list: reconcile reads the data, not the queue.
 
 Routine habit: run the dry run after any deploy that touched `content-actions`. Nothing runs it on a schedule yet.
@@ -1224,9 +1300,9 @@ Routine habit: run the dry run after any deploy that touched `content-actions`. 
 
 With `publication.reprojectOnDeploy: true` (the default for the publication a Markus site gets when it sets none; a site that spells `publication` out must set it), the backend deploy renders the whole site itself, so the release to `main` is the only step once the CMS Amplify app builds `main` automatically (branch `enableAutoBuild`, which the app-shell template sets and which the CMS app's `main` branch must keep). Nothing in the path needs a person's AWS access.
 
-1. The deploy runs a custom resource in the site backend. It invokes the content-actions Lambda **synchronously** with the `deploy-render` projection task and waits (the function timeout is 15 minutes; a full Anth.us render took 77 seconds).
+1. The deploy runs a custom resource in the site backend, only when something the render reads changed: its deploy token is a fingerprint (`fp-` and a content hash, `amplify/publication/render-fingerprint.ts`) of the content-actions render code (the definitions of the handler's deploy-render functions and of the modules the render can name, resolved from the source when the hash is computed (`amplify/functions/shared/render_code_hash.py`), so a release that changes only a command, an agent or a function the render never calls does not render, even in a module the render loads; `node scripts/render-code-closure.mjs` prints what it covers; on a consumer site, the hash of it that the npm package ships as `amplify/functions/content-actions/render-code-hash.json`, written by `packages/papyrus/scripts/stage.mjs` and checked by `packages/verify-packages.mjs`, so a Papyrus version bump that does not touch render code does not render), the site's bundled files (projector, `projection.json`, templates, styles, brand pack), the publication settings, the public origin and the enabled plugins, so a deploy that changes none of them leaves the resource's properties as they were and CloudFormation skips it. A rollback is recognised by the status of the stack running it (`UPDATE_ROLLBACK_IN_PROGRESS`) and renders nothing. The resource invokes the content-actions Lambda **synchronously** with the `deploy-render` projection task and waits (the function timeout is 15 minutes; a full Anth.us render took 77 seconds).
    Before it renders, `deploy-render` asks the live GraphQL API by introspection whether it serves every field the tools select (`papyrus_content/live_schema.py`), and waits up to five minutes while it does not. A deploy that adds attributes to a model updates the schema and the Lambda code together, and CloudFormation calls the schema complete before the API reliably validates queries against it (Machines on Machines, 5.107.2: `Field 'versionPublishedAt' in type 'Item' is undefined`). If the fields never arrive the deploy fails naming each missing `Type.field`. The same rule applies to the command-line tool: a `papyrus` version newer than the deployed backend selects fields the backend does not have yet, so deploy the backend release first.
-2. `deploy-render` runs the same render as `project --all`, then runs `reconcile` as a **dry run**. Orphan pages, stale pages and missing redirects are reported and nothing is deleted: `--all` and the dry run never delete. Repair stays a deliberate `papyrus ops content project --reconcile`.
+2. `deploy-render` runs the same render as `project --all`, then runs `reconcile` as a **dry run**. Orphan pages, stale pages and missing redirects are reported and nothing is deleted, with one exception: an orphan page that the projector proves is the old address of a page written now (an edition's listing pages from before its path segments were translated, `es/articles/` for `es/articulos/`) is removed once its old address redirects, and counted in `supersededRemoved`. `--all` and the dry run never delete otherwise. Repair stays a deliberate `papyrus system pages project --reconcile`.
 3. A render that cannot run fails the deploy: if the function crashes or the platform fails (storage, the projector), the custom resource fails, the stack update fails and the Amplify build goes red with the failure in the build log. That is the point of the resource, and a deploy that cannot render is a bad deploy. **A Story whose own content cannot be rendered does not fail it** (markup the site does not know, a missing rendition, a bad citation): the render skips that Story, leaves its page as it was, renders the rest (the only other place a Story's body is parsed is the introduction of a section listing, an item named `index`: that listing is written without its introduction and the Story is reported the same way; feeds, the sitemap, `llms.txt`, `llms-full.txt` and the search index read front matter and the Story's source text and never parse a body) and lists it as `unrenderable` (item id, slug, error) in the result, the Lambda log and the `DeployRenderDrift` count, so the drift alarm is in ALARM for a day after the deploy. **A rollback never fails**: CloudFormation rolls back by updating the resource with the older properties, so an Update whose deploy token (`job-<n>` or `time-<n>`) is older than the one it replaces renders nothing and succeeds. Where a rollback cannot be recognised with certainty, the content rule above still holds: content never fails the resource on any event. Delete never fails. A render that succeeds returns its summary (pages written, redirect count and the drift lists, at most 25 keys each) to the Lambda log and the CloudFormation resource data. The run also writes a CloudWatch embedded-metric line, `Papyrus/Projection` `DeployRenderDrift` (dimension `FunctionName`), and the backend creates an alarm that is in ALARM for a day after any run that found drift.
 
 ##### Recovery: a stack in UPDATE_ROLLBACK_FAILED
@@ -1261,7 +1337,7 @@ Why: Amplify domain management ties a hostname to one app in one account, delete
 
 Order of operations that worked for Pilobol.us and Anth.us (each step reversible until the last):
 
-1. **Project into the bucket without touching live.** Deploy the backend with `backend.publication`, run `papyrus ops content renditions --backfill`, then `project --all`.
+1. **Project into the bucket without touching live.** Deploy the backend with `backend.publication`, run `papyrus system pages create-renditions --backfill`, then `project --all`.
 2. **Prove parity.** Compare the bucket tree with the reader build from the same data (a full-tree diff, modulo cache-bust tokens). On a test distribution, compare status, redirect chain, `cache-control`, `content-type` and body for a list of live paths, every redirect rule, and the 404 behaviour, against the live site.
 3. **Flip the origin** on the existing edge stack with a change set (aliases, certificate and DNS do not move). Poll the hostname every few seconds through the change; the Anth.us flip had zero non-200 in 152 samples.
 4. **Stop triggering the reader.** Remove the reader app id from the site config so a publish no longer starts an Amplify build (the build retries were most of the 9.8 s Pilobol.us publish).
@@ -1273,7 +1349,7 @@ Known differences to expect after a flip: the cache-bust token does not cover me
 
 - **A bad edit.** Restore the previous version of the item in the newsroom and save: that is a normal save and re-projects. S3 versioning keeps earlier copies of each page for 90 days for single-page undelete, but it does not roll back a whole site, and it does not record who changed what.
 - **A bad write to newsroom data.** Every Amplify Data table has point-in-time recovery for 35 days. A restore creates a new table that an operator compares and copies back from; S3 attachments are not covered. See [restoring newsroom data](automated-processes.md#restoring-newsroom-data).
-- **A bad site-code or theme deploy.** Redeploy the previous code, then run `papyrus ops content project --all`. Pages mix old and new chrome for about the length of that run.
+- **A bad site-code or theme deploy.** Redeploy the previous code, then run `papyrus system pages project --all`. Pages mix old and new chrome for about the length of that run.
 - **A bad edge change.** Update the edge stack with the previous template (or the previous change set's template). Aliases and DNS never moved, so this is the whole rollback.
 - **Back to the Amplify reader.** While the reader app still exists and has not been deleted, swap the origin back with the edge stack's previous template and re-enable the reader id in the site config. After the reader app is deleted, this path is gone.
 
@@ -1289,7 +1365,7 @@ A Pretext site is one Amplify `WEB_COMPUTE` app (Next.js), with no S3 site bucke
 
 ### Projection lease (one projection at a time)
 
-Every projection that writes a site bucket (`project`, `project_all`, `project_listings`, `project_item_pages`, a non-dry-run `reconcile`, so also `papyrus ops content project`, `knowledge snapshot --reproject`, the deploy-time render and publish-time item projections) takes a lease first and gives it back in a `finally`. Dry-run reconciles, `--out` and `--from-dir` projections write nothing live and take none.
+Every projection that writes a site bucket (`project`, `project_all`, `project_listings`, `project_item_pages`, a non-dry-run `reconcile`, so also `papyrus system pages project`, `knowledge snapshot --reproject`, the deploy-time render and publish-time item projections) takes a lease first and gives it back in a `finally`. Dry-run reconciles, `--out` and `--from-dir` projections write nothing live and take none.
 
 - Table: `papyrus-projection-locks` (one per account, created by the cloud knowledge run stack). Partition key `publication` (string) is the site bucket name (`PAPYRUS_SITE_BUCKET` or `--bucket`). Attributes: `owner`, `acquiredAt` (ISO), `expiresAt` (epoch seconds, also the DynamoDB TTL attribute), `purpose`.
 - Discovery: env `PAPYRUS_PROJECTION_LOCK_TABLE`, else the SSM String parameter `/papyrus/projection-lock/table-name`. Neither found means no lease and projection runs as before. A parameter that exists but cannot be read (access denied) fails loudly.
@@ -1300,7 +1376,7 @@ Every projection that writes a site bucket (`project`, `project_all`, `project_l
 
 #### Publish builds as jobs (PPY-3acc8d)
 
-AppSync gives a Lambda resolver about 30 seconds, so a `publishItem` that waits for its pages on a large site always looked like a timeout. The CLI's publish (`papyrus ops content publish`, signed-in lane) now sends `{"id", "async": true}`: the function saves the data, starts the build as an asynchronous task of itself and answers at once with `projection: {jobId, state, joined}`, the page's `itemPaths` and `url`. The CLI then asks `publishItem` with `{"id", "jobStatus": true}` every 3 seconds, up to `PAPYRUS_PROJECTION_TIMEOUT_SECONDS` (120), and reports `projected`, `failed` or `still-running` (exit 5, not a failure). The console's Publish button still builds inline; its lease wait is now 20 seconds so it answers inside AppSync's limit, and a held lease schedules the build. `papyrus ops content unpublish` and `papyrus stories retire` do the same (PPY-f171b4): `unpublishItem` takes `{"id", "async": true}`, saves the data, and answers with a job that the CLI follows through `publishItem` `jobStatus`. Rewriting listings, feeds and redirects can outlast AppSync's 30 seconds, so these commands no longer report "Execution timed out" for work that is still going: they end `projected` when the job is done, `still-running` (not a failure) when `PAPYRUS_PROJECTION_TIMEOUT_SECONDS` passes first, and `failed` only when the job fails. A backend that predates this (it builds the pages inside the call) is refused with a message to deploy one that includes PPY-f171b4; there is no fallback to waiting in the call.
+AppSync gives a Lambda resolver about 30 seconds, so a `publishItem` that waits for its pages on a large site always looked like a timeout. The CLI's publish (`papyrus stories publish`, signed-in lane) now sends `{"id", "async": true}`: the function saves the data, starts the build as an asynchronous task of itself and answers at once with `projection: {jobId, state, joined}`, the page's `itemPaths` and `url`. The CLI then asks `publishItem` with `{"id", "jobStatus": true}` every 3 seconds, up to `PAPYRUS_PROJECTION_TIMEOUT_SECONDS` (120), and reports `projected`, `failed` or `still-running` (exit 5, not a failure). The console's Publish button still builds inline; its lease wait is now 20 seconds so it answers inside AppSync's limit, and a held lease schedules the build. `papyrus stories unpublish` and `papyrus stories retire` do the same (PPY-f171b4): `unpublishItem` takes `{"id", "async": true}`, saves the data, and answers with a job that the CLI follows through `publishItem` `jobStatus`. Rewriting listings, feeds and redirects can outlast AppSync's 30 seconds, so these commands no longer report "Execution timed out" for work that is still going: they end `projected` when the job is done, `still-running` (not a failure) when `PAPYRUS_PROJECTION_TIMEOUT_SECONDS` passes first, and `failed` only when the job fails. A backend that predates this (it builds the pages inside the call) is refused with a message to deploy one that includes PPY-f171b4; there is no fallback to waiting in the call.
 
 - Records live in the lock table, under keys of their own (no new table, index or permission): `<bucket>#publish-job#<item id>` (the item's latest job: `jobId`, `state` queued, running, done or failed, `version`, times, and the `outcome` the CLI reports; expires after a day) and `<bucket>#publish-queue` (string set `items`).
 - A request for a story whose job is still queued joins it (that build reads the data when it starts); so does a request for the version a running build is building. A job untouched for 15 minutes is treated as gone.
@@ -1531,9 +1607,9 @@ How a request is served:
 Staging build contract (the generated build spec, `PPY-39f928`, implements it):
 
 ```bash
-PAPYRUS_GRAPHQL_AUTH=iam papyrus ops content export-published --drafts --out content-export --clean
+PAPYRUS_GRAPHQL_AUTH=iam papyrus system content export-published --drafts --out content-export --clean
 python reader/build.py --content content-export --out dist
-papyrus ops content upload-preview --dir dist
+papyrus system deployments upload-preview --dir dist
 ```
 
 Then the CMS Next build (frontend-only, no `backend:` phase). The build runs as
@@ -1544,10 +1620,10 @@ that role's credentials (SigV4) and the role writes `preview/*`, which the stora
 grants to no user. No token is minted.
 
 The static reader build is different: it runs
-`papyrus ops content export-published --auth guest --out content-export --clean`
+`papyrus system content export-published --auth guest --out content-export --clean`
 with no AWS credentials of its own (Cognito guest read).
 
-`papyrus ops content upload-preview --dir DIR [--bucket B] [--prefix preview/] [--json]`
+`papyrus system deployments upload-preview --dir DIR [--bucket B] [--prefix preview/] [--json]`
 syncs DIR to the prefix: new or changed files are uploaded (sha256 in object
 metadata, content type from the extension, `Cache-Control: no-store`), keys
 under the prefix that are not in DIR are deleted, any prefix other than

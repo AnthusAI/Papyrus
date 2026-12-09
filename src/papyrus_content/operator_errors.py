@@ -32,7 +32,7 @@ class GraphQLTimeoutError(GraphQLRequestError):
 def credential_recovery_guidance() -> str:
     from .user_auth_mode import user_auth_requested
     if user_auth_requested():
-        return "Check your newsroom identity/publication permissions with `papyrus auth status`; renew with `papyrus login` if needed."
+        return "Check your newsroom identity/publication permissions with `papyrus whoami --no-renew`; renew with `papyrus login` if needed."
     profile = os.environ.get("AWS_PROFILE", "").strip() or "<profile>"
     return (f"This call used the operator lane (AWS credentials, chosen with --auth iam or PAPYRUS_GRAPHQL_AUTH=iam); that session may have "
             f"expired or lack access. Run `aws sso login --profile {profile}` and retry.")

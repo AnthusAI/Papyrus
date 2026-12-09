@@ -3,7 +3,7 @@
   "title": "Shape attributes reach the public front end",
   "description": "Expose shape, shelf life and pin-until to site projectors (and to the StandardMarkusProjector work) through item summaries, so a front page can order items by recency scaled by shape shelf life and keep pinned features in the lead. Coordinate with the standard Markus front end; the pilot site needs this for its inverted-pyramid front page.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 3,
   "assignee": null,
   "creator": null,
@@ -15,10 +15,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "3b3b7883-6160-48fb-9925-d0632fc4ccc9",
+      "author": "home",
+      "text": "Superseded by 'Story types belong to the site' (Ryan 2026-12-08).",
+      "created_at": "2026-12-09T00:14:32.395736Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-21T01:08:01.281056Z",
-  "updated_at": "2026-10-21T01:08:07.372820Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:32.512596Z",
+  "closed_at": "2026-12-09T00:14:32.512553Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -99,7 +99,9 @@ def broadcast_with(rt: Runtime, event: Mapping[str, Any]) -> dict[str, Any]:
     operation = event.get("operation")
     try:
         if operation == "submit":
-            rt.broadcaster.submit(account_id=str(event["accountId"]), event_id=str(event["eventId"]), text=str(event["text"]), url=str(event["url"]))
+            image = event.get("image")
+            rt.broadcaster.submit(account_id=str(event["accountId"]), event_id=str(event["eventId"]), text=str(event["text"]), url=str(event["url"]),
+                                  image=image if isinstance(image, Mapping) else None, image_required=event.get("shareImageRequired") is True)
             return {"ok": True}
         if operation == "delivery":
             return {"ok": True, "delivery": view_payload(rt.broadcaster.delivery(str(event["eventId"])))}

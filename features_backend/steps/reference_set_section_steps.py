@@ -2,8 +2,6 @@
 function runs in `scripts/test-reference-section.ts`. No network, login or AWS."""
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import subprocess
 import sys
@@ -17,16 +15,16 @@ if str(REPO_ROOT / "src") not in sys.path:
 
 from papyrus_content.reference_section import DESCRIPTIONS, call_tool  # noqa: E402
 from papyrus_content.reference_section_test import FakeClient  # noqa: E402
-from papyrus_content.references_commands import references_set_section  # noqa: E402
+from papyrus_content.reference_section import format_line, set_reference_section  # noqa: E402
 
 SECURITY = "machines-on-machines#security"
 
 
 def run_cli(client, flags):
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        references_set_section(flags, client=client)
-    return out.getvalue()
+    """What `papyrus references set-section` prints, from the library it runs: ``--section NAME``, ``--clear``, ``--dry-run`` and ``--json``."""
+    options = {name: flags[index + 1] for index, name in enumerate(flags[:-1]) if name == "--section"}
+    result = set_reference_section(client, reference="ref", section=options.get("--section"), clear="--clear" in flags, dry_run="--dry-run" in flags)
+    return json.dumps(result, indent=2, sort_keys=True) if "--json" in flags else format_line(result) + "\n"
 
 
 @given("an accepted Reference with a note, a four star rating and no section")

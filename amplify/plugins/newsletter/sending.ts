@@ -20,11 +20,17 @@ export const newsletterFunctionName = (siteId: string) => `papyrus-newsletter-${
 export const newsletterWorkerName = (siteId: string) => `papyrus-newsletter-send-${siteId}`;
 export const newsletterSendQueueName = (siteId: string) => `papyrus-newsletter-send-${siteId}`;
 
-/** The AppSync fields the `newsletter` function reads and writes through the content API (the roundup draft, the issue's Item, and the published item an alert is about). */
+/**
+ * The AppSync fields the `newsletter` function and its send worker call as themselves: the Stories a roundup is drawn from and the issue's archive Story (Items), the same fields the
+ * function has always had. The Announcement, Delivery, `announces` relation and attachment records are NOT here on purpose: model access is granted at the schema to Amplify functions, and a
+ * plugin's Lambda cannot be named there, so an IAM field would reach the API and the models would still refuse it. Those records are reached through the site's `content-actions`
+ * function, which holds the grant (`records_door.py`, field `recordsDoor`); the function and the worker may invoke it, and nothing else of the records.
+ */
 export const NEWSLETTER_APPSYNC_FIELDS = [
   "Query/fields/getItem",
   "Query/fields/getPublishedItem",
   "Query/fields/listPublishedItems",
+  "Query/fields/listItemsByLineageAndVersion",
   "Mutation/fields/createItem",
   "Mutation/fields/updateItem",
 ];
@@ -137,6 +143,17 @@ export function wireSending(inputs: SendingInputs): { queue: Queue; deadLetterQu
     code,
   });
   worker.addEventSource(new SqsEventSource(queue, { batchSize: 1 }));
+  // The worker settles the attempt when the last reader is accounted for: it reaches the records through the content-actions function (the door) and makes and publishes the issue's archive Story.
+  connectToSiteApi(worker, context.graphqlEndpoint);
+  worker.addToRolePolicy(
+    new PolicyStatement({
+      effect: Effect.ALLOW,
+      actions: ["appsync:GraphQL"],
+      resources: NEWSLETTER_APPSYNC_FIELDS.map(
+        (field) => `arn:${stack.partition}:appsync:${stack.region}:${stack.account}:apis/${context.graphqlApiId}/types/${field}`,
+      ),
+    }),
+  );
   table.grantReadWriteData(worker);
   queue.grantSendMessages(worker);
   contentActions.grantInvoke(worker);

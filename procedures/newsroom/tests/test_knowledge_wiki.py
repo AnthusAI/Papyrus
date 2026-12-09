@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 import pytest
 import yaml
@@ -203,10 +205,11 @@ def test_the_wiki_commands_take_the_operator_lane_and_say_which_backend(client, 
     outputs.write_text('{"data": {"url": "https://example123.appsync-api.us-east-1.amazonaws.com/graphql"}}', encoding="utf-8")
     monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH", raising=False)
     monkeypatch.delenv("PAPYRUS_GRAPHQL_ENDPOINT", raising=False)
-    run(wiki_commands.knowledge_wiki_sync, "--auth", "iam", "--amplify-outputs", str(outputs))
+    # The command names its lane and endpoint in the process environment, as every command does. Restore the whole environment afterwards: monkeypatch.delenv would restore the values
+    # the command set (it records what it finds), and the next test file in the process (test_newsroom_tools) would then see an endpoint and a lane it never asked for.
+    with mock.patch.dict(os.environ):
+        run(wiki_commands.knowledge_wiki_sync, "--auth", "iam", "--amplify-outputs", str(outputs))
     assert "knowledge\tauth\tiam\texample123.appsync-api.us-east-1.amazonaws.com" in capsys.readouterr().err
-    monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH")
-    monkeypatch.delenv("PAPYRUS_GRAPHQL_ENDPOINT")
 
 
 def test_a_generated_or_rejected_entity_gets_no_page_and_a_removed_one_is_reported(client, capsys):
@@ -577,16 +580,18 @@ def test_the_wiki_settings_are_checked():
 
 def test_the_operator_command_routes_wiki_sync_and_publish(monkeypatch):
     from papyrus import cli
+    from papyrus_content.knowledge_wiki import commands
 
     calls = []
-    monkeypatch.setattr(cli, "_delegate_content", lambda group, command, flags: calls.append((group, command, flags)))
-    assert cli._map_knowledge("wiki", ["sync", "--apply"]) == 0 and cli._map_knowledge("wiki", ["publish", "--all-drafts", "--actor", "ai"]) == 0
-    assert calls == [("knowledge", "wiki-sync", ["--apply"]), ("knowledge", "wiki-publish", ["--all-drafts", "--actor", "ai"])]
-    with pytest.raises(ValueError, match="sync or publish"):
-        cli._map_knowledge("wiki", [])
+    monkeypatch.setattr(commands, "knowledge_wiki_sync", lambda flags: calls.append(("sync", flags)))
+    monkeypatch.setattr(commands, "knowledge_wiki_publish", lambda flags: calls.append(("publish", flags)))
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")   # an operator command: the run names its lane
+    assert cli.main(["knowledge", "wiki", "sync", "--apply"]) == 0 and cli.main(["knowledge", "wiki", "publish", "--all-drafts", "--actor", "ai"]) == 0
+    assert calls == [("sync", ["--apply"]), ("publish", ["--all-drafts", "--actor", "ai"])]
+    assert cli.main(["knowledge", "wiki"]) == 0   # the sub-noun lists its two commands
     from papyrus_content.cli import is_ported_command
 
-    assert is_ported_command("knowledge", "wiki-sync") and is_ported_command("knowledge", "wiki-publish")
+    assert not is_ported_command("knowledge", "wiki-sync") and not is_ported_command("knowledge", "wiki-publish")   # the old dispatch no longer serves them
 
 
 def test_markus_accepts_the_include_directive_so_a_page_can_be_saved(client):
@@ -746,7 +751,10 @@ def test_a_page_marked_retired_by_an_earlier_run_comes_back_as_a_draft_when_its_
     assert live(mixed, AUTHOR_SLUG)
 
 
-def test_the_snapshot_links_only_public_kinds_and_leaves_bookkeeping_kinds_out(mixed, tmp_path):
+def test_the_snapshot_links_only_public_kinds_and_leaves_bookkeeping_kinds_out(mixed, tmp_path, monkeypatch):
+    from papyrus_content.knowledge_snapshot.commands_test import snapshot_context
+
+    monkeypatch.setattr(snapshot_commands, "_context_for", lambda _client, options: snapshot_context(Path(options["out"])))  # the site's projector
     out = tmp_path / "snapshot"
     snapshot_commands.knowledge_snapshot(["--out", str(out), "--as-of", "2026-10-19", "--entity-href", "/wiki/{slug}/", "--vocabulary", vocabulary(tmp_path)])
     index = json.loads((out / "_data" / "knowledge" / "index.json").read_text())
@@ -792,11 +800,11 @@ def test_the_wiki_publish_command_reports_a_projection_that_failed(client, capsy
     describe(client, ACME, "Acme Loom makes small looms.")
     sync(client, "--apply")
     page_id = pages(client)[ACME_SLUG]["id"]
-    failed = {"projection": {"ok": False, "error": "ValueError: boom", "retry": f"papyrus ops content publish --id {page_id}"}}
+    failed = {"projection": {"ok": False, "error": "ValueError: boom", "retry": f"papyrus stories publish --id {page_id}"}}
     monkeypatch.setattr(wiki_commands, "run_site_triggers", lambda *args, **kwargs: failed)
     capsys.readouterr()
     with pytest.raises(SystemExit):
         run(wiki_commands.knowledge_wiki_publish, page_id, "--actor", "ai", "--apply", "--on", DAY)
     out = capsys.readouterr().out
-    assert f"item {page_id} is published but its page was not projected: ValueError: boom" in out and f"retry: papyrus ops content publish --id {page_id}" in out
+    assert f"item {page_id} is published but its page was not projected: ValueError: boom" in out and f"retry: papyrus stories publish --id {page_id}" in out
     assert client.get_record("PublishedItem", published_item_id_for(pages(client)[ACME_SLUG]["lineageId"])) is not None

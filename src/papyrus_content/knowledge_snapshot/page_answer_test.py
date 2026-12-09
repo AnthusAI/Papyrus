@@ -8,6 +8,7 @@ from pathlib import Path
 from ..knowledge_cloud import ai_review
 from ..knowledge_wiki.sync import eligible_nodes, entity_specs
 from . import commands
+from . import review_drivers_test as drivers
 from .actors import ACTOR_HUMAN, Actor, decode_review
 from .builder import build_files
 from .commands_test import client, run  # noqa: F401
@@ -76,7 +77,7 @@ def test_an_editors_decision_is_never_overwritten_by_a_run(client, tmp_path):
 def test_a_rejected_concept_gets_no_answer(client, tmp_path):
     publish(tmp_path, ("Tern Migration", 0.9, 3))
     node = node_named(client, "Tern Migration")
-    run(commands.knowledge_entities_reject, "--key", node["nodeKey"], "--actor", "human")
+    run(drivers.knowledge_entities_reject, "--key", node["nodeKey"], "--actor", "human")
     publish(tmp_path, ("Tern Migration", 0.1, 5), run_name="later.json")
     assert decode_page_answer(node_named(client, "Tern Migration")[PAGE_FIELD]).score == 0.9
 
@@ -176,7 +177,7 @@ def test_the_page_command_gives_takes_and_hands_back_and_says_what_it_does(clien
 def test_the_page_command_refuses_a_rejected_concept(client, tmp_path):
     publish(tmp_path, ("Tern Migration", 0.2, 3))
     key = node_named(client, "Tern Migration")["nodeKey"]
-    run(commands.knowledge_entities_reject, "--key", key, "--actor", "human")
+    run(drivers.knowledge_entities_reject, "--key", key, "--actor", "human")
     try:
         run(commands.knowledge_entities_page, "--key", key, "--set", "yes", "--actor", "human")
     except ValueError as error:
@@ -188,7 +189,7 @@ def test_the_page_command_refuses_a_rejected_concept(client, tmp_path):
 def test_concepts_are_listed_for_review_by_page_score_with_the_document_count_and_no_cut_off(client, tmp_path, capsys):
     publish(tmp_path, ("Alder Study", 0.40, 9), ("Birch Study", 0.91, 2), ("Cedar Study", 0.91, 7), ("Dune Study", None, None), ("Elm Study", 0.0, 1))
     capsys.readouterr()
-    run(commands.knowledge_entities_list)
+    run(drivers.knowledge_entities_list)
     lines = [line for line in capsys.readouterr().out.splitlines() if line.count("\t") > 3]
     names = [line.split("\t")[3] for line in lines]
     assert names == ["Cedar Study", "Birch Study", "Alder Study", "Elm Study", "Dune Study"]  # score, then documents; no answer last; nothing dropped

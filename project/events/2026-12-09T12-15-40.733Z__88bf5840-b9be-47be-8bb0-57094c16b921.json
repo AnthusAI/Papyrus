@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "88bf5840-b9be-47be-8bb0-57094c16b921",
+  "issue_id": "PPY-7da615a3-d101-4398-b432-517824c15ff4",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T12:15:40.733Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Explain the three modes, how a site administrator selects one policy for the whole publication, and how templates present the eligible history. Include a worked example from the first recorded contribution to publication and correction, plus provenance limits, historical coverage and the existing sensitive-material suppression workflow. Explain that ordinary publication applies the policy automatically without story-by-story configuration or history approval. Verify the deployed page and links.",
+        "to": "Explain the three modes, how a site administrator selects one policy for the whole publication, and how templates present the eligible history. Include a worked example from the first recorded contribution to publication and correction, plus provenance limits, gaps in retained history and the existing sensitive-material suppression workflow. Explain that enabling Full includes eligible records already on the site, regardless of when that mode was enabled, and does not reset the history. Explain that ordinary publication applies the policy automatically without story-by-story configuration or history approval. Verify the deployed page and links."
+      }
+    }
+  }
+}
