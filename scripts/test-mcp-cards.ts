@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cardCommands, listMcpAppResources, readMcpAppResource, withMcpAppMetadata } from "../lib/mcp/cards";
+import { listMcpAppResources, readMcpAppResource, withMcpAppMetadata } from "../lib/mcp/cards";
 
 const resources = listMcpAppResources();
 assert.equal(resources.length, 1);
@@ -18,15 +18,13 @@ assert.throws(() => readMcpAppResource("ui://papyrus/story"));
 assert.equal(withMcpAppMetadata({name: "papyrus", inputSchema: {}})._meta?.ui.resourceUri, resources[0].uri);
 assert.equal(withMcpAppMetadata({name: "papyrus_write", inputSchema: {}})._meta, undefined);
 assert.equal(withMcpAppMetadata({name: "reader_submit", inputSchema: {}})._meta, undefined);
-assert.deepEqual(cardCommands, [
-  "stories show", "stories list-evidence", "stories next-steps", "stories set-rating",
-  "references show", "references approve", "references reject", "references set-rating",
-  "reviews list", "reviews show", "reviews answer",
-]);
 // The card reads through papyrus, writes through papyrus_write with argv, and carries the commands it may use as data.
 const html = readMcpAppResource(resources[0].uri).contents[0].text;
 assert.match(html, /read = argv => call\('papyrus', argv\)/);
 assert.match(html, /write = argv => call\('papyrus_write', argv\)/);
-assert.match(html, /"references approve"/);
+// The markup is a module constant, so the resource needs no file read (a read from the working directory is not bundled with the route).
+assert.match(html, /^<!doctype html>/);
+assert.match(html, /availableCommands/);
+assert.match(html, /available\.has\('references approve'\)/);
 assert.doesNotMatch(html, /references_decide|stories_show|set-stars|availableTools/);
 console.log("MCP App resource checks passed");

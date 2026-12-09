@@ -3,6 +3,7 @@ import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import { PolicyStatement } from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import { Provider } from "aws-cdk-lib/custom-resources";
+import type { IConstruct } from "constructs";
 
 export const REPROJECT_ON_DEPLOY_TIMEOUT_SECONDS = 900;
 export const DEPLOY_RENDER_METRIC_NAMESPACE = "Papyrus/Projection";
@@ -116,7 +117,12 @@ exports.handler = async (event) => {
  * deleted, except the pages the render proves nothing writes any more). The token is a property, a fingerprint of the render's inputs, so CloudFormation
  * runs the resource again exactly when one of them changed. No property may change on a deploy that changes none of them.
  */
-export function addReprojectOnDeploy(stack: Stack, contentActions: lambda.IFunction, deployToken: string): CustomResource {
+export function addReprojectOnDeploy(
+  stack: Stack,
+  contentActions: lambda.IFunction,
+  deployToken: string,
+  options: { after?: IConstruct[] } = {},
+): CustomResource {
   const handler = new lambda.Function(stack, "DeployRenderHandler", {
     runtime: lambda.Runtime.NODEJS_20_X,
     handler: "index.handler",
@@ -143,8 +149,13 @@ export function addReprojectOnDeploy(stack: Stack, contentActions: lambda.IFunct
     alarmDescription:
       "The last post-deploy render found drift between the published content and the site store (stale pages, orphan pages or redirects). Nothing was deleted; run papyrus system pages project --reconcile to repair.",
   });
-  return new CustomResource(stack, "ReprojectOnDeploy", {
+  const render = new CustomResource(stack, "ReprojectOnDeploy", {
     serviceToken: provider.serviceToken,
     properties: { FunctionName: contentActions.functionName, Task: DEPLOY_RENDER_TASK, DeployToken: deployToken },
   });
+  // New redirects and pages never go live before the edge function that serves them (an id address needs the new function).
+  for (const construct of options.after ?? []) {
+    render.node.addDependency(construct);
+  }
+  return render;
 }

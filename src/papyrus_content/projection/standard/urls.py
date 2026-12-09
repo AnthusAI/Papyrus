@@ -51,11 +51,20 @@ class UrlPolicy:
         """The site-relative key of an object key under the base path; ``None`` for a key outside it."""
         return key[len(self.root):] if key.startswith(self.root) else None
 
-    def item_key(self, section: SectionConfig | None, slug: str) -> str:
+    def item_key(self, section: SectionConfig | None, slug: str, public_id: str | None = None) -> str:
+        """Where an item page is stored. With ``urls.storyAddress: "id"`` a Story (the caller passes its ``public_id``) lives at ``<base>/<id>/index.html``
+        whatever the style, once and for every slug it is ever given; everything else is stored under its slug."""
         base = f"{section.base}/" if section is not None and section.base else ""
+        if public_id is not None and self.settings.story_address == "id" and base:
+            return self.key(f"{base}{public_id}/index.html")
         if self.settings.url_style == "directory":
             return self.key(f"{base}{slug}/index.html")
         return self.key(f"{base}{slug}.html")
+
+    def item_url(self, section: SectionConfig | None, public_id: str, slug: str) -> str:
+        """The public path of a Story at its id address, ``/<base>/<id>/<slug>/``: the id selects the Story and the slug is decoration (named, never matched)."""
+        base = f"{section.base}/" if section is not None and section.base else ""
+        return self.path(f"{base}{public_id}/{slug}/")
 
     def listing_key(self, base: str, page: int = 1) -> str:
         """``base/index.html`` for page 1, ``base/page/N/index.html`` after it; ``base`` may be empty (the root)."""

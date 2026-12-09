@@ -1,0 +1,22 @@
+{
+  "id": "PPY-9994bfc7-74ec-4e7d-9ef1-88024f157428",
+  "title": "URL 13. Watch for 404s on MoM for two weeks after the switch",
+  "description": "Ryan 2026-12-09: CloudFront standard access logs (built-in) for the MoM distribution to CloudWatch Logs, defined in the MoM edge stack and deployed by the pipeline, 30-day retention. Saved Logs Insights query: 404s by path, count, referrer, user agent. Metric filter + alarm on a 404 jump. On before the switch for a baseline. For two weeks after the switch: daily report to Ryan of old Story addresses real people hit (bots filtered). No redirect mechanism; any fix is Ryan's case-by-case decision (CloudFront has no rule-based redirect without a function; S3 object redirects need the website endpoint).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T20:56:49.460757Z",
+  "updated_at": "2026-12-09T20:56:49.460856Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

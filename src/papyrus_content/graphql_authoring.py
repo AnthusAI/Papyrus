@@ -209,6 +209,7 @@ PUBLISHED_MEDIA_ASSET_FIELDS = (
     "id sourceMediaAssetId tenantId publishedItemId sourceItemId itemLineageId type role sortKey storagePath externalUrl alt "
     "caption credit width height aspectRatio focalX focalY minHeight preferredHeight maxHeight crop wrapsText metadata"
 )
+PUBLIC_ID_CLAIM_FIELDS = "id tenantId publicId languageGroupId itemLineageId claimedAt"
 ITEM_TAG_FIELDS = "id itemId tagId itemType itemStatus tagSlug publishedAt"
 TAG_FIELDS = "id slug label type description"
 SEMANTIC_NODE_FIELDS = (
@@ -267,6 +268,7 @@ LIST_DEFINITIONS: dict[str, dict[str, str]] = {
     "PublishedItemSummary": {"field": "listPublishedItems", "fields": PUBLISHED_ITEM_SUMMARY_FIELDS},
     "MediaAsset": {"field": "listMediaAssets", "fields": MEDIA_ASSET_FIELDS},
     "PublishedMediaAsset": {"field": "listPublishedMediaAssets", "fields": PUBLISHED_MEDIA_ASSET_FIELDS},
+    "PublicIdClaim": {"field": "listPublicIdClaims", "fields": PUBLIC_ID_CLAIM_FIELDS},
     "ItemTag": {"field": "listItemTags", "fields": ITEM_TAG_FIELDS},
     "Tag": {"field": "listTags", "fields": TAG_FIELDS},
     "SemanticNode": {"field": "listSemanticNodes", "fields": SEMANTIC_NODE_FIELDS},
@@ -1573,6 +1575,20 @@ class PapyrusGraphQLAuthoringClient:
             input_payload = with_item_language(input_payload, self._language_source(input_payload, None), self.primary_language())
         prepared = self._prepared_payload(model_name, input_payload)
         self.graphql(MUTATIONS[model_name]["create"], {"input": prepared})
+
+    def create_record_if_absent(self, model_name: str, input_payload: dict[str, Any]) -> bool:
+        """Create a row only when no row has its id, in one conditional write (the create mutation fails its condition when the id exists). False when the id
+        was already taken, so another writer got there first; any other failure raises."""
+        if model_name not in MUTATIONS:
+            raise ValueError(f"Unsupported model for create: {model_name}")
+        prepared = self._prepared_payload(model_name, input_payload)
+        try:
+            self.graphql(MUTATIONS[model_name]["create"], {"input": prepared})
+        except Exception as error:   # noqa: BLE001 - only a failed condition is an answer; anything else is the caller's to see
+            if _CONDITION_FAILED.search(str(error)):
+                return False
+            raise
+        return True
 
     def upsert(self, model_name: str, input_payload: dict[str, Any]) -> str:
         prepared = self._prepared_payload(model_name, input_payload)

@@ -15,7 +15,7 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:show", "stories", "show", "Discover", "Read a Story's current version, or one saved version.",
          "Read the current version of a Story: its editorial metadata, linked References and Concepts, rating signals and schedule. --version N reads the text of saved version N instead. "
          "--bucket day, week or none sets the rolling window the signals are counted in. The version-id and revision it prints are what the write commands must quote.",
-         ("papyrus stories show story-1", "papyrus stories show story-1 --version 3", "papyrus stories show story-1 --bucket week"), positionals=(ID,)),
+         ("papyrus stories show story-1", "papyrus stories show story-1 --version 3", "papyrus stories show story-1 --bucket week"), positionals=(ID,), card=True),
     Verb("stories:list-versions", "stories", "list-versions", "Discover", "List a Story's saved versions without their text.",
          "List every saved version of a Story: who saved it, when, why and where the Story stood, without the text. Read one version's text with stories show --version N.",
          ("papyrus stories list-versions story-1",), positionals=(ID,)),
@@ -46,7 +46,7 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:set-rating", "stories", "set-rating", "Write & Edit", "Rate a Story from 1 to 5 stars.",
          f"Set a Story's star rating, recorded as the person you are signed in as. --dry-run checks the version and revision and says what would change without writing. --agent NAME records which agent made the rating ({{person}} via cli (NAME)). {STALE} A rating is removed with stories clear-rating.",
          ("papyrus stories set-rating story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --stars 3", "papyrus stories set-rating story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --stars 4 --agent Claude --dry-run"),
-         positionals=(ID,), flags={**REV_FLAGS, "agentLabel": "agent"}),
+         positionals=(ID,), flags={**REV_FLAGS, "agentLabel": "agent"}, card=True),
     Verb("stories:clear-rating", "stories", "clear-rating", "Write & Edit", "Remove a Story's star rating.",
          f"Remove the Story's rating, who rated it and when, through the same conditional write as set-rating. {STALE}",
          ("papyrus stories clear-rating story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]'",), positionals=(ID,), flags=REV_FLAGS),
@@ -56,10 +56,10 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus stories localize story-1 --language es-419",), positionals=(ID,)),
     # --- Checklist & Links ----------------------------------------------------------------------------------------------------------------------
     Verb("stories:list-evidence", "stories", "list-evidence", "Checklist & Links", "List the evidence linked to a Story.",
-         f"List the evidence linked to a Story. {PAGE_HELP}", ("papyrus stories list-evidence story-1 --limit 20",), positionals=(ID,)),
+         f"List the evidence linked to a Story. {PAGE_HELP}", ("papyrus stories list-evidence story-1 --limit 20",), positionals=(ID,), card=True),
     Verb("stories:next-steps", "stories", "next-steps", "Checklist & Links", "Show where a Story stands in its procedure and what is next.",
          "Show each step of the procedure with its state, the next step, and under suggest the exact command that does each step still to do. A value only you know (a reason, the stars, your findings) is listed under needs and is not guessed. --verbose adds each step's role and status.",
-         ("papyrus stories next-steps story-1", "papyrus stories next-steps story-1 --verbose"), positionals=(ID,)),
+         ("papyrus stories next-steps story-1", "papyrus stories next-steps story-1 --verbose"), positionals=(ID,), card=True),
     Verb("stories:complete-step", "stories", "complete-step", "Checklist & Links", "Mark one step of a Story's checklist.",
          "Mark the checklist step named by --step (a name stories next-steps prints) as done (the default), skipped or not_applicable, and record who did it and when. A skipped or not-applicable step needs --reason; a review step needs --note with the findings to be done. "
          "An agent closes a review of people only on a person's instruction: --on-instruction-of names the person and --quote gives their words, both recorded with the change; without them it is refused. --evidence names what proves the step.",

@@ -15,6 +15,8 @@ from pathlib import PurePosixPath
 
 from ...authors import Author, normalize_authors
 from ...quality_floor import meets_floor
+from ...content_item_lifecycle import is_story_item_type
+from ...story_public_id import public_id_of
 from ..model import ItemSummary
 from ..public_data import SUMMARY_FIELD_NAMES, clipped, tags_of
 from .config import SectionConfig, StandardSettings
@@ -152,6 +154,18 @@ def build_entries(items, settings: StandardSettings, policy: UrlPolicy, derive=N
     return entries
 
 
+def is_id_addressed(summary: ItemSummary, section: SectionConfig | None, settings: StandardSettings) -> bool:
+    """Whether the item is a Story served at ``/<base>/<id>/<slug>/`` (``urls.storyAddress: "id"``): a Story (not a concept, a page or the home source) of a
+    group that has a URL base. Everything else keeps its slug address."""
+    return (
+        settings.story_address == "id"
+        and section is not None
+        and bool(section.base)
+        and is_story_item_type(summary.type)
+        and summary.type not in settings.wiki.types
+    )
+
+
 def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: UrlPolicy, derive=None, accept=None) -> StandardEntry | None:
     if PurePosixPath(summary.output_path).name.startswith(("_", ".")):
         return None
@@ -170,7 +184,9 @@ def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: 
             return None  # the section's introduction: shown above its listing, not a listed page of its own
     front_matter = summary.front_matter
     has_page = section.pages if section is not None else True
-    key = policy.item_key(section, summary.slug) if has_page else None
+    public_id = public_id_of(summary) if has_page and is_id_addressed(summary, section, settings) else None
+    key = policy.item_key(section, summary.slug, public_id) if has_page else None
+    url = (policy.item_url(section, public_id, summary.slug) if public_id is not None else policy.url_for_key(key)) if key else None
     link = first_text(front_matter, (section.link_field, "url", "sourceUrl", "link")) if (section is not None and not has_page) else None
     listings = settings.listings
     draft = (
@@ -197,7 +213,7 @@ def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: 
         summary=summary,
         section=section,
         key=key,
-        url=policy.url_for_key(key) if key else None,
+        url=url,
         title=entry_title(summary),
         summary_text=clipped(first_text(front_matter, settings.summary_fields or SUMMARY_FIELDS), 300),
         date=date,

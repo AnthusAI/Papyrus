@@ -995,6 +995,7 @@ Deployments, costs and site settings.
 | `papyrus system search-document rebuild [FLAGS...]` | Build the search document from the Stories and References that exist. | operator | CLI only |
 | `papyrus system content recount-newsroom-summary [FLAGS...]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [FLAGS...]` | Write the feed keys on records that predate them. | cli | CLI only |
+| `papyrus system content backfill-public-id-claims [FLAGS...]` | Claim the public id of every published Story. | cli | CLI only |
 | `papyrus system content backfill-operational-indexes [FLAGS...]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |
 | `papyrus system content prune-attachments [FLAGS...]` | Remove stored payloads whose owner record is gone. | cli | CLI only |
 | `papyrus system messages repair-status [FLAGS...]` | Give Messages that have no status the active status. | cli | CLI only |

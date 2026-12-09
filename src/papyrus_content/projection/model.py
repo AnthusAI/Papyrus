@@ -36,6 +36,8 @@ class ItemSummary:
     #: A translation's kind from its version's ``metadata.localization.translation`` (``machine`` or ``imported``). The page's translation notice says an AI
     #: translated a machine translation and nothing of who wrote an imported one; None for a Story of its own.
     translation_kind: str | None = None
+    #: ``metadata.publicId``: the 8 hex characters a person pinned as the Story's public id (``story_public_id.py``); None when the id is computed.
+    public_id_override: str | None = None
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,10 @@ class ProjectionReport:
     unchanged: list[str] = field(default_factory=list)
     #: Items whose content could not be rendered (a deploy-time render only): ``{itemId, slug, error}``. Their pages are left as they are.
     unrenderable: list[dict] = field(default_factory=list)
+    #: A whole-site render only: how many redirects the redirect store holds when it ends, and how many of them this render wrote for a path a page left (a
+    #: Story that moved to its id address leaves its slug address, its Markdown twin and its aliases as legacy sources).
+    redirect_store_count: int = 0
+    legacy_sources: int = 0
 
     @property
     def ok(self) -> bool:
