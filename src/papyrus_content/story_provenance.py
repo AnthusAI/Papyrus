@@ -1,0 +1,88 @@
+"""Self-reported authorship of an edit. Authentication and permissions remain the caller's."""
+from __future__ import annotations
+
+import json
+import os
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+DECLARATION_ENV = "PAPYRUS_PROVENANCE"
+_current: ContextVar[dict | None] = ContextVar("story_edit_provenance", default=None)
+AI_FIELDS = ("executionMode", "agentVendor", "agentProduct", "modelName", "modelVersionStatus", "modelVersion")
+
+
+def declaration(raw, *, agent_only: bool = False) -> dict:
+    if not isinstance(raw, dict) or raw.get("actorKind") not in ("agent", "person"):
+        raise ValueError("Declare provenance with actorKind person or agent before running a Papyrus command. See papyrus guide provenance.")
+    if set(raw) - {"actorKind", *AI_FIELDS}:
+        raise ValueError("Only actorKind, executionMode, agentVendor, agentProduct, modelName, modelVersion and modelVersionStatus may be declared.")
+    if raw["actorKind"] == "person":
+        if agent_only or len(raw) != 1:
+            raise ValueError("An agent must declare actorKind agent, including when acting for a person.")
+        return {"actorKind": "person"}
+    if raw.get("executionMode") not in ("interactive", "autonomous"):
+        raise ValueError("Declare executionMode interactive or autonomous.")
+    if raw.get("modelVersionStatus") not in ("reported", "unavailable"):
+        raise ValueError("Declare modelVersionStatus reported or unavailable.")
+    required = ["agentVendor", "agentProduct", "modelName"]
+    if raw["modelVersionStatus"] == "reported":
+        required.append("modelVersion")
+    elif raw.get("modelVersion") is not None:
+        raise ValueError("Omit modelVersion when it is unavailable.")
+    for key in required:
+        if not isinstance(raw.get(key), str) or not raw[key].strip():
+            raise ValueError(f"Declare a nonempty {key}.")
+    return {key: value.strip() for key, value in raw.items() if value is not None}
+
+
+def cli_declaration() -> dict:
+    from .actor_identity import AGENT, actor_kind
+
+    try:
+        value = json.loads(os.environ.get(DECLARATION_ENV) or "null")
+        return declaration(value, agent_only=actor_kind() == AGENT)
+    except ValueError as error:
+        raise ValueError(f"Set {DECLARATION_ENV} for the CLI session. {error}") from error
+
+
+def verified_declaration(value, *, lane: str, subject: str | None, client=None) -> dict:
+    if lane == "newsroom-session" and value is None:
+        value = {"actorKind": "person"}
+    result = declaration(value, agent_only=lane == "mcp-session")
+    if subject:
+        result["actorSub"] = subject
+        if result.get("executionMode") == "interactive":
+            result["onBehalfOfSub"] = subject
+        if client is not None and (result["actorKind"] == "person" or result.get("executionMode") == "interactive"):
+            from .signed_in_person import public_profile_handle
+            handle = public_profile_handle(client, subject)
+            if handle:
+                result["publicDisplayName"] = handle
+    return result
+
+
+@contextmanager
+def editing_as(provenance: dict | None):
+    token = _current.set(provenance)
+    try:
+        yield
+    finally:
+        _current.reset(token)
+
+
+def current_provenance() -> dict | None:
+    return _current.get()
+
+
+def version_authorship() -> dict:
+    from uuid import uuid4
+    actor = current_provenance()
+    return {"operationId": str(uuid4()), **({"provenance": actor} if actor is not None else {})}
+
+
+def media_change(row: dict) -> dict:
+    """The editor attaching or carrying an asset may differ from the editor of its previous version."""
+    fields = {key: value for key, value in row.items() if key not in {"provenance", "operationId"}}
+    if current_provenance() is not None:
+        fields.update(version_authorship())
+    return fields

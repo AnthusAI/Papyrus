@@ -72,8 +72,15 @@ def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None
 
     environment = os.environ if environment is None else environment
     site = item_change_feed.Site.from_environment(environment)
+    record_activity = None
+    if table := environment.get("PAPYRUS_STORY_ACTIVITY_TABLE"):
+        from functools import partial
+        import boto3
+        from papyrus_content.spime_item_feed import capture_item_activity
+
+        record_activity = partial(capture_item_activity, tenant_id=site.tenant_id, table=table, db=boto3.client("dynamodb"))
     result = item_change_feed.handle(event.get("Records", []), decode=decode_image, listeners=lambda: (index or listener_index(site)).document(),
-                                     send=send or wake_sender(), site=site,
+                                     send=send or wake_sender(), site=site, record_activity=record_activity,
                                      gate=gate or (wake_gate(site, environment) if event.get("Records") else None))
     print(json.dumps({"event": "papyrus_item_change_feed", "records": len(event.get("Records", [])), "wakesSent": result["wakesSent"], "failed": len(result["batchItemFailures"])}))
     return {"batchItemFailures": result["batchItemFailures"]}

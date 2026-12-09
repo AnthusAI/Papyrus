@@ -410,21 +410,27 @@ def add_story_note(client, lineage_id: str, *, body: str, summary: str | None = 
     ``author_label`` is required and the message is a system message from an operator. Raises ``ValueError`` for a refusal the caller may show."""
     from .operator_errors import GraphQLRequestError, OperatorError
     from .story_agent_notes import clean_agent_name, save_agent_note
+    from .story_provenance import current_provenance, declaration
 
     if not body or not body.strip():
         raise ValueError("The note needs text: give the body.")
     reference_id = normalize_string(reference)
+    actor = current_provenance()
+    if actor and actor.get("actorKind") == "agent" and not (agent and str(agent).strip()):
+        raise ValueError("Name the agent with --agent to save an AI note on this story.")
     if agent is not None and str(agent).strip():
         if kind:
             raise ValueError("--kind applies only to a person's note; an agent note has none.")
         name = clean_agent_name(agent)
+        if actor is not None:
+            actor = declaration(actor, agent_only=True)
         if dry_run:
             return {"kind": "agent-note", "lineageId": lineage_id, "agent": name, "applied": False}
         try:
             if operator:
-                result = save_agent_note(client, lineage_id, agent=name, body=body, summary=summary, reference_lineage_id=reference_id, version_number=version, by_kind="operator")
+                result = save_agent_note(client, lineage_id, agent=name, body=body, summary=summary, reference_lineage_id=reference_id, version_number=version, by_kind="operator", provenance=actor)
             else:
-                payload = {"lineageId": lineage_id, "agent": name, "body": body, "summary": summary, "referenceLineageId": reference_id, "versionNumber": version}
+                payload = {"lineageId": lineage_id, "agent": name, "body": body, "summary": summary, "referenceLineageId": reference_id, "versionNumber": version, "provenance": actor}
                 answer = client.graphql(ADD_STORY_AGENT_NOTE_MUTATION, {"input": json.dumps({key: value for key, value in payload.items() if value is not None})}).get("addStoryAgentNote")
                 result = json.loads(answer) if isinstance(answer, str) else (answer or {})
                 if result.get("ok") is not True:

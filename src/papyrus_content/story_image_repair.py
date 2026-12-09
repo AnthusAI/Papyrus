@@ -16,6 +16,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+from .story_provenance import media_change
 from .renditions import media_key_for_source
 
 
@@ -120,7 +121,7 @@ def apply_image_path_repair(client, store, plan: ImageRepairPlan) -> list[tuple[
         if old not in copied:
             results.append(("row", row_id, "left-alone"))
             continue
-        client.update_record("MediaAsset", {"id": row_id, "storagePath": wanted})
+        client.update_record("MediaAsset", media_change({"id": row_id, "storagePath": wanted}))
         results.append(("row", row_id, "updated"))
     for row_id, old, wanted in plan.published_row_updates:
         if old not in copied:

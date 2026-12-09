@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import json
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -258,6 +259,15 @@ class PublishedContentSource:
             raise ProjectionSourceError(f"Item {item_id} is not published")
         return item
 
+    @cached_property
+    def _spime_coverage_from(self) -> str | None:
+        from ..spime_settings import spime_rollout_at
+        return spime_rollout_at(self._client)
+
+    def load_spime(self, summary: ItemSummary):
+        from .spime_source import load_public_spime
+        return load_public_spime(self, self._client, summary, rollout=self._spime_coverage_from)
+
     def site_index(self) -> SiteIndex:
         indexed: dict[str, tuple[ItemSummary, str | None]] = {}
         for row in self._client.list_published_item_summaries():
@@ -267,7 +277,7 @@ class PublishedContentSource:
         indexed = {summary.item_id: indexed[summary.item_id] for summary in served(summary for summary, _fingerprint in indexed.values())}
         self._indexed = indexed
         ordered = tuple(sorted((summary for summary, _fingerprint in indexed.values()), key=lambda summary: summary.output_path))
-        return SiteIndex(items=ordered, load_item=self.load_item, story_stars=self.story_stars(ordered), relations=self.site_relations(ordered))
+        return SiteIndex(items=ordered, load_item=self.load_item, load_spime=self.load_spime, story_stars=self.story_stars(ordered), relations=self.site_relations(ordered))
 
     def story_stars(self, summaries) -> dict[str, int]:
         """``{lineage id: stars}`` of the rated Stories among ``summaries``: one request for the stored ratings, and one more for each Story not seen before.

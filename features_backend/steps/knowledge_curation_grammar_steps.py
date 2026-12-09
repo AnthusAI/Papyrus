@@ -2,6 +2,7 @@
 use, with the site's review mutation checking every revision; the command line runs through the grammar front end. No network, login or AWS."""
 from __future__ import annotations
 
+from features_backend.fixtures.tool_session import call_tool as configured_tool
 import io
 import json
 import sys
@@ -181,7 +182,7 @@ def _merge(context):
     handlers = staff(context)
     handlers.available_commands = handlers.available_commands - {"knowledge concepts merge"}   # the hosted function never offers it
     handlers.site_names = frozenset({"x"})
-    context.answer = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus_write",
+    context.answer = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus_write",
                                          {"command": "knowledge concepts merge model--tern --into maker--lab --revision r"}, staff=handlers)
 
 

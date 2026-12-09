@@ -65,7 +65,7 @@ for (const sid of ["ReadMonitoringTableName", "ReadMonitoringRouterConfig", "Rea
   assert.ok(bySid(sid), `the scoped build role has ${sid}`);
   assert.equal(bySid(sid).Effect, "Allow");
 }
-// `papyrus procedures sync-schedules` reads the monitoring table's name parameter, then the table, and nothing else of it.
+// `python -m papyrus.site_build sync-schedules` reads the monitoring table's name parameter, then the table, and nothing else of it.
 assert.deepEqual(actionsOf("ReadMonitoringTableName"), ["ssm:GetParameter"]);
 assert.ok(resourcesJson("ReadMonitoringTableName").includes("parameter/papyrus/monitoring/table-name"));
 assert.deepEqual(actionsOf("ReadMonitoringRouterConfig").sort(), ["dynamodb:GetItem", "dynamodb:Query"]);

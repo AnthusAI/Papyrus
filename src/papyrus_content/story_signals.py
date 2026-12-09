@@ -16,6 +16,9 @@ import json
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
+from uuid import uuid4
+
+from .story_provenance import current_provenance
 
 from .quality_ranking import rolling_age, utc_today
 from .item_stars import effective_rating
@@ -138,7 +141,8 @@ def set_story_stars(client, lineage_id: str, stars: int, *, apply: bool, agent: 
     result = {"lineageId": lineage_id, "previous": effective_rating(current)["stars"], "stars": stars, "applied": False, "setting": "editor value"}
     if not apply:
         return result
-    data = client.graphql(SET_ITEM_STARS_MUTATION, {"itemId": current["id"], "stars": stars or None, "agentLabel": agent or None})
+    data = client.graphql(SET_ITEM_STARS_MUTATION, {"itemId": current["id"], "stars": stars or None, "agentLabel": agent or None,
+        "provenance": current_provenance(), "operationId": str(uuid4())})
     if not (data.get("setItemStars") or {}).get("ok"):
         raise ValueError(f"The newsroom did not confirm the rating of {lineage_id}.")
     result["applied"] = True
@@ -146,8 +150,8 @@ def set_story_stars(client, lineage_id: str, stars: int, *, apply: bool, agent: 
 
 
 SET_ITEM_STARS_MUTATION = """
-mutation SetItemStars($itemId: ID!, $stars: Int, $agentLabel: String) {
-  setItemStars(itemId: $itemId, stars: $stars, agentLabel: $agentLabel) {
+mutation SetItemStars($itemId: ID!, $stars: Int, $agentLabel: String, $provenance: StoryActorProvenanceInput!, $operationId: String!) {
+  setItemStars(itemId: $itemId, stars: $stars, agentLabel: $agentLabel, provenance: $provenance, operationId: $operationId) {
     ok
     itemId
     lineageId

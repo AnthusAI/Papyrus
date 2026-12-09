@@ -354,7 +354,7 @@ export async function loadEditableArticle(client: ArticlesDataClient, id: string
 
 /** An editor's star rating of a Story, saved by `setItemStars` onto its working record. It changes no stage and publishes nothing. */
 export async function setItemStars(itemId: string, stars: number | null): Promise<void> {
-  const response = await generateClient<Schema>().mutations.setItemStars({ itemId, stars }, { authMode: "userPool" });
+  const response = await generateClient<Schema>().mutations.setItemStars({ itemId, stars, provenance: { actorKind: "person" }, operationId: crypto.randomUUID() }, { authMode: "userPool" });
   const errors = (response as { errors?: Array<{ message?: string }> }).errors;
   if (errors?.length) throw new Error(errors[0]?.message ?? "Your rating could not be saved.");
 }

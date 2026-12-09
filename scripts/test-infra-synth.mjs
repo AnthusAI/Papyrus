@@ -247,8 +247,8 @@ try {
       assert.equal(/npm run build/.test(readerSpec), false);
       assert.deepEqual(readerApp.Properties.CustomRules, [{ Source: "/<*>", Target: "/404.html", Status: "404-200" }], `${example}: reader catch-all serves a real 404 with 404.html`);
       assert.match(stagingSpec, /upload-preview/);
-      assert.match(stagingSpec, /PAPYRUS_ROOT="\$PWD" PAPYRUS_GRAPHQL_AUTH=iam papyrus system content export-published --drafts/, `${example}: staging export finds the checkout's amplify_outputs.json and declares the build role's operator lane`);
-      assert.match(stagingSpec, /PAPYRUS_ROOT="\$PWD" papyrus system deployments upload-preview/, `${example}: staging upload finds the checkout's amplify_outputs.json`);
+      assert.match(stagingSpec, /PAPYRUS_ROOT="\$PWD" PAPYRUS_GRAPHQL_AUTH=iam python -m papyrus\.site_build export-published --drafts/, `${example}: staging export finds the checkout's amplify_outputs.json and declares the build role's operator lane`);
+      assert.match(stagingSpec, /PAPYRUS_ROOT="\$PWD" python -m papyrus\.site_build upload-preview/, `${example}: staging upload finds the checkout's amplify_outputs.json`);
       assert.match(stagingSpec, /cp amplify_outputs\.json \.next\/amplify_outputs\.json/, `${example}: staging ships amplify_outputs.json into the compute bundle`);
       assert.equal(/PAPYRUS_AMPLIFY_OUTPUTS/.test(stagingSpec), false, `${example}: staging must not set PAPYRUS_AMPLIFY_OUTPUTS`);
       const stagingOrder = outputsOrderOf(stagingSpec);
@@ -661,7 +661,7 @@ try {
 
   const staticSpec = run("node", [cli, "print-buildspec", "--site", path.join(shell, "examples/pilobol-us.site.json"), "--app", "reader"], { cwd: infraApp });
   assert.match(staticSpec, /^version: 1/);
-  assert.match(staticSpec, /^\s*- papyrus system content export-published /m);
+  assert.match(staticSpec, /^\s*- python -m papyrus\.site_build export-published /m);
   assert.equal(/papyrus content /.test(staticSpec), false, "reader spec calls the nonexistent 'papyrus content'");
 
   const deployingSite = JSON.parse(fs.readFileSync(path.join(shell, "examples/pilobol-us.site.json"), "utf8"));

@@ -45,8 +45,9 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("spike", (*_REVISION, "reason")),
     _operation("retire", (*_REVISION, "redirectTo"), ("reason", "dryRun")),
     _operation("delete", (*_REVISION, "reason")),
-    _operation("publish", ("expectedCurrentVersionId",)),
+    _operation("publish", ("expectedCurrentVersionId",), ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel")),
     _operation("unpublish", ("expectedCurrentVersionId", "reason")),
+    _operation("suppress_history", ("correctionId",), ("assetSha256",)),
     _operation("localize", ("language",)),
     _operation("list_localizations", (), writes=False),
     _operation("link_reference", ("reference", "role"), ("note", "citationKey")),
@@ -76,6 +77,9 @@ class Services:
     projector: Callable[[Any], Any] | None = None
     dynamodb: Any = None
     item_table: str = ""
+    activity_table: str = ""
+    suppression_refresh: Callable[[str], dict] | None = None
+    invalidation_complete: Callable[[str, str], bool] | None = None
     media_bucket: str | None = None
     s3: Any = None
     rerender: Callable[[Any, list[str]], Any] | None = None
@@ -104,7 +108,11 @@ STORY_COMMAND_MUTATION = "mutation StoryCommand($input: AWSJSON!) { storyCommand
 
 def call_story_operation(client: Any, name: str, arguments: dict) -> dict:
     """Ask the site's ``storyCommand`` mutation to run one operation. The answer is the operation's: ``{"ok": True, ...}`` or ``{"ok": False, "errors": [...]}``."""
-    data = client.graphql(STORY_COMMAND_MUTATION, {"input": json.dumps({"operation": name, "arguments": arguments})})
+    from .story_provenance import current_provenance
+    payload = {"operation": name, "arguments": arguments}
+    if current_provenance() is not None:
+        payload["provenance"] = current_provenance()
+    data = client.graphql(STORY_COMMAND_MUTATION, {"input": json.dumps(payload)})
     response = data.get("storyCommand")
     response = json.loads(response) if isinstance(response, str) else response
     if not isinstance(response, dict):
@@ -254,11 +262,19 @@ def conditional_update_current(services: Services, row: dict, fields: dict) -> N
         values[":tenant"] = services.tenant_id
         tenant = "#tenant = :tenant"
     expression = " ".join(part for part in (f"SET {', '.join(sets)}" if sets else "", f"REMOVE {', '.join(removes)}" if removes else "") if part)
+    from .spime_events import event_put, make_event
+    from .story_reporting import STAGE_MOVES_KEY
+    from .story_provenance import version_authorship
+    moves = json.loads(fields.get("metadata") or "{}").get(STAGE_MOVES_KEY) or []
+    move = moves[-1] if moves else {"at": fields["updatedAt"], **version_authorship()}
+    event = make_event(tenant_id=services.tenant_id, lineage_id=row["lineageId"], operation_id=move["operationId"], at=move["at"],
+                       kind="stage_changed", source_kind="Item", source_id=row["id"], version_id=row["id"], provenance=move.get("provenance"),
+                       before={"stage": row.get("stage")}, after={"stage": fields["stage"]})
     try:
         services.dynamodb.transact_write_items(TransactItems=[{"Update": {
             "TableName": services.item_table, "Key": _encode({"id": row["id"]}), "UpdateExpression": expression,
             "ConditionExpression": f"(#state = :current OR #state = :draft) AND #updated = :expected AND {tenant}",
-            "ExpressionAttributeNames": names, "ExpressionAttributeValues": _encode(values)}}])
+            "ExpressionAttributeNames": names, "ExpressionAttributeValues": _encode(values)}}, event_put(services.activity_table, event)])
     except Exception as error:   # noqa: BLE001
         _stale_if_condition_failed(error)
         raise
@@ -396,7 +412,8 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
 
     def persist(lineage_id: str, current_id: str, record: dict) -> None:
         try:
-            persist_agent_story_version(client, services.item_table, services.dynamodb, lineage_id, current_id, updated_at, record)
+            persist_agent_story_version(client, services.item_table, services.dynamodb, lineage_id, current_id, updated_at, record,
+                                       activity_table=services.activity_table)
         except ValueError as error:
             if str(error).startswith(STALE_VERSION):
                 raise Refused(STALE_VERSION, "The Story changed since you read it. Read it again and retry with the new version-id and revision.") from error
@@ -486,7 +503,9 @@ def _publish(client: Any, arguments: dict, caller: Caller, services: Services) -
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"])
     approver = caller.person if caller.lane == "newsroom-session" else None   # only a person at the Newsroom approves; a CLI or agent session never approves itself
     try:
-        result = services.publish({"id": row["id"], "async": True}, caller.actor, approver)
+        publish_arguments = {"id": row["id"], "async": True}
+        publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel") if key in arguments})
+        result = services.publish(publish_arguments, caller.actor, approver)
     except PublishError as error:
         if error.code == APPROVAL_REQUIRED:
             raise Refused("approval-required", f"A person must approve this version: papyrus stories request-publish {lineage} --version-id {row['id']}") from error
@@ -740,7 +759,11 @@ def _delete(client: Any, arguments: dict, caller: Caller, services: Services) ->
     return {"lineageId": lineage, "deleted": counts, "projection": projection, "searchDocument": search, "audit": {"bucket": services.media_bucket, "key": audit_key}}   # 11
 
 
+from .spime_suppression import suppress_history
+
+
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
+    "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
     "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "link_reference": _link_reference,
     "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "link_story": _link_story,

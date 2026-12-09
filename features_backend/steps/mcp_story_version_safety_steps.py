@@ -1,6 +1,7 @@
 from behave import given, when, then
 from papyrus_content.mcp_story_atomic_test import test_two_same_version_saves_have_one_winner, test_conflicting_new_id_is_not_overwritten
-from papyrus_content.mcp_tools import Principal, StaffReads, ToolForbidden, call_tool, list_tools
+from features_backend.fixtures.tool_session import call_tool
+from papyrus_content.mcp_tools import Principal, StaffReads, ToolForbidden, list_tools
 
 
 @given("a Story has a single current version")

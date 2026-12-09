@@ -1,4 +1,5 @@
 """The operator and session groups on the grammar: login, logout, whoami, doctor, links, pods, system analysis, cyclotron, account and site, and the design system under figures."""
+from features_backend.fixtures.tool_session import call_tool as configured_tool
 import io
 import json
 import re
@@ -166,7 +167,7 @@ def test_the_hosted_papyrus_tool_and_the_command_line_both_serve_the_design_syst
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored)
     monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
     staff = mcp_tools.StaffReads(object())
-    tool = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "figures show-design-system"}, staff=staff)
+    tool = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": "figures show-design-system"}, staff=staff)
     assert tool["ok"] is True and tool["result"]["designSystem"] == DESIGN
     status, out, _ = run("figures", "show-design-system", client=object())
     assert status == 0 and out.splitlines() == design_system_cli.show_lines(DESIGN)

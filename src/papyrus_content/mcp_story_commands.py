@@ -102,10 +102,13 @@ class StaffStoryCommands:
 
     # --- Checklist & Links ---------------------------------------------------------------------------------------------------------------------
     def story_complete_step(self, principal, *, lineageId, step, state="done", reason=None, note=None, evidence=None, onInstructionOf=None, quote=None) -> dict:
+        from .story_provenance import current_provenance
+
         valid = [row["key"] for row in self.story_next(principal, lineageId=lineageId)["procedure"]["steps"]]   # a read, to check the name
         if step not in valid:
             raise _tools().InvalidArgument(f"Unknown step {_tools()._shown(step)}. This Story's steps: {', '.join(valid)}.", field="step")
         payload = {"lineageId": lineageId, "stepKey": step, "state": state, "reason": reason, "note": note, "evidence": evidence, "onInstructionOf": onInstructionOf, "quote": quote}
+        payload["provenance"] = current_provenance()
         if getattr(principal, "is_agent", False):
             payload["agent"] = "AI agent"
         query = "mutation SetStoryStep($input: AWSJSON!) { setStoryStep(input: $input) }"
@@ -190,8 +193,13 @@ class StaffStoryCommands:
     def story_cancel_schedule(self, principal, *, lineageId) -> dict:
         return self._schedule_call("schedule", {"storyLineageId": lineageId, "clear": True})
 
-    def story_publish(self, principal, *, lineageId, expectedCurrentVersionId) -> dict:
-        return self._story_operation(principal, "publish", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId})
+    def story_publish(self, principal, *, lineageId, expectedCurrentVersionId, publicCorrection=None, publicEvidenceUrl=None, publicEvidenceLabel=None) -> dict:
+        return self._story_operation(principal, "publish", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
+                                                           "publicCorrection": publicCorrection, "publicEvidenceUrl": publicEvidenceUrl,
+                                                           "publicEvidenceLabel": publicEvidenceLabel})
+
+    def story_suppress_history(self, principal, *, lineageId, correctionId, assetSha256=None) -> dict:
+        return self._story_operation(principal, "suppress_history", {"lineageId": lineageId, "correctionId": correctionId, "assetSha256": assetSha256})
 
     def story_unpublish(self, principal, *, lineageId, expectedCurrentVersionId, reason) -> dict:
         return self._story_operation(principal, "unpublish", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId, "reason": reason})

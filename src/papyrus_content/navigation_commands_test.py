@@ -1,3 +1,4 @@
+from features_backend.fixtures.tool_session import call_tool as configured_tool
 import base64
 import json
 from types import SimpleNamespace
@@ -133,7 +134,7 @@ def test_the_commands_have_no_tool_of_their_own_and_are_refused_by_name():
     assert {tool["name"] for tool in mcp_tools.list_tools(principal, staff=staff)} == {"papyrus", "papyrus_write"}
     for name in ("sites_list", "today_show"):
         with pytest.raises(mcp_tools.ToolForbidden, match="Tool is unavailable to this identity. This server offers papyrus and papyrus_write."):
-            mcp_tools.call_tool(principal, name, {}, staff=staff)
+            configured_tool(principal, name, {}, staff=staff)
     staff.sites = (SiteEntry("alpha", "Alpha", "a.example", None, True),)
     assert mcp_tools.run_command(principal, "sites list", {}, staff=staff)["count"] == 1
 

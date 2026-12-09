@@ -73,7 +73,7 @@ KNOWLEDGE_IMPORT_RUN_FIELDS = (
 )
 KNOWLEDGE_RAW_PAYLOAD_FIELDS = "id ownerType ownerId payloadKind importRunId createdAt updatedAt"
 REFERENCE_FIELDS = (
-    f"{VERSION_FIELDS} id corpusId externalItemId title authors sourceUri storagePath mediaType byteSize sha256 "
+    f"{VERSION_FIELDS} id tenantId corpusId externalItemId title authors sourceUri storagePath mediaType byteSize sha256 "
     "sourcePublishedAt sourceUpdatedAt retrievedAt inboundCitationCount outboundCitationCount "
     "importRunId importedAt createdAt curationStatus "
     "curationStatusKey curationStatusUpdatedAt curationStatusUpdatedBy curationStatusReason curationReasonCode curationActorKind curationSectionId curationSectionUpdatedAt curationSectionUpdatedBy curationSectionActorKind curationSectionReason curationSectionDecisionRelationId curationShareable curationDelegation curationDecisionRelationId starRating starRatedAt starRatedBy newsroomFeedKey reviewedFeedKey "
@@ -93,20 +93,20 @@ ASSIGNMENT_EVENT_FIELDS = (
     "id assignmentId assignmentTypeKey queueKey eventType fromStatus toStatus actorSub actorLabel note createdAt"
 )
 SEMANTIC_RELATION_FIELDS = (
-    "id relationState predicate relationTypeId relationTypeKey relationDomain subjectKind subjectId "
+    "id tenantId relationState predicate relationTypeId relationTypeKey relationDomain subjectKind subjectId "
     "subjectLineageId subjectVersionNumber objectKind objectId objectLineageId objectVersionNumber "
     "subjectStateKey objectStateKey objectSubjectStateKey predicateObjectStateKey subjectVersionKey "
     "objectVersionKey score confidence rank classifierId modelVersion reviewRecommended sourceSnapshotId "
     "importRunId importedAt createdAt updatedAt newsroomFeedKey metadata"
 )
 MESSAGE_FIELDS = (
-    "id messageKind messageDomain status summary source importRunId authorSub authorUserProfileId authorLabel "
+    "id tenantId messageKind messageDomain status summary source importRunId authorSub authorUserProfileId authorLabel "
     "threadId parentMessageId sequenceNumber role messageType content semanticLayer searchVisibility responseTarget "
     "responseStatus responseOwner responseStartedAt responseCompletedAt responseError metadata newsroomFeedKey createdAt updatedAt "
     "editedAt deletedAt deletedBySub"
 )
 MESSAGE_THREAD_FIELDS = (
-    "id threadKind status title summary primaryAnchorKind primaryAnchorId primaryAnchorLineageId primaryAnchorKey "
+    "id tenantId threadKind status title summary primaryAnchorKind primaryAnchorId primaryAnchorLineageId primaryAnchorKey "
     "createdBySub createdByUserProfileId createdByLabel messageCount lastMessageId lastMessageAt contextDigest "
     "activeResponseMessageId responseLockOwner responseLockExpiresAt metadata createdAt updatedAt newsroomFeedKey sectionId"
 )
@@ -136,7 +136,7 @@ AUTOMATION_FIELDS = (
     "createdBy createdAt updatedBy updatedAt"
 )
 REVIEW_REQUEST_FIELDS = (
-    "id subject mode reason ask raisedBy raisedAt deadline state reviewStateKey dueAt answer links history appliedIn updatedAt"
+    "id tenantId subject mode reason ask raisedBy raisedAt deadline state reviewStateKey dueAt answer links history appliedIn updatedAt"
 )
 REVIEW_READ_MARK_FIELDS = "id requestId userKey readAt"
 LOCALIZATION_REQUEST_FIELDS = (
@@ -158,13 +158,13 @@ DELIVERY_FIELDS = (
     "resultUrl providerId cost counts attempts supersedes supersededBy history revision createdAt updatedAt"
 )
 REVIEW_RECIPIENT_RULE_FIELDS = "id scope key roles emails updatedBy updatedAt"
-EDITORIAL_CHECK_SETTINGS_FIELDS = "id settings"
+EDITORIAL_CHECK_SETTINGS_FIELDS = "id tenantId settings spimesRolloutAt"
 USER_ROLE_ASSIGNMENT_FIELDS = (
     "id userProfileId userSub email role status grantedBy grantedAt revokedAt notes"
 )
 USER_PROFILE_PUBLIC_FIELDS = "id publicHandle"   # the home-page threads read only the opt-in handle of a profile, never its email or name
 MODEL_ATTACHMENT_FIELDS = (
-    "id ownerKind ownerId ownerLineageId ownerVersionNumber ownerVersionKey role sortKey storagePath filename "
+    "id tenantId ownerKind ownerId ownerLineageId ownerVersionNumber ownerVersionKey role sortKey storagePath filename "
     "mediaType byteSize sha256 etag importRunId createdAt updatedAt status"
 )
 NEWSROOM_SECTION_FIELDS = (
@@ -193,7 +193,7 @@ ITEM_FIELDS = (
     "language languageGroupId sourceLineageId sourceVersionNumber sourceContentHash syncState"
 )
 PUBLISHED_ITEM_FIELDS = (
-    "id tenantId tenantSlug sourceItemId itemLineageId versionNumber type status typeStatus slug shortSlug section sectionStatus "
+    "id createdAt updatedAt tenantId tenantSlug sourceItemId itemLineageId versionNumber type status typeStatus slug shortSlug section sectionStatus "
     "title headline deck body byline dateline publishedAt versionPublishedAt versionPublishedBy editionDate sortTitle pullQuotes layout editorial bodyMarkus bodyIr aliases metadata language languageGroupId"
 )
 SUMMARY_PAGE_SIZE = 1000
@@ -418,6 +418,8 @@ query PapyrusSchemaCheck($type: String!) {
 
 COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION = f"""
 mutation CompleteModelAttachmentUpload(
+  $provenance: StoryActorProvenanceInput
+  $operationId: String
   $uploadId: String!
   $ownerKind: String!
   $ownerId: ID!
@@ -434,6 +436,8 @@ mutation CompleteModelAttachmentUpload(
   $status: String
 ) {{
   completeModelAttachmentUpload(
+    provenance: $provenance
+    operationId: $operationId
     uploadId: $uploadId
     ownerKind: $ownerKind
     ownerId: $ownerId
@@ -1650,7 +1654,8 @@ class PapyrusGraphQLAuthoringClient:
         return slot
 
     def complete_model_attachment_upload(self, upload_id: str, attachment: dict[str, Any]) -> dict[str, Any]:
-        variables = {"uploadId": upload_id, **model_attachment_upload_variables(attachment)}
+        variables = {"uploadId": upload_id, **model_attachment_upload_variables(attachment),
+                     **{key: attachment[key] for key in ("provenance", "operationId") if attachment.get(key)}}
         result = self.graphql(COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION, variables)
         return result.get("completeModelAttachmentUpload") or {}
 

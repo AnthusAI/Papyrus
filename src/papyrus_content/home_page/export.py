@@ -64,6 +64,7 @@ THIRD_PARTY_TEXT = "third-party text: republishing captured text is a copyright 
 PLUMBING = "plumbing: an internal id, key or storage detail no reader needs"
 
 EXCLUDED_REFERENCE_FIELDS = {
+    "tenantId": PLUMBING + " (used to verify publication ownership)",
     "curationStatusUpdatedBy": IDENTITY + " (often an email)",
     "versionCreatedBy": IDENTITY,
     "curationDelegation": IDENTITY + " (who relayed the decision)",

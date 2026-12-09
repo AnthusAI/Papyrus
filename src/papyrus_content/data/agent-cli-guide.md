@@ -1,5 +1,17 @@
 # Agent CLI guide
 
+## Identify the session
+
+Before invoking a command, declare who is doing the work. Set `PAPYRUS_PROVENANCE` once in the CLI shell or configure `X-Papyrus-Provenance` on the MCP connection. Hosts without custom headers can send the same JSON object as the `provenance` tool argument. Reads use the same declaration without adding story history.
+
+An interactive agent should replace the example vendor, product and model below with its host's actual values. Use `autonomous` for unattended work. Supply an exact `modelVersion` with status `reported` when the provider gives one.
+
+```sh
+export PAPYRUS_PROVENANCE='{"actorKind":"agent","executionMode":"interactive","agentVendor":"Example vendor","agentProduct":"Example assistant","modelName":"Example model","modelVersionStatus":"unavailable"}'
+```
+
+A person using the CLI directly can set `PAPYRUS_PROVENANCE='{"actorKind":"person"}'` in their interactive terminal. An agent carrying out that person's instructions declares itself as an interactive agent. Run `papyrus guide provenance` for setup help.
+
 <!-- guide:top -->
 
 **Agents: read this file, or run `papyrus guide` (5.101+; on older versions read this file) (`papyrus guide --list` lists the tasks, `papyrus guide find` prints one section).** It is written so you never have to guess a flag.

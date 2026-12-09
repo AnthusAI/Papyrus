@@ -60,12 +60,14 @@ NODE_FALLBACK_COMMANDS: list[tuple[list[str], str]] = []
 
 
 def _run_papyrus_content(argv: list[str]) -> subprocess.CompletedProcess[str]:
+    from features_backend.fixtures.tool_session import AGENT_ENV
+
     return subprocess.run(
         ["poetry", "run", "papyrus", *argv],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
-        env=os.environ.copy(),
+        env={**os.environ, **AGENT_ENV},
         check=False,
     )
 

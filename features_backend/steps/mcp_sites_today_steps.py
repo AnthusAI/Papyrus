@@ -1,4 +1,5 @@
 """Steps for features_backend/mcp/mcp-sites-and-today.feature. The connection steps are those of mcp-unified-tools.feature."""
+from features_backend.fixtures.tool_session import connection_arguments
 import base64
 import json
 
@@ -20,7 +21,7 @@ def token(groups):
 
 def ask(context, tool, **arguments):
     principal = {"kind": "staff", "subject": "editor", "idToken": getattr(context, "token", "token")}
-    context.result = context.handler.handler({"operation": "call", "principal": principal, "name": tool, "arguments": arguments}, None)
+    context.result = context.handler.handler({"operation": "call", "principal": principal, "name": tool, "arguments": connection_arguments(arguments)}, None)
     context.answer = context.result["structuredContent"]
 
 

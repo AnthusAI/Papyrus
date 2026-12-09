@@ -115,7 +115,8 @@ def _signing_in_notes() -> list[str]:
 
 
 def _top_help() -> str:
-    return "\n".join([render_help((), cli_runnable, surface="cli"), *_signing_in_notes()])
+    return "\n".join([render_help((), cli_runnable, surface="cli"), *_signing_in_notes(),
+                      "", "Set PAPYRUS_PROVENANCE once per shell session. Run papyrus guide provenance for human and agent examples."])
 
 
 def _guide_text(topic: str | None, as_json: bool) -> tuple[Any, str]:
@@ -274,6 +275,11 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
         return 0
     # --- end PPY-50ce3b ---
     # --- operator and session groups (PPY-6326a5): login, logout, whoami, doctor and links run ahead of the root guard and any --site check, as they always did ---
+    from .story_provenance import cli_declaration, editing_as
+    try:
+        actor = cli_declaration()
+    except ValueError as error:
+        raise _failure("invalid_provenance", str(error), verb) from error
     if enforce_root_guard is not None and not verb.before_site_checks:
         enforce_root_guard(args)
     # --- end operator and session groups ---
@@ -283,11 +289,16 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     choice = None if (client is not None or verb.local or verb.before_site_checks) else _site_for(verb, parsed.site)
     # --- end PPY-7f1d9e ---
     principal = _principal(verb, choice, parsed.arguments)
+    if actor["actorKind"] == "agent":
+        from dataclasses import replace
+
+        principal = replace(principal, is_agent=True)
     if verb.cli_function:
-        return _call_function(verb, parsed.arguments["argv"])
+        with editing_as(actor):
+            return _call_function(verb, parsed.arguments["argv"])
     client = client or (None if verb.local else graphql_authoring.create_authoring_client()[0])   # a local verb runs with no site and no sign-in
     try:
-        with request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
+        with editing_as(actor), request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
             result = run_command(principal, verb, parsed.arguments, staff=_staff(client, verb))
     except ToolForbidden as error:
         raise _failure("forbidden", str(error), verb) from None

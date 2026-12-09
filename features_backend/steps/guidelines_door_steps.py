@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+from features_backend.fixtures.tool_session import AGENT_ENV
 from behave import given, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -424,7 +425,7 @@ def step_cli_not_authorised(context):
 @when("an agent in an admin's session runs save-version dropping the binding constraint")
 def step_cli_agent(context):
     context.before = created(context.backend)
-    context.status, context.answer = run(context.backend, context.files, save_args(context, {**WRITING, "constraints": []}), environ={"PAPYRUS_ACTOR_KIND": "agent"})
+    context.status, context.answer = run(context.backend, context.files, save_args(context, {**WRITING, "constraints": []}), environ=AGENT_ENV)
 
 
 @then("the command fails because a person is required and nothing new is stored")
@@ -461,7 +462,7 @@ def step_help(context):
 
     opened = []
     out, err = io.StringIO(), io.StringIO()
-    environment = {name: value for name, value in os.environ.items() if not name.startswith(("PAPYRUS_", "AWS_"))}
+    environment = {name: value for name, value in os.environ.items() if name == "PAPYRUS_PROVENANCE" or not name.startswith(("PAPYRUS_", "AWS_"))}
     with patch.dict(os.environ, environment, clear=True), patch("papyrus_content.graphql_authoring.create_authoring_client", side_effect=lambda *a, **k: opened.append(1)), \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:

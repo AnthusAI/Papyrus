@@ -146,7 +146,8 @@ def save_revision_from_files(site: SiteOverFake, lineage: str, body: str, reason
 def run_as_agent(site: SiteOverFake, line: str, tool: str = "papyrus_write") -> Ran:
     """Run one command line through the hosted unified tool as an agent's session does (the principal is an agent), and return the answer as ``Ran``.
     A refusal comes back with status 1 and its message in ``err``."""
-    from papyrus_content.mcp_tools import Principal, ToolError, call_unified_tool
+    from features_backend.fixtures.tool_session import call_tool as call_unified_tool
+    from papyrus_content.mcp_tools import Principal, ToolError
 
     staff = StaffOverFake(site)
     staff.site_names = frozenset({"x"})

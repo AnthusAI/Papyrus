@@ -2,6 +2,7 @@
 cli-visuals-system-grammar.feature; this file adds recording a wrapped function and the hosted rating commands. No network, login or AWS."""
 from __future__ import annotations
 
+from features_backend.fixtures.tool_session import call_tool as configured_tool
 import importlib
 import json
 
@@ -80,7 +81,7 @@ def _staff(context):
 @when('the agent runs the rating command "{command}" on {tool}')
 def agent_runs(context, command, tool):
     try:
-        context.answer = mcp_tools.call_tool(mcp_tools.Principal("staff", "x", is_agent=True), tool, {"command": command}, staff=_staff(context))
+        context.answer = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), tool, {"command": command}, staff=_staff(context))
     except mcp_tools.ToolError as error:   # the hosted function turns a refusal into the error envelope with this code
         context.answer = {"ok": False, "error": {"code": error.code, "message": str(error)}}
 

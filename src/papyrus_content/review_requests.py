@@ -240,6 +240,9 @@ def raise_review(client, *, subject: dict[str, Any], mode: str, reason: str, rai
         "history": _history(None, "raised", by=by, at=raised_at, note=mode), "appliedIn": None, "updatedAt": raised_at,
     }
     stored = _stored(request)
+    if request["subject"]["type"] == "story":
+        from .story_provenance import version_authorship
+        stored.update(version_authorship())
     client.create_record("ReviewRequest", stored)
     if stored.get("dueAt"):
         deadline_timers.sync(stored)   # after the row exists, so the wake always finds what it was set for
@@ -340,10 +343,14 @@ def answer_review(client, request_id: str, *, decision: str, by: str, feedback: 
         raise ReviewError("only a flag is acknowledged; a soft review or hard gate is approved or rejected.")
     at = now_iso(moment)
     answer = {"decision": decision, "feedback": note, "steer": steer, "by": _text(by, "by", required=True, limit=200), "at": at}
-    client.update_record("ReviewRequest", {
-        "id": request_id, **state_fields("answered"), "answer": json.dumps(answer), "updatedAt": at,
+    from .story_provenance import current_provenance
+    tracking = {"operationId": str(uuid.uuid4()), "provenance": current_provenance()} if request["subject"].get("type") == "story" else {}
+    saved = client.update_record_if("ReviewRequest", {
+        **tracking, "id": request_id, **state_fields("answered"), "answer": json.dumps(answer), "updatedAt": at,
         "history": json.dumps(_history(request["history"], "answered", by=answer["by"], at=at, note=decision)),
-    })
+    }, {"state": {"eq": "open"}})
+    if not saved:
+        raise ReviewError(f"review request {request_id} is no longer open.")
     _clear_deadline(deadline_timers, request)
     return get_review(client, request_id)
 

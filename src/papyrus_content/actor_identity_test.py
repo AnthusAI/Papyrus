@@ -44,3 +44,12 @@ def test_a_closed_standard_input_is_not_a_terminal(monkeypatch):
 
     monkeypatch.setattr("sys.stdin", Closed())
     assert actor_identity.terminal_is_interactive() is False
+
+
+def test_a_declared_agent_at_a_persons_terminal_remains_an_agent_inside_wrapped_commands():
+    from .story_provenance import editing_as
+
+    with editing_as({"actorKind": "agent", "executionMode": "interactive"}):
+        assert actor_kind({}, interactive=True) == "agent"
+    with editing_as({"actorKind": "person"}):
+        assert actor_kind({"PAPYRUS_ACTOR_KIND": "agent"}, interactive=True) == "agent"

@@ -242,6 +242,11 @@ def _put_pages(context: ProjectionContext, report: ProjectionReport, pages: list
 def _write_item_pages(
     context: ProjectionContext, report: ProjectionReport, pages: dict[str, bytes], versions: dict[str, int | None]
 ) -> None:
+    item_assets = getattr(context.projector, "item_assets", None)
+    if item_assets:
+        assets = item_assets(pages)
+        if assets:
+            _write_static(context, report, assets)
     _put_pages(context, report, [(key, _marked(context, key, pages[key], versions.get(key)), versions.get(key), None) for key in _page_order(pages)])
 
 
@@ -777,7 +782,7 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
     projector = context.projector
     items = context.source.all_published_items()
     summaries = tuple(item.summary for item in items)
-    site = SiteIndex(items=summaries, load_item=context.source.load_item, story_stars=context.source.story_stars(summaries), relations=context.source.site_relations(summaries))
+    site = SiteIndex(items=summaries, load_item=context.source.load_item, load_spime=getattr(context.source, "load_spime", None), story_stars=context.source.story_stars(summaries), relations=context.source.site_relations(summaries))
     rendered: dict[str, bytes] = {}
     states: list[ItemState] = []
     sibling_keys: set[str] = set()
@@ -861,7 +866,7 @@ def project_item_pages(
     else:
         items = context.source.all_published_items()
         summaries = tuple(item.summary for item in items)
-        site = SiteIndex(items=summaries, load_item=context.source.load_item, story_stars=context.source.story_stars(summaries), relations=context.source.site_relations(summaries))
+        site = SiteIndex(items=summaries, load_item=context.source.load_item, load_spime=getattr(context.source, "load_spime", None), story_stars=context.source.story_stars(summaries), relations=context.source.site_relations(summaries))
     for item in items:
         if item.summary.item_id == except_item_id:
             continue

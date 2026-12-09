@@ -10,7 +10,7 @@ const handler = createSiteMcpHandler({ ...config,
   verify: async request => { assert.deepEqual(request, { operation: 'verify', token: 'staff', resource: 'https://example.test/api/mcp' }); return { principal: staff }; },
   invoke: async (_arn, request) => { requests.push(request); return request.operation === 'list' ? { tools: [{ name: 'papyrus', inputSchema: { type: 'object' } }, { name: 'papyrus_write', inputSchema: { type: 'object' } }] } : { content: [{ type: 'text', text: 'Seeded story' }], structuredContent: { ok: true, result: { story: { title: 'Seeded story' } } }, _meta: { papyrus: { availableCommands: ['stories show', 'stories next-steps'] } } }; },
 });
-const post = (h: typeof handler, method: string, params = {}, token = 'staff') => h(new Request('https://example.test/api/mcp', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }));
+const post = (h: typeof handler, method: string, params = {}, token = 'staff', extra: Record<string, string> = {}) => h(new Request('https://example.test/api/mcp', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...extra }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }));
 async function main() {
   const list = await (await post(handler, 'tools/list')).json();
   assert.deepEqual(list.result.tools.map((tool: { name: string }) => tool.name), ['papyrus', 'papyrus_write']);
@@ -39,6 +39,12 @@ async function main() {
   assert.equal(plain._meta, undefined); assert.equal(plain.structuredContent.result.story.title, 'Seeded story');
   const preflight = await handler(new Request('https://example.test/api/mcp', { method: 'OPTIONS', headers: { origin: 'https://client.example' } }));
   assert.equal(preflight.status, 204); assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://client.example');
+  assert.match(String(preflight.headers.get("Access-Control-Allow-Headers")), /X-Papyrus-Provenance/i);
+  const actor = {actorKind: "agent", executionMode: "autonomous", agentVendor: "Fixture", agentProduct: "Host", modelName: "Model", modelVersionStatus: "unavailable"};
+  await post(handler, "tools/call", {name:"papyrus", arguments:{command:"sites list"}}, "staff", {"X-Papyrus-Provenance": JSON.stringify(actor)});
+  const domain = requests.at(-1)!;
+  assert.deepEqual(domain.arguments, {command:"sites list", provenance:actor});
+  assert.deepEqual(domain.principal, {kind:"staff", subject:"staff-1", idToken:"private-id-token"});
   const denied = await handler(new Request('https://example.test/api/mcp', { method: 'OPTIONS', headers: { origin: 'https://other.example' } })); assert.equal(denied.status, 403);
   const resources = await (await post(handler, 'resources/read', { uri: 'ui://papyrus/card' })).json(); assert.match(resources.result.contents[0].mimeType, /mcp-app/);
   const readerHandler = createSiteMcpHandler({ ...config, verify: async () => ({ principal: reader }), invoke: async (_arn, request) => { assert.deepEqual(request.principal, reader); return { tools: [{ name: 'reader_submit', inputSchema: { type: 'object' } }] }; } });
