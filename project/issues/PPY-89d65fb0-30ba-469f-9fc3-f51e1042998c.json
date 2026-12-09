@@ -27,10 +27,22 @@
         "model": "GPT-6.2 Sol",
         "name": "Codex"
       }
+    },
+    {
+      "id": "5805d54b-55ff-4c94-bff8-386f04880f56",
+      "author": "ryan",
+      "text": "The first release run 48309342912 failed the repository feature-organization contract because two CLI scenarios merged in #2325 cite PPY issue identifiers. Removing those two references and re-running release checks. No CLI behavior change.",
+      "created_at": "2026-12-09T13:19:48.307973Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-09T11:53:01.062198Z",
-  "updated_at": "2026-12-09T12:37:09.072088Z",
+  "updated_at": "2026-12-09T13:19:48.308494Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

@@ -173,7 +173,7 @@ Feature: An editor picks a signed-in site and runs any newsroom command from any
     When the person opens an authoring client for a command that reads every row
     Then the client has no tenant
 
-  Scenario: A site that declares one publication in its site file is read as declaring it (PPY-2602b8)
+  Scenario: A site that declares one publication in its site file is read as declaring it
     Given the person is signed in to "a.anth.us" only
     And "a.anth.us" publishes the tenant "machines-on-machines" and declares that it serves one publication
     When the CLI asks whether the site serves one publication
