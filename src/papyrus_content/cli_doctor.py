@@ -9,6 +9,7 @@ import urllib.request
 
 from . import cli_user_auth as auth
 from .cli_user_auth import AuthError, OAuthError, load_registry, site_host
+from .site_selection import upgrade_command
 
 PACKAGE = 'papyrus-newsroom'
 INSTALL_HINT = f'pipx install {PACKAGE}   (or: uv tool install {PACKAGE})'
@@ -76,7 +77,7 @@ def run(arguments: list[str], *, latest=latest_version) -> int:
     if newest is None:
         line += '\t(latest version unknown: offline or PyPI unreachable)'
     elif _numbers(newest) > _numbers(current):
-        line += f'\t(newer release {newest} available; upgrade with `pipx upgrade {PACKAGE}` or `uv tool upgrade {PACKAGE}`)'
+        line += f'\t(newer release {newest} available; upgrade with `{upgrade_command()}`)'
     else:
         line += '\t(up to date)'
     print(line)

@@ -1,7 +1,7 @@
 Feature: Owners and agents see the account's pace, its blocked Stories, and can retry a failed post
   The announcements account status shows the spend against the budget, our own count of the posts the account sent this billing cycle, and a budget suggestion drawn from the
   site's own pace over the last two months. The pace is a suggestion and never a limit. A person can list the Stories that qualified and are waiting, each with its reason in
-  words, and can try a failed Delivery again. Connecting the X account is a browser step: the command line prints where, and never accepts a secret.
+  words and the action that moves it (resume for a pause, the words or the Story for a failed check), and can try a failed Delivery again. Connecting the X account is a browser step: the command line prints where, and never accepts a secret.
 
   Background:
     Given a site whose quality floor is 3 stars
@@ -50,6 +50,23 @@ Feature: Owners and agents see the account's pace, its blocked Stories, and can 
     When a person types "papyrus announcements list-blocked"
     Then the announcement command succeeds
     And the blocked list has the Article with the words "Blocked: paused"
+    And the blocked list says to "papyrus announcements resume"
+
+  Scenario: A Delivery whose draft failed its checks is told to edit the words or the Story, not to retry
+    Given the model drafts "The first proof ever that a system can keep a secret."
+    And a 5-star Article is published
+    When a person types "papyrus announcements list-blocked"
+    Then the blocked list says to "papyrus announcements save-draft"
+    And the blocked list says to "papyrus announcements set-delivery-review"
+    And the blocked list says to "edit the Story"
+
+  Scenario: Retrying a blocked Delivery is refused and names what moves it
+    Given the model drafts "The first proof ever that a system can keep a secret."
+    And a 5-star Article is published
+    When a person retries the blocked Delivery
+    Then the announcement command fails with "constraint_conflict"
+    And the retry refusal names "only a failed Delivery is tried again"
+    And the retry refusal names "papyrus announcements save-draft"
 
   Scenario: Nothing waiting is an empty list
     When a person types "papyrus announcements list-blocked"

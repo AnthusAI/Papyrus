@@ -233,6 +233,10 @@ def discover(site: str, *, opener=None) -> AuthConfig:
     """Fetch a site's public login values: HTTPS only, no redirects, size-capped, strict schema."""
     origin = normalize_site(site)
     host = origin[len('https://'):]
+    name = host.split(':')[0]
+    if '.' not in name and name != 'localhost':
+        raise AuthError(f"`papyrus login` takes the site's host name, and {name!r} has no dot, so it is not one. The form is `papyrus login newsroom.<site>.anth.us`, "
+                        f"for example `papyrus login newsroom.{name}.anth.us`.")
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args, **kwargs):
             return None

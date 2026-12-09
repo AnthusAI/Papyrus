@@ -771,11 +771,11 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         notes="Reads only. These are context for the announcement draft, not a menu: it proposes its own searchable hashtags and keeps at most two that X shows real activity for. A Story with no accepted concept has none. The order is how many Stories use the concept.",
     ),
     Operation(
-        "announcements_blocked", ("list-blocked",), "List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting again, a failed check).", "read",
+        "announcements_blocked", ("list-blocked",), "List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting again, a failed check) and the next step that moves it.", "read",
         obj({}), record({"blocked": many(record({"delivery": text(), "announcementId": text(), "stories": many(record({"lineageId": text()}, ("lineageId",))), "reason": text(), "words": text(),
-                                                  "since": text()}, ("delivery", "announcementId", "stories", "reason", "words")))}, ("blocked",)), (),
+                                                  "nextStep": text(), "since": text()}, ("delivery", "announcementId", "stories", "reason", "words")))}, ("blocked",)), (),
         (Example({}, {"blocked": [{"delivery": "announcement-1#x#handle-1#g1", "announcementId": "announcement-1", "stories": [{"lineageId": "slow-water"}], "reason": "paused",
-                                   "words": "Blocked: paused", "since": "2026-11-17T09:00:00Z"}]}),), group="announcements",
+                                   "words": "Blocked: paused", "nextStep": "Run `papyrus announcements resume`: it puts the paused Deliveries back to ready.", "since": "2026-11-17T09:00:00Z"}]}),), group="announcements",
         notes="One entry for each blocked X Delivery of the connected account, newest first, read from the account's Deliveries index. A Story that never qualified is not listed: `explain` says why it did not. "
               "Resuming (a bigger budget, `resume`, a reconnected account) puts the Deliveries back to ready.",
     ),
