@@ -95,6 +95,7 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
     _operator("deployments", "start-rebuild", "deployments_start_rebuild", "Start an Amplify rebuild of the reader or staging site.", writes=True),
     _operator("deployments", "upload-preview", "deployments_upload_preview", "Upload a built preview folder to the preview bucket.", writes=True),
     _wrapped("config", "start-spime-history", "spime_settings:start_command", "Record when this site starts showing detailed story history.", OPERATOR_WRITE, "Operate", writes=True),
+    _wrapped("config", "set-spime-mode", "spime_settings:set_mode_command", "Set site-wide story history to off, published or full.", OPERATOR_WRITE, "Operate", writes=True),
     _operator("config", "set-publish-approval", "config_set_publish_approval", "Set whether publishing needs a person's approval.", writes=True),
     _operator("config", "check-access", "config_check_access", "Check that the site's GraphQL API and the AWS identity can be reached.", writes=False),
     _operator("config", "check-schema", "config_check_schema", "Check that a GraphQL type has the named fields.", writes=False),

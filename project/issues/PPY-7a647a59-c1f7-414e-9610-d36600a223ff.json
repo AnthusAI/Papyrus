@@ -63,10 +63,22 @@
         "model": "GPT-6.2 Sol",
         "name": "Codex"
       }
+    },
+    {
+      "id": "ea4bef7d-bcfd-4af4-b1b9-70a6f20a6251",
+      "author": "ryan",
+      "text": "The implementation branch is feature/PPY-7a647a-full-story-spimes. Full reuses the retained Item lineage index and the existing story activity partition, without a new index. Existing public histories keep their mode. The regression suite includes retained pre-rollout drafts, later unpublished work, cache-independent template behavior and suppression.",
+      "created_at": "2026-12-09T12:32:44.783555Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-09T11:52:33.902680Z",
-  "updated_at": "2026-12-09T12:22:34.474491Z",
+  "updated_at": "2026-12-09T12:32:44.784042Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

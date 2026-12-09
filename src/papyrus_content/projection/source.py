@@ -260,13 +260,14 @@ class PublishedContentSource:
         return item
 
     @cached_property
-    def _spime_coverage_from(self) -> str | None:
-        from ..spime_settings import spime_rollout_at
-        return spime_rollout_at(self._client)
+    def _spime_policy(self) -> tuple[str, str | None]:
+        from ..spime_settings import spime_policy
+        return spime_policy(self._client)
 
     def load_spime(self, summary: ItemSummary):
         from .spime_source import load_public_spime
-        return load_public_spime(self, self._client, summary, rollout=self._spime_coverage_from)
+        mode, rollout = self._spime_policy
+        return load_public_spime(self, self._client, summary, mode=mode, rollout=rollout)
 
     def site_index(self) -> SiteIndex:
         indexed: dict[str, tuple[ItemSummary, str | None]] = {}

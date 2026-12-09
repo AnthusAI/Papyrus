@@ -3,7 +3,7 @@
   "title": "Capture and retain attributable story development versions",
   "description": "Audit the event feed, immutable Item versions, version-linked media and supported write paths. Record committed first drafts, copy and metadata revisions, uploads, replacements and editorial milestones with timestamps and before/after sources. Capture verified person and AI session provenance, including the human operator’s approved public display name when available and the vendor, product, model and version or unavailable status. Capture is independent of site disclosure. Define idempotency, ordering, late arrivals and retention. Assess retained records without inventing dates or attribution. Use existing tenant and lineage query keys where possible and justify schema or index changes separately.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,7 +17,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-09T11:53:00.397052Z",
-  "updated_at": "2026-12-09T11:56:31.633545Z",
+  "updated_at": "2026-12-09T12:25:51.647137Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

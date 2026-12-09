@@ -33,3 +33,27 @@ def test_shared_lookup_requires_a_tenant(monkeypatch):
     monkeypatch.setenv(TENANCY_MODE_ENVIRONMENT_VARIABLE, "shared")
     with pytest.raises(ValueError, match="tenant"):
         spime_rollout_at(MagicMock(tenant_id=None))
+
+
+@pytest.mark.parametrize(("mode", "rollout", "expected"), [
+    (None, None, "off"),
+    (None, "2026-12-08T00:00:00Z", "published"),
+    ("off", "2026-12-08T00:00:00Z", "off"),
+    ("full", "2026-12-08T00:00:00Z", "full"),
+])
+def test_site_history_mode(mode, rollout, expected):
+    from .spime_settings import MODE, spime_policy
+
+    client = MagicMock()
+    client.get_record.return_value = {FIELD: rollout, MODE: mode}
+    assert spime_policy(client) == (expected, rollout)
+
+
+def test_changing_site_mode_preserves_capture_boundary():
+    from .spime_settings import MODE, set_spime_mode
+
+    client = MagicMock()
+    client.get_record.return_value = {"id": "settings", FIELD: "2026-12-08T00:00:00Z"}
+    client.update_record_if.return_value = False
+    set_spime_mode(client, "full")
+    client.update_record.assert_called_once_with(MODEL, {"id": "settings", MODE: "full"})

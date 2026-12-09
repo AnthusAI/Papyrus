@@ -23,6 +23,7 @@ DEFAULTS = {
     "relatedLink": "Related link", "present": "Present", "absent": "Absent",
     "byline": "Byline", "section": "Section", "tags": "Tags",
     "editor": "Edited by {actor}", "publisher": "Published by {actor}",
+    "revision_saved": "Development revision", "developmentIncomplete": "Some development versions are unavailable.",
     "heading": "Story history", "first_publication": "First published", "revision_published": "Revision published",
     "correction": "Correction", "public_metadata_changed": "Story details updated", "withdrawal": "Withdrawal",
     "before": "Before", "after": "After", "version": "Version {number}", "updated": "Updated {date}",
@@ -159,10 +160,15 @@ class SpimePresentation:
                 value = self.label("present" if present else "absent")
                 sides.append(f'<section class="spime-{side}"><h4>{esc(self.label(side))}</h4><dl><dt>{esc(self.label("relatedLink"))}</dt><dd>{esc(value)}</dd></dl></section>')
             return f'<div class="spime-comparison">{"".join(sides)}</div>'
+        if event.kind == "revision_saved" and event.before is None and event.after is not None:
+            parts = "".join(_snapshot_blocks(event.after, self.convert, self.label("unavailable")))
+            message = esc(self.label("unavailableVersion"))
+            return (f'<div class="spime-comparison"><section class="spime-before"><h4>{esc(self.label("before"))}</h4>'
+                    f'<p>{message}</p></section><section class="spime-after"><h4>{esc(self.label("after"))}</h4>{parts}</section></div>')
         if not event.before or not event.after:
             if event.kind == "public_metadata_changed":
                 return f'<p>{esc(self.label("comparisonUnavailable"))}</p>'
-            return f'<p>{esc(self.label("unavailableVersion"))}</p>' if event.kind in {"revision_published", "correction"} else ""
+            return f'<p>{esc(self.label("unavailableVersion"))}</p>' if event.kind in {"revision_published", "correction", "revision_saved"} else ""
         sides = [_snapshot_blocks(version, self.convert, self.label("unavailable")) for version in (event.before, event.after)]
         for field in ("byline", "section", "tags"):
             previous, following = getattr(event.before, field), getattr(event.after, field)
@@ -195,7 +201,13 @@ class SpimePresentation:
         if event.after and event.after.number is not None:
             version = self.label("version").format(number=event.after.number)
             action += " · " + esc(version)
-        at = f'<time datetime="{esc(event.at)}">{esc(self.date(event.at))}</time>'
+        date = self.date(event.at)
+        if event.kind == "revision_saved":
+            from datetime import datetime, timezone
+
+            clock = datetime.fromisoformat(event.at).astimezone(timezone.utc)
+            date += " · " + clock.strftime("%H:%M UTC")
+        at = f'<time datetime="{esc(event.at)}">{esc(date)}</time>'
         summary = f'{action} <span class="spime-when">{at}</span>'
         if event.kind == "first_publication" and event.actor.category == "unrecorded":
             return f'<li id="{esc(anchor)}"><strong>{action}</strong> <span class="spime-when">{at}</span></li>'
@@ -236,6 +248,8 @@ class SpimePresentation:
                 current = self.label("currentVersion").format(number=self.history.current_public_version)
                 note = f"{current} {note}"
             coverage = f"<p>{esc(note)}</p>"
+        if self.history.development_incomplete:
+            coverage += f'<p>{esc(self.label("developmentIncomplete"))}</p>'
         rows = "".join(self.entry(event, detailed=mode == "detailed") for event in self.history.events)
         opened = " open" if mode == "detailed" else ""
         return f'<details class="spime"{opened}><summary>{esc(self.label("heading"))}</summary>{coverage}<ol>{rows}</ol></details>'
