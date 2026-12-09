@@ -27,6 +27,11 @@ Feature: A red change cannot be merged to the release branches or published as a
     Then nobody may bypass the main ruleset
     And only the repository admin role may bypass the develop ruleset
 
+  Scenario: Back-merge pull requests into develop merge on green tests, while main still holds unattributed changes
+    Given the branch rulesets the protect-branches script would create
+    Then develop does not hold pull requests whose commits no person authored
+    And main holds pull requests whose commits no person authored
+
   Scenario: The release back-merge goes up as a pull request whose tests are dispatched, because it runs as GitHub Actions, which bypasses nothing
     Given the release workflow
     When its back-merge job is read
