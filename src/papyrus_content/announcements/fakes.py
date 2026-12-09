@@ -4,7 +4,7 @@ No network, no AWS, and never a real post.
 from __future__ import annotations
 
 import copy
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from .channel import FAILED, QUEUED, REFUSED, SENT, WITHDRAWN, DeliveryView
 from .records_fakes import RecordsBackend
@@ -92,6 +92,8 @@ class FakeX:
         self.fail_with: str | None = None
         self.guard: Any = None
         self.log: list[tuple[str, str]] = []
+        self.threads_supported = True
+        self.thread_posts: list[dict] = []   # every post a thread event made, in the order made
 
     def submit(self, *, account_id: str, event_id: str, text: str, url: str,
                image: Mapping[str, Any] | None = None, image_required: bool = False) -> None:
@@ -102,6 +104,46 @@ class FakeX:
         self.events[event_id] = {"account": account_id, "text": text, "url": url,
                                  "image": dict(image) if image is not None else None, "imageRequired": image_required}
         self.deliveries[event_id] = {"status": QUEUED, "attempts": 0}
+
+    def supports_threads(self) -> bool:
+        return self.threads_supported
+
+    def submit_thread(self, *, account_id: str, event_id: str, posts: Sequence[Mapping[str, Any]], url: str, after: Sequence[str] = ()) -> None:
+        """Caducus's thread capability as Papyrus proposes it (see ``thread.py``): one event, the ordered posts, and the posts an earlier attempt confirmed."""
+        self.submissions.append(event_id)
+        self.log.append(("submit", event_id))
+        if event_id in self.events:
+            return
+        self.events[event_id] = {"account": account_id, "text": posts[0]["text"], "url": url, "image": None, "imageRequired": False, "thread": [dict(post) for post in posts], "after": list(after)}
+        self.deliveries[event_id] = {"status": QUEUED, "attempts": 0}
+
+    def deliver_thread(self, event_id: str, *, stop_after: int | None = None, ambiguous: bool = False, refusal: str | None = None) -> None:
+        """The x queue running a thread event: it posts each post after the confirmed ones, each as a reply to the one before. ``stop_after`` posts that many new posts and then X
+        refuses the next (the delivery fails with those posts confirmed); ``ambiguous`` posts them and then gets no clear answer for the next (which X did make), so it stops; ``refusal`` is the Guard's
+        refusal before anything is posted."""
+        delivery, event = self.deliveries[event_id], self.events[event_id]
+        delivery["attempts"] += 1
+        if refusal:
+            delivery.update(status=REFUSED, reason=refusal, threadPosts=[])
+            return
+        confirmed, remaining = list(event["after"]), event["thread"][len(event["after"]):]
+        new: list[str] = []
+        for post in remaining:
+            if stop_after is not None and len(new) >= stop_after:
+                break
+            self.next_post += 1
+            new.append(str(self.next_post))
+            self.thread_posts.append({"id": str(self.next_post), "text": post["text"], "media": post.get("media"), "replyTo": (confirmed + new)[-2] if len(confirmed + new) > 1 else None})
+        delivery["threadPosts"] = new
+        if len(confirmed) + len(new) == len(event["thread"]):
+            delivery.update(status=SENT, providerMessageId=(confirmed + new)[0], cost=self.post_price)
+        elif ambiguous:
+            # X made the next post and its answer never came back: it is there, and nothing here confirms it.
+            self.next_post += 1
+            self.thread_posts.append({"id": str(self.next_post), "text": event["thread"][len(confirmed) + len(new)]["text"], "media": None, "replyTo": (confirmed + new)[-1]})
+            delivery.update(status=FAILED, reason="no clear answer from X for the next post", threadAmbiguous=True)
+        else:
+            delivery.update(status=FAILED, reason="403 Forbidden")
 
     def deliver(self, event_id: str, *, refusal: str | None = None) -> None:
         delivery = self.deliveries[event_id]
@@ -124,7 +166,8 @@ class FakeX:
         if d is None:
             return None
         return DeliveryView(status=d["status"], post_id=d.get("providerMessageId"), cost=d.get("cost"), reason=d.get("reason"), attempts=d["attempts"],
-                            withdrawn_by=d.get("withdrawnBy"), withdrawn_at=d.get("withdrawnAt"))
+                            withdrawn_by=d.get("withdrawnBy"), withdrawn_at=d.get("withdrawnAt"),
+                            posts=tuple(d.get("threadPosts") or ()), ambiguous=d.get("threadAmbiguous") is True)
 
     def withdraw(self, event_id: str, *, by: str) -> DeliveryView:
         d = self.deliveries[event_id]

@@ -105,6 +105,14 @@ def release_bump_other_module(context, first: str, second: str, module: str) -> 
     context.results = [built_on(context, first, code), built_on(context, second, code, files={module: "def changed():\n    return 2\n"})]
 
 
+@when('a site built on Papyrus {first} and a site built on Papyrus {second} in which "{module}" also holds the function "{name}" are fingerprinted')
+def release_bump_new_function(context, first: str, second: str, module: str, name: str) -> None:
+    """The module the render loads gains a function nothing calls (the shape of a release that adds a command's helper next to code the render runs)."""
+    code = context.release["code"]
+    gained = f"def render(client):\n    return 1\n\n\ndef {name}():\n    return 2\n"
+    context.results = [built_on(context, first, code), built_on(context, second, code, files={module: gained})]
+
+
 @when("a site built on Papyrus {first} and a site built on Papyrus {second} with the same render code are fingerprinted, and neither package ships the hash")
 def release_bump_without_hash(context, first: str, second: str) -> None:
     code = context.release["code"]

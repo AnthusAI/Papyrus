@@ -3,17 +3,25 @@
   "title": "Decision collector: record finished jobs, write only on change, poll overdue jobs only",
   "description": "The monitoring router's decision collector re-polled every pending Cyclotron job on every pass and rewrote the ~36 KB route row each time: about 250k Cyclotron calls and 9M DynamoDB write units a day on 2026-12-06/07. After Cyclotron was fixed (AnthusAI/Cyclotron#207), held monitors still re-polled 135 jobs whose answer was final. Collection is off (#2230). Fix: a finished job is recorded once and never polled again; an unchanged answer writes nothing; the Decision Ready doorbell delivers and the scheduled pass polls only overdue jobs with backoff. Collection stays off until Ryan turns it on.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "78be7128-abfe-49bc-9b20-bc548b6c036f",
+      "author": "home",
+      "text": "Done 2026-12-08: #2265 released in 5.177.1; monitoring stack deployed 7:44 PM ET; collection enabled by #2277 (released 5.179.0, stack deploy 8:07 PM ET). First hour: 55 router runs, 0 errors, 0 polls, 0 writes (nothing pending; monitors' schedules stay off until Always-on).",
+      "created_at": "2026-12-09T04:21:11.039702Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-08T21:13:29.044640Z",
-  "updated_at": "2026-12-08T21:13:29.243087Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T04:21:11.170698Z",
+  "closed_at": "2026-12-09T04:21:11.170649Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -92,3 +92,13 @@ def test_a_site_with_no_budget_or_billing_day_sends_nothing():
     with pytest.raises(NotSendable) as refused:
         owner.ready_to_send()
     assert refused.value.code == "settings_incomplete" and "Enter a budget" in str(refused.value)
+
+
+def test_a_sent_answer_carries_the_post_id_and_its_address():
+    from .x_channel import post_url
+    x = FakeX()
+    channel = XChannel(x)
+    channel.submit(ROW, POST, "e1")
+    x.deliver("e1")
+    answer = channel.delivery("e1")
+    assert answer.provider_id and answer.url == post_url(answer.provider_id) == f"https://x.com/i/status/{answer.provider_id}"

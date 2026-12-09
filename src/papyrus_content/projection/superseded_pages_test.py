@@ -110,3 +110,77 @@ def test_the_paged_reference_lists_of_a_translated_page_move_with_it() -> None:
         f"es/{old}.json": f"es/{new}.json",
         "es/articles/index.html": "es/articulos/index.html",
     }
+
+
+# ---- the chunk files of paged Reference lists, in every language edition
+
+
+def paged_site(work: Path, *, count: int = 30):
+    """The synthetic Spanish and Chinese site with a ``wire`` page that places a paged Reference list, which each edition also renders."""
+    from procedures.newsroom.tests.reference_list_support import snapshot, snapshot_bytes
+    from features_backend.steps.superseded_pages_steps import PAGED_PAGE
+
+    site = LanguageSite(work)
+    site.home_page = {"references": {"corpus": "knowledge-corpus-example", "defaultCount": 6, "paging": {"pageSize": 4}}}
+    site.pages = [{"id": "wire", "path": "wire", "title": "The wire", "description": "Lists.", "dependsOn": [], "source": "pages/wire.md", "languages": "localize"}]
+    site.page_files = {"pages/wire.md": PAGED_PAGE, "pages/wire.es-419.md": PAGED_PAGE, "pages/wire.zh-Hans.md": PAGED_PAGE}
+    site.strings["es-419"]["page.wire.title"] = "El cable"
+    site.strings["zh-Hans"]["page.wire.title"] = "电报"
+    site.store.put("_data/home-page/references.json", snapshot_bytes(snapshot(count, 0)))
+    site.build()
+    site.deploy()
+    return site
+
+
+def chunk_keys(site, prefix: str) -> set[str]:
+    return {key for key in site.keys() if key.startswith(f"{prefix}reference-lists/wire/recent/")}
+
+
+def test_every_language_edition_writes_its_own_chunk_files_and_the_projector_knows_them_all() -> None:
+    with tempfile.TemporaryDirectory() as work:
+        site = paged_site(Path(work))
+        projector = site.context.projector
+        assert projector.reference_list_prefixes() == ("reference-lists/", "es/reference-lists/", "zh/reference-lists/")
+        written = projector.reference_list_keys()
+        for prefix in ("", "es/", "zh/"):
+            assert chunk_keys(site, prefix) and chunk_keys(site, prefix) <= written, prefix
+        assert {"es/wire/index.html", "zh/wire/index.html"} <= projector.home_page_reader_keys(), "an edition's page lists the same References, so the snapshot rewrites it"
+
+
+def test_a_chunk_file_no_list_writes_any_more_is_removed_in_every_edition_and_current_ones_stay() -> None:
+    with tempfile.TemporaryDirectory() as work:
+        site = paged_site(Path(work))
+        current = {prefix: chunk_keys(site, prefix) for prefix in ("", "es/", "zh/")}
+        stale = []
+        for prefix in ("", "es/", "zh/"):
+            for name in ("c0000000001", "c0000000002"):
+                for suffix in (".json", "/index.html", "/index.md"):
+                    site.store.put(f"{prefix}reference-lists/wire/recent/{name}{suffix}", b"old")
+                    stale.append(f"{prefix}reference-lists/wire/recent/{name}{suffix}")
+        report = deploy_render(site.context)
+        assert report.ok and report.drift.orphan_pages == [] and report.drift_count == 0
+        assert sorted(report.superseded_removed) == sorted(stale) and report.to_dict()["supersededRemoved"] == 18
+        assert not any(site.exists(key) for key in stale)
+        assert {prefix: chunk_keys(site, prefix) for prefix in ("", "es/", "zh/")} == current
+
+
+def test_a_file_that_is_not_a_chunk_or_sits_under_a_list_the_site_lacks_is_kept_and_reported() -> None:
+    with tempfile.TemporaryDirectory() as work:
+        site = paged_site(Path(work))
+        for key in ("es/reference-lists/gone/recent/c0000000001.json", "es/reference-lists/wire/recent/notes.html", "zh/reference-lists/wire/recent/c0000000001.txt"):
+            site.store.put(key, b"x")
+        report = deploy_render(site.context)
+        assert report.drift.orphan_pages == ["es/reference-lists/gone/recent/c0000000001.json", "es/reference-lists/wire/recent/notes.html"]
+        assert report.superseded_removed == [] and site.exists("es/reference-lists/gone/recent/c0000000001.json")
+        assert report.to_dict()["drift"]["orphanGroups"] == {"es/reference-lists": 2}
+
+
+def test_the_home_page_task_lists_the_stale_chunk_files_of_every_edition() -> None:
+    from papyrus_content.home_page.task import _stale_list_files
+
+    with tempfile.TemporaryDirectory() as work:
+        site = paged_site(Path(work))
+        planted = [f"{prefix}reference-lists/wire/recent/c0000000009.json" for prefix in ("", "es/", "zh/")]
+        for key in planted:
+            site.store.put(key, b"old")
+        assert _stale_list_files(site.context) == sorted(planted)

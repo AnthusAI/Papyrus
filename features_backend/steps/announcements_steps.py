@@ -149,6 +149,8 @@ def xservices(context):
         context.model_calls.append(user)
         context.model_input = user
         context.model_system = system
+        if schema.get("name") == "announcement_thread":
+            return context.thread_answer   # an Article on a site that announces threads (article-threads steps)
         return {"text": context.draft_sequence.pop(0) if context.draft_sequence else context.draft_text}
 
     def judge(claim, cited, info=None):
@@ -254,7 +256,7 @@ def runner(context):
     channel = XChannel(context.x, budget_wait_until=lambda: budget.next_cycle_start(budget.cycle_start(NOW, 1), 1).isoformat() + "T00:00:00Z")
     context.channel = channel
     withdrawals = Withdrawals(context.deliveries, context.announcements, removers=lambda row: channel)
-    return XRunner(context.deliveries, withdrawals, channel, context.control, by="deliver")
+    return XRunner(context.deliveries, withdrawals, channel, context.control, by="deliver", link_guard=getattr(context, "link_guard", None))
 
 
 def try_send(context, action):
@@ -691,7 +693,10 @@ def _caducus_delivers(context, amount=None, refusal=None):
         context.x.post_price = amount
     for event in list(context.x.events):
         if context.x.deliveries[event]["status"] == "queued":
-            context.x.deliver(event, refusal=refusal)
+            if "thread" in context.x.events[event]:   # a thread event: Caducus posts it one post at a time (article-threads steps say how far it gets)
+                context.x.deliver_thread(event, refusal=refusal, **getattr(context, "thread_run", {}))
+            else:
+                context.x.deliver(event, refusal=refusal)
 
 
 @when("Caducus posts it for ${amount}")
@@ -1045,6 +1050,20 @@ def _no_field(context, field):
 def _posted(context, cost):
     row = x_row_fresh(context)
     assert row["providerId"] and Decimal(row["cost"]) == Decimal(cost), row
+
+
+@then("the X Delivery's result address is the post's address at X")
+def _result_address(context):
+    row = x_row_fresh(context)
+    assert row["resultUrl"] == f"https://x.com/i/status/{row['providerId']}", row
+    assert lines.delivery_line(row, NOW_ISO)["resultUrl"] == row["resultUrl"]
+
+
+@then("the Delivery's last attempt names the post id and the post's address")
+def _attempt_names_post(context):
+    row = x_row_fresh(context)
+    last = lines.delivery_line(row, NOW_ISO)["lastAttempt"]
+    assert last["postId"] == row["providerId"] and last["url"] == row["resultUrl"], last
 
 
 @then('the Delivery\'s last attempt says "{words}" with the code "{code}"')

@@ -50,9 +50,11 @@ export function stableJson(value: unknown): string {
  * - the publication settings and the render environment (public origin, site environment, output prefix), which set URLs, canonicals and cache headers;
  * - the enabled plugins and their settings;
  * - this module's version, to force a render.
- * The code part is the render's own (`amplify/functions/shared/render-code-hash.mjs`): the handler's deploy-render functions and the import closure of the render found by reading the
- * source, so a change to a module the render never imports (a command, an agent) does not render. It errs toward too much where imports cannot tell (function-level imports are followed without limit, a data
- * directory counts when a closure module points `__file__` at it).
+ * The code part is the render's own (`amplify/functions/shared/render-code-hash.mjs`, reading the source with `render_code_hash.py`): the definitions (functions, classes,
+ * methods, constants) of the handler and of the modules that the render's entry points can name, so a change to a function the render never calls (a command, an
+ * agent, a message only the command line prints) does not render, not even when it sits in a module the render loads. It errs toward too much where a name cannot be
+ * resolved without running the code (an attribute of an unknown object brings in every method of that name), and `render_code_closure_test.py` traces a real render
+ * and fails when it runs a function the hash leaves out.
  */
 export function renderFingerprint(inputs: RenderFingerprintInputs): string {
   const parts: Record<string, string> = {

@@ -1,8 +1,8 @@
 Feature: The post-deploy render runs only when it could write different pages
   Every Amplify deploy used to re-render the whole published site, about nine minutes of a twenty-four minute build on Machines on Machines, even
   when it wrote nothing. The render is a CloudFormation custom resource, and CloudFormation calls a resource only when one of its properties
-  changed. The deploy token is now a fingerprint (a content hash) of everything the render reads: the code the render runs (the modules it
-  imports, not the whole engine), the site's files (projector, templates, styles, brand pack), the publication settings, the public origin and the plugins.
+  changed. The deploy token is now a fingerprint (a content hash) of everything the render reads: the code the render runs (the functions it
+  can run, not the whole modules they sit in), the site's files (projector, templates, styles, brand pack), the publication settings, the public origin and the plugins.
   A release that changes only a command or an agent does not render the site again. A build id is not one of them. A rollback has no
   order to read in a hash, so it is recognised by the status of the stack that is running it, and still renders nothing and succeeds.
 
@@ -93,6 +93,19 @@ Feature: The post-deploy render runs only when it could write different pages
       | module                                       |
       | papyrus_content/render.py                    |
       | papyrus_content/projection/deploy_render.py  |
+
+  Scenario Outline: A Papyrus release that adds a function the render never calls to a module the render loads leaves the properties unchanged
+    The render loads the module, but only the functions it names are code the render runs: a helper added for another task, or a message only the command
+    line prints, does not make the site render again (Machines on Machines rendered for 7.5 minutes on 5.179.1 for such a change).
+
+    Given Papyrus 5.1.0 whose render code is "RENDER = 1"
+    When a site built on Papyrus 5.1.0 and a site built on Papyrus 5.2.0 in which "papyrus_content/render.py" also holds the function "<name>" are fingerprinted
+    Then the resource properties of both builds are identical
+
+    Examples:
+      | name                    |
+      | attach_preview_for      |
+      | upgrade_hint            |
 
   Scenario: A package without the shipped render-code hash renders on every version
     Given Papyrus 5.1.0 whose render code is "RENDER = 1"

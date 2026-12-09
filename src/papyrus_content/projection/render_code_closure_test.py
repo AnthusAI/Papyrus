@@ -1,7 +1,7 @@
-"""The render-code hash covers the modules the render loads (amplify/functions/shared/render-code-hash.mjs).
+"""The render-code hash covers the definitions the render runs (amplify/functions/shared/render-code-hash.mjs, render_code_hash.py).
 
-The hash reads import statements from source. These tests hold that reading against what Python does: every module the render loads when it starts is in the
-hash's closure, and the one place the render imports by a computed name is the one the hash knows about."""
+The hash resolves names in source. These tests hold that reading against what Python does: every function a real render of the fixture sites runs is one
+the hash covers, and the one place the render imports by a computed name is the one the hash knows about."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SOURCE_ROOT = REPO_ROOT / "src"
-RENDER_ENTRY_MODULES = ["papyrus_content.projection.deploy_render", "papyrus_content.projection.standard.projector", "papyrus_content.projection.runtime"]
 
 
 def closure() -> dict:
@@ -24,27 +23,22 @@ def closure() -> dict:
     return json.loads(done.stdout)
 
 
-def loaded_by_importing(modules: list[str]) -> set[str]:
-    script = "import json, sys\n" + "\n".join(f"import {name}" for name in modules) + "\nprint(json.dumps(sorted(name for name in sys.modules if name.split('.')[0] in ('papyrus_content', 'papyrus_knowledge_query'))))\n"
-    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True, env={"PYTHONPATH": str(SOURCE_ROOT), "PATH": ""})
-    return set(json.loads(done.stdout.strip().splitlines()[-1]))
+#: What only the test's own harness runs: the render reads the CMS through `PublishedContentSource` and writes to S3 in production, a directory of Markdown and
+#: a directory of files here.
+HARNESS = {"papyrus_content.projection.directory_source", "papyrus_content.projection.writers:LocalDirectoryWriter"}
 
 
-def test_every_module_the_render_loads_is_in_the_closure() -> None:
-    found = closure()
-    loaded = loaded_by_importing(RENDER_ENTRY_MODULES)
-    missing = sorted(name for name in loaded if name not in found["modules"])
-    assert not missing, f"the render loads these modules but the render-code hash does not cover them: {missing}"
+def covered(found: dict, module: str, qualified_name: str) -> bool:
+    """Whether the hash covers the function a trace names: a top-level function, a method (``Class.method``), or the class it sits in."""
+    top = qualified_name.split(".<locals>")[0]
+    parts = top.split(".")
+    units = set(found["units"])
+    return any(f"{module}:{candidate}" in units for candidate in (top, ".".join(parts[:2]), parts[0]))
 
 
-#: Modules only the test's own harness loads: the render reads the CMS through `PublishedContentSource` in production, and a directory of Markdown here.
-HARNESS_MODULES = {"papyrus_content.projection.directory_source"}
-
-
-def test_every_module_a_real_render_of_the_fixture_sites_loads_is_in_the_closure() -> None:
-    """The closure is proven from running code: the deploy render over every fixture site (articles, pages, wiki pages, authors, sections, the home page,
-    feeds, the showcase), then every papyrus module Python has loaded must be inside what the render-code hash covers. A module reached by a longer chain of
-    function-level imports than the hash follows shows up here."""
+def test_every_function_a_real_render_of_the_fixture_sites_runs_is_covered() -> None:
+    """The proof from running code: the deploy render over every fixture site (articles, pages, wiki pages, authors, sections, the home page, feeds, the
+    showcase) is traced, and each papyrus function it runs must be a definition the hash covers. A name the reading of the source cannot resolve shows up here."""
     done = subprocess.run(
         [sys.executable, str(REPO_ROOT / "scripts" / "render_fixture_sites.py")],
         capture_output=True,
@@ -52,10 +46,26 @@ def test_every_module_a_real_render_of_the_fixture_sites_loads_is_in_the_closure
         check=True,
         env={**os.environ, "PYTHONPATH": str(SOURCE_ROOT)},
     )
-    loaded = set(json.loads(done.stdout.strip().splitlines()[-1])) - HARNESS_MODULES
-    assert len(loaded) > 100, "the render loaded suspiciously little: the fixtures did not render"
-    missing = sorted(loaded - set(closure()["modules"]))
-    assert not missing, f"a real render loads these modules but the render-code hash does not cover them: {missing}"
+    ran = json.loads(done.stdout.strip().splitlines()[-1])
+    assert len(ran) > 300, "the render ran suspiciously little: the fixtures did not render"
+    found = closure()
+    missing = sorted(
+        f"{entry['module']}:{entry['name']}"
+        for entry in ran
+        if not entry["name"].split(".<locals>")[0].startswith("<")
+        and entry["module"] not in HARNESS
+        and not any(f"{entry['module']}:{entry['name']}".startswith(prefix) for prefix in HARNESS)
+        and not covered(found, entry["module"], entry["name"])
+    )
+    assert not missing, f"a real render runs these functions but the render-code hash does not cover them: {missing}"
+
+
+def test_the_hash_leaves_out_functions_a_render_never_runs() -> None:
+    found = closure()
+    units = set(found["units"])
+    assert "papyrus_content.projection.deploy_render:deploy_render" in units
+    assert "papyrus_content.story_provenance:PERSON_COMMAND" not in units, "a message only the command line prints"
+    assert "papyrus_content.reference_images:attach_preview_for" not in units, "the asynchronous preview task, which the render never runs"
 
 
 def test_the_render_imports_by_a_computed_name_in_one_place_only() -> None:

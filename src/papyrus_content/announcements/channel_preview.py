@@ -18,6 +18,7 @@ from typing import Any, Mapping
 
 from papyrus_content.guidelines.files import rule_findings
 
+from . import thread
 from .post import LINK, MAXIMUM_WEIGHT, too_long_by, weighted_length
 from .records import EMAIL
 
@@ -36,6 +37,8 @@ def resolve_rules(client: Any, section: str | None, language: str | None, channe
 
 def render(channel: str, text: str) -> dict[str, Any]:
     """The draft as the channel shows it."""
+    if channel == X and thread.is_thread_text(text):
+        return _thread(text)
     if channel == X:
         weight = weighted_length(text)
         links = LINK.findall(text)
@@ -45,6 +48,16 @@ def render(channel: str, text: str) -> dict[str, Any]:
     if channel == EMAIL:
         return _email(text)
     return {"kind": "plain", "lines": text.split("\n"), "words": "This channel has no preview of its own: the words are shown with their line breaks."}
+
+
+def _thread(text: str) -> dict[str, Any]:
+    """A thread as X shows it: each post by itself, in order, with its weight against the limit; the card is the last post's link."""
+    posts = thread.split_posts(text)
+    shown = [{"number": number, "text": post, "weight": weighted_length(post), "over": too_long_by(post)} for number, post in enumerate(posts, 1)]
+    links = LINK.findall(posts[-1])
+    over = [entry["number"] for entry in shown if entry["over"]]
+    return {"kind": X, "thread": True, "posts": shown, "limit": MAXIMUM_WEIGHT, "over": sum(entry["over"] for entry in shown), "card": links[-1] if links else None,
+            "lines": text.split("\n"), "words": f"A thread of {len(posts)} posts, each at most {MAXIMUM_WEIGHT}" + (f"; over the limit: post {', '.join(str(number) for number in over)}" if over else "")}
 
 
 def _email(text: str) -> dict[str, Any]:
@@ -86,7 +99,9 @@ def preview(channel: str, text: str, document: Mapping[str, Any], *, language: s
     checks: list[dict[str, Any]] = []
     if channel == X:
         over = shown["over"]
-        checks.append({"name": "length", "passed": over == 0, "problems": [f"Too long for X by {over} characters"] if over else []})
+        problems = ([f"Post {entry['number']} is too long for X by {entry['over']} characters" for entry in shown["posts"] if entry["over"]] if shown.get("thread")
+                    else [f"Too long for X by {over} characters"] if over else [])
+        checks.append({"name": "length", "passed": over == 0, "problems": problems})
     writing = LINK.sub("", text).strip() if channel == X else text
     rules = rules_applied(document, writing, language=language)
     errors = [finding for finding in rules["findings"] if finding["severity"] == "error"]

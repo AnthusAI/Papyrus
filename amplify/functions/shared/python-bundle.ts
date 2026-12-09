@@ -269,7 +269,7 @@ export function checkoutBundleInputsHash(options: Pick<PythonBundleOptions, "fun
 
 /**
  * What the Python code of a bundle is, as a string that changes exactly when the code the Lambda runs can change, and not when only the version number does.
- * It is the render-code hash (`render-code-hash.mjs`: the handler's deploy-render functions, the import closure of the render among the `src/` modules it bundles, and `requirements.txt`) plus the function's requirements list.
+ * It is the render-code hash (`render-code-hash.mjs`: the definitions of the handler's deploy-render functions and of the `src/` modules the render can name, and `requirements.txt`) plus the function's requirements list.
  * In checkout mode it is computed from the checkout. In package mode (every consumer site) it is read from the file the release shipped in the npm
  * package, computed at packaging from the same checkout inputs, so a release that does not touch the render code leaves it as it was. Without that file,
  * or when the site pins its own pip spec (the code is then not the package's), it falls back to the pip spec, which renders on every version: too often, never too rarely.
