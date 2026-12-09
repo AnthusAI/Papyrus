@@ -24,13 +24,13 @@ def operation_command(group: str, command: str, name: str, *, only: tuple[str, .
     properties = item.input.get("properties", {})
     keep = [key for key in properties if (only is None or key in only) and isinstance(properties[key].get("type"), str) and properties[key]["type"] in _SCALAR]
     needed = [key for key in keep if key in item.input.get("required", ())] if required is None else list(required)
-    return RegisteredCommand(group, command, STAFF, "run_operation", item.summary, {key: _rule(properties[key]) for key in needed},
+    return RegisteredCommand(group, command, STAFF, "run_operation", {key: _rule(properties[key]) for key in needed},
                              {**{key: _rule(properties[key]) for key in keep if key not in needed}, **(extra or {})},
                              writes="reads" if item.effect == "read" else "writes", operation=name)
 
 
-def _cmd(group: str, command: str, handler: str, description: str, required: dict | None = None, optional: dict | None = None, writes: str = "reads") -> RegisteredCommand:
-    return RegisteredCommand(group, command, STAFF, handler, description, required or {}, optional or {}, writes=writes)
+def _cmd(group: str, command: str, handler: str, required: dict | None = None, optional: dict | None = None, writes: str = "reads") -> RegisteredCommand:
+    return RegisteredCommand(group, command, STAFF, handler, required or {}, optional or {}, writes=writes)
 
 
 def _announcements() -> tuple[RegisteredCommand, ...]:
@@ -53,13 +53,13 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
 def _procedures() -> tuple[RegisteredCommand, ...]:
     op = lambda command, name, **options: operation_command("procedures", command, name, **options)   # noqa: E731
     return (
-        _cmd("procedures", "list", "procedures_list", "List the site's procedures (automations) with their last run."),
-        _cmd("procedures", "show", "procedure_get", "Read one procedure (automation): its trigger, input, limits and last run.", {"id": STRING}),
-        _cmd("procedures", "list-runs", "procedure_runs", "List a procedure's recent runs, newest first, with what each cost.", {"id": STRING}, {"limit": RUN_LIMIT}),
-        _cmd("procedures", "show-run", "procedure_run_get", "Read one run, with what it wrote when that can be read.", {"run": STRING}),
+        _cmd("procedures", "list", "procedures_list"),
+        _cmd("procedures", "show", "procedure_get", {"id": STRING}),
+        _cmd("procedures", "list-runs", "procedure_runs", {"id": STRING}, {"limit": RUN_LIMIT}),
+        _cmd("procedures", "show-run", "procedure_run_get", {"run": STRING}),
         op("list-pauses", "agents_pauses"),
         # dryRun is the operator's: --dry-run on the command line with --auth iam, never an argument of the hosted tools.
-        RegisteredCommand("procedures", "run", STAFF, "procedure_start", "Start a run of a procedure now.", {"id": STRING}, {"input": {"type": "object"}}, writes="writes",
+        RegisteredCommand("procedures", "run", STAFF, "procedure_start", {"id": STRING}, {"input": {"type": "object"}}, writes="writes",
                           operator_extra={"dryRun": {"type": "boolean"}}),
         op("wake", "agents_wake"), op("redirect", "agents_redirect"), op("wake-overdue", "agents_wake_overdue"), op("pause", "agents_pause"), op("resume", "agents_resume"),
         op("undo-run", "agents_undo"),
@@ -67,14 +67,13 @@ def _procedures() -> tuple[RegisteredCommand, ...]:
 
 
 AUTOMATION_COMMANDS: tuple[RegisteredCommand, ...] = (
-    _cmd("assignments", "create", "assignment_create", "Create an assignment on a Story: research, reporting, or a handoff to an agent.",
-         {"story": STRING, "kind": {"type": "string", "enum": ["research", "reporting", "handoff"]}},
+    _cmd("assignments", "create", "assignment_create", {"story": STRING, "kind": {"type": "string", "enum": ["research", "reporting", "handoff"]}},
          {"title": STRING, "direction": STRING, "section": STRING, "type": STRING, "priority": {"type": "integer", "minimum": 0, "maximum": 100}, "responsibility": STRING},
          writes="writes"),
     *_procedures(),
-    _cmd("monitors", "list", "monitors_list", "List the site's monitoring: feeds, or one page of runs, router runs, items, email submissions or classifier status.", {},
+    _cmd("monitors", "list", "monitors_list", {},
          {"section": {"type": "string", "enum": ["feeds", "runs", "router-runs", "items", "email-submissions", "classifier-status"]}, "cursor": STRING,
           "held": {"type": "boolean"}, "scope": {"type": "string", "enum": ["publication", "all"]}}),
-    _cmd("monitors", "show", "monitor_get", "Read one monitoring feed.", {"id": STRING}),
+    _cmd("monitors", "show", "monitor_get", {"id": STRING}),
     *_announcements(),
 )

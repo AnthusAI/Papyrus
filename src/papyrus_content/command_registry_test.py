@@ -862,3 +862,10 @@ def test_no_route_is_shared_by_two_verbs():
 
 def test_the_handlers_of_the_renamed_routes_are_the_route_with_underscores():
     assert {route: BY_ROUTE[route].handler for route in HANDLERS_NAMED_AFTER_THEIR_ROUTE} == HANDLERS_NAMED_AFTER_THEIR_ROUTE
+
+
+# --- one home for command descriptions (PPY-179669) -----------------------------------------------------------------------------------------------
+
+def test_only_reader_commands_carry_a_description_because_a_staff_commands_text_is_its_verbs():
+    assert [command.route for command in REGISTRY if command.audience == "staff" and command.description] == []
+    assert [command.route for command in REGISTRY if command.audience == "reader" and not command.description] == []
