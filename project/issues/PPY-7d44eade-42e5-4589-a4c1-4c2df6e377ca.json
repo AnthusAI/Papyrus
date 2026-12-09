@@ -1,0 +1,22 @@
+{
+  "id": "PPY-7d44eade-42e5-4589-a4c1-4c2df6e377ca",
+  "title": "Machines on Machines: declare DEPENDS_ON so a Story publish stops re-rendering every listing and item page",
+  "description": "Found while profiling PPY-3acc8d. Machines on Machines' web/hooks.py sets DEPENDS_ON = None and its hooks read the site, so every page id (item pages included) depends on every published Story: each Story publish re-renders about 200 listing pages (153 of 206 byte-identical on the profile: tags, every section front, Videos/Findings/Just-found pages) and schedules the item-pages follow-up that re-renders every item page (O(N) CPU per publish). Fix in the site repository: declare DEPENDS_ON per page id (for example custom:videos / custom:findings / sectionvideos-* read no Story; item pages read only the wiki terms, i.e. ['wiki'] if that is what _link_hashtags needs).\n\n```gherkin\nFeature: A Story publish re-renders only the pages that show Stories\n  Scenario: The Videos page is not rebuilt by a Story publish\n    Given Machines on Machines with its hooks\n    When an editor publishes a Story\n    Then the Videos and Findings pages and their section variants are not rendered again\n    And no item-pages follow-up is scheduled unless the wiki terms changed\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-4099327a-88da-40e0-a298-1aa7998d9164",
+  "labels": [
+    "static-projection"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-11-08T22:34:29.353875Z",
+  "updated_at": "2026-11-08T22:34:29.353982Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

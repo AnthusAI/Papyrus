@@ -1,0 +1,22 @@
+{
+  "id": "PPY-31b4fa70-7b3b-477b-8a9c-44c9c7a2ee09",
+  "title": "Console Publish button uses the asynchronous publish job and shows its progress",
+  "description": "Follow-up of PPY-3acc8d. The CLI publishes with publishItem {async: true} and polls {jobStatus: true}; the console's Publish button still builds inline (lease wait now 20 s to stay inside AppSync's 30 s). Move components/newsroom-article-editor.tsx and lib/content-actions-client.ts to the job flow.\n\n```gherkin\nFeature: The console's Publish answers at once\n  Scenario: Publishing from the editor shows the page being built, then live\n    Given an editor on a site whose page takes a minute to build\n    When the editor presses Publish\n    Then the editor says the story is published and its page is being built\n    And it says the page is live when the build ends\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-4099327a-88da-40e0-a298-1aa7998d9164",
+  "labels": [
+    "static-projection"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-11-08T22:34:29.529750Z",
+  "updated_at": "2026-11-08T22:34:29.529796Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

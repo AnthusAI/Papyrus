@@ -1,0 +1,22 @@
+{
+  "id": "PPY-52be5150-8741-46c9-aebc-9f1c457c1ced",
+  "title": "Deploy render in chunks so queued publishes are built between them",
+  "description": "Follow-up of PPY-3acc8d. The deploy render (project_all) holds the projection lease for the whole render. Publishes that arrive meanwhile are now queued (not failed) and built when it ends (after_release schedules a drain), but they wait for the whole render. Render in chunks (item pages in batches, then listings), releasing or draining the publish queue between chunks; keep project_all's deletion guard and order guarantees. Acceptance: a publish during a deploy render is live within one chunk's time, proven with a fake lease and a large fixture.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-4099327a-88da-40e0-a298-1aa7998d9164",
+  "labels": [
+    "static-projection"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-11-08T22:34:29.699018Z",
+  "updated_at": "2026-11-08T22:34:29.699059Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
