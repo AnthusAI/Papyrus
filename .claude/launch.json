@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "anthus-newsroom-local",
+      "runtimeExecutable": "/bin/zsh",
+      "runtimeArgs": ["-c", "cd /Users/home/Projects/Papyrus-worktrees/local-anthus && PAPYRUS_SITE_BRAND=anth-us NEXT_PUBLIC_PAPYRUS_SITE_BRAND=anth-us PAPYRUS_SITE_ORIGIN=http://localhost:3001 npx next dev -p 3001"],
+      "port": 3001
+    }
+  ]
+}
