@@ -3,7 +3,7 @@
   "title": "Readers can trace a published story and its corrections",
   "description": "Feature: Read a public Spime\nScenario: Follow an edit to a published story\nGiven a published story with private earlier drafts and a later published correction\nWhen a reader opens its Spime and expands the correction\nThen the timeline starts at first publication and compares eligible rendered versions\nAnd the earlier private copy stays private\nScenario: Remove sensitive past content\nGiven a public comparison contains an image an editor subsequently suppresses\nWhen a reader opens any historical entry on the site\nThen a dated correction is shown and the suppressed image and its public history renditions are unavailable",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -34,11 +34,18 @@
         "model": "GPT-6",
         "name": "Codex"
       }
+    },
+    {
+      "id": "ce769140-d491-4dc1-aab1-e110659ad9e7",
+      "author": "ryan",
+      "text": "Public history, corrections and suppression landed in #2273 and were covered by implementation verification. The accepted live story comparison ran from published version 6 to 7.",
+      "created_at": "2026-12-09T02:06:18.814847Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T17:24:14.763458Z",
-  "updated_at": "2026-12-08T17:32:01.162312Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T02:06:18.901059Z",
+  "closed_at": "2026-12-09T02:06:18.901042Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6",
