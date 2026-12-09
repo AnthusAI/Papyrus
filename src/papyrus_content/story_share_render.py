@@ -12,8 +12,9 @@ import copy
 import dataclasses
 import html
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 from .projection.source import projected_item_from_row
 from .story_shares import ShareRefused
@@ -60,17 +61,21 @@ _SRCSET_ENTRY = re.compile(r"\s*([^\s,][^\s]*)(\s+[0-9.]+[wx])?\s*(?:,|$)")
 class SharePage:
     html: str
     title: str
-    images: tuple[str, ...]  # every picture address the page asked for, exactly as the renderer wrote it: the whole of what the media route may serve
+    images: tuple[str, ...]  # every picture address of the page that was rewritten, exactly as the renderer wrote it
 
 
 @dataclass(frozen=True)
 class ShareShell:
-    """What the shell needs to know about the link, none of it secret."""
+    """What the shell needs to know about where the page is going.
 
-    token: str
+    A static page lives on the site's own origin (``absolutify_links`` False): its links and stylesheets stay site-relative. A page the newsroom serves lives on the console's origin
+    (``absolutify_links`` True): its links name the public site. ``rewrite_image`` gets every picture address of the page that is on the site, and returns the address to use instead
+    (or None to leave it)."""
+
     public_origin: str | None
-    media_path: str  # e.g. /api/share/<token>/media
     note: str  # the sentence next to DRAFT
+    rewrite_image: Callable[[str], str | None]
+    absolutify_links: bool = False
 
 
 def public_origin_of(projector) -> str | None:
@@ -116,10 +121,6 @@ def _site_path(url: str, origin: str | None) -> str | None:
     return candidate
 
 
-def _media_url(shell: ShareShell, original: str) -> str:
-    return f"{shell.media_path}?u={quote(original, safe='')}"
-
-
 def _rewrite_srcset(value: str, rewrite) -> str:
     entries = []
     position = 0
@@ -138,9 +139,12 @@ def _route_images(page: str, shell: ShareShell) -> tuple[str, tuple[str, ...]]:
     def rewrite_url(url: str) -> str:
         if _site_path(url, shell.public_origin) is None:
             return url
+        replacement = shell.rewrite_image(url)
+        if replacement is None:
+            return url
         if url not in images:
             images.append(url)
-        return _media_url(shell, url)
+        return replacement
 
     def rewrite_tag(tag: re.Match) -> str:
         def attribute(match: re.Match) -> str:
@@ -167,7 +171,7 @@ def shape_share_page(page: str, shell: ShareShell) -> SharePage:
     page = _TITLE.sub(lambda _m: f"<title>{html.escape(DRAFT_TITLE_PREFIX + title)}</title>", page, count=1)
     for pattern in (_PAGE_ACTIONS, _PAGE_ACTIONS_SCRIPT, _ANALYTICS_SRC, _ANALYTICS_SCRIPT, _CONSENT_BLOCK, _CONSENT_STYLE, _LD_JSON, _HEAD_LINK, _SOCIAL_META):
         page = pattern.sub("", page)
-    if shell.public_origin:
+    if shell.public_origin and shell.absolutify_links:
         origin = shell.public_origin
         page = _LINK_ATTRIBUTE.sub(lambda m: f"{m.group(1)}{html.escape(origin, quote=True)}{m.group(2)}{m.group(3)}", page)
     page, images = _route_images(page, shell)

@@ -45,6 +45,7 @@ from ..projector import (
     settings_from_mapping,
 )
 from ..public_data import clipped, entry_for, hidden_from_public_data, owns_public_data_key, public_data_files, public_data_inputs, public_static_files
+from ..drafts import is_draft_key
 from ..writers import request_paths_for_key
 import inspect
 
@@ -1166,6 +1167,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
     # ------------------------------------------------------------------ ownership, static files, redirects
 
     def owns_page_key(self, key: str) -> bool:
+        if is_draft_key(key, self.policy.root):
+            return False   # a shared draft (docs/story-share-links.md) is written and removed by the content-actions function, never by a reconcile
         if key == NOT_FOUND_KEY or key == self.policy.key(LEGACY_NEWSLETTER_SHELL_KEY):
             return True   # the legacy shell (before the newsletter pages were projected) is owned only so the reconcile removes it
         relative = self.policy.relative_key(key)

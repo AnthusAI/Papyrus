@@ -25,6 +25,7 @@ import {
   validateRevalidateDistributionIds,
 } from "./revalidate-invalidation-settings";
 import { enablePointInTimeRecoveryOnDataTables } from "./data-table-recovery";
+import { addDraftSweepSchedule, grantDraftMediaRead } from "./publication/draft-sweep";
 import { addInvalidationPathAlarm } from "./publication/invalidation-alarm";
 import { applyCognitoDomainPrefix, applyGoogleEmailVerifiedMapping, authConfigFromEnv, defineSiteAuth, siteAuthRedirectUrls } from "./auth/resource";
 import { PROSPECTUS_SIGN_IN_CALLBACK_PATH, CLI_FEDERATION_REFRESH_TOKEN_VALIDITY_DAYS, addProspectusGoogleOnlyClient, cliFederationClientCallbackUrls, trustClientOnIdentityPool } from "./auth/prospectus-google-client";
@@ -536,6 +537,9 @@ export function defineSiteBackend(papyrusSite: PapyrusSite) {
   if (s3ProjectionPublication !== undefined) {
     addProjectionRetries(contentActionsLambda, s3ProjectionPublication.deadLetterQueue);
     addProjectionLeaseAccess(contentActionsLambda);
+    // Shared drafts for anyone are static pages written to the site's reserved drafts folder by this function (docs/story-share-links.md): a sweep removes them on time, and the function reads the media store for their pictures.
+    addDraftSweepSchedule(backend.createStack("story-share-drafts"), contentActionsLambda);
+    grantDraftMediaRead(contentActionsLambda, mediaObjectArn);
   }
   const publicationWiring = contentActionsPublicationWiring(s3ProjectionPublication);
   for (const [name, value] of Object.entries(publicationWiring.environment)) {

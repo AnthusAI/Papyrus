@@ -837,19 +837,12 @@ const definitions = {
     .authorization((allow) => [allow.groups(contentWriteGroups)])
     .handler(functionHandler("contentActions", contentActions)),
 
-  /** Open by design: the token in the input is the credential, and the function answers every unusable token alike (docs/story-share-links.md). */
-  viewStoryShare: a
+  /** A signed-in link's page for the newsroom's own route: editors and admins only (docs/story-share-links.md). */
+  renderStoryShare: a
     .query()
     .arguments({ input: a.json().required() })
     .returns(a.json())
-    .authorization((allow) => [allow.guest(), allow.authenticated()])
-    .handler(functionHandler("contentActions", contentActions)),
-
-  viewStoryShareMedia: a
-    .query()
-    .arguments({ input: a.json().required() })
-    .returns(a.json())
-    .authorization((allow) => [allow.guest(), allow.authenticated()])
+    .authorization((allow) => [allow.groups(contentWriteGroups)])
     .handler(functionHandler("contentActions", contentActions)),
 
   knowledgeQuery: a
@@ -1519,7 +1512,7 @@ const definitions = {
       allow.groups(contentWriteGroups).to(["read", "create", "update"]),
     ]),
 
-  /** A link that shows one Story, labelled DRAFT, in the public layout (docs/story-share-links.md). The id is the SHA-256 of the token; the token itself is never stored. Written only by the content-actions function. */
+  /** A link that shows one Story, labelled DRAFT, in the public layout (docs/story-share-links.md). The id is the SHA-256 of the token. The record holds the token (a static page's folder is named by it): only the content-actions function writes it, and only admins can read it through the API. */
   StoryShare: modelWithoutSubscriptions({
       id: a.id().required(),
       tokenHash: a.string().required(),
@@ -1537,12 +1530,20 @@ const definitions = {
       revokedBy: a.string(),
       openCount: a.integer(),
       lastOpenedOn: a.string(),
+      token: a.string(),
+      pageState: a.string(),
+      renderedVersionId: a.string(),
+      renderedContentHash: a.string(),
+      renderedVersionNumber: a.integer(),
+      renderedAt: a.datetime(),
+      renderError: a.string(),
+      renderErrorAt: a.datetime(),
     })
     .secondaryIndexes((index) => [
       index("storyLineageId").sortKeys(["createdAt"]).queryField("listStorySharesByStoryAndCreatedAt"),
     ])
     .authorization((allow) => [
-      allow.groups(contentWriteGroups).to(["read"]),
+      allow.group(adminGroup).to(["read"]),
     ]),
 
   /** Who is told about review requests: scope default, mode or automation. Changed by data, not code. */

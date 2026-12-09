@@ -1,7 +1,8 @@
 """``papyrus stories share``, ``stories shares`` and ``stories share-revoke`` (docs/story-share-links.md).
 
 All three ask the newsroom's own mutations as the signed-in person (``papyrus login``), so the newsroom checks editor or admin on the server and records who made or ended a link.
-They have no local fallback: a link is drawn by the site's own function, which the CLI does not have. The link is printed once, when it is made.
+They have no local fallback: a link for anyone is a static page written to the site by the site's own function, never from a laptop. The link is printed when it is made;
+``stories shares`` prints addresses only with ``--show-urls``.
 """
 
 from __future__ import annotations
@@ -72,9 +73,9 @@ def parse_expiry(options: dict) -> int:
 def stories_share(flags: list[str]) -> None:
     """papyrus stories share --story <lineage> [--version N] [--signed-in] [--expires 7|30|90] [--dry-run] [--json]
 
-    Makes a share link: the Story, in the site's public layout, labelled DRAFT. By default anyone with the link can open it and it shows the Story's current version, following new
+    Makes a share link: the Story, in the site's public layout, labelled DRAFT. A link for anyone writes a static copy of the page to the site, so there can be a short wait. By default anyone with the link can open it and it shows the Story's current version, following new
     versions; --version N shows that version only; --signed-in lets only signed-in editors and admins open it. It expires in 30 days unless --expires says 7 or 90. The URL is printed
-    once and cannot be shown again (list the links with `stories shares`, end one with `stories share-revoke`)."""
+    when it is made (`stories shares --show-urls` prints the addresses again, `stories share-revoke` ends one)."""
     options = parse_options(flags)
     apply = resolve_mutation_apply(options, "stories share")
     lineage = _required(options, "story")
@@ -90,33 +91,47 @@ def stories_share(flags: list[str]) -> None:
         return
     payload = {"lineageId": lineage, "viewers": viewers, "expiresInDays": days, **({"version": int(version)} if version else {})}
     result = _call(CREATE, "createStoryShare", payload)
-    origin = _origin(result.get("_endpoint"))
-    url = f"{origin}{result['path']}" if origin else result["path"]
+    if result.get("url"):
+        url = result["url"]
+    else:
+        origin = _origin(result.get("_endpoint"))
+        url = f"{origin}{result['path']}" if origin else result["path"]
     share = result["share"]
     if options.get("json"):
         print(json.dumps({"ok": True, "url": url, "share": share}, indent=2))
         return
     print(f"stories\tshare\t{lineage}\t{viewers}\t{share['version']}\texpires {share['expiresAt']}\tshare {share['shareId']}")
     print(url)
-    print("stories\tshare\tThis URL is shown once and cannot be shown again. Anyone who has it " + ("and is signed in as an editor or admin " if viewers == SIGNED_IN else "") + "can open the draft until it expires or is revoked.")
+    print("stories\tshare\tAnyone who has this URL " + ("and is signed in as an editor or admin " if viewers == SIGNED_IN else "") + "can open the draft until it expires or is revoked.")
 
 
 def stories_shares(flags: list[str]) -> None:
-    """papyrus stories shares --story <lineage> [--json]
+    """papyrus stories shares --story <lineage> [--show-urls] [--json]
 
-    Lists a Story's share links: who made each, who can view, what it shows, when it expires and when it was last opened. Never a token or a URL."""
+    Lists a Story's share links: who made each, who can view, what it shows and when it expires; a link for the newsroom's own route also shows when it was last opened (a static page has no server to count visits).
+    The addresses are printed only with --show-urls."""
     options = parse_options(flags)
     lineage = _required(options, "story")
     result = _call(LIST, "listStoryShares", {"lineageId": lineage})
     shares = result.get("shares") or []
+    shown = bool(options.get("show-urls"))
+    if not shown:
+        shares = [{key: value for key, value in share.items() if key not in ("url", "path")} for share in shares]
     if options.get("json"):
         print(json.dumps({"ok": True, "shares": shares}, indent=2))
         return
     if not shares:
         print(f"stories\tshares\t{lineage}\tno links")
     for share in shares:
-        print("\t".join(["stories", "shares", str(share.get("shareId")), str(share.get("state")), f"by {share.get('createdBy') or 'unknown'}", str(share.get("viewers")),
-                         f"version {share.get('version')}", f"expires {share.get('expiresAt')}", f"last opened {share.get('lastOpenedOn') or 'never'}", f"opened {share.get('openCount')}"]))
+        columns = ["stories", "shares", str(share.get("shareId")), str(share.get("state")), f"by {share.get('createdBy') or 'unknown'}", str(share.get("viewers")),
+                   f"version {share.get('version')}", f"expires {share.get('expiresAt')}"]
+        if share.get("viewers") == SIGNED_IN:
+            columns += [f"last opened {share.get('lastOpenedOn') or 'never'}", f"opened {share.get('openCount')}"]
+        if share.get("renderError"):
+            columns.append(f"page problem: {share['renderError']}")
+        if shown and (share.get("url") or share.get("path")):
+            columns.append(str(share.get("url") or share.get("path")))
+        print("\t".join(columns))
 
 
 def stories_share_revoke(flags: list[str]) -> None:

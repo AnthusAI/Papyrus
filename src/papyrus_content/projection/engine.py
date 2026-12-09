@@ -44,6 +44,7 @@ from .model import ItemSummary, ProjectionReport, SiteIndex, site_signature
 from .plugins import PLUGIN_PAGE_PREFIXES, is_plugin_runtime_key
 from .projector import SiteProjector, normalized_redirect_source
 from .source import ProjectionSourceError, PublishedContentSource, replace_item
+from .drafts import is_draft_key
 from .writers import STATE_PREFIX, PageWriter, RedirectStore, StoredObject, body_etag, request_paths_for_key
 
 LOGGER = logging.getLogger("papyrus.projection")
@@ -213,10 +214,15 @@ def _guard_deletions(context: ProjectionContext, keys, dropped_items) -> None:
     stored = sum(
         1
         for entry in context.writer.list()
-        if not entry.key.startswith(STATE_PREFIX) and not is_plugin_runtime_key(entry.key) and projector.owns_page_key(entry.key)
+        if not entry.key.startswith(STATE_PREFIX) and not is_plugin_runtime_key(entry.key) and not _is_reserved_draft(projector, entry.key) and projector.owns_page_key(entry.key)
     )
     if dropped or len(keys) > max(guard.floor, guard.share_limit * stored):
         raise DeletionRefused(keys, dropped, stored)
+
+
+def _is_reserved_draft(projector, key: str) -> bool:
+    """A key under the reserved drafts prefix (shared drafts, written only by the content-actions function). The projector never counts, lists, guards or deletes one."""
+    return is_draft_key(key, getattr(getattr(projector, "policy", None), "root", ""))
 
 
 def _item_keys(context: ProjectionContext, site: SiteIndex) -> set[str]:
@@ -682,7 +688,7 @@ def project_item_pages(
     """
     report = ProjectionReport()
     projector = context.projector
-    stored = {entry.key: entry.etag for entry in context.writer.list()}
+    stored = {entry.key: entry.etag for entry in context.writer.list() if not _is_reserved_draft(projector, entry.key)}
     items = context.source.all_published_items()
     site = SiteIndex(items=tuple(item.summary for item in items), load_item=context.source.load_item)
     for item in items:
@@ -796,7 +802,7 @@ def _reconcile(context: ProjectionContext, *, dry_run: bool, only: str | None = 
     report = ReconcileReport(dry_run=dry_run)
     projector = context.projector
     site = context.source.site_index()
-    objects = {entry.key: entry for entry in context.writer.list()}
+    objects = {entry.key: entry for entry in context.writer.list() if not _is_reserved_draft(projector, entry.key)}  # shared drafts are not this projection's pages
     states = sorted(item_id_from_state_key(key) for key in objects if key.startswith(ITEM_STATE_PREFIX))
 
     expected_item_keys: dict[str, ItemSummary] = {}

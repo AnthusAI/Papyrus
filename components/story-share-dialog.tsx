@@ -6,6 +6,7 @@ import {
   DEFAULT_SHARE_EXPIRY_DAYS,
   SHARE_EXPIRY_DAYS,
   StoryShareFailure,
+  describePage,
   describeShown,
   describeState,
   describeViewers,
@@ -96,7 +97,7 @@ export function StoryShareDialog({ lineageId, versionNumber, origin, client, ope
     try {
       const made = await api.create({ lineageId, viewers, version: pinned ? versionNumber : null, expiresInDays: days });
       const base = origin ?? (typeof window === "undefined" ? "" : window.location.origin);
-      setCreated({ url: shareUrl(base, made.path), share: made.share });
+      setCreated({ url: shareUrl(base, made), share: made.share });
       setCopied(false);
       await refresh();
     } catch (failure) {
@@ -106,6 +107,15 @@ export function StoryShareDialog({ lineageId, versionNumber, origin, client, ope
     }
   };
 
+  const [copiedRow, setCopiedRow] = useState<string | null>(null);
+  const copyText = async (text: string, mark: () => void) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      mark();
+    } catch {
+      setError("Copying did not work here. Select the link and copy it.");
+    }
+  };
   const copy = async () => {
     if (!created) return;
     try {
@@ -136,7 +146,7 @@ export function StoryShareDialog({ lineageId, versionNumber, origin, client, ope
 
         {created ? (
           <div className="grid gap-3" data-story-share-created>
-            <p className="m-0 text-sm font-medium">Your link is ready. This is the only time it is shown.</p>
+            <p className="m-0 text-sm font-medium">Your link is ready. You can copy it again from the list below while it lasts.</p>
             <input aria-label="Share link" className="h-9 w-full rounded-lg bg-muted px-3 text-sm text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50" data-story-share-url onFocus={(event) => event.currentTarget.select()} readOnly value={created.url} />
             <div className="flex flex-wrap items-center gap-2">
               <Button data-story-share-copy onClick={() => void copy()} type="button">
@@ -151,15 +161,15 @@ export function StoryShareDialog({ lineageId, versionNumber, origin, client, ope
         ) : (
           <div className="grid gap-4" data-story-share-form>
             <Group label="Who can open it" name="viewers">
-              <Choice detail="Anyone who has the link can read this draft. They do not need to sign in, so only send it to people you are happy to show the draft to." name="anyone" onClick={() => setViewers("anyone")} pressed={viewers === "anyone"}>
+              <Choice detail="A copy of this draft is put on the website at an address nobody can guess. Anyone who has the address can read it, with no sign-in, until it expires or you revoke it. Only send it to people you are happy to show the draft to." name="anyone" onClick={() => setViewers("anyone")} pressed={viewers === "anyone"}>
                 Anyone with the link
               </Choice>
-              <Choice detail="Only editors and admins who are signed in to the newsroom. Anyone else is asked to sign in, then turned away." name="signed-in" onClick={() => setViewers("signed-in")} pressed={viewers === "signed-in"}>
+              <Choice detail="Nothing is put on the website. The newsroom shows the draft only to editors and admins who are signed in. Anyone else is asked to sign in, then turned away." name="signed-in" onClick={() => setViewers("signed-in")} pressed={viewers === "signed-in"}>
                 Only people signed in to the newsroom
               </Choice>
             </Group>
             <Group label="What it shows" name="shows">
-              <Choice detail="Keeps showing the newest version as you save new ones." name="current" onClick={() => setPinned(false)} pressed={!pinned}>
+              <Choice detail="Follows the newest version: the copy is updated shortly after you save." name="current" onClick={() => setPinned(false)} pressed={!pinned}>
                 The current version
               </Choice>
               <Choice detail="Stays on this version, whatever you save next." name="pinned" onClick={() => setPinned(true)} pressed={pinned}>
@@ -176,7 +186,7 @@ export function StoryShareDialog({ lineageId, versionNumber, origin, client, ope
                 ))}
               </div>
             </div>
-            <p className="m-0 text-xs text-muted-foreground">Publishing or spiking the Story ends its links. You can end a link yourself below.</p>
+            <p className="m-0 text-xs text-muted-foreground">Publishing or spiking the Story ends its links, and an ended or expired page is taken off the website within a few minutes. You can end a link yourself below. Visits to a page on the website are not counted.</p>
           </div>
         )}
 
@@ -204,12 +214,24 @@ export function StoryShareDialog({ lineageId, versionNumber, origin, client, ope
                 <li className="grid gap-1 rounded-lg bg-muted px-3 py-2 text-sm" data-story-share-row={share.shareId} data-state={share.state} key={share.shareId}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium">{describeState(share)}</span>
+                    {share.state === "active" && (share.url || share.path) ? (
+                      <Button data-story-share-copy-row={share.shareId} onClick={() => void copyText(shareUrl(typeof window === "undefined" ? "" : window.location.origin, share), () => setCopiedRow(share.shareId))} size="sm" type="button" variant="secondary">
+                        {copiedRow === share.shareId ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+                        {copiedRow === share.shareId ? "Copied" : "Copy link"}
+                      </Button>
+                    ) : null}
                     {share.state === "active" ? <Button data-story-share-revoke={share.shareId} onClick={() => void revoke(share.shareId)} size="sm" type="button" variant="destructive">Revoke</Button> : null}
                   </div>
                   <span className="text-xs text-muted-foreground">
                     Made by {share.createdBy ?? "unknown"} on {day(share.createdAt)}. {describeViewers(share.viewers)}. {describeShown(share.version)}.
                   </span>
-                  <span className="text-xs text-muted-foreground">Expires {day(share.expiresAt)}. Last opened {day(share.lastOpenedOn)}{share.openCount ? `, opened ${share.openCount} ${share.openCount === 1 ? "time" : "times"}` : ""}.</span>
+                  <span className="text-xs text-muted-foreground">
+                    Expires {day(share.expiresAt)}.
+                    {share.viewers === "signed-in" ? ` Last opened ${day(share.lastOpenedOn ?? null)}${share.openCount ? `, opened ${share.openCount} ${share.openCount === 1 ? "time" : "times"}` : ""}.` : " Visits to a page on the website are not counted."}
+                    {share.viewers === "anyone" && share.shows ? ` The page shows version ${share.shows}.` : ""}
+                  </span>
+                  {describePage(share) ? <span className="text-xs text-muted-foreground" data-story-share-page-state>{describePage(share)}</span> : null}
+                  {share.renderError ? <span className="rounded-lg bg-destructive/10 px-2 py-1 text-xs text-destructive" data-story-share-render-error role="alert">The page could not be updated: {share.renderError}. It still shows the last version that worked, and the site tries again every few minutes.</span> : null}
                 </li>
               ))}
             </ul>

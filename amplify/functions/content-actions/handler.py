@@ -237,6 +237,8 @@ def _run_projection_task(task: dict) -> dict:
         return run_reader_snapshot(projection_context(client), client, poll_retirements=task.get("retirementPoll") is True).to_dict()
     elif task.get("task") == HOME_PAGE_SNAPSHOT_TASK:
         return run_home_page_snapshot_task(client)
+    elif task.get("task") in ("draft-sweep", "draft-refresh"):
+        return run_draft_task(task)
     elif task.get("task") == "invalidate":
         invalidate = projection_context(client).invalidate
         if invalidate is None:
@@ -282,6 +284,7 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
                 "slug": record["slug"],
                 "versionNumber": record.get("versionNumber"),
             },
+            **schedule_draft_work(client, existing.get("lineageId") or existing["id"], "draft-refresh"),
         }
     if arguments.get("id"):
         live = client.get_record("Item", arguments["id"])
@@ -315,6 +318,9 @@ def save_item_draft_action(arguments: dict, actor: str, approved_by: str | None 
         published = publish_item(client, record["id"], actor=actor, approved_by=approved_by)
         response["item"]["versionNumber"] = published.version_number
         response.update(project_item_action(client, record["id"], unpublished=False))
+        response.update(schedule_draft_work(client, record.get("lineageId") or record["id"], "draft-sweep"))
+    elif record["status"] != "published":
+        response.update(schedule_draft_work(client, record.get("lineageId") or record["id"], "draft-refresh"))
     return response
 
 
@@ -357,6 +363,8 @@ def publish_item_action(arguments: dict, actor: str, approved_by: str | None = N
     response.update(
         project_item_action(client, arguments["id"], unpublished=False, published_item_id=result.published_item_id if result.changed else None)
     )
+    if result.changed:
+        response.update(schedule_draft_work(client, candidate.get("lineageId") or arguments["id"], "draft-sweep"))  # publishing ended the Story's links: their pages go
     return response
 
 
@@ -378,6 +386,8 @@ def move_story_stage_action(arguments: dict, actor: str) -> dict:
         result = move_story_stage(client, arguments["lineageId"], arguments["stage"], actor=actor, reason=arguments.get("reason"))
     except ValueError as error:
         return {"ok": False, "errors": [{"code": "invalid-stage", "message": str(error), "line": None}]}
+    if result.get("changed") and result.get("stage") == "spiked":
+        result.update(schedule_draft_work(client, arguments["lineageId"], "draft-sweep"))  # spiking ended the Story's links: their pages go
     return {"ok": True, **result}
 
 
@@ -451,9 +461,28 @@ def share_failure(error) -> dict:
     return {"ok": False, "errors": [{"code": "share-refused", "message": str(error), "line": None}]}
 
 
+def draft_pages(client):
+    """The projection context (for the lease) and the static draft pages writer, built from this function's own environment (never a laptop's)."""
+    from papyrus_content.story_share_runtime import draft_pages_from_environment
+
+    return draft_pages_from_environment(client, os.environ, context=projection_context(client))
+
+
+def share_locator(pages):
+    """Where a link is: a static page on the site's own origin, or the newsroom's own route for a signed-in link. Only this function reads the token back."""
+    from papyrus_content.story_share_pages import page_url
+    from papyrus_content.story_shares import is_static
+
+    def locate(row: dict) -> dict:
+        if is_static(row):
+            return {"url": page_url(pages.projector, row["token"])}
+        return {"path": f"/newsroom/share/{row['token']}"}
+
+    return locate
+
+
 def create_story_share_action(arguments: dict, viewer) -> dict:
-    """A share link for one Story (docs/story-share-links.md). The token is in this response and nowhere else: it is not stored and not logged."""
-    from papyrus_content.projection.runtime import load_projector
+    """A share link for one Story (docs/story-share-links.md). A link for anyone is a static page written to the site's reserved drafts folder, under the projection lease."""
     from papyrus_content.story_share_view import check_shareable
     from papyrus_content.story_shares import DEFAULT_EXPIRY_DAYS, ShareRefused, create_share
 
@@ -462,21 +491,24 @@ def create_story_share_action(arguments: dict, viewer) -> dict:
     if not projection_configured():
         return share_failure(ShareRefused("Sharing a draft needs the site's public pages, and this site does not build them here. It is not available on this site."))
     client, _claims = create_authoring_client()
+    context, pages = draft_pages(client)
     version = arguments.get("version")
     version = int(version) if version not in (None, "") else None
+    lineage = str(arguments.get("lineageId") or "")
+
     try:
-        check_shareable(client, str(arguments.get("lineageId") or ""), version, projector=load_projector())
-        made = create_share(
-            client,
-            str(arguments["lineageId"]),
-            viewers=arguments.get("viewers") or "anyone",
-            version_number=version,
-            expires_in_days=arguments.get("expiresInDays", DEFAULT_EXPIRY_DAYS),
-            actor=viewer,
-        )
+        with context.leased():
+            check_shareable(client, lineage, version, projector=pages.projector, site_index=pages._site_index)
+            made = create_share(client, lineage, viewers=arguments.get("viewers") or "anyone", version_number=version,
+                                expires_in_days=arguments.get("expiresInDays", DEFAULT_EXPIRY_DAYS), actor=viewer, publisher=pages.as_publisher())
     except (ShareRefused, KeyError, ValueError) as error:
         return share_failure(error)
-    return {"ok": True, "path": f"/api/share/{made['token']}", "share": made["share"]}
+    except ProjectionLeaseHeld as held:
+        return share_failure(ShareRefused(f"The site is being built right now. Try again in a minute. ({type(held).__name__})"))
+    except Exception as error:  # noqa: BLE001 - the person is told plainly, and the details stay in the function's log without the token
+        print(json.dumps({"storyShareCreateFailed": type(error).__name__}))
+        return share_failure(ShareRefused("The draft page could not be written to the site. Nothing was shared. Try again, and tell an operator if it keeps failing."))
+    return {"ok": True, **share_locator(pages)(made["row"]), "share": made["share"] | share_locator(pages)(made["row"])}
 
 
 def list_story_shares_action(arguments: dict, viewer) -> dict:
@@ -484,52 +516,88 @@ def list_story_shares_action(arguments: dict, viewer) -> dict:
 
     client, _claims = create_authoring_client()
     try:
-        return {"ok": True, "shares": list_shares(client, str(arguments.get("lineageId") or ""), actor=viewer)}
+        if projection_configured():
+            _context, pages = draft_pages(client)
+            locate = share_locator(pages)
+        else:
+            locate = None
+        return {"ok": True, "shares": list_shares(client, str(arguments.get("lineageId") or ""), actor=viewer, locate=locate)}
     except ShareRefused as error:
         return share_failure(error)
 
 
 def revoke_story_share_action(arguments: dict, viewer) -> dict:
-    from papyrus_content.story_shares import ShareRefused, revoke_share
+    """Ends a link. A static page is deleted and the edge told to forget it before this answers; if that fails, the answer says the page is still being removed and the sweep finishes it."""
+    from papyrus_content.story_shares import ShareRefused, is_static, revoke_share
 
     client, _claims = create_authoring_client()
     try:
-        return {"ok": True, **revoke_share(client, str(arguments.get("lineageId") or ""), str(arguments.get("shareId") or ""), actor=viewer)}
+        result = revoke_share(client, str(arguments.get("lineageId") or ""), str(arguments.get("shareId") or ""), actor=viewer)
     except ShareRefused as error:
         return share_failure(error)
+    row, share = result.pop("row"), result["share"]
+    if is_static(row) and projection_configured():
+        try:
+            context, pages = draft_pages(client)
+            with context.leased():
+                share["pageState"] = pages.remove(row)
+        except Exception as error:  # noqa: BLE001 - the link is ended either way; the sweep removes the page
+            print(json.dumps({"storyShareRemoveFailed": type(error).__name__}))
+            share["pageState"] = "live"
+            share["renderError"] = "The page could not be removed just now. The sweep removes it within minutes."
+    return {"ok": True, **result}
 
 
-def view_story_share_action(arguments: dict, viewer) -> dict:
-    """What a share link shows. Anything that goes wrong is the same plain answer as a link that does not work, and the token is never logged."""
+def render_story_share_action(arguments: dict, viewer) -> dict:
+    """A signed-in link's page for the newsroom's own route. Only an editor or admin passes; anything that goes wrong is the same plain answer, and the token is never logged."""
     from papyrus_content.projection.runtime import load_projector
-    from papyrus_content.story_share_view import view_share
+    from papyrus_content.story_share_view import view_signed_in
 
     try:
         client, _claims = create_authoring_client()
-        return view_share(client, arguments.get("token"), viewer, projector=load_projector())
-    except Exception as error:  # noqa: BLE001 - a stranger is told nothing about why
+        return view_signed_in(client, arguments.get("token"), viewer, projector=load_projector())
+    except Exception as error:  # noqa: BLE001
         print(json.dumps({"storyShareViewFailed": type(error).__name__}))
         return {"state": "unavailable"}
 
 
-def view_story_share_media_action(arguments: dict, viewer) -> dict:
-    from papyrus_content.projection.runtime import load_projector
-    from papyrus_content.story_share_view import view_media
+def run_draft_task(task: dict) -> dict:
+    """Scheduled and retried work on static draft pages, under the projection lease: ``draft-sweep`` (remove what ended or expired, draw again what is behind) and
+    ``draft-refresh`` (one Story's links after a save). Raising makes Lambda retry and then dead-letter, like the other projection tasks."""
+    client, _claims = create_authoring_client()
+    context, pages = draft_pages(client)
+    with context.leased():
+        report = pages.refresh_story(task["lineageId"]) if task.get("task") == "draft-refresh" else pages.sweep()
+    print(json.dumps({"storyShareDrafts": {key: value for key, value in report.items() if isinstance(value, int)}}))
+    if report.get("failed"):
+        raise ProjectionTaskFailed(f"{report['failed']} shared draft page(s) could not be updated; each link shows why.")
+    return {"ok": True, **report}
 
+
+def schedule_draft_work(client, lineage_id: str, task_name: str) -> dict:
+    """After a save, a publish or a spike: asks for the draft pages of this Story to be redrawn or swept, after the response, so the save never waits on a render. Nothing is scheduled for a Story with no static link."""
+    from papyrus_content.story_shares import ACTIVE, is_static
+
+    if not projection_configured():
+        return {}
     try:
-        client, _claims = create_authoring_client()
-        return view_media(client, arguments.get("token"), viewer, arguments.get("reference"), projector=load_projector())
-    except Exception as error:  # noqa: BLE001
-        print(json.dumps({"storyShareMediaFailed": type(error).__name__}))
-        return {"state": "unavailable"}
+        rows = [row for row in client.list_by_index("storySharesByStoryAndCreatedAt", lineage_id) if is_static(row) and row.get("pageState") in ("live", "removing")]
+        if task_name == "draft-refresh":
+            rows = [row for row in rows if (row.get("status") or ACTIVE) == ACTIVE and row.get("versionNumber") is None]
+        if not rows:
+            return {}
+        task = {"task": task_name, "lineageId": lineage_id}
+        return {"shareDrafts": {"scheduled": len(rows), "scheduledFor": task_name, "queued": schedule_projection_task(task, "scheduled")}}
+    except Exception as error:  # noqa: BLE001 - a save, a publish or a spike never fails on this; the sweep is the backstop
+        print(json.dumps({"scheduleDraftWorkFailed": type(error).__name__}))
+        return {}
 
 
 SHARE_FIELDS = {
     "createStoryShare": create_story_share_action,
     "listStoryShares": list_story_shares_action,
     "revokeStoryShare": revoke_story_share_action,
-    "viewStoryShare": view_story_share_action,
-    "viewStoryShareMedia": view_story_share_media_action,
+    "renderStoryShare": render_story_share_action,
 }
 
 

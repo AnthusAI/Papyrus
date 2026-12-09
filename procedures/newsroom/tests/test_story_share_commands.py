@@ -35,18 +35,19 @@ def run(function, flags, answer=None, signed_in=True):
 
 
 def test_share_defaults_to_anyone_current_version_and_thirty_days(capsys):
-    made = {"ok": True, "path": f"/api/share/{TOKEN}", "share": {"shareId": "abc", "version": "current", "expiresAt": "2026-12-04T12:00:00Z"}}
+    made = {"ok": True, "url": f"https://site.example.org/drafts/{TOKEN}/", "share": {"shareId": "abc", "version": "current", "expiresAt": "2026-12-04T12:00:00Z"}}
     recorder = run(commands.stories_share, ["--story", "item-1"], made)
     assert recorder.calls == [(commands.CREATE, {"lineageId": "item-1", "viewers": "anyone", "expiresInDays": 30})]
     printed = capsys.readouterr().out
-    assert printed.count(f"https://console.example.org/api/share/{TOKEN}") == 1 and "shown once" in printed
+    assert printed.count(f"https://site.example.org/drafts/{TOKEN}/") == 1 and "Anyone who has this URL" in printed
 
 
 def test_share_can_pin_a_version_require_sign_in_and_choose_the_expiry(capsys):
-    made = {"ok": True, "path": f"/api/share/{TOKEN}", "share": {"shareId": "abc", "version": 3, "expiresAt": "x"}}
+    made = {"ok": True, "path": f"/newsroom/share/{TOKEN}", "share": {"shareId": "abc", "version": 3, "expiresAt": "x"}}
     recorder = run(commands.stories_share, ["--story", "item-1", "--version", "3", "--signed-in", "--expires", "90"], made)
     assert recorder.calls[0][1] == {"lineageId": "item-1", "viewers": "signed-in", "expiresInDays": 90, "version": 3}
-    assert "editor or admin" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "editor or admin" in printed and f"https://console.example.org/newsroom/share/{TOKEN}" in printed
 
 
 @pytest.mark.parametrize("expires", ["0", "1", "31", "365", "never", "-7", "7.5", ""])
@@ -87,11 +88,20 @@ def test_a_refusal_from_the_newsroom_is_reported_in_its_words():
         run(commands.stories_share, ["--story", "item-1"], refusal)
 
 
-def test_shares_lists_the_links_and_never_a_url(capsys):
-    shares = [{"shareId": "abc", "state": "active", "createdBy": "Ed", "viewers": "anyone", "version": "current", "expiresAt": "2026-12-04T12:00:00Z", "lastOpenedOn": None, "openCount": 0}]
+def test_shares_lists_the_links_without_addresses_unless_asked(capsys):
+    shares = [{"shareId": "abc", "state": "active", "createdBy": "Ed", "viewers": "anyone", "version": "current", "expiresAt": "2026-12-04T12:00:00Z", "url": f"https://site.example.org/drafts/{TOKEN}/"},
+              {"shareId": "def", "state": "active", "createdBy": "Ed", "viewers": "signed-in", "version": 2, "expiresAt": "2026-12-04T12:00:00Z", "path": f"/newsroom/share/{TOKEN}", "lastOpenedOn": None, "openCount": 0},
+              {"shareId": "ghi", "state": "active", "createdBy": "Ed", "viewers": "anyone", "version": "current", "expiresAt": "x", "renderError": "RuntimeError: S3 down"}]
     run(commands.stories_shares, ["--story", "item-1"], {"ok": True, "shares": shares})
     printed = capsys.readouterr().out
-    assert "abc" in printed and "by Ed" in printed and "last opened never" in printed and "http" not in printed and "/api/share/" not in printed
+    lines = printed.splitlines()
+    assert "abc" in printed and "by Ed" in printed and TOKEN not in printed and "http" not in printed
+    assert "last opened never" in [line for line in lines if "def" in line][0] and "last opened" not in [line for line in lines if "abc" in line][0]  # a static page has no server to count visits
+    assert "page problem: RuntimeError: S3 down" in printed
+    run(commands.stories_shares, ["--story", "item-1", "--show-urls"], {"ok": True, "shares": shares})
+    assert f"https://site.example.org/drafts/{TOKEN}/" in capsys.readouterr().out
+    run(commands.stories_shares, ["--story", "item-1", "--json"], {"ok": True, "shares": shares})
+    assert TOKEN not in capsys.readouterr().out
 
 
 def test_share_revoke_names_the_story_and_the_share(capsys):

@@ -1,6 +1,7 @@
 import { generateClient } from "aws-amplify/data";
 import type { Schema } from "../amplify/data/resource";
 import { isLocalPreviewEnabled } from "./local-preview";
+import { toPublicNewsroomPath } from "./newsroom-base-path";
 import { createDemoStoryShareClient } from "./story-share-demo";
 
 export type ShareViewers = "anyone" | "signed-in";
@@ -18,12 +19,20 @@ export type StoryShareSummary = {
   expiresAt: string;
   state: "active" | "expired" | "revoked" | "ended";
   endedReason: string | null;
-  lastOpenedOn: string | null;
-  openCount: number;
+  /** A link for anyone is a static page: where the copy stands ("live", "removing" or "removed"), which version it shows, and why the last update failed. Null for a signed-in link. */
+  pageState?: string | null;
+  shows?: number | null;
+  renderError?: string | null;
+  /** Where an active link is: a static page's full address on the site, or (signed-in) the newsroom path. */
+  url?: string | null;
+  path?: string | null;
+  /** Counted only for signed-in links: a static page has no server to count a visit. */
+  lastOpenedOn?: string | null;
+  openCount?: number;
 };
 
 export type CreateStoryShareInput = { lineageId: string; viewers: ShareViewers; version?: number | null; expiresInDays: ShareExpiryDays };
-export type CreatedStoryShare = { path: string; share: StoryShareSummary };
+export type CreatedStoryShare = { url?: string | null; path?: string | null; share: StoryShareSummary };
 
 type Envelope = { data?: unknown; errors?: { message?: string }[] | null };
 export type StoryShareTransport = {
@@ -74,9 +83,10 @@ export function storyShareClient(): StoryShareClient {
   return defaultClient;
 }
 
-/** The address a person copies: this site's own origin and the path the function returned. */
-export function shareUrl(origin: string, path: string): string {
-  return `${origin.replace(/\/$/, "")}${path}`;
+/** The address a person copies: a static page's own address, or the newsroom's origin and path for a signed-in link. */
+export function shareUrl(origin: string, link: { url?: string | null; path?: string | null }): string {
+  if (link.url) return link.url;
+  return link.path ? `${origin.replace(/\/$/, "")}${toPublicNewsroomPath(link.path)}` : "";
 }
 
 export function expiryLabel(days: number): string {
@@ -85,6 +95,14 @@ export function expiryLabel(days: number): string {
 
 export function describeViewers(viewers: ShareViewers): string {
   return viewers === "anyone" ? "Anyone with the link" : "Signed-in editors and admins";
+}
+
+/** What the person is told about a link for anyone while the page waits to be removed after the link ended. */
+export function describePage(share: Pick<StoryShareSummary, "viewers" | "pageState" | "state">): string | null {
+  if (share.viewers !== "anyone") return null;
+  if (share.pageState === "removing") return "The page is deleted; the last cached copies are being cleared.";
+  if (share.pageState === "live" && share.state !== "active") return "The page is being removed from the site.";
+  return null;
 }
 
 export function describeShown(version: number | "current"): string {

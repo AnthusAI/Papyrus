@@ -121,7 +121,8 @@ STORY_VARIATION_FIELDS = (
     "pointCheck runId model createdBy decidedBySub decidedByLabel decidedAt decisionReason createdAt updatedAt"
 )
 STORY_SHARE_FIELDS = (
-    "id tokenHash shareId storyLineageId viewers versionNumber expiresAt status createdAt createdBy createdByLabel endedAt endedReason revokedBy openCount lastOpenedOn"
+    "id tokenHash token shareId storyLineageId viewers versionNumber expiresAt status createdAt createdBy createdByLabel endedAt endedReason revokedBy openCount lastOpenedOn "
+    "pageState renderedVersionId renderedContentHash renderedVersionNumber renderedAt renderError renderErrorAt"
 )
 REVIEW_RECIPIENT_RULE_FIELDS = "id scope key roles emails updatedBy updatedAt"
 EDITORIAL_CHECK_SETTINGS_FIELDS = "id settings"

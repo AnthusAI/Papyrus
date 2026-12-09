@@ -39,6 +39,7 @@ from ..renditions import (
     settings_from_mapping as image_settings_from_mapping,
 )
 from .model import ItemSummary, ProjectedItem, SiteIndex
+from .drafts import is_draft_key
 from .plugins import plugin_static_files
 from .public_data import (
     PUBLIC_DATA_SETTINGS_KEY,
@@ -354,6 +355,8 @@ class MarkusSiteProjector:
         return digest_of([[item.label, item.href] for item in self._nav_items(site)])
 
     def owns_page_key(self, key: str) -> bool:
+        if is_draft_key(key):
+            return False   # a shared draft (docs/story-share-links.md) is not this projector's page
         if key == HOME_PAGE_PATH or owns_public_data_key(key):
             return True
         return key.endswith(".html") and key.split("/", 1)[0] in self._content_sections()

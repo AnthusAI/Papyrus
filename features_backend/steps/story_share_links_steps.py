@@ -1,4 +1,4 @@
-"""Share a Story by URL (features_backend/story-share-links.feature). Real code, a fixture site, an in-memory data API."""
+"""Share a Story by URL (features_backend/story-share-links.feature). Real code, a fixture site, an in-memory data API and S3."""
 
 from __future__ import annotations
 
@@ -16,124 +16,174 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content import story_share_commands  # noqa: E402
 from papyrus_content.operator_errors import OperatorError  # noqa: E402
+from papyrus_content.projection.engine import project_all, reconcile  # noqa: E402
 from papyrus_content.publishing import publish_item  # noqa: E402
 from papyrus_content.story_reporting import move_story_stage, save_story_version  # noqa: E402
 from papyrus_content.story_share_render import BAND_ATTRIBUTE  # noqa: E402
+from papyrus_content.story_share_view import view_signed_in  # noqa: E402
 from papyrus_content.story_shares import ANONYMOUS, ShareRefused, hash_token, list_shares, revoke_share, story_events  # noqa: E402
-from procedures.newsroom.tests.standard_frontend_support import ProjectedSite  # noqa: E402
-from procedures.newsroom.tests.test_story_shares import EDITOR, LATER, NOW, READER, add_story, media, share, view  # noqa: E402
+from procedures.newsroom.tests.test_story_shares import (  # noqa: E402
+    EDITOR,
+    LATER,
+    MEDIA_BUCKET,
+    NOW,
+    READER,
+    SITE_BUCKET,
+    World,
+    share,
+    story,
+)
 
 UNAVAILABLE = {"state": "unavailable"}
-READER_NO_RIGHTS = READER
 
 
 def token_of(context, name="main"):
     return context.tokens[name]
 
 
-@given("a site with a published Story and an editor")
+@given("a site with a published Story, an editor and a bucket")
 def site(context):
-    context.site = ProjectedSite("sectioned")
-    context.add_cleanup(context.site.cleanup)
-    context.tokens, context.answers, context.refused = {}, {}, None
+    context.w = World()
+    context.add_cleanup(context.w.cleanup)
+    context.tokens, context.refused = {}, None
 
 
 @given('a draft Story "Lower fords" that is not published')
 def draft(context):
-    context.lineage = add_story(context.site, "lower-fords", "The river negotiates with the valley.\n")
+    context.lineage = story(context.w, "lower-fords", "The river negotiates with the valley.\n")
 
 
 @given("the editor shares the draft with anyone with the link")
+@when("the editor shares the draft with anyone with the link")
 def share_anyone(context):
-    made = share(context.site, context.lineage)
+    context.s3_writes_before = len(context.w.s3.writes)
+    made = share(context.w, context.lineage)
     context.tokens["main"], context.share_id = made["token"], made["share"]["shareId"]
 
 
-@given("the editor shares the draft with only people signed in to the newsroom")
+@given("the editor shares the draft with anyone with the link for 7 days")
+def share_seven(context):
+    made = share(context.w, context.lineage, days=7)
+    context.tokens["main"], context.share_id = made["token"], made["share"]["shareId"]
+
+
+@when("the editor shares the draft with only people signed in to the newsroom")
 def share_signed_in(context):
-    context.tokens["main"] = share(context.site, context.lineage, viewers="signed-in")["token"]
+    context.s3_writes_before = len(context.w.s3.writes)
+    context.tokens["main"] = share(context.w, context.lineage, viewers="signed-in")["token"]
 
 
-@given("the editor shares the current version, and also shares version 1 only")
-def share_two(context):
-    context.tokens["current"] = share(context.site, context.lineage)["token"]
-    context.tokens["pinned"] = share(context.site, context.lineage, version=1)["token"]
+@then("the site's bucket holds the page only under drafts/<token>/ and every object is no-store")
+def only_drafts(context):
+    token = token_of(context)
+    keys = context.w.s3.keys(SITE_BUCKET)
+    assert keys == [f"drafts/{token}/index.html"]
+    assert all(context.w.s3.objects[(SITE_BUCKET, key)]["CacheControl"] == "no-store" for key in keys)
 
 
-@when("a stranger opens the link")
-def stranger_opens(context):
-    context.digests_before, context.calls_before = context.site.digests(), len(context.site.client.calls)
-    context.answer = view(context.site, token_of(context))
-
-
-@when("a signed-in reader without editor rights opens the link")
-def reader_opens(context):
-    context.answer = view(context.site, token_of(context), READER_NO_RIGHTS)
-
-
-@when("a signed-in editor opens the link")
-def editor_opens(context):
-    context.answer = view(context.site, token_of(context), EDITOR)
-
-
-@then("the page is the site's own public layout with the draft's text")
+@then("the page is the site's own public layout with the draft's text and links of the site's own")
 def public_layout(context):
-    page = context.answer["html"]
-    assert context.answer["state"] == "ok" and 'class="markus-site-masthead"' in page and "Example Ledger" in page
-    assert "The river negotiates with the valley." in page
+    page = context.w.page(token_of(context))
+    assert 'class="markus-site-masthead"' in page and "The river negotiates with the valley." in page
+    assert 'href="/essays/"' in page and "ledger.example.org" not in page
 
 
-@then("the page carries a DRAFT band with an icon and the word DRAFT")
+@then('the page carries a DRAFT band with an icon and the word DRAFT and the title starts with "DRAFT: "')
 def band(context):
-    page = context.answer["html"]
+    page = context.w.page(token_of(context))
     start = page.index(BAND_ATTRIBUTE)
     band_html = page[start : page.index("</div>", start)]
-    assert "<svg" in band_html and ">DRAFT<" in band_html
-
-
-@then('the page title starts with "DRAFT: "')
-def draft_title(context):
-    assert context.answer["title"].startswith("DRAFT: ") and "<title>DRAFT: " in context.answer["html"]
+    assert "<svg" in band_html and ">DRAFT<" in band_html and "<title>DRAFT: " in page
 
 
 @then("the page asks not to be indexed and has no canonical address, analytics or consent banner")
 def no_index(context):
-    page = context.answer["html"]
+    page = context.w.page(token_of(context))
     assert 'content="noindex, nofollow"' in page
     for absent in ('rel="canonical"', "og:url", "application/ld+json", "googletagmanager", "papyrus-consent"):
         assert absent not in page, absent
 
 
-@then("they are sent to sign in")
-def sent_to_sign_in(context):
-    assert context.answer == {"state": "sign-in"}
+@then("nothing was written outside that folder")
+def nothing_outside(context):
+    token = token_of(context)
+    assert all(key.startswith(f"drafts/{token}/") and bucket == SITE_BUCKET for _op, bucket, key in context.w.s3.writes)
 
 
-@then("they are told the link is not available")
-def told_unavailable(context):
-    assert context.answer == UNAVAILABLE
+@then("the site's bucket was not written to")
+def bucket_untouched(context):
+    assert context.w.s3.writes == [] and context.w.s3.keys(SITE_BUCKET) == []
 
 
-@when("the editor saves a second version")
+@then("a signed-in editor is shown the draft in the public layout")
+def editor_sees(context):
+    answer = view_signed_in(context.w.client, token_of(context), EDITOR, projector=context.w.site.projector, now=NOW)
+    assert answer["state"] == "ok" and BAND_ATTRIBUTE in answer["html"] and "The river negotiates with the valley." in answer["html"]
+
+
+@then("a stranger, a guest and a signed-in reader without editor rights are all told the link is not available")
+def others_refused(context):
+    for viewer in (ANONYMOUS, READER):
+        assert view_signed_in(context.w.client, token_of(context), viewer, projector=context.w.site.projector, now=NOW) == UNAVAILABLE
+
+
+@given("the editor shares the current version, and also shares version 1 only")
+def share_two(context):
+    context.tokens["current"] = share(context.w, context.lineage)["token"]
+    context.tokens["pinned"] = share(context.w, context.lineage, version=1)["token"]
+
+
+@when("the editor saves a second version and the site draws the links again")
 def second_version(context):
-    save_story_version(context.site.client, context.lineage, front_matter_yaml="title: Lower fords\n", body_markus="A second version, written later.\n", actor="writer", change_reason="edit", now=LATER)
+    save_story_version(context.w.client, context.lineage, front_matter_yaml="title: Lower fords\n", body_markus="A second version, written later.\n", actor="writer", change_reason="edit", now=LATER)
+    context.w.pages.refresh_story(context.lineage, now=LATER)
 
 
-@then("the link for the current version shows the second version")
-def current_shows_second(context):
-    page = view(context.site, context.tokens["current"], now=LATER)["html"]
-    assert "A second version, written later." in page
+@then("the page for the current version shows the second version")
+def current_second(context):
+    assert "A second version, written later." in context.w.page(context.tokens["current"])
 
 
-@then("the link for version 1 still shows the first version only")
-def pinned_shows_first(context):
-    page = view(context.site, context.tokens["pinned"], now=LATER)["html"]
+@then("the page for version 1 still shows the first version only")
+def pinned_first(context):
+    page = context.w.page(context.tokens["pinned"])
     assert "The river negotiates with the valley." in page and "A second version" not in page
+
+
+@when("a new version is saved and the redraw fails")
+def redraw_fails(context):
+    save_story_version(context.w.client, context.lineage, front_matter_yaml="title: Lower fords\n", body_markus="The new version.\n", actor="writer", change_reason="edit", now=LATER)
+    context.original_put = context.w.s3.put_object
+    context.w.s3.put_object = mock.Mock(side_effect=RuntimeError("S3 is down"))
+    context.refresh = context.w.pages.refresh_story(context.lineage, now=LATER)
+
+
+@then("the save was not held up and the link shows why it could not be updated")
+def failure_visible(context):
+    assert context.refresh == {"refreshed": 0, "failed": 1}  # returned, did not raise
+    assert "RuntimeError" in list_shares(context.w.client, context.lineage, actor=EDITOR, now=LATER)[0]["renderError"]
+
+
+@then("the old page is still on the site")
+def old_page(context):
+    assert "The river negotiates with the valley." in context.w.page(token_of(context))
+
+
+@when("the next sweep runs after the problem is fixed")
+def next_sweep(context):
+    context.w.s3.put_object = context.original_put
+    context.w.pages.sweep(now=LATER)
+
+
+@then("the page shows the new version and the error is cleared")
+def new_version_shown(context):
+    assert "The new version." in context.w.page(token_of(context))
+    assert list_shares(context.w.client, context.lineage, actor=EDITOR, now=LATER)[0]["renderError"] is None
 
 
 @when("the editor makes links lasting 7, 30 and 90 days")
 def lasting(context):
-    context.made = {days: share(context.site, context.lineage, days=days)["share"]["expiresAt"] for days in (7, 30, 90)}
+    context.made = {days: share(context.w, context.lineage, days=days)["share"]["expiresAt"] for days in (7, 30, 90)}
 
 
 @then("each link ends exactly that many days after it was made")
@@ -145,112 +195,167 @@ def ends_after(context):
 def default_thirty(context):
     from papyrus_content.story_shares import create_share
 
-    made = create_share(context.site.client, context.lineage, actor=EDITOR, now=NOW)
-    assert made["share"]["expiresAt"] == "2026-12-04T12:00:00Z"
+    assert create_share(context.w.client, context.lineage, actor=EDITOR, now=NOW)["share"]["expiresAt"] == "2026-12-04T12:00:00Z"
 
 
 @then("a link that lasts 365 days or forever is refused")
 def never_refused(context):
     for bad in (365, None, "never", 0):
         try:
-            share(context.site, context.lineage, days=bad)
+            share(context.w, context.lineage, days=bad)
         except ShareRefused:
             continue
         raise AssertionError(f"{bad!r} was accepted")
 
 
+@when("a sweep runs one minute before the deadline")
+def sweep_before(context):
+    context.w.pages.sweep(now="2026-11-11T11:59:00Z")
+
+
+@then("the page is still there")
+def still_there(context):
+    assert context.w.drafts(token_of(context))
+
+
+@when("a sweep runs at the deadline")
+def sweep_at(context):
+    context.w.invalidations.clear()
+    context.w.pages.sweep(now="2026-11-11T12:00:00Z")
+
+
+@then("the page and its pictures are deleted, the edge is told, and the Story's record shows the link ended because it expired")
+def expired_removed(context):
+    assert context.w.drafts() == [] and context.w.invalidations
+    ended = [event for event in story_events(context.w.client, context.lineage) if event["kind"] == "ended"]
+    assert ended and ended[0]["reason"] == "expired"
+
+
 @when("the editor revokes it")
 def revokes(context):
-    revoke_share(context.site.client, context.lineage, context.share_id, actor=EDITOR, now=NOW)
+    context.w.invalidations.clear()
+    context.revoked = revoke_share(context.w.client, context.lineage, context.share_id, actor=EDITOR, now=NOW)
+    context.state = context.w.pages.remove(context.revoked["row"])
 
 
-@when("a link was made that has since expired")
-def expired_link(context):
-    context.tokens["expired"] = share(context.site, context.lineage, days=7)["token"]
-    context.later = "2026-12-01T00:00:00Z"
+@then("the page and its pictures are deleted from the site and the edge is asked to forget them")
+def revoked_removed(context):
+    assert context.state == "removed" and context.w.drafts() == []
+    assert any(f"drafts/{token_of(context)}/index.html" in batch for batch in context.w.invalidations)
 
 
-@then("the revoked link, the expired link and a link that never existed all give the same plain answer")
-def indistinguishable(context):
-    from papyrus_content.story_shares import new_token
-
-    answers = [view(context.site, context.tokens["main"], now=context.later), view(context.site, context.tokens["expired"], now=context.later), view(context.site, new_token(), now=context.later)]
-    assert answers == [UNAVAILABLE] * 3
+@then("if the edge cannot be told, the link says the page is being removed and the next sweep finishes it")
+def edge_retry(context):
+    other = share(context.w, context.lineage)
+    row = revoke_share(context.w.client, context.lineage, other["share"]["shareId"], actor=EDITOR, now=NOW)["row"]
+    context.w.invalidation_fails = True
+    assert context.w.pages.remove(row) == "removing"
+    context.w.invalidation_fails = False
+    context.w.pages.sweep(now=LATER)
+    assert context.w.client.tables["StoryShare"][hash_token(other["token"])]["pageState"] == "removed"
 
 
 @when("the Story that was shared is published")
 def published(context):
-    publish_item(context.site.client, context.lineage, actor="editor", now=LATER)
+    publish_item(context.w.client, context.lineage, actor="editor", now=LATER)
 
 
-@then("the old link shows a plain page that links to the published address")
-def old_link_notice(context):
-    context.answer = view(context.site, token_of(context), now=LATER)
-    assert context.answer == {"state": "published", "address": "https://ledger.example.org/essays/lower-fords/"}
+@then("its links are ended and the next sweep removes the page")
+def ended_then_swept(context):
+    assert context.w.drafts(token_of(context)) and context.w.client.tables["StoryShare"][hash_token(token_of(context))]["status"] == "ended"
+    context.w.pages.sweep(now=LATER)
+    assert context.w.drafts() == []
 
 
-@then("the draft text is not in that answer")
-def no_draft_text(context):
-    assert "negotiates" not in json.dumps(context.answer)
+@given("a second draft Story that is shared with anyone with the link")
+def second_story(context):
+    context.second = story(context.w, "second-draft", "Second.\n")
+    context.tokens["second"] = share(context.w, context.second)["token"]
 
 
-@when("the Story that was shared is spiked")
+@when("the second Story is spiked")
 def spiked(context):
-    move_story_stage(context.site.client, context.lineage, "spiked", actor="editor", now=LATER)
+    move_story_stage(context.w.client, context.second, "spiked", actor="editor", now=LATER)
 
 
-@then('the old link gives the plain "not available" answer')
-def plain_unavailable(context):
-    assert view(context.site, token_of(context), now=LATER) == UNAVAILABLE
+@then("its link is ended and the next sweep removes the page")
+def second_swept(context):
+    assert context.w.client.tables["StoryShare"][hash_token(context.tokens["second"])]["status"] == "ended"
+    context.w.pages.sweep(now=LATER)
+    assert context.w.drafts(context.tokens["second"]) == []
 
 
-@given("the draft has a picture and another Story has a picture of its own")
+@given("the draft has an uploaded picture and a rendition on the site")
 def pictures(context):
-    context.site.client.tables["Item"][context.lineage]["bodyMarkus"] = "![A river](assets/lower-fords/river.png)\n"
-    other = add_story(context.site, "other-draft", "![Theirs](assets/other-draft/theirs.png)\n")
-    tables = context.site.client.tables.setdefault("MediaAsset", {})
-    for identifier, item, path in (("m1", context.lineage, "assets/lower-fords/river.png"), ("m2", other, "assets/other-draft/theirs.png")):
-        tables[identifier] = {"id": identifier, "itemId": item, "type": "image", "role": "body", "sortKey": "1", "alt": "x", "storagePath": f"media/{path}", "metadata": json.dumps({"srcPath": path})}
+    w = context.w
+    w.client.tables["Item"][context.lineage]["bodyMarkus"] = "![A river](assets/lower-fords/river.png)\n\n![A rendition](/assets/responsive/x-640.webp)\n"
+    w.client.tables.setdefault("MediaAsset", {})["m1"] = {"id": "m1", "itemId": context.lineage, "storagePath": "media/assets/lower-fords/river.png", "metadata": json.dumps({"srcPath": "assets/lower-fords/river.png"})}
+    w.s3.seed(MEDIA_BUCKET, "media/assets/lower-fords/river.png", b"PNG", "image/png")
+    w.s3.seed(SITE_BUCKET, "assets/responsive/x-640.webp", b"WEBP", "image/webp")
 
 
-@when("a stranger asks the link for the draft's picture")
-def ask_picture(context):
-    context.answer = media(context.site, token_of(context), "assets/lower-fords/river.png")
+@then("both pictures are copies under the draft's own folder and the page names only those copies")
+def copies(context):
+    token, w = token_of(context), context.w
+    pictures = [key for key in w.drafts(token) if "/img/" in key]
+    page = w.page(token)
+    assert len(pictures) == 2 and page.count(f"/drafts/{token}/img/") == 2
+    assert "assets/lower-fords/river.png" not in page and "/assets/responsive/x-640.webp" not in page
 
 
-@then("the picture is found")
-def picture_found(context):
-    assert context.answer == {"state": "ok", "source": "media", "storagePath": "media/assets/lower-fords/river.png"}
+@then("the media store and the site's own rendition were only read")
+def only_read(context):
+    writes = context.w.s3.writes
+    assert not [entry for entry in writes if entry[1] == MEDIA_BUCKET] and ("put", SITE_BUCKET, "assets/responsive/x-640.webp") not in writes
 
 
-@when("a stranger asks the link for the other Story's picture, a parent path, an encoded path or another host")
-def ask_attacks(context):
-    attacks = ["assets/other-draft/theirs.png", "assets/lower-fords/../other-draft/theirs.png", "../../media/assets/other-draft/theirs.png", "assets%2Fother-draft%2Ftheirs.png", "https://evil.example.net/theirs.png", "//evil.example.net/x.png"]
-    context.attack_answers = [media(context.site, token_of(context), attack) for attack in attacks]
+@given("the editor shares the draft with anyone with the link and the page is in the site store")
+def in_site_store(context):
+    share_anyone(context)
+    for key in context.w.drafts(token_of(context)):
+        context.w.site.writer.put(key, context.w.s3.objects[(SITE_BUCKET, key)]["Body"])
 
 
-@then('every one of them gets the plain "not available" answer')
-def attacks_refused(context):
-    assert context.attack_answers == [UNAVAILABLE] * 6
+@when("the site is reconciled and projected again")
+def reconciled(context):
+    context.before = {k: v for k, v in context.w.site.tree.items() if not k.startswith("drafts/")}
+    reconcile(context.w.site.context)
+    project_all(context.w.site.context)
+
+
+@then("the draft page is still there and no listing, feed, sitemap, search index or Markdown twin mentions it")
+def not_listed(context):
+    token = token_of(context)
+    assert all(context.w.site.writer.get(key) is not None for key in context.w.drafts(token))
+    after = {k: v for k, v in context.w.site.tree.items() if not k.startswith("drafts/")}
+    assert after == context.before
+    for key, content in after.items():
+        assert b"lower-fords" not in content.replace(b"/essays/lower-fords", b"") or b"drafts" not in content, key
+        assert token.encode() not in content and b"/drafts/" not in content, key
+
+
+@then("no folder listing page exists")
+def no_listing_page(context):
+    assert not [key for key in context.w.s3.keys(SITE_BUCKET) if key.startswith("drafts/") and key.count("/") == 1]
 
 
 @when("a reader without editor rights tries to share the draft")
 def reader_shares(context):
     try:
-        share(context.site, context.lineage, actor=READER)
+        share(context.w, context.lineage, actor=READER)
     except ShareRefused as refusal:
         context.refused = str(refusal)
 
 
-@then("it is refused and no link exists")
+@then("it is refused and no link or page exists")
 def refused_none(context):
-    assert context.refused and not context.site.client.tables.get("StoryShare")
+    assert context.refused and not context.w.client.tables.get("StoryShare") and context.w.s3.writes == []
 
 
 @when("a stranger with no sign-in tries to list or revoke links")
 def stranger_manages(context):
     context.refusals = []
-    for attempt in (lambda: list_shares(context.site.client, context.lineage, actor=ANONYMOUS), lambda: revoke_share(context.site.client, context.lineage, "x", actor=ANONYMOUS)):
+    for attempt in (lambda: list_shares(context.w.client, context.lineage, actor=ANONYMOUS), lambda: revoke_share(context.w.client, context.lineage, "x", actor=ANONYMOUS)):
         try:
             attempt()
         except ShareRefused as refusal:
@@ -262,59 +367,50 @@ def refused_too(context):
     assert len(context.refusals) == 2
 
 
-@when("a stranger opens the link twice on the same day")
-def opens_twice(context):
-    view(context.site, token_of(context))
-    view(context.site, token_of(context))
-
-
-@then("the Story's record shows the link was made, opened that day and revoked")
+@then("the Story's record shows the link was made and revoked")
 def story_record(context):
-    assert [event["kind"] for event in story_events(context.site.client, context.lineage)] == ["created", "opened", "revoked"]
+    assert [event["kind"] for event in story_events(context.w.client, context.lineage)] == ["created", "revoked"]
 
 
-@then("the record names no address, agent or identity for the stranger")
-def no_personal(context):
-    opened = [event for event in story_events(context.site.client, context.lineage) if event["kind"] == "opened"][0]
-    assert set(opened) == {"at", "kind", "shareId"} and opened["at"] == NOW[:10]
-
-
-@then("the editor's list shows who made the link, who can view, what it shows, when it expires and when it was last opened but never the token")
+@then("the editor's list shows who made the link, who can view, what it shows and when it expires but no count of visits")
 def editors_list(context):
-    row = list_shares(context.site.client, context.lineage, actor=EDITOR, now=NOW)[0]
-    assert row["createdBy"] == "Ed Itor" and row["viewers"] == "anyone" and row["version"] == "current" and row["expiresAt"] and row["lastOpenedOn"] == NOW[:10]
-    text = json.dumps(row)
-    assert token_of(context) not in text and hash_token(token_of(context)) not in text
+    row = list_shares(context.w.client, context.lineage, actor=EDITOR, now=NOW)[0]
+    assert row["createdBy"] == "Ed Itor" and row["viewers"] == "anyone" and row["version"] == "current" and row["expiresAt"]
+    assert "openCount" not in row and "lastOpenedOn" not in row and token_of(context) not in json.dumps(row)
 
 
-@then("nothing was written to the live site's output")
-def nothing_written(context):
-    opened = context.site.client.calls[context.calls_before:]
-    assert not [call for call in opened if call[0] in ("create", "update", "delete", "upsert") and call[1] not in ("StoryShare", "Item")]
-    assert context.site.digests() == context.digests_before
-    assert not any(token_of(context).encode() in content for content in context.site.tree.values())
+@when("an editor shares a draft on a site with no projection")
+def no_projection(context):
+    import importlib.util
+
+    path = REPO_ROOT / "amplify/functions/content-actions/handler.py"
+    spec = importlib.util.spec_from_file_location("content_actions_handler_feature", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    identity = {"sub": "s", "issuer": "https://idp.example", "claims": {"cognito:groups": ["editor"]}}
+    with mock.patch.object(module, "create_authoring_client", return_value=(context.w.client, {})), mock.patch.object(module, "projection_configured", return_value=False):
+        context.answer = module.handler({"fieldName": "createStoryShare", "arguments": {"input": json.dumps({"lineageId": context.lineage})}, "identity": identity}, None)
 
 
-@then("no page, listing, feed or sitemap of the site mentions the draft or the link")
-def not_listed(context):
-    for key, content in context.site.tree.items():
-        assert b"lower-fords" not in content, key
+@then("it is refused and the reason is that sharing is not available on this site")
+def no_projection_refused(context):
+    assert context.answer["ok"] is False and "not available on this site" in context.answer["errors"][0]["message"]
 
 
 @given("the draft has an editorial note, a review request, a message and a star rating")
 def private_working(context):
-    row = context.site.client.tables["Item"][context.lineage]
+    row = context.w.client.tables["Item"][context.lineage]
     row["metadata"] = json.dumps({"stageMoves": [{"note": "PRIVATE-NOTE"}]})
     row["starRating"] = 5
-    context.site.client.tables.setdefault("Message", {})["m"] = {"id": "m", "content": "PRIVATE-MESSAGE"}
-    context.site.client.tables.setdefault("ReviewRequest", {})["r"] = {"id": "r", "ask": "PRIVATE-REVIEW"}
+    context.w.client.tables.setdefault("Message", {})["m"] = {"id": "m", "content": "PRIVATE-MESSAGE"}
+    context.w.client.tables.setdefault("ReviewRequest", {})["r"] = {"id": "r", "ask": "PRIVATE-REVIEW"}
 
 
 @then("none of those appear in the page and none were read to make it")
 def private_absent(context):
-    page = context.answer["html"]
+    page = context.w.page(token_of(context))
     assert not any(secret in page for secret in ("PRIVATE-NOTE", "PRIVATE-MESSAGE", "PRIVATE-REVIEW", "starRating"))
-    assert not [call for call in context.site.client.calls if call[1] in ("Message", "ReviewRequest", "MessageThread")]
+    assert not [call for call in context.w.client.calls if call[1] in ("Message", "ReviewRequest", "MessageThread")]
 
 
 class Recorder:
@@ -325,7 +421,7 @@ class Recorder:
 
     def graphql(self, document, variables):
         self.calls.append(json.loads(variables["input"]))
-        return {"createStoryShare": json.dumps({"ok": True, "path": "/api/share/" + "T" * 43, "share": {"shareId": "a", "version": 2, "expiresAt": "x"}})}
+        return {"createStoryShare": json.dumps({"ok": True, "path": "/newsroom/share/" + "T" * 43, "share": {"shareId": "a", "version": 2, "expiresAt": "x"}})}
 
 
 def run_command(context, flags, signed_in=True):
@@ -345,10 +441,10 @@ def cli_share(context):
     run_command(context, ["--story", "lineage-1", "--signed-in", "--expires", "7", "--version", "2"])
 
 
-@then("the newsroom is asked for a signed-in link on version 2 lasting 7 days and the URL is printed once")
+@then("the newsroom is asked for a signed-in link on version 2 lasting 7 days and the URL is printed")
 def cli_asked(context):
     assert context.recorder.calls == [{"lineageId": "lineage-1", "viewers": "signed-in", "expiresInDays": 7, "version": 2}]
-    assert sum("https://console.example.org/api/share/" in line for line in context.output) == 1
+    assert sum("https://console.example.org/newsroom/share/" in line for line in context.output) == 1
 
 
 @when('an editor runs "stories share --story <lineage> --expires 365"')

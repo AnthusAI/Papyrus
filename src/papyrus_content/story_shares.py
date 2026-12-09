@@ -17,6 +17,7 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from collections.abc import Callable
 from typing import Any
 
 from .ids import hash_short
@@ -41,7 +42,7 @@ ACTIVE, REVOKED, ENDED = "active", "revoked", "ended"
 ENDED_PUBLISHED, ENDED_SPIKED = "published", "spiked"
 
 # View answers. ``unavailable`` is the one answer for an unknown, expired, revoked or ended link.
-OK, UNAVAILABLE, SIGN_IN, PUBLISHED_NOTICE = "ok", "unavailable", "sign-in", "published"
+OK, UNAVAILABLE = "ok", "unavailable"
 
 SHARE_EVENTS_KEY = "shareEvents"
 # The events live in one version's metadata, and an Item row is bounded by DynamoDB's 400 KB. Each event is well under 300 bytes, so this keeps the list far inside it.
@@ -185,6 +186,13 @@ def story_events(client: Any, lineage_id: str) -> list[dict]:
 
 # ------------------------------------------------------------------ making, listing, revoking
 
+CREATED_PAGE, PAGE_LIVE, PAGE_REMOVING, PAGE_REMOVED = "none", "live", "removing", "removed"
+ENDED_EXPIRED, ENDED_FAILED = "expired", "failed"
+
+
+def is_static(row: dict) -> bool:
+    return row.get("viewers") == ANYONE
+
 
 def create_share(
     client: Any,
@@ -195,8 +203,12 @@ def create_share(
     expires_in_days: int = DEFAULT_EXPIRY_DAYS,
     actor: Viewer,
     now: str | None = None,
+    publisher: Callable[[dict], dict] | None = None,
 ) -> dict[str, Any]:
-    """Makes a link and returns it with its token, the only time the token exists outside the person's hands. Raises ShareRefused for a Story that cannot be shared."""
+    """Makes a link and returns it with its token. Raises ShareRefused for a Story that cannot be shared.
+
+    ``publisher`` writes a static page for a link for anyone. It runs after the record exists and before anything is recorded on the Story; when it raises, the record is deleted
+    again and the error is raised, so a link is never left that has no page."""
     if not actor.is_staff:
         raise ShareRefused("Only editors and admins can share a draft.")
     if viewers not in VIEWERS:
@@ -221,6 +233,7 @@ def create_share(
     row = {
         "id": token_hash,
         "tokenHash": token_hash,
+        "token": token,
         "shareId": share_id,
         "storyLineageId": lineage_id,
         "viewers": viewers,
@@ -231,19 +244,26 @@ def create_share(
         "createdBy": actor.sub,
         "createdByLabel": actor.label,
         "openCount": 0,
+        "pageState": CREATED_PAGE,
     }
     client.create_record(MODEL, {key: value for key, value in row.items() if value is not None})
+    if viewers == ANYONE and publisher is not None:
+        try:
+            row.update(publisher(dict(row)))
+        except Exception:
+            client.delete_record(MODEL, token_hash)
+            raise
     record_story_event(client, lineage_id, {"at": now, "kind": "created", "shareId": share_id, "by": actor.label or actor.sub, "viewers": viewers,
                                             "version": int(version_number) if version_number is not None else "current", "expiresAt": row["expiresAt"]})
-    return {"token": token, "share": public_share(row, now)}
+    return {"token": token, "row": row, "share": public_share(row, now)}
 
 
-def public_share(row: dict, now: str | None = None) -> dict[str, Any]:
-    """A link as the newsroom lists it. Never the token, never its hash."""
+def public_share(row: dict, now: str | None = None, locate: Callable[[dict], dict] | None = None) -> dict[str, Any]:
+    """A link as the newsroom lists it. ``locate`` adds where the link is (``url`` and ``path``) for an active link; the token and its hash are never listed on their own."""
     now = now or utc_now_iso()
     status = row.get("status") or ACTIVE
     state = status if status != ACTIVE else ("expired" if expired(row, now) else ACTIVE)
-    return {
+    listed = {
         "shareId": row.get("shareId"),
         "viewers": row.get("viewers"),
         "version": row.get("versionNumber") if row.get("versionNumber") is not None else "current",
@@ -252,20 +272,28 @@ def public_share(row: dict, now: str | None = None) -> dict[str, Any]:
         "expiresAt": row.get("expiresAt"),
         "state": state,
         "endedReason": row.get("endedReason"),
-        "lastOpenedOn": row.get("lastOpenedOn"),
-        "openCount": int(row.get("openCount") or 0),
+        "pageState": row.get("pageState") if is_static(row) else None,
+        "shows": row.get("renderedVersionNumber") if is_static(row) else None,
+        "renderError": row.get("renderError") if is_static(row) else None,
     }
+    if not is_static(row):  # opens are counted only where the newsroom itself serves the page; a static page has no server to count them
+        listed["lastOpenedOn"] = row.get("lastOpenedOn")
+        listed["openCount"] = int(row.get("openCount") or 0)
+    if locate is not None and state == ACTIVE:
+        listed.update(locate(row))
+    return listed
 
 
-def list_shares(client: Any, lineage_id: str, *, actor: Viewer, now: str | None = None) -> list[dict[str, Any]]:
+def list_shares(client: Any, lineage_id: str, *, actor: Viewer, now: str | None = None, locate: Callable[[dict], dict] | None = None) -> list[dict[str, Any]]:
     if not actor.is_staff:
         raise ShareRefused("Only editors and admins can see a Story's links.")
     rows = client.list_by_index(INDEX, lineage_id)
     now = now or utc_now_iso()
-    return [public_share(row, now) for row in sorted(rows, key=lambda entry: str(entry.get("createdAt") or ""), reverse=True)]
+    return [public_share(row, now, locate) for row in sorted(rows, key=lambda entry: str(entry.get("createdAt") or ""), reverse=True)]
 
 
 def revoke_share(client: Any, lineage_id: str, share_id: str, *, actor: Viewer, now: str | None = None) -> dict[str, Any]:
+    """Ends a link. Its static page is removed by the content-actions function right after (and by the sweep if that fails): ``pageState`` says which."""
     if not actor.is_staff:
         raise ShareRefused("Only editors and admins can revoke a link.")
     now = now or utc_now_iso()
@@ -273,14 +301,15 @@ def revoke_share(client: Any, lineage_id: str, share_id: str, *, actor: Viewer, 
     if row is None:
         raise ShareRefused("That link was not found on this Story.")
     if (row.get("status") or ACTIVE) != ACTIVE:
-        return {"changed": False, "share": public_share(row, now)}
+        return {"changed": False, "share": public_share(row, now), "row": row}
     client.update_record(MODEL, {"id": row["id"], "status": REVOKED, "endedAt": now, "endedReason": REVOKED, "revokedBy": actor.label or actor.sub})
     record_story_event(client, lineage_id, {"at": now, "kind": "revoked", "shareId": share_id, "by": actor.label or actor.sub})
-    return {"changed": True, "share": public_share({**row, "status": REVOKED, "endedReason": REVOKED}, now)}
+    ended = {**row, "status": REVOKED, "endedReason": REVOKED}
+    return {"changed": True, "share": public_share(ended, now), "row": ended}
 
 
 def end_shares(client: Any, lineage_id: str, reason: str, *, now: str | None = None) -> int:
-    """Ends every active link of a Story because the Story was published or spiked. Returns how many it ended."""
+    """Ends every active link of a Story because the Story was published or spiked. Static pages are removed by the function's sweep. Returns how many it ended."""
     now = now or utc_now_iso()
     ended = 0
     for row in client.list_by_index(INDEX, lineage_id):
@@ -292,7 +321,7 @@ def end_shares(client: Any, lineage_id: str, reason: str, *, now: str | None = N
     return ended
 
 
-# ------------------------------------------------------------------ viewing
+# ------------------------------------------------------------------ viewing a signed-in link
 
 
 @dataclass(frozen=True)
@@ -307,9 +336,29 @@ def _gone() -> Resolution:
     return Resolution(UNAVAILABLE)
 
 
+def ending_reason(client: Any, share: dict, now: str, *, versions: list[dict] | None = None, published: dict | None | bool = False) -> str | None:
+    """Why a link that still says active should end now: ``expired``, ``spiked`` or ``published``. None when it should stand. Checked by the sweep and when a signed-in link is opened,
+    so a Story published or spiked by a path that did not run the hook still ends its links."""
+    if expired(share, now):
+        return ENDED_EXPIRED
+    lineage_id = share.get("storyLineageId")
+    versions = versions if versions is not None else _versions(client, lineage_id) if lineage_id else []
+    if not versions:
+        return ENDED_FAILED
+    if _is_spiked(_current_of(versions)):
+        return ENDED_SPIKED
+    shown = pick_version(versions, share.get("versionNumber"))
+    if shown is None:
+        return ENDED_FAILED
+    live = _published(client, lineage_id) if published is False else published
+    if live is not None and (str(live.get("publishedAt") or "") >= str(share.get("createdAt") or "") or live.get("sourceItemId") == shown["id"]):
+        return ENDED_PUBLISHED
+    return None
+
+
 def resolve_share(client: Any, token: Any, viewer: Viewer, *, now: str | None = None) -> Resolution:
-    """What a token opens, for this viewer. Every way a link can be unusable (never made, revoked, expired, ended, the Story spiked, a version that is gone) is the same
-    ``unavailable``. The only other answers come after the token has proved itself: ``sign-in`` (a signed-in link, nobody signed in) and ``published`` (the Story went live)."""
+    """What a signed-in link opens, for this viewer. Only a signed-in editor or admin opens one; a link for anyone is a static page and has no view here. Every way a link can be
+    unusable (never made, revoked, expired, ended, the Story spiked or published, a version that is gone, the wrong viewer) is the same ``unavailable``."""
     if not well_formed(token):
         return _gone()
     token_hash = hash_token(token)
@@ -317,38 +366,16 @@ def resolve_share(client: Any, token: Any, viewer: Viewer, *, now: str | None = 
     if share is None or not hmac.compare_digest(str(share.get("tokenHash") or ""), token_hash):
         return _gone()
     now = now or utc_now_iso()
-    status = share.get("status") or ACTIVE
-    if status not in (ACTIVE, ENDED) or expired(share, now) or (status == ENDED and share.get("endedReason") != ENDED_PUBLISHED):
-        return _gone()  # revoked, expired, or ended by a spike: nothing more to say
-    if share.get("viewers") == SIGNED_IN:
-        if not viewer.signed_in:
-            return Resolution(SIGN_IN, share=share)
-        if not viewer.is_staff:
-            return _gone()  # signed in, but the newsroom's own rule says no: no more detail than a stranger gets
-    elif share.get("viewers") != ANYONE:
+    if share.get("viewers") != SIGNED_IN or (share.get("status") or ACTIVE) != ACTIVE or not viewer.is_staff:
         return _gone()
-    lineage_id = share.get("storyLineageId")
-    if not lineage_id:
+    versions = _versions(client, share.get("storyLineageId") or "")
+    if ending_reason(client, share, now, versions=versions) is not None:
         return _gone()
-    versions = _versions(client, lineage_id)
-    if not versions:
-        return _gone()
-    if _is_spiked(_current_of(versions)):
-        return _gone()
-    shown = pick_version(versions, share.get("versionNumber"))
-    if shown is None:
-        return _gone()
-    published = _published(client, lineage_id)
-    if status == ENDED:
-        # Ended because the Story was published: the old address says so and points at the public page, if the Story is still live.
-        return Resolution(PUBLISHED_NOTICE, share=share, published=published) if published is not None else _gone()
-    if published is not None and (str(published.get("publishedAt") or "") >= str(share.get("createdAt") or "") or published.get("sourceItemId") == shown["id"]):
-        return Resolution(PUBLISHED_NOTICE, share=share, published=published)
-    return Resolution(OK, share=share, version=shown, published=published)
+    return Resolution(OK, share=share, version=pick_version(versions, share.get("versionNumber")))
 
 
 def record_open(client: Any, share: dict, *, now: str | None = None) -> None:
-    """Counts an open, coarsely: a total and the day of the last one. Nothing about the viewer (no address, no agent, no identity) is read or kept."""
+    """Counts an open of a signed-in link, coarsely: a total and the day of the last one. Nothing about the viewer is read or kept."""
     now = now or utc_now_iso()
     today = now[:10]
     client.update_record(MODEL, {"id": share["id"], "openCount": int(share.get("openCount") or 0) + 1, "lastOpenedOn": today})

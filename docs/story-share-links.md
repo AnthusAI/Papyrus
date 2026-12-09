@@ -1,6 +1,6 @@
 # Share a Story by URL
 
-An editor can show a Story in progress, in the website's real public layout and labelled DRAFT, to people who have no newsroom sign-in. Open it with the **Share a draft** icon (Lucide `Share2`) on the Story, or with `papyrus stories share`. This is a general Papyrus feature for every site that builds its public pages with the standard front end. Status: built, not yet deployed to any site.
+An editor can show a Story in progress, in the website's real public layout and labelled DRAFT, to people who have no newsroom sign-in. Open it with the **Share a draft** icon (Lucide `Share2`) on the Story, or with `papyrus stories share`. This is a general Papyrus feature for every site that builds its public pages with the standard front end. Status: built, not deployed to any site.
 
 It is not the newsroom preview (that needs a sign-in and shows the editor), and it is not staging (whole site, editor and admin only, banner says STAGING). Giving a stakeholder editor access to show them a draft would also give them write access; a link does not.
 
@@ -8,60 +8,92 @@ It is not the newsroom preview (that needs a sign-in and shows the editor), and 
 
 | Choice | Options | Default |
 | --- | --- | --- |
-| Who can open it | **Anyone with the link**: anyone who has the link can read the draft, with no sign-in. **Only people signed in to the newsroom**: signed in as an editor or admin, checked on the server; anyone else is sent to sign in, and a signed-in reader without the editor rights is told the link is not available. | Anyone |
+| Who can open it | **Anyone with the link**: a copy of the draft is put on the website itself, at an address nobody can guess; anyone who has the address can read it with no sign-in until it expires or is revoked. **Only people signed in to the newsroom**: nothing is put on the website; the newsroom shows the draft to editors and admins who are signed in. | Anyone |
 | What it shows | **The current version**, which follows new versions as they are saved. **One version only**, which stays put. | Current |
 | How long it lasts | 7, 30 or 90 days. There is no link that never expires. | 30 |
 
-Publishing the Story ends its links: the old address shows a plain page that links to the published address (to a signed-in-only link, only after its sign-in rule is met). Spiking the Story ends its links too. A link made after publishing, for a later draft of a live Story, is fine; a link to the published version itself is refused, because that page is public. The editor can end any link from the dialog, which lists who made each link, who can view, what it shows, when it expires and when it was last opened. The list never shows a token again.
+The dialog lists the Story's links: who made each, who can view, what it shows, when it expires, which version a static page shows, and a **Copy link** button for each active one. Publishing the Story ends its links; spiking it ends them too. A link made after publishing, for a later draft of a live Story, is fine; a link to the published version itself is refused, because that page is public.
 
-## How it works
+## The two kinds
 
-- **Host.** The link lives on the console's own origin, at `/api/share/<token>`. The public site is static (S3 and CloudFront), so it has no server, no session and no place to check a token. The console's Next app already has the Cognito session a signed-in link needs and the backend's guest access, and it needs no edge, DNS or CloudFront change on any site. `/api` is exempt from the staging gate and from the newsroom-at-root rewrite, so the route works on every deployment shape. The cost: the address is the console's, not the public domain's, and the stylesheets, scripts and links of the page are the public site's (the page is rewritten to name the site's public origin).
-- **Rendering.** The `viewStoryShare` query goes to the content-actions function, which runs the site's real projector (`item_pages`) on the chosen version of the Story and the published site index, into the response. It has no page writer, so nothing is written to the live site's prefix or bucket, and the result is not cached anywhere shared. `story_share_render.shape_share_page` then makes it a draft for every site at once (see below).
-- **Token.** 256 bits from `secrets.token_urlsafe(32)` (43 URL-safe characters). Only the SHA-256 hash is stored, as the `StoryShare` record's id, so a view is one keyed lookup, and the hash is compared in constant time. The token is returned once, in the response that makes the link, and is never stored or logged (the function logs only an error's class). Anything that is not exactly 43 URL-safe characters is refused before any lookup.
-- **One answer for every dead link.** Unknown, malformed, expired, revoked, ended by a spike, or a version that is gone: the same `{"state": "unavailable"}` from the function and the same "This link is not available" page, status 404, from the route.
-- **Pictures.** The page's pictures are rewritten to `/api/share/<token>/media?u=<address>`. The function answers only for an address the link's own page asked for (exactly as written, of the version the link shows). A rendition on the public site is fetched from there; an original uploaded with the version is found among that version's `MediaAsset` rows and signed for a guest read of `media/*`. Only `image/*` is streamed, with `nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`, so an SVG opened by itself cannot run script. Another Story's picture, a parent path, an encoded path, another host or a storage key is the plain "not available". Reaching another Story is impossible by construction: the token names one Story lineage and the allowed set is read from that page.
-- **Headers on every response:** `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`. The page also has a `noindex` meta and `referrer` meta, no canonical, `og:` or `twitter:` tags, no JSON-LD, no alternate or sitemap links, no Markdown page actions, and no analytics or consent scripts (the projector copy has its analytics id and consent mode removed; the shell strips any that remain).
-- **The DRAFT band.** One band for every site, injected into the rendered page: the site's own `--papyrus-ink` and `--papyrus-bg` tokens swapped (system colours if a site has none), a flat fill with no outline, an inline Lucide `file-pen` icon and the word DRAFT, then what it is ("Not published. Shared by link, for review. Version 3 (follows new versions)."). The title is `DRAFT: <title>`. It is a sticky bar, so it is on screen however far the reader scrolls.
-- **No listing.** A link is a record and a route. Nothing reads it to build a home page, section, feed, sitemap, `llms` file or snapshot, and a test checks that the site's output never mentions a shared draft.
-- **What the page cannot show.** The page is drawn from the version's text and the published site; it never reads Messages, review requests, editorial notes, votes or stars, and a test asserts that none are read.
-- **Signed in.** A visitor with a newsroom session asks the function as themselves (the Next route reads the session from the cookies); everyone else asks as a guest. The function reads the groups from the identity AppSync passed it, never from anything the browser sent. A signed-in link asked by a guest answers `sign-in`; the route redirects to `/newsroom/share/<token>`, which signs in and goes back to the link. A wrong token never answers `sign-in`, which would tell a stranger a link exists.
-- **Creating, listing and revoking** need `editor` or `admin`, checked in the function as well as by the schema's groups.
-- **Recorded on the Story.** The current version's metadata has `shareEvents`: `created` (who, who can view, what it shows, when it expires), `opened` (the day, once per link per day, nothing about the viewer: no address, agent or identity), `revoked` and `ended` (published or spiked). The link itself counts opens and keeps the day of the last one. The list is kept to the last 200 events, which keeps the Story's record far inside DynamoDB's 400 KB limit.
+### A link for anyone: a static page, published like a Story
+
+The content-actions function (the same path publish uses, never a laptop), holding the projection lease, draws the real page with the site's own projector and the DRAFT shell and writes it to the site's bucket:
+
+```
+<root>drafts/<token>/index.html          the page
+<root>drafts/<token>/img/<hash>.<ext>    its own copies of its pictures
+```
+
+`<root>` is empty, or the site's `urls.basePath` plus `/` (so a site that serves only `/articles` from its own host keeps drafts under `/articles/drafts/`). Every object is `Cache-Control: no-store`. There is no server at view time. The URL is `<public origin>/drafts/<token>/`, on the site's own domain, so the stylesheets and links are the site's own and are left site-relative.
+
+- **The only writer is `DraftStore`** (`projection/drafts.py`). It refuses any key that is not `<root>drafts/<token>/<name>` for a well-formed 43-character token, any `..`, empty or odd segment, and it never writes `drafts/index.html`. A laptop is never given one: `story_share_runtime.py` builds it from the function's own environment (site bucket, media bucket, CloudFront invalidation, lease). The 10-31 rule is therefore: **writes go only to the reserved drafts prefix, and only from the function.** No laptop guard was changed.
+- **The projector leaves the folder alone.** This was a real hazard, shown by a probe on `develop`: `owns_page_key("drafts/<token>/index.html")` was true (any `.html` outside `css/`, `assets/` and `_` is a page the projector owns) and a `reconcile` listed it as an orphan to delete. The reserved prefix is now excluded in `reconcile` (the object listing, the orphan list, the deletion guard's count), in `project_item_pages`, and in both projectors' `owns_page_key`. A draft is never in the site index, so no sitemap, feed, `llms` file, search index, listing or Markdown twin is built from it, and the function writes no `.md` twin. A test projects the whole site with a draft present and compares every output byte for byte.
+- **Not listable.** Nothing writes a `drafts/index.html`; the edge reads objects by key only (an origin access control on the bucket, no listing permission), and a request for `/drafts/` maps to the missing `drafts/index.html`, which is the site's 404.
+- **A site that publishes its own pages under `/drafts/`** cannot share (refused at creation with the reason), because a reserved folder and a published page must never meet.
+- **Pictures are copied.** Every picture the page asks for is read (a rendition from the site bucket by its public path, an upload from the media store through the Story version's own `MediaAsset` rows) and written under the draft's own `img/` folder with a content-hash name, and the page names only those copies. Nothing in a draft points at a shared media or rendition path, and everything is deleted with the page. The media store and the site's renditions are only read. Only `image/*` with a raster suffix (png, jpg, gif, webp, avif) is copied: SVG is not, because S3 cannot send a `Content-Security-Policy` and an SVG opened by itself on the site's own origin can run script, so a draft shows an SVG picture as missing.
+- **Redrawing.** A link that follows the current version is drawn again after a save: the save schedules a `draft-refresh` task (an asynchronous invocation after the response, exactly like a publish's projection retry), so the save never waits on a render and a failure never fails it. A failed redraw is kept on the link (`renderError`, shown in the dialog and by `stories shares`), the previous page stays up, the task fails loudly so Lambda retries it and then dead-letters it, and the five-minute sweep tries again. The sweep also catches a save made by any path (the CLI, an agent, an in-place edit), by comparing the version and content hash on the page with the Story's current one. Pinned links are never redrawn.
+- **Ending and removal.** Revoking through the function deletes the page and pictures, then asks CloudFront to forget them, before the answer returns. Publishing and spiking mark the links ended (a hook in `publish_item` and `move_story_stage`, so every path does it) and schedule a sweep, which removes the pages. If the edge call fails after the delete, the link says the page is "being removed" and the sweep asks again. See *Timing*.
+
+### A link for signed-in people: a route in the newsroom app
+
+`/newsroom/share/<token>` is a Next route in the newsroom app behind the normal sign-in. It asks the `renderStoryShare` query as the visitor's own session (AppSync allows only the `editor` and `admin` groups; the function checks the groups again from the identity AppSync supplies), and returns the same rendered page with real response headers. No page is stored. A visitor with no session is sent to `/newsroom/share/<token>/sign-in`, which signs in and goes on to the link. A signed-in visitor who is not an editor or admin, and every unknown, revoked, expired or ended link, gets the same plain "This link is not available" page. Pictures: renditions by their public address, uploads through the console's existing `/api/media` proxy.
+
+## Timing
+
+- **Revoke:** the page is deleted from the origin before the revoke answers. The edge is asked to forget it in the same call. Objects are `no-store`, so a default edge does not hold a copy; a site whose edge rewrites `Cache-Control` (the Anth.us viewer-response function sets `s-maxage=60` on every 200) can serve a cached copy until the invalidation completes, normally within a minute or two. If the invalidation call fails, the sweep retries within five minutes.
+- **Publish or spike:** the links are ended at once; the pages are removed by the scheduled sweep that follows the save of the publish, normally within a minute, never later than one sweep interval (5 minutes) plus the sweep run.
+- **Expiry:** nothing runs at view time, so an EventBridge rule runs the sweep every **5 minutes** (`amplify/publication/draft-sweep.ts`). A page can outlive its expiry by up to those 5 minutes plus the run (a few seconds, longer if the projection lease is busy) plus edge invalidation (about a minute): **under about 8 minutes**. S3 lifecycle rules cannot do it exactly: they expire by object age in whole days, and a redrawn page would start its age again.
+- **Redraw after a save:** normally within a minute (the asynchronous task); if it fails, within 5 minutes of the problem clearing.
+
+## What is lost compared with serving the page
+
+S3 can set only a fixed list of response headers from object metadata (`Cache-Control`, `Content-Type`, `Content-Encoding`, `Content-Disposition`, `Expires`). So for a static draft:
+
+- `Cache-Control: no-store` is set on every object, but a site whose edge overwrites `Cache-Control` (Anth.us does) can cache a 200 for up to its `s-maxage` (60 s there). Removal still invalidates.
+- **`X-Robots-Tag` cannot be sent.** The page carries `<meta name="robots" content="noindex, nofollow">`, which covers the HTML. The pictures have no noindex, and rely on their unguessable paths and on being referenced only from a noindexed page.
+- **`Referrer-Policy` cannot be sent.** The page carries `<meta name="referrer" content="no-referrer">`, which covers links and pictures on the page, but not a visitor's navigation to the page itself.
+- **`Disallow: /drafts/` is not added to `robots.txt`.** Adding it changes every site's `robots.txt` on its next projection, breaks the tests that pin `robots.txt` byte for byte to Anth.us's, and adds little: the page is noindexed, the address is unguessable and nothing links to it. It would be a one-line follow-up if Ryan wants it.
+- **No visit counts.** A static page has no server and no analytics, so "last opened" and the `opened` event are gone for links for anyone, and the dialog says so. They remain for signed-in links, where the newsroom serves the page (by day, nothing about the viewer).
+- **The token is in a public object key.** It is in the URL and so in browser history, any proxy or CDN access logs and S3 or CloudFront access logs if those are on. Treat "anyone with the link" as exactly that. Rotating means making a new link and revoking the old one.
+
+## The token
+
+256 bits from `secrets.token_urlsafe(32)` (43 URL-safe characters). The `StoryShare` record's id is its SHA-256 (a lookup key for the signed-in route), and the record also holds the token, because removing a static page needs the folder name and because an editor may reasonably want to copy a link again. I kept the token in the record and **dropped "shown once"**: once the page exists at that address it is as public as the link, so hiding the token from the person who made it protected nothing and only forced them to make a new link when they lost it. The record is readable through the API only by admins and by the content-actions function, and the list (editors and admins) returns the address only for active links. The token is never written to a log (the function logs an error's class and the share id), never put on the Story's record, and not printed by `stories shares` unless `--show-urls` is given. Anything that is not exactly 43 URL-safe characters is refused before any lookup or write.
+
+## Where it works
+
+- **Works:** sites with an `s3-projection` publication and the standard projector (Shipped, Distinctive Mark, DataParade, Machines on Machines and the like), including sites under `urls.basePath`.
+- **Refused at creation, with the reason:** a site with no projection ("not available on this site"; this includes Next-rendered Pretext publications, which render drafts on their own staging branch), a site with no public address configured, a Story whose type has no public page, a Story that has never been saved, a site that uses `/drafts/` for its own pages.
+- **Published Story:** once a Story is published, its link's page is removed, so the old address is the site's 404. A redirect from the old address to the published page would need an entry in the edge's key-value redirect store per link, which the reconcile would report as drift and which something would have to remove again at expiry, so it is not simple on a static host and was not built. A signed-in link shows the plain "not available" page.
+- A site whose own page code reads something private into a page (a custom item decorator or an include listing unpublished things) shows what that code adds. The share page adds nothing of its own, and never reads Messages, review requests, editorial notes, votes or stars (a test asserts it).
+
+## What a site needs to deploy
+
+- A release of Papyrus with this feature and a backend deploy: one new table (`StoryShare`, its one index created with it, so no existing table gets a new index), four new operations (`createStoryShare`, `listStoryShares`, `revokeStoryShare`, `renderStoryShare`, none callable by a guest), and the content-actions function.
+- **Two small IAM/event additions, both inside the site's own backend stack:** `s3:GetObject` on the media store's `media/*` for the function (to copy a Story's pictures; read-only), and an EventBridge rule running the sweep every 5 minutes. Both are added only on sites with an s3-projection publication. No guest access, DNS, CloudFront or Cognito change.
+- The next console release synced in (`papyrus-app sync`): the route `/newsroom/share/[token]`, its `/sign-in` page, the dialog.
+- `PAPYRUS_SITE_PUBLIC_URL` or `site.productionUrl`, which projection sites already set. Without it a link is refused when it is made, with the reason.
+- No schema or function change is needed for a site to keep working if it does not deploy this release.
 
 ## The CLI
 
 ```bash
 papyrus stories share --story <lineage> [--version N] [--signed-in] [--expires 7|30|90] [--dry-run] [--json]
-papyrus stories shares --story <lineage> [--json]
+papyrus stories shares --story <lineage> [--show-urls] [--json]
 papyrus stories share-revoke --story <lineage> --share <share id> [--dry-run] [--json]
 ```
 
-They write by default; `--dry-run` previews and asks nothing. They ask the newsroom as the signed-in person (`papyrus login <site>`); there is no local fallback, because the page is drawn by the site's function. `share` prints the URL once, with a reminder that it cannot be shown again; `shares` lists the links without any URL.
+They write by default; `--dry-run` previews and asks nothing. They ask the newsroom as the signed-in person (`papyrus login <site>`): there is no local fallback, because a page is written to the site by the site's function, never from a laptop. `share` prints the address; `shares` prints addresses only with `--show-urls`.
 
-## What a site needs to deploy
+## Recorded on the Story
 
-- A release of Papyrus with this feature, and a deploy of the site's backend: the new `StoryShare` model (one new table, with its one index created with it, so no existing table gets a new index), five new operations on the data API, and the content-actions function. Sites that left out optional model groups can leave out `shares`; sharing then answers that it is not available.
-- The console app (the Next route `/api/share/[token]`, `/api/share/[token]/media`, and the sign-in page `/newsroom/share/[token]`), which `papyrus-app sync` copies in with the next release.
-- The content-actions function needs `PAPYRUS_SITE_PUBLIC_URL` (or `site.productionUrl`), which every s3-projection site already sets: the page names the site's public origin for its stylesheets and pictures. Without it a link is refused when it is made, with the reason.
-- No IAM, DNS, CloudFront or Cognito change. The console's Cognito identity pool already allows guests to call the data API and to read `media/*`.
-
-## Where it does not work
-
-- **Sites that do not build their public pages with the standard projector** (the `s3-projection` publication kind): sharing answers "not available on this site" when a link is made, and the Share icon shows that message. This includes Next-rendered (Pretext) publications, which render drafts on their own staging branch instead.
-- **Stories whose type has no public page** (no `urls.types` entry and no section route) are refused when the link is made, with the reason.
-- **A Story that has never been saved** has no lineage to share; the icon appears once it is saved.
-- A site whose own page code reads anything private into a page (a custom `item_decorator` or an include that lists unpublished things) shows what that code adds. The share page adds nothing of its own.
-- The page and its stylesheets are two origins (console and public site). A site whose public origin blocks cross-origin stylesheets or fonts would show an unstyled draft; none of ours does.
-- AppSync carries the page in one response. A draft page over several megabytes would fail and answer "not available"; pictures are streamed separately and are not affected.
-
-- The token is in the URL, so the browser's history, the CDN and the web server's access logs, and AppSync's request logs if someone turns on field-level logging, can hold it. Nothing in Papyrus writes it anywhere, and the `Referrer-Policy` keeps it from leaving in a Referer header. Treat "anyone with the link" as exactly that.
-- An open count and the "last opened" day are approximate: two opens at the same moment can count once.
+The current version's metadata has `shareEvents`: `created` (who, who can view, what it shows, when it expires), `revoked`, `ended` (published, spiked or expired), and, for signed-in links only, `opened` (the day, once per link per day, nothing about the viewer). The list is kept to the last 200 events, which keeps the Story's record far inside DynamoDB's 400 KB limit.
 
 ## Specs and tests
 
-`features_backend/story-share-links.feature`, `features/story-share-links.feature`, and the unit tests `procedures/newsroom/tests/test_story_shares.py`, `test_content_actions_story_share.py`, `test_story_share_commands.py` and `scripts/test-story-share.ts`. They include the attack cases: wrong, malformed and path-trick tokens, expired and revoked links, another Story's pictures, a pinned version, a signed-in link with no sign-in, and a non-editor. `npm run test:story-share` runs them.
+`features_backend/story-share-links.feature`, `features/story-share-links.feature`, and `procedures/newsroom/tests/test_story_shares.py`, `test_content_actions_story_share.py`, `test_story_share_commands.py` and `scripts/test-story-share.ts`, plus `test_guest_surface.py`, which again pins that no custom operation is open to guests. They cover: a draft is never an orphan of a reconcile, no output of the projector mentions a draft, writes only inside a draft's own folder, pictures copied, revoke, expiry by the sweep, publish and spike, redraw and its failure, wrong, malformed and path-trick tokens, a signed-in link with no sign-in, and a non-editor. `npm run test:story-share` runs them.
 
 ## For p.apyr.us
 
-A docs task for the product site: a page under the newsroom docs called "Share a draft" with the choices above in the same words, the DRAFT label, the expiry options, "what anyone with the link means", the CLI, and a note that publishing or spiking ends links. It follows the rule that every Papyrus feature epic ends with a p.apyr.us docs task.
+A docs task for the product site: a page called "Share a draft" with the choices above in the same words, the DRAFT label, the expiry options, what "anyone with the link" means (a copy on the website, gone within minutes of expiry or revoke), the CLI, and what is lost for a static page (no visit counts). Every Papyrus feature epic ends with a p.apyr.us docs task.

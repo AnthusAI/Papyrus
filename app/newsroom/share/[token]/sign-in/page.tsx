@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { StoryShareSignIn } from "../../../../components/story-share-sign-in";
-import { SHARE_TOKEN_PATTERN } from "../../../../lib/story-share-view";
+import { StoryShareSignIn } from "../../../../../components/story-share-sign-in";
+import { SHARE_TOKEN_PATTERN } from "../../../../../lib/story-share-view";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in to read a draft", robots: { index: false, follow: false } };
