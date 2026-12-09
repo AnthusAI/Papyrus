@@ -3,7 +3,7 @@
   "title": "TI-10: throwaway-prefix rehearsal (p6-rehearsal on anth.us) - GATE for DNS",
   "description": "Plan: ~/Projects/threat-intelligence-move-plan.md (section noted). Rules: assert account before every AWS call (legacy=335163751677 read-only unless named, papyrus-production=712236451410); every write needs Ryan's yes; never print secrets/emails; do not touch Anth.us d2hbn1ig6nqyhy or other anth.us apps; Pilobol.us apps untouched. Supersedes the off-by-one bodies of P6-08..P6-13. Section 4, 6 TI-10. Needs PPY-52d455 diagnostic result. ACCEPT: create-domain-association for anth.us prefix p6-rehearsal from the new app is accepted (if refused as 'already associated', STOP and report); reaches AVAILABLE with timeline recorded (PENDING_VERIFICATION must not stick); other five apps' associations, get-domain-association d2hbn1ig6nqyhy, Anth.us hashes+cert serial and zone unchanged (zone diff empty or one validation CNAME); association deleted afterwards and diffs re-checked.",
   "type": "sub-task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -22,10 +22,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6d741eca-ea7a-4ca9-8202-48af2609efb9",
+      "author": "home",
+      "text": "Done per Ryan 2026-12-08",
+      "created_at": "2026-12-09T00:14:17.676344Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-10-11T14:40:54.956995Z",
-  "updated_at": "2026-10-11T14:42:31.147129Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:17.796188Z",
+  "closed_at": "2026-12-09T00:14:17.796143Z",
   "right_now_summary": "The DNS rehearsal awaits PPY-52d455 diagnostics and Ryan’s approval before any AWS changes.",
   "right_now_updated_at": "2026-10-11T14:42:32.307504Z",
   "custom": {}

@@ -3,16 +3,26 @@
   "title": "Initialize a pod story with a stable workspace",
   "description": "# Initialize a pod story with a stable workspace\n\n## Intent\n\nAs a newsroom operator, I want Kanbus to create a story with a stable identity and owned file workspace, so that agents and editors have one durable place for the story throughout its lifecycle.\n\n## Behavior specification\n\nFeature: Initialize a newsroom pod story\n\nScenario: Create a new story from an idea\n  Given an initialized Anth.us newsroom pod\n  When the operator creates a newsroom story through Kanbus\n  Then the story begins in the configured idea stage\n  And its file workspace is derived from the stable Kanbus issue identity\n  And the idea artifact is available for the operator to complete\n  And guidance identifies the next supported action\n\nScenario: Revisit the story after another agent session\n  Given a newsroom story and its file workspace already exist\n  When another agent inspects the story through Kanbus\n  Then the same issue identity resolves to the same file workspace\n  And the current stage and next guidance are visible without reconstructing a prior chat\n\n## Boundary\n\nThis story establishes the per-story convention for Slice 1. It does not require generic Kanbus scaffolding or typed custom fields.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-d0931707-028e-4263-9fcc-0987ad515209",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "78558873-6f9b-4648-ae3a-5cce2cd75e5e",
+      "author": "home",
+      "text": "Done/superseded by papyrus pods and the always-on newsroom (Ryan 2026-12-08).",
+      "created_at": "2026-12-09T00:14:28.343660Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-08-27T13:27:01.088641Z",
-  "updated_at": "2026-08-27T13:27:01.088641Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:28.462709Z",
+  "closed_at": "2026-12-09T00:14:28.462666Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
   "custom": {}
 }

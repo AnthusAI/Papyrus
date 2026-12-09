@@ -3,7 +3,7 @@
   "title": "Write executable Slice 1 behavior specifications",
   "description": "# Write executable Slice 1 behavior specifications\n\n## Purpose\n\nTranslate the Slice 1 Kanbus stories into executable specifications before production configuration, hooks, publishing behavior, or CI enforcement is implemented.\n\n## Deliverables\n\n- Cover stable story workspace initialization.\n- Cover coaching, failed transitions, successful transitions, and supported revision paths.\n- Cover deterministic publication, generated markers, divergence detection, and hand-authored exclusions.\n- Cover evidence classification for coaching, blocks, recovery, false positives, intervention, and inconclusive zero-signal runs.\n- Provide a disposable fixture environment that cannot be mistaken for the real-story proof.\n\n## Verification\n\nRun the new specifications and record that they fail for the expected missing-behavior reasons before production work begins. No specification may encode internal implementation structure.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -15,10 +15,20 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b8bdc0a3-912a-4961-9694-7567ee213ad9",
+      "author": "home",
+      "text": "Done/superseded by papyrus pods and the always-on newsroom (Ryan 2026-12-08).",
+      "created_at": "2026-12-09T00:14:29.793241Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-08-27T13:27:01.379714Z",
-  "updated_at": "2026-08-27T13:27:01.379714Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T00:14:29.914276Z",
+  "closed_at": "2026-12-09T00:14:29.914171Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
   "custom": {
     "project_label": "PPY",
     "source": "shared"
