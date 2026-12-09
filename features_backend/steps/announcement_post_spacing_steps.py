@@ -157,3 +157,25 @@ def runner_with_group(context, account):
 @step('the X runner sends the Delivery of "{key:Q}" for "{channel:Q}" "{account:Q}"')
 def send_with_x_runner(context, key, channel, account):
     attempt(context, lambda: context.x_runner.send(row_for(context, key, channel, account)["id"], now=context.now))
+
+
+@step("a second X runner serves the same account with the same pacing")
+def second_runner(context):
+    from papyrus_content.announcements.x_runner import XRunner
+
+    first = context.x_runner
+    context.second_x_runner = XRunner(context.deliveries, None, channel_of(context), first.control, by="worker")
+
+
+@step('the second X runner sends the Delivery of "{key:Q}" for "{channel:Q}" "{account:Q}"')
+def send_with_second_x_runner(context, key, channel, account):
+    attempt(context, lambda: context.second_x_runner.send(row_for(context, key, channel, account)["id"], now=context.now))
+
+
+@then('one of the Deliveries of "{first:Q}" and "{second:Q}" for "{channel:Q}" "{account:Q}" is "{state:Q}" and the other is waiting for "{waiting:Q}" until "{until:Q}"')
+def one_sent_one_waits(context, first, second, channel, account, state, waiting, until):
+    rows = [row_for(context, key, channel, account) for key in (first, second)]
+    sent = [row for row in rows if row["state"] == state]
+    held = [row for row in rows if row["state"] != state]
+    assert len(sent) == 1 and len(held) == 1, [row["state"] for row in rows]
+    assert (held[0].get("waitingFor"), held[0].get("nextAttemptAt")) == (waiting, until), held[0]

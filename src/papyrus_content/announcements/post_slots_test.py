@@ -186,8 +186,11 @@ def test_refused_group_claim_restores_the_previous_group_and_account_slots():
     first, second = delivery(deliveries, "a-1"), delivery(deliveries, "a-2")
     attempts = Attempts(deliveries, ledger)
     attempts.open(first, by="worker", now=T0, spacing_minutes=60, pacing_groups={"feature-slot": 720})
+    assert ledger.last_post_slot(ACCOUNT)["pacing"]["groups"] == {"feature-slot": T0}
     attempts.close(first, 1, "refused", by="worker", now=T0, code="duplicate content")
+    assert ledger.last_post_slot(ACCOUNT)["pacing"]["groups"] == {}, "the refused attempt gave its group clock back"
     attempts.open(second, by="worker", now=T0, spacing_minutes=60, pacing_groups={"feature-slot": 720})
+    assert ledger.last_post_slot(ACCOUNT)["pacing"]["groups"] == {"feature-slot": T0}
 
 
 def test_legacy_slot_remains_a_conservative_group_boundary_after_an_ungrouped_send():
