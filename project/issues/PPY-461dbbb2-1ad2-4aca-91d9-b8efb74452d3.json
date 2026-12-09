@@ -1,0 +1,20 @@
+{
+  "id": "PPY-461dbbb2-1ad2-4aca-91d9-b8efb74452d3",
+  "title": "Public Story URLs select by a stable id; the slug is decorative and always editable",
+  "description": "## Why (Ryan, 2026-12-09)\nEliminate the problem instead of solving it: a published slug is locked today (\"The slug cannot change once the item has been published\", publishing.py slug-locked; unpublishing does not help because the check is \"ever published\"). A redirect system for old slugs is the wrong fix. Make public URL paths agnostic of the slug.\n\n## Shape\n- Public path `/<type segment>/<stable short id>/<slug>/`, e.g. `/articles/k7q2m9/ai-labs-lost-control-write-the-rules/`; the same in language editions.\n- The page object is stored once under the id; a CloudFront viewer-request function rewrites `/<type>/<id>/<anything>/` to `/<type>/<id>/` before the cache lookup, so every slug variant is one object and one cache entry.\n- Canonical link, sitemap, feeds, llms.txt, Markdown twins and share links name the current slug.\n- The slug is editable at any time; the slug-locked rule is removed.\n- One-time migration: already published `/<type>/<slug>/` addresses map permanently to their id URLs; nothing grows after the switch.\n\n## Acceptance\nGherkin: any slug after the id serves the Story; changing the slug needs no redirect and old slug URLs still serve; canonical names the current slug; old pre-switch addresses still resolve; the editor can change a published slug.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T18:05:33.151666Z",
+  "updated_at": "2026-12-09T18:05:33.333572Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
