@@ -351,7 +351,7 @@ def still_unsupported(context):
 @then('it names "{host}" and version {version} and the upgrade command')
 def names_upgrade(context, host, version):
     message = context.selection.error
-    assert f'{host} runs {version}' in message and 'pipx upgrade papyrus-newsroom' in message, message
+    assert f'{host} runs {version}' in message and site_selection.upgrade_command() in message and ' or ' not in message.split('Upgrade with')[-1], message
 
 
 @then('the failure says only that the command is unsupported')
@@ -368,7 +368,7 @@ def login_succeeds(context):
 @then('a warning on standard error says this CLI is older than "{host}" and how to upgrade')
 def warns_older(context, host):
     err = context.selection.stderr
-    assert f'older than {host}' in err and 'pipx upgrade papyrus-newsroom' in err, err
+    assert f'older than {host}' in err and site_selection.upgrade_command() in err, err
 
 
 @then('the line was flushed immediately')

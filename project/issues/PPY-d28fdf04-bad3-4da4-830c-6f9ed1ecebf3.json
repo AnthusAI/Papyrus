@@ -3,7 +3,7 @@
   "title": "05 · Capture missing editorial activity once per change",
   "description": "Use the signed-off writer matrix for creation, edits, headline, rating set/change/clear, tags, evidence, related stories, notes, image operations, stage moves, approvals, publish, withdrawal and republication. Reuse durable entries and reserve new events for actual gaps. Record old/new values or immutable refs, operation IDs and actors. Prove no-op, failure, retry, concurrent updates and version-plus-stage saves yield honest history.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -34,8 +34,8 @@
     }
   ],
   "created_at": "2026-12-08T17:22:39.495598Z",
-  "updated_at": "2026-12-08T17:52:06.583966Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T01:04:51.162839Z",
+  "closed_at": "2026-12-09T01:04:51.162812Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6",

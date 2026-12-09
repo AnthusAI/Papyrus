@@ -360,10 +360,20 @@ def test_a_lambda_without_the_selection_gets_only_the_environment_tenant(monkeyp
 
 # --- the upgrade hint ---------------------------------------------------------------------------
 
-def test_an_unknown_command_names_a_newer_site_and_the_upgrade_command():
+def test_an_unknown_command_names_a_newer_site_and_the_upgrade_command(monkeypatch):
+    monkeypatch.setattr(site_selection.sys, 'prefix', '/home/u/.local/share/uv/tools/papyrus-newsroom')
     hint = site_selection.newer_site_hint(installed='5.72.0', sites=[A], opener=served({'papyrus_version': '5.81.0'}))
     assert hint == ('This papyrus is 5.72.0, and a.anth.us runs 5.81.0, so the command may exist there. '
-                    'Upgrade with `pipx upgrade papyrus-newsroom` (or `uv tool upgrade papyrus-newsroom`).')
+                    'Upgrade with `uv tool upgrade papyrus-newsroom`.')
+
+
+def test_the_upgrade_command_fits_the_installer_the_interpreter_path_shows():
+    assert site_selection.upgrade_command('/Users/u/.local/share/uv/tools/papyrus-newsroom') == 'uv tool upgrade papyrus-newsroom'
+    assert site_selection.upgrade_command('/Users/u/.local/pipx/venvs/papyrus-newsroom') == 'pipx upgrade papyrus-newsroom'
+    assert site_selection.upgrade_command('C:\\Users\\u\\pipx\\venvs\\papyrus-newsroom') == 'pipx upgrade papyrus-newsroom'
+    assert site_selection.upgrade_command('/work/.venv') == 'python -m pip install --upgrade papyrus-newsroom'
+    for command in (site_selection.upgrade_command('/x/uv/tools/p'), site_selection.upgrade_command('/x/pipx/venvs/p')):
+        assert ' or ' not in command
 
 
 def test_no_hint_when_the_cli_is_current_or_the_site_says_nothing():
@@ -382,7 +392,7 @@ def test_an_unsupported_command_keeps_its_message_and_adds_the_hint_when_a_site_
     monkeypatch.setattr(site_document, 'fetch', lambda origin, **k: {'papyrus_version': '99.0.0'})
     error = site_selection.unsupported_command('command: stories assign-research')
     assert str(error).startswith('Unsupported papyrus command: stories assign-research\nThis papyrus is ')
-    assert 'a.anth.us runs 99.0.0' in str(error) and 'pipx upgrade papyrus-newsroom' in str(error)
+    assert 'a.anth.us runs 99.0.0' in str(error) and site_selection.upgrade_command() in str(error)
     assert isinstance(error, ValueError)
 
 
@@ -398,7 +408,7 @@ def test_the_real_dispatcher_gives_the_hint(monkeypatch, capsys):
     sign_in(A)
     monkeypatch.setattr(site_document, 'fetch', lambda origin, **k: {'papyrus_version': '99.0.0'})
     assert main(['nonsense', 'no-such-command']) == 2
-    assert 'Upgrade with `pipx upgrade papyrus-newsroom`' in capsys.readouterr().err
+    assert f'Upgrade with `{site_selection.upgrade_command()}`' in capsys.readouterr().err
 
 
 def test_logging_in_to_a_newer_site_warns_on_stderr_and_keeps_its_document(monkeypatch, capsys):
@@ -409,7 +419,7 @@ def test_logging_in_to_a_newer_site_warns_on_stderr_and_keeps_its_document(monke
     monkeypatch.setattr('papyrus_content.cli_doctor.installed_version', lambda: '5.72.0')
     assert command(['login', 'a.anth.us']) == 0
     captured = capsys.readouterr()
-    assert 'older than a.anth.us, which runs 99.0.0' in captured.err and 'pipx upgrade' in captured.err
+    assert 'older than a.anth.us, which runs 99.0.0' in captured.err and site_selection.upgrade_command() in captured.err
     assert json.loads(captured.out)['publication'] == A.publication
     assert site_document.cached()['https://a.anth.us']['tenant_id'] == 'machines-on-machines'
 

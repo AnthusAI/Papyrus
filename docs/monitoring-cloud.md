@@ -1460,6 +1460,10 @@ idempotent. No table, no index, no schedule is new. The existing `email-referenc
 | Corpus move (`moveReferenceCorpus`, TypeScript) | `category-action` Lambda | **Left**: the new corpus has a different classifier and the Lambda cannot reach the table; follow-up |
 | Accession replacement / next version | Extraction | Carries the existing prediction (`{**reference}` / `KEPT_FEED_FIELDS`) |
 
+The lane carries predictions and enrichment only. The link preview of a Reference an editor adds is not left to it: a site with cloud predictions off has no lane, and a site
+whose monitors are switched off (`ScheduleState` DISABLED, which includes `ReferencePredictionSchedule` and `EmailReferenceSchedule`; the collect schedules and the
+doorbell stay on, and `collect` never reads this lane) has nobody reading it. `intakePendingReferences` schedules a `reference-preview` task of its own (docs/reference-intake/user-session-intake.md).
+
 **What the router does.** `Router.selected_references` takes each request whose retry time has come. If the Reference is gone, archived, not current, or in another corpus
 or address, the request is **refused** (final, counted, logged as `{"referencePrediction": "refused"}`). If the row has `predictionDecidedAt` it is dropped without a call. If it
 has a current `relevance_decision_is` but no number on the row, the number is **copied from that decision** (no Cyclotron call). Otherwise it decides as it does for a monitor's

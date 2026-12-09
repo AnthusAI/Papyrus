@@ -2,10 +2,10 @@
 
 Add a source, find a Reference, read what was captured, read its current version-id and revision, then accept, reject, rate, file or tag it.
 
-Add a source by its address. It is approved at once and never waits in the queue; the answer says it was added by hand:
+Add a source by its address. It is approved at once and never waits in the queue; the answer says it was added by hand. `--stars` (1 to 5) and `--section` are optional and are applied in the same command. The command returns as soon as the Reference is recorded; its text capture, preview and prediction continue on the site, and `references show` prints their progress:
 
 ```
-papyrus references add https://example.org/report --title "City budget report" --rationale "Primary source for the budget story" --rating 4
+papyrus references add https://example.org/report --title "City budget report" --rationale "Primary source for the budget story" --stars 4 --section security
 ```
 
 Search for candidates and open one:

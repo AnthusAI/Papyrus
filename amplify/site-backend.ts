@@ -1101,7 +1101,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   if (tenancyMode !== "shared") wireEntityLabelSync(backend);
   // A pending Reference someone links to a Story, a concept or another Reference is accepted: a stream consumer on the SemanticRelation records.
   if (tenancyMode !== "shared") wireLinkedReferenceAcceptance(backend);
-  wireImageService(backend, tenancyMode !== "shared" ? { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId } : undefined);
+  wireImageService(backend, tenancyMode !== "shared" ? { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId } : undefined,
+    { openAiKeyParameter: site.agents?.openAiKeyParameter, siteOrigin: (process.env.PAPYRUS_SITE_ORIGIN ?? "").trim() || undefined });
   wireProposalActions(backend);
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).
   wireAnnouncements(backend, siteBackendIdentity.brandId, [backend.auth.resources.userPoolClient.userPoolClientId], tenancyMode !== "shared" && Boolean(backendTenantId));

@@ -30,6 +30,24 @@ selects the cloud backend, even when a local pod is configured. An IAM operator 
 unchanged. A stored `papyrus login` session for another publication is not used for a different
 endpoint; set `PAPYRUS_GRAPHQL_AUTH=iam` for that endpoint.
 
+## Approval, stars and section travel with the address
+
+An item may carry `approval` (`{"stars": 1-5, "section": <name, slug or id>}`, both optional). It is the editor's decision to accept the source, and it is part of
+the record that creates the Reference: one write makes it accepted, rated and filed, with the vote recorded as an agent's (`curationActorKind` `agent`, so it never
+trains the Cyclotron) by `user:<sub> via references add`, and the first version's `changeReason` is `reference-intake-approved`. `papyrus references add` and the
+hosted `references add` tool send it, so a client that dies after the request cannot leave a pending, unrated Reference (PPY-6e7950). The stars and the section are
+checked before anything is written; a section the site does not have, or stars outside 1 to 5, refuse the whole request. An address that is already a Reference
+keeps what its editors decided, and the command makes the ordinary approve, rate and set-section calls for it. The Newsroom's Add dialog sends no approval.
+
+## The link preview is its own task
+
+The request reads no page. For each Reference it created, the `content-actions` function invokes itself once, asynchronously, with a `reference-preview` task
+(`handler.schedule_reference_previews`), and the answer's `preview` says how many were requested and scheduled. The task reads the Reference and attaches its
+preview (`reference_images.attach_preview_for`), reading the page for no longer than the invocation has left. A page that cannot be read fails the task, so Lambda
+retries it and then dead-letters it; the Reference stands without a preview meanwhile and `papyrus references enrich-images` backfills it. The task needs no
+prediction, router or schedule, so it runs on every site, including one with cloud predictions off or its monitors' schedules disabled. The router's enrichment
+attaches a preview too where it runs, and whichever comes second finds the preview there and does nothing.
+
 ## Publication and actor boundary
 
 AppSync validates the Cognito token. The handler additionally requires a subject,

@@ -76,7 +76,7 @@ def _shown(value: Any) -> str:
 #: What a Reference card carries so an agent can call the write tools: ``id`` is the expectedCurrentVersionId, ``updatedAt`` (also ``revision``) is the
 #: expectedRevision, and the Cyclotron's prediction says how likely the newsroom is to accept it (PPY-f02343).
 REFERENCE_FIELDS = ("id lineageId tenantId versionNumber versionState title sourceUri curationStatus starRating updatedAt "
-                    "predictedAcceptProbability predictionDecidedAt")
+                    "predictedAcceptProbability predictionDecidedAt curationSectionId captureState")
 
 
 def _reference_card(row: dict) -> dict:
@@ -227,7 +227,7 @@ def _dispatch(principal: Principal, command: Any, arguments: dict, *, staff: Any
 from .story_reporting import working_rows
 from .mcp_story_writes import StaffStoryWrites
 from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
-from .mcp_reference_curation import StaffReferenceCuration   # references and knowledge (PPY-617c64, PPY-08bb30)
+from .mcp_reference_curation import StaffReferenceCuration, reference_progress   # references and knowledge (PPY-617c64, PPY-08bb30)
 from .mcp_knowledge import StaffKnowledge
 from .mcp_discovery import StaffDiscovery   # PPY-388a28: stories list/search, references list/search
 from .mcp_automation_commands import StaffAutomationCommands   # PPY-50ce3b: procedures, monitors, announcements, assignments create
@@ -298,7 +298,19 @@ class StaffReads(
         if len(rows) != 1 or not rows[0].get("updatedAt"):
             raise NotFound(f"Reference {_shown(lineageId)} was not found, or has no single current version.")
         self._reference_belongs(rows[0])
-        return {"reference": _reference_card(rows[0])}
+        card = _reference_card(rows[0])
+        card["section"] = self._section_of(card.get("curationSectionId"))
+        card["intake"] = reference_progress(card)
+        return {"reference": card}
+
+    def _section_of(self, section_id: str | None) -> dict | None:
+        """The Reference's section as ``{id, title}`` (the title is read from the site's sections, two index reads, only when it has one)."""
+        if not section_id:
+            return None
+        from .reference_section import sections_of
+
+        found = next((row for row in sections_of(self.client) if str(row.get("id")) == section_id), None)
+        return {"id": section_id, "title": (found or {}).get("title") or (found or {}).get("shortTitle")}
 
     def reference_decide(self, principal: Principal, *, lineageId: str, expectedCurrentVersionId: str,
                          expectedRevision: str, decision: str, note: str | None = None, reasonCode: str | None = None) -> dict:

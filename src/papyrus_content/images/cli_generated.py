@@ -678,7 +678,7 @@ COMMANDS = [{'op': 'image_profile_get',
   'group': 'announcements',
   'words': ['list-blocked'],
   'summary': 'List the Stories that qualified for X and are waiting, each with its reason (paused, budget reached, the account needs connecting '
-             'again, a failed check).',
+             'again, a failed check) and the next step that moves it.',
   'effect': 'read',
   'agentAllowed': True,
   'agentRung': 'observe',

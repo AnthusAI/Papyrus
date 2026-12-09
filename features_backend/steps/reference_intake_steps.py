@@ -329,3 +329,175 @@ def address_refused(context):
     assert context.intake_refused
     assert not context.intake_client.tables['Reference']
     assert not context.intake_client.uploads
+
+
+@given('a source page that would take a minute to read')
+def slow_page(context):
+    context.page_reads = []
+
+
+@when("its editor registers a reporting source through the site's intake action")
+def through_action(context):
+    import importlib.util
+    from unittest.mock import patch
+    from pathlib import Path
+    from procedures.newsroom.tests.test_reference_intake import ENV
+
+    spec = importlib.util.spec_from_file_location("intake_slow_page", Path(__file__).resolve().parents[2] / "amplify/functions/content-actions/handler.py")
+    handler = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(handler)
+    client = context.intake_client
+
+    def read(*args, **kwargs):
+        context.page_reads.append(args)
+        raise AssertionError("the source page was read inside the request")
+
+    with patch.dict("os.environ", ENV), patch.object(handler, "create_authoring_client", return_value=(client, {})), \
+            patch("papyrus_content.reference_intake.upload_attachment_body", client.upload), patch("papyrus_content.reference_images.explore", side_effect=read), \
+            patch("papyrus_content.monitoring_view.default_email_store_factory", return_value=lambda: None):
+        context.intake_answer = handler.handler({"fieldName": "intakePendingReferences", "arguments": {"input": json.dumps(payload())}, "identity": IDENTITY}, None)
+
+
+@then('the Reference is recorded at once with no page read in the request')
+def recorded_without_read(context):
+    assert context.intake_answer["ok"] and context.intake_answer["references"][0]["created"] is True
+    assert len(context.intake_client.tables["Reference"]) == 1 and context.page_reads == []
+
+
+@then('no preview is written in the request')
+def no_preview(context):
+    assert not context.intake_client.tables.get("ReferenceAttachment")
+
+
+# --- an approval travels with the address (PPY-6e7950) -------------------------------------------------------------------------------------------------------
+
+SECTIONS = 'newsroomSectionsByEnabledStatus'
+
+
+@given('an isolated publication intake backend with the section "{title}"')
+def with_section(context, title):
+    isolated(context)
+    _record_writes(context)
+    client = context.intake_client
+    client.tables['NewsroomSection'] = {'mom#security': {'id': 'mom#security', 'title': title, 'enabled': True, 'sortOrder': 1}}
+    original = client.list_by_index
+    client.list_by_index = lambda index, value, **options: (
+        copy.deepcopy(list(client.tables['NewsroomSection'].values())) if (index, value) == (SECTIONS, 'enabled') else
+        [] if index == SECTIONS else original(index, value))
+    context.intake_before = copy.deepcopy(client.tables)
+
+
+def _record_writes(context):
+    client = context.intake_client
+    context.reference_writes = []
+    create, upsert = client.create_record, getattr(client, 'upsert', None)
+    client.create_record = lambda model, record: (context.reference_writes.append(('create', model)), create(model, record))[1]
+    client.update_record = lambda model, record, *a, **k: context.reference_writes.append(('update', model))
+    client.upsert = lambda model, record, *a, **k: (context.reference_writes.append(('upsert', model)), upsert(model, record, *a, **k))[1]
+
+
+def _approved_payload(approval):
+    data = payload()
+    data['items'][0]['approval'] = approval
+    return data
+
+
+def _register_approved(context, approval):
+    context.intake_rejected = False
+    try:
+        context.intake_result = submit(context.intake_client, _approved_payload(approval))
+    except IntakeError as error:
+        context.intake_rejected = True
+        context.intake_refusal = str(error)
+
+
+@when('its editor registers a reporting source approved with {stars:d} stars in the section "{section}"')
+def approved_stars_section(context, stars, section):
+    _register_approved(context, {'stars': stars, 'section': section})
+
+
+@when('its editor registers a reporting source approved with nothing else')
+def approved_nothing(context):
+    _register_approved(context, {})
+
+
+@when('its editor registers a reporting source approved in the section "{section}"')
+def approved_section(context, section):
+    _register_approved(context, {'section': section})
+
+
+@when('its editor registers a reporting source approved with {stars:d} stars')
+def approved_stars(context, stars):
+    _register_approved(context, {'stars': stars})
+
+
+def _created_reference(context):
+    return context.intake_client.tables['Reference'][context.intake_result['references'][0]['id']]
+
+
+@then('the Reference was created accepted, rated {stars:d} stars and filed in the section "{title}"')
+def accepted_rated_filed(context, stars, title):
+    ref = _created_reference(context)
+    section = context.intake_client.tables['NewsroomSection'][ref['curationSectionId']]
+    assert (ref['curationStatus'], ref['starRating'], section['title']) == ('accepted', stars, title), ref
+    assert ref['curationStatusKey'].endswith('#accepted') and ref['starFeedKey'].endswith(f'#stars#{stars}'), ref
+    assert ref['curationSectionUpdatedBy'] == ref['curationStatusUpdatedBy'] and ref['curationSectionActorKind'] == 'agent', ref
+    assert ref['feedStateKey'] and ref['reviewedFeedKey'], ref
+    assert ref['curationStatusReason'] == 'Primary reporting source'
+
+
+@then("its vote is recorded as an agent's, so it never trains the Cyclotron")
+def agent_vote(context):
+    ref = _created_reference(context)
+    assert ref['curationActorKind'] == 'agent' and ref['starRatedBy'] == 'agent:editor-sub', ref
+    assert ref['curationStatusUpdatedBy'] == 'user:editor-sub via references add', ref
+
+
+@then('the Reference was written once and never updated')
+def written_once(context):
+    client = context.intake_client
+    assert len(client.tables['Reference']) == 1 and context.intake_result['references'][0]['created'] is True
+    assert context.intake_result['references'][0]['curationStatus'] == 'accepted'
+    assert [write for write in context.reference_writes if write[1] == 'Reference'] == [('create', 'Reference')], context.reference_writes
+
+
+@then('the Reference was created accepted with no rating and no section')
+def accepted_bare(context):
+    ref = _created_reference(context)
+    assert ref['curationStatus'] == 'accepted' and not ref.get('starRating') and not ref.get('curationSectionId'), ref
+
+
+@then('its provenance says the Reference began accepted')
+def began_accepted(context):
+    provenance = json.loads(next(iter(context.intake_client.uploads.values())))
+    assert provenance['initialStatus'] == 'accepted' and provenance['rationale'] == 'Primary reporting source', provenance
+
+
+@then('the registration is refused saying there is no section "{name}"')
+def refused_section(context, name):
+    assert context.intake_rejected and f"no section '{name}'" in context.intake_refusal, getattr(context, 'intake_refusal', None)
+
+
+@then('the registration is refused saying stars are a whole number from 1 to 5')
+def refused_stars(context):
+    assert context.intake_rejected and 'whole number from 1 to 5' in context.intake_refusal, getattr(context, 'intake_refusal', None)
+
+
+@given('its editor already registered the reporting source without an approval')
+def registered_plain(context):
+    context.first_intake = submit(context.intake_client)
+    context.intake_before = copy.deepcopy(context.intake_client.tables)
+
+
+@when('its editor registers the same source approved with {stars:d} stars in the section "{section}"')
+def approved_again(context, stars, section):
+    _register_approved(context, {'stars': stars, 'section': section})
+
+
+@then('the source was not created again and is still pending, unrated and unfiled')
+def not_changed(context):
+    row, = context.intake_result['references']
+    assert row['created'] is False and row['curationStatus'] == 'pending', row
+    assert context.intake_client.tables['Reference'] == context.intake_before['Reference']
+    ref = _created_reference(context)
+    assert not ref.get('starRating') and not ref.get('curationSectionId'), ref

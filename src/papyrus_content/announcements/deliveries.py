@@ -525,7 +525,10 @@ class Deliveries:
     def retry(self, row: Mapping[str, Any], *, by: str, now: str | None = None) -> dict[str, Any]:
         """A person decided a failed Delivery should be tried again: back to ready. The next try is the next attempt, and the attempts so far stay in the log."""
         if row.get("state") != FAILED:
-            raise RecordError(f"{row['id']} is {row.get('state')}; only a failed Delivery is tried again.")
+            from .blocked_drafts import next_step
+
+            hint = f" {next_step(row)}" if row.get("state") == BLOCKED else ""
+            raise RecordError(f"{row['id']} is {row.get('state')}; only a failed Delivery is tried again.{hint}")
         return self._change(row, {"state": READY}, by=by, note="tried again by a person", now=now)
 
     def block_draft(self, row: Mapping[str, Any], *, by: str, note: str, now: str | None = None) -> dict[str, Any]:

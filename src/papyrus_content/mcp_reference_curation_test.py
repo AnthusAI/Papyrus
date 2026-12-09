@@ -22,6 +22,10 @@ class Site:
         self.intake_answer = None
         self.tenant_id = None
         self.fail_decision = False
+        self.sections = [{"id": "mom#security", "title": "Privacy & Security", "enabled": True, "sortOrder": 1}]
+
+    def list_by_index(self, index, key, **_kwargs):
+        return list(self.sections) if (index, key) == ("newsroomSectionsByEnabledStatus", "enabled") else []
 
     def graphql(self, query, variables=None):
         variables = variables or {}
@@ -30,7 +34,12 @@ class Site:
         name = query.split("(")[0].split()[-1]
         self.sent.append((name, variables))
         if "intakePendingReferences" in query:
-            created = self.intake_answer or {"ok": True, "references": [{"id": "ref-v1", "lineageId": "ref", "curationStatus": self.row["curationStatus"], "created": True}]}
+            created = self.intake_answer
+            if created is None:   # the site creates a new Reference as its approval says: accepted, rated and filed in the one write
+                approval = json.loads(variables["input"])["items"][0].get("approval")
+                if approval is not None:
+                    self.row.update(curationStatus="accepted", starRating=approval.get("stars"), curationSectionId="mom#security" if approval.get("section") else None)
+                created = {"ok": True, "references": [{"id": "ref-v1", "lineageId": "ref", "curationStatus": self.row["curationStatus"], "created": True}]}
             return {"intakePendingReferences": json.dumps(created)}
         if "agentReviewReferenceCuration" in query:
             if self.fail_decision:
@@ -83,12 +92,12 @@ def test_read_text_of_an_unknown_reference_is_not_found():
 ADD = {"url": "https://example.org/a", "title": "A source", "rationale": "Primary source"}
 
 
-def test_add_registers_then_approves_a_new_reference():
+def test_add_approves_a_new_reference_in_the_one_request_that_creates_it():
     site = Site()
     answer = staff(site).reference_add(EDITOR, **ADD)
-    assert [name for name, _ in site.sent] == ["IntakePendingReferences", "AgentReviewReference"]
+    assert [name for name, _ in site.sent] == ["IntakePendingReferences"]   # no later call for a client to die before
     sent = json.loads(site.sent[0][1]["input"])["items"][0]
-    assert sent == {"source_uri": "https://example.org/a", "title": "A source", "ingestion_rationale": "Primary source"}
+    assert sent == {"source_uri": "https://example.org/a", "title": "A source", "ingestion_rationale": "Primary source", "approval": {}}
     assert (answer["created"], answer["approved"], answer["reference"]["curationStatus"]) == (True, True, "accepted")
 
 
@@ -102,30 +111,105 @@ def test_add_approves_an_existing_pending_reference_and_never_leaves_it_pending(
 
 def test_add_leaves_a_rejected_reference_rejected_and_says_so():
     site = Site(status="rejected")
-    answer = staff(site).reference_add(EDITOR, **ADD, rating=4)
+    site.intake_answer = {"ok": True, "references": [{"id": "ref-v1", "lineageId": "ref", "curationStatus": "rejected", "created": False, "matchedBy": ["sourceUri"]}]}
+    answer = staff(site).reference_add(EDITOR, **ADD, stars=4)
     assert answer["approved"] is False and answer["reference"]["curationStatus"] == "rejected"
     assert "rejected" in answer["problems"][0] and "references approve" in answer["problems"][0]
     assert [name for name, _ in site.sent] == ["IntakePendingReferences"]   # no decision and no rating on a rejected source
 
 
-def test_add_with_rating_rates_after_approving():
+def test_add_sends_the_stars_with_the_address_and_makes_no_later_call():
     site = Site()
-    answer = staff(site).reference_add(EDITOR, **ADD, rating=4)
-    assert [name for name, _ in site.sent] == ["IntakePendingReferences", "AgentReviewReference", "AgentReferenceStars"]
-    assert site.sent[2][1]["stars"] == 4 and answer["reference"]["starRating"] == 4
+    answer = staff(site).reference_add(EDITOR, **ADD, stars=4)
+    assert [name for name, _ in site.sent] == ["IntakePendingReferences"]
+    assert json.loads(site.sent[0][1]["input"])["items"][0]["approval"] == {"stars": 4}
+    assert answer["reference"]["starRating"] == 4 and answer["approved"] is True
+
+
+def test_add_rates_an_existing_accepted_reference_with_the_rating_call():
+    site = Site(status="accepted")
+    site.intake_answer = {"ok": True, "references": [{"id": "ref-v1", "lineageId": "ref", "curationStatus": "accepted", "created": False, "matchedBy": ["sourceUri"]}]}
+    answer = staff(site).reference_add(EDITOR, **ADD, stars=4)
+    assert [name for name, _ in site.sent] == ["IntakePendingReferences", "AgentReferenceStars"]
+    assert (answer["approved"], answer["reference"]["starRating"]) == (False, 4)
+
+
+def test_add_answers_with_the_intake_progress_and_never_reads_the_source():
+    site = Site()
+    answer = staff(site).reference_add(EDITOR, **ADD)
+    assert answer["intake"]["continues"] is True and answer["intake"]["capture"] == "none" and answer["intake"]["prediction"] == "pending"
+    assert "continue on the site" in answer["intake"]["note"]
+    assert answer["reference"]["intake"] == answer["intake"]
+
+
+def test_add_says_when_the_prediction_could_not_be_requested():
+    site = Site()
+    site.intake_answer = {"ok": True, "references": [{"id": "ref-v1", "lineageId": "ref", "curationStatus": "pending", "created": True}],
+                          "prediction": {"requested": 0, "ok": False, "error": "Cloud predictions are not enabled for this publication."}}
+    answer = staff(site).reference_add(EDITOR, **ADD)
+    assert "could not be requested: Cloud predictions are not enabled" in answer["intake"]["problem"]
+
+
+def test_add_sends_the_section_with_the_address_and_makes_no_later_call():
+    site = Site()
+    answer = staff(site).reference_add(EDITOR, **ADD, stars=4, section="security")
+    assert [name for name, _ in site.sent] == ["IntakePendingReferences"]
+    assert json.loads(site.sent[0][1]["input"])["items"][0]["approval"] == {"stars": 4, "section": "security"}
+    assert answer["reference"]["section"] == {"id": "mom#security", "title": "Privacy & Security"}
+
+
+def test_add_files_an_existing_accepted_reference_with_the_section_call(monkeypatch):
+    site = Site(status="accepted")
+    site.intake_answer = {"ok": True, "references": [{"id": "ref-v1", "lineageId": "ref", "curationStatus": "accepted", "created": False, "matchedBy": ["sourceUri"]}]}
+    seen = {}
+
+    def change(client, **arguments):
+        seen.update(arguments)
+        site.row.update(curationSectionId="mom#security", updatedAt="2026-12-07T10:07:00Z")
+        return {"ok": True, "changed": True, "sectionId": "mom#security"}
+
+    monkeypatch.setattr("papyrus_content.reference_section.set_reference_section", change)
+    answer = staff(site).reference_add(EDITOR, **ADD, section="security")
+    assert seen["section"] == "security" and seen["expected_revision"] == "2026-12-07T10:00:00Z"
+    assert answer["reference"]["section"] == {"id": "mom#security", "title": "Privacy & Security"}
+
+
+def test_add_refuses_an_unknown_section_before_adding_anything():
+    site = Site()
+    with pytest.raises(InvalidArgument, match="no section 'nowhere'"):
+        staff(site).reference_add(EDITOR, **ADD, section="nowhere")
+    assert site.sent == []
+
+
+def test_add_does_not_file_a_rejected_reference_and_says_so():
+    site = Site(status="rejected")
+    site.intake_answer = {"ok": True, "references": [{"id": "ref-v1", "lineageId": "ref", "curationStatus": "rejected", "created": False, "matchedBy": ["sourceUri"]}]}
+    answer = staff(site).reference_add(EDITOR, **ADD, section="security")
+    assert any("section was not set" in problem for problem in answer["problems"])
+    assert [name for name, _ in site.sent] == ["IntakePendingReferences"]
+
+
+def test_show_carries_the_section_and_the_progress_of_the_intake():
+    site = Site(status="accepted")
+    site.row.update(curationSectionId="mom#security", captureState="full", predictedAcceptProbability=0.8)
+    card = staff(site).reference_get(EDITOR, lineageId="ref")["reference"]
+    assert card["section"] == {"id": "mom#security", "title": "Privacy & Security"}
+    assert card["intake"]["capture"] == "full" and card["intake"]["prediction"] == "ready" and card["intake"]["continues"] is False
+    site.row.update(curationSectionId=None)
+    assert staff(site).reference_get(EDITOR, lineageId="ref")["reference"]["section"] is None
 
 
 def test_add_reports_source_manual():
     assert staff().reference_add(EDITOR, **ADD)["source"] == "manual"
 
 
-def test_add_is_safe_to_repeat_after_a_failed_approve():
+def test_add_is_safe_to_repeat_after_a_failed_approve_of_an_existing_reference():
     site = Site()
     site.fail_decision = True
+    site.intake_answer = {"ok": True, "references": [{"id": "ref-v1", "lineageId": "ref", "curationStatus": "pending", "created": False, "matchedBy": ["sourceUri"]}]}
     with pytest.raises(InvalidArgument, match="added but not finished.*Run the same command again"):
         staff(site).reference_add(EDITOR, **ADD)
     site.fail_decision = False
-    site.intake_answer = {"ok": True, "references": [{"id": "ref-v1", "lineageId": "ref", "curationStatus": "pending", "created": False, "matchedBy": ["sourceUri"]}]}
     again = staff(site).reference_add(EDITOR, **ADD)
     assert again["created"] is False and again["approved"] is True
 

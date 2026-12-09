@@ -2,7 +2,7 @@ Feature: The words of an X post say only what the Story says, and a draft that f
   A post on X speaks for the publication. It is drafted from the Story's title, dek and summary, checked automatically, and the post exactly as it will go is the words
   of the Delivery. A draft that fails any check is not an announcement: its Delivery is blocked with the reason "check failed", and exactly one review request, a flag that
   nobody waits for, is raised for the Announcement in the editor's inbox (not one for each channel, and not one for each wake). The machine does not draft it again by itself:
-  only a change of an input, the Story's version or the guidelines, makes it try again, and then it tries once. An editor who edits the words saves a new version like on any
+  only a change of an input, the Story's version, the guidelines or the site's public address (the base of the link), makes it try again, and then it tries once. An editor who edits the words saves a new version like on any
   Delivery.
 
   Background:
@@ -85,6 +85,14 @@ Feature: The words of an X post say only what the Story says, and a draft that f
     And a 5-star Article is published
     And the model now drafts "A look at whether a system can keep a secret from itself."
     When the guidelines change and the announce agent wakes for the Article
+    Then the model was asked for two drafts
+    And the X Delivery reads "Dry run: not sent"
+
+  Scenario: A changed site address drafts the blocked Delivery again, because the link is built on it
+    Given the model drafts "The first proof ever that a system can keep a secret."
+    And a 5-star Article is published
+    And the model now drafts "A look at whether a system can keep a secret from itself."
+    When the site's public address changes and the announce agent wakes for the Article
     Then the model was asked for two drafts
     And the X Delivery reads "Dry run: not sent"
 

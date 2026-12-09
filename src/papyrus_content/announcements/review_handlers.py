@@ -252,9 +252,10 @@ REVIEW_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_release": r
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_factory: Callable[[Any], AgentPolicyStore] | None = None, files: Any = None, *, judge: Any = None, story: Any = None,
-                       environ: Mapping[str, str] | None = None, removers: Callable[[Mapping[str, Any]], Any] | None = None) -> dict[str, Handler]:
+                       environ: Mapping[str, str] | None = None, removers: Callable[[Mapping[str, Any]], Any] | None = None, door: bool | None = None) -> dict[str, Handler]:
     """Each call opens the signed-in person's own client and the site's policy store. ``files`` is where a Delivery's words are read (the Delivery's own attachments when None). ``judge``, ``story`` and ``environ`` are for the check of a correction's words (the model's judge, the
-    Story's facts, ``SITE_ORIGIN``); a spec passes fakes. ``removers`` answers the channel that deletes a post (Caducus's ``x``), which this lane does not hold."""
+    Story's facts, ``SITE_ORIGIN``); a spec passes fakes. ``removers`` answers the channel that deletes a post (Caducus's ``x``), which this lane does not hold. ``door`` says whether a person's Delivery write goes through the announcements write door
+    (``uses_write_door``): left out, it does when the lane opens its own client; the unified command and tool pass the person's session client and say ``door=True``."""
     def factory():
         if client_factory is not None:
             return client_factory()
@@ -272,7 +273,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
     def wrap(function, name=None):
         def handler(arguments: dict, caller: Caller) -> Outcome:
             client = factory()
-            if name in DOOR_WRITE_OPERATIONS and client_factory is None and signed_in_lane():
+            if uses_write_door(name, client_factory, door):
                 return through_write_door(name, arguments, caller, client)
             return function(client, arguments, caller, store(client))
         return handler
@@ -284,13 +285,36 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
 
 #: What the announcements write door (``announcementsWrite``) serves: a person's decision about one Delivery, and the edits of its words (PPY-e7a232). The person's own credential may not write Delivery records,
 #: so the door checks who is asking and the image service function writes with its own role.
-DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_release", "announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_withdraw")
+DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_release", "announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_withdraw",
+                         "announcements_retry", "announcements_record_manual", "announcements_correct")
 WRITE_DOOR = "announcementsWrite"
 WRITE_DOOR_MUTATION = ("mutation AnnouncementsWrite($op: String!, $input: AWSJSON, $requestId: ID!, $actorKind: String) "
                        "{ announcementsWrite(op: $op, input: $input, requestId: $requestId, actorKind: $actorKind) }")
 
 
-def door_write_handlers(client: Any, files: Any = None, timers: Any = None) -> dict[str, Handler]:
+def uses_write_door(name: str, client_factory: Callable[[], Any] | None, door: bool | None) -> bool:
+    """Whether a person's call of ``name`` goes through the write door instead of writing with their own credential. A lane that opens the person's client itself (no ``client_factory``) does;
+    a spec that hands in a fake client does not; the unified command and tool hand in the person's session client and pass ``door=True``. Never on the AWS lane (``--auth iam``), which writes with its own role."""
+    return name in DOOR_WRITE_OPERATIONS and (client_factory is None if door is None else door) and signed_in_lane()
+
+
+def retry_delivery(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None = None, files: Any = None, timers: Any = None) -> Outcome:
+    """A person decided a failed Delivery should be tried again: it goes back to ready (``Deliveries.retry``). The door's own form of ``handlers.retry``, which needs the spend services the door does not hold."""
+    from .deliveries import Deliveries
+    from .records import RecordError
+
+    deliveries = Deliveries(client, files, timers)
+    row = deliveries.get(arguments["delivery"])
+    if row is None:
+        raise ImageOperationError("not_found", f"No Delivery {arguments['delivery']!r} on this site.")
+    try:
+        written = deliveries.retry(row, by=caller.subject or "an editor")
+    except RecordError as refused:
+        raise ImageOperationError("constraint_conflict", str(refused)) from refused
+    return Outcome({"id": written["id"], "state": written["state"]}, _publication(client))
+
+
+def door_write_handlers(client: Any, files: Any = None, timers: Any = None, environ: Mapping[str, str] | None = None) -> dict[str, Handler]:
     """The door's handlers over the service function's own client. None of them reads the agent policy, so no policy store is opened; a Delivery's words are its own
     attachments (``deliveries.AttachmentFiles``), uploaded through presigned slots. ``timers`` are the site's follow-up timers for its Deliveries
     (``delivery_timers.DeliveryTimers``): a review change, a release, an edit or an unlock that moves a Delivery's due time moves its timer, so it is sent at its time."""
@@ -300,6 +324,10 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None) -> d
                                     for name in ("announcements_delivery_review_set", "announcements_release")}
     # A person stops a Delivery that has not gone (Today's "going out unless you stop it"). The door holds no X channel, so a post that went is refused in words, never half done.
     handlers["announcements_withdraw"] = lambda arguments, caller: withdraw(client, arguments, caller, None, files, timers=timers)
+    handlers["announcements_record_manual"] = lambda arguments, caller: record_manual(client, arguments, caller, None, files)
+    # A correction's words are checked here, where the function's own model key and ``SITE_ORIGIN`` are (``environ``); the old post is not deleted (the door holds no X channel): the deliver side does it before it sends the new one.
+    handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ)
+    handlers["announcements_retry"] = lambda arguments, caller: retry_delivery(client, arguments, caller, None, files, timers)
     for name in DOOR_EDIT_OPERATIONS:
         handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files, timers=timers))(EDIT_HANDLERS[name])
     return handlers

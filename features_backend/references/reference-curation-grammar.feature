@@ -8,7 +8,7 @@ Feature: References on the papyrus grammar
     When the editor adds "https://example.org/report" titled "City budget report" because "Primary source for the budget story"
     Then the Reference is created and approved
     And the answer says the source is manual
-    And the site was asked to accept it and nothing else
+    And the site was sent one request, which carried the approval
 
   Scenario: Adding an address that is already pending approves it
     Given an editor signed in to a site where "https://example.org/report" is already a pending Reference
@@ -21,10 +21,46 @@ Feature: References on the papyrus grammar
     Then the Reference stays rejected
     And the answer says to use references approve to reverse that
 
-  Scenario: A rating given with the address is recorded after the approval
+  Scenario: Stars given with the address travel in the request that creates the Reference
     Given an editor signed in to a site where nobody has added "https://example.org/report"
-    When the editor adds "https://example.org/report" titled "City budget report" because "Primary source" with a rating of 4
-    Then the site was asked to accept it and then to rate it 4 stars
+    When the editor adds "https://example.org/report" titled "City budget report" because "Primary source" with 4 stars
+    Then the site was sent one request, which carried the approval and 4 stars
+    And the answer's Reference is accepted and rated 4 stars
+
+  Scenario: Stars given for an address that is already accepted are recorded with the rating call
+    Given an editor signed in to a site where "https://example.org/report" is already an accepted Reference
+    When the editor adds "https://example.org/report" titled "City budget report" because "Primary source" with 4 stars
+    Then the site was asked to rate it 4 stars after the intake
+    And the answer says the source was not approved by this add
+
+  Scenario: A source added with stars and a section is approved, rated and filed in one command
+    Given an editor signed in to a site with a section "Privacy & Security" where nobody has added "https://example.org/report"
+    When the editor files the new source "https://example.org/report" titled "City budget report" because "Primary source" with 4 stars in the section "security"
+    Then the site was sent one request, which carried the approval, 4 stars and the section "security"
+    And the answer's Reference is in the section "Privacy & Security" rated 4 stars
+
+  Scenario: A section the site does not have adds nothing
+    Given an editor signed in to a site with a section "Privacy & Security" where nobody has added "https://example.org/report"
+    When the editor files the new source "https://example.org/report" titled "City budget report" because "Primary source" in the section "nowhere"
+    Then the add is refused because there is no section "nowhere" and the site was sent nothing
+
+  Scenario: The answer returns at once and says the capture and prediction continue
+    Given an editor signed in to a site where nobody has added "https://example.org/report"
+    When the editor adds "https://example.org/report" titled "City budget report" because "Primary source for the budget story"
+    Then the answer says the capture is none and the prediction is pending
+    And the answer says the intake continues on the site and that references show prints its progress
+
+  Scenario: Showing a Reference prints its section and how far its intake has got
+    Given an editor signed in to a site where an accepted Reference is in the section "Privacy & Security" with its text captured and its prediction made
+    When the editor shows the Reference
+    Then the card names the section "Privacy & Security"
+    And the card says the capture is full, the prediction is ready and nothing continues
+
+  Scenario: The command line takes --stars and --section, and refuses the old --rating by name
+    When the command line is given "references add https://example.org/report --title T --rationale W --stars 4 --section security"
+    Then the add is sent to the site with 4 stars and the section "security"
+    When the command line is given "references add https://example.org/report --title T --rationale W --rating 4"
+    Then the command line is refused saying --rating is not available and --stars rates it
 
   Scenario: Captured text is read in slices with the next offset
     Given an editor signed in to a site where a Reference has 9 characters of captured text

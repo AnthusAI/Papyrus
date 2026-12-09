@@ -205,3 +205,19 @@ def _door_status(context):
 @then('the door answers for "{op}"')
 def _door_answers(context, op):
     assert context.door_envelope["ok"] is True and context.door_envelope["op"] == op, context.door_envelope
+
+
+@then('the blocked list says to "{words}"')
+def _blocked_says(context, words):
+    blocked = context.cli_answer["result"]["blocked"]
+    assert len(blocked) == 1 and words in blocked[0]["nextStep"], blocked
+
+
+@when("a person retries the blocked Delivery")
+def _retries_blocked(context):
+    run_cli(context, f"papyrus announcements retry '{x_row(context)['id']}'")
+
+
+@then('the retry refusal names "{words}"')
+def _refusal_says(context, words):
+    assert words in context.cli_answer["error"]["message"], context.cli_answer

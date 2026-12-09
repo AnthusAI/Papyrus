@@ -158,7 +158,7 @@ def xservices(context):
                 "attribution_lost": False, "claim_is_only_about_source_limits": False}
 
     return XServices(settings=context.functions.read, connection=context.functions.status, story=lambda lineage: load_story(context.backend, lineage, item_url_style="clean"),
-                     site_origin=lambda: ORIGIN, guidelines_for=lambda story: context.guidelines, llm=llm, judge=judge,
+                     site_origin=lambda: getattr(context, "origin", ORIGIN), guidelines_for=lambda story: context.guidelines, llm=llm, judge=judge,
                      rule_lane=(lambda text: context.rule_problems) if context.rule_problems else None, model="gpt-6-luna",
                      learned=lambda: learned_examples.load(context.deliveries, channel="x", kind="story_published", words_of=lambda text: post.LINK.sub("", text).strip()),
                      guideline_layers=lambda story: list(getattr(context, "guideline_layers", [])), said=lambda story: said_of(context, story))
@@ -596,6 +596,12 @@ def _version(context, version):
 @when("the guidelines change and the announce agent wakes for the Article")
 def _guidelines_change(context):
     context.guidelines = "Voice: plain, kind and brief."
+    wake(context)
+
+
+@when("the site's public address changes and the announce agent wakes for the Article")
+def _origin_changes(context):
+    context.origin = "https://news.machines.example"
     wake(context)
 
 
