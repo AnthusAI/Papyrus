@@ -43,10 +43,17 @@
       "text": "2026-12-09: Ryan reconnected X with Allow native cover uploads; X never granted media.write because it was renamed to media. Fix PPY-8a0543 (#2339) is releasing; reconnect after it is live.",
       "created_at": "2026-12-09T15:37:47.723989Z",
       "comment_type": "default"
+    },
+    {
+      "id": "633d4f88-91c3-47dc-9476-7b11eca0b329",
+      "author": "home",
+      "text": "2026-12-09: the X connection now holds the media permission (PPY-8a0543 closed). Native covers are unblocked; the remaining blocker for threads is PPY-dc0ae8 (status reports the sender's thread support) and a checked mediaUpload price.",
+      "created_at": "2026-12-09T21:12:41.928990Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T04:31:44.791698Z",
-  "updated_at": "2026-12-09T15:37:47.724330Z",
+  "updated_at": "2026-12-09T21:12:41.929247Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",

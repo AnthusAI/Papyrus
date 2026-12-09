@@ -4,7 +4,7 @@ import json
 import pytest
 
 from features_backend.fixtures.tool_session import call_tool
-from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden, run_command
+from .command_runner import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden, run_command
 from .search_document import store
 from .search_document.entries import reference_entry, story_entry
 from .search_document.fakes import FakeS3
@@ -342,10 +342,10 @@ def test_reference_search_refuses_a_shared_backend():
         run_command(EDITOR, "references search", {"query": "zebra"}, staff=staff)
 
 
-def test_reference_tool_descriptions_name_the_write_arguments():
-    from .command_registry import BY_ROUTE
-    for route in ("references:show", "references:search"):
-        assert "expectedCurrentVersionId" in BY_ROUTE[route].description and "expectedRevision" in BY_ROUTE[route].description
+def test_reference_show_help_names_the_write_arguments():
+    from .command_registry import VERBS_BY_ROUTE
+    verb = VERBS_BY_ROUTE["references:show"][0]
+    assert "version-id" in verb.help and "revision" in verb.help
 
 
 @pytest.fixture(autouse=True)

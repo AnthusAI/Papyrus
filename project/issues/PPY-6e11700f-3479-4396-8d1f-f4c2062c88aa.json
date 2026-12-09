@@ -1,0 +1,37 @@
+{
+  "id": "PPY-6e11700f-3479-4396-8d1f-f4c2062c88aa",
+  "title": "X thread as structured posts: record, preview and edit from the CLI and MCP; schedule command",
+  "description": "## Behaviour (Ryan, 2026-12-09)\n- A thread Delivery version stores a structured list of posts: text, kind (lead, illustration, summary, link), optional picture (one of the Story published illustrations: source, dark source, alt, caption). Replaces words split by --- plus a separate plan check as the source of truth. Each save is one version of the whole thread; lock, edit window, approval and version history unchanged.\n- Validation on save: the canonical link is in the last post only; every picture has alt text and is one of the Story illustrations; each post fits X weighted length; no picture used twice. Posts can be added, removed, reordered and pictures attached, replaced or removed.\n- `papyrus announcements show-thread <delivery>` prints the thread as YAML; `save-thread <delivery> --file F --replaces N` saves it. Same on MCP.\n- `preview-delivery` shows posts numbered 1/N with length meters, pictures and alt text, per-post checks, whole-thread checks and the estimated total cost.\n- `papyrus announcements schedule <delivery> --at <time>`: person-only; refuses a past time; reports post-spacing conflicts.\n## Acceptance\nGherkin for each behaviour; existing drafted threads keep working.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [
+    "PPY-3a265b"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "f634a67f-432d-4285-bfd7-5d17322cd181",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2358 (branch feature/PPY-6e1170-thread-posts): structured posts recorded on each thread version, validation on save, show-thread/save-thread, post-by-post preview with cost, person-only schedule with spacing conflicts, console operations announcements_thread_show/announcements_thread_save/announcements_schedule. Not merged, not released. Console control is PPY-151d6e.",
+      "created_at": "2026-12-09T18:26:49.917112Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a3e53475-6c91-4485-a093-20aa11aa5b25",
+      "author": "home",
+      "text": "merged to develop via #2358, not released",
+      "created_at": "2026-12-09T22:33:46.986961Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T17:47:49.740280Z",
+  "updated_at": "2026-12-09T22:33:46.987222Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

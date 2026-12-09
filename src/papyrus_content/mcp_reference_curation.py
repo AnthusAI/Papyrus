@@ -1,10 +1,10 @@
 """The Reference curation commands beyond decide and rate: read the captured text, add a source by its address, set a section, tag with a Concept, link to another Reference.
 
 These are the handlers of ``papyrus references read-text|add|clear-rating|set-section|link-concept|unlink-concept|link-reference``. They are composed into ``StaffReads``
-(``mcp_tools.py``) the way the Story writes are, and each runs through the signed-in editor's own session, so every decision is recorded as theirs. This
+(``command_runner.py``) the way the Story writes are, and each runs through the signed-in editor's own session, so every decision is recorded as theirs. This
 module holds no tool table: the commands are registered in ``command_registry.py`` and reached through the grammar only.
 
-Imports from ``mcp_tools`` are inside the functions, because ``mcp_tools`` imports this module while it is still being defined.
+Imports from ``command_runner`` are inside the functions, because ``command_runner`` imports this module while it is still being defined.
 """
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ class StaffReferenceCuration:
 
         An address that is already a Reference keeps what its editors decided: a pending one is approved, rated and filed by the ordinary curation calls below
         (the same ones ``references approve``, ``rate`` and ``set-section`` make), and a rejected one is left rejected."""
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
         from .reference_intake_validation import IntakeError, canonical_source_url
 
         self._reference_scope()
@@ -90,7 +90,7 @@ class StaffReferenceCuration:
             if not approved:
                 card, approved = self._finish_existing(principal, lineage, card, rationale=rationale.strip(), stars=stars, section=section, problems=problems)
         except Exception as error:
-            from .mcp_tools import ToolError
+            from .command_runner import ToolError
 
             problem = error.message if isinstance(error, ToolError) else "the site could not finish it."
             raise InvalidArgument(NOT_FINISHED.format(problem=problem.rstrip(".") + "."), field="url") from error
@@ -116,7 +116,7 @@ class StaffReferenceCuration:
 
     def _check_section(self, section: str) -> None:
         """Refuse a section the site does not have before a Reference is added (the same lookup ``set-section`` uses)."""
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
         from .reference_section import SectionError, resolve_section, sections_of
 
         try:
@@ -125,7 +125,7 @@ class StaffReferenceCuration:
             raise InvalidArgument(str(error), field="section") from None
 
     def reference_clear_rating(self, principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str) -> dict:
-        from .mcp_tools import StaleRevision
+        from .command_runner import StaleRevision
 
         self._reference_scope()
         current = self.reference_get(principal, lineageId=lineageId)["reference"]
@@ -145,7 +145,7 @@ class StaffReferenceCuration:
 
     def reference_set_section(self, principal, *, lineageId: str, expectedCurrentVersionId: str, expectedRevision: str, section: str | None = None,
                               clear: bool = False) -> dict:
-        from .mcp_tools import InvalidArgument, StaleRevision
+        from .command_runner import InvalidArgument, StaleRevision
         from .operator_errors import GraphQLRequestError
         from .reference_section import SectionError, set_reference_section
 
@@ -170,7 +170,7 @@ class StaffReferenceCuration:
 
     def reference_link_concept(self, principal, *, lineageId: str, concept: str, note: str | None = None) -> dict:
         from .concept_tags import tag_with_concepts
-        from .mcp_tools import InvalidArgument, NotFound
+        from .command_runner import InvalidArgument, NotFound
 
         self._reference_scope()
         try:
@@ -186,7 +186,7 @@ class StaffReferenceCuration:
 
     def reference_unlink_concept(self, principal, *, lineageId: str, concept: str, note: str | None = None) -> dict:
         from .concept_tags import untag_concept
-        from .mcp_tools import InvalidArgument, NotFound
+        from .command_runner import InvalidArgument, NotFound
 
         self._reference_scope()
         try:
@@ -199,7 +199,7 @@ class StaffReferenceCuration:
 
     # --- references operator commands (legacy-routes slice): the editorial link between two References ---
     def reference_link_reference(self, principal, *, lineageId: str, toReference: str, predicate: str | None = None, note: str | None = None) -> dict:
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
         from .signed_in_concepts import REFERENCE_LINK_PREDICATES, create_reference_link
 
         self._reference_scope()

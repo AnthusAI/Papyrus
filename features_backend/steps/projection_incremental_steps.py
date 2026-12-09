@@ -117,7 +117,6 @@ def publish_two_at_once(context, first: str, second: str) -> None:
         source=HookedSource(site.client, {1: second_publish_completes}),
         projector=site.projector,
         writer=site.store,
-        redirect_store=site.redirects,
     )
     context.reports = [project(racing, item_id_for(first))]
     assert context.reports[0].rounds >= 2, "the first publish never noticed the second"
@@ -132,7 +131,6 @@ def retitle_and_fail(context, slug: str) -> None:
         source=PublishedContentSource(site.client),
         projector=site.projector,
         writer=FailingWriter(site.store, 2),
-        redirect_store=site.redirects,
     )
     try:
         project(failing, item_id_for(slug))
@@ -188,12 +186,12 @@ def written_exactly(context, expected: str) -> None:
 
 @then("a fresh projection of everything finds nothing to change")
 def nothing_to_change(context) -> None:
-    incremental_pages, incremental_redirects = context.site.incremental()
-    full_pages, _ = context.site.full()
+    incremental_pages = context.site.incremental()
+    full_pages = context.site.full()
     assert incremental_pages == full_pages, sorted(
         key for key in set(incremental_pages) | set(full_pages) if incremental_pages.get(key) != full_pages.get(key)
     )
-    assert incremental_redirects == context.site.full_with_remembered_moves(), incremental_redirects
+    assert incremental_pages == context.site.full_with_remembered_state(), sorted(incremental_pages)
 
 
 def page_text(context, key: str) -> str | None:
@@ -223,6 +221,8 @@ def written_before_deleted(context, first: str, second: str) -> None:
     assert operations.index(("put", first)) < operations.index(("delete", second)), operations
 
 
-@then('the site redirect store maps "{source}" to "{target}"')
-def redirect_maps(context, source: str, target: str) -> None:
-    assert context.site.redirects.mapping.get(source) == target, context.site.redirects.mapping
+@then("the incremental site store holds no redirect entry")
+def no_redirect_entry(context) -> None:
+    keys = [entry.key for entry in context.site.store.list("")]
+    assert keys, "the site store is empty, so the check proves nothing"
+    assert not [key for key in keys if "redirect" in key.lower()], keys

@@ -24,7 +24,7 @@ DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 def _invalid(message: str, field: str | None = None) -> Exception:
-    from ..mcp_tools import InvalidArgument
+    from ..command_runner import InvalidArgument
 
     return InvalidArgument(message, field=field)
 

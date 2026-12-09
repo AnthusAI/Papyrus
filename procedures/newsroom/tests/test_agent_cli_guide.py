@@ -1,6 +1,6 @@
 """The agent CLI guide cannot drift from the CLI (features_backend/cli/agent-cli-guide.feature).
 
-Every fenced `papyrus ...` command in docs/agent-cli-guide.md must name a command in the CLI's route table, and every `--flag` it uses must
+Every fenced `papyrus ...` command in src/papyrus_content/data/agent-cli-guide.md must name a command in the CLI's route table, and every `--flag` it uses must
 appear in that command's `--help` usage. Every route must print real usage for `--help`. A recipe for a pull request that has not merged is
 marked `pending` in its fence and listed in PENDING below, so the day it merges the mark must come off (this test fails until it does).
 """
@@ -20,8 +20,7 @@ from papyrus.operator.help_dispatch import all_routes, answer_help, route_tree
 from papyrus_content import agent_guide
 
 REPO = Path(__file__).resolve().parents[3]
-GUIDE = REPO / "docs" / "agent-cli-guide.md"
-PACKAGED = REPO / "src" / "papyrus_content" / "data" / "agent-cli-guide.md"
+GUIDE = REPO / "src" / "papyrus_content" / "data" / "agent-cli-guide.md"
 
 # Flags that exist only in a pull request that has not merged: flag -> the pull request. Recipes that use them sit in ```sh pending fences.
 PENDING = {
@@ -150,11 +149,6 @@ def test_pending_marks_and_the_pending_list_agree():
             raise AssertionError(f"line {number}: uses a pending flag outside a pending fence")
 
 
-def test_the_packaged_copy_is_the_guide():
-    assert PACKAGED.read_text(encoding="utf-8") == GUIDE.read_text(encoding="utf-8"), (
-        "docs/agent-cli-guide.md and src/papyrus_content/data/agent-cli-guide.md differ: copy the first over the second")
-
-
 def test_every_task_section_is_listed_and_every_recipe_pointer_exists():
     names = {name for name, _, _ in agent_guide.sections()}
     assert {"orientation", "find", "file-reference", "tag-and-link", "write-story", "publish", "checks", "troubleshooting", "not-built"} <= names
@@ -276,4 +270,4 @@ def test_the_docs_and_skills_point_to_the_guide():
     ]
     for path in pointers:
         text = path.read_text(encoding="utf-8")
-        assert "agent-cli-guide" in text, f"{path.relative_to(REPO)} does not point at docs/agent-cli-guide.md"
+        assert "agent-cli-guide" in text, f"{path.relative_to(REPO)} does not point at src/papyrus_content/data/agent-cli-guide.md"

@@ -59,8 +59,8 @@ function Fixture() {
     window.fixtureStars.push({ referenceId: reference.id, stars });
     if (window.fixtureFailStars) throw new Error('The rating could not be saved.');
     setReferences((current) => current.map((row) => row.lineageId === reference.lineageId ? { ...row, starRating: stars, starRatedBy: stars === null ? null : 'editor@example.test',
-      // The server accepts a pending Reference that is rated, as the same person; an accepted or rejected one keeps its status.
-      ...(stars !== null && row.curationStatus === 'pending' ? { curationStatus: 'accepted', curationActorKind: 'human', curationStatusUpdatedBy: 'editor@example.test' } : {}) } : row));
+      // The server approves a rated Reference as the same person: a pending or rejected one, and an automatic acceptance. A person's acceptance keeps its status.
+      ...(stars !== null && (row.curationStatus !== 'accepted' || row.curationActorKind !== 'human') ? { curationStatus: 'accepted', curationActorKind: 'human', curationStatusUpdatedBy: 'editor@example.test' } : {}) } : row));
   }
   return <NewsroomReferencesView references={references} onReview={review} onSetStars={setStars} />;
 }
@@ -167,7 +167,7 @@ const scenarios: Record<string, () => Promise<void>> = {
       assert.equal(await filled(page, "r3"), 0, "an automatic acceptance can be rated too");
       await card(page, "r3").locator('[data-star="1"]').click();
       await page.waitForFunction(() => document.querySelector('[data-feed-card="r3"] [data-star-rating]')?.getAttribute("data-stars") === "1");
-      assert.equal(await card(page, "r3").locator('[data-review-choice][aria-pressed="true"]').count(), 0, "rating the automatic acceptance does not confirm it");
+      assert.equal(await card(page, "r3").locator('[data-review-choice="accept"][aria-pressed="true"]').count(), 1, "rating the automatic acceptance confirms it as the editor's");
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   },

@@ -322,7 +322,7 @@ def reader_for_cli() -> SearchDocumentReader:
 
     bucket = os.environ.get(BUCKET_ENV, "") or storage_bucket_from_amplify_outputs() or ""
     if not bucket:
-        from ..mcp_tools import Unavailable
+        from ..command_runner import Unavailable
 
         raise Unavailable("This site's storage bucket is not known here; sign in to the site with papyrus login.")
     if user_auth_requested():
@@ -350,7 +350,7 @@ class _AccessChecked:
                 return target(*args, **kwargs)
             except Exception as error:   # noqa: BLE001
                 if _code(error) in ("AccessDenied", "403", "Forbidden"):
-                    from ..mcp_tools import ToolForbidden
+                    from ..command_runner import ToolForbidden
 
                     raise ToolForbidden("Finding Stories and References is for editors and admins.") from None
                 raise

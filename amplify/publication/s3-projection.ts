@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { assertValidPublicationConfig, type PapyrusPublicationConfig } from "../site-backend-config";
 import { addRenditionsFunction, type RenditionsFunction } from "./renditions-function";
 import { RENDITIONS_FUNCTION_NAME_ENV, type RenditionsPlan } from "./renditions-settings";
-import { compileRedirectFunctionSource, readEdgeConfig } from "./redirect-rules";
+import { compileRedirectFunctionSource, readEdgeConfig, stripFunctionComments } from "./redirect-rules";
 import { addInvalidationPathAlarm } from "./invalidation-alarm";
 import { distributionIdFromArn, s3ProjectionEnvironment, s3ProjectionPolicyStatements } from "./s3-projection-settings";
 
@@ -34,7 +34,6 @@ export type S3ProjectionMedia = {
 
 export type S3ProjectionPublication = {
   bucket: s3.Bucket;
-  keyValueStore: cloudfront.KeyValueStore;
   redirectFunction: cloudfront.Function;
   /** On a distribution this construct creates: the viewer-response function that shows a Markdown twin in a browser (text/plain) and keeps text/markdown for a client that prefers it. A site with its own edge stack gets the same function from that stack's template. */
   markdownContentTypeFunction?: cloudfront.Function;
@@ -180,18 +179,16 @@ export function addS3ProjectionPublication(
   assertValidPublicationConfig({ kind: "s3-projection", ...props });
   const bucket = createSiteBucket(scope, props.retainBucketOnDelete !== false);
 
-  const keyValueStore = new cloudfront.KeyValueStore(scope, "RedirectsKeyValueStore");
   const edgeConfig = readEdgeConfig(props.staticDir);
   const redirectFunction = new cloudfront.Function(scope, "RedirectAndIndexFunction", {
     runtime: cloudfront.FunctionRuntime.JS_2_0,
     code: cloudfront.FunctionCode.fromInline(
-      compileRedirectFunctionSource(readFileSync(redirectFunctionSourcePath, "utf8"), edgeConfig.rules, {
+      stripFunctionComments(compileRedirectFunctionSource(readFileSync(redirectFunctionSourcePath, "utf8"), edgeConfig.rules, {
         negotiateMarkdown: edgeConfig.negotiateMarkdown,
         directoryTwins: edgeConfig.directoryTwins,
         wwwRedirect: props.distribution?.wwwRedirect === true,
-      }),
+      })),
     ),
-    keyValueStore,
   });
   const deadLetterQueue = new sqs.Queue(scope, "ProjectionDeadLetterQueue", {
     encryption: sqs.QueueEncryption.SQS_MANAGED,
@@ -238,7 +235,6 @@ export function addS3ProjectionPublication(
   const settingsInput = {
     bucketName: bucket.bucketName,
     bucketArn: bucket.bucketArn,
-    keyValueStoreArn: keyValueStore.keyValueStoreArn,
     deadLetterQueueUrl: deadLetterQueue.queueUrl,
     deadLetterQueueArn: deadLetterQueue.queueArn,
     distributionArn,
@@ -257,7 +253,6 @@ export function addS3ProjectionPublication(
   }
   return {
     bucket,
-    keyValueStore,
     redirectFunction,
     markdownContentTypeFunction,
     deadLetterQueue,

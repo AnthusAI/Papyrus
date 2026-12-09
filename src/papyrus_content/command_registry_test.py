@@ -15,7 +15,8 @@ from .command_registry import (
     argument_name,
     option_name,
 )
-from .mcp_tools import Principal, StaffReads, list_tools
+from .command_runner import Principal, StaffReads
+from .mcp_tools import list_tools
 from .registered_commands import arguments_from_options, run_registered_command
 
 STAFF_PRINCIPAL = Principal("staff", "someone", is_agent=True)
@@ -157,10 +158,10 @@ def test_running_a_registered_command_calls_the_tool_the_mcp_service_calls(monke
             return {"evidence": []}
 
     import papyrus_content.graphql_authoring as graphql_authoring
-    import papyrus_content.mcp_tools as mcp_tools
+    import papyrus_content.command_runner as command_runner
 
     monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (object(), {}))
-    monkeypatch.setattr(mcp_tools, "StaffReads", RecordingStaff)
+    monkeypatch.setattr(command_runner, "StaffReads", RecordingStaff)
     run_registered_command("stories:list-evidence", ["--lineage-id", "story-1", "--limit", "5"])
     assert calls == [{"lineageId": "story-1", "limit": 5}]
     assert '"evidence"' in capsys.readouterr().out
@@ -203,17 +204,17 @@ def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypa
             return {"versions": []}
 
     import papyrus_content.graphql_authoring as graphql_authoring
-    import papyrus_content.mcp_tools as mcp_tools
+    import papyrus_content.command_runner as command_runner
 
     monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (object(), {}))
-    monkeypatch.setattr(mcp_tools, "StaffReads", RecordingStaff)
+    monkeypatch.setattr(command_runner, "StaffReads", RecordingStaff)
     run_registered_command("stories:list-versions", ["--lineage-id", "story-1"])
     assert seen == [True]
     assert STAFF_PRINCIPAL.is_operator is False
 
 
 def test_set_stars_always_needs_the_version_and_revision_and_a_rating_from_1_to_5():
-    from .mcp_tools import run_command
+    from .command_runner import run_command
 
     staff = StaffReads(client=object())
     for principal in (STAFF_PRINCIPAL, Principal("staff", "cli", is_operator=True)):
@@ -224,7 +225,7 @@ def test_set_stars_always_needs_the_version_and_revision_and_a_rating_from_1_to_
 
 
 def test_a_rating_dry_run_checks_the_revision_and_sends_nothing():
-    from .mcp_tools import StaleRevision, run_command
+    from .command_runner import StaleRevision, run_command
 
     class Site(StaffReads):
         def _story_current(self, principal, *, lineageId):
@@ -239,7 +240,7 @@ def test_a_rating_dry_run_checks_the_revision_and_sends_nothing():
 
 
 def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
-    from .mcp_tools import run_command
+    from .command_runner import run_command
 
     with pytest.raises(ValueError, match="Missing required"):
         run_command(STAFF_PRINCIPAL, "assignments list", {}, staff=StaffReads(client=object()))
@@ -256,7 +257,7 @@ def test_assignments_list_is_story_scoped_for_an_external_principal_and_wide_for
 
 
 def test_reviews_are_subject_scoped_for_an_external_principal_and_wide_for_the_operator(monkeypatch):
-    from .mcp_tools import run_command
+    from .command_runner import run_command
 
     staff = StaffReads(client=object())
     with pytest.raises(ValueError, match="Invalid argument|Missing required|Unknown argument"):
@@ -277,7 +278,7 @@ def test_reviews_are_subject_scoped_for_an_external_principal_and_wide_for_the_o
 
 def test_story_show_gives_every_principal_the_card_with_signals_and_schedule_and_the_operator_the_newsroom_rows(monkeypatch):
     import papyrus_content.story_commands as story_commands
-    from .mcp_tools import run_command
+    from .command_runner import run_command
 
     monkeypatch.setattr(story_commands, "operator_story_show", lambda client, lineage_id, bucket: {"lineageId": lineage_id, "bucket": bucket})
 
@@ -312,15 +313,7 @@ def test_the_commands_that_do_not_run_through_the_shared_handler_are_the_named_e
     assert all(NAMED_EXCEPTIONS_TO_THE_SHARED_HANDLER.values())
 
 
-UNWIRED_TOOL_TABLES_THAT_ONLY_TESTS_AND_DOCS_USE = {
-    "story_signals_mcp.py": "stars and signals tools; not served by the hosted MCP",
-    "page_refresh/mcp.py": "page refresh tools; not served by the hosted MCP",
-    "images/mcp.py": "image tools; not served by the hosted MCP",
-    "images/generate.py": "writes the image tool schema file that images/mcp.py reads",
-}
-
-
-def test_no_mcp_tool_is_defined_outside_the_registry_except_the_shrink_only_list_of_unwired_tables():
+def test_no_mcp_tool_is_defined_outside_the_registry():
     from pathlib import Path
 
     source_root = Path(__file__).resolve().parent
@@ -332,7 +325,7 @@ def test_no_mcp_tool_is_defined_outside_the_registry_except_the_shrink_only_list
         text = path.read_text()
         if re.search(r"^def (\w+_tools|call_\w+_tool)\(", text, re.MULTILINE) or '"inputSchema"' in text:
             defining_tools.add(relative)
-    assert defining_tools <= set(UNWIRED_TOOL_TABLES_THAT_ONLY_TESTS_AND_DOCS_USE), sorted(defining_tools - set(UNWIRED_TOOL_TABLES_THAT_ONLY_TESTS_AND_DOCS_USE))
+    assert defining_tools == set(), sorted(defining_tools)
 
 
 # --- the papyrus grammar (PPY-b46a52) ---------------------------------------------------------------------------------------------------------------
@@ -698,7 +691,7 @@ def test_new_story_commands_are_signed_in_writes_or_operation_rows():
 
 def test_a_story_command_cannot_be_called_by_its_old_tool_name():
     from features_backend.fixtures.tool_session import call_tool
-    from .mcp_tools import ToolForbidden
+    from .command_runner import ToolForbidden
 
     staff = StaffReads(client=object())
     with pytest.raises(ToolForbidden, match="papyrus and papyrus_write"):
@@ -785,16 +778,6 @@ def test_the_operator_commands_of_references_knowledge_and_guidelines_keep_every
 
 # --- the named staff tools are gone (step d) ----------------------------------------------------------------------------------------------------------
 
-def test_card_commands_match_cards_ts():
-    from pathlib import Path
-
-    from .mcp_tools import CARD_COMMANDS
-
-    text = (Path(__file__).resolve().parents[2] / "lib" / "mcp" / "cards.ts").read_text(encoding="utf-8")
-    block = re.search(r"export const cardCommands = \[(.*?)\];", text, re.S).group(1)
-    assert tuple(re.findall(r'"([^"]+)"', block)) == CARD_COMMANDS
-
-
 def test_the_argv_the_card_sends_parse_in_the_grammar():
     from .command_grammar import Run, parse_command
 
@@ -862,3 +845,10 @@ def test_no_route_is_shared_by_two_verbs():
 
 def test_the_handlers_of_the_renamed_routes_are_the_route_with_underscores():
     assert {route: BY_ROUTE[route].handler for route in HANDLERS_NAMED_AFTER_THEIR_ROUTE} == HANDLERS_NAMED_AFTER_THEIR_ROUTE
+
+
+# --- one home for command descriptions (PPY-179669) -----------------------------------------------------------------------------------------------
+
+def test_only_reader_commands_carry_a_description_because_a_staff_commands_text_is_its_verbs():
+    assert [command.route for command in REGISTRY if command.audience == "staff" and command.description] == []
+    assert [command.route for command in REGISTRY if command.audience == "reader" and not command.description] == []

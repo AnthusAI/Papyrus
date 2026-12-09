@@ -1,16 +1,3 @@
-import cf from "cloudfront";
-
-const redirectStore = cf.kvs();
-
-async function lookUpRedirectTarget(uri) {
-  try {
-    const target = await redirectStore.get(uri);
-    return target ? String(target) : null;
-  } catch (error) {
-    return null;
-  }
-}
-
 function rewriteToIndexDocument(uri) {
   if (uri === "/404") {
     return "/404.html";
@@ -142,21 +129,13 @@ function wwwRedirectResponse(request) {
   };
 }
 
-async function handler(event) {
+function handler(event) {
   const request = event.request;
   if (redirectWww) {
     const wwwResponse = wwwRedirectResponse(request);
     if (wwwResponse !== null) {
       return wwwResponse;
     }
-  }
-  const redirectTarget = await lookUpRedirectTarget(request.uri);
-  if (redirectTarget !== null) {
-    return {
-      statusCode: 301,
-      statusDescription: "Moved Permanently",
-      headers: { location: { value: withQuery(redirectTarget, request) } },
-    };
   }
   const patternRedirect = lookUpPatternRedirect(request.uri);
   if (patternRedirect !== null) {

@@ -393,7 +393,7 @@ def site_with_edge(context, purge: bool) -> None:
         context.invalidated.extend(keys)
         return list(keys)
 
-    context.site.context = ProjectionContext(source=source.source, projector=source.projector, writer=source.writer, redirect_store=source.redirect_store, invalidate=invalidate)
+    context.site.context = ProjectionContext(source=source.source, projector=source.projector, writer=source.writer, invalidate=invalidate)
 
 
 @given("a site with a homePage setting whose purge is off and an edge to invalidate")
@@ -502,7 +502,7 @@ def overeager_projector(context, key: str) -> None:
             return pages
 
     source = context.site.context
-    context.guarded = ProjectionContext(source=source.source, projector=Overeager(), writer=source.writer, redirect_store=source.redirect_store)
+    context.guarded = ProjectionContext(source=source.source, projector=Overeager(), writer=source.writer)
 
 
 @when("the home-page-snapshot task runs and is aborted")

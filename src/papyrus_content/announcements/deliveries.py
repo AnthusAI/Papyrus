@@ -35,6 +35,9 @@ from .records import (
     BUDGET_CYCLE, WAITING_FOR, RecordError, account_key, delivery_id, history_with, json_list, now_iso, attempt_log, open_attempt_of, require_catalog_only, stored, utc, with_due,
 )
 
+#: The states of a Delivery that never reached its channel: another Delivery for the same Announcement and channel may replace it (``Deliveries.supersede(unsent=True)``).
+REPLACEABLE_STATES = (DRAFTED, READY, BLOCKED, FAILED, DRY_RUN)
+
 OWNER_KIND = "delivery"
 ROLE = "delivery_text"
 INDEX_BY_ANNOUNCEMENT = "deliveriesByAnnouncement"
@@ -153,6 +156,7 @@ class Plan:
     state: str = READY
     lock_at: str | None = None
     release_at: str | None = None   # this channel's own release time (its edit window), else the Announcement's
+    posts: Sequence[Mapping[str, Any]] = ()   # a thread: each post's kind and picture (``thread.structure_of``); the words are the posts' words joined (``thread.words_of``)
 
 
 class DueTimers(Protocol):
@@ -286,7 +290,8 @@ class Deliveries:
         owner = delivery_text.MACHINE if plan.drafted_by == "machine" else delivery_text.HUMAN
         texts = delivery_text.split_blocks(plan.text)
         flags = [delivery_text.MACHINE_FLAGS if owner == delivery_text.MACHINE else delivery_text.HUMAN_FLAGS] * len(texts)
-        return delivery_text.version_entry(number, name, described, image_key=plan.image_key, by=by, owner=owner, at=at, replaces=None, texts=texts, flags=flags)
+        return delivery_text.version_entry(number, name, described, image_key=plan.image_key, by=by, owner=owner, at=at, replaces=None, texts=texts, flags=flags,
+                                           posts=[dict(post) for post in plan.posts] or None)
 
     def add(self, announcement: str, plan: Plan, *, release_at: str, by: str, now: str | None = None) -> dict[str, Any]:
         """Add a Delivery to an existing Announcement (a channel that qualified later). Refused with ``NeedsSupersedes`` when the Announcement already has a Delivery
@@ -484,12 +489,19 @@ class Deliveries:
             changes["cost"] = cost
         return self._change(row, changes, by=by, note=f"counts from Caducus: {counts_text(counts)}", now=now)
 
-    def move_release(self, row: Mapping[str, Any], release_at: str, *, by: str, now: str | None = None) -> dict[str, Any]:
-        """A new release time. The lock time follows when it was equal to the old release time (no separate lock)."""
+    def move_release(self, row: Mapping[str, Any], release_at: str, *, by: str, now: str | None = None, keep_lead: bool = False) -> dict[str, Any]:
+        """A new release time. The lock time follows when it was equal to the old release time (no separate lock).
+
+        ``keep_lead`` is for a Delivery whose lock comes before its release (an edit window's lock lead): the lock keeps its distance from the release, or comes at the release when that
+        would be in the past, and a Delivery that is already locked stays locked."""
         release = utc(release_at)
         changes: dict[str, Any] = {"releaseAt": release}
         if row.get("lockAt") == row.get("releaseAt"):
             changes["lockAt"] = release
+        elif keep_lead and not row.get("lockedAt") and row.get("lockAt") and row.get("releaseAt"):
+            lead = datetime.fromisoformat(str(row["releaseAt"]).replace("Z", "+00:00")) - datetime.fromisoformat(str(row["lockAt"]).replace("Z", "+00:00"))
+            earlier = utc(datetime.fromisoformat(release.replace("Z", "+00:00")) - lead)
+            changes["lockAt"] = earlier if earlier > utc(now or now_iso()) else release
         return self._change(row, changes, by=by, note=f"release moved to {release}", now=now)
 
     # --- release ----------------------------------------------------------------------------------------------------------------------------------
@@ -553,7 +565,7 @@ class Deliveries:
 
     # --- a correction -----------------------------------------------------------------------------------------------------------------------------
 
-    def supersede(self, old: Mapping[str, Any], plan: Plan, *, release_at: str | None = None, by: str, now: str | None = None) -> dict[str, Any]:
+    def supersede(self, old: Mapping[str, Any], plan: Plan, *, release_at: str | None = None, by: str, now: str | None = None, unsent: bool = False) -> dict[str, Any]:
         """Replace a Delivery that went out with a corrected one: the next generation, written with ``supersedes``, and the old one marked ``superseded`` and pointing forward.
 
         Only a sent Delivery is corrected (``NotSent``); one that never went is edited, not corrected. A Delivery with an attempt that has no answer yet is settled first
@@ -568,7 +580,10 @@ class Deliveries:
         A crash after 1 leaves a successor that names the old Delivery and an old one still live; after 2, an old one that points at the successor and no relation.
         Calling ``supersede`` again with the same words finds the successor and writes whatever is missing, from a fresh read of the old row or a stale one.
         A call with other words finds the successor and raises ``CorrectedDifferently``: it is somebody else's correction, and neither its row nor its words file is
-        touched. The live Delivery of a channel and account is always the highest generation, so no reader sees two."""
+        touched. The live Delivery of a channel and account is always the highest generation, so no reader sees two.
+
+        ``unsent`` is the one other thing a successor may replace: a Delivery that has not gone (drafted, ready, blocked, failed or a dry run) and has no open attempt. A person's own words for
+        the same Announcement and channel take the place of a machine's draft, so the Announcement still has one live Delivery for the channel and the replaced one can no longer send."""
         now = now or now_iso()
         if (plan.channel, plan.account_id) != (old["channel"], old["accountId"]):
             raise RecordError("A correction is for the same channel and account as the Delivery it replaces.")
@@ -583,7 +598,10 @@ class Deliveries:
                 raise RecordError(f"{current['id']} points at {successor_id}, which does not exist.")
             if open_attempt_of(current):
                 raise OpenAttempt(f"{old['id']} has an attempt with no answer yet (attempt {open_attempt_of(current)['number']}); it is settled before a correction is made.")
-            if current.get("state") != SENT:
+            if unsent:
+                if current.get("state") not in REPLACEABLE_STATES:
+                    raise RecordError(f"{old['id']} is {current.get('state')}; only a Delivery that has not gone is replaced by another way of saying it.")
+            elif current.get("state") != SENT:
                 raise NotSent(f"{old['id']} is {current.get('state')}, not sent; a Delivery that never went is edited, not corrected.")
             successor = self.create(current["announcementId"], plan, release_at=release_at or current["releaseAt"], by=by, now=now, generation=generation, supersedes=current["id"])
         else:

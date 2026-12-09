@@ -69,6 +69,7 @@ import type { FindingActions } from "./editorial-finding-card";
 import { EditorialFindingsPanel } from "./editorial-findings-panel";
 import { StarRating, SuggestedStars } from "./star-rating";
 import { StoryAnnouncementsCard } from "./announcement-lines";
+import { StoryXThread } from "./story-x-thread";
 import { StorySchedulePanel } from "./story-schedule-panel";
 import { useScheduleZone } from "../lib/schedule-zone";
 import { scheduleFromEntries, scheduleFromResult, type StorySchedule } from "../lib/story-schedule";
@@ -658,6 +659,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
           <div className="rounded-md bg-muted" data-skeleton-toolbar />
           {!isNew && scheduleZone !== null ? <div className="rounded-md bg-muted" data-skeleton-schedule /> : null}
           {!isNew ? <div className="rounded-md bg-muted" data-skeleton-announcements /> : null}
+          {!isNew ? <div className="rounded-md bg-muted" data-skeleton-x-thread /> : null}
           {!isNew ? <div className="max-w-md rounded-md bg-muted" data-skeleton-stars /> : null}
           <div className="rounded-md bg-muted" data-skeleton-headline />
           <div className="grid gap-6">
@@ -669,8 +671,9 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
       );
     }
 
-    const slugLocked = everPublished;
     const siteTypes = siteStoryTypes();
+    /** On a site that addresses its Stories by id the slug is only decoration after the id, so it is never locked. */
+    const slugLocked = everPublished && !siteTypes.addressedById;
     const typeChoices = editorTypeChoices(editor.type, siteTypes.types);
     const address = storyAddress(siteTypes, editor.type, editor.section);
     const liveAddress = publishedType && publishedType !== editor.type ? storyAddress(siteTypes, publishedType, editor.section) : null;
@@ -821,6 +824,8 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
           ) : null}
 
           {editor.id !== null ? <StoryAnnouncementsCard door={backend.announcementsDoor} lineageId={lineageId ?? editor.id} /> : null}
+
+          {editor.id !== null ? <StoryXThread door={backend.announcementsDoor} lineageId={lineageId ?? editor.id} demo={previewMode} /> : null}
 
           {editor.id !== null ? (
             <div className="max-w-md" data-newsroom-article-stars>

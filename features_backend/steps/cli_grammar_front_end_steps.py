@@ -16,7 +16,7 @@ from unittest.mock import patch
 from behave import given, then, when
 
 from papyrus import cli
-from papyrus_content import command_grammar, grammar_cli, grammar_help, mcp_tools, navigation_commands, site_document
+from papyrus_content import command_grammar, grammar_cli, grammar_help, command_runner, mcp_tools, navigation_commands, site_document
 from papyrus_content import cli_user_auth, graphql_authoring
 from papyrus_content.cli_user_auth import save_selection
 from papyrus_content.command_registry import BY_PATH, FORMER_BY_WORDS, GRAMMAR, OPERATOR_WRITE, Former, Verb
@@ -236,8 +236,8 @@ def lists_guides(context):
 
 @then('the CLI output is the envelope the papyrus tool returns for "{command}"')
 def same_envelope(context, command):
-    staff = mcp_tools.StaffReads(Backend())
-    expected = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), "papyrus", {"command": command}, staff=staff)
+    staff = command_runner.StaffReads(Backend())
+    expected = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus", {"command": command}, staff=staff)
     assert json.loads(context.grammar_cli.out) == expected
 
 

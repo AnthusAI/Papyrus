@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from unittest.mock import patch
 
 from papyrus_content import grammar_cli, story_checklist
-from papyrus_content.mcp_tools import StaffReads
+from papyrus_content.command_runner import StaffReads
 from papyrus_content.story_operations import Caller, Services, run_story_operation
 from papyrus_content.story_reporting import story_versions
 
@@ -147,7 +147,7 @@ def run_as_agent(site: SiteOverFake, line: str, tool: str = "papyrus_write") -> 
     """Run one command line through the hosted unified tool as an agent's session does (the principal is an agent), and return the answer as ``Ran``.
     A refusal comes back with status 1 and its message in ``err``."""
     from features_backend.fixtures.tool_session import call_tool as call_unified_tool
-    from papyrus_content.mcp_tools import Principal, ToolError
+    from papyrus_content.command_runner import Principal, ToolError
 
     staff = StaffOverFake(site)
     staff.site_names = frozenset({"x"})
@@ -164,7 +164,7 @@ def run_as_agent(site: SiteOverFake, line: str, tool: str = "papyrus_write") -> 
 
 def quote(site: SiteOverFake, lineage: str) -> str:
     """The ``--version-id`` and ``--revision`` flags a write quotes: the Story's current version and the revision ``stories show`` prints for it."""
-    from papyrus_content.mcp_tools import _revision
+    from papyrus_content.command_runner import _revision
 
     row = next(row for row in story_versions(site.client, lineage) if row.get("versionState") == "current")
     return f"--version-id {row['id']} --revision {shlex.quote(_revision(row) or '')}"

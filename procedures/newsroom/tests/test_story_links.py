@@ -52,22 +52,19 @@ class LinkStoryTests(unittest.TestCase):
         assert removed["provenance"]["actorSub"] == "another-editor"
         assert removed["operationId"] != linked["operationId"]
 
-    def test_the_agent_tools_have_no_relation_field(self):
-        from papyrus_content.story_signals_mcp import call_story_signal_tool, story_signal_tools
+    def test_linking_stories_has_no_relation_to_choose(self):
+        from papyrus_content.story_link_operations import link_stories
 
-        schema = story_signal_tools()["papyrus_link_stories"][1]
-        self.assertNotIn("relation", " ".join(schema["properties"]).lower())
-        self.assertFalse(schema["additionalProperties"])
         client = site()
         with self.assertRaisesRegex(ValueError, "no relation to choose"):
-            call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_stories": ["post-1"], "relation": "x"}, client, actor="Grace Editor")
-        done = call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_stories": ["post-1", "post-2"], "note": "n"}, client, actor="Grace Editor")
+            link_stories(client, {"story": "big", "see_also_stories": ["post-1"], "relation": "x"}, actor="Grace Editor")
+        done = link_stories(client, {"story": "big", "see_also_stories": ["post-1", "post-2"], "note": "n"}, actor="Grace Editor")
         self.assertEqual([(row["title"], row["outcome"]) for row in done["links"]], [("First post", "write"), ("Second post", "write")])
         self.assertIn("not published yet", done["links"][1]["warning"])
-        again = call_story_signal_tool("papyrus_link_stories", {"story": "post-1", "see_also_stories": ["big"]}, client, actor="Grace Editor")
+        again = link_stories(client, {"story": "post-1", "see_also_stories": ["big"]}, actor="Grace Editor")
         self.assertEqual(again["links"][0]["outcome"], "exists")
         with self.assertRaisesRegex(ValueError, "itself"):
-            call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_stories": ["big"]}, client, actor="Grace Editor")
+            link_stories(client, {"story": "big", "see_also_stories": ["big"]}, actor="Grace Editor")
 
     def test_the_tactus_tool_links_with_the_same_rules(self):
         from unittest import mock

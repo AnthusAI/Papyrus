@@ -1,12 +1,12 @@
 """The knowledge commands: proposals (Concepts, topic clusters and relations to approve or reject), Concepts, sections and relations.
 
-These are the handlers of ``papyrus knowledge proposals|concepts|sections|relations``. They are composed into ``StaffReads`` (``mcp_tools.py``) and reached
+These are the handlers of ``papyrus knowledge proposals|concepts|sections|relations``. They are composed into ``StaffReads`` (``command_runner.py``) and reached
 through the grammar only. A review is worked out as small patches by the ``knowledge_snapshot`` review modules and written through the site's
 ``applyKnowledgeReview`` mutation on the signed-in lane (``knowledge_snapshot.review_writes``), which refuses a patch when the row has changed since the
 revision the caller read. Merging Concepts moves rows the site's review mutation cannot move, so it runs on the command line with AWS credentials only.
 
-This module must stay light: it never imports ``knowledge_snapshot.commands`` (yaml, projection) on the hosted path. Imports from ``mcp_tools`` are inside
-the functions, because ``mcp_tools`` imports this module while it is still being defined.
+This module must stay light: it never imports ``knowledge_snapshot.commands`` (yaml, projection) on the hosted path. Imports from ``command_runner`` are inside
+the functions, because ``command_runner`` imports this module while it is still being defined.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _now() -> str:
 
 
 def _page(rows: list[dict], limit: int | None, token: str | None) -> tuple[list[dict], str | None]:
-    from .mcp_tools import InvalidArgument
+    from .command_runner import InvalidArgument
 
     try:
         start = int(token) if token is not None else 0
@@ -49,7 +49,7 @@ class StaffKnowledge:
 
     def _knowledge_actor(self, principal, actor: str | None, reason: str | None = None):
         from .knowledge_snapshot.actors import ActorError, Actor, clean_reason
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
 
         kind = actor or ("ai" if principal.is_agent else "human")
         if principal.is_agent and kind != "ai":
@@ -60,7 +60,7 @@ class StaffKnowledge:
             raise InvalidArgument(str(error), field="reason") from None
 
     def _split(self, identifier: str) -> tuple[str, str]:
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
 
         kind, _, rest = identifier.partition(":")
         if kind not in ("concept", "relation", "cluster") or not rest.strip():
@@ -69,7 +69,7 @@ class StaffKnowledge:
 
     def _node(self, identifier: str) -> dict:
         """The one current Concept a node key, id or lineage id names, found through the indexes (never a table scan)."""
-        from .mcp_tools import InvalidArgument, NotFound, _shown
+        from .command_runner import InvalidArgument, NotFound, _shown
 
         found: dict[str, dict] = {}
         row = self.client.get_record("SemanticNode", identifier)
@@ -84,7 +84,7 @@ class StaffKnowledge:
 
     def _cluster(self, proposal_id: str) -> dict:
         from .knowledge_snapshot.cluster_records import CLUSTER_KIND
-        from .mcp_tools import NotFound, _shown
+        from .command_runner import NotFound, _shown
 
         row = self.client.get_record("SteeringProposal", proposal_id)
         if not row or row.get("proposalKind") != CLUSTER_KIND:
@@ -93,7 +93,7 @@ class StaffKnowledge:
 
     def _relation(self, relation_id: str) -> dict:
         from .knowledge_snapshot.relation_review import is_node_relation
-        from .mcp_tools import NotFound, _shown
+        from .command_runner import NotFound, _shown
 
         row = self.client.get_record("SemanticRelation", relation_id)
         if not row or not is_node_relation(row):
@@ -124,7 +124,7 @@ class StaffKnowledge:
         """The relations between Concepts: those of one Concept, or (``--all``, on the command line only) of every accepted Concept."""
         from .knowledge_snapshot.loaders import relations_of_nodes
         from .knowledge_snapshot.relation_review import is_node_relation
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
 
         if concept:
             return [row for row in relations_of_nodes(self.client, [self._node(concept)]) if is_node_relation(row)]
@@ -203,7 +203,7 @@ class StaffKnowledge:
     # --- reviewing -------------------------------------------------------------------------------------------------------------------------------
 
     def _check_revision(self, row: dict, expected: str) -> None:
-        from .mcp_tools import StaleRevision
+        from .command_runner import StaleRevision
 
         if row.get("updatedAt") != expected:
             raise StaleRevision(STALE)
@@ -211,7 +211,7 @@ class StaffKnowledge:
     def _apply(self, patches: list[dict], row_id: str, revision: str) -> dict:
         """Write the patches. The one on the row that was read carries the revision, so the site refuses it when the row has moved since."""
         from .knowledge_snapshot.review_writes import apply_knowledge_patches
-        from .mcp_tools import StaleRevision
+        from .command_runner import StaleRevision
 
         if not patches:
             return {"applied": 0}
@@ -229,7 +229,7 @@ class StaffKnowledge:
         from .knowledge_snapshot.entity_review import EntityReviewError, accept_patches, reject_patches
         from .knowledge_snapshot.loaders import relations_of_nodes
         from .knowledge_snapshot.publish_run import is_extractor_mention
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
 
         node = self._node(identifier)
         self._check_revision(node, revision)
@@ -247,7 +247,7 @@ class StaffKnowledge:
     def knowledge_proposal_approve(self, principal, *, id: str, expectedRevision: str, name: str | None = None, actor: str | None = None) -> dict:
         from .knowledge_snapshot.cluster_review import ClusterReviewError, accept_cluster_patches
         from .knowledge_snapshot.relation_review import RelationReviewError, accept_relation_patches
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
 
         self._reference_scope()
         kind, rest = self._split(id)
@@ -274,7 +274,7 @@ class StaffKnowledge:
     def knowledge_proposal_reject(self, principal, *, id: str, expectedRevision: str, reason: str | None = None, actor: str | None = None) -> dict:
         from .knowledge_snapshot.cluster_review import ClusterReviewError, reject_cluster_patches
         from .knowledge_snapshot.relation_review import RelationReviewError, reject_relation_patches
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
 
         self._reference_scope()
         kind, rest = self._split(id)
@@ -301,7 +301,7 @@ class StaffKnowledge:
 
     def knowledge_concept_related(self, principal, *, concept: str, limit: int | None = None) -> dict:
         from .link_suggestions import related_concepts
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
 
         self._reference_scope()
         try:
@@ -322,7 +322,7 @@ class StaffKnowledge:
         from .knowledge_snapshot.entity_review import EntityReviewError, find_node
         from .knowledge_snapshot.loaders import relations_of_nodes
         from .knowledge_snapshot.review_writes import migration_changes
-        from .mcp_tools import InvalidArgument, ToolForbidden
+        from .command_runner import InvalidArgument, ToolForbidden
         from .records import apply_record_changes
         from .signed_in_concepts import on_signed_in_lane
 
@@ -366,7 +366,7 @@ class StaffKnowledge:
         return {"sections": [self._section_row(row) for row in shown]}
 
     def knowledge_section_get(self, principal, *, section: str) -> dict:
-        from .mcp_tools import InvalidArgument, NotFound, _shown
+        from .command_runner import InvalidArgument, NotFound, _shown
         from .reference_section import available_sections, sections_of
         from .section_ids import match_section
 
@@ -386,7 +386,7 @@ class StaffKnowledge:
         """Create a section. It starts hidden (enabled false) unless asked, so a new section changes nothing a reader sees until someone turns it on."""
         import re
 
-        from .mcp_tools import InvalidArgument
+        from .command_runner import InvalidArgument
         from .newsroom_sections import build_newsroom_section_records, normalize_newsroom_section_seed
         from .reference_section import sections_of
         from .section_ids import slug_of

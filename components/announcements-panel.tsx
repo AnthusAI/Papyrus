@@ -641,14 +641,6 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
           <span>Require the validated Story cover as a native X image</span>
         </label>
         {draft.requireNativeImage && !hasMediaPermission(status?.scopes) ? <p className="announcements__problem" role="alert">Choose “Allow native cover uploads” in Connected account and approve the permission to upload media at X before saving this setting. The current connection is not replaced unless X returns the same account.</p> : null}
-        <label className="announcements__field">
-          <input type="checkbox" checked={Boolean(draft.articleThreads)} disabled={disabled}
-            onChange={(event) => patch({ articleThreads: event.target.checked })} data-announcements-article-threads />
-          <span>Announce Articles as illustrated threads (a Post keeps its one post)</span>
-        </label>
-        {draft.articleThreads && draft.prices.mediaUpload == null ? <p className="announcements__problem" role="alert">Set a checked media-upload price before saving this setting; every picture in a thread is an upload.</p> : null}
-        {draft.articleThreads && draft.mode === "on" && status?.capabilities?.articleThreads !== true ? <p className="announcements__problem" role="alert">This site&apos;s announcement sender cannot post threads yet, so Articles cannot be announced as threads with announcements On.</p> : null}
-        {draft.articleThreads && draft.mode === "on" && !hasMediaPermission(status?.scopes) ? <p className="announcements__problem" role="alert">Choose “Allow native cover uploads” in Connected account and approve the permission to upload media at X before turning announcements On with threads.</p> : null}
         <label className="announcements__field announcements__field--narrow">
           <span>Date you copied the prices from X</span>
           <input type="date" value={draft.prices.asOf} disabled={disabled} onChange={(event) => patch({ prices: { ...draft.prices, asOf: event.target.value } })} data-announcements-prices-date />

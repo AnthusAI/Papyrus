@@ -26,13 +26,13 @@ def cli(monkeypatch: pytest.MonkeyPatch):
 
 
 def staff_for(session):
-    from papyrus_content.mcp_tools import StaffReads
+    from papyrus_content.command_runner import StaffReads
 
     return StaffReads(session)
 
 
 def principal():
-    from papyrus_content.mcp_tools import Principal
+    from papyrus_content.command_runner import Principal
 
     return Principal("staff", "sam-sub")
 
@@ -45,7 +45,7 @@ def test_schedule_publish_pins_the_quoted_version(cli) -> None:
 
 
 def test_cancel_schedule_removes_it_and_a_refused_time_says_why(cli) -> None:
-    from papyrus_content.mcp_tools import InvalidArgument
+    from papyrus_content.command_runner import InvalidArgument
 
     session, scheduler, _clock, newest = cli
     staff = staff_for(session)
@@ -76,16 +76,16 @@ def test_stories_show_carries_the_schedule(cli) -> None:
     assert shown["timeZone"] == ZONE and [(row["state"], row["scheduledPublishAt"]) for row in shown["schedule"]] == [("scheduled", "2099-11-13T14:00:00Z")]
 
 
-def test_the_mcp_tools_are_the_table_and_call_the_same_operations(cli) -> None:
-    from papyrus_content.story_signals_mcp import call_story_signal_tool
+def test_the_schedule_operations_run_through_the_one_table(cli) -> None:
+    from papyrus_content.story_schedule import call_remote_operation
 
     session, scheduler, *_ = cli
-    done = call_story_signal_tool("stories_schedule", {"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, session)
+    done = call_remote_operation(session, "schedule", {"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"})
     assert done["scheduledPublishAt"] == "2026-11-13T14:00:00Z" and len(scheduler.schedules) == 1
-    listed = call_story_signal_tool("stories_schedule_list", {"storyLineageId": LINEAGE}, session)
+    listed = call_remote_operation(session, "schedule_list", {"storyLineageId": LINEAGE})
     assert listed["schedules"][0]["state"] == "scheduled"
     with pytest.raises(ValueError, match="nonexistent-time"):
-        call_story_signal_tool("stories_schedule", {"storyLineageId": LINEAGE, "at": "2026-03-08 02:30"}, session)
+        call_remote_operation(session, "schedule", {"storyLineageId": LINEAGE, "at": "2026-03-08 02:30"})
 
 
 # --- retire -------------------------------------------------------------------------------------------------------------------------------------------
@@ -99,13 +99,13 @@ def test_retiring_removes_the_schedule_before_anything_else(tmp_path: Path) -> N
         add_item(site, item_id, slug)
         site.project_item(item_id)
     scheduler, clock = FakeScheduler(), Clock("2026-11-10T15:00:00Z")
-    from papyrus_content.mcp_tools import _revision
+    from papyrus_content.command_runner import _revision
     from papyrus_content.story_reporting import save_story_version
 
     newer = save_story_version(site.client, "item-old", front_matter_yaml="title: Old\n", body_markus="Newer.\n", actor="Alex", change_reason="edit", now="2026-11-09T12:00:00Z")
     service = service_for(site.client, scheduler, clock)
     service.schedule({"storyLineageId": "item-old", "at": "2026-11-13 09:00"}, Caller(actor="sam", person="sam-sub", groups=("editor",)))
     row = site.client.get_record("Item", newer["id"])
-    answer = run_story_operation("retire", {"lineageId": "item-old", "expectedCurrentVersionId": row["id"], "expectedRevision": _revision(row), "redirectTo": "item-new"},
+    answer = run_story_operation("retire", {"lineageId": "item-old", "expectedCurrentVersionId": row["id"], "expectedRevision": _revision(row)},
                                  site.client, StoryCaller("Sam via cli", None, "cli-session"), Services(schedule=lambda c: service, projector=lambda c: site.projector))
     assert answer["ok"] is True and answer["unscheduled"] and scheduler.schedules == {}

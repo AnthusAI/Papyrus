@@ -55,6 +55,25 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements change-pinned-block delivery-9 --replaces 2 --block 1 --unpin",), positionals=(D,), body="text"),
     _v("unlock", "Edit Deliveries", "Unlock a Delivery so it can be edited again.", "Unlock a Delivery after its lock time, so it can be edited again. --lock-at and --release-at move those times." + PERSON,
        ("papyrus announcements unlock delivery-9",), positionals=(D,)),
+    _v("show-thread", "Edit Deliveries", "Show a thread Delivery as the posts to edit.",
+       "Print a thread Delivery as a YAML document (--json for the data): its delivery and version, the Story's link, the posts (each with text, kind lead, illustration, summary or link, and picture with source, "
+       "dark source, alt and caption, or null) and the illustrations a post may carry. --version reads an older version. Edit the posts, then save-thread with the document as the body.",
+       ("papyrus announcements show-thread delivery-9", "papyrus announcements show-thread delivery-9 --version 2"), positionals=(D,)),
+    _v("start-thread", "Edit Deliveries", "Write the X thread for a Story before it publishes.",
+       "Write the X thread for a Story that is not yet published (or is): its X Delivery as a draft, made by you, on the Story's one Announcement, which goes out when the Story publishes, at the time "
+       "schedule gives it, under the publication's review and whatever the Story's rating. With no body it starts with only the post that carries the Story's link, to write the posts before; a body (--body-file F, or - for "
+       "standard input) of posts, as show-thread prints them, saves them as given. An automatic single post that has not gone is replaced by it; a Story already announced on X, or whose announcement was "
+       "withdrawn, is refused in words, because a thread would be a second announcement. Then show-thread, save-thread, preview-delivery and schedule take the Delivery it names." + PERSON,
+       ("papyrus announcements start-thread slow-water",), positionals=(S,), body="changes"),
+    _v("save-thread", "Edit Deliveries", "Save the whole thread as the Delivery's next version.",
+       "Save the thread as the Delivery's next version: the body (--body-file F, or - for standard input) is the YAML or JSON document show-thread prints, whose posts are saved; --replaces is the version you read. "
+       "It is refused, with every problem in words and nothing saved, unless the Story's link is once in the last post and nowhere else, every picture is one of the Story's published illustrations with alt text "
+       "and used once, every post fits X's weight and there are at least two posts. Posts may be added, removed and reordered, and pictures attached, replaced or removed. An agent's save is a redraft over what a person pinned.",
+       ("papyrus announcements save-thread delivery-9 --replaces 3",), positionals=(D,), body="changes"),
+    _v("schedule", "Edit Deliveries", "Move a Delivery's release to a time.",
+       "Move a Delivery's release (and its lock, which keeps its distance) to --at: an ISO time with its offset, or a local time such as \"2026-12-14 09:00\" with --zone America/New_York. Refused for a past time, a time with no "
+       "offset and no zone, and a Delivery that has gone. The answer names every other post of the account closer than its post spacing." + PERSON,
+       ("papyrus announcements schedule delivery-9 --at 2026-12-14T09:00:00-05:00", "papyrus announcements schedule delivery-9 --at \"2026-12-14 09:00\" --zone America/New_York"), positionals=(D,)),
     _v("record-example", "Edit Deliveries", "Say how far a person's edit should teach later drafts.",
        "Say how far what a person changed in an announcement should reach, so later drafts follow it: --scope is this one Delivery (written with an underscore), its channel, its kind or the whole publication. With no scope the edit stays a candidate that "
        "changes nothing." + PERSON, ("papyrus announcements record-example delivery-9 --scope channel --reason \"Shorter is better\"",), positionals=(D,)),
@@ -116,3 +135,30 @@ FORMER = (
     Former("announcements review show", ("announcements show-review",)), Former("announcements review set", ("announcements set-review",)),
     Former("announcements delivery review", ("announcements set-delivery-review",)),
 )
+
+
+def _thread_yaml(result: dict, arguments: dict) -> list[str]:
+    return str(result["yaml"]).rstrip("\n").split("\n")
+
+
+def _preview_lines(result: dict, arguments: dict) -> list[str]:
+    """A thread's preview as a person reads it: each post numbered N/M with its weight, picture and checks, then the checks of the whole and the cost. Any other preview is the answer as JSON."""
+    import json
+
+    shown = result.get("thread")
+    if not shown:
+        return json.dumps(result, indent=2, ensure_ascii=False, default=str).split("\n")
+    lines = [f"{result['id']} version {result['version']}: {shown['words']}", f"link: {shown.get('link') or 'none'}", ""]
+    for post in shown["posts"]:
+        lines.append(f"[{post['label']}] {post['kind']}  weight {post['weight']} of {post['limit']}" + (f", {post['over']} over" if post["over"] else ""))
+        lines += [f"    {line}" for line in post["text"].split("\n")]
+        if post["picture"]:
+            lines.append(f"    picture: {post['picture']['source']}" + (f" (dark {post['picture']['sourceDark']})" if post["picture"].get("sourceDark") else "") + f"; alt: {post['picture']['alt'] or 'MISSING'}")
+        lines += [f"    {check['name']}: {problem}" for check in post["checks"] for problem in check["problems"]]
+    lines.append("")
+    lines += [f"{'ok' if check['passed'] else 'FAILED'}  {check['name']}" + "".join(f"\n      {problem}" for problem in check["problems"]) for check in shown["checks"]]
+    lines += ["", shown["estimateWords"], "passed" if result["passed"] else "not passed"]
+    return lines
+
+
+TEXT_RENDERERS = {"announcements show-thread": _thread_yaml, "announcements preview-delivery": _preview_lines}

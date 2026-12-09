@@ -2,7 +2,8 @@
 Feature: An editor rates a Reference one to five stars while accepting or rejecting it
   Beside Accept and Reject, every place an editor decides on a Reference offers five stars: the feed card, the detail pane, the Needs me list and the
   Accepted automatically list. One tap sets the rating, a tap on the same star clears it. The rating is optional, needs no reason, works before or after
-  a vote, and never changes the vote: stars are the editor's interest, and the idea pipeline reads them. A filled star is a solid shape and an empty
+  a vote. Rating a Reference approves it: a pending, rejected or archived one is accepted and an automatic acceptance becomes the editor's, while a
+  person's acceptance is left as it was. Stars are the editor's interest, and the idea pipeline reads them. A filled star is a solid shape and an empty
   one an outline, so they read without colour, and the count is written beside them. On a phone the five stars are large targets in one row. The list
   shows each rated Reference's stars as a small solid star and the number.
 
@@ -17,15 +18,15 @@ Feature: An editor rates a Reference one to five stars while accepting or reject
     When the editor presses the second, then the fifth, then the third star on an unrated card
     Then each press fills that star and every star to its left as solid shapes, leaves the rest as outlines, and writes the count beside them
 
-  Scenario: Rating a pending Reference also accepts it, and stars never overturn a decision
+  Scenario: Rating a pending Reference also accepts it, and stars never overturn a person's decision
     Given a References page with unrated, rated and automatically accepted References
     When the editor rates a pending card five stars, and accepts another card and then rates it three stars
     Then the rated card is accepted by the same rating with no separate vote, and the accepted card keeps its decision and takes the stars
 
-  Scenario: What is saved is shown, and an automatic acceptance can be rated without being confirmed
+  Scenario: What is saved is shown, and rating an automatic acceptance confirms it as the editor's
     Given a References page with unrated, rated and automatically accepted References
     When the editor includes the rated References
-    Then the saved ratings show on their cards and rating an automatic acceptance does not confirm it
+    Then the saved ratings show on their cards and rating an automatic acceptance confirms it as the editor's
 
   Scenario: The list and the detail pane show and set the rating in step with the card
     Given a References page with unrated, rated and automatically accepted References

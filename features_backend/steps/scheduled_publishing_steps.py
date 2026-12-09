@@ -22,12 +22,12 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content import grammar_cli, story_commands, story_retire, story_schedule_commands  # noqa: E402
-from papyrus_content.mcp_tools import StaffReads  # noqa: E402
+from papyrus_content.command_runner import StaffReads  # noqa: E402
 from papyrus_content.story_reporting import story_versions  # noqa: E402
 from papyrus_content import story_schedule  # noqa: E402
 from papyrus_content.story_reporting import save_story_version  # noqa: E402
 from papyrus_content.story_schedule import BLOCKED_MESSAGE, Caller  # noqa: E402
-from papyrus_content.story_signals_mcp import call_story_signal_tool  # noqa: E402
+from papyrus_content.story_schedule import call_remote_operation  # noqa: E402
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient  # noqa: E402
 from procedures.newsroom.tests.incremental_site import Site, add_item  # noqa: E402
 from procedures.newsroom.tests.schedule_support import LINEAGE, Clock, FakeLockTable, FakeScheduler, SiteClient, new_story, service_for  # noqa: E402
@@ -211,13 +211,13 @@ def _moved(context, day, month, year) -> None:
         assert answer["ok"] is True, answer
 
 
-@given('a published Story "{old}" with a scheduled newer version, and another published Story "{new}"')
-def _retire_world(context, old, new) -> None:
+@given('a published Story "{old}" with a scheduled newer version')
+def _retire_world(context, old) -> None:
     w = world(context)
     work = tempfile.mkdtemp(prefix="retire-schedule-")
     context.tmp_dirs.append(work)
     site = Site("feed", Path(work))
-    for item_id, slug in (("item-old", "old-warehouse-piece"), ("item-new", "warehouse-automation")):
+    for item_id, slug in (("item-old", "old-warehouse-piece"),):
         add_item(site, item_id, slug)
         site.project_item(item_id)
     save_story_version(site.client, "item-old", front_matter_yaml="title: Old\n", body_markus="A newer version.\n", actor="Alex", change_reason="edit", now="2026-11-09T12:00:00Z")
@@ -294,9 +294,9 @@ def _take_down(context) -> None:
     w.response = w.call(w.event("unpublishItem", {"id": served["id"]}))
 
 
-@when("an editor retires \"{old}\" into \"{new}\"")
-def _retire(context, old, new) -> None:
-    from papyrus_content.mcp_tools import _revision
+@when("an editor retires \"{old}\"")
+def _retire(context, old) -> None:
+    from papyrus_content.command_runner import _revision
     from papyrus_content.story_operations import Caller as OperationCaller, Services, run_story_operation
 
     w = world(context)
@@ -311,8 +311,7 @@ def _retire(context, old, new) -> None:
     current = next(row for row in story_versions(w.client, "item-old") if row.get("versionState") == "current")
     services = Services(schedule=lambda client: service, projector=lambda client: w.retire_site.projector, clock=lambda: "2026-11-10T15:00:00Z")
     context.retire_stages = stage_when_cleared
-    context.retire_answer = run_story_operation("retire", {"lineageId": "item-old", "expectedCurrentVersionId": current["id"], "expectedRevision": _revision(current),
-                                                            "redirectTo": "item-new"}, w.client, OperationCaller("ed", "ed-sub", "newsroom-session"), services)
+    context.retire_answer = run_story_operation("retire", {"lineageId": "item-old", "expectedCurrentVersionId": current["id"], "expectedRevision": _revision(current)}, w.client, OperationCaller("ed", "ed-sub", "newsroom-session"), services)
 
 
 @when("Sam schedules version {number:d} for {day:d} {month} {year:d} at {hour:d}:{minute:d} New York time")
@@ -634,12 +633,12 @@ def _tool_schedules(context, at) -> None:
     w.story()
     session = SiteClient(w.client, w.service)
     context.session = session
-    context.tool_answer = call_story_signal_tool("stories_schedule", {"storyLineageId": LINEAGE, "at": at}, session)
+    context.tool_answer = call_remote_operation(session, "schedule", {"storyLineageId": LINEAGE, "at": at})
 
 
 @then("the stories_schedule_list tool lists it as scheduled")
 def _tool_lists(context) -> None:
-    listed = call_story_signal_tool("stories_schedule_list", {"storyLineageId": LINEAGE}, context.session)
+    listed = call_remote_operation(context.session, "schedule_list", {"storyLineageId": LINEAGE})
     assert [entry["state"] for entry in listed["schedules"]] == ["scheduled"], listed
 
 
@@ -687,7 +686,7 @@ def _tool_suggests(context) -> None:
     w = world(context)
     w.story()
     context.session = SiteClient(w.client, w.service)
-    context.tool_answer = call_story_signal_tool("stories_schedule_suggest", {}, context.session)
+    context.tool_answer = call_remote_operation(context.session, "schedule_suggest", {})
 
 
 def _answer_of(w: World) -> dict:

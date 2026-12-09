@@ -96,3 +96,8 @@ export function compileRedirectFunctionSource(
   }
   return compiled;
 }
+
+/** The function is limited to 10 KB: whole-line comments are for readers of the source, not for the edge. */
+export function stripFunctionComments(source: string): string {
+  return source.replace(/^[ \t]*\/\/.*\n/gm, "");
+}

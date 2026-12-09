@@ -17,10 +17,24 @@
       "text": "Plan 2026-12-09 (Ryan's display-window rule): ranking only sorts; stars set prominence and dwell. 5-star lead, 4-star feature, everything else minimum; featured only inside a per-tier dwell window from the publish date (defaults 5-star 21 days, 4-star 7 days; per-site listings.prominence). Tasks 1-14 below. Open questions to Ryan: dwell lengths; empty lead slot when no in-dwell 5-star; slot size revealing ratings.",
       "created_at": "2026-12-09T15:52:04.803934Z",
       "comment_type": "default"
+    },
+    {
+      "id": "2b746f4a-a351-42fc-bb7e-68551322f327",
+      "author": "home",
+      "text": "Removed the ticket citation from features_backend/site/story-prominence-pages.feature (it failed test_no_feature_cites_a_ticket_id_or_slice_number on develop): PR #2348.",
+      "created_at": "2026-12-09T16:57:30.145683Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f527f546-5fd6-49c7-b9df-045f9835dffe",
+      "author": "home",
+      "text": "Ryan's decisions 2026-12-09 (the defaults): (1) dwell from publish date, 5-star featured 21 days, 4-star 7 days; (2) with no in-dwell 5-star the lead slot stays empty, so 4-star features or the plain grid move up and a 4-star never looks like a 5-star; (3) slot size may reveal which Stories are rated 4 or 5; star values, tier names and windows stay out of every public file.",
+      "created_at": "2026-12-09T17:31:37.030923Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T12:43:50.383177Z",
-  "updated_at": "2026-12-09T15:52:04.804205Z",
+  "updated_at": "2026-12-09T17:31:37.031481Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

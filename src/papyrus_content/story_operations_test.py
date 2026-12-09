@@ -13,7 +13,7 @@ from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 from procedures.newsroom.tests.schedule_support import LINEAGE, Clock, FakeScheduler, new_story, service_for
 
 from . import story_operations
-from .mcp_tools import _revision
+from .command_runner import _revision
 from .publishing import PublishError
 from .story_operations import Caller, Services, retract_relation, run_story_operation
 
@@ -314,27 +314,26 @@ def test_retire_refuses_an_undo_that_republishes(monkeypatch):
     from . import story_retire
 
     world = World(projector=lambda client: None, schedule=lambda client: None)
-    plan = story_retire.RetirePlan(LINEAGE, LINEAGE, LINEAGE, "robots", "article", target_lineage="t", republish=True)
+    plan = story_retire.RetirePlan(LINEAGE, LINEAGE, LINEAGE, "robots", "article", republish=True)
     monkeypatch.setattr(story_retire, "plan_retire", lambda *args, **kwargs: plan)
-    refused = world.run("retire", **world.quote(), redirectTo="t")
+    refused = world.run("retire", **world.quote())
     assert error_code(refused) == "needs-console"
     monkeypatch.setattr(story_retire, "plan_retire", lambda *args, **kwargs: (_ for _ in ()).throw(story_retire.RetireRefused("t is not published")))
-    assert error_code(world.run("retire", **world.quote(), redirectTo="t")) == "retire-refused"
+    assert error_code(world.run("retire", **world.quote())) == "retire-refused"
 
 
 def test_retire_dry_run_answers_the_plan_and_writes_nothing(monkeypatch):
     from . import story_retire
 
     world = World(projector=lambda client: None, schedule=lambda client: None)
-    plan = story_retire.RetirePlan(LINEAGE, LINEAGE, LINEAGE, "robots", "article", target_lineage="t", changes=[("unpublish", "the page comes down")])
+    plan = story_retire.RetirePlan(LINEAGE, LINEAGE, LINEAGE, "robots", "article", changes=[("unpublish", "the page comes down")])
     monkeypatch.setattr(story_retire, "plan_retire", lambda *args, **kwargs: plan)
-    monkeypatch.setattr(story_retire, "public_redirects", lambda plan, projector: [("/articles/robots.html", "/articles/t.html")])
     monkeypatch.setattr(story_retire, "apply_retire", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("a dry run wrote")))
     monkeypatch.setattr(story_retire, "withdraw_announcements", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("a dry run withdrew")))
-    answer = world.run("retire", **world.quote(), redirectTo="t", dryRun=True)
+    answer = world.run("retire", **world.quote(), dryRun=True)
     assert answer["ok"] and answer["applied"] is False
     assert answer["changes"] == [{"label": "unpublish", "text": "the page comes down"}]
-    assert answer["redirects"] == [{"from": "/articles/robots.html", "to": "/articles/t.html"}]
+    assert "redirects" not in answer and "redirectTo" not in answer
 
 
 def add_everything_a_story_owns(world):
@@ -498,7 +497,7 @@ def test_a_story_never_saved_is_updated_and_moved_by_the_verbs_that_quote_it():
 
 
 def test_a_story_never_saved_is_read_by_show_and_next_steps():
-    from .mcp_tools import Principal, StaffReads
+    from .command_runner import Principal, StaffReads
 
     world = World()
     created, row = never_saved(world)

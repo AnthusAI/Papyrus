@@ -85,7 +85,7 @@ def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str,
     images = HistoricalImages(version, unavailable, image_text)
     def render_part(source):
         return render_fragment_text(source, convert=convert, images=images.pipeline, image_builder=images,
-                                    citations=CitationRendering(strict=False), videos=VideoRendering(tuple(REGISTRY)))
+                                    citations=CitationRendering(strict=False), videos=VideoRendering(tuple(REGISTRY), skip_invalid=True))
     body = version.body_markus
     if blocks.uses_blocks(body):
         body = blocks.render(body, "historical story", render_part, lambda _attributes: "", implicit_band=True)

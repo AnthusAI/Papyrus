@@ -108,7 +108,7 @@ def arguments_from_options(command: RegisteredCommand, options: dict[str, Any]) 
 
 def run_registered_command(route: str, flags: list[str], *, create_client=None) -> int:
     from .graphql_authoring import create_authoring_client
-    from .mcp_tools import Principal, StaffReads, _dispatch
+    from .command_runner import Principal, StaffReads, _dispatch
 
     create_authoring_client = create_client or create_authoring_client
 
@@ -139,7 +139,7 @@ def _run_signed_in(command: RegisteredCommand, arguments: dict[str, Any], site: 
     import sys
 
     from . import signed_in_lane
-    from .mcp_tools import Principal, StaffReads, _dispatch
+    from .command_runner import Principal, StaffReads, _dispatch
 
     os.environ["PAPYRUS_GRAPHQL_AUTH"] = "user"
     try:

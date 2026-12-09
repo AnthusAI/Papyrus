@@ -85,6 +85,7 @@ class Composed:
     row_changes: Mapping[str, Any] = field(default_factory=dict)
     entry_extra: Mapping[str, Any] = field(default_factory=dict)
     force: bool = False                       # a save that is a version even when nothing about the words changed (choosing a candidate)
+    posts: Sequence[Mapping[str, Any]] | None = None   # a thread: each post's kind and picture (``thread.structure_of``), recorded on the version beside its words
 
 
 @dataclass(frozen=True)
@@ -109,7 +110,8 @@ Compose = Callable[[dict[str, Any], "dict[str, Any] | None", str, int], Composed
 
 
 def _kept_plan(row: Mapping[str, Any], checks: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """What a person's save keeps of a thread: its plan (which post is which, and the picture each carries), because the words do not say it. A save that brings its own plan (a redraft) replaces it."""
+    """What a words-only save keeps of a thread drafted before PPY-6e1170: its recorded plan (which post is which, and the picture each carries), because its words do not say it. A save of
+    structured posts replaces it."""
     plan = thread.plan_of(row)
     return [plan] if plan is not None and not any(check.get("name") == thread.CHECK for check in checks) else []
 
@@ -200,17 +202,21 @@ class Versions:
             text = made.text if made.text is not None else dt.join_blocks(made.texts)
             if not text.strip():
                 raise RecordError("A version has words: a Delivery's words are not saved empty.")
+            structure = list(made.posts) if made.posts is not None else None
+            if structure is None and head and head.get(thread.POSTS):
+                structure = thread.restate(head[thread.POSTS], text, row["id"])   # a words-only save of a thread keeps its kinds and pictures, or is refused
             blocks = dt.split_blocks(text)
             flags = list(made.flags)
             if (not made.force and head and blocks == dt.split_blocks(head_text or "") and made.image_key == head.get("imageKey")
-                    and flags == dt.flags_of(head, blocks)):
+                    and flags == dt.flags_of(head, blocks) and (structure or None) == (head.get(thread.POSTS) or None)):
                 return Saved(row, None, UNCHANGED, "Nothing changed: these are the words of the version you read.")
             name = dt.version_file(number)
             described = self.deliveries.files.describe(row["id"], text, name)
             entry = dt.version_entry(number, name, described, image_key=made.image_key, by=by, owner=owner, at=now, replaces=int(row["version"]) if head else None, texts=blocks, flags=flags,
-                                     preferred=True if mode == PREFERRED else None, **dict(made.entry_extra))
+                                     preferred=True if mode == PREFERRED else None, **{**dict(made.entry_extra), **({thread.POSTS: structure} if structure else {})})
             changes: dict[str, Any] = {"version": number, "textKey": described["key"], "contentHash": entry["contentHash"], "imageKey": made.image_key,
-                                       "versions": [*dt.versions_of(row), entry], "checks": [dict(check) for check in [*checks, *_kept_plan(row, checks)]] or None, **dict(made.row_changes)}
+                                       "versions": [*dt.versions_of(row), entry],
+                                       "checks": [dict(check) for check in [*checks, *(_kept_plan(row, checks) if not structure else [])]] or None, **dict(made.row_changes)}
             if mode == PREFERRED:
                 changes["preferredVersion"] = number
             elif row.get("approval") == NONE:   # fully automatic: the policy approves the new version at once, as it does a Story's next version
@@ -234,7 +240,7 @@ class Versions:
         return Saved(dict(row), dict(entry), UNCHANGED, f"This save was already made as version {entry['number']}.")
 
     def save(self, delivery_id: str, *, replaces: int, text: str | None = None, image_key: Any = dt.KEEP, by: str, owner: str = dt.HUMAN,
-             checks: Sequence[Mapping[str, Any]] = (), now: str | None = None, preferred_only: bool = False) -> Saved:
+             checks: Sequence[Mapping[str, Any]] = (), now: str | None = None, preferred_only: bool = False, posts: Sequence[Mapping[str, Any]] | None = None) -> Saved:
         """Save the words (and the picture) as the next version, naming the version read. ``text`` None keeps the words (a change of picture only).
 
         A person's save marks the blocks it changed as theirs and pinned; a block that is in the version it replaces word for word keeps its flags wherever it moved. A machine's
@@ -247,20 +253,55 @@ class Versions:
             current_texts = dt.split_blocks(head_text)
             current = list(zip(current_texts, dt.flags_of(head, current_texts)))
             if owner == dt.HUMAN:
-                return Composed(texts, dt.person_flags(current, texts), image, text=given)
+                return Composed(texts, dt.person_flags(current, texts), image, text=given, posts=posts)
             merged, flags = dt.merge_redraft(current, texts)
-            return Composed(merged, flags, image)
+            if posts is not None:
+                try:
+                    thread.with_words(posts, dt.join_blocks(merged), row["id"])
+                except thread.ThreadMismatch as changed:
+                    raise NotEditable(f"{changed} A person's pinned words changed the shape of the thread, so the machine's redraft of it is not laid over theirs.") from changed
+            return Composed(merged, flags, image, posts=posts)
 
         return self._write(delivery_id, replaces=replaces, by=by, owner=owner, compose=compose, note="saved" if owner == dt.HUMAN else "redrafted", checks=checks,
                            retry_of=text if owner == dt.HUMAN else None, now=now, preferred_only=preferred_only)
 
-    def redraft(self, delivery_id: str, *, replaces: int, text: str, by: str, checks: Sequence[Mapping[str, Any]] = (), now: str | None = None) -> Saved:
+    def redraft(self, delivery_id: str, *, replaces: int, text: str, by: str, checks: Sequence[Mapping[str, Any]] = (), now: str | None = None,
+                posts: Sequence[Mapping[str, Any]] | None = None) -> Saved:
         """A machine redraft. When the Delivery has moved on (a person saved a version, it locked, it is going out) the redraft is dropped, never saved over theirs: the person's
         version is newer, and nothing is written."""
         try:
-            return self.save(delivery_id, replaces=replaces, text=text, by=by, owner=dt.MACHINE, checks=checks, now=now)
+            return self.save(delivery_id, replaces=replaces, text=text, by=by, owner=dt.MACHINE, checks=checks, now=now, posts=posts)
         except (StaleVersion, Locked, NotEditable) as refused:
             return Saved(self.row(delivery_id), None, DROPPED, f"Dropped: {refused}")
+
+    # --- a thread as posts (PPY-6e1170) -------------------------------------------------------------------------------------------------------
+
+    def thread_posts(self, row: Mapping[str, Any], version: int | None = None) -> list[thread.Post]:
+        """The posts of one version of a thread (the newest by default): structured, or an older thread's words with its recorded plan. Refused in words when the Delivery is no thread."""
+        number = int(version) if version is not None else int(row["version"])
+        entry = dt.entry_of(row, number)
+        if entry is None:
+            raise NoSuchBlock(f"{row['id']} has no version {number}.")
+        if not entry.get(thread.POSTS) and thread.plan_of(row) is None:
+            raise RecordError(f"{row['id']} is a single post, not a thread: its words are saved with save-draft.")
+        return thread.posts_in(row, entry, self.text_of_version(row, number))
+
+    def save_thread(self, delivery_id: str, *, replaces: int, posts: Any, available: Sequence[thread.Illustration], by: str, owner: str = dt.HUMAN,
+                    now: str | None = None) -> Saved:
+        """Save the whole thread as the next version. ``posts`` is the list as a person or an agent gives it (``thread.parse_posts``); it is refused with every problem, and nothing is saved,
+        unless it meets every rule (``thread.validate``): the Story's link once and only in the last post, each picture one of ``available`` (the Story's published illustrations)
+        with alt text and used once, each post within X's weight, and at least two posts. Adding, removing and reordering posts and attaching, replacing or removing a picture are all
+        saves. The words are derived from the posts; a save names the version it replaces and follows every rule of an ordinary save (the lock, an open attempt, a stale version)."""
+        try:
+            row = self.row(delivery_id)
+            self._mode(row, replaces, owner, False)   # a Delivery that cannot be edited, or has moved on, says so before the thread is looked at
+            link = thread.canonical_link(self.thread_posts(row))
+            checked = thread.validate(thread.parse_posts(posts, available), link=link, available=available)
+            return self.save(delivery_id, replaces=replaces, text=thread.words_of(checked), by=by, owner=owner, posts=thread.structure_of(checked), now=now)
+        except (StaleVersion, Locked, NotEditable) as refused:
+            if owner != dt.MACHINE:
+                raise
+            return Saved(self.row(delivery_id), None, DROPPED, f"Dropped: {refused}")   # a machine's draft is never saved over a person's newer version
 
     def change_pinned(self, delivery_id: str, *, replaces: int, block: int, by: str, text: str | None = None, unpin: bool = False, now: str | None = None) -> Saved:
         """A person changes the words of a pinned block, or unpins it, as the next version. A block that is not pinned is edited with an ordinary save."""

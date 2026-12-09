@@ -10,7 +10,7 @@ from .guidelines.fakes import FakeBackend as GuidelineBackend, FakeFiles
 from .guidelines.handlers import with_client
 from .images.profile_fakes import FakeBackend as ImageBackend
 from .editorial_checks import StaleLanguageSettings
-from .mcp_tools import InvalidArgument, Principal, StaleRevision, StaffReads, ToolError, ToolForbidden
+from .command_runner import InvalidArgument, Principal, StaleRevision, StaffReads, ToolError, ToolForbidden
 
 PERSON = Principal("staff", "Ada Admin", is_agent=False)
 

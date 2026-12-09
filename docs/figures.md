@@ -1,6 +1,6 @@
 # Figures
 
-A figure is a diagram, chart or editorial illustration for a Story, drawn as one SVG source and rendered to a light picture and a dark picture. This page says what belongs to Papyrus, what belongs to a site, how to render and check a figure, and what is not built yet. The agent workflow is the [figures skill](../.agents/skills/figures/SKILL.md); command recipes are in [agent-cli-guide.md](agent-cli-guide.md) (`papyrus guide figures`). Story PPY-74ef89 tracks the whole feature; this covers its first two slices.
+A figure is a diagram, chart or editorial illustration for a Story, drawn as one SVG source and rendered to a light picture and a dark picture. This page says what belongs to Papyrus, what belongs to a site, how to render and check a figure, and what is not built yet. The agent workflow is the [figures skill](../.agents/skills/figures/SKILL.md); command recipes are in [agent-cli-guide.md](../src/papyrus_content/data/agent-cli-guide.md) (`papyrus guide figures`). Story PPY-74ef89 tracks the whole feature; this covers its first two slices.
 
 ## Papyrus owns the rules, the site owns the design system
 

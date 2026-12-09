@@ -17,10 +17,10 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 
 ## Counts
 
-- 73 models, 232 indexes.
-- Indexes by class: tenant-prefixed 42, corpus-prefixed 15, record-id 71, global 104.
-- Indexes that list a tenant once prefixed: 75; dense indexes: 106.
-- Models: 60 with an index that lists a tenant, 5 that need a tenantId index (the list for PPY-1ce06f), 3 global by design, 5 with no tenantId field.
+- 74 models, 233 indexes.
+- Indexes by class: tenant-prefixed 43, corpus-prefixed 15, record-id 71, global 104.
+- Indexes that list a tenant once prefixed: 76; dense indexes: 106.
+- Models: 61 with an index that lists a tenant, 5 that need a tenantId index (the list for PPY-1ce06f), 3 global by design, 5 with no tenantId field.
 
 ## Models
 
@@ -63,6 +63,7 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 | `ProcedureVersion` | 3 | yes | `listProcedureVersionsByStatusAndUpdatedAt` |
 | `Proposal` | 1 | yes | `listProposalsByStateAndCreatedAt` |
 | `PublicHandleClaim` | 0 | global by design |  |
+| `PublicIdClaim` | 1 | yes | `listPublicIdClaimsByTenant` |
 | `PublishedCategory` | 5 | yes | `listPublishedCategoriesByTenant` |
 | `PublishedCategorySet` | 3 | yes | `listPublishedCategorySetsByStatusAndName` |
 | `PublishedEdition` | 4 | yes | `listPublishedEditionsByStatusAndEditionDate` |
@@ -215,7 +216,7 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 | `subjectVersionKey` | record-id | open | `SemanticRelation` |
 | `tagId` | record-id | open | `ItemTag` |
 | `target` | record-id | open | `ModerationAction`, `ReaderReport` |
-| `tenantId` | tenant-prefixed | one | `AnnouncementDecision`, `Automation`, `CategoryKeyword`, `CurationDelegationRecord`, `Delivery`, `EditionItem`, `EditorialCheckRun`, `EditorialCheckSettings`, `EditorialFeedback`, `EditorialPolicy`, `ItemTag`, `KnowledgeRawPayload`, `ModerationAction`, `NewsroomSection`, `PublishedCategory`, `PublishedEditionItem`, `PublishedItem`, `ReaderFlag`, `ReaderHandle`, `ReaderProfile`, `ReaderReport`, `ReaderVote`, `ReferenceAttachment`, `ReviewReadMark`, `ReviewRecipientRule`, `ReviewRequest`, `SemanticNode`, `SemanticRelation`, `SignupEntry`, `SteeringDecision`, `StoryVariation`, `Tag`, `TenantDomain`, `TenantMembership` |
+| `tenantId` | tenant-prefixed | one | `AnnouncementDecision`, `Automation`, `CategoryKeyword`, `CurationDelegationRecord`, `Delivery`, `EditionItem`, `EditorialCheckRun`, `EditorialCheckSettings`, `EditorialFeedback`, `EditorialPolicy`, `ItemTag`, `KnowledgeRawPayload`, `ModerationAction`, `NewsroomSection`, `PublicIdClaim`, `PublishedCategory`, `PublishedEditionItem`, `PublishedItem`, `ReaderFlag`, `ReaderHandle`, `ReaderProfile`, `ReaderReport`, `ReaderVote`, `ReferenceAttachment`, `ReviewReadMark`, `ReviewRecipientRule`, `ReviewRequest`, `SemanticNode`, `SemanticRelation`, `SignupEntry`, `SteeringDecision`, `StoryVariation`, `Tag`, `TenantDomain`, `TenantMembership` |
 | `tenantSlug` | tenant-prefixed | open | `Item`, `PublishedItem` |
 | `threadId` | record-id | open | `Message` |
 | `threadKind` | global | closed | `MessageThread` |
@@ -358,6 +359,7 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 | `ProcedureVersion` | `listProcedureVersionsByProcedureAndCreatedAt` | `procedureId` | `createdAt` | record-id | open | yes | no |
 | `ProcedureVersion` | `listProcedureVersionsByStatusAndUpdatedAt` | `status` | `updatedAt` | global | closed | yes | yes |
 | `Proposal` | `listProposalsByStateAndCreatedAt` | `state` | `createdAt` | global | closed | yes | yes |
+| `PublicIdClaim` | `listPublicIdClaimsByTenant` | `tenantId` | `id` | tenant-prefixed | one | no | yes |
 | `PublishedCategory` | `listPublishedCategoriesByTenant` | `tenantId` | `id` | tenant-prefixed | one | no | yes |
 | `PublishedCategory` | `listPublishedCategoriesBySetAndKey` | `publishedCategorySetId` | `categoryKey` | record-id | open | yes | no |
 | `PublishedCategory` | `listPublishedCategoriesByKeyAndSet` | `categoryKey` | `publishedCategorySetId` | global | open | yes | no |

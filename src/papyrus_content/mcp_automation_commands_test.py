@@ -3,12 +3,12 @@ import json
 
 import pytest
 
-from . import mcp_tools
+from . import command_runner, mcp_tools
 from .command_registry import BY_PATH, BY_ROUTE, GRAMMAR, VERBS_BY_ROUTE
 from .images.handlers import ImageOperationError, Outcome
 from .images.operations import BY_NAME
 from features_backend.fixtures.tool_session import call_tool
-from .mcp_tools import Principal, StaffReads, run_command
+from .command_runner import Principal, StaffReads, run_command
 from .registry_automation import AUTOMATION_COMMANDS
 
 AGENT = Principal("staff", "an-agent", is_agent=True)
@@ -69,7 +69,7 @@ def test_operation_backed_verbs_derive_their_flags_from_the_operation_table():
 def test_every_new_command_is_reached_by_its_words_and_refuses_a_named_call():
     assert {tool["name"] for tool in mcp_tools.list_tools(AGENT, staff=StaffReads(Client()))} == {"papyrus", "papyrus_write"}
     for command in AUTOMATION_COMMANDS:
-        with pytest.raises(mcp_tools.ToolForbidden):
+        with pytest.raises(command_runner.ToolForbidden):
             call_tool(AGENT, f"{command.group}_{command.command}", {}, staff=StaffReads(Client()))
     assert not [command.route for command in AUTOMATION_COMMANDS if command.route not in {verb.route for verb in GRAMMAR}]
 
@@ -92,7 +92,7 @@ def test_person_only_procedure_verbs_answer_human_required_to_an_agent_and_run_f
              "procedures_wake-overdue": {"record": "Delivery", "id": "d-1", "reason": "missed"}, "procedures_pause": {"reason": "wrong"}, "procedures_resume": {"reason": "fixed"},
              "procedures_undo-run": {"run": "run-1", "reason": "oops"}}
     for route, arguments in cases.items():
-        with pytest.raises(mcp_tools.ToolError) as refused:
+        with pytest.raises(command_runner.ToolError) as refused:
             as_tool(AGENT, route, arguments, staff())
         assert refused.value.code in ("human_required", "blocked"), route   # the operation says which: a person may, an agent never may
         assert as_tool(PERSON, route, arguments, staff()) == {"done": True}
@@ -104,7 +104,7 @@ def test_a_stale_delivery_version_is_reported_as_stale_revision(monkeypatch):
         raise ImageOperationError("stale_version", "The Delivery moved on to version 3.")
 
     monkeypatch.setattr(StaffReads, "_operation_handlers", fake_handlers(announcements_draft=stale))
-    with pytest.raises(mcp_tools.ToolError) as refused:
+    with pytest.raises(command_runner.ToolError) as refused:
         as_tool(AGENT, "announcements_save-draft", {"delivery": "d-1", "replaces": 2, "text": "Hello"}, staff())
     assert refused.value.code == "stale_revision" and "version 3" in refused.value.message
 
@@ -118,7 +118,7 @@ def test_update_settings_merges_the_body_document_with_flags(monkeypatch):
     assert seen[0]["mode"] == "on" and seen[0]["rules"] == [{"storyTypes": ["post"], "minStars": 4}] and seen[0]["prices"] == {"createPost": 1} and "changes" not in seen[0]
     as_tool(PERSON, "announcements_check-settings", {"changes": document}, staff())
     assert seen[1]["mode"] == "dry_run"
-    with pytest.raises(mcp_tools.InvalidArgument):
+    with pytest.raises(command_runner.InvalidArgument):
         as_tool(PERSON, "announcements_update-settings", {"changes": "- a\n- b\n"}, staff())
 
 
@@ -127,9 +127,9 @@ def test_set_budget_sends_only_budget_and_cycle_day(monkeypatch):
     monkeypatch.setattr(StaffReads, "_operation_handlers", fake_handlers(announcements_settings_set=lambda arguments, caller: seen.append(arguments) or Outcome({"saved": True}, "pub")))
     as_tool(PERSON, "announcements_set-budget", {"budget": "10.00", "billingCycleDay": 3}, staff())
     assert seen == [{"budget": "10.00", "billingCycleDay": 3}]
-    with pytest.raises(mcp_tools.InvalidArgument):
+    with pytest.raises(command_runner.InvalidArgument):
         as_tool(PERSON, "announcements_set-budget", {"budget": "10.00", "mode": "on"}, staff())
-    with pytest.raises(mcp_tools.InvalidArgument):
+    with pytest.raises(command_runner.InvalidArgument):
         as_tool(PERSON, "announcements_set-budget", {}, staff())
 
 
@@ -153,14 +153,14 @@ def test_procedures_list_and_run_use_the_site_api_signed_in_and_the_direct_path_
     shown = as_tool(AGENT, "procedures_show", {"id": "daily-digest"}, adapter)["procedure"]
     assert shown["lastRun"]["runId"] == "r-2" and "runs" not in shown
     assert as_tool(AGENT, "procedures_list-runs", {"id": "daily-digest", "limit": 1}, adapter)["runs"][0]["runId"] == "r-2"
-    with pytest.raises(mcp_tools.NotFound):
+    with pytest.raises(command_runner.NotFound):
         as_tool(AGENT, "procedures_show", {"id": "missing"}, staff(Client(AutomationOverview=lambda v: answered("automationOverview", {"state": "empty", "automations": []}))))
     started = as_tool(AGENT, "procedures_run", {"id": "daily-digest", "input": {"day": "2026-12-07"}}, adapter)
     assert started["state"] == "started" and client.calls[-1][1] == {"automationId": "daily-digest", "input": '{"day": "2026-12-07"}'}
-    with pytest.raises(mcp_tools.InvalidArgument):   # a dry run is the operator lane's
+    with pytest.raises(command_runner.InvalidArgument):   # a dry run is the operator lane's
         as_tool(IAM_OPERATOR, "procedures_run", {"id": "daily-digest", "dryRun": True}, adapter)
     refused = overview_client(RunAutomation=lambda variables: answered("runAutomation", {"state": "refused", "reason": "this automation is disabled"}))
-    with pytest.raises(mcp_tools.InvalidArgument, match="disabled"):
+    with pytest.raises(command_runner.InvalidArgument, match="disabled"):
         as_tool(AGENT, "procedures_run", {"id": "daily-digest"}, staff(refused))
 
     from . import automations
@@ -185,7 +185,7 @@ def test_show_run_lists_writes_and_says_why_when_it_cannot(monkeypatch):
     assert shown["writes"] == [{"kind": "rating_suggestion", "id": "story-1", "operation": "ratings_suggest", "says": "Suggested 4 stars for story-1."}] and shown["writesNote"] is None
     failed = as_tool(AGENT, "procedures_show-run", {"run": "run-2"}, staff())["run"]
     assert failed["writes"] is None and "not completed" in failed["writesNote"]
-    with pytest.raises(mcp_tools.NotFound):
+    with pytest.raises(command_runner.NotFound):
         as_tool(AGENT, "procedures_show-run", {"run": "run-9"}, staff())
 
 
@@ -202,13 +202,13 @@ def test_monitors_list_pages_each_section_and_show_finds_one_feed(monkeypatch):
         assert client.calls[-1][1] == {"list": name, "cursor": "c-1", "filter": None, "scope": "publication"}
     as_tool(AGENT, "monitors_list", {"section": "email-submissions", "held": True, "scope": "all"}, adapter)
     assert client.calls[-1][1] == {"list": "emailSubmissions", "cursor": None, "filter": "held", "scope": "all"}
-    with pytest.raises(mcp_tools.InvalidArgument):
+    with pytest.raises(command_runner.InvalidArgument):
         as_tool(AGENT, "monitors_list", {"section": "items", "held": True}, adapter)
     assert as_tool(AGENT, "monitors_show", {"id": "hn"}, adapter) == {"monitor": {"id": "hn", "enabled": True}}
-    with pytest.raises(mcp_tools.NotFound):
+    with pytest.raises(command_runner.NotFound):
         as_tool(AGENT, "monitors_show", {"id": "nope"}, adapter)
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
-    with pytest.raises(mcp_tools.Unavailable, match="login session"):
+    with pytest.raises(command_runner.Unavailable, match="login session"):
         as_tool(IAM_OPERATOR, "monitors_list", {}, adapter)
 
 
@@ -241,7 +241,7 @@ def test_assignment_create_research_reporting_and_handoff(monkeypatch):
     as_tool(AGENT, "assignments_create", {"story": "story-1", "kind": "handoff", "responsibility": "fact-checker", "direction": "Check the dates"}, adapter)
     assert handoffs == [{"story": "story-1", "responsibility": "fact-checker", "why": "Check the dates"}]
     for arguments in ({"story": "story-1", "kind": "research"}, {"story": "story-1", "kind": "handoff", "responsibility": "fact-checker"}):
-        with pytest.raises(mcp_tools.InvalidArgument):
+        with pytest.raises(command_runner.InvalidArgument):
             as_tool(AGENT, "assignments_create", arguments, adapter)
 
 
@@ -293,12 +293,12 @@ def test_reviews_list_kind_filters_publish_approvals_and_lists_handoffs(monkeypa
     assert [row["id"] for row in approvals["reviews"]] == ["rr-publish-1"]
     soft = as_tool(AGENT, "reviews_list", {"kind": "soft-review", "subjectType": "story", "subjectId": "story-1"}, adapter)
     assert [row["id"] for row in soft["reviews"]] == ["rr-2"]
-    with pytest.raises(mcp_tools.InvalidArgument):
+    with pytest.raises(command_runner.InvalidArgument):
         as_tool(AGENT, "reviews_list", {"kind": "flag", "mode": "flag", "subjectType": "story", "subjectId": "story-1"}, adapter)
-    with pytest.raises(mcp_tools.InvalidArgument):   # a kind other than publish-approval still names its record
+    with pytest.raises(command_runner.InvalidArgument):   # a kind other than publish-approval still names its record
         as_tool(AGENT, "reviews_list", {"kind": "flag"}, adapter)
     adapter.assignments_list = lambda principal, storyLineageId: {"assignments": [{"id": "a-1", "assignmentTypeKey": "responsibility.fact-checker"}, {"id": "a-2", "assignmentTypeKey": "research.multi"}]}
     handoffs = as_tool(AGENT, "reviews_list", {"kind": "handoff", "subjectType": "story", "subjectId": "story-1"}, adapter)
     assert handoffs == {"reviews": [], "handoffs": [{"id": "a-1", "assignmentTypeKey": "responsibility.fact-checker", "responsibility": "fact-checker"}]}
-    with pytest.raises(mcp_tools.InvalidArgument):
+    with pytest.raises(command_runner.InvalidArgument):
         as_tool(AGENT, "reviews_list", {"kind": "handoff"}, adapter)

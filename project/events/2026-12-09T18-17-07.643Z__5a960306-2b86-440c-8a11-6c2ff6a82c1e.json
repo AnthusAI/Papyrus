@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "5a960306-2b86-440c-8a11-6c2ff6a82c1e",
+  "issue_id": "PPY-26ca258c-4794-4997-acdb-9013f0df6603",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:17:07.643Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "URL 10. verify-addresses check tool",
+    "description": "Read-only snapshot of the pre-switch inventory and a check that each old path 301s once to a 200 id URL with matching papyrus-source-version. (PPY-461dbb)",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+    "labels": [
+      "PPY-461dbb"
+    ]
+  }
+}

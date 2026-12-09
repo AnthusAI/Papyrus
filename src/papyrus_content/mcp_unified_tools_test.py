@@ -3,7 +3,8 @@ import pytest
 from .command_grammar import parse_command, tokenize
 from .command_registry import GRAMMAR, REGISTRY, STAFF
 from features_backend.fixtures.tool_session import call_tool
-from .mcp_tools import Principal, StaffReads, ToolForbidden, list_tools, run_command
+from .command_runner import Principal, StaffReads, ToolForbidden, run_command
+from .mcp_tools import list_tools
 
 PRINCIPAL = Principal("staff", "someone", is_agent=True)
 READER = Principal("reader", "someone", site_subject="reader-1")
@@ -259,7 +260,7 @@ def test_hosted_unavailable_verbs_are_unavailable():
 
 
 def test_a_story_command_has_no_tool_name_and_runs_by_its_words():
-    from .mcp_tools import ToolForbidden
+    from .command_runner import ToolForbidden
 
     staff = Recorder()
     with pytest.raises(ToolForbidden):
@@ -312,3 +313,21 @@ def test_a_guide_is_listed_and_served_only_where_the_site_offers_the_commands_it
     assert refused["error"]["code"] == "unavailable" and refused["error"]["usage"] == "papyrus guide --list"
     assert run(staff, "papyrus", command="guide curate-references")["result"]["topic"] == "curate-references"
     assert run(Recorder(), "papyrus", command="guide answer-reviews")["result"]["topic"] == "answer-reviews"
+
+
+def test_the_write_tools_description_names_only_verbs_that_exist_and_write():
+    from .command_registry import BY_PATH
+    from .mcp_tools import WRITE_EXAMPLES
+
+    staff = StaffReads(client=object())
+    staff.available_commands = frozenset(verb.words for verb in GRAMMAR if verb.route)
+    description = next(tool["description"] for tool in list_tools(Principal("staff", "x", is_agent=True), staff=staff) if tool["name"] == "papyrus_write")
+    examples = WRITE_EXAMPLES.split(", ")
+    assert examples and all(words in description for words in examples)
+    assert all(BY_PATH[tuple(words.split())].access == "write" for words in examples)
+
+
+def test_a_card_command_is_a_verb_marked_card():
+    from .mcp_tools import CARD_COMMANDS
+
+    assert CARD_COMMANDS == tuple(verb.words for verb in GRAMMAR if verb.card) and len(CARD_COMMANDS) == 11

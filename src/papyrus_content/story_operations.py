@@ -43,7 +43,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("update", _REVISION, ("title", "subtitle", "blurb", "slug", "section", "type", "reason")),
     _operation("move_stage", (*_REVISION, "stage"), ("reason",)),
     _operation("spike", (*_REVISION, "reason")),
-    _operation("retire", (*_REVISION, "redirectTo"), ("reason", "dryRun")),
+    _operation("retire", _REVISION, ("reason", "dryRun")),
     _operation("delete", (*_REVISION, "reason")),
     _operation("publish", ("expectedCurrentVersionId",), ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel")),
     _operation("unpublish", ("expectedCurrentVersionId", "reason")),
@@ -187,7 +187,7 @@ def _versions(client: Any, lineage: str) -> list[dict]:
 
 
 def _revision_of(row: dict) -> str | None:
-    from .mcp_tools import _revision
+    from .command_runner import _revision
 
     return _revision(row)
 
@@ -425,7 +425,13 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
     published = _is_published(client, lineage)
     answer = {"changed": True, "lineageId": lineage, "versionId": record["id"], "versionNumber": record["versionNumber"], "revision": _revision_after(client, record["id"])}
     if published and ("slug" in overrides and overrides["slug"] != row.get("slug") or section != row.get("section") or item_type):
-        answer["note"] = "This Story is published. Its address moves only when this new version is published."
+        from .story_types import stories_addressed_by_id
+
+        slug_only = section == row.get("section") and not item_type
+        if slug_only and stories_addressed_by_id():
+            answer["note"] = "This Story is published. Its address is its id, which does not change; the new slug is shown in it once this new version is published, and the old slug keeps working."
+        else:
+            answer["note"] = "This Story is published. Its address moves only when this new version is published."
     return answer
 
 
@@ -466,32 +472,29 @@ def _spike(client: Any, arguments: dict, caller: Caller, services: Services) -> 
 
 
 def _retire(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
-    from .story_retire import RetireRefused, apply_retire, plan_retire, public_redirects, withdraw_announcements
+    from .story_retire import RetireRefused, apply_retire, plan_retire, withdraw_announcements
 
     lineage = arguments["lineageId"]
     require_current(client, lineage, arguments["expectedCurrentVersionId"], arguments["expectedRevision"])
     try:
-        plan = plan_retire(client, lineage, arguments["redirectTo"])
+        plan = plan_retire(client, lineage)
     except RetireRefused as error:
         raise Refused("retire-refused", str(error)) from error
     if plan.republish:
         raise Refused("needs-console", "This would publish the Story again. Do that in the newsroom console.")
     if plan.unchanged:
-        return {"unchanged": True, "lineageId": lineage, "redirectTo": plan.target_lineage}
-    plan.redirects = public_redirects(plan, services.projector(client))
+        return {"unchanged": True, "lineageId": lineage}
     if arguments.get("dryRun"):
-        return {"lineageId": lineage, "redirectTo": plan.target_lineage, "applied": False, "scheduled": plan.scheduled,
-                "changes": [{"label": label, "text": text} for label, text in plan.changes],
-                "redirects": [{"from": source, "to": destination} for source, destination in plan.redirects]}
+        return {"lineageId": lineage, "applied": False, "scheduled": plan.scheduled,
+                "changes": [{"label": label, "text": text} for label, text in plan.changes]}
     if plan.scheduled:
         services.schedule(client).clear_through(plan.lineage_id, None)
     apply_retire(client, plan, actor=caller.actor, now=_now(services))
     withdraw_announcements(client, lineage, caller.actor)
-    answer: dict[str, Any] = {"lineageId": lineage, "redirectTo": plan.target_lineage, "unscheduled": plan.scheduled,
-                              "redirects": [{"from": source, "to": destination} for source, destination in plan.redirects]}
+    answer: dict[str, Any] = {"lineageId": lineage, "unscheduled": plan.scheduled}
     if services.project is not None:
         answer["projection"] = services.project(client, plan.head_id)
-    print(json.dumps({"event": "papyrus_story_retired", "lineageId": lineage, "to": plan.target_lineage, "actor": caller.actor, "lane": caller.lane, "reason": arguments.get("reason")}))
+    print(json.dumps({"event": "papyrus_story_retired", "lineageId": lineage, "actor": caller.actor, "lane": caller.lane, "reason": arguments.get("reason")}))
     return answer
 
 

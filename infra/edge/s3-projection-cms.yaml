@@ -19,7 +19,7 @@ Parameters:
     Description: The backend site bucket, <bucket>.s3.us-east-1.amazonaws.com (PAPYRUS_SITE_BUCKET on content-actions).
   SiteViewerRequestFunctionArn:
     Type: String
-    Description: The backend's shared Papyrus viewer-request function (redirects from its key-value store, directory index documents, Accept text/markdown negotiation), RedirectAndIndexFunction in the site backend stack. Using it keeps the edge on the core function instead of a local copy.
+    Description: The backend's shared Papyrus viewer-request function (configured pattern redirects, directory index documents, Accept text/markdown negotiation), RedirectAndIndexFunction in the site backend stack. Using it keeps the edge on the core function instead of a local copy.
   CmsAppId:
     Type: String
     Description: Amplify app id of the site CMS app (CmsAppId output of its amplify-app-shell stack).

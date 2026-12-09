@@ -158,3 +158,8 @@ def says_skipped(context) -> None:
 def alarm_told(context) -> None:
     lines = [json.loads(line) for line in context.printed if line.startswith("{") and "DeployRenderDrift" in line]
     assert len(lines) == 1 and lines[0]["DeployRenderDrift"] == 1, context.printed
+
+
+@then("the render's stack depends on the stack that holds the redirect and index function")
+def depends_on_edge_function(context) -> None:
+    assert context.stacks["dependsOnRedirectFunctionStack"] is True, context.stacks

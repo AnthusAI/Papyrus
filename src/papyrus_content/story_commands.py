@@ -104,7 +104,7 @@ def save_version(client, lineage_id: str, *, expected: str, body: str, reason: s
 
     The answer also carries the version's measurements and how much it changed from the version it replaces (``stories measure-text``'s numbers; guidance from Humanus,
     never a limit), which are stored with the version (metadata.measurements). The version's language (its saved row) is required."""
-    from .mcp_tools import InvalidArgument, StaleRevision
+    from .command_runner import InvalidArgument, StaleRevision
 
     latest = current_story_version(client, lineage_id)
     if latest["id"] != expected:
@@ -1047,6 +1047,7 @@ def stories_set_slug(flags: list[str]) -> None:
     """Library function behind the Tactus tool papyrus_set_story_slug: set-slug --story <lineage|id> --slug <new> [--force] [--no-trigger] [--dry-run]"""
     from .projection_trigger import SKIP_LINE, item_task, projection_requested, trigger_projection
     from .publishing import ItemFields, publish_item, published_item_id_for, save_item
+    from .story_types import stories_addressed_by_id
 
     options = parse_options(flags)
     apply = resolve_mutation_apply(options, "stories set-slug")
@@ -1073,10 +1074,11 @@ def stories_set_slug(flags: list[str]) -> None:
     if clashes:
         raise ValueError(f"Slug {slug!r} is already used by {clashes[0]['id']} in this publication section.")
     published = item.get("status") == "published" or client.get_record("PublishedItem", published_item_id_for(lineage_id)) is not None
-    if published and not options.get("force"):
+    by_id = stories_addressed_by_id()   # the slug is only decoration after the id: no --force, no alias, no redirect
+    if published and not by_id and not options.get("force"):
         raise ValueError(
             f"{item_id} is already published; changing its address needs --force "
-            "(the old address is kept as a redirect)."
+            "(the old address stops working: Papyrus keeps no redirect)."
         )
     if published and apply:
         from .publish_gate import REQUIRED, publish_approval
@@ -1088,9 +1090,7 @@ def stories_set_slug(flags: list[str]) -> None:
         return
     metadata = item.get("metadata")
     metadata = json.loads(metadata) if isinstance(metadata, str) and metadata else (metadata or {})
-    aliases = list(item.get("aliases") or [])
-    if published and item.get("slug") and item["slug"] not in aliases:
-        aliases.append(item["slug"])
+    aliases = list(item.get("aliases") or [])   # kept as they are: the old slug is not added, Papyrus keeps no redirect
     fields = ItemFields(
         type=item["type"], slug=slug, section=item.get("section"), front_matter_yaml=metadata.get("frontMatterYaml"),
         body_markus=item.get("bodyMarkus") or "", aliases=aliases, id=item_id,

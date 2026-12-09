@@ -1,0 +1,22 @@
+{
+  "id": "PPY-26ca258c-4794-4997-acdb-9013f0df6603",
+  "title": "URL 10. verify-addresses check tool",
+  "description": "verify-addresses: a read-only check that every Story's id URL serves 200 with the matching papyrus-source-version. It checks nothing about old addresses: Papyrus keeps no redirect, so old links simply stop working. (PPY-461dbb)",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T18:17:07.643566Z",
+  "updated_at": "2026-12-09T21:00:47.667746Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

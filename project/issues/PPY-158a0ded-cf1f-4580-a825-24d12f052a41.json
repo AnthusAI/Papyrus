@@ -1,0 +1,30 @@
+{
+  "id": "PPY-158a0ded-cf1f-4580-a825-24d12f052a41",
+  "title": "URL 1. Story public id (8 hex from the language group lineage)",
+  "description": "story_public_id.py + TS twin: hash_stable(languageGroupId or lineageId)[:8]; computed, never stored; translations share it; metadata.publicId override; collision refused at projection and publish; must not equal an old slug. Gherkin: same id across versions and translations; collision refused. (PPY-461dbb)",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c0b285b3-5ed8-48a2-a60a-c63287b4b348",
+      "author": "home",
+      "text": "In progress on branch worktree-agent-a8c4b8c9415b32ce4 (PR: feat: id-based public Story addresses in the projection). story_public_id.py + lib/story-public-id.ts + shared cases in scripts/fixtures/story-public-id-cases.json; collision refused at projection, pinned ids checked at publish.",
+      "created_at": "2026-12-09T18:36:33.685926Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T18:17:05.819727Z",
+  "updated_at": "2026-12-09T18:36:33.687027Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

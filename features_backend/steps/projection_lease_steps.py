@@ -86,7 +86,6 @@ def projection_context(context, *, lease=None, projector=None, guard=None, sourc
         source=source or PublishedContentSource(site.client),
         projector=projector or site.projector,
         writer=site.store,
-        redirect_store=site.redirects,
         deletion_guard=guard,
         lease=lease if lease is not None else lease_for(context),
     )

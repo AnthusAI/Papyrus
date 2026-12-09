@@ -348,7 +348,7 @@ def compare_moved(context, base: str) -> None:
     compare(context, {"types": {"article": {"base": base}}})
 
 
-@then("the two projections have the same paths, sitemap, feeds and redirects")
+@then("the two projections have the same paths, sitemap and feeds")
 def nothing_moved(context) -> None:
     assert context.status == 0 and context.result["moved"] is False and context.result["paths"]["new"] > 0
 

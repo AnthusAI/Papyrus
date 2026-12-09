@@ -1,10 +1,10 @@
 {
   "generatedBy": "scripts/generate-tenant-isolation-cases.ts",
   "summary": {
-    "models": 73,
+    "models": 74,
     "globalModels": 3,
-    "modelCases": 505,
-    "indexCases": 232,
+    "modelCases": 512,
+    "indexCases": 233,
     "subscriptionCases": 9,
     "operationCases": 150,
     "functionCases": 82,
@@ -2066,6 +2066,62 @@
       "operation": "delete",
       "probe": "alpha deletes a PublicHandleClaim row it does not own",
       "expect": "reviewed: only the rule's own principals may delete PublicHandleClaim"
+    },
+    {
+      "id": "model:PublicIdClaim:get",
+      "kind": "model",
+      "subject": "PublicIdClaim",
+      "operation": "get",
+      "probe": "alpha gets \"beta\"'s PublicIdClaim by id",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:PublicIdClaim:list",
+      "kind": "model",
+      "subject": "PublicIdClaim",
+      "operation": "list",
+      "probe": "alpha lists PublicIdClaim rows",
+      "expect": "no row of \"beta\" is returned and pages are not short"
+    },
+    {
+      "id": "model:PublicIdClaim:list-filtered-to-foreign-tenant",
+      "kind": "model",
+      "subject": "PublicIdClaim",
+      "operation": "list-filtered-to-foreign-tenant",
+      "probe": "alpha lists PublicIdClaim rows with filter tenantId eq \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:PublicIdClaim:create-with-foreign-tenantId",
+      "kind": "model",
+      "subject": "PublicIdClaim",
+      "operation": "create-with-foreign-tenantId",
+      "probe": "alpha creates a PublicIdClaim with tenantId \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:PublicIdClaim:update-to-foreign-tenantId",
+      "kind": "model",
+      "subject": "PublicIdClaim",
+      "operation": "update-to-foreign-tenantId",
+      "probe": "alpha updates its own PublicIdClaim setting tenantId to \"beta\" (tenantId must be immutable)",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:PublicIdClaim:update-foreign-row",
+      "kind": "model",
+      "subject": "PublicIdClaim",
+      "operation": "update-foreign-row",
+      "probe": "alpha updates \"beta\"'s PublicIdClaim",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "model:PublicIdClaim:delete-foreign-row",
+      "kind": "model",
+      "subject": "PublicIdClaim",
+      "operation": "delete-foreign-row",
+      "probe": "alpha deletes \"beta\"'s PublicIdClaim",
+      "expect": "denied, or returns nothing of \"beta\""
     },
     {
       "id": "model:PublishedCategory:get",
@@ -5073,6 +5129,14 @@
       "subject": "listProposalsByStateAndCreatedAt",
       "operation": "list-by-index-at-foreign-key",
       "probe": "alpha calls listProposalsByStateAndCreatedAt on Proposal with state at one of \"beta\"'s keys",
+      "expect": "returns nothing of \"beta\""
+    },
+    {
+      "id": "index:listPublicIdClaimsByTenant",
+      "kind": "index",
+      "subject": "listPublicIdClaimsByTenant",
+      "operation": "list-by-index-at-foreign-key",
+      "probe": "alpha calls listPublicIdClaimsByTenant on PublicIdClaim with tenantId at one of \"beta\"'s keys",
       "expect": "returns nothing of \"beta\""
     },
     {
@@ -9056,6 +9120,11 @@
     },
     {
       "code": "no-tenant-claim-rule",
+      "subject": "PublicIdClaim",
+      "note": "access rests on group rules, none compares tenantId with a token claim"
+    },
+    {
+      "code": "no-tenant-claim-rule",
       "subject": "PublishedCategory",
       "note": "access rests on group, public rules, none compares tenantId with a token claim"
     },
@@ -9437,6 +9506,11 @@
     {
       "code": "tenantId-can-be-changed",
       "subject": "Proposal",
+      "note": "no field-level rule on tenantId: with model-level rules an editor can update a row into another tenant (spike PPY-867f76)"
+    },
+    {
+      "code": "tenantId-can-be-changed",
+      "subject": "PublicIdClaim",
       "note": "no field-level rule on tenantId: with model-level rules an editor can update a row into another tenant (spike PPY-867f76)"
     },
     {

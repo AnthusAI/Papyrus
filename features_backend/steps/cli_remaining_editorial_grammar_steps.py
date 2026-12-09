@@ -8,7 +8,7 @@ import json
 
 from behave import given, then, when
 
-from papyrus_content import mcp_tools, rating_handlers
+from papyrus_content import command_runner, rating_handlers
 from papyrus_content.images.handlers import Outcome
 
 
@@ -73,7 +73,7 @@ def rating_site(context):
 
 
 def _staff(context):
-    staff = mcp_tools.StaffReads(object())
+    staff = command_runner.StaffReads(object())
     staff.site_names = frozenset({"x"})
     return staff
 
@@ -81,8 +81,8 @@ def _staff(context):
 @when('the agent runs the rating command "{command}" on {tool}')
 def agent_runs(context, command, tool):
     try:
-        context.answer = configured_tool(mcp_tools.Principal("staff", "x", is_agent=True), tool, {"command": command}, staff=_staff(context))
-    except mcp_tools.ToolError as error:   # the hosted function turns a refusal into the error envelope with this code
+        context.answer = configured_tool(command_runner.Principal("staff", "x", is_agent=True), tool, {"command": command}, staff=_staff(context))
+    except command_runner.ToolError as error:   # the hosted function turns a refusal into the error envelope with this code
         context.answer = {"ok": False, "error": {"code": error.code, "message": str(error)}}
 
 

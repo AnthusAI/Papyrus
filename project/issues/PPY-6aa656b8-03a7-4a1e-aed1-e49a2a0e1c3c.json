@@ -1,0 +1,30 @@
+{
+  "id": "PPY-6aa656b8-03a7-4a1e-aed1-e49a2a0e1c3c",
+  "title": "URL 7. Feeds keep guids stable",
+  "description": "Pre-switch items keep the old URL guid; new items isPermaLink=false with the id URL; Atom ids likewise. Gherkin: switch or slug change leaves guids unchanged. (PPY-461dbb)",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a220303d-1543-4479-a6ff-221da657607f",
+      "author": "home",
+      "text": "In progress on branch worktree-agent-a8adf951f2da7eaa8; PR to follow (feat: slugs are always editable on id-address sites; stable feed ids).",
+      "created_at": "2026-12-09T19:10:15.671551Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T18:17:07.025636Z",
+  "updated_at": "2026-12-09T19:10:15.672668Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

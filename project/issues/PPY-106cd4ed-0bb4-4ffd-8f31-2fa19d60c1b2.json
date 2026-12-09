@@ -3,7 +3,7 @@
   "title": "1. Prominence spec and pure tier and dwell logic (core)",
   "description": "New standard/prominence.py: tier_of(stars) (5 lead, 4 feature, everything else minimum; a missing rating is never a number), in_dwell(entry, stars, as_of, dwell) in whole UTC days from the publish date, fill_slots(...). Gherkin features_backend/site/story-prominence.feature: a 5-star Story keeps the lead while newer 3-star Stories arrive; dwell ends and it drops to a minimum card at its ranked place; a 4-star is featured for a shorter time; unrated, 1 and 2 stars never above minimum.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "PR 2343 on AnthusAI/Papyrus: implemented and tested; left in_progress until merged.",
       "created_at": "2026-12-09T15:59:13.038268Z",
       "comment_type": "default"
+    },
+    {
+      "id": "fbbfbdf0-af74-4c8c-87fb-68c0fcfe93a8",
+      "author": "home",
+      "text": "Merged in #2343 and released in Papyrus 5.182.0, live on MoM since 2026-12-09 2:22 PM Eastern (job 213). MoM's pages adopt it in MoM #476 (tasks 10-12).",
+      "created_at": "2026-12-09T22:36:47.114310Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T15:52:02.054081Z",
-  "updated_at": "2026-12-09T15:59:13.038667Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T22:36:47.240650Z",
+  "closed_at": "2026-12-09T22:36:47.240617Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

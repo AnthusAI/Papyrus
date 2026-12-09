@@ -29,7 +29,15 @@ do nothing. Anything that needs more than a slot is a signal to add a core optio
 ``page`` is a :class:`papyrus_content.projection.standard.page.StandardPage`.
 
 ``card`` may also take ``variant`` (what an ``::include{kind="listing" card="..."}`` asks for) and ``index`` (the card's place in
-its list, from 0), by those names; a hook without ``variant`` rejects an include that names one.
+its list, from 0), by those names; a hook without ``variant`` rejects an include that names one. It may take ``count`` (how many cards the list holds) and
+``tier`` (``lead``, ``feature`` or ``minimum``), given only to a card that sits in the prominence rows (an ``::include`` with ``prominence="..."``, a section front, the
+home of sections, the first page of a listing, collection or tag; epic PPY-3c4b68): draw a ``lead`` largest and a ``feature`` in the middle. A hook without ``tier`` is
+called exactly as before and its cards sit in the rows unchanged. The tier is a layout name: no rating reaches a hook.
+
+A hook that builds a listing itself (``main`` or ``page_body``) asks the page for the plan instead of drawing rows of its own: ``page.prominent(page.ranked(entries),
+block="listing")`` returns ``Placement`` records in reading order (``entry``, ``tier``, ``pattern`` of its row, ``row``, ``slot``, ``columns``, ``mirrored``) from the same
+rule an include uses (stars set prominence and dwell; ranking only sorts; nothing shown twice; docs/home-page-groups.md). A page that calls it is rendered again
+when a rating changes what is featured or a dwell window ends.
 
 The hooks that shape an item page before and after it is converted (a site whose content needs more than Markus):
 
@@ -45,8 +53,6 @@ The hooks that shape an item page before and after it is converted (a site whose
 ``page_inputs(site) -> object``     JSON-able data that every page also renders from (a table of the site's URLs a page rewrites
                                     its links with); with ``DEPENDS_ON`` declaring ``[]``, saving an article
                                     re-renders the other pages only when this data changes
-``redirects(site) -> dict``         exact redirects (``{"/old/": "/new/"}``) a site derives from its items, on top of the items' ``aliases``;
-                                    ``projection.json`` ``redirects.exact`` wins over it, and a path that is a page is never redirected
 ``block(name, attributes, page) -> str``    the markup of ``::include{kind="block" name="..."}`` in an authored page; the include's
                                     ``depends`` attribute names the sections it reads (see ``includes.py``)
 
@@ -100,7 +106,7 @@ from .knowledge_lookup import KnowledgeLookup
 
 HOOK_NAMES = (
     "masthead", "footer", "card", "head_extra", "body_class", "item_decorator", "main", "page_body", "derive",
-    "item_filter", "source", "item_transform", "image_pipeline", "page_finish", "block", "page_inputs", "redirects", "page_head", "byline",
+    "item_filter", "source", "item_transform", "image_pipeline", "page_finish", "block", "page_inputs", "page_head", "byline",
 )
 
 
@@ -122,7 +128,6 @@ class Hooks:
     page_finish: object = None
     block: object = None
     page_inputs: object = None
-    redirects: object = None
     page_head: object = None
     byline: object = None
     fingerprint: str = ""

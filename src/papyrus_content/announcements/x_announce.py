@@ -33,7 +33,7 @@ from typing import Any, Callable, Mapping
 from papyrus_content import fact_check
 from papyrus_content.agent_policy.resolve import PolicyState
 
-from . import blocked_drafts, thread
+from . import blocked_drafts, story_thread
 from .decisions import Outcome
 from .deliveries import Deliveries, Plan
 from .delivery_versions import Versions
@@ -102,7 +102,7 @@ def settings_view(services: XServices) -> dict[str, Any]:
 
 
 def inputs_of(story: StoryFacts, guidelines: str, model: str, *, layers: list[dict[str, Any]] | None = None, learned: Read | None = None, matched: Verdict | None = None,
-              previous: Said | None = None, origin: str | None = None, threaded: bool = False) -> dict[str, Any]:
+              previous: Said | None = None, origin: str | None = None) -> dict[str, Any]:
     """What a draft is written under: the Story's version, a fingerprint of the guidelines, the guideline layers it read (id, version and hash of each) and the examples it read (the
     Delivery of each), and the site origin its link was built on (the link's base). When the Story, the guidelines, the examples or the origin change, a blocked draft is drafted again
     and a Delivery blocked at send time because its link could not be checked is checked again; otherwise it never is. ``papyrus announcements explain --delivery`` prints this."""
@@ -110,8 +110,6 @@ def inputs_of(story: StoryFacts, guidelines: str, model: str, *, layers: list[di
              "guidelineLayers": list(layers or []), "examples": learned.ids if learned else [], "previous": previous.delivery if previous else None}
     if origin is not None:
         entry["siteOrigin"] = origin
-    if threaded:
-        entry["thread"] = True   # an Article announced as a thread: turning the setting on or off is an input that changed
     if matched is not None and matched.eligible:
         entry.update({"rule": matched.recorded})   # the rule that announced it, as the Announcements list says it
     return entry
@@ -138,22 +136,18 @@ def failed_problems(row: Mapping[str, Any]) -> list[str]:
     return [problem for check in json_list(row.get("checks")) if check.get("passed") is False for problem in check.get("problems") or []]
 
 
-def _checks(draft: Draft | thread.ThreadDraft | None, inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
+def _checks(draft: Draft | None, inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
     return [*([{**check, "problems": list(check.get("problems") or [])} for check in draft.checks] if draft else []), dict(inputs)]
 
 
-def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, learned: Read, previous: Said | None = None) -> tuple[Draft | thread.ThreadDraft | None, list[str]]:
-    """One model call and every check. A site that cannot even try (no writing guidelines) has no draft and says why. An Article on a site that announces them as threads is drafted as one
-    (``thread.py``); everything after the draft, the Delivery, its checks, review, schedule, dry run and send, is the same."""
+def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, learned: Read, previous: Said | None = None) -> tuple[Draft | None, list[str]]:
+    """One model call and every check: one post. A site that cannot even try (no writing guidelines) has no draft and says why. The machine never drafts a thread: a thread is a
+    person's work (``story_thread.py``), and a Story that has one is never drafted for."""
     if services.llm is None or services.judge is None:
         raise RuntimeError("Drafting needs a model: the X part of the announce agent was built without one.")
-    settings = settings_view(services)
     try:
-        if thread.enabled(settings, story):
-            draft = thread.draft_thread(story, link, guidelines=guidelines, llm=services.llm, judge=services.judge, rule_lane=services.rule_lane, model=services.model, prices=settings["prices"])
-            return draft, ([] if draft.passed else draft.failures)
         draft = draft_announcement(story, link, guidelines=guidelines, llm=services.llm, judge=services.judge, rule_lane=services.rule_lane, model=services.model, learned=learned.prompt,
-                                 hashtags=services.hashtags(story.lineage_id) if services.hashtags else None, activity=services.activity, previous=previous)
+                                   hashtags=services.hashtags(story.lineage_id) if services.hashtags else None, activity=services.activity, previous=previous)
     except DraftRefused as refused:
         return None, [str(refused)]
     return draft, ([] if draft.passed else draft.failures)
@@ -185,8 +179,7 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps:
     learned = _read(services)
     previous = _previous(services, story)
     draft, problems = _draft(services, story, link, guidelines, learned, previous)
-    checks = _checks(draft, inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned, matched=matched, previous=previous, origin=origin,
-                                      threaded=thread.enabled(settings, story)))
+    checks = _checks(draft, inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned, matched=matched, previous=previous, origin=origin))
     text = draft.post if draft is not None and draft.text else ""
     plan = Plan(channel=CHANNEL, account_id=str(settings["accountId"]), approval=str(choice.approval), approval_policy=choice.policy, text=text, drafted_by="machine", checks=checks,
                 state=READY if not problems else DRAFTED)
@@ -232,13 +225,12 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     previous = _previous(services, story)
     settings = settings_view(services)
     inputs = inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned,
-                       matched=verdict(with_review_time(story, stamps) if settings["requireReviewedSource"] else story, settings), previous=previous, origin=origin,
-                       threaded=thread.enabled(settings, story))
+                       matched=verdict(with_review_time(story, stamps) if settings["requireReviewedSource"] else story, settings), previous=previous, origin=origin)
     earlier = recorded_inputs(row) or {}
     # A draft from before the origin was recorded has none to compare: it is not drafted again for that alone.
     origin_changed = "siteOrigin" in earlier and earlier["siteOrigin"] != origin
-    if not origin_changed and (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or [], earlier.get("previous"), earlier.get("thread", False)) == (
-            inputs["storyVersion"], inputs["guidelines"], inputs["examples"], inputs["previous"], inputs.get("thread", False)):
+    if not origin_changed and (earlier.get("storyVersion"), earlier.get("guidelines"), earlier.get("examples") or [], earlier.get("previous")) == (
+            inputs["storyVersion"], inputs["guidelines"], inputs["examples"], inputs["previous"]):
         return dict(row), "unchanged"
     draft, problems = _draft(services, story, link, guidelines, learned, previous)
     checks = _checks(draft, inputs)
@@ -312,6 +304,11 @@ class XAnnouncer:
                 return Considered(lineage, existing=max(rows, key=lambda row: int(row["generation"])))
         return Considered(lineage, prepared=prepare(self.services, self.services.story(lineage), self.policy, self.stamps))
 
+    def release_thread(self, row: Mapping[str, Any], *, now: str | None = None) -> tuple[dict[str, Any], str | None]:
+        """The Story published and a person's thread waits as a draft: make it ready under the publication's review (``story_thread.release``). The star rule, the account and the site's rules for
+        automatic posts are not asked: writing the thread was the decision to announce. Whether anything goes is the mode, the pause, the budget and the link guard, as for every post."""
+        return story_thread.release(self.deliveries, row, choice=choose(self.policy, channel=CHANNEL, kind=STORY_PUBLISHED), text=self.deliveries.text(row) or "", by=self.by, now=now)
+
     def finished(self, considered: Considered, outcome: Outcome | None, *, now: str | None = None) -> tuple[list[str], bool]:
         """After the Announcement was written: block and flag a draft that failed, finish a dry run, or look again at what exists. Returns what was done, in words, and whether
         anything was written."""
@@ -326,7 +323,17 @@ class XAnnouncer:
         elif prepared is not None and prepared.held is not None:
             said.append(f"x: not announced ({prepared.held.code}): {prepared.held.reason}")
         if considered.existing is not None:
-            row = finish(self.deliveries, considered.existing, settings_view(self.services), by=self.by, now=now)
+            existing = considered.existing
+            if story_thread.is_hand_written(existing):
+                # The Story's X announcement is the thread a person wrote before it published: it is released now, whatever the Story's rating, and nothing is drafted for X.
+                released, why = self.release_thread(existing, now=now)
+                if why:
+                    said.append("x: " + why)
+                elif released.get("state") != existing.get("state"):
+                    worked = True
+                    said.append(f"x: the thread a person wrote is {released['state']}")
+                existing = released
+            row = finish(self.deliveries, existing, settings_view(self.services), by=self.by, now=now)
             if blocked_drafts.blocked_for_check(row):
                 row, did = revisit(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, stamps=self.stamps, now=now)
                 worked = worked or did in ("redrafted", "still blocked")
@@ -335,7 +342,7 @@ class XAnnouncer:
                 row, did = recheck_link(self.services, self.deliveries, row, by=self.by, now=now)
                 worked = worked or did == "checked again"
                 said.append(f"x: blocked link check, {did}")
-            elif row.get("state") != considered.existing.get("state"):
+            elif row.get("state") != existing.get("state"):
                 worked = True
                 said.append(f"x: {row['state']}")
         return said, worked

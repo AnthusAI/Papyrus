@@ -10,9 +10,17 @@
   "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7cca122b-bf6f-448b-9c32-3f943505744a",
+      "author": "home",
+      "text": "MoM PR https://github.com/AnthusAI/Machines-on-Machines/pull/476 (branch ppy-3c4b68-prominence). Card hook takes tier (lead, feature, minimum). Home groups use prominence=group streamRows=1 per=8. Section fronts use section-lead and section-stories blocks over page.prominent (streamRows in web/sections.json and sync_section_pages.py replace articleCards; generated pages synced). Rows CSS in site-theme.src.css, assets synced. Gherkin: features/prominence.feature (in-window five-star, only a four-star, all three-star, expired five-star). Needs the Papyrus release carrying #2345 and a pin bump before merge; pins not changed.",
+      "created_at": "2026-12-09T17:36:57.921446Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:52:03.891943Z",
-  "updated_at": "2026-12-09T15:52:03.891972Z",
+  "updated_at": "2026-12-09T17:36:57.921864Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

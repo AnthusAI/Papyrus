@@ -15,7 +15,6 @@ for entry in (HERE.parents[2] / "src", HERE.parents[2], HERE):
 from test_link_suggestions import site  # noqa: E402
 from papyrus_content.concept_search import DUPLICATE_COSINE, search_concepts  # noqa: E402
 from papyrus_content.link_suggestions import _lineage, related_concepts, suggest_links  # noqa: E402
-from papyrus_content.story_signals_mcp import call_story_signal_tool, story_signal_tools  # noqa: E402
 
 
 def with_extra_nodes(client):
@@ -128,7 +127,7 @@ class CommandAndToolTests(unittest.TestCase):
     """`knowledge concepts search` is the handler `knowledge_concept_search`: one answer for the hosted tool and the command line."""
 
     def search(self, *, index=None, **arguments):
-        from papyrus_content.mcp_tools import Principal, StaffReads
+        from papyrus_content.command_runner import Principal, StaffReads
 
         with mock.patch("papyrus_content.concept_search.default_provider", return_value=index):
             return StaffReads(with_extra_nodes(site())).knowledge_concept_search(Principal("staff", "editor"), **arguments)
@@ -143,7 +142,7 @@ class CommandAndToolTests(unittest.TestCase):
         self.assertEqual(listed["acceptedConcepts"], len(listed["results"]))
 
     def test_a_missing_query_is_an_error(self):
-        from papyrus_content.mcp_tools import InvalidArgument
+        from papyrus_content.command_runner import InvalidArgument
 
         with self.assertRaises(InvalidArgument):
             self.search(index=FakeIndex())
@@ -152,11 +151,6 @@ class CommandAndToolTests(unittest.TestCase):
         data = self.search(index=None, query="privacy")
         self.assertEqual(data["results"][0]["name"], "Privacy")
         self.assertIn("only names were matched", data["indexNote"])
-
-    def test_the_agent_tool_is_closed_and_read_only(self):
-        self.assertIs(story_signal_tools()["papyrus_search_concepts"][1]["additionalProperties"], False)
-        with self.assertRaises(ValueError):
-            call_story_signal_tool("papyrus_search_concepts", {"query": "x", "state": "accepted"}, site())
 
 
 def add_nodes(client, *pairs):
@@ -224,7 +218,7 @@ class MissingKeyTests(unittest.TestCase):
         self.assertTrue(result["embeddingKeyProblem"])
         for phrase in ("OPENAI_API_KEY", "signed-in editor lane has no embedding key", "references search", "follow-up"):
             self.assertIn(phrase, result["indexNote"])
-        from papyrus_content.mcp_tools import Principal, StaffReads
+        from papyrus_content.command_runner import Principal, StaffReads
 
         with mock.patch("papyrus_content.concept_search.default_provider", return_value=Broken()):
             answer = StaffReads(site()).knowledge_concept_search(Principal("staff", "editor"), query="no such name")

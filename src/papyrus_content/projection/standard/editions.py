@@ -242,7 +242,7 @@ def edition_settings(standard: StandardSettings, tag: str, prefix: str, strings:
     home_page = dataclasses.replace(standard.home_page, forum=None) if pages and standard.home_page is not None else None   # the pages' References and threads; no thread pages of its own
     hrefs = edition_nav_hrefs(standard)
     moved = {f"/{section.base}/": f"/{translate_path(edition_base(standard, section), segments)}/" for section in standard.sections if section.base}
-    #: ``(the address the edition used before its segments were translated, the address now)`` for each section: the edge redirects the first to the second.
+    #: ``(the address the edition used before its segments were translated, the address now)`` for each section: the page at the first is removed once the second is written; nothing redirects.
     moved_paths = tuple((english, now) for section in standard.sections if section.base
                         for english, now in [(edition_base(standard, section), translate_path(edition_base(standard, section), segments))] if english != now) + tuple(
         (original.path, custom.path) for original in standard.pages for custom in pages if original.id == custom.id and original.path != custom.path)
@@ -275,7 +275,6 @@ def edition_settings(standard: StandardSettings, tag: str, prefix: str, strings:
         footer_family=None,
         footer_text=localized(standard.footer_text, strings, "footer.text"),
         home_link_label=strings["home.label"],
-        exact_redirects=(),
         pattern_redirects=(),
         sitemap_extra=(),
         listings=dataclasses.replace(standard.listings, tags=False, page_suffix=strings["listing.pageSuffix"]),

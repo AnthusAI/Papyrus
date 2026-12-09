@@ -1,12 +1,10 @@
-"""Where projected pages go: a local directory, an S3 bucket behind CloudFront, a redirect store."""
+"""Where projected pages go: a local directory or an S3 bucket behind CloudFront."""
 
 from __future__ import annotations
 
 import hashlib
 import mimetypes
-import random
 import re
-import time
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
@@ -33,7 +31,6 @@ IMMUTABLE_KEY_PREFIXES = ("assets/responsive/", "_next/static/")
 HASHED_FILE_NAME = re.compile(r"[.-][0-9a-f]{8,}\.[A-Za-z0-9]+$")
 VERSION_METADATA_KEY = "papyrus-version"
 INPUTS_METADATA_KEY = "papyrus-inputs"
-KEY_VALUE_STORE_BATCH_SIZE = 50
 CONTENT_TYPES_BY_SUFFIX = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -338,86 +335,3 @@ class TargetedCloudFrontInvalidator:
         if skipped:
             raise InvalidationCapped(listed, skipped, self._cap)
         return listed
-
-
-class RedirectStore(Protocol):
-    def put_all(self, redirects: dict[str, str]) -> None: ...
-
-    def delete_all(self, sources: list[str]) -> None: ...
-
-    def list_all(self) -> dict[str, str]: ...
-
-    def get(self, source: str) -> str | None: ...
-
-
-KEY_VALUE_STORE_CONFLICT_CODES = frozenset({"ConflictException", "PreconditionFailed", "PreconditionFailedException"})
-KEY_VALUE_STORE_CONFLICT_ATTEMPTS = 8
-
-
-def key_value_store_conflict(error: Exception) -> bool:
-    """A concurrent update moved the store's ETag: the service answers ValidationException "Pre-Condition failed"."""
-    details = getattr(error, "response", {}).get("Error", {})
-    if str(details.get("Code", "")) in KEY_VALUE_STORE_CONFLICT_CODES:
-        return True
-    return str(details.get("Code", "")) == "ValidationException" and "Pre-Condition" in str(details.get("Message", error))
-
-
-class KeyValueStoreRedirects:
-    """CloudFront KeyValueStore: request path to redirect target, read by the edge function."""
-
-    def __init__(self, key_value_store_arn: str, kvs_client: Any = None) -> None:
-        if kvs_client is None:
-            import boto3
-
-            kvs_client = boto3.client("cloudfront-keyvaluestore")
-        self._arn = key_value_store_arn
-        self._kvs = kvs_client
-
-    def _etag(self) -> str:
-        return self._kvs.describe_key_value_store(KvsARN=self._arn)["ETag"]
-
-    def _update(self, *, puts: list[dict[str, str]], deletes: list[dict[str, str]]) -> None:
-        for attempt in range(KEY_VALUE_STORE_CONFLICT_ATTEMPTS):
-            arguments: dict[str, Any] = {"KvsARN": self._arn, "IfMatch": self._etag()}
-            if puts:
-                arguments["Puts"] = puts
-            if deletes:
-                arguments["Deletes"] = deletes
-            try:
-                self._kvs.update_keys(**arguments)
-                return
-            except Exception as error:  # noqa: BLE001 - a concurrent writer moved the ETag; retry with a fresh one
-                if not key_value_store_conflict(error) or attempt == KEY_VALUE_STORE_CONFLICT_ATTEMPTS - 1:
-                    raise
-                time.sleep(random.random() * 0.05 * (attempt + 1))
-
-    def put_all(self, redirects: dict[str, str]) -> None:
-        entries = [{"Key": source, "Value": target} for source, target in redirects.items()]
-        for start in range(0, len(entries), KEY_VALUE_STORE_BATCH_SIZE):
-            self._update(puts=entries[start : start + KEY_VALUE_STORE_BATCH_SIZE], deletes=[])
-
-    def delete_all(self, sources: list[str]) -> None:
-        entries = [{"Key": source} for source in sources]
-        for start in range(0, len(entries), KEY_VALUE_STORE_BATCH_SIZE):
-            self._update(puts=[], deletes=entries[start : start + KEY_VALUE_STORE_BATCH_SIZE])
-
-    def get(self, source: str) -> str | None:
-        try:
-            return str(self._kvs.get_key(KvsARN=self._arn, Key=source)["Value"])
-        except Exception as error:  # noqa: BLE001 - only "no such key" is an expected absence
-            if str(getattr(error, "response", {}).get("Error", {}).get("Code", "")) == "ResourceNotFoundException":
-                return None
-            raise
-
-    def list_all(self) -> dict[str, str]:
-        found: dict[str, str] = {}
-        token: str | None = None
-        while True:
-            arguments: dict[str, Any] = {"KvsARN": self._arn}
-            if token:
-                arguments["NextToken"] = token
-            page = self._kvs.list_keys(**arguments)
-            found.update({entry["Key"]: entry["Value"] for entry in page.get("Items", [])})
-            token = page.get("NextToken")
-            if not token:
-                return found

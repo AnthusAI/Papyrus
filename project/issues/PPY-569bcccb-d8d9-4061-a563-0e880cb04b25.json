@@ -10,9 +10,17 @@
   "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e78a832d-7345-434f-ac3a-54da3a610844",
+      "author": "home",
+      "text": "MoM PR https://github.com/AnthusAI/Machines-on-Machines/pull/476. tools/measure_section_page.cjs now reports each prominence row (columns across, holes, anchor spans, picture heights on the rhythm); features/prominence.feature and features/text-size.feature run at 375, 820, 1280 and 1440px with Playwright: at most three across, no holes, anchors span, heights on the 4px rhythm (3px scaled), text floors met. Seven older scenarios fail identically on origin/develop (image-ratio home, language-chrome nav, reference-lists whole rows).",
+      "created_at": "2026-12-09T17:36:58.443436Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:52:04.262726Z",
-  "updated_at": "2026-12-09T15:52:04.262786Z",
+  "updated_at": "2026-12-09T17:36:58.443655Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

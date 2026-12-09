@@ -35,7 +35,6 @@ Everything Amplify Gen 2 and the services allow takes the key: the Amplify model
 
 - Amplify secrets (secret("GOOGLE_CLIENT_ID") and the other secret() values): Amplify Gen 2 stores them in SSM under /amplify/<app id>/ with the AWS-managed key and has no hook to choose another key.
 - SecureString parameters made by custom resources (plugins that write one, such as newsletter): the shared stack runs no plugin that does; a plugin turned on later must be given the key by its custom resource handler.
-- CloudFront KeyValueStore of the projection publication: CloudFront key value stores have no KMS option; the store holds redirects only, no tenant content.
 - Cognito user pool: Cognito encrypts with AWS-owned keys and offers no customer-managed key.
 - AppSync API: AppSync encrypts at rest with AWS-owned keys and offers no customer-managed key; the data lives in the tables and bucket, which take the key.
 - Lambda environment variables and code: the Amplify function constructs expose no KMS key for them; the variables hold names and settings, no secrets.

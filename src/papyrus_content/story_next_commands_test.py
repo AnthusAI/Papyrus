@@ -5,7 +5,7 @@ import pytest
 
 from .command_grammar import CommandLineError, Run, parse_command, tokenize
 from .command_registry import BY_PATH
-from .mcp_tools import _revision
+from .command_runner import _revision
 from .newsroom_process import LIVE
 from .story_next_commands import SAMPLE_VALUES, next_stage_after, suggestions
 

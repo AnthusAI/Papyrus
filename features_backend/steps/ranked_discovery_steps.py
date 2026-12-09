@@ -10,7 +10,7 @@ from behave import given, then, when
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ranked_discovery_support import SearchSite, days_ago, lineages  # noqa: E402
 
-from papyrus_content.mcp_tools import ToolForbidden  # noqa: E402
+from papyrus_content.command_runner import ToolForbidden  # noqa: E402
 from papyrus_content.search_document import store  # noqa: E402
 
 

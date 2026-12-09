@@ -8,7 +8,7 @@ from papyrus_content import story_operations
 from papyrus_content.command_grammar import tokenize, parse_command, Run, CommandLineError
 from features_backend.fixtures.tool_session import call_tool
 from features_backend.fixtures.tool_session import call_tool as call_unified_tool
-from papyrus_content.mcp_tools import Principal, _revision
+from papyrus_content.command_runner import Principal, _revision
 from papyrus_content.mcp_story_commands_test import CURRENT, Site, Staff
 from papyrus_content.story_operations_test import AGENT, EDITOR, NEWSROOM, NOW, Serving, World, current_relation, error_code, publish_the_story
 from papyrus_content.story_next_commands import suggestions
@@ -63,7 +63,7 @@ def newsroom_rows(context):
 
 @when('the editor completes a step called "{step}"')
 def complete_step(context, step):
-    from papyrus_content.mcp_tools import ToolError
+    from papyrus_content.command_runner import ToolError
 
     try:
         context.answer = unified(context.staff, "papyrus_write", f"stories complete-step story-1 --step {step}")
@@ -275,11 +275,11 @@ def names_unpublish(context):
     assert error_code(context.answer) == "story-published" and "stories unpublish" in context.answer["errors"][0]["message"]
 
 
-@when("the editor retires it into a Story that is not published")
+@when("the editor retires a Story that was never published")
 def retire(context):
     context.world.services.projector = lambda client: None
     context.world.services.schedule = lambda client: None
-    context.answer = context.world.run("retire", **context.world.quote(), redirectTo="nowhere")
+    context.answer = context.world.run("retire", **context.world.quote())
 
 
 @then("the retirement is refused and nothing changes")
@@ -389,7 +389,7 @@ def never_saved(context):
 
 @when("the editor reads it, moves it to the next stage and then retitles it")
 def read_move_retitle(context):
-    from papyrus_content.mcp_tools import StaffReads
+    from papyrus_content.command_runner import StaffReads
 
     class Reading(StaffReads):
         def _story_versions(self, lineage_id):
@@ -539,7 +539,7 @@ def checkout_with_types(context, first, second):
 
 @when('the editor creates a Story of type "{name}" and updates a Story to type "{same}"')
 def create_and_update_with_type(context, name, same):
-    from papyrus_content.mcp_tools import InvalidArgument
+    from papyrus_content.command_runner import InvalidArgument
 
     context.refusals = []
     for call in (lambda: context.staff.story_create(Principal("staff", "cli"), title="T", type=name),

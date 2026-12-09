@@ -6,7 +6,7 @@ import json
 import pytest
 
 from features_backend.fixtures.tool_session import call_tool
-from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden
+from .command_runner import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolForbidden
 
 EDITOR = Principal("staff", "someone", is_agent=True)
 CLI = Principal("staff", "cli")
@@ -61,7 +61,7 @@ OPERATION_CALLS = [
     ("story_update", "update", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "slug": "x-y"}, {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "slug": "x-y"}),
     ("story_move_stage", "move_stage", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "stage": "copywriting"}, None),
     ("story_spike", "spike", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "reason": "why"}, None),
-    ("story_retire", "retire", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "redirectTo": "t"}, None),
+    ("story_retire", "retire", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r"}, None),
     ("story_delete", "delete", {"lineageId": "s", "expectedCurrentVersionId": "v", "expectedRevision": "r", "reason": "why"}, None),
     ("story_publish", "publish", {"lineageId": "s", "expectedCurrentVersionId": "v"}, None),
     ("story_unpublish", "unpublish", {"lineageId": "s", "expectedCurrentVersionId": "v", "reason": "why"}, None),
@@ -156,7 +156,7 @@ def test_set_rating_dry_run_writes_nothing():
 
 
 def _revision():
-    from .mcp_tools import _revision
+    from .command_runner import _revision
 
     return _revision(CURRENT)
 

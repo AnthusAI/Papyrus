@@ -338,7 +338,7 @@ In the order suggested.
 | 6 | The name "pod", `papyrus pods ...` | Yes. |
 | 7 | Keys keep Papyrus's spelling | Yes. The new keys follow suit: `announces`, `supersedes`, `dedupeKey`, `releaseAt`. |
 | 8 | Ids are random UUIDs | Yes. An Announcement's once-only key is separate from its id. |
-| 9 | `aliases` are other names; old addresses go in `redirects` | Yes. |
+| 9 | `aliases` are other names; old addresses go in `redirects` | Yes. Superseded 2026-12-09 (PPY-461dbb): Papyrus keeps no redirect store. |
 | 10 | Widen `cites` and `authored_by` to Stories | Yes. Add `announces` (Announcement to Story) and `supersedes` (Delivery to Delivery) in the same change. |
 | 11 | No copy of the ontology inside each pod | Yes. |
 | 12 | First real load: the Pilobolus wiki | Yes. The Anth.us knowledge base second. |

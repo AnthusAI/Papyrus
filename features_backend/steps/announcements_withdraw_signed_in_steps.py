@@ -21,7 +21,7 @@ from announcement_records_steps import delivery_row  # noqa: E402
 from papyrus_content.announcements import deliveries, edit_handlers, handlers, list_handlers, review_handlers  # noqa: E402
 from papyrus_content.announcements.records import BLOCKED, FAILED  # noqa: E402
 from papyrus_content.image_service import handle  # noqa: E402
-from papyrus_content.mcp_tools import StaffReads  # noqa: E402
+from papyrus_content.command_runner import StaffReads  # noqa: E402
 
 EDITOR_GROUPS = ["editor"]
 

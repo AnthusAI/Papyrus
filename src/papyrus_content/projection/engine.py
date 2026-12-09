@@ -5,9 +5,11 @@ the site untouched. Writes follow one order so a reader never meets a link to
 a page that does not exist yet or no longer exists:
 
 * published item: its pages, then the listing pages that changed, then the
-  pages that went away, then redirects, then the item's state;
+  pages that went away, then the item's state;
 * unpublished item: the listing pages that changed, then the item's pages are
-  deleted, then its redirects, then its state.
+  deleted, then its state.
+
+A page that goes away is simply gone: Papyrus keeps no redirect for it (PPY-461dbb), so its old address answers not found.
 
 A listing page is re-rendered when, and only when, the inputs the projector
 declares for it differ between the site as it was projected before this change
@@ -46,11 +48,10 @@ from .item_state import (
 )
 from .model import ItemSummary, ProjectionReport, SiteIndex, site_signature
 from .plugins import PLUGIN_PAGE_PREFIXES, is_plugin_runtime_key
-from .projector import SiteProjector, normalized_redirect_source
-from .retired import Registry, entry_for, read_registry, registry_redirects, write_registry
+from .projector import SiteProjector
 from .source import ProjectionSourceError, PublishedContentSource, replace_item
 from ..page_refresh.marker import with_source_version
-from .writers import STATE_PREFIX, PageWriter, RedirectStore, StoredObject, body_etag, request_paths_for_key
+from .writers import STATE_PREFIX, PageWriter, StoredObject, body_etag
 
 LOGGER = logging.getLogger("papyrus.projection")
 MAXIMUM_ROUNDS = 3
@@ -123,7 +124,6 @@ class ProjectionContext:
     projector: SiteProjector
     writer: PageWriter
     invalidate: Callable[[list[str]], list[str]] | None = None
-    redirect_store: RedirectStore | None = None
     keep_state: bool = True
     maximum_rounds: int = MAXIMUM_ROUNDS
     defer_follow_up: bool = False
@@ -288,60 +288,20 @@ def _item_keys(context: ProjectionContext, site: SiteIndex) -> set[str]:
     return {key for summary in site.items for key in context.projector.item_page_paths(summary)}
 
 
-def _canonical_path(projector, key: str) -> str:
-    """The public path of a page: the projector's own (``urls.style: clean`` serves ``x.html`` at ``/x``), else the stored key's."""
-    canonical = getattr(projector, "canonical_path", None)
-    return canonical(key) if canonical is not None else request_paths_for_key(key)[0]
+def _moved_to_id_addresses(projector, states, rendered) -> set[str]:
+    """The former page keys of the items in ``states`` whose current page is among ``rendered``.
 
-
-def _request_paths(projector, key: str) -> tuple[str, ...]:
-    """Every path a request for the page can use: the canonical one first, then the stored key's own paths."""
-    return tuple(dict.fromkeys((_canonical_path(projector, key), *request_paths_for_key(key))))
-
-
-def _moved_redirects(projector, state: ItemState | None, live_keys: set[str]) -> dict[str, str]:
-    if state is None or not state.page_keys or not state.former_page_keys:
-        return {}
-    target = _canonical_path(projector, state.page_keys[0])
-    moved: dict[str, str] = {}
-    for former in state.former_page_keys:
-        if former in live_keys:
+    Such a key is a page that moved, not one that was lost, so the deletion guard does not count it: the old page is deleted and its address answers not
+    found, with no redirect. Only the switch to id addresses moves every page at once; on any other site a remembered page that nothing renders is exactly what
+    the guard exists to stop, so nothing is exempt there."""
+    moved: set[str] = set()
+    if not getattr(projector, "id_addresses", False):
+        return moved
+    for state in states:
+        if not any(key in rendered for key in state.page_keys):
             continue
-        for source in _request_paths(projector, former):
-            if source != target:
-                moved[source] = target
+        moved.update(former for former in state.former_page_keys if former not in rendered)
     return moved
-
-
-def _read_retired(context: ProjectionContext) -> Registry:
-    """The register of retired Stories (``retired.py``); empty on a projection that keeps no state."""
-    return read_registry(context.writer) if context.keep_state else {}
-
-
-def _redirects_for(
-    context: ProjectionContext, site: SiteIndex, state: ItemState | None, registry: Registry | None = None
-) -> dict[str, str]:
-    live_keys = _item_keys(context, site)
-    retired = registry_redirects(context.projector, site, _read_retired(context) if registry is None else registry)
-    return {**retired, **context.projector.redirects(site), **_moved_redirects(context.projector, state, live_keys)}
-
-
-REDIRECT_LOOKUP_LIMIT = 10
-
-
-def _apply_redirect_difference(
-    context: ProjectionContext, report: ProjectionReport, old: dict[str, str], new: dict[str, str]
-) -> None:
-    if context.redirect_store is None:
-        return
-    puts = {source: target for source, target in new.items() if old.get(source) != target}
-    deletes = sorted(set(old) - set(new))
-    if puts:
-        context.redirect_store.put_all(puts)
-        report.redirects_written += len(puts)
-    if deletes:
-        context.redirect_store.delete_all(deletes)
-        report.redirects_deleted += len(deletes)
 
 
 def _run_follow_up(context: ProjectionContext, report: ProjectionReport, item_id: str) -> None:
@@ -351,22 +311,6 @@ def _run_follow_up(context: ProjectionContext, report: ProjectionReport, item_id
     report.skipped.extend(follow_up.skipped)
     report.errors.extend(follow_up.errors)
     report.follow_up_item_pages = False
-
-
-def _release_redirects_for_new_pages(context: ProjectionContext, report: ProjectionReport, new_keys) -> None:
-    """A page that takes over a path an earlier rename redirected away must not stay shadowed by that redirect."""
-    store = context.redirect_store
-    if store is None:
-        return
-    candidates = [source for key in sorted(new_keys) for source in _request_paths(context.projector, key)]
-    if len(candidates) > REDIRECT_LOOKUP_LIMIT:
-        present = store.list_all()  # a few list calls cost less than a billed read per path
-        shadowing = [source for source in candidates if source in present]
-    else:
-        shadowing = [source for source in candidates if store.get(source) is not None]
-    if shadowing:
-        store.delete_all(shadowing)
-        report.redirects_deleted += len(shadowing)
 
 
 def _finish(context: ProjectionContext, report: ProjectionReport) -> ProjectionReport:
@@ -407,12 +351,10 @@ def _updated_state(previous: ItemState | None, current: ItemSummary, page_keys: 
 
 def _log(item_id: str, report: ProjectionReport) -> None:
     LOGGER.info(
-        "projection item=%s written=%s deleted=%s redirects=%s/%s rounds=%s followUp=%s",
+        "projection item=%s written=%s deleted=%s rounds=%s followUp=%s",
         item_id,
         report.written,
         report.deleted,
-        report.redirects_written,
-        report.redirects_deleted,
         report.rounds,
         report.follow_up_item_pages,
     )
@@ -430,7 +372,7 @@ def _merge_sibling_states(own: ItemState | None, siblings: list[ItemState]) -> I
 
     Publishing a different version of a story (``<lineage>-v<n>``) changes the published row's source item, so pages
     written while another version was published stay remembered under that version's id, in states nothing reads
-    again. Merging them lets the pages those states own be deleted and their addresses redirected. The merged
+    again. Merging them lets the pages those states own be deleted. The merged
     ``page_keys`` are every page any version left in the store, the item's own first.
     """
     if not siblings:
@@ -511,8 +453,6 @@ def _project_translations(context: ProjectionContext, report: ProjectionReport, 
 def _absorb(report: ProjectionReport, other: ProjectionReport) -> None:
     for name in ("written", "deleted", "invalidated", "unpurged", "invalidation_capped", "errors", "skipped", "unchanged", "unrenderable"):
         getattr(report, name).extend(getattr(other, name))
-    report.redirects_written += other.redirects_written
-    report.redirects_deleted += other.redirects_deleted
     report.follow_up_item_pages = report.follow_up_item_pages or other.follow_up_item_pages
     report.rounds = max(report.rounds, other.rounds)
 
@@ -530,23 +470,11 @@ def _project_publication(
     listing_pages = projector.listing_pages(site, dirty) if dirty else {}
     page_keys = tuple(sorted(item_pages))
     state = _updated_state(previous_state, current, page_keys)
-    registry_before = _read_retired(context)
-    registry = registry_before
-    if registry_before and previous_state is not None and not previous_state.projected:
-        registry = _without_lineage(registry_before, current.lineage_id or context.source.lineage_id_of(current.item_id))
-    old_redirects = _redirects_for(context, site_before, previous_state, registry_before)
-    new_redirects = _redirects_for(context, site, state, registry)
-    if registry != registry_before and context.keep_state:
-        write_registry(context.writer, registry)   # a restored Story's addresses are pages again, not redirects
 
     _write_item_pages(context, report, item_pages, {key: current.version_number for key in item_pages})
     report.item_paths = list(page_keys)
     _write_listing_pages(context, report, listing_pages, inputs)
-    _apply_redirect_difference(context, report, old_redirects, new_redirects)
-    _release_redirects_for_new_pages(
-        context, report, set(page_keys) - (set(previous_state.page_keys) if previous_state else set())
-    )
-    # Pages go last: an address that moved is already a redirect when its page is removed.
+    # Pages go last: the new pages are written before the old ones are removed.
     if previous_state is not None:
         _delete_pages(context, report, set(previous_state.page_keys) - set(page_keys) - set(inputs))
     _delete_pages(context, report, removed - _item_keys(context, site))
@@ -573,36 +501,15 @@ def _render_dependents(context: ProjectionContext, report: ProjectionReport, bef
         _write_item_pages(context, report, pages, {key: summary.version_number for key in pages})
 
 
-def _without_lineage(registry: Registry, lineage_id: str | None) -> Registry:
-    return {key: entry for key, entry in registry.items() if key != lineage_id}
-
-
-def _retired_entry(context: ProjectionContext, item_id: str, retirement, state: ItemState | None):
-    """The register entry for a retired Story: every address the projection remembers for it and every version that was served."""
-    remembered = [*(state.page_keys if state else ()), *(state.former_page_keys if state else ())]
-    return entry_for(context.projector, item_id, retirement.lineage_id, retirement.to_lineage, retirement.summaries, remembered)
-
-
 def _project_removal(
     context: ProjectionContext, report: ProjectionReport, item_id: str, previous_state: ItemState | None, site: SiteIndex
 ) -> None:
     projector = context.projector
-    retire = getattr(context.source, "retirement", None)
-    retirement = retire(item_id) if retire is not None and context.keep_state else None
-    registry_before = _read_retired(context)
-    if retirement is not None:
-        registry = {**registry_before, retirement.lineage_id: _retired_entry(context, item_id, retirement, previous_state)}
-    elif registry_before and context.keep_state:
-        registry = _without_lineage(registry_before, context.source.lineage_id_of(item_id))   # a retirement that was undone (`stories retire --undo`)
-    else:
-        registry = registry_before
     if previous_state is not None and previous_state.projected:
         previous = previous_state.summary
         page_keys = previous_state.page_keys
     elif previous_state is not None:
-        if registry == registry_before:
-            return
-        previous, page_keys = previous_state.summary, ()   # unpublished earlier and retired now: only the redirects are new
+        return   # unpublished earlier: its pages are already gone
     else:
         try:
             previous = context.source.item_summary(item_id)
@@ -613,10 +520,6 @@ def _project_removal(
     dirty, removed, inputs = _listing_difference(projector, site_before, site)
     report.follow_up_item_pages = projector.shared_inputs(site_before) != projector.shared_inputs(site)
     listing_pages = projector.listing_pages(site, dirty) if dirty else {}
-    old_redirects = _redirects_for(context, site_before, previous_state, registry_before)
-    new_redirects = _redirects_for(context, site, None, registry)
-    if registry != registry_before:
-        write_registry(context.writer, registry)   # before the redirect store, so a failed projection is redone from the same register
 
     _write_listing_pages(context, report, listing_pages, inputs)
     if report.follow_up_item_pages and not context.defer_follow_up:
@@ -625,7 +528,6 @@ def _project_removal(
     _delete_pages(context, report, set(page_keys) - set(inputs))
     report.item_paths = list(page_keys)
     _delete_pages(context, report, removed - _item_keys(context, site))
-    _apply_redirect_difference(context, report, old_redirects, new_redirects)
     tombstone = ItemState(
         summary=previous,
         page_keys=(),
@@ -641,7 +543,7 @@ def project_removals(context: ProjectionContext, item_ids: Collection[str]) -> P
     """Take the pages of items that were unpublished off the site, in one pass.
 
     ``item_ids`` are the source item ids of the pages that were live (the ids their projection state is kept under). An id that is
-    still published is left alone. The listing pages are repaired against the data as it stands, then the pages, redirects and
+    still published is left alone. The listing pages are repaired against the data as it stands, then the pages and
     state of the removed items go: the work of a reconcile for exactly these items, without the scan of the whole store, and
     without ``project_all``'s refusal to delete (that guard exists for a wrong configuration; here the caller names what leaves).
     """
@@ -815,29 +717,11 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
     known = {found["itemId"] for found in report.unrenderable}
     report.unrenderable.extend(found for found in skipped_by_listings if found["itemId"] not in known)
     live_keys = _item_keys(context, site)
-    redirects = {**registry_redirects(projector, site, _read_retired(context)), **projector.redirects(site)}
-    for state in states:
-        redirects.update(_moved_redirects(context.projector, state, live_keys))
     planned = leftovers - live_keys - set(inputs)
-    _guard_deletions(context, planned, dropped)
+    _guard_deletions(context, planned - _moved_to_id_addresses(projector, states, rendered), dropped)
     _write_static(context, report, projector.static_files())
     _write_item_pages(context, report, rendered, _versions_by_page(context, site))
     _write_listing_pages(context, report, listings, inputs)
-    if context.redirect_store is not None:
-        current = context.redirect_store.list_all()
-        changed = {source: target for source, target in redirects.items() if current.get(source) != target}
-        if changed:
-            context.redirect_store.put_all(changed)
-        report.redirects_written = len(changed)
-        # A path that is a page now never stays a redirect: an entry left by an earlier layout (a basePath that moved
-        # back and forth) would otherwise loop with the redirect that points at the page.
-        served = {path for key in (*rendered, *listings) for path in _request_paths(projector, key)}
-        shadowing = sorted(source for source in current if source in served and source not in redirects)
-        if shadowing:
-            context.redirect_store.delete_all(shadowing)
-            report.redirects_deleted += len(shadowing)
-    # After the redirects: a page an old address pointed at is removed only once the edge already answers that address with a redirect,
-    # so a layout change (a translated path segment) never leaves a window in which an old address is a 404.
     _delete_pages(context, report, planned)
     if context.keep_state:
         for state in states:
@@ -883,8 +767,6 @@ class ReconcileReport:
     stale_listings: list[str] = field(default_factory=list)
     orphan_pages: list[str] = field(default_factory=list)
     protected_pages: list[str] = field(default_factory=list)  # plugin pages nothing here expects; never deleted, never counted as drift
-    redirects_repaired: int = 0
-    redirects_unexpected: int = 0
     projected_everything: bool = False
     dry_run: bool = False
     errors: list[str] = field(default_factory=list)
@@ -896,7 +778,6 @@ class ReconcileReport:
             or self.removed_items
             or self.stale_listings
             or self.orphan_pages
-            or self.redirects_repaired
         )
 
     @property
@@ -913,8 +794,6 @@ class ReconcileReport:
             "staleListings": list(self.stale_listings),
             "orphanPages": list(self.orphan_pages),
             "protectedPluginPages": list(self.protected_pages),
-            "redirectsRepaired": self.redirects_repaired,
-            "redirectsUnexpected": self.redirects_unexpected,
             "projectedEverything": self.projected_everything,
             "errors": list(self.errors),
         }
@@ -1053,7 +932,6 @@ def _reconcile(context: ProjectionContext, *, dry_run: bool, only: str | None = 
         _delete_pages(context, cleanup, report.orphan_pages)
         _finish(context, cleanup)
 
-    _reconcile_redirects(context, report, site, dry_run)
     return report
 
 
@@ -1063,8 +941,7 @@ def remove_superseded_pages(context: ProjectionContext, report: ReconcileReport)
     Two kinds are proven, both only after a full render, which has already written every page the site has now:
 
     - the old address of a page that is written now (``superseded_page_keys``: an edition whose path segments were translated, ``es/articles/`` for
-      ``es/articulos/``): when that page is in the store, and a redirect the edge answers for the old address exists (the redirect store holds it) or none is
-      expected for it;
+      ``es/articulos/``): when that page is in the store; the old address then answers not found, there is no redirect;
     - the file of a paged Reference list chunk that the list no longer has (``stale_reference_list_files``): the chunks are named by the Reference that starts
       them, so a list that changes leaves the files of the chunks that went, in each language edition (``es/reference-lists/...``). Nothing links to them.
 
@@ -1079,15 +956,10 @@ def remove_superseded_pages(context: ProjectionContext, report: ReconcileReport)
         candidates = [key for key in report.orphan_pages if key in superseded]
         proven: list[str] = []
         if candidates:
-            expected = context.projector.redirects(site)
-            current = context.redirect_store.list_all() if context.redirect_store is not None else None
             stored = {entry.key for entry in context.writer.list()}
             for key in candidates:
                 if superseded[key] not in stored:
                     continue   # the replacement is not there: the old page may be the only one
-                sources = [path for path in _request_paths(context.projector, key) if path in expected]
-                if sources and (current is None or any(current.get(path) != expected[path] for path in sources)):
-                    continue   # an address that should redirect does not yet: removing the page would make it a 404
                 proven.append(key)
         if stale_of is not None:
             proven.extend(sorted(stale_of(report.orphan_pages) - set(proven)))
@@ -1122,27 +994,18 @@ def _guard_reconcile(
 
 
 def _remove_items(context: ProjectionContext, item_ids: list[str], site: SiteIndex) -> ProjectionReport:
-    """Remove the pages, redirects and state of items that are no longer published, in one pass.
+    """Remove the pages and state of items that are no longer published, in one pass.
 
     The listing pages were already repaired against ``site``, so nothing links to
     these items by the time their pages are deleted.
     """
     cleanup = ProjectionReport()
     keep = _item_keys(context, site) | set(context.projector.listing_inputs(site))
-    stale_redirects: set[str] = set()
-    registry_before = _read_retired(context)
-    registry = dict(registry_before)
-    retire = getattr(context.source, "retirement", None)
     for item_id in item_ids:
         state = read_item_state(context.writer, item_id)
-        retirement = retire(item_id) if retire is not None and context.keep_state else None
-        if retirement is not None:
-            registry[retirement.lineage_id] = _retired_entry(context, item_id, retirement, state)
         if state is None or not state.projected:
             continue
         _delete_pages(context, cleanup, set(state.page_keys) - keep)
-        stale_redirects.update(normalized_redirect_source(alias) for alias in state.summary.aliases)
-        stale_redirects.update(_moved_redirects(context.projector, state, set()))
         if context.keep_state:
             write_item_state(
                 context.writer,
@@ -1152,35 +1015,5 @@ def _remove_items(context: ProjectionContext, item_ids: list[str], site: SiteInd
                     former_page_keys=tuple(dict.fromkeys([*state.former_page_keys, *state.page_keys])),
                 ),
             )
-    if registry != registry_before:
-        write_registry(context.writer, registry)
-    retired_redirects = registry_redirects(context.projector, site, registry)
-    if context.redirect_store is not None and retired_redirects:
-        current = context.redirect_store.list_all()
-        changed = {source: target for source, target in retired_redirects.items() if current.get(source) != target}
-        if changed:
-            context.redirect_store.put_all(changed)
-    if context.redirect_store is not None and stale_redirects:
-        present = set(context.redirect_store.list_all())
-        gone = sorted((stale_redirects & present) - set(retired_redirects))
-        if gone:
-            context.redirect_store.delete_all(gone)
     cleanup.written.extend(project_item_pages(context, finish=False).written)
     return _finish(context, cleanup)
-
-
-def _reconcile_redirects(context: ProjectionContext, report: ReconcileReport, site: SiteIndex, dry_run: bool) -> None:
-    store = context.redirect_store
-    if store is None:
-        return
-    expected = {**registry_redirects(context.projector, site, _read_retired(context)), **context.projector.redirects(site)}
-    live_keys = _item_keys(context, site)
-    for summary in site.items:
-        state = read_item_state(context.writer, summary.item_id) if context.keep_state else None
-        expected.update(_moved_redirects(context.projector, state, live_keys))
-    current = store.list_all()
-    missing = {source: target for source, target in expected.items() if current.get(source) != target}
-    report.redirects_unexpected = len(set(current) - set(expected))
-    report.redirects_repaired = len(missing)
-    if missing and not dry_run:
-        store.put_all(missing)

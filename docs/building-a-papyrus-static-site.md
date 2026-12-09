@@ -2,7 +2,7 @@
 
 A Markus static site is a `web/` folder and nothing else. Papyrus core renders it: pages, listings, tags, sitemap,
 robots.txt, a 404 page, RSS and Atom feeds, and every head tag search engines and social cards read. A site
-supplies **settings** (`projection.json`), a **theme** (CSS and tokens), **brand assets**, **nav and redirect data**
+supplies **settings** (`projection.json`), a **theme** (CSS and tokens), **brand assets**, **nav and pattern-rule data**
 and, only when settings are not enough, a few **named hooks**. It does not write a projector, a sitemap writer, a
 feed generator or an edge function.
 
@@ -43,7 +43,7 @@ Every block is optional except `site.name`. Unknown keys are errors.
 | `fonts` | `stylesheet` (a font CSS URL; adds the `preconnect` links), `preconnect` |
 | `icons` | `icon`, `iconType`, `appleTouch`, `manifest`, `themeColor`, `themeColorDark` |
 | `environment` | `guard` (default `true`) |
-| `redirects` | `exact: {"/old/": "/new/"}`, `patterns: [{pattern, to, status, except}]` |
+| `redirects` | `patterns: [{pattern, to, status, except}]` (`exact` is rejected: Papyrus keeps no per-page redirects) |
 | `pages` | custom generated pages: `[{id, path, title, description, dependsOn, sitemap, noindex, form, source, image, imageAlt, socialTitle}]`; the body comes from the `main` or `page_body` hook, or from a page file named by `source` (see "Authored page files"); `path: ""` is the home page  `imageAlt` is the share image's alt text and `socialTitle` the og/twitter title when it differs from `title` |
 | `static` | `copy`: directories of `web/` published verbatim at the site root (an exported app, retained routes). They are never owned by the projector, so a reconcile does not delete them; css and assets stay reserved |
 | `showcase` | a logo wall fed from published items: `{section, path, title, description, kinds}` (see "Showcase") |
@@ -110,8 +110,8 @@ there is no other topic page. A type that is not `article` or `page` is projecte
 **Which types the newsroom offers.** `storyTypes` (`{"default": "article", "types": ["article", "post"]}`, both optional) names the Story types an editor can choose in
 the newsroom and the type a new Story gets. Without it the offered types are `article` plus every type in `urls.types`. It does not decide where pages live: a type
 the site offers but gives no `urls.types` entry (and no `listings.types` entry) is published nowhere, and the editor says "No public URL" under the Type field. See
-[content item lifecycle](content-item-lifecycle.md#story-types-and-sections). Changing a published Story's type moves its page to the new type's base and leaves a
-redirect from the old address.
+[content item lifecycle](content-item-lifecycle.md#story-types-and-sections). Changing a published Story's type moves its page to the new type's base; the old address
+answers not found.
 
 `aliases` on a section lists other stored `section` values that mean the same section, for data written before the ids were used
 (`"aws": { "base": "aws", "aliases": ["AWS"] }`). It lets a site key its sections on ids while the stored values are migrated.
@@ -123,7 +123,7 @@ redirect from the old address.
    This works with the data as it is, because an Item whose section is not declared still falls to its type.
 2. Prove it: `python -m papyrus_content.projection.url_compare compare --snapshot rows.json --old-static old/web --new-static new/web --plan plan.json`
    projects the site's published rows twice into temporary directories and diffs every generated path, the sitemap, the feeds and the
-   redirects (exit status 1 if any differ). `rows.json` is a read-only scan of the `PublishedItem` table; the tool never writes to a
+   configured redirect rules (exit status 1 if any differ). `rows.json` is a read-only scan of the `PublishedItem` table; the tool never writes to a
    backend or a bucket. With `--plan` the new side also has the migrated sections.
 3. Deploy the site change.
 4. Clear the stored values: `python -m papyrus_content.section_migration plan --site NAME --scan-dir scans --static web` prints what would
@@ -166,9 +166,9 @@ twin's By line (a Markdown link where there is a url), the HTML byline (a link w
 `x.html` and addresses it as `/x` (canonical URL, sitemap, feeds, links), for a site whose own edge maps extensionless
 requests to `.html` objects; listings stay at `/<base>/`. With `directory`, the edge function also redirects `/x.html` to
 `/x/` (except `/404.html`; a directory index file such as `/x/index.html` is served as it is) and a path with no extension
-and no trailing slash, `/x`, to `/x/`. `/404` serves the 404 page. Aliases on an item and slug
-renames become exact redirects in the KeyValueStore as before; with `clean` they point at the clean path (`/x`), and a renamed
-page's old `/old` and `/old.html` both redirect there. `redirects.exact` adds fixed ones.
+and no trailing slash, `/x`, to `/x/`. `/404` serves the 404 page. Papyrus keeps no per-page redirect store: an item's
+`aliases` and a renamed page's old address are not redirected, and the old address answers not found. The only redirects are
+the configured pattern rules below, the directory-style rules above and the www redirect.
 
 **Pattern redirects are data.** `redirects.patterns` rules such as
 
@@ -176,8 +176,8 @@ page's old `/old` and `/old.html` both redirect there. `redirects.exact` adds fi
 { "pattern": "^/blog/([^/]+)/$", "to": "/articles/$1/" }
 ```
 
-are compiled into the CloudFront Function at deploy time (`amplify/publication/redirect-rules.ts`), after the
-exact-match lookup and before the index rewrite. Patterns must be anchored (`^...$`), may use groups `$1`..`$9`,
+are compiled into the CloudFront Function at deploy time (`amplify/publication/redirect-rules.ts`), before
+the index rewrite. Patterns must be anchored (`^...$`), may use groups `$1`..`$9`,
 and may not use named groups, lookbehind or inline flags (Python and JavaScript read those differently; lookahead is fine). No site
 writes its own edge function for redirects. For an edge stack that the CMS backend does not deploy (a distribution
 that predates the site), `papyrus-infra compile-edge-function --static-dir web --out viewer-request.js` writes the same
@@ -223,7 +223,7 @@ link-only items are excluded. With no known origin the sitemap is an empty `urls
 first, `feeds.count` of them. Both carry permanent URLs as ids, categories, and `<lastBuildDate>` / `<updated>` from
 the newest entry. **Withdrawal:** an item that is unpublished, or becomes ineligible (`feed: false`, `draft: true`),
 leaves the selection and the next projection removes it from both files and the search data; the page's own
-fate is separate (a withdrawn item's alias can redirect). An item that returns keeps its id.
+fate is separate (a withdrawn item's address answers not found). An item that returns keeps its id.
 
 ## Listings and tags
 
@@ -324,20 +324,19 @@ error (prefix helpers with `_`):
 | `derive(summary)` | the item summary | a dict of derived fields (a tier, a week, a shape); available as `entry.derived`, part of every fingerprint, and how a site picks which row or card component renders |
 | `main(page)` | the page | the inside of `<main>` (any page kind), or `None` for the default; the standard skip link, masthead and footer stay. For pages whose content a site's own build renders (a data-driven results page) |
 | `page_body(page)` | the page | the whole body, or `None` for the default |
-| `item_filter(summary)` | the item summary | `False` leaves the item out of the site: no page, listing, tag, feed, sitemap entry or redirect |
+| `item_filter(summary)` | the item summary | `False` leaves the item out of the site: no page, listing, tag, feed or sitemap entry |
 | `source(summary, text, site)` | the summary, the item's own text (front matter included), a `HookSite` | the Markus source that is converted (lift legacy markup, add a heading block); the Markdown twin keeps the item's own text |
 | `item_transform(summary)` | the item summary | a `FragmentTransform` applied to the converted fragment (class vocabulary, block passthrough), or `None` |
 | `image_pipeline(pipeline)` | the `ImagePipeline` built from `images` | the pipeline to render with (`dataclasses.replace(pipeline, wrap=...)` sets the callbacks that are not data); only called when the site has images on (the default) |
 | `page_head(head, page)` | the `PageHead` (title, description, image, dates, JSON-LD) and the page | the head to build, usually `dataclasses.replace(head, ...)`; it reaches the description, Open Graph, Twitter and JSON-LD tags |
 | `page_finish(html, page)` | the finished page as text, the page | the text that is written; the last step, after `head_extra`, `body_class` and `page_body` |
 | `page_inputs(site)` | a `HookSite` | JSON-able data every page also renders from (a table of URLs it rewrites links with); every page is rendered again when it changes |
-| `redirects(site)` | a `HookSite` | exact redirects `{"/old/": "/new/"}` derived from the items, on top of the items' `aliases`; `redirects.exact` of `projection.json` wins over it, and a path that is a page is never redirected |
 | `byline(entry)` | an entry | the complete byline text (`"By various bots and Ryan Porter"`, plain text, escaped by core), or `None` for the default. It replaces the linked author names in the item page's byline (`components.itemByline`) and the "By ..." line of the Markdown twin, so the page and its twin agree; it reads only the entry |
 | `block(name, attributes, page)` | the name of an `::include{kind="block"}`, its other attributes (without `kind`, `name`, `depends`), the page | the markup of the block (see "Authored page files") |
 
 `card` may also take `variant` (the `card` attribute of an `::include` listing, otherwise `None`) and `index` (the card's place in its list, from 0) as parameters of those names; a hook without `variant` rejects an include that names one.
 `HookSite` (also `page.site`) is the site-wide view the item-level hooks get: `knowledge` (the lookup over the knowledge snapshot: `entity_for(kind, name)` returns `{key, name, kind, href, state}` or `None`, `chip_html(entity)` the standard chip), `items` (every published `ItemSummary`), `static_directory`, `rendition_records()` (the `meta.json` records of the site's image store; empty with `images` off) and `memo(name, build)`, which calls `build()` once per name for one version of the site, so a table built from every item is built once per projection.
-`masthead`, `footer`, `card`, `head_extra`, `body_class`, `page_body`, `page_head`, `page_finish` and `block` are handed `page`, so they make every page depend on all entries (narrow it with `DEPENDS_ON`, below); `item_filter`, `source`, `item_transform`, `image_pipeline`, `page_inputs` and `redirects` do not.
+`masthead`, `footer`, `card`, `head_extra`, `body_class`, `page_body`, `page_head`, `page_finish` and `block` are handed `page`, so they make every page depend on all entries (narrow it with `DEPENDS_ON`, below); `item_filter`, `source`, `item_transform`, `image_pipeline` and `page_inputs` do not.
 
 `page` is a `StandardPage` (on a section's first listing page `fragment` is the introduction, converted and not decorated; `fragments.with_listing` places a listing in it): `kind` (`item`, `home`, `listing`, `archive`, `tags`, `tag`, `custom`, `showcase`, `not_found`), `path`, `title`,
 `entry`, `fragment`, `listing` (the slice, page numbers), `custom_id`, `entries`, `summaries`, `settings`,
@@ -551,8 +550,7 @@ papyrus system pages project --all --from-dir content --static-dir web --out dis
 ```
 
 Every `.md` under `content/` is a published item (the first directory is its section; front matter `type` defaults to
-`article`, `type: page` makes a root page, `aliases` become redirects). Redirects are reported by the CMS path only;
-a repository-built site keeps them in `projection.json` (`redirects`). Directories below the section nest the slug:
+`article`, `type: page` makes a root page; `aliases` are kept as data and nothing redirects from them). Directories below the section nest the slug:
 `content/examples/basics/first.md` is the item `basics/first` of the `examples` section, at `/examples/basics/first/`
 (`examples/basics.md` is `/examples/basics/`). Sync `dist/` to the bucket as before.
 
@@ -787,12 +785,12 @@ uses the text display.
 3. Move the stylesheet to `web/css/site-theme.css`; map any private classes onto the component classes or keep them
    in a hook.
 4. Replace the site projector with settings; keep only logic that needs a hook, in `hooks.py`.
-5. Move hand-written edge redirects to `redirects.patterns`; delete the per-site edge function.
+5. Move hand-written pattern redirects to `redirects.patterns`; delete the per-site edge function.
 6. Move editorial values (descriptions, dates, tags, authors, aliases, cover images) into item front matter in the
    CMS.
 7. Remove `publication.projector` from `papyrus.config.ts`; keep `staticDir`.
 8. Project the old and the new site from the same published data (`papyrus system pages project --all --out DIR`)
-   and compare every URL: status, normalised DOM, head metadata, sitemap URL set, redirects, feed items. Allow-list
+   and compare every URL: status, normalised DOM, head metadata, sitemap URL set, configured pattern rules, feed items. Allow-list
    intentional differences with reasons (Atom added, `lastmod` added).
 9. Deploy the edge change (it re-reads `projection.json`) together with the first projection.
 

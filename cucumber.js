@@ -190,6 +190,11 @@ module.exports = {
     require: ["features/step_definitions/reference-vote-saved.steps.js"],
     format: ["summary"],
   },
+  referenceRatingApproves: {
+    paths: ["features/newsroom-reference-rating-approves.feature"],
+    require: ["features/step_definitions/reference-rating-approves.steps.js"],
+    format: ["summary"],
+  },
   dataTableRecovery: {
     paths: ["features/data-table-point-in-time-recovery.feature"],
     require: ["features/step_definitions/data-table-point-in-time-recovery.steps.js"],
@@ -228,6 +233,16 @@ module.exports = {
   newsroomDraftEditor: {
     paths: ["features/newsroom-draft-editor.feature"],
     require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js"],
+    format: ["summary"],
+  },
+  newsroomThreadEditor: {
+    paths: ["features/newsroom-thread-editor.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js", "features/step_definitions/newsroom-thread-editor.steps.js"],
+    format: ["summary"],
+  },
+  newsroomStoryXThread: {
+    paths: ["features/newsroom-story-x-thread.feature"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/newsroom-draft-editor.steps.js", "features/step_definitions/newsroom-thread-editor.steps.js", "features/step_definitions/newsroom-story-x-thread.steps.js"],
     format: ["summary"],
   },
   coverImagePicker: {

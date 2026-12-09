@@ -6,7 +6,7 @@ from behave import given, then, when
 
 from papyrus_content import assignments_workflow, automations, review_requests
 from papyrus_content.images.handlers import Outcome
-from papyrus_content.mcp_tools import StaffReads
+from papyrus_content.command_runner import StaffReads
 
 EDITOR = {"kind": "staff", "subject": "editor", "idToken": "token"}
 

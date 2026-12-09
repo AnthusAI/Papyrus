@@ -1,11 +1,10 @@
 """Pattern redirect rules: data that Papyrus compiles into the edge function.
 
-The CloudFront Function cannot read S3 and the KeyValueStore matches whole keys,
-so a rule such as ``/blog/<slug>/`` to ``/articles/<slug>/`` cannot live in the
-store. A site declares such rules in ``projection.json`` (``redirects.patterns``)
-and ``amplify/publication/redirect-rules.ts`` compiles them into the function at
-deploy time. This module is the Python definition: it validates a rule, applies
-it (for tests and for parity simulation) and serialises it for the compiler.
+These are the only redirects Papyrus carries (PPY-461dbb): a site declares a rule such as ``/blog/<slug>/`` to
+``/articles/<slug>/`` in ``projection.json`` (``redirects.patterns``), and ``amplify/publication/redirect-rules.ts`` compiles
+it into the CloudFront Function at deploy time, next to the trailing-slash rule of a directory-style site. Papyrus keeps no
+list of exact redirects and no redirect store. This module is the Python definition: it validates a rule, applies it (for
+tests and for parity simulation) and serialises it for the compiler.
 
 Patterns use the subset of regular expressions that Python and JavaScript read
 the same way (no named groups, lookbehind or inline flags; lookahead is fine). A target substitutes

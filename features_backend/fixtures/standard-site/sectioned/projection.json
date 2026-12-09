@@ -22,7 +22,6 @@
   "fonts": { "stylesheet": "https://fonts.example.net/css?family=Serif" },
   "icons": { "icon": "/assets/icon.svg", "themeColor": "#ffffff", "themeColorDark": "#111111" },
   "redirects": {
-    "exact": { "/old-home/": "/" },
     "patterns": [{ "pattern": "^/blog/([^/]+)/$", "to": "/essays/$1/" }]
   },
   "pages": [{ "id": "colophon", "path": "colophon", "title": "Colophon", "description": "How this site is made.", "dependsOn": [] }]

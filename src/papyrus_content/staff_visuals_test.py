@@ -10,7 +10,7 @@ from .images.candidates import InMemoryCandidateStore
 from .images.generation import Generation
 from .images.handlers import Caller
 from .images.profile_fakes import FakeBackend
-from .mcp_tools import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolError, ToolForbidden
+from .command_runner import InvalidArgument, NotFound, Principal, StaffReads, StaleRevision, ToolError, ToolForbidden
 from .staff_visuals import HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS, raise_refusal, split_list, target_of
 
 AGENT = Principal("staff", "an-agent", is_agent=True)

@@ -378,7 +378,7 @@ Because `body` is `string[]` of flattened paragraphs today, the model needs
 | --- | --- |
 | `bodyMarkus` (Anthus Markus source: `::image{}`, `[@key]`, `::citations{}`, directives) | The stored article body and source of truth, per [markus-content-markup.md](markus-content-markup.md). Never plain Markdown |
 | `bodyIr` (derived Markus document IR, schema-versioned) | Written by Papyrus's save/validate step (the editor needs Markus validation on save anyway), never by hand. Lets the Node/SSR side avoid running Python |
-| `aliases` (legacy URL paths) | Source of the 301 rules (Anth.us has 403 in `web/custom-rules.json`) |
+| `aliases` (legacy URL paths) | Kept as data. Superseded 2026-12-09 (PPY-461dbb): Papyrus keeps no redirect store, so `aliases` produce no redirects. |
 | `metadata` JSON (front matter, CSL-JSON citations, image options) | Round-trips what the importer reads |
 
 **How Pretext consumes it:** `lib/markus-projection.ts` /
@@ -526,7 +526,24 @@ Ranking only sorts; the editors' star ratings set how prominently an index page 
   "maxColumns": 3}}
 ```
 
-Every key is optional and a missing key takes the value shown. `mode: "position"` keeps the layout a site had before this setting (nothing is featured). `dwellDays`, the slot counts and `streamRows` are whole numbers of 0 or more; `dwellDays["5"]` must be at least `dwellDays["4"]`; `maxColumns` is 2 or 3; an unknown key, block kind or mode is refused, and the error names the key (`listings.prominence.dwellDays.5`). A site whose Stories are all unrated features nothing, so `choose_featured` returns the ranked list unchanged and the page is the one it always was. The projector does not use the rule yet (the later tasks of PPY-3c4b68 wire it into listings, groups and section pages).
+Every key is optional and a missing key takes the value shown. `mode: "position"` keeps the layout a site had before this setting (nothing is featured). `dwellDays`, the slot counts and `streamRows` are whole numbers of 0 or more; `dwellDays["5"]` must be at least `dwellDays["4"]`; `maxColumns` is 2 or 3; an unknown key, block kind or mode is refused, and the error names the key (`listings.prominence.dwellDays.5`). A site whose Stories are all unrated features nothing, so `choose_featured` returns the ranked list unchanged and the page is the one it always was. ### Where the projector uses it (PPY-3c4b68 tasks 5 to 9)
+
+| Page | Block kind | What it does |
+| --- | --- | --- |
+| A listing include with `prominence="..."`, and each group of a `sections="N"` include | the attribute | Features the selection's Stories in prominence rows; `lead`, `feature` and `streamRows` override the slots. See [home-page-groups.md](home-page-groups.md). |
+| The flat home page | `home` | The lead and features of all listed Stories, then `homeCount` minus those in the stream. |
+| The home of sections (`homePage.layout: "sections"`) | `group` | Each section block features its own section's Stories; the block still shows `perSection` cards. |
+| A section's front page (`urls.sections.<name>.index`) | `sectionFront` | Rows replace the lead Story and the grid. |
+| A section's listing page, a collection (`sort: "date"`) and a tag | `listing` | Rows on page 1 only. |
+| A hook that builds its own page | the argument | `page.prominent(entries, block=...)`. |
+
+Featured Stories are chosen from every Story of the block and removed from the stream before it is paged, so a Story is on one page of a listing, never two, and page 2 and later are the plain grid. On a paged block (`sectionFront`, `listing`) the page size decides how many stream cards page 1 holds (the cards the packer would trim to keep the grid even are drawn as a short last row, nothing is dropped) and `streamRows` does not apply; on `home` and `group` blocks `perSection`, `homeCount` and `per` set the size. A section with `sort: "order"` or `groupBy`, and a collection that is not date-sorted, are not planned. Where a page is drawn in rows the old featured slot (`listings.featuredCount`, `markus-featured`) and the section's `index.lead` give way to the lead and features the stars chose.
+
+**A site where nothing is featured renders exactly as it did**: no ratings, `mode: "position"`, `prominence="none"`, or no five- or four-star Story inside its window. The page has no row markup, no tier, no layout rules and the same digest, so no page is rewritten when the feature is released. The layout rules are not in `markus-components.css` or `papyrus-section-fronts.css` (that would change the stylesheet version every page links); they are `assets/papyrus-prominence.css`, carried in a `<style data-papyrus="prominence">` element by the pages that draw rows.
+
+**Re-rendering.** A page's digest carries the featured Stories (item ids, no stars) when it has any, next to its Stories in order. The `story-stars` task and the stale-listings pass compare digests, so a rating that moves a Story into or out of a slot rewrites the listing pages that show the Story even when the order did not move, and a dwell window that ends overnight is corrected by the next stale pass (a second pass rewrites nothing). Story pages are never rewritten for either. A page whose hook calls `page.prominent` is rendered again when the set of Stories inside a window (item id and tier) changes.
+
+**Privacy.** The stars are read at projection time and appear in no output. HTML pages name layouts only (`papyrus-row--lead`, `data-tier="feature"`); the Markdown twins, `llms.txt`, feeds, the sitemap and every public data file list the same Stories as before and carry no tier, rating or window (`features_backend/site/story-prominence-pages.feature`, `standard-story-star-ranking.feature`).
 
 ### Images and citations
 
@@ -623,8 +640,7 @@ drafts behind Cognito.
 4. Replace the `dbsyytcm9drqa` special cases (C5) first; they protect
    production S3 Vectors, backups and SES.
 
-Risks: reconnect must not rebuild the backend; keep old paths alive via
-redirects; the product-site rewrite is a content/design task, separate from the
+Risks: reconnect must not rebuild the backend; old paths are not kept alive (Papyrus keeps no redirects, PPY-461dbb); the product-site rewrite is a content/design task, separate from the
 pattern.
 
 ### 3.2 Threat Intelligence: de-fork plan
@@ -703,9 +719,9 @@ text is stale and gets rewritten in this phase.
    `AGENTS.md`.
 3. Importer must preserve: ~232 `::image{}` and 197 citation entries (25
    bibliographies); the content-branch dependency (`content/markus-native-markup`
-   of `anthus-site-content`); and **URLs and redirects**: 403 entries in
-   `web/custom-rules.json`, generated today by `anthus_urls.py`, must come from
-   `aliases`, with `_assert_no_shadowed_pages` kept.
+   of `anthus-site-content`); and **URLs**: the 403 redirect entries in
+   `web/custom-rules.json`, generated today by `anthus_urls.py`, are not carried over
+   (superseded 2026-12-09, PPY-461dbb: Papyrus keeps no redirect store), with `_assert_no_shadowed_pages` kept.
 4. Page-generation modules (`anthus_pages`, `anthus_page_html`, home/listings/
    tags) stay in `reader/`: they are the frontend, not content.
 5. Staging: the existing guarded `staging` branch becomes the Cognito-gated

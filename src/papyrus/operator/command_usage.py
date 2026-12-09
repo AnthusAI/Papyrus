@@ -10,7 +10,7 @@ summary, the usage (flags), the lane and what the command does to the site:
 
 Hand-written entries here win over the drafted ones in `command_usage_generated.py`. A command with no entry at all still prints a
 usage block that says so. `procedures/newsroom/tests/test_agent_cli_guide.py` fails when a route has no usage, and it checks every
-`--flag` that `docs/agent-cli-guide.md` uses against the usage text printed here, so change an entry when you change a command.
+`--flag` that `src/papyrus_content/data/agent-cli-guide.md` uses against the usage text printed here, so change an entry when you change a command.
 """
 from __future__ import annotations
 
@@ -433,12 +433,12 @@ def _legacy(path: list[str]) -> Usage | None:
 
 
 def _registered(key: str) -> Usage | None:
-  from papyrus_content.command_registry import GENERATED_CLI_COMMANDS
+  from papyrus_content.command_registry import GENERATED_CLI_COMMANDS, VERBS_BY_ROUTE
   from papyrus_content.registered_commands import usage_line
 
   for command in GENERATED_CLI_COMMANDS:
     if f"{command.group} {command.command}" == key:
-      return Usage(key, command.description, usage_line(command), "both", command.writes)
+      return Usage(key, VERBS_BY_ROUTE[command.route][0].summary, usage_line(command), "both", command.writes)
   return None
 
 

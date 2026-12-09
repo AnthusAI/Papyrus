@@ -138,6 +138,7 @@ class VideoRendering:
     """What a site lets a video be (``projection.json`` ``embeds``): the providers that play. Empty (the default): core does not read ``::video`` at all, so it reaches any site hook as before."""
 
     providers: tuple[str, ...] = ()
+    skip_invalid: bool = False
 
     @property
     def enabled(self) -> bool:

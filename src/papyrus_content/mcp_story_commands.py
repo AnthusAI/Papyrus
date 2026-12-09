@@ -12,10 +12,10 @@ from typing import Any
 
 
 def _tools():
-    """``mcp_tools`` holds the error classes and imports this module, so it is read when a handler runs, not when this module loads."""
-    from . import mcp_tools
+    """``command_runner`` holds the error classes and imports this module, so it is read when a handler runs, not when this module loads."""
+    from . import command_runner
 
-    return mcp_tools
+    return command_runner
 
 
 REMOTE_MESSAGE_LIMIT = 4000   # a bound on text that came back from the site; the messages this code writes itself are never cut
@@ -226,9 +226,9 @@ class StaffStoryCommands:
         return self._story_operation(principal, "spike", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
                                                           "expectedRevision": expectedRevision, "reason": reason})
 
-    def story_retire(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, redirectTo, reason=None, dryRun=None) -> dict:
+    def story_retire(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, reason=None, dryRun=None) -> dict:
         return self._story_operation(principal, "retire", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,
-                                                           "expectedRevision": expectedRevision, "redirectTo": redirectTo, "reason": reason, "dryRun": dryRun})
+                                                           "expectedRevision": expectedRevision, "reason": reason, "dryRun": dryRun})
 
     def story_delete(self, principal, *, lineageId, expectedCurrentVersionId, expectedRevision, reason) -> dict:
         return self._story_operation(principal, "delete", {"lineageId": lineageId, "expectedCurrentVersionId": expectedCurrentVersionId,

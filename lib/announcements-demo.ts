@@ -27,6 +27,7 @@ const MACHINE_DRAFT = (now: number) => ({ by: "announce", owner: "machine" as co
 
 /** The two published Stories of the local preview (lib/local-preview-seed.ts), as the preview titles them. */
 const HARBOR = { lineageId: "preview-item-lineage-published-0", title: "Published: harbor safety review", versionLookedAt: 1 };
+const TIDES = { lineageId: "preview-item-lineage-published-2", title: "Published: how tide tables are made", versionLookedAt: 1 };
 const LIGHTHOUSE = { lineageId: "preview-item-lineage-published-1", title: "Published: the lighthouse keepers' archive", versionLookedAt: 1 };
 
 /**
@@ -34,7 +35,7 @@ const LIGHTHOUSE = { lineageId: "preview-item-lineage-published-1", title: "Publ
  * is in that roundup too, has an overdue Delivery and has a blocked draft with its one review flag.
  */
 export function demoAnnouncements(now: number = Date.now()): AnnouncementEntry[] {
-  const posted = "announcement-demo-posted", stuck = "announcement-demo-stuck", unsure = "announcement-demo-correction", roundup = "announcement-demo-roundup";
+  const posted = "announcement-demo-posted", stuck = "announcement-demo-stuck", unsure = "announcement-demo-correction", roundup = "announcement-demo-roundup", tides = "announcement-demo-tides";
   return [
     {
       id: roundup, kind: "roundup", state: "planned", releaseAt: at(20, now), createdBy: "announce", trigger: "weekly roundup", versionLookedAt: null, reviewFlag: null, stories: [HARBOR, LIGHTHOUSE],
@@ -72,6 +73,12 @@ export function demoAnnouncements(now: number = Date.now()): AnnouncementEntry[]
         }),
         line(posted, "x", "handle-demo", { state: "dry_run", words: "Dry run: not sent", mark: "flask-conical", releaseAt: at(-30, now), lockAt: at(-30, now) }),
       ],
+    },
+    {
+      // An Article announced as an X thread: a lead, a post for each picture, a summary and the link last. The draft editor opens it as a list of post cards (PPY-151d6e).
+      // Last in the list, so the lists' own scenarios, which find an Announcement by its kind, still find the first of that kind.
+      id: tides, kind: "story_published", state: "planned", releaseAt: at(24, now), createdBy: "announce", trigger: "story published", versionLookedAt: 1, reviewFlag: null, stories: [TIDES],
+      deliveries: [line(tides, "x", "handle-demo", { state: "ready", words: "Ready", mark: "calendar-check", approval: REVIEW.soft, releaseAt: at(24, now), lockAt: at(24, now), dueAt: at(24, now), lastEditor: MACHINE_DRAFT(now) })],
     },
   ];
 }
