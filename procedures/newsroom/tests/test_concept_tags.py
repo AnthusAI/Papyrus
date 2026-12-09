@@ -239,17 +239,13 @@ class AuditTests(unittest.TestCase):
 
 
 class AgentToolTests(unittest.TestCase):
-    def test_the_mcp_tool_has_an_enum_target_kind_and_no_relation_or_state_field(self):
-        from papyrus_content.story_signals_mcp import call_story_signal_tool, story_signal_tools
+    def test_linking_concepts_has_no_relation_or_state_to_choose(self):
+        from papyrus_content.story_link_operations import link_concepts
 
-        schema = story_signal_tools()["papyrus_link_concepts"][1]
-        self.assertEqual(sorted(schema["properties"]), ["concepts", "dryRun", "note", "target", "target_kind"])
-        self.assertEqual(schema["properties"]["target_kind"]["enum"], ["story", "reference"])
-        self.assertFalse(schema["additionalProperties"])
         site = Site()
         with self.assertRaisesRegex(ValueError, "no relation or state"):
-            call_story_signal_tool("papyrus_link_concepts", {"target_kind": "story", "target": "big", "concepts": ["#voice-cloning"], "predicate": "x"}, site, actor="Codex")
-        done = call_story_signal_tool("papyrus_link_concepts", {"target_kind": "story", "target": "big", "concepts": ["#voice-cloning"]}, site, actor="Codex")
+            link_concepts(site, {"target_kind": "story", "target": "big", "concepts": ["#voice-cloning"], "predicate": "x"}, actor="Codex")
+        done = link_concepts(site, {"target_kind": "story", "target": "big", "concepts": ["#voice-cloning"]}, actor="Codex")
         self.assertEqual(done["concepts"][0]["outcome"], "write")
         meta = json.loads(next(iter(site.tables["SemanticRelation"].values()))["metadata"])
         self.assertEqual((meta["provenance"], meta["addedBy"]), ("derived", "Codex"))

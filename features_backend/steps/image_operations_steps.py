@@ -17,9 +17,9 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.images import cli as images_cli  # noqa: E402
-from papyrus_content.images import generate, mcp  # noqa: E402
+from papyrus_content.images import generate  # noqa: E402
 from papyrus_content.images.cli_generated import COMMANDS as ALL_COMMANDS  # noqa: E402
-from papyrus_content.images.handlers import Caller, Outcome  # noqa: E402
+from papyrus_content.images.handlers import Caller, Outcome, execute  # noqa: E402
 from papyrus_content.images.operations import BY_NAME  # noqa: E402
 from papyrus_content.images.operations import OPERATIONS as ALL_OPERATIONS  # noqa: E402
 from papyrus_content.images.operations_test import argv_for, fake_handlers  # noqa: E402
@@ -45,10 +45,9 @@ def step_check_mode(context):
     assert generate.main(["--check"]) == 0
 
 
-@then("the command spec, the MCP tool schema, the TypeScript types, the skill block and the docs each list the same operations as the table, in the same order")
+@then("the command spec, the TypeScript types, the skill block and the docs each list the same operations as the table, in the same order")
 def step_cover(context):
     assert [entry["op"] for entry in COMMANDS] == NAMES
-    assert list(mcp.image_tools()) == [item.name for item in ALL_OPERATIONS]
     assert re.findall(r"^  (image_[a-z_]+): \{ input:", generate.TS_TYPES.read_text(encoding="utf-8"), re.M) == NAMES
     skill = generate.SKILL.read_text(encoding="utf-8")
     assert re.findall(r"^\| `(image_[a-z_]+)` \| `papyrus (?:images|guidelines)", skill[skill.index(generate.BEGIN):skill.index(generate.END)], re.M) == NAMES
@@ -81,7 +80,7 @@ def step_example_command(context, name):
 
 @when("the same input is sent as the MCP tool {name}")
 def step_example_mcp(context, name):
-    context.mcp_answer = mcp.call_image_tool(name, BY_NAME[name].examples[0].input, Caller(), context.handlers)
+    context.mcp_answer = execute(name, BY_NAME[name].examples[0].input, Caller(), context.handlers)
 
 
 @then("both answer with the same JSON")
@@ -118,7 +117,7 @@ def step_person_command(context, line):
 
 @when("an agent calls the MCP tool image_review for media-asset-1 with the decision keep")
 def step_agent_mcp(context):
-    context.mcp_answer = mcp.call_image_tool("image_review", {"mediaAssetId": "media-asset-1", "decision": "keep"}, Caller(kind="agent"), context.handlers)
+    context.mcp_answer = execute("image_review", {"mediaAssetId": "media-asset-1", "decision": "keep"}, Caller(kind="agent"), context.handlers)
 
 
 @then("both answer that a person is required")
@@ -144,7 +143,7 @@ def step_succeeds_once(context):
 
 @when("the MCP tool image_paint is called")
 def step_unknown_tool(context):
-    context.mcp_answer = mcp.call_image_tool("image_paint", {}, Caller())
+    context.mcp_answer = execute("image_paint", {}, Caller())
 
 
 @then("both answer that the operation is unknown")
@@ -154,7 +153,7 @@ def step_unknown(context):
 
 @when("the MCP tool image_generate is called with the use banner")
 def step_bad_use_mcp(context):
-    context.mcp_answer = mcp.call_image_tool("image_generate", {"target": {"kind": "story", "lineageId": "story-1"}, "use": "banner", "brief": "x"}, Caller())
+    context.mcp_answer = execute("image_generate", {"target": {"kind": "story", "lineageId": "story-1"}, "use": "banner", "brief": "x"}, Caller())
 
 
 @then('both answer that the input is invalid, naming the field "{field}"')
@@ -170,7 +169,7 @@ def step_identical(context):
 
 @when('the MCP tool image_round_get is called with an extra property "{name}"')
 def step_extra(context, name):
-    context.mcp_answer = mcp.call_image_tool("image_round_get", {"roundId": "round-1", name: 1}, Caller())
+    context.mcp_answer = execute("image_round_get", {"roundId": "round-1", name: 1}, Caller())
 
 
 @then('it answers that the input is invalid, naming the field "{field}"')
@@ -183,7 +182,7 @@ def step_all_default(context):
     from papyrus_content.images.generation_binding import OPERATION_METHODS   # generation is built (step 5)
     from papyrus_content.images.profile_handlers import PROFILE_HANDLERS   # the style profile operations are built (step 2)
 
-    context.answers = [(item, mcp.call_image_tool(item.name, item.examples[0].input, Caller())) for item in OPERATIONS
+    context.answers = [(item, execute(item.name, item.examples[0].input, Caller())) for item in OPERATIONS
                        if item.name not in PROFILE_HANDLERS and item.name not in OPERATION_METHODS]
     run_command(context, "show candidate-1")
 
@@ -196,14 +195,14 @@ def step_not_implemented(context):
 
 @when("the MCP tool image_generate is called with an empty image type")
 def step_empty_type_mcp(context):
-    context.mcp_answer = mcp.call_image_tool(
+    context.mcp_answer = execute(
         "image_generate", {"target": {"kind": "story", "lineageId": "story-1"}, "use": "cover", "imageType": "", "brief": "x"}, Caller())
 
 
 @when("the MCP tool image_figure_add is called without an image type")
 def step_figure_without_type(context):
     figure = BY_NAME["image_figure_add"].examples[0].input
-    context.mcp_answer = mcp.call_image_tool("image_figure_add", {key: value for key, value in figure.items() if key != "imageType"}, Caller())
+    context.mcp_answer = execute("image_figure_add", {key: value for key, value in figure.items() if key != "imageType"}, Caller())
 
 
 @then("image_type_required, image_type_unknown and source_not_allowed are in the shared error table")
