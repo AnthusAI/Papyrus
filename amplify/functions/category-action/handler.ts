@@ -283,6 +283,7 @@ async function reviewReferenceCuration(
   event: Parameters<ReferenceCurationHandler>[0],
   delegation: { delegationId: string; relayedBy: string; instruction: string } | null = null,
   agentCondition: AgentReferenceCondition | null = null,
+  options: { keepSection?: boolean } = {},
 ) {
   if (!delegation) requireCurationDecisionCaller(event);   // a person's session, CLI or Newsroom; operators on AWS credentials have no sub
   const client = await getDataClient();
@@ -336,7 +337,7 @@ async function reviewReferenceCuration(
       curationStatusReason: note,
       // An accept that names a section is that person's section choice, recorded like `setReferenceSection` records one (docs/reference-auto-section.md).
       ...(sectionId ? { curationSectionUpdatedAt: now, curationSectionUpdatedBy: actor, ...personSectionProvenance(delegation ? "human" : curationActorKind(event.identity)) } : {}),
-      ...referenceVoteFields({
+      ...voteFieldsKeepingSection(referenceVoteFields({
         // MCP decisions are agent decisions; a signed-in CLI or Newsroom session votes as its editor, unless relayed under delegation.
         actorKind: delegation ? "human" : agentCondition ? "agent" : curationActorKind(event.identity),
         reasonCode,
@@ -344,7 +345,7 @@ async function reviewReferenceCuration(
         shareable: event.arguments.shareable ?? null,
         delegation,
         decisionRelationId,
-      }),
+      }), options.keepSection === true),
       newsroomFeedKey: reference.newsroomFeedKey ?? globalKey(REFERENCE_FEED_KEY, currentTenantContext().tenantId),
       reviewedFeedKey: reviewedFeedKeyForStatus(nextStatus),
       // A vote moves the Reference between the unrated and rated feeds; its original prediction and arrival stay as they were.
@@ -371,6 +372,13 @@ async function reviewReferenceCuration(
     status: nextStatus,
     reasonCode,
   };
+}
+
+/** A person confirming an acceptance by rating it leaves the Section (and who chose it) as it was; every other vote writes the Section it names. */
+function voteFieldsKeepingSection(fields: Record<string, unknown>, keepSection: boolean): Record<string, unknown> {
+  if (!keepSection) return fields;
+  const { curationSectionId: _sectionLeftAsItWas, ...rest } = fields;
+  return rest;
 }
 
 /** Each Reference vote or star advances the revision, even within the same millisecond. */
@@ -657,10 +665,11 @@ async function recordDelegatedStars(event: Parameters<RecordDelegatedStarsHandle
     stars: normalizeReferenceStars(event.arguments.stars),
     actor: `${delegation.grantorLabel} via ${agentLabel} (delegation ${delegationId})`,
     now,
-    acceptOnRating: (referenceId, stars) => reviewReferenceCuration({
+    ratedByAPerson: true,   // the person's own rating, relayed under the delegation they approved
+    acceptOnRating: (referenceId, stars, keepSection) => reviewReferenceCuration({
       ...event,
       arguments: { referenceId, action: "accept", note: starsAcceptNote(stars), actorSub: delegation.grantorSub, actorLabel: delegation.grantorLabel },
-    } as unknown as Parameters<ReferenceCurationHandler>[0], { delegationId, relayedBy: agentLabel, instruction: normalizeRequiredString(event.arguments.instruction, "instruction").slice(0, 2000) }),
+    } as unknown as Parameters<ReferenceCurationHandler>[0], { delegationId, relayedBy: agentLabel, instruction: normalizeRequiredString(event.arguments.instruction, "instruction").slice(0, 2000) }, null, { keepSection }),
   });
 }
 
@@ -687,7 +696,7 @@ async function recordDelegatedCuration(event: Parameters<RecordDelegatedCuration
 
 /**
  * An editor's optional 1-5 star interest in a Reference. The rating sits on the Reference beside the latest vote (who, when), the newest rating
- * wins, and `stars: null` clears it. It never touches the curation status and is never a Cyclotron label: stars are editorial interest, not relevance.
+ * wins, and `stars: null` clears it. A rating accepts the Reference (see `writeReferenceStars`); stars are never a Cyclotron label: they are editorial interest, not relevance.
  * It also keeps the Reference in the right star partition (`starFeedKey`, docs/reference-feed-indexes.md): cleared with the rating, and a Reference with
  * no `feedArrivalAt` gets one, because the star index sorts by it and a row without it is not in the index.
  */
@@ -704,11 +713,12 @@ async function setReferenceStars(event: Parameters<ReferenceStarsHandler>[0]) {
     stars: normalizeReferenceStars(event.arguments.stars),
     actor,
     now: new Date().toISOString(),
-    // Rating a pending Reference is also accepting it, by the same person and session, through the ordinary accept path.
-    acceptOnRating: (referenceId, stars) => reviewReferenceCuration({
+    ratedByAPerson: curationActorKind(event.identity) === "human",
+    // Rating a Reference is also accepting it, by the same person and session, through the ordinary accept path.
+    acceptOnRating: (referenceId, stars, keepSection) => reviewReferenceCuration({
       ...event,
       arguments: { referenceId, action: "accept", note: starsAcceptNote(stars), actorSub: event.arguments.actorSub, actorLabel: event.arguments.actorLabel },
-    } as unknown as Parameters<ReferenceCurationHandler>[0]),
+    } as unknown as Parameters<ReferenceCurationHandler>[0], null, null, { keepSection }),
   });
 }
 
@@ -819,11 +829,26 @@ function starsAcceptNote(stars: number): string {
   return `Accepted by rating it ${stars} of 5 stars.`;
 }
 
+/** Acceptances no person made: the router's (`auto:cyclotron`, `auto:rule`, `auto:linked`) and an agent's or import's. A person's rating confirms these. */
+function acceptedWithoutAPerson(reference: Record<string, unknown>): boolean {
+  const actor = normalizeOptionalString(reference.curationStatusUpdatedBy as string | null | undefined) ?? "";
+  const kind = normalizeOptionalString(reference.curationActorKind as string | null | undefined) ?? "";
+  return actor.startsWith("auto:") || ["cyclotron", "rule", "catalog", "agent"].includes(kind);
+}
+
+/** A rejection a person made. An agent's star never overrides it (Ryan, 2026-12-09); a person's star still does. */
+function rejectedByAPerson(reference: Record<string, unknown>, status: string): boolean {
+  return status === "rejected" && !acceptedWithoutAPerson(reference);
+}
+
 /**
  * A hosted-MCP Reference star rating: the same 1-5 stars the newsroom sets, from the signed-in editor's own session, under the same scope and
  * guard as `agentReviewReferenceCuration` (the deployment's switch, the single-publication declaration on a tenant backend, no row stamped for
- * another tenant, the exact current version and revision, and the lineage's next-version transaction). A star on a pending Reference accepts it,
- * as in the newsroom, through the same guarded decision.
+ * another tenant, the exact current version and revision, and the lineage's next-version transaction). A star on a pending, rejected or archived Reference
+ * accepts it, as in the newsroom (Ryan, 2026-12-06), through the same guarded decision: the accept is the transaction's own conditional write on the
+ * revision the star just wrote, so a version created or a decision made in between refuses it as stale rather than overwriting it. An agent's session is
+ * never "a person" (`ratedByAPerson` is false there), so a star on an acceptance the router or another agent made leaves it as it was, and a
+ * rejection a person made stays rejected (Ryan, 2026-12-09: a person's rejection wins over an agent's star).
  */
 async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandler>[0]) {
   requireAgentReferenceDecisions(event);
@@ -858,10 +883,10 @@ async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandl
   );
   await requireDecisionOnCurrentVersion(client, lineageId, referenceId);
   const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
-  if (stars !== null && status === "pending") {
+  if (stars !== null && status !== "accepted" && !rejectedByAPerson(reference, status)) {
     const accepted = await reviewReferenceCuration(
       { ...event, arguments: { referenceId, action: "accept", note: starsAcceptNote(stars) } } as unknown as Parameters<ReferenceCurationHandler>[0],
-      null, { lineageId, expectedRevision: now },
+      null, { lineageId, expectedRevision: now }, { keepSection: false },
     );
     return { ok: true, referenceId, stars, status: accepted.status };
   }
@@ -871,8 +896,8 @@ async function agentSetReferenceStars(event: Parameters<AgentReferenceStarsHandl
 async function writeReferenceStars(
   client: DataClient,
   input: {
-    referenceId: string; stars: number | null; actor: string; now: string;
-    acceptOnRating: (referenceId: string, stars: number) => Promise<{ status: string }>;
+    referenceId: string; stars: number | null; actor: string; now: string; ratedByAPerson: boolean;
+    acceptOnRating: (referenceId: string, stars: number, keepSection: boolean) => Promise<{ status: string }>;
   },
 ) {
   const { referenceId, stars, actor } = input;
@@ -889,9 +914,11 @@ async function writeReferenceStars(
     "update Reference stars",
   );
   const status = normalizeOptionalString(reference.curationStatus) ?? "pending";
-  // Any star on a pending Reference accepts it. An accepted or rejected one keeps its status, and clearing stars never changes it.
-  if (stars !== null && status === "pending") {
-    const accepted = await input.acceptOnRating(referenceId, stars);
+  // Rating a Reference approves it (Ryan, 2026-12-06): any star on a pending, rejected or archived Reference accepts it, and a person's star on an
+  // acceptance no person made (the router's, an agent's) confirms it as theirs, keeping its Section. Clearing stars never changes the status.
+  const confirmsAnAutomaticAcceptance = status === "accepted" && input.ratedByAPerson && acceptedWithoutAPerson(reference as Record<string, unknown>);
+  if (stars !== null && (status !== "accepted" || confirmsAnAutomaticAcceptance)) {
+    const accepted = await input.acceptOnRating(referenceId, stars, status === "accepted");
     return { ok: true, referenceId, stars, status: accepted.status };
   }
   return { ok: true, referenceId, stars, status };
