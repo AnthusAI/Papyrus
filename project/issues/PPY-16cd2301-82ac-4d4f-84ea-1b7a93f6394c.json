@@ -1,0 +1,22 @@
+{
+  "id": "PPY-16cd2301-82ac-4d4f-84ea-1b7a93f6394c",
+  "title": "URL 6. Body links and language link map by id",
+  "description": "Resolve internal hrefs at render via the redirect map then id-path normalisation; key link_map by id path. Gherkin: an old slug body link renders as the current id URL in the reader's language. (PPY-461dbb)",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T18:17:06.835582Z",
+  "updated_at": "2026-12-09T18:17:06.835642Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -76,16 +76,16 @@ def test_stories_show_carries_the_schedule(cli) -> None:
     assert shown["timeZone"] == ZONE and [(row["state"], row["scheduledPublishAt"]) for row in shown["schedule"]] == [("scheduled", "2099-11-13T14:00:00Z")]
 
 
-def test_the_mcp_tools_are_the_table_and_call_the_same_operations(cli) -> None:
-    from papyrus_content.story_signals_mcp import call_story_signal_tool
+def test_the_schedule_operations_run_through_the_one_table(cli) -> None:
+    from papyrus_content.story_schedule import call_remote_operation
 
     session, scheduler, *_ = cli
-    done = call_story_signal_tool("stories_schedule", {"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"}, session)
+    done = call_remote_operation(session, "schedule", {"storyLineageId": LINEAGE, "at": "2026-11-13 09:00"})
     assert done["scheduledPublishAt"] == "2026-11-13T14:00:00Z" and len(scheduler.schedules) == 1
-    listed = call_story_signal_tool("stories_schedule_list", {"storyLineageId": LINEAGE}, session)
+    listed = call_remote_operation(session, "schedule_list", {"storyLineageId": LINEAGE})
     assert listed["schedules"][0]["state"] == "scheduled"
     with pytest.raises(ValueError, match="nonexistent-time"):
-        call_story_signal_tool("stories_schedule", {"storyLineageId": LINEAGE, "at": "2026-03-08 02:30"}, session)
+        call_remote_operation(session, "schedule", {"storyLineageId": LINEAGE, "at": "2026-03-08 02:30"})
 
 
 # --- retire -------------------------------------------------------------------------------------------------------------------------------------------

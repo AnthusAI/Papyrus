@@ -7,7 +7,6 @@ import json
 import pytest
 
 from papyrus_content.edge_invalidation import invalidate_exact_paths, invalidation_cost_note
-from papyrus_content.page_refresh.mcp import call_page_refresh_tool, page_refresh_descriptions, page_refresh_tools
 from papyrus_content.page_refresh.operations import OPERATIONS, run_operation
 from papyrus_content.page_refresh.paths import InvalidPagePath, expand_site_paths, forms_of_path, keys_under, normalize_prefixes, paths_for_page_keys
 from papyrus_content.page_refresh.service import RefreshService
@@ -285,28 +284,25 @@ def test_a_failed_purge_after_a_good_render_is_reported_apart(site):
     assert result["rendered"]["ok"] is True and result["invalidation"]["ok"] is False and result["ok"] is False
 
 
-# ------------------------------------------------------------------ one table behind the CLI and the MCP tools
+# ------------------------------------------------------------------ one table behind the CLI
 
 
-def test_the_mcp_tools_are_the_operation_table():
-    assert set(page_refresh_tools()) == {operation.name for operation in OPERATIONS} == {
+def test_the_operation_table_is_the_six_page_refresh_operations():
+    assert {operation.name for operation in OPERATIONS} == {
         "site_refresh_pages", "site_refresh_story", "site_refresh_indexes", "site_rerender_pages", "site_update_live", "site_inspect",
     }
-    assert set(page_refresh_descriptions()) == set(page_refresh_tools())
-    assert all(audience == "staff" for audience, _schema in page_refresh_tools().values())
-    json.dumps(page_refresh_tools())
 
 
 def test_a_tool_call_validates_its_input_and_returns_the_same_json_as_the_command():
     service = RefreshService("EDIST", cloudfront=FakeCloudFront())
-    ok = call_page_refresh_tool("site_refresh_pages", {"paths": ["/a/"], "dryRun": True}, service)
+    ok = run_operation("site_refresh_pages", {"paths": ["/a/"], "dryRun": True}, service)
     assert ok["ok"] and ok["operation"] == "site_refresh_pages"
     for bad in ({}, {"paths": []}, {"paths": ["/a/"], "extra": 1}, {"paths": "/a/"}):
-        refused = call_page_refresh_tool("site_refresh_pages", bad, service)
+        refused = run_operation("site_refresh_pages", bad, service)
         assert refused["ok"] is False and refused["error"]["code"] == "invalid_input", bad
-    assert call_page_refresh_tool("site_rerender_pages", {"scope": "story"}, service)["error"]["code"] == "invalid_input"
-    assert call_page_refresh_tool("site_rerender_pages", {"scope": "everything"}, service)["error"]["code"] == "invalid_input"
-    assert call_page_refresh_tool("nope", {}, service)["error"]["code"] == "unknown_operation"
+    assert run_operation("site_rerender_pages", {"scope": "story"}, service)["error"]["code"] == "invalid_input"
+    assert run_operation("site_rerender_pages", {"scope": "everything"}, service)["error"]["code"] == "invalid_input"
+    assert run_operation("nope", {}, service)["error"]["code"] == "unknown_operation"
 
 
 # ------------------------------------------------------------------ the guard: cap and dry-run-first

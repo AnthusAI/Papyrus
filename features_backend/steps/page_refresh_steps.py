@@ -16,7 +16,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures/newsroom/tes
         sys.path.insert(0, str(entry))
 
 from papyrus_content.page_refresh import cli as refresh_cli  # noqa: E402
-from papyrus_content.page_refresh.mcp import call_page_refresh_tool, page_refresh_tools  # noqa: E402
+from papyrus_content.page_refresh.operations import OPERATIONS, run_operation  # noqa: E402
 from papyrus_content.page_refresh.service import RefreshService  # noqa: E402
 from papyrus_content.projection.directory_source import DirectoryContentSource  # noqa: E402
 from papyrus_content.projection.engine import ProjectionContext  # noqa: E402
@@ -137,33 +137,33 @@ def public_serves(context, version: int) -> None:
 
 @when('the editor refreshes the page "{path}"')
 def refresh_page(context, path: str) -> None:
-    state(context).result = call_page_refresh_tool("site_refresh_pages", {"paths": [path], **guard_args(context)}, service(context))
+    state(context).result = run_operation("site_refresh_pages", {"paths": [path], **guard_args(context)}, service(context))
 
 
 @when('the editor refreshes the page "{path}" as a dry run')
 def refresh_page_dry(context, path: str) -> None:
-    state(context).result = call_page_refresh_tool("site_refresh_pages", {"paths": [path], "dryRun": True}, service(context))
+    state(context).result = run_operation("site_refresh_pages", {"paths": [path], "dryRun": True}, service(context))
 
 
 @when('the editor refreshes the Story "{lineage}"')
 def refresh_story(context, lineage: str) -> None:
-    state(context).result = call_page_refresh_tool("site_refresh_story", {"storyLineageId": lineage, **guard_args(context)}, service(context))
+    state(context).result = run_operation("site_refresh_story", {"storyLineageId": lineage, **guard_args(context)}, service(context))
 
 
 @when("the editor refreshes the index pages")
 def refresh_indexes(context) -> None:
-    state(context).result = call_page_refresh_tool("site_refresh_indexes", guard_args(context), service(context))
+    state(context).result = run_operation("site_refresh_indexes", guard_args(context), service(context))
 
 
 @when("the editor refreshes {count:d} pages")
 def refresh_many(context, count: int) -> None:
     paths = [f"/articles/story-{number}/" for number in range(count)]
-    state(context).result = call_page_refresh_tool("site_refresh_pages", {"paths": paths, **guard_args(context)}, service(context))
+    state(context).result = run_operation("site_refresh_pages", {"paths": paths, **guard_args(context)}, service(context))
 
 
 @when("the editor re-renders the index pages")
 def rerender_indexes(context) -> None:
-    state(context).result = call_page_refresh_tool("site_rerender_pages", {"scope": "indexes", **guard_args(context)}, service(context))
+    state(context).result = run_operation("site_rerender_pages", {"scope": "indexes", **guard_args(context)}, service(context))
 
 
 def under_list(text: str) -> list[str]:
@@ -172,27 +172,27 @@ def under_list(text: str) -> list[str]:
 
 @when('the editor re-renders the index pages under "{prefix}" and "{other}"')
 def rerender_indexes_under_two(context, prefix: str, other: str) -> None:
-    state(context).result = call_page_refresh_tool("site_rerender_pages", {"scope": "indexes", "under": [prefix, other], **guard_args(context)}, service(context))
+    state(context).result = run_operation("site_rerender_pages", {"scope": "indexes", "under": [prefix, other], **guard_args(context)}, service(context))
 
 
 @when('the editor re-renders the index pages under "{prefix}"')
 def rerender_indexes_under(context, prefix: str) -> None:
-    state(context).result = call_page_refresh_tool("site_rerender_pages", {"scope": "indexes", "under": [prefix], **guard_args(context)}, service(context))
+    state(context).result = run_operation("site_rerender_pages", {"scope": "indexes", "under": [prefix], **guard_args(context)}, service(context))
 
 
 @when('the editor re-renders the whole site under "{prefix}"')
 def rerender_all_under(context, prefix: str) -> None:
-    state(context).result = call_page_refresh_tool("site_rerender_pages", {"scope": "all", "under": [prefix], **guard_args(context)}, service(context))
+    state(context).result = run_operation("site_rerender_pages", {"scope": "all", "under": [prefix], **guard_args(context)}, service(context))
 
 
 @when('the editor re-renders the Story "{lineage}"')
 def rerender_story(context, lineage: str) -> None:
-    state(context).result = call_page_refresh_tool("site_rerender_pages", {"scope": "story", "storyLineageId": lineage, **guard_args(context)}, service(context))
+    state(context).result = run_operation("site_rerender_pages", {"scope": "story", "storyLineageId": lineage, **guard_args(context)}, service(context))
 
 
 @when("the editor re-renders the whole site as a dry run")
 def rerender_all_dry(context) -> None:
-    state(context).result = call_page_refresh_tool("site_rerender_pages", {"scope": "all", "dryRun": True, **guard_args(context)}, service(context))
+    state(context).result = run_operation("site_rerender_pages", {"scope": "all", "dryRun": True, **guard_args(context)}, service(context))
 
 
 def quoted(text: str) -> list[str]:
@@ -386,7 +386,7 @@ def run_command(context, words: str, *, signed_in: bool, client=None) -> None:
         mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(client, {})),
     ]
     if not signed_in:
-        patches += [mock.patch("papyrus_content.page_refresh.cli.run_operator", side_effect=lambda name, arguments: call_page_refresh_tool(name, arguments, service(context)))]
+        patches += [mock.patch("papyrus_content.page_refresh.cli.run_operator", side_effect=lambda name, arguments: run_operation(name, arguments, service(context)))]
     exit_code, error = 0, None
     with contextlib.ExitStack() as stack, contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         for patch in patches:
@@ -435,7 +435,7 @@ def command_refused(context, message: str) -> None:
 
 @when('an agent calls the tool "{tool}" with the Story "{lineage}"')
 def agent_calls(context, tool: str, lineage: str) -> None:
-    state(context).tool_result = call_page_refresh_tool(tool, {"storyLineageId": lineage, "dryRun": True}, service(context))
+    state(context).tool_result = run_operation(tool, {"storyLineageId": lineage, "dryRun": True}, service(context))
     run_command(context, f"refresh --story {lineage} --dry-run --json", signed_in=False)
 
 
@@ -446,7 +446,7 @@ def tool_equals_command(context) -> None:
 
 @then("the tool list is site_refresh_pages, site_refresh_story, site_refresh_indexes, site_rerender_pages, site_update_live and site_inspect")
 def tool_list(context) -> None:
-    assert sorted(page_refresh_tools()) == sorted(["site_refresh_pages", "site_refresh_story", "site_refresh_indexes", "site_rerender_pages", "site_update_live", "site_inspect"])
+    assert sorted(operation.name for operation in OPERATIONS) == sorted(["site_refresh_pages", "site_refresh_story", "site_refresh_indexes", "site_rerender_pages", "site_update_live", "site_inspect"])
 
 
 # ------------------------------------------------------------------ the editor lane (the content-actions function)
@@ -568,12 +568,12 @@ def command_not_projected(context) -> None:
 
 @when("the editor refreshes {count:d} pages without saying to run it")
 def refresh_without_run(context, count: int) -> None:
-    state(context).result = call_page_refresh_tool("site_refresh_pages", {"paths": [f"/articles/story-{n}/" for n in range(count)]}, service(context))
+    state(context).result = run_operation("site_refresh_pages", {"paths": [f"/articles/story-{n}/" for n in range(count)]}, service(context))
 
 
 @when("the editor updates the Story \"{lineage}\" live")
 def update_live(context, lineage: str) -> None:
-    state(context).result = call_page_refresh_tool("site_update_live", {"storyLineageId": lineage, "verifySeconds": 0, **guard_args(context)}, service(context))
+    state(context).result = run_operation("site_update_live", {"storyLineageId": lineage, "verifySeconds": 0, **guard_args(context)}, service(context))
 
 
 @then("the request is refused as over the path cap")
@@ -650,7 +650,7 @@ def run_inspect(context, fix: bool) -> None:
 
     service.cloudfront.create_invalidation = create
     arguments = {"storyLineageId": unit.LINEAGE, "fix": fix} if fix or "page" not in context.scenario.name else {"path": "/articles/containment/"}
-    context.inspect["report"] = call_page_refresh_tool("site_inspect", arguments, service)
+    context.inspect["report"] = run_operation("site_inspect", arguments, service)
 
 
 @when("the editor inspects the Story")
@@ -662,7 +662,7 @@ def inspect_story(context) -> None:
 def inspect_path(context, path: str) -> None:
     spec = context.inspect
     service, _ = unit.inspect_service(client=spec["client"], writer=spec["writer"], edge=spec["edge"])
-    spec["report"] = call_page_refresh_tool("site_inspect", {"path": path}, service)
+    spec["report"] = run_operation("site_inspect", {"path": path}, service)
 
 
 @when("the editor inspects the Story and asks to fix it")

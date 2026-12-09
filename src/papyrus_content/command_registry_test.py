@@ -313,15 +313,7 @@ def test_the_commands_that_do_not_run_through_the_shared_handler_are_the_named_e
     assert all(NAMED_EXCEPTIONS_TO_THE_SHARED_HANDLER.values())
 
 
-UNWIRED_TOOL_TABLES_THAT_ONLY_TESTS_AND_DOCS_USE = {
-    "story_signals_mcp.py": "stars and signals tools; not served by the hosted MCP",
-    "page_refresh/mcp.py": "page refresh tools; not served by the hosted MCP",
-    "images/mcp.py": "image tools; not served by the hosted MCP",
-    "images/generate.py": "writes the image tool schema file that images/mcp.py reads",
-}
-
-
-def test_no_mcp_tool_is_defined_outside_the_registry_except_the_shrink_only_list_of_unwired_tables():
+def test_no_mcp_tool_is_defined_outside_the_registry():
     from pathlib import Path
 
     source_root = Path(__file__).resolve().parent
@@ -333,7 +325,7 @@ def test_no_mcp_tool_is_defined_outside_the_registry_except_the_shrink_only_list
         text = path.read_text()
         if re.search(r"^def (\w+_tools|call_\w+_tool)\(", text, re.MULTILINE) or '"inputSchema"' in text:
             defining_tools.add(relative)
-    assert defining_tools <= set(UNWIRED_TOOL_TABLES_THAT_ONLY_TESTS_AND_DOCS_USE), sorted(defining_tools - set(UNWIRED_TOOL_TABLES_THAT_ONLY_TESTS_AND_DOCS_USE))
+    assert defining_tools == set(), sorted(defining_tools)
 
 
 # --- the papyrus grammar (PPY-b46a52) ---------------------------------------------------------------------------------------------------------------
@@ -785,16 +777,6 @@ def test_the_operator_commands_of_references_knowledge_and_guidelines_keep_every
 
 
 # --- the named staff tools are gone (step d) ----------------------------------------------------------------------------------------------------------
-
-def test_card_commands_match_cards_ts():
-    from pathlib import Path
-
-    from .mcp_tools import CARD_COMMANDS
-
-    text = (Path(__file__).resolve().parents[2] / "lib" / "mcp" / "cards.ts").read_text(encoding="utf-8")
-    block = re.search(r"export const cardCommands = \[(.*?)\];", text, re.S).group(1)
-    assert tuple(re.findall(r'"([^"]+)"', block)) == CARD_COMMANDS
-
 
 def test_the_argv_the_card_sends_parse_in_the_grammar():
     from .command_grammar import Run, parse_command

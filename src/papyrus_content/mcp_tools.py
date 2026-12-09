@@ -96,11 +96,23 @@ PAPYRUS_DESCRIPTION = (
     "Errors return `{{ok:false, error:{{code, message, usage}}}}`; `usage` is the exact line to fix the call.")
 
 PAPYRUS_WRITE_DESCRIPTION = (
-    "Papyrus newsroom, write side: the papyrus grammar for [write] commands only (approve, reject, set-rating, save-revision, request-publish, answer). "
+    "Papyrus newsroom, write side: the papyrus grammar for [write] commands only (for example {examples}). "
     "Read first with papyrus: `show` returns the `--version-id` and `--revision` every write must quote, and a stale one is refused with `stale_revision`. "
     "Declare who is doing the work before any call, reads included: run `papyrus guide provenance`. "
     "Pass `command` or `argv`; put Story Markdown in `body`, never in the command line. Run `<group> <verb> --help` on papyrus for flags. "
     "Errors return `{{ok:false, error:{{code, message, usage}}}}`.")
+
+
+def _write_examples() -> str:
+    """The first editorial write verb of each stage, in grammar order, up to six: the examples the write tool's description names."""
+    firsts: dict[str, str] = {}
+    for verb in GRAMMAR:
+        if verb.route and verb.lane == EDITORIAL and verb.access == "write":
+            firsts.setdefault(verb.stage, verb.words)
+    return ", ".join(list(firsts.values())[:6])
+
+
+WRITE_EXAMPLES = _write_examples()
 
 
 def _runnable(verb: Verb, staff: Any) -> bool:
@@ -124,7 +136,7 @@ def _unified_definitions(staff: Any) -> list[dict]:
     tools = [{"name": "papyrus", "title": "Papyrus (read)", "description": PAPYRUS_DESCRIPTION.format(groups=groups or "none") + " " + SESSION_HELP, "inputSchema": UNIFIED_SCHEMA,
               "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}}]
     if any(verb.access == "write" for verb in runnable):
-        tools.append({"name": "papyrus_write", "title": "Papyrus (write)", "description": PAPYRUS_WRITE_DESCRIPTION.format(), "inputSchema": UNIFIED_SCHEMA,
+        tools.append({"name": "papyrus_write", "title": "Papyrus (write)", "description": PAPYRUS_WRITE_DESCRIPTION.format(examples=WRITE_EXAMPLES), "inputSchema": UNIFIED_SCHEMA,
                       "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False}})
     return tools
 
@@ -150,11 +162,9 @@ def _normal_site(name: str) -> str:
     return name.strip().lower().rstrip(".")
 
 
-#: The verbs whose result the MCP Apps card renders, and the commands the card may offer (``lib/mcp/cards.ts`` ``cardCommands`` lists the same words).
+#: The verbs whose result the MCP Apps card renders, and the commands the card may offer (the verbs marked ``card``).
 CARD_VERBS = {("stories", "show"), ("references", "show")}
-CARD_COMMANDS = ("stories show", "stories list-evidence", "stories next-steps", "stories set-rating",
-                 "references show", "references approve", "references reject", "references set-rating",
-                 "reviews list", "reviews show", "reviews answer")
+CARD_COMMANDS = tuple(verb.words for verb in GRAMMAR if verb.card)
 
 
 def card_commands(staff: Any) -> list[str]:

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "event_id": "cca4a4b7-4601-4bf0-a88f-cca713a8e8b0",
+  "issue_id": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
+  "event_type": "dependency_added",
+  "occurred_at": "2026-12-09T18:10:47.209Z",
+  "actor_id": "ryan",
+  "payload": {
+    "dependency_type": "relates-to",
+    "target_id": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff"
+  }
+}

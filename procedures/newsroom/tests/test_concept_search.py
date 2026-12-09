@@ -15,7 +15,6 @@ for entry in (HERE.parents[2] / "src", HERE.parents[2], HERE):
 from test_link_suggestions import site  # noqa: E402
 from papyrus_content.concept_search import DUPLICATE_COSINE, search_concepts  # noqa: E402
 from papyrus_content.link_suggestions import _lineage, related_concepts, suggest_links  # noqa: E402
-from papyrus_content.story_signals_mcp import call_story_signal_tool, story_signal_tools  # noqa: E402
 
 
 def with_extra_nodes(client):
@@ -152,11 +151,6 @@ class CommandAndToolTests(unittest.TestCase):
         data = self.search(index=None, query="privacy")
         self.assertEqual(data["results"][0]["name"], "Privacy")
         self.assertIn("only names were matched", data["indexNote"])
-
-    def test_the_agent_tool_is_closed_and_read_only(self):
-        self.assertIs(story_signal_tools()["papyrus_search_concepts"][1]["additionalProperties"], False)
-        with self.assertRaises(ValueError):
-            call_story_signal_tool("papyrus_search_concepts", {"query": "x", "state": "accepted"}, site())
 
 
 def add_nodes(client, *pairs):

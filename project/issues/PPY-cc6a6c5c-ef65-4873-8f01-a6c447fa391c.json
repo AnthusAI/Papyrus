@@ -1,0 +1,34 @@
+{
+  "id": "PPY-cc6a6c5c-ef65-4873-8f01-a6c447fa391c",
+  "title": "Verify the spime updates on Machines on Machines and document the public settings",
+  "description": "Run browser and crawler acceptance on a large production history, perform the normal approved release and existing-page regeneration, and verify the outcome at the public edge.\n\n- Compare initial HTML bytes, historical asset bytes and requests against Vibe Journalism. Check Full (collapsed), Published revisions (expanded) and Off. Exercise representative English, Spanish and Simplified Chinese pages and a released correction with suppression.\n- Verify the history path is excluded by the effective crawler policy, the current page remains in the sitemap, and old comparison excerpts are gone from HTML and the Markus twin. Record what changed on the edge and any follow-up recrawl work.\n- Enable the citation check display for the acceptance site with approval. Verify the existing dated Explainable Journalism check is visible on demand, with corresponding supporting quotes, and verify the disabled state too.\n- Update the public Papyrus Story spimes guide with load behavior, crawler scope, and the site-wide setting and defaults. Update the operator guide for regeneration and cache/suppression behavior. Link the live checks and docs in the closeout.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-12ef254c-46c1-44d1-bb1c-ce02f8224359",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-20026644-6110-4b57-b044-29965fa47a47",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-09T18:10:32.365602Z",
+  "updated_at": "2026-12-09T18:10:48.226730Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -13,7 +13,7 @@ for entry in (HERE.parents[2] / "src", HERE.parents[2], HERE):
         sys.path.insert(0, str(entry))
 
 from papyrus_content import concept_tags_commands, story_commands, story_rerender  # noqa: E402
-from papyrus_content.story_signals_mcp import call_story_signal_tool, story_signal_descriptions  # noqa: E402
+from papyrus_content.story_link_operations import link_concepts, link_stories  # noqa: E402
 from story_reference_role_site import SignedInSite  # noqa: E402
 import test_concept_tags as _concept_tests  # noqa: E402
 from test_concept_tags import Site as ConceptSite  # noqa: E402
@@ -73,37 +73,32 @@ class CapTests(unittest.TestCase):
 
 class ToolTests(WithRecorder):
     def test_link_stories_tool_returns_rerendered(self):
-        done = call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_stories": ["post-1"]}, link_site(), actor="Grace Editor")
+        done = link_stories(link_site(), {"story": "big", "see_also_stories": ["post-1"]}, actor="Grace Editor")
         self.assertEqual([row["lineageId"] for row in done["rerendered"]], ["item-big", "item-post-1"])
         self.assertNotIn("rerenderWarnings", done)
 
     def test_link_stories_tool_dry_run_and_repeat_rerender_nothing(self):
         client = link_site()
-        dry = call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_stories": ["post-1"], "dryRun": True}, client, actor="Grace Editor")
+        dry = link_stories(client, {"story": "big", "see_also_stories": ["post-1"], "dryRun": True}, actor="Grace Editor")
         self.assertEqual(dry["rerendered"], [])
-        call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_stories": ["post-1"]}, client, actor="Grace Editor")
-        again = call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_stories": ["post-1"]}, client, actor="Grace Editor")
+        link_stories(client, {"story": "big", "see_also_stories": ["post-1"]}, actor="Grace Editor")
+        again = link_stories(client, {"story": "big", "see_also_stories": ["post-1"]}, actor="Grace Editor")
         self.assertEqual(again["rerendered"], [])
 
     def test_link_stories_tool_failure_is_in_rerender_warnings(self):
         self.recorder.fail = {"item-big"}
-        done = call_story_signal_tool("papyrus_link_stories", {"story": "big", "see_also_stories": ["post-1"]}, link_site(), actor="Grace Editor")
+        done = link_stories(link_site(), {"story": "big", "see_also_stories": ["post-1"]}, actor="Grace Editor")
         self.assertEqual(done["rerendered"][0]["status"], "failed")
         self.assertIn("--story item-big --no-invalidate", done["rerenderWarnings"][0])
 
     def test_link_concepts_tool_rerenders_a_story_but_not_a_reference(self):
         site = ConceptSite()
-        done = call_story_signal_tool("papyrus_link_concepts", {"target_kind": "story", "target": "big", "concepts": ["#voice-cloning"]}, site, actor="Grace Editor")
+        done = link_concepts(site, {"target_kind": "story", "target": "big", "concepts": ["#voice-cloning"]}, actor="Grace Editor")
         self.assertEqual([row["lineageId"] for row in done["rerendered"]], ["item-big"])
-        refs = call_story_signal_tool("papyrus_link_concepts", {"target_kind": "reference", "target": "reference-a", "concepts": ["#voice-cloning"]}, site, actor="Grace Editor")
+        refs = link_concepts(site, {"target_kind": "reference", "target": "reference-a", "concepts": ["#voice-cloning"]}, actor="Grace Editor")
         self.assertNotIn("rerendered", refs)
-        again = call_story_signal_tool("papyrus_link_concepts", {"target_kind": "story", "target": "big", "concepts": ["#voice-cloning"]}, site, actor="Grace Editor")
+        again = link_concepts(site, {"target_kind": "story", "target": "big", "concepts": ["#voice-cloning"]}, actor="Grace Editor")
         self.assertEqual(again["rerendered"], [])
-
-    def test_tool_descriptions_mention_the_rerender(self):
-        for name in ("papyrus_link_stories", "papyrus_link_concepts"):
-            self.assertIn("no purge", story_signal_descriptions()[name])
-
 
 class AfterMergeTests(WithRecorder):
     """The suggest-links ready commands parse in the grammar and run as printed, with the re-render in place."""

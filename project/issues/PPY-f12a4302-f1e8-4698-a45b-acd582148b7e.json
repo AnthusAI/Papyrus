@@ -3,7 +3,7 @@
   "title": "Neutral core module (command_runner.py) and delete the four unwired MCP tool tables",
   "description": "## Problem\n- The shared command runner (`run_command`, `StaffReads`, the envelope) lives in `src/papyrus_content/mcp_tools.py` (970 lines), though the CLI runs it in-process too. New contributors read it as MCP-only.\n- Four tool-table modules are unwired but kept: `story_signals_mcp.py`, `page_refresh/mcp.py`, `images/mcp.py` and the table in `images/generate.py`. They are allowlisted in `command_registry_test.py:~315`.\n\n## Change\n- Move the surface-neutral parts (run_command, StaffReads and the result envelope) to `src/papyrus_content/command_runner.py`. `mcp_tools.py` keeps only MCP tool definitions and `call_unified_tool`.\n- The CLI front end (`grammar_cli.py`) imports from command_runner.\n- Delete the four unwired tables and their allowlist entry.\n\n## Acceptance\n- grep: `grammar_cli.py` imports nothing from mcp_tools.\n- The registry test's \"no tool outside the registry\" check runs with no allowlist.\n- All tests and features pass. `refactor:` commit.",
   "type": "sub-task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -13,10 +13,18 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7b5ab950-af21-4f78-a50e-bc3a570cdacc",
+      "author": "home",
+      "text": "Merged to develop via #2346 (f7c39c05b) and #2355 (b98bca27d), not released.",
+      "created_at": "2026-12-09T18:15:40.547176Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T13:41:18.369989Z",
-  "updated_at": "2026-12-09T16:39:46.515986Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T18:15:40.785736Z",
+  "closed_at": "2026-12-09T18:15:40.785430Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
