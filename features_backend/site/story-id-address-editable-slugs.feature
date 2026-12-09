@@ -19,7 +19,7 @@ Feature: On a site that addresses its Stories by id a slug can change at any tim
   Scenario: The command line changes a published Story's slug without --force and without an alias
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
     And the English article "the-sound" is published
-    When the command "papyrus stories set-slug" changes the slug of the published article "the-sound" to "the-sound-now" without --force
+    When the slug tool changes the slug of the published article "the-sound" to "the-sound-now" without --force
     Then the command printed no refusal and the Story was republished and its page projected again
     And the Story "the-sound" has the slug "the-sound-now" and no alias
     And the edit deleted no page
@@ -35,7 +35,7 @@ Feature: On a site that addresses its Stories by id a slug can change at any tim
   Scenario: A site that addresses its Stories by slug still asks for --force on the command line
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
     And the English article "the-sound" is published
-    When the command "papyrus stories set-slug" changes the slug of the published article "the-sound" to "the-sound-now" without --force
+    When the slug tool changes the slug of the published article "the-sound" to "the-sound-now" without --force
     Then the command was refused saying it needs --force
     And the Story "the-sound" still has the slug "the-sound"
 

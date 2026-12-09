@@ -353,7 +353,7 @@ papyrus stories update LINEAGE --version-id <version-id> --revision <revision> -
 
 `--stage published` changes only the board stage and prints a warning: **no page is published**. A Story with a placeholder slug such as `draft-security-47ecad5db5f6b10b` is refused at publish until `stories update --slug` gives it a real address.
 
-**A published Story's slug.** On a site that addresses its Stories by slug a slug cannot change once the Story is published (`stories update` saves a new draft; its address moves only when that draft is published, and the old address is kept as a redirect). On a site whose `projection.json` sets `urls.storyAddress` to `"id"` the public address is `/<base>/<id>/<slug>/` and the id alone selects the Story, so the slug can change at any time: no `--force`, no alias and no redirect are written, the old slug still serves the Story, and publishing the new version shows the new slug in the address and the canonical link.
+**A published Story's slug.** On a site that addresses its Stories by slug a slug cannot change once the Story is published (`stories update` saves a new draft; its address moves only when that draft is published, and the old address stops working). On a site whose `projection.json` sets `urls.storyAddress` to `"id"` the public address is `/<base>/<id>/<slug>/` and the id alone selects the Story, so the slug can change at any time: no `--force` and no alias is needed, the old slug still serves the Story, and publishing the new version shows the new slug in the address and the canonical link.
 
 ### Show the editor the console link (required)
 **Lane:** both. **Version:** 5.101.0 and later for `papyrus links` and the `console` rows; the console address must be known. Read only.

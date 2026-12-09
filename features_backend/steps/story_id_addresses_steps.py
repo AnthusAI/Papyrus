@@ -618,7 +618,7 @@ def step_console_slug_change(context, slug, new_slug):
         _attempt(context, save_and_republish)
 
 
-@when('the command "papyrus stories set-slug" changes the slug of the published article "{slug}" to "{new_slug}" without --force')
+@when('the slug tool changes the slug of the published article "{slug}" to "{new_slug}" without --force')
 def step_cli_slug_change(context, slug, new_slug):
     site = _site(context)
     row = _row(context, slug)
