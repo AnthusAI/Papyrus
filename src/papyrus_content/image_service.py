@@ -173,7 +173,7 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
             from .announcements.review_handlers import door_write_handlers
 
             timers = delivery_timers_factory() if delivery_timers_factory else (site_delivery_timers(env) if client_factory is None else None)
-            return execute(name, payload, caller, door_write_handlers(client, delivery_files_factory(client) if delivery_files_factory else None, timers))
+            return execute(name, payload, caller, door_write_handlers(client, delivery_files_factory(client) if delivery_files_factory else None, timers, env))
         if DOOR_GROUP[door] == "announcements":
             from .announcements.list_handlers import with_client as announcements_with_client
 

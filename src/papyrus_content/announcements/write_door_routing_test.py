@@ -13,7 +13,7 @@ def signed_in(monkeypatch):
 
 def test_every_person_write_of_a_delivery_is_served_by_the_door_and_has_a_door_handler():
     written = {"announcements_withdraw", "announcements_release", "announcements_retry", "announcements_record_manual", "announcements_delivery_review_set", "announcements_draft",
-               "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock"}
+               "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_correct"}
     assert written <= set(DOOR_WRITE_OPERATIONS)
     assert written <= set(door_write_handlers(object()))
 

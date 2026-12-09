@@ -56,8 +56,8 @@ class SessionClient:
     def graphql(self, query, variables=None):
         self.door_calls += 1
         identity = {"claims": {"name": self.who}, "groups": EDITOR_GROUPS, "username": self.who}
-        envelope = handle({"fieldName": "announcementsWrite", "identity": identity, "arguments": variables}, client_factory=lambda: self.context.backend, files_factory=lambda client: None,
-                          delivery_files_factory=lambda client: self.context.files)
+        envelope = handle({"fieldName": "announcementsWrite", "identity": identity, "arguments": variables}, env={"SITE_ORIGIN": "https://machines.example"},
+                          client_factory=lambda: self.context.backend, files_factory=lambda client: None, delivery_files_factory=lambda client: self.context.files)
         return {"announcementsWrite": json.dumps(envelope)}
 
 
@@ -77,7 +77,11 @@ def _run(context, who, operation, arguments, *, iam=False):
     context.add_cleanup(lambda: setattr(actor_identity, "actor_kind", original))
     context.session = SessionClient(context, who)
     client = context.backend if iam else context.session
-    context.command_answer = StaffReads(client).run_operation(SimpleNamespace(is_agent=False, subject=who, is_operator=False), operation, arguments)
+    context.command_error = None
+    try:
+        context.command_answer = StaffReads(client).run_operation(SimpleNamespace(is_agent=False, subject=who, is_operator=False), operation, arguments)
+    except Exception as refused:   # the command's refusal carries the operation's code
+        context.command_error = refused
 
 
 def _delivery(context, channel, account):
@@ -134,3 +138,40 @@ def history_names(context, channel, account, who):
 @then("the editor's own credential wrote no Delivery")
 def no_own_writes(context):
     assert context.session.refused == [] and context.session.door_calls == 1, (context.session.refused, context.session.door_calls)
+
+
+def _door_judge(context):
+    """The door's model: the fact check's fake judge and the Story's facts, in place of the function's model key (no model is called)."""
+    from papyrus_content import fact_check, multi_search_research
+    from papyrus_content.announcements import corrections
+
+    for owner, name, value in ((multi_search_research, "openai_llm", lambda **options: None), (fact_check, "llm_judge", lambda llm=None, **options: context.correct_judge),
+                               (corrections, "story_of", lambda client, announcement, **options: context.correct_story)):
+        original = getattr(owner, name)
+        setattr(owner, name, value)
+        context.add_cleanup(lambda owner=owner, name=name, original=original: setattr(owner, name, original))
+
+
+@when('the signed-in editor "{who:Q}" corrects the Delivery "{channel:Q}" "{account:Q}" with the text "{text:Q}" with the papyrus command')
+def editor_corrects(context, who, channel, account, text):
+    _door_judge(context)
+    _run(context, who, "announcements_correct", {"delivery": _delivery(context, channel, account)["id"], "text": text})
+
+
+@when('the signed-in editor "{who:Q}" records the address "{url:Q}" for the Delivery "{channel:Q}" "{account:Q}" with the papyrus command')
+def editor_records(context, who, url, channel, account):
+    _run(context, who, "announcements_record_manual", {"delivery": _delivery(context, channel, account)["id"], "url": url})
+
+
+@then('the correction was written as generation {generation:d} by "{who:Q}"')
+def correction_written(context, generation, who):
+    assert context.command_error is None, context.command_error
+    assert context.command_answer["generation"] == generation, context.command_answer
+    row = delivery_row(context, "x", "handle-1", generation)
+    history = json.loads(row["history"]) if isinstance(row["history"], str) else row["history"]
+    assert history[0]["by"] == who, history
+
+
+@then('the correction was refused with "{code:Q}"')
+def correction_refused(context, code):
+    assert context.command_error is not None and getattr(context.command_error, "code", None) == code, (context.command_error, getattr(context.command_error, "code", None))
