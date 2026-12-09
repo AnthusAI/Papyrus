@@ -79,8 +79,9 @@ def draft(llm_answer, *, rule_lane=None, prices=PRICES, judge=None):
 def test_an_article_with_three_illustrations_is_a_lead_three_pictures_and_one_link_last():
     drafted = draft(answer())
     assert [post.kind for post in drafted.posts] == [thread.LEAD, thread.ILLUSTRATION, thread.ILLUSTRATION, thread.ILLUSTRATION, thread.LINK_POST]
-    assert [post.media["src"] for post in drafted.posts if post.media] == ["assets/a/one.png", "assets/a/two.png", "assets/a/three.png"]
-    assert all(post.media["alt"] for post in drafted.posts if post.media)
+    assert [post.picture["source"] for post in drafted.posts if post.picture] == ["assets/a/one.png", "assets/a/two.png", "assets/a/three.png"]
+    assert all(post.picture["alt"] for post in drafted.posts if post.picture)
+    assert drafted.posts[1].picture["sourceDark"] == "assets/a/one.dark.png" and drafted.posts[1].picture["caption"] == "One"
     assert drafted.posts[-1].text == f"The full essay:\n\n{LINK}"
     assert sum(post.text.count("http") for post in drafted.posts) == 1 and "http" not in drafted.posts[0].text
     assert drafted.passed, drafted.failures
@@ -91,7 +92,7 @@ def test_text_only_summaries_are_where_the_model_puts_them_and_there_is_no_fixed
     drafted = draft(answer(summaries=[(1, "Information flows along channels.")]))
     assert [post.kind for post in drafted.posts] == [thread.LEAD, thread.ILLUSTRATION, thread.SUMMARY, thread.ILLUSTRATION, thread.ILLUSTRATION, thread.LINK_POST]
     assert drafted.passed
-    assert thread.posts_of({"id": "d", "checks": drafted.checks}, drafted.text)[2].kind == thread.SUMMARY
+    assert thread.posts_in({"id": "d"}, {"posts": thread.structure_of(drafted.posts)}, drafted.text)[2].kind == thread.SUMMARY
     assert draft({"lead": "Idea.", "entries": [], "closing": "More:"}, prices=PRICES).posts[0].kind == thread.LEAD   # the model may leave a picture out; the structure check says so
 
 
@@ -163,10 +164,12 @@ def test_turning_threads_on_with_announcements_on_needs_the_installed_caducus_an
 
 
 def row_for(drafted, **extra):
-    return {"id": "d1", "channel": "x", "accountId": "mom", "checks": drafted.checks, **extra}
+    """The Delivery of a drafted thread: its one version records each post's kind and picture beside the words (PPY-6e1170)."""
+    entry = {"number": 1, "file": "v1", "posts": thread.structure_of(drafted.posts)}
+    return {"id": "d1", "channel": "x", "accountId": "mom", "version": 1, "versions": [entry], "checks": drafted.checks, **extra}
 
 
-def test_the_words_must_match_the_plan_or_nothing_is_sent():
+def test_the_words_must_match_the_record_of_the_thread_or_nothing_is_sent():
     drafted = draft(answer())
     row = row_for(drafted)
     assert [post.kind for post in thread.posts_of(row, drafted.text)][-1] == thread.LINK_POST

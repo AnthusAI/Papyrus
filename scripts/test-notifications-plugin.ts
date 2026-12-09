@@ -20,6 +20,8 @@ import {
   notificationsPlugin,
   overrideNotificationsCodeForTests,
 } from "../amplify/plugins/notifications/papyrus.plugin";
+import { announcementsRequirements } from "../amplify/functions/announcements/resource";
+import { pipInstallSteps } from "../amplify/functions/shared/python-bundle";
 import { KNOWN_PLUGINS, resolvePlugins } from "../amplify/plugins/registry";
 import { wirePlugins } from "../amplify/plugins/wire";
 process.env.PAPYRUS_TENANT_ID = "example-tenant"; // the site build's tenant (docs/multi-tenancy.md): the X spend counter is keyed by it
@@ -101,6 +103,12 @@ assert.equal(CADUCUS_REQUIREMENT, "caducus[notify]==0.7.0");
 assert.ok(NOTIFICATIONS_REQUIREMENTS.includes(CADUCUS_REQUIREMENT));
 const requirements = readFileSync(new URL("../amplify/plugins/notifications/function/requirements.txt", import.meta.url), "utf8").split("\n");
 assert.ok(requirements.includes(CADUCUS_REQUIREMENT), "requirements.txt pins the same Caducus");
+
+// The announcements function answers `announcementsXStatus`, which reports the Caducus installed in the function that answers: it carries the sender's own pin (PPY-dc0ae8),
+// in a package-mode (site) bundle and in a checkout bundle.
+assert.deepEqual(announcementsRequirements, [CADUCUS_REQUIREMENT]);
+assert.ok(pipInstallSteps({ noDeps: true, requirements: announcementsRequirements }, {}).some((step) => step.includes(CADUCUS_REQUIREMENT)), "a site bundle of the announcements function installs Caducus");
+assert.ok(readFileSync(new URL("../amplify/functions/announcements/requirements.txt", import.meta.url), "utf8").split("\n").includes(CADUCUS_REQUIREMENT), "a checkout bundle of the announcements function installs it too");
 
 // Environment: names, theme and lists, no secrets.
 const environment = notificationsEnvironment(config, { table: "t", operators: notificationsOperatorsParameterName("example"), key: "/k" });

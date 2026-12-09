@@ -10,7 +10,11 @@ import json
 import re
 import sys
 import tempfile
+import threading
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 from behave import given, then, when
 
@@ -25,6 +29,7 @@ from papyrus_content.projection.engine import DeletionGuard, DeletionRefused, Pr
 from papyrus_content.projection.item_state import read_item_state  # noqa: E402
 from papyrus_content.projection.source import PublishedContentSource  # noqa: E402
 from papyrus_content.projection.standard.projector import StandardMarkusProjector  # noqa: E402
+from papyrus_content import public_id_claims  # noqa: E402
 from papyrus_content.publishing import ItemFields, PublishError, project_item_to_published, publish_item, save_item  # noqa: E402
 from papyrus_content.story_public_id import PublicIdError  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402
@@ -284,6 +289,110 @@ def step_editor_publishes(context, slug, pinned):
         publish_item(site.client, f"draft-{slug}", actor="editor", now=NOW)
 
     _attempt(context, publish)
+
+
+@given('the English article "{slug}" is published through the publish entry point')
+def step_english_through_publish(context, slug):
+    site = _site(context)
+    save_item(site.client, ItemFields(type="article", slug=slug, section=None, front_matter_yaml=f"title: {slug}\ndate: '2026-11-01'\n", body_markus=f"{slug}.\n",
+                                      aliases=[], id=slug), actor="editor", now=NOW)
+    publish_item(site.client, slug, actor="editor", now=NOW)
+
+
+@when('an editor publishes the article "{slug}" again pinning its public id to "{pinned}"')
+def step_editor_republishes(context, slug, pinned):
+    site = _site(context)
+
+    def publish():
+        save_item(site.client, _fields(slug, pinned), actor="editor", now=NOW)
+        publish_item(site.client, f"draft-{slug}", actor="editor", now=NOW)
+
+    _attempt(context, publish)
+
+
+@then("the id publish succeeded")
+def step_publish_succeeded(context):
+    assert context.refusal is None, repr(context.refusal)
+
+
+@then('the id "{free}" is free and the id "{taken}" belongs to the article "{slug}"')
+def step_ids_moved(context, free, taken, slug):
+    claims = _site(context).client.tables.get("PublicIdClaim", {})
+    assert free not in claims, claims
+    assert claims[taken]["languageGroupId"] == f"draft-{slug}", claims
+
+
+@when('two editors publish the articles "{first}" and "{second}" pinning the public id "{pinned}" at the same moment')
+def step_race(context, first, second, pinned):
+    site = _site(context)
+    client = site.client
+    start = threading.Barrier(2, timeout=10)
+    lock = threading.Lock()
+    original = client.create_record_if_absent
+
+    def at_the_same_moment(model_name, payload):
+        start.wait()   # both writers are at the conditional create before either performs it
+        with lock:
+            return original(model_name, payload)
+
+    context.race = {}
+
+    def publish(slug):
+        try:
+            publish_item(client, f"draft-{slug}", actor="editor", now=NOW)
+            context.race[slug] = None
+        except PublishError as refusal:
+            context.race[slug] = refusal.code
+
+    for slug in (first, second):
+        save_item(client, _fields(slug, pinned), actor="editor", now=NOW)
+    with mock.patch.object(client, "create_record_if_absent", at_the_same_moment):
+        workers = [threading.Thread(target=publish, args=(slug,)) for slug in (first, second)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=20)
+
+
+@then("exactly one of the two is published and the other is refused as public-id-taken")
+def step_race_outcome(context):
+    outcomes = sorted(str(code) for code in context.race.values())
+    assert outcomes == ["None", "public-id-taken"], context.race
+    assert len(_site(context).client.tables.get("PublicIdClaim", {})) == 1
+
+
+@given('the English articles "{first}" and "{second}" are published holding the same pinned id "{pinned}" with no claims')
+def step_clashing_rows(context, first, second, pinned):
+    site = _built(context)
+    for slug in (first, second):
+        site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}", pinned=pinned)
+
+
+@given('the English article "{slug}" is published with no claim')
+def step_row_without_claim(context, slug):
+    _built(context).publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}")
+
+
+@when("the public id claims backfill runs")
+def step_backfill(context):
+    client = _site(context).client
+    out = StringIO()
+    context.backfill_status = 0
+    with mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(client, None)), \
+            mock.patch("papyrus_content.operator_errors.require_operator_lane"), redirect_stdout(out):
+        try:
+            public_id_claims.backfill_public_id_claims([])
+        except SystemExit as stop:
+            context.backfill_status = int(stop.code or 0)
+    context.backfill_out = out.getvalue()
+
+
+@then('it claimed {claimed:d} ids, reported {clashes:d} clash naming "{pinned}", and exited with status {status:d}')
+def step_backfill_outcome(context, claimed, clashes, pinned, status):
+    summary = context.backfill_out.splitlines()[0]
+    assert f"{claimed} claimed" in summary and f"{clashes} clashes" in summary, context.backfill_out
+    assert any(line.split("\t")[1:3] == ["clash", pinned] for line in context.backfill_out.splitlines()), context.backfill_out
+    assert context.backfill_status == status, (context.backfill_status, context.backfill_out)
 
 
 # ------------------------------------------------------------------ what is stored

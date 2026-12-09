@@ -221,8 +221,10 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
     image_format = sniff_format(image.body)
     if image.status != 200 or not content_type.startswith("image/") or image_format not in ("jpeg", "png"):
         raise LinkGuardRejected(f"the Story's share image is not a verified JPEG or PNG (HTTP {image.status}, {content_type or 'unknown type'})")
-    plan = thread.plan_of(row)
-    media = verify_illustrations(tags, [post["media"] for post in plan["posts"] if post.get("media")], page.final_url, origin, fetch_image) if plan else ()
+    media = ()
+    if thread.is_thread(row):
+        pictures = [{"src": post.picture["source"], "alt": post.picture["alt"]} for post in thread.posts_of(row, text) if post.picture]
+        media = verify_illustrations(tags, pictures, page.final_url, origin, fetch_image)
     return VerifiedShare(canonical_url=canonical_url, image={
         "url": image_url,
         "sha256": hashlib.sha256(image.body).hexdigest(),

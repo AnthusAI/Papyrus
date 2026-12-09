@@ -741,6 +741,9 @@ Social announcements.
 | `papyrus announcements choose-candidate <delivery> <candidate> --replaces N` | Choose one candidate as the Delivery's words. | editorial | MCP and CLI |
 | `papyrus announcements change-pinned-block <delivery> --replaces N --block N [--text VALUE] [--unpin]` | Change or unpin a block a person pinned. | editorial | MCP and CLI |
 | `papyrus announcements unlock <delivery> [--lock-at VALUE] [--release-at VALUE]` | Unlock a Delivery so it can be edited again. | editorial | MCP and CLI |
+| `papyrus announcements show-thread <delivery> [--version N]` | Show a thread Delivery as the posts to edit. | editorial | MCP and CLI |
+| `papyrus announcements save-thread <delivery> --replaces N [--version N] [--changes VALUE]` | Save the whole thread as the Delivery's next version. | editorial | MCP and CLI |
+| `papyrus announcements schedule <delivery> --at VALUE [--zone VALUE]` | Move a Delivery's release to a time. | editorial | MCP and CLI |
 | `papyrus announcements record-example <delivery> [--scope this_one|channel|kind|publication] [--reason VALUE]` | Say how far a person's edit should teach later drafts. | editorial | MCP and CLI |
 | `papyrus announcements save-preferred-version <delivery> --replaces N --text VALUE [--scope this_one|channel|kind|publication] [--reason VALUE]` | Save how a sent Delivery should have read. | editorial | MCP and CLI |
 | `papyrus announcements release <delivery>` | Release a Delivery now. | editorial | MCP and CLI |
@@ -995,6 +998,7 @@ Deployments, costs and site settings.
 | `papyrus system search-document rebuild [FLAGS...]` | Build the search document from the Stories and References that exist. | operator | CLI only |
 | `papyrus system content recount-newsroom-summary [FLAGS...]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [FLAGS...]` | Write the feed keys on records that predate them. | cli | CLI only |
+| `papyrus system content backfill-public-id-claims [FLAGS...]` | Claim the public id of every published Story. | cli | CLI only |
 | `papyrus system content backfill-operational-indexes [FLAGS...]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |
 | `papyrus system content prune-attachments [FLAGS...]` | Remove stored payloads whose owner record is gone. | cli | CLI only |
 | `papyrus system messages repair-status [FLAGS...]` | Give Messages that have no status the active status. | cli | CLI only |
