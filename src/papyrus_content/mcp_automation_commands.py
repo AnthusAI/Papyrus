@@ -81,7 +81,8 @@ class StaffAutomationCommands:
 
         merged: dict = {}
         for module in (agent_poke_in_handlers, handlers, list_handlers, edit_handlers, review_handlers, handoff_handlers, rating_handlers):
-            merged.update(module.signed_in_handlers(factory))
+            # The person's session client may not write Delivery records (PPY-e7a232): the announcements modules send those writes through the write door, as the plain command line does.
+            merged.update(module.signed_in_handlers(factory, **({"door": True} if module in (handlers, edit_handlers, review_handlers) else {})))
         return merged
 
     # --- procedures ----------------------------------------------------------------------------------------------------------------------------
