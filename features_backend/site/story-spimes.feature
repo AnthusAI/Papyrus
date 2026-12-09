@@ -74,3 +74,13 @@ Feature: A reader can inspect a story's public provenance
     And the old publication's snapshot has no verified public version number
     When its publisher projects the detailed history and updated date on the article
     Then the reader sees the earlier words under an unnumbered Before heading
+
+  Scenario Outline: A template sets the initial story history disclosure
+    Given an existing article whose project cost was corrected after history rollout
+    When its publisher sets the "<mode>" history include expanded to "<expanded>"
+    Then the history panel starts "<state>" and the correction starts collapsed
+
+    Examples:
+      | mode     | expanded | state     |
+      | detailed | false    | collapsed |
+      | summary  | true     | expanded  |

@@ -38,14 +38,14 @@ def no_public_changes(context):
     context.spime_rows[0]["visibility"] = "private"
 
 
-def project(context, *, include):
+def project(context, *, include, include_attributes='mode="summary"'):
     from papyrus_content.projection.directory_source import DirectoryContentSource
     from papyrus_content.projection.standard.projector import StandardMarkusProjector
     from papyrus_content.projection.spimes import build_public_spime, SpimeMedia, SpimeVersion
     hook = {} if include else {"hooks.py": 'def page_body(page):\n    if page.kind == "item":\n        return page.fragment + page.story_updated_date() + page.story_spime(mode="detailed")\n'}
     body = "Read the published story."
     if include:
-        body += '\n\n::include{kind="spime" mode="summary"}\n\n::include{kind="story-updated"}\n'
+        body += f'\n\n::include{{kind="spime" {include_attributes}}}\n\n::include{{kind="story-updated"}}\n'
     site = DirectorySite(settings(**({"hooks": "hooks.py"} if hook else {})), [item("town", body=body)], hook)
     context.add_cleanup(site.cleanup)
     source = DirectoryContentSource(site.content)
@@ -115,6 +115,19 @@ def detailed(context):
 @when("its publisher projects the summary include in its Markus story layout")
 def compact(context):
     project(context, include=True)
+
+
+@when('its publisher sets the "{mode}" history include expanded to "{expanded}"')
+def explicit_disclosure(context, mode, expanded):
+    project(context, include=True, include_attributes=f'mode="{mode}" expanded="{expanded}"')
+
+
+@then('the history panel starts "{state}" and the correction starts collapsed')
+def initial_disclosure(context, state):
+    history, = context.spime_page.xpath('//details[@class="spime"]')
+    assert ("open" in history.attrib) == (state == "expanded")
+    correction, = history.xpath('.//details[@id="spime-correct-1"]')
+    assert "open" not in correction.attrib
 
 
 @then("the dated correction identifies the affected version and its autonomous AI editor")

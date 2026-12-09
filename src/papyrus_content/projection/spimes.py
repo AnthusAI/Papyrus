@@ -128,6 +128,7 @@ class PublicStorySpime:
     updated_at: str | None
     current_public_version: int | None = None
     development_incomplete: bool = False
+    full_history: bool = False
 
 
 def _actor(value: Mapping | None) -> PublicActor:
@@ -314,7 +315,7 @@ def build_public_spime(summary: ItemSummary, events: Iterable[Mapping], *, rollo
     if full:
         timeline = tuple(sorted((*timeline, *drafts), key=lambda e: (_instant(e.at), e.kind != "revision_saved", e.identifier), reverse=True))
     return PublicStorySpime(summary.published_at, rollout_at if not full and publication < rollout else None, timeline, updated_at,
-                            publication_number(current_public_version), incomplete)
+                            publication_number(current_public_version), incomplete, full)
 
 
 def _development_chain(versions: Mapping[str, Mapping], live_id: str) -> tuple[list[Mapping], bool]:
