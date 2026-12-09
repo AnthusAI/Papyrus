@@ -5,10 +5,13 @@ published illustration with its alt text and the one point it helps explain, tex
 is the same Announcement and the same X Delivery as a single post, not a second pipeline: the schedule, eligibility, review policy, edit window, approval, pause, budget, post spacing,
 dry run and the link check all apply to it as they do to one post.
 
-**On the Delivery.** The words are the posts in order, separated by a line holding only ``---`` (``SEPARATOR``), so the editor, the versions and the hash that guards a send work on them
-as they do on any words. What the words do not say is recorded with the draft as the check named ``thread``: each post's kind and the illustration it carries (source, alt text, caption)
-and the estimated cost of the whole thread. A Delivery with that check is a thread; one without it is a single post. The count of posts a person leaves in the words must match the
-recorded plan, or the send is refused in words.
+**On the Delivery (PPY-6e1170).** A thread is a list of posts, each ``{text, kind, picture}``, and every save is one new version of the whole list. The words file of a version is the posts'
+words joined by a line holding only ``---`` (``SEPARATOR``), derived when the version is written, so the editor, the versions and the hash that guards a send work on them as they do on
+any words. The catalog holds no text, so the version's log line (``posts``) records the rest of each post: its kind and the picture it carries (source, dark source, alt text, caption).
+A Delivery whose sendable version has ``posts`` is a thread; ``posts_of`` puts words and structure back together. A person edits it with ``show-thread`` and ``save-thread``
+(``validate`` refuses, in plain words and with nothing saved, a link anywhere but the last post, a picture that is not one of the Story's published illustrations or has no alt text, a post
+over X's weight, a picture used twice and fewer than two posts). A thread drafted before this, which recorded a check named ``thread`` beside its words, is still read (``legacy_posts``)
+and becomes a structured one with the first ``save-thread``.
 
 **Light and dark.** An illustration is one picture however many files show it: a ``srcDark`` on the directive, or a second image whose file is the first one's ``.dark`` sibling, is the
 same illustration (``illustrations``).
@@ -32,7 +35,7 @@ from papyrus_content.model_defaults import DEFAULT_LLM_MODEL
 
 from .drafting import DRAFT_WEIGHT, DraftRefused, Llm, RuleLane, sentences, story_source
 from .eligibility import StoryFacts
-from .post import LINK, compose, live_markup, too_long_by, weighted_length
+from .post import LINK, MAXIMUM_WEIGHT, compose, live_markup, too_long_by, weighted_length
 from .records import READY, RELEASE, RecordError, attempt_log, json_list, now_iso
 from .rules import money
 from .x_account import has_media_permission
@@ -86,8 +89,8 @@ class Illustration:
     heading: str = ""
     before: str = ""
 
-    def media(self) -> dict[str, Any]:
-        return {"src": self.src, "srcDark": self.src_dark, "alt": self.alt, "caption": self.caption}
+    def picture(self) -> dict[str, Any]:
+        return {"source": self.src, "sourceDark": self.src_dark, "alt": self.alt, "caption": self.caption}
 
 
 def _light_of(src: str) -> tuple[str, bool]:
@@ -171,11 +174,19 @@ def sections_of(body: str) -> list[dict[str, str]]:
 
 @dataclass
 class Post:
-    """One post of the thread: what it is (``lead``, ``illustration``, ``summary`` or ``link``), its words, and the illustration it carries (``media``) when it is one."""
+    """One post of the thread: what it is (``lead``, ``illustration``, ``summary`` or ``link``), its words, and the picture it carries (``picture``: source, sourceDark, alt, caption) or None."""
 
     kind: str
     text: str
-    media: dict[str, Any] | None = None
+    picture: dict[str, Any] | None = None
+
+    def record(self) -> dict[str, Any]:
+        return {"text": self.text, "kind": self.kind, "picture": dict(self.picture) if self.picture else None}
+
+
+POSTS = "posts"
+KINDS = (LEAD, ILLUSTRATION, SUMMARY, LINK_POST)
+PICTURE_FIELDS = ("source", "sourceDark", "alt", "caption")
 
 
 def join_posts(texts: Sequence[str]) -> str:
@@ -197,32 +208,270 @@ def _one_post(text: str) -> str:
     return "\n".join(line for line in cleaned.splitlines() if line.strip() != "---").strip()
 
 
+def words_of(posts: Sequence[Post]) -> str:
+    """The words file of a thread: the posts' words, derived from the posts."""
+    return join_posts([post.text for post in posts])
+
+
+def structure_of(posts: Sequence[Post]) -> list[dict[str, Any]]:
+    """What the catalog keeps of a thread beside its words (which are in S3): each post's kind and picture. The version's log line holds it as ``posts``."""
+    return [{"kind": post.kind, "picture": dict(post.picture) if post.picture else None} for post in posts]
+
+
 def plan_of(row: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The recorded plan of a Delivery that is a thread, or None for a single post."""
+    """The plan a thread drafted before PPY-6e1170 recorded as a check beside its words, or None. New threads record ``posts`` on each version instead."""
     return next((check for check in json_list(row.get("checks")) if check.get("name") == CHECK), None)
 
 
+def _sendable(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    from .delivery_text import sendable_entry
+
+    return sendable_entry(row) if row.get("version") is not None else None
+
+
 def is_thread(row: Mapping[str, Any]) -> bool:
-    return plan_of(row) is not None
+    """A Delivery is a thread when the version that would go out records ``posts``, or it is an older thread with a recorded plan."""
+    entry = _sendable(row)
+    return bool(entry and entry.get(POSTS)) or plan_of(row) is not None
 
 
 class ThreadMismatch(RecordError):
-    """The words no longer match the recorded plan (a person added or removed a post), so the pictures cannot be placed. Nothing is sent."""
+    """The words and the recorded structure of a thread disagree (an older thread that a person's words changed, or a damaged record), so the pictures cannot be placed. Nothing is sent."""
 
 
-def posts_of(row: Mapping[str, Any], text: str) -> list[Post]:
-    """The thread to send: each post of the words with its recorded kind and picture. Refused when the words and the plan disagree, or when the last post is not the one with the link."""
-    plan = plan_of(row)
-    if plan is None:
-        raise ThreadMismatch(f"{row.get('id')} is not a thread.")
+class ThreadRefused(RecordError):
+    """A thread that does not meet the rules, with every problem in plain words. Nothing is saved."""
+
+    code = "constraint_conflict"
+
+    def __init__(self, problems: Sequence[str]):
+        self.problems = list(problems)
+        super().__init__("The thread was not saved: " + "; ".join(self.problems) + ". Nothing was saved.")
+
+
+def legacy_posts(plan: Mapping[str, Any], text: str, delivery: str = "this Delivery") -> list[Post]:
+    """A thread drafted before PPY-6e1170 as structured posts: its words split at the separator, each with the kind and picture its recorded plan names."""
     recorded = plan.get("posts") or []
     texts = split_posts(text)
     if len(texts) != len(recorded):
-        raise ThreadMismatch(f"The words of {row.get('id')} have {len(texts)} posts and the thread plan has {len(recorded)}; a person added or removed a post, so the pictures cannot be placed. Nothing was sent.")
-    posts = [Post(entry["kind"], words, entry.get("media")) for entry, words in zip(recorded, texts)]
+        raise ThreadMismatch(f"The words of {delivery} have {len(texts)} posts and the thread plan has {len(recorded)}, so the pictures cannot be placed. Nothing was sent.")
+
+    def picture(media: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        return None if not media else {"source": media.get("src"), "sourceDark": media.get("srcDark"), "alt": media.get("alt") or "", "caption": media.get("caption") or ""}
+    return [Post(entry["kind"], words, picture(entry.get("media"))) for entry, words in zip(recorded, texts)]
+
+
+def with_words(structure: Sequence[Mapping[str, Any]], text: str, delivery: str = "this Delivery") -> list[Post]:
+    """The posts of a version: its words split at the separator, each with the kind and picture the version's log line (``posts``) records."""
+    texts = split_posts(text)
+    if len(texts) != len(structure):
+        raise ThreadMismatch(f"The words of {delivery} have {len(texts)} posts and its record of the thread has {len(structure)}, so the pictures cannot be placed. Nothing was sent.")
+    return [Post(str(entry.get("kind") or ""), words, dict(entry["picture"]) if entry.get("picture") else None) for entry, words in zip(structure, texts)]
+
+
+def posts_in(row: Mapping[str, Any], entry: Mapping[str, Any] | None, text: str) -> list[Post]:
+    """The posts of one version (its log line ``entry`` and its words ``text``): structured, or an older thread's words and recorded plan. Refused when the version is no thread."""
+    if entry and entry.get(POSTS):
+        return with_words(entry[POSTS], text, str(row.get("id")))
+    plan = plan_of(row)
+    if plan is None:
+        raise ThreadMismatch(f"{row.get('id')} is not a thread.")
+    return legacy_posts(plan, text, str(row.get("id")))
+
+
+def posts_of(row: Mapping[str, Any], text: str) -> list[Post]:
+    """The thread to send: the posts of the version that goes out, with their kinds and pictures. Refused when the words and the record disagree, or when the last post is not the one with the link."""
+    posts = posts_in(row, _sendable(row), text)
     if posts[-1].kind != LINK_POST or not LINK.search(posts[-1].text):
         raise ThreadMismatch(f"The last post of {row.get('id')} must carry the Story's link. Nothing was sent.")
     return posts
+
+
+# --- the rules a saved thread meets (PPY-6e1170) ---------------------------------------------------------------------------------------------------
+
+
+def parse_posts(raw: Any, available: Sequence[Illustration] | None = None) -> list[Post]:
+    """The posts a person or an agent gives (a list of ``{text, kind, picture}``), checked for their shape and with each picture matched to the Story's illustration it names. Every problem is
+    collected and refused together. ``available`` None leaves the pictures as given (the shape is all that is checked)."""
+    if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)) or not all(isinstance(item, Mapping) for item in raw):
+        raise ThreadRefused(["Give the thread as a list of posts, each with text, kind and picture"])
+    problems: list[str] = []
+    posts: list[Post] = []
+    by_source = {picture.src: picture for picture in available or ()}
+    for number, item in enumerate(raw, 1):
+        unknown = sorted(set(item) - {"text", "kind", "picture", "number"})
+        if unknown:
+            problems.append(f"Post {number} has {', '.join(repr(name) for name in unknown)}, which a post does not have (a post has text, kind and picture)")
+        text = item.get("text")
+        if not isinstance(text, str) or not text.strip():
+            problems.append(f"Post {number} has no words")
+            text = ""
+        kind = item.get("kind")
+        if kind not in KINDS:
+            problems.append(f"Post {number} is of kind {kind!r}; a post is one of {', '.join(KINDS)}")
+        picture = item.get("picture")
+        if picture is not None and not isinstance(picture, Mapping):
+            problems.append(f"The picture of post {number} is {picture!r}; give source, sourceDark, alt and caption, or null for no picture")
+            picture = None
+        shaped = None
+        if picture is not None:
+            bad = sorted(set(picture) - set(PICTURE_FIELDS))
+            if bad:
+                problems.append(f"The picture of post {number} has {', '.join(repr(name) for name in bad)}, which a picture does not have (it has {', '.join(PICTURE_FIELDS)})")
+            source = str(picture.get("source") or "").strip()
+            light, _ = _light_of(source)
+            shaped = {"source": light if source else None, "sourceDark": (str(picture.get("sourceDark") or "").strip() or None),
+                      "alt": _paragraph(str(picture.get("alt") or "")), "caption": _paragraph(str(picture.get("caption") or ""))}
+            if available is not None and source:
+                known = by_source.get(light)
+                if known is None:
+                    problems.append(f"The picture of post {number}, {source}, is not one of the Story's published illustrations" + _offered(available))
+                else:
+                    if shaped["sourceDark"] not in (None, known.src_dark):
+                        problems.append(f"The dark picture of post {number}, {shaped['sourceDark']}, is not the dark version of {light}" + (f" ({known.src_dark})" if known.src_dark else " (it has none)"))
+                    shaped["sourceDark"] = known.src_dark
+        posts.append(Post(str(kind or ""), text.strip(), shaped))
+    if problems:
+        raise ThreadRefused(problems)
+    return posts
+
+
+def posts_as_given(raw: Any) -> list[Post]:
+    """The posts of an unsaved thread for a preview: as given, with no rule applied, so a post with no words yet or a picture not yet chosen is shown with its problems instead of refused. A save
+    goes through ``parse_posts`` and ``validate``; a preview only reads. Anything that is not a list of posts is refused as ``parse_posts`` refuses it."""
+    if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)) or not all(isinstance(item, Mapping) for item in raw):
+        raise ThreadRefused(["Give the thread as a list of posts, each with text, kind and picture"])
+    posts: list[Post] = []
+    for item in raw:
+        picture = item.get("picture")
+        shaped = None
+        if isinstance(picture, Mapping):
+            source = str(picture.get("source") or "").strip()
+            shaped = {"source": _light_of(source)[0] if source else None, "sourceDark": (str(picture.get("sourceDark") or "").strip() or None),
+                      "alt": _paragraph(str(picture.get("alt") or "")), "caption": _paragraph(str(picture.get("caption") or ""))}
+        posts.append(Post(str(item.get("kind") or ""), str(item.get("text") or "").strip(), shaped))
+    return posts
+
+
+def _offered(available: Sequence[Illustration]) -> str:
+    return "; its illustrations are " + ", ".join(picture.src for picture in available) if available else "; it has none"
+
+
+def analyze(posts: Sequence[Post], *, link: str | None = None, available: Sequence[Illustration] | None = None) -> dict[str, Any]:
+    """Every rule of a thread, kept apart so a preview can show each where it belongs: ``posts`` is one dict for each post, of the problems of its ``length``, its ``words`` and its ``picture`` and ``thread``
+    is the rules of the whole (the count, a link anywhere but last, a picture used twice, alt text). ``link`` is the Story's canonical link the last post must carry, when it is known;
+    ``available`` the Story's illustrations a picture must be one of, when they are known."""
+    per_post: list[dict[str, list[str]]] = [{"length": [], "words": [], "picture": []} for _ in posts]
+    whole: dict[str, list[str]] = {"count": [], "link": [], "duplicates": [], "alt": []}
+    if len(posts) < 2:
+        whole["count"].append("A thread has at least two posts: the lead and the post with the Story's link")
+    last = len(posts) - 1
+    seen: dict[str, int] = {}
+    known = {picture.src for picture in available} if available is not None else None
+    for index, post in enumerate(posts):
+        number = index + 1
+        found_here = per_post[index]
+        over = too_long_by(post.text)
+        if over:
+            found_here["length"].append(f"Post {number} is too long for X by {over} (it weighs {weighted_length(post.text)} of {MAXIMUM_WEIGHT})")
+        if not post.text.strip():
+            found_here["words"].append(f"Post {number} has no words")
+        if any(line.strip() == "---" for line in post.text.splitlines()):
+            found_here["words"].append(f"Post {number} has a line holding only ---, which separates posts; take it out")
+        if index != last and (LINK.search(post.text) or re.search(r"www\.", post.text)):
+            whole["link"].append(f"Post {number} has a link; only the last post carries the Story's link")
+        if post.kind == LINK_POST and index != last:
+            found_here["words"].append(f"Post {number} is of kind link, which only the last post is")
+        if post.picture:
+            source, alt = post.picture.get("source"), post.picture.get("alt") or ""
+            if not source:
+                found_here["picture"].append(f"The picture of post {number} names no source")
+            elif known is not None and source not in known:
+                found_here["picture"].append(f"The picture of post {number}, {source}, is not one of the Story's published illustrations")
+            if not alt:
+                whole["alt"].append(f"The picture of post {number}{f', {source},' if source else ''} has no alt text")
+            elif len(alt) > ALT_LIMIT:
+                whole["alt"].append(f"The alt text of post {number}'s picture is {len(alt)} characters; X allows {ALT_LIMIT}")
+            if source:
+                if source in seen:
+                    whole["duplicates"].append(f"The picture {source} is on post {seen[source]} and on post {number}; a picture is used once")
+                else:
+                    seen[source] = number
+    if posts:
+        final = posts[last]
+        if final.kind != LINK_POST:
+            whole["link"].append(f"The last post (post {last + 1}) is of kind {final.kind or 'none'}; it must be the link post")
+        found = LINK.findall(final.text)
+        if len(found) != 1:
+            whole["link"].append(f"The last post must carry the Story's link once; it has {len(found)}")
+        elif link is not None and found[0] != link:
+            whole["link"].append(f"The last post's link is {found[0]}, not the Story's canonical link {link}")
+    return {"posts": per_post, "thread": whole}
+
+
+def problems_of(analysis: Mapping[str, Any]) -> list[str]:
+    """Every problem of an analysis: the whole thread's first, then each post's, in the order a person reads the thread."""
+    return [*(problem for found in analysis["thread"].values() for problem in found), *(problem for post in analysis["posts"] for found in post.values() for problem in found)]
+
+
+def validate(posts: Sequence[Post], *, link: str | None = None, available: Sequence[Illustration] | None = None) -> list[Post]:
+    """The posts, when they meet every rule; otherwise ``ThreadRefused`` with every problem. Nothing is saved by a refusal."""
+    problems = problems_of(analyze(posts, link=link, available=available))
+    if problems:
+        raise ThreadRefused(problems)
+    return list(posts)
+
+
+def restate(structure: Sequence[Mapping[str, Any]], text: str, delivery: str) -> list[dict[str, Any]]:
+    """The record of a thread after someone saved only its words: the same kinds and pictures, with the words as the new posts. Refused in words when the words make a different number of posts
+    (a person who adds, removes or reorders posts saves the posts with ``save-thread``) or break a rule a words-only save can break (a post too long, a link before the last post)."""
+    texts = split_posts(text)
+    if len(texts) != len(structure):
+        raise ThreadRefused([f"{delivery} is a thread of {len(structure)} posts and these words make {len(texts)}; add, remove or reorder posts, or change a picture, by saving the posts "
+                             f"(papyrus announcements show-thread, then save-thread)"])
+    posts = with_words(structure, text, delivery)
+    problems = problems_of(analyze(posts))
+    if problems:
+        raise ThreadRefused(problems)
+    return structure_of(posts)
+
+
+def document_of(delivery: str, version: int, posts: Sequence[Post], available: Sequence[Illustration]) -> dict[str, Any]:
+    """The thread as a person edits it: the Delivery and version read, the Story's link, the ``posts`` to change, and ``illustrations``, the pictures a post may carry (which post has each
+    now). ``save-thread`` reads ``posts``; the rest is for the reader and is ignored."""
+    used = {post.picture["source"]: number for number, post in enumerate(posts, 1) if post.picture and post.picture.get("source")}
+    return {"delivery": delivery, "version": version, "link": canonical_link(posts), "posts": [post.record() for post in posts],
+            "illustrations": [{**picture.picture(), "usedByPost": used.get(picture.src)} for picture in available]}
+
+
+def document_yaml(document: Mapping[str, Any]) -> str:
+    """The document as YAML, a post's words as a block so a person reads and edits them as they are."""
+    import yaml
+
+    class Dumper(yaml.SafeDumper):
+        pass
+
+    def block(dumper: yaml.SafeDumper, value: str) -> Any:
+        multiline = "\n" in value and not any(line != line.rstrip() for line in value.splitlines())
+        return dumper.represent_scalar("tag:yaml.org,2002:str", value, style="|" if multiline else None)
+
+    Dumper.add_representer(str, block)
+    return yaml.dump(dict(document), Dumper=Dumper, sort_keys=False, allow_unicode=True, default_flow_style=False, width=1000)
+
+
+def estimate_words(estimate: Mapping[str, Any]) -> str:
+    """What the thread's estimate says, in a sentence: the total, or what price is missing."""
+    if estimate.get("unavailable"):
+        return f"The thread could not be priced: {estimate['unavailable']}."
+    if estimate.get("missing"):
+        return "The thread cannot be priced: set the " + ", ".join(f"{name} price" for name in estimate["missing"]) + " in the announcement settings."
+    return f"Estimated cost of the thread: ${estimate['total']} for {estimate['posts']} posts and {estimate['uploads']} picture uploads."
+
+
+def canonical_link(posts: Sequence[Post]) -> str | None:
+    """The link a thread carries: the one in its last post."""
+    found = LINK.findall(posts[-1].text) if posts else []
+    return found[-1] if found else None
 
 
 # --- the cost ---------------------------------------------------------------------------------------------------------------------------------------
@@ -231,7 +480,7 @@ def posts_of(row: Mapping[str, Any], text: str) -> list[Post]:
 def estimate(posts: Sequence[Post], prices: Mapping[str, Any]) -> dict[str, Any]:
     """What the whole thread would cost at the site's price list: every post at the plain price, the last one at the link price, and each picture's upload. ``total`` is None, and
     ``missing`` names the price, when a price the thread needs is not set."""
-    uploads = sum(1 for post in posts if post.media)
+    uploads = sum(1 for post in posts if post.picture)
     plain, linked, upload = money(prices.get("createPost")), money(prices.get("createPostWithUrl")), money(prices.get("mediaUpload"))
     missing = [name for name, value, needed in (("createPost", plain, len(posts) > 1), ("createPostWithUrl", linked, True), ("mediaUpload", upload, uploads > 0)) if needed and value is None]
     total = None if missing else (plain or Decimal(0)) * (len(posts) - 1) + (linked or Decimal(0)) + (upload or Decimal(0)) * uploads
@@ -315,7 +564,7 @@ def _assemble(answer: Mapping[str, Any], pictures: Sequence[Illustration], link:
             posts.append(Post(SUMMARY, text))
         elif isinstance(number, int) and 0 <= number < len(pictures):
             seen.append(number)
-            posts.append(Post(ILLUSTRATION, text, pictures[number].media()))
+            posts.append(Post(ILLUSTRATION, text, pictures[number].picture()))
         else:
             problems.append(f"The thread names illustration {number}, which the Article does not have")
     missing = [picture.index for picture in pictures if picture.index not in seen]
@@ -345,8 +594,8 @@ def check_posts(posts: Sequence[Post], link: str, story: StoryFacts, structure: 
         if post.kind == LINK_POST and (post.text.count(link) != 1 or len(LINK.findall(post.text)) != 1 or not post.text.endswith(link)):
             markup.append("The last post carries exactly one link, the Article's, at its end")
     checks.append({"name": "markup", "passed": not markup, "problems": markup})
-    media = [f"The illustration {post.media['src']} has no alt text" if not post.media["alt"] else f"The alt text of {post.media['src']} is longer than the {ALT_LIMIT} characters X allows"
-             for post in posts if post.media and (not post.media["alt"] or len(post.media["alt"]) > ALT_LIMIT)]
+    media = [f"The illustration {post.picture['source']} has no alt text" if not post.picture["alt"] else f"The alt text of {post.picture['source']} is longer than the {ALT_LIMIT} characters X allows"
+             for post in posts if post.picture and (not post.picture["alt"] or len(post.picture["alt"]) > ALT_LIMIT)]
     checks.append({"name": "media", "passed": not media, "problems": media})
     cost = estimate(posts, prices)
     checks.append({"name": "cost", "passed": not cost["missing"], "problems": [f"The thread cannot be priced: set the {', '.join(cost['missing'])} price in the announcement settings"] if cost["missing"] else []})
@@ -362,11 +611,6 @@ def check_posts(posts: Sequence[Post], link: str, story: StoryFacts, structure: 
         problems = ["The draft is empty"]
     checks.append({"name": "facts", "passed": not problems, "problems": problems})
     return checks
-
-
-def plan_record(posts: Sequence[Post], prices: Mapping[str, Any]) -> dict[str, Any]:
-    """The check that makes a Delivery a thread: what each post is and carries, and what the thread would cost. Always passed; it is a record, not a check of the words."""
-    return {"name": CHECK, "passed": True, "problems": [], "posts": [{"kind": post.kind, "media": post.media} for post in posts], "estimate": estimate(posts, prices)}
 
 
 def draft_thread(story: StoryFacts, link: str, *, guidelines: str, llm: Llm, judge: fact_check.Judge, rule_lane: RuleLane | None = None, model: str = DEFAULT_LLM_MODEL,
@@ -390,14 +634,13 @@ def draft_thread(story: StoryFacts, link: str, *, guidelines: str, llm: Llm, jud
 
 
 def _number(post: Post, pictures: Sequence[Illustration]) -> int:
-    return next((picture.index for picture in pictures if post.media and picture.src == post.media["src"]), -1)
+    return next((picture.index for picture in pictures if post.picture and picture.src == post.picture["source"]), -1)
 
 
 def _once(story: StoryFacts, link: str, system: str, user: str, pictures: Sequence[Illustration], *, llm: Llm, judge: fact_check.Judge, rule_lane: RuleLane | None, model: str,
           prices: Mapping[str, Any]) -> ThreadDraft:
     posts, structure = _assemble(llm(system, user, SCHEMA) or {}, pictures, link)
     checks = check_posts(posts, link, story, structure, judge=judge, rule_lane=rule_lane, prices=prices)
-    checks.append(plan_record(posts, prices))
     return ThreadDraft(posts=posts, link=link, model=model, checks=checks)
 
 

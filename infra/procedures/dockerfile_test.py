@@ -9,7 +9,7 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 
 
 def test_the_runner_image_installs_the_caducus_pin_the_notifications_function_uses():
-    plugin = (REPOSITORY / "amplify" / "plugins" / "notifications" / "papyrus.plugin.ts").read_text(encoding="utf-8")
-    pin = re.search(r'CADUCUS_REQUIREMENT = "([^"]+)"', plugin).group(1)
+    constant = (REPOSITORY / "amplify" / "functions" / "shared" / "caducus-requirement.ts").read_text(encoding="utf-8")
+    pin = re.search(r'CADUCUS_REQUIREMENT = "([^"]+)"', constant).group(1)
     dockerfile = (REPOSITORY / "infra" / "procedures" / "Dockerfile").read_text(encoding="utf-8")
     assert f'"{pin}"' in dockerfile

@@ -46,7 +46,7 @@ class PublishGateTests(unittest.TestCase):
         with self.assertRaises(PublishError) as raised:
             publish_item(target, ITEM, actor="cli")
         self.assertEqual(raised.exception.code, "approval-required")
-        self.assertEqual([entry["model"] for entry in target.planned], ["ReviewRequest"])
+        self.assertEqual([entry["model"] for entry in target.planned if entry["model"] != "PublicIdClaim"], ["ReviewRequest"])
         self.assertEqual(client.tables.get("ReviewRequest", {}), {})
 
     def test_withdrawn_request_is_raised_again_with_a_new_id(self):

@@ -289,11 +289,13 @@ class PublishCommandTests(unittest.TestCase):
         payload = self.run_command(content_publish, client, ["--id", ITEM_ID, "--dry-run", "--json"])
         self.assertTrue(payload["dryRun"])
         self.assertEqual(
-            [(entry["model"], entry["id"]) for entry in payload["planned"]],
+            [(entry["model"], entry["id"]) for entry in payload["planned"] if entry["model"] != "PublicIdClaim"],
             [("PublishedItem", "published-" + ITEM_ID), ("Item", ITEM_ID)],
         )
+        self.assertEqual([entry["model"] for entry in payload["planned"]].count("PublicIdClaim"), 1)
         self.assertEqual(client.write_calls(), [])
         self.assertEqual(client.tables.get("PublishedItem"), {})
+        self.assertEqual(client.tables.get("PublicIdClaim", {}), {})
 
     def test_publish_by_slug_then_unpublish(self) -> None:
         client = FakeAuthoringClient()

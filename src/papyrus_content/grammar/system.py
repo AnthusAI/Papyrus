@@ -139,6 +139,8 @@ VERBS += (
                  f"Usage: [--dry-run] [--json]. Recounts the newsroom summary record from the Corpora, Categories, Concepts, References and Messages the site holds. {_DRY_RUN}", "--dry-run", writes=True),
     _maintenance("content", "backfill-feed-fields", f"{_NEWSROOM}newsroom_backfill_feed_fields", "Write the feed keys on records that predate them.",
                  f"Usage: [--dry-run] [--json]. Run once after the deploy that adds the feeds. {_DRY_RUN} A write needs AWS credentials (papyrus --auth iam); a dry run works signed in.", "--dry-run", writes=True),
+    _maintenance("content", "backfill-public-id-claims", "public_id_claims:backfill_public_id_claims", "Claim the public id of every published Story.",
+                 f"Usage: [--dry-run] [--json]. Writes the PublicIdClaim row of each published Story's public id, computed or pinned, so a publish can refuse an id another Story holds without reading the published Stories. Run once on each site after the deploy that adds the PublicIdClaim table; a clash (two Stories with one public id) is reported and never overwritten, and the command exits 1. {_DRY_RUN}", "--dry-run", writes=True),
     _maintenance("content", "backfill-operational-indexes", f"{_NEWSROOM}newsroom_backfill_operational_indexes", "Write the operational index keys on Assignments and import runs.",
                  f"Usage: [--dry-run] [--json]. Run once after the deploy that adds the indexes. {_DRY_RUN} A write needs AWS credentials (papyrus --auth iam); a dry run works signed in.", "--dry-run", writes=True),
     _maintenance("content", "prune-attachments", f"{_NEWSROOM}newsroom_prune_attachments", "Remove stored payloads whose owner record is gone.",

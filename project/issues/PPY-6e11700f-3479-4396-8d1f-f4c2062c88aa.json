@@ -12,9 +12,24 @@
     "PPY-3a265b"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f634a67f-432d-4285-bfd7-5d17322cd181",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2358 (branch feature/PPY-6e1170-thread-posts): structured posts recorded on each thread version, validation on save, show-thread/save-thread, post-by-post preview with cost, person-only schedule with spacing conflicts, console operations announcements_thread_show/announcements_thread_save/announcements_schedule. Not merged, not released. Console control is PPY-151d6e.",
+      "created_at": "2026-12-09T18:26:49.917112Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a3e53475-6c91-4485-a093-20aa11aa5b25",
+      "author": "home",
+      "text": "merged to develop via #2358, not released",
+      "created_at": "2026-12-09T22:33:46.986961Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T17:47:49.740280Z",
-  "updated_at": "2026-12-09T17:47:50.089786Z",
+  "updated_at": "2026-12-09T22:33:46.987222Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

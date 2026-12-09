@@ -250,7 +250,9 @@ Then("the timing fields should be visible", async function () {
 // --- the Announcements page (features/newsroom-announcements-page.feature) ---------------------------------------------------------------------------------------------------
 
 const ANNOUNCEMENTS_PAGE = "[data-announcements-page]";
-const entryOnPage = (world, kind) => page(world).locator(`${ANNOUNCEMENTS_PAGE} [data-announcement-entry]`).filter({ has: page(world).locator(".ann-entry__head strong", { hasText: new RegExp(`^${kind}$`) }) }).first();
+// The demo has three "Story published" Announcements: the blocked and overdue one (announcement-demo-stuck, about another Story), the X thread (announcement-demo-tides)
+// and the one that was posted (announcement-demo-posted: an X dry run and a sent email). These scenarios mean the posted one, so the other two are left out.
+const entryOnPage = (world, kind) => page(world).locator(`${ANNOUNCEMENTS_PAGE} [data-announcement-entry]:not([data-announcement-entry='announcement-demo-tides']):not([data-announcement-entry='announcement-demo-stuck'])`).filter({ has: page(world).locator(".ann-entry__head strong", { hasText: new RegExp(`^${kind}$`) }) }).first();
 
 Given("I open the Announcements page at {int} by {int}", async function (width, height) {
   await this.openPath("/newsroom/announcements?demo=1", width, height);

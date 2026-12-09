@@ -159,6 +159,11 @@ def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, l
     return draft, ([] if draft.passed else draft.failures)
 
 
+def _structure(draft: Draft | thread.ThreadDraft | None) -> list[dict[str, Any]]:
+    """A thread's kinds and pictures, to be recorded on the version beside its words; nothing for a single post."""
+    return thread.structure_of(draft.posts) if isinstance(draft, thread.ThreadDraft) else []
+
+
 def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps: ReviewStamps) -> Prepared:
     """Decide whether X gets a Delivery for this Story now, and if so build it (the one model call is here). Writes nothing."""
     settings = settings_view(services)
@@ -189,7 +194,7 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps:
                                       threaded=thread.enabled(settings, story)))
     text = draft.post if draft is not None and draft.text else ""
     plan = Plan(channel=CHANNEL, account_id=str(settings["accountId"]), approval=str(choice.approval), approval_policy=choice.policy, text=text, drafted_by="machine", checks=checks,
-                state=READY if not problems else DRAFTED)
+                state=READY if not problems else DRAFTED, posts=_structure(draft))
     return Prepared(plan=plan, problems=problems or None, dry_run=settings["mode"] == DRY_RUN)
 
 
@@ -245,9 +250,10 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     if problems:
         # Drafted again, and still failing: the new problems and the inputs are recorded so this is not tried again until they change. The Announcement's one flag stands.
         return deliveries._change(row, {"checks": checks}, by=by, note="drafted again after its inputs changed; the checks still fail: " + "; ".join(problems), now=now), "still blocked"
-    plan = Plan(channel=CHANNEL, account_id=row["accountId"], approval=row["approval"], approval_policy=row["approvalPolicy"], text=draft.post, drafted_by="machine", checks=checks)
+    plan = Plan(channel=CHANNEL, account_id=row["accountId"], approval=row["approval"], approval_policy=row["approvalPolicy"], text=draft.post, drafted_by="machine", checks=checks,
+                posts=_structure(draft))
     if row.get("textKey"):
-        saved = Versions(deliveries).redraft(row["id"], replaces=int(row["version"]), text=draft.post, by=by, checks=checks, now=now)
+        saved = Versions(deliveries).redraft(row["id"], replaces=int(row["version"]), text=draft.post, by=by, checks=checks, now=now, posts=_structure(draft) or None)
         if saved.dropped:
             return saved.row, "still blocked"
         written = saved.row
