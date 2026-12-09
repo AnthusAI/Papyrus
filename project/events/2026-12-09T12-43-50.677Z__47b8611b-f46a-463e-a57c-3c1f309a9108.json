@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "47b8611b-f46a-463e-a57c-3c1f309a9108",
+  "issue_id": "PPY-f5cca82f-f0f7-414d-b0df-72ed20e24d14",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T12:43:50.677Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Rewrite the About page as a showcase for Papyrus and Anthus AI Solutions",
+    "description": "## Goal\nRewrite the MoM About page now that there is much more to say about how it works. MoM is partly a publication and partly a demonstration of Papyrus, so the About page should work as an ad for Papyrus and for Anthus AI Solutions.\n\n## Direction\n- Describe how MoM is made, linking to the documentation pages on the public Papyrus site (p.apyr.us) for each Papyrus feature it uses.\n- Once the page is good enough, feature it on the index pages as an inset or advertisement, using the layouts from the index-page redesign epic.\n- Integrate it into individual Story pages too.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
