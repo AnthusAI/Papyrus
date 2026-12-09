@@ -101,3 +101,19 @@ Feature: A Papyrus site gets a pull request when a new Papyrus release is out
     And develop requires a status check
     When the bump is dry-run
     Then auto-merge is not asked for
+
+  Scenario: A generated build spec is regenerated with the new version, not only re-pinned
+    Given a site repository pinned to Papyrus 1.0.0
+    And the site's amplify.yml is the build spec Papyrus 1.0.0 generates for "cms-production"
+    And PyPI and npm both publish 1.1.0 as their newest release
+    When the bump runs
+    Then amplify.yml is exactly what Papyrus 1.1.0 generates for "cms-production"
+    And the bump says "Regenerated amplify.yml"
+
+  Scenario: A hand-written build spec is only re-pinned
+    Given a site repository pinned to Papyrus 1.0.0
+    And the site's amplify.yml is hand-written and installs papyrus-newsroom 1.0.0
+    And PyPI and npm both publish 1.1.0 as their newest release
+    When the bump runs
+    Then amplify.yml installs papyrus-newsroom 1.1.0 and is otherwise unchanged
+    And the bump does not say "Regenerated amplify.yml"

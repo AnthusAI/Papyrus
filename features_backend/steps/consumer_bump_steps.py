@@ -35,6 +35,15 @@ if sys.argv[1:3] == ['pr', 'merge'] and os.environ.get('FAKE_AUTO_MERGE_OFF'):
 """
 
 
+# A stand-in for `npx --package @anthusai/papyrus@X papyrus-infra print-buildspec ... --app APP`: the spec is a pure function of version and app.
+FAKE_NPX = """#!/usr/bin/env python3
+import sys
+args = sys.argv[1:]
+version = args[args.index('--package') + 1].rsplit('@', 1)[1]
+print(f"build spec of papyrus {version} for {args[args.index('--app') + 1]}")
+"""
+
+
 def git(cwd, *args):
     return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.test', *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
 
@@ -111,6 +120,9 @@ def step_site(context, pin):
     gh = bin_dir / 'gh'
     gh.write_text(FAKE_GH)
     gh.chmod(0o755)
+    npx = bin_dir / 'npx'
+    npx.write_text(FAKE_NPX)
+    npx.chmod(0o755)
     context.gh_log = root / 'gh.log'
     context.gh_log.write_text('')
     context.env = dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}', GH_LOG=str(context.gh_log))
@@ -269,3 +281,35 @@ def step_no_merge(context):
 @then('the bump says "{text}"')
 def step_says(context, text):
     assert text in context.result.stdout, context.result.stdout
+
+
+def _commit_all(site):
+    git(site, 'add', '-A')
+    git(site, 'commit', '-q', '-m', 'spec')
+
+
+@given('the site\'s amplify.yml is the build spec Papyrus {version} generates for "{app}"')
+def step_generated_spec(context, version, app):
+    write(context.site / 'amplify.yml', f'build spec of papyrus {version} for {app}\n')
+    _commit_all(context.site)
+
+
+@given('the site\'s amplify.yml is hand-written and installs papyrus-newsroom {version}')
+def step_handwritten_spec(context, version):
+    write(context.site / 'amplify.yml', f'- uv pip install "papyrus-newsroom=={version}"\n- echo hand written\n')
+    _commit_all(context.site)
+
+
+@then('amplify.yml is exactly what Papyrus {version} generates for "{app}"')
+def step_spec_regenerated(context, version, app):
+    assert (context.site / 'amplify.yml').read_text() == f'build spec of papyrus {version} for {app}\n'
+
+
+@then('amplify.yml installs papyrus-newsroom {version} and is otherwise unchanged')
+def step_spec_repinned(context, version):
+    assert (context.site / 'amplify.yml').read_text() == f'- uv pip install "papyrus-newsroom=={version}"\n- echo hand written\n'
+
+
+@then('the bump does not say "{text}"')
+def step_does_not_say(context, text):
+    assert text not in context.result.stdout, context.result.stdout
