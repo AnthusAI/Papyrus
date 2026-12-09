@@ -147,7 +147,11 @@ def _run_signed_in(command: RegisteredCommand, arguments: dict[str, Any], site: 
             client = signed_in_lane.client(site)
         except ValueError as error:
             raise signed_in_lane.Refusal(f"Not signed in or session unusable: {str(error).splitlines()[0]}") from None
-        result = _dispatch(Principal("staff", CLI_PRINCIPAL_SUBJECT, is_operator=True), command, arguments, staff=StaffReads(client), words=VERBS_BY_ROUTE[command.route][0].words)
+        from . import env
+
+        declared = bool(getattr(client, "tenant_id", None)) and env.site_single_publication(getattr(client, "endpoint", None))
+        staff = StaffReads(client, single_publication=declared, decides_as_signed_in_person=True)
+        result = _dispatch(Principal("staff", CLI_PRINCIPAL_SUBJECT, is_operator=True), command, arguments, staff=staff, words=VERBS_BY_ROUTE[command.route][0].words)
     except signed_in_lane.Refusal as refusal:
         print(str(refusal), file=sys.stderr)
         return 2

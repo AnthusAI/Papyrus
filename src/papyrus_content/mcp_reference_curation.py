@@ -131,6 +131,8 @@ class StaffReferenceCuration:
         current = self.reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
+        if self.decides_as_signed_in_person:
+            return self._direct_stars(principal, lineageId, expectedCurrentVersionId, None)
         mutation = """mutation AgentClearReferenceStars($referenceId: ID!, $lineageId: ID!, $expectedRevision: String!) {
           agentSetReferenceStars(referenceId: $referenceId, lineageId: $lineageId, clear: true, expectedRevision: $expectedRevision) {
             ok referenceId stars status

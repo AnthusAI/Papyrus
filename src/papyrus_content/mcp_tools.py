@@ -239,6 +239,28 @@ from .staff_guidelines import StaffGuidelineCommands   # PPY-9ee137: guidelines
 from .staff_system import StaffSystemReads   # PPY-7f1d9e: system
 
 
+DIRECT_REVIEW_REFERENCE_MUTATION = """mutation ReviewReference($referenceId: ID!, $action: String!, $note: String, $reasonCode: String, $agentLabel: String) {
+  reviewReferenceCuration(referenceId: $referenceId, action: $action, note: $note, reasonCode: $reasonCode, agentLabel: $agentLabel) {
+    ok action referenceId status reasonCode
+  }
+}"""
+DIRECT_REFERENCE_STARS_MUTATION = """mutation SetReferenceStars($referenceId: ID!, $stars: Int, $agentLabel: String) {
+  setReferenceStars(referenceId: $referenceId, stars: $stars, agentLabel: $agentLabel) {
+    ok referenceId stars status
+  }
+}"""
+
+
+def signed_in_agent_label(principal: Principal) -> str | None:
+    """The agent product named in the declared provenance, for the via note ("Ryan via cli (Claude)"); None when a person runs the CLI."""
+    if not principal.is_agent:
+        return None
+    from .story_provenance import current_provenance
+
+    product = (current_provenance() or {}).get("agentProduct")
+    return product.strip() if isinstance(product, str) and product.strip() else "an agent"
+
+
 class StaffReads(
     StaffStoryWrites,
     StaffNavigation,
@@ -260,8 +282,14 @@ class StaffReads(
     # Whether the verified identity is in the site's admin group (the hosted handler sets it from the ID token; the CLI from the signed-in token). The system reads need it.
     site_admin = False
 
-    def __init__(self, client: Any, *, single_publication: bool = False):
+    #: True only for the CLI's signed-in lane: the session is a person's own (an editor or admin), so Reference decisions and ratings go through the
+    #: person's direct routes (``reviewReferenceCuration``, ``setReferenceStars``), recorded as that person with a via note, even when the CLI is run by an
+    #: agent. The agent routes belong to the hosted MCP's own agent client and refuse a CLI session by design (category-action ``requireAgentReferenceDecisions``).
+    decides_as_signed_in_person = False
+
+    def __init__(self, client: Any, *, single_publication: bool = False, decides_as_signed_in_person: bool = False):
         self.client = client
+        self.decides_as_signed_in_person = decides_as_signed_in_person
         # The backend's own declaration that it serves one publication (PAPYRUS_SINGLE_PUBLICATION_BACKEND=true, docs/multi-tenancy.md).
         self.single_publication = single_publication
 
@@ -322,6 +350,13 @@ class StaffReads(
         current = self.reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
+        if self.decides_as_signed_in_person:
+            direct = self.client.graphql(DIRECT_REVIEW_REFERENCE_MUTATION, {"referenceId": expectedCurrentVersionId, "action": decision, "note": note,
+                                                                           "reasonCode": reasonCode, "agentLabel": signed_in_agent_label(principal)})
+            answer = direct.get("reviewReferenceCuration")
+            if not isinstance(answer, dict) or not answer.get("ok"):
+                raise RuntimeError("The site did not confirm the Reference decision.")
+            return {"decision": answer, **self.reference_get(principal, lineageId=lineageId)}
         mutation = """mutation AgentReviewReference($referenceId: ID!, $lineageId: ID!, $expectedRevision: String!, $action: String!, $note: String, $reasonCode: String) {
           agentReviewReferenceCuration(referenceId: $referenceId, lineageId: $lineageId, expectedRevision: $expectedRevision, action: $action, note: $note, reasonCode: $reasonCode) {
             ok action referenceId status reasonCode
@@ -340,6 +375,8 @@ class StaffReads(
         current = self.reference_get(principal, lineageId=lineageId)["reference"]
         if current["id"] != expectedCurrentVersionId or current["updatedAt"] != expectedRevision:
             raise StaleRevision("The Reference changed. Refresh the card and try again.")
+        if self.decides_as_signed_in_person:
+            return self._direct_stars(principal, lineageId, expectedCurrentVersionId, stars)
         mutation = """mutation AgentReferenceStars($referenceId: ID!, $lineageId: ID!, $stars: Int!, $expectedRevision: String!) {
           agentSetReferenceStars(referenceId: $referenceId, lineageId: $lineageId, stars: $stars, expectedRevision: $expectedRevision) {
             ok referenceId stars status
@@ -350,6 +387,13 @@ class StaffReads(
         if not (result.get("agentSetReferenceStars") or {}).get("ok"):
             raise RuntimeError("The site did not confirm the Reference rating.")
         return {"rating": result["agentSetReferenceStars"], **self.reference_get(principal, lineageId=lineageId)}
+
+    def _direct_stars(self, principal: Principal, lineage_id: str, reference_id: str, stars: int | None) -> dict:
+        """Rate (1 to 5) or clear (``None``) as the signed-in person, through the editors' own ``setReferenceStars``."""
+        result = self.client.graphql(DIRECT_REFERENCE_STARS_MUTATION, {"referenceId": reference_id, "stars": stars, "agentLabel": signed_in_agent_label(principal)})
+        if not (result.get("setReferenceStars") or {}).get("ok"):
+            raise RuntimeError("The site did not confirm the Reference rating.")
+        return {"rating": result["setReferenceStars"], **self.reference_get(principal, lineageId=lineage_id)}
 
     def _story_versions(self, lineage_id: str) -> list[dict]:
         from .editorial_context import _check_tenant

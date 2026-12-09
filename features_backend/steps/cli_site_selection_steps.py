@@ -413,6 +413,29 @@ def publishes_bucket_and_pool(context, host):
     _world(context).documents[host] = {'media_bucket': PUBLISHED_BUCKET, 'identity_pool_id': PUBLISHED_POOL}
 
 
+@given('"{host}" publishes the tenant "{tenant}" and declares that it serves one publication')
+def publishes_single_publication(context, host, tenant):
+    _world(context).documents[host] = {'tenant_id': tenant, 'single_publication': True}
+
+
+@when('the CLI asks whether the site serves one publication')
+def ask_single_publication(context):
+    world = _world(context)
+    world.single_publication = _try(world, env.site_single_publication)
+
+
+@then('the site is said to serve one publication')
+def serves_one_publication(context):
+    assert context.selection.error is None, context.selection.error
+    assert context.selection.single_publication is True
+
+
+@then('the site is not said to serve one publication')
+def does_not_serve_one_publication(context):
+    assert context.selection.error is None, context.selection.error
+    assert context.selection.single_publication is False
+
+
 @given('the CLI kept an older site file for "{host}" that names a tenant only')
 def kept_older_site_file(context, host):
     _world(context)

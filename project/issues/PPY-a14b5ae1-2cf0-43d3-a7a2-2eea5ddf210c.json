@@ -1,0 +1,20 @@
+{
+  "id": "PPY-a14b5ae1-2cf0-43d3-a7a2-2eea5ddf210c",
+  "title": "papyrus references decide and set-stars by an agent on the signed-in lane are refused: the CLI uses the hosted-MCP agent route",
+  "description": "papyrus references set-rating / approve / reject on the signed-in lane (PAPYRUS_PROVENANCE actorKind agent) fail with 'This session cannot decide or rate References through this action.' The CLI sends agentReviewReferenceCuration / agentSetReferenceStars, routes that amplify/functions/category-action/handler.ts requireAgentReferenceDecisions reserves for the hosted MCP agent client (commit 12957374f) and refuses for cli-session callers by design. Fix in the CLI only: a signed-in session decides as that person through reviewReferenceCuration / setReferenceStars, which record the via-note (for example 'Ryan via cli (Claude)'). The server lane check is not loosened.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T12:59:46.170382Z",
+  "updated_at": "2026-12-09T12:59:46.170418Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

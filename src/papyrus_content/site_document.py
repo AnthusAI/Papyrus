@@ -48,6 +48,11 @@ def parse(raw: bytes) -> dict | None:
         if not isinstance(version, str) or not _VERSION.match(version):
             return None
         found['papyrus_version'] = version
+    # The site's own declaration that its backend serves one publication (docs/multi-tenancy.md). Only a site with a tenant can declare it, and only a
+    # real boolean counts: anything else leaves the field out, so a malformed value never reads as a declaration.
+    declared = data.get('single_publication')
+    if isinstance(declared, bool) and 'tenant_id' in found:
+        found['single_publication'] = declared
     # Public like the rest: the media bucket is private (access is by the identity pool's role) and the pool id authorizes nothing
     # without a signed-in token. A value that is not shaped like one is left out, so a bad value never reaches an S3 call.
     for name, pattern in (('media_bucket', _BUCKET), ('identity_pool_id', _IDENTITY_POOL)):
