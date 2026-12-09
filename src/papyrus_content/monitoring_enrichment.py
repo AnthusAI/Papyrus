@@ -37,6 +37,7 @@ from .reference_curation_store import (
     write_card,
 )
 from .reference_outbound_links import links_document, summarize_links
+from .reference_source_kind import source_kind_of_card
 from .reference_grobid import (
     SKIP_REASONS_RETRYABLE,
     GrobidUnavailable,
@@ -206,6 +207,11 @@ def enrich_item(row: dict[str, Any], disc: dict[str, Any], monitor_id: str, enri
                 curation["links"] = summarize_links(captured.links)
             if captured.preview is not None:   # the page's link-preview metadata, so delivery can attach the preview without a second fetch
                 curation["preview"] = captured.preview
+        found = source_kind_of_card(source_uri, curation)   # the page's own numbers, no network: aggregation by address or by link density
+        if found is not None:
+            curation["sourceKind"] = found.as_card()
+        else:
+            curation.pop("sourceKind", None)
         _summary_stage(curation, disc, enricher, text, now)
         _grobid_stage(curation, disc, monitor_id, enricher, captured, row, now)
     except Exception as error:  # noqa: BLE001 - never let one item's bug stop the decision; record it, typed
@@ -304,6 +310,8 @@ def copy_curation(client: Any, reference: dict[str, Any], row: dict[str, Any], t
     store = AttachmentStore(client)
     card = new_card(reference)
     card.update({key: curation[key] for key in ("capture", "signals", "paper", "page", "summary", "grobid")})
+    if curation.get("sourceKind"):
+        card["sourceKind"] = curation["sourceKind"]
     card.update(pipelineVersion=PIPELINE_VERSION, sourceUri=row.get("sourceUri") or "", startedAt=row.get("lastAttemptAt"),
                 completedAt=row.get("completedAt"),
                 origin={"kind": "item-enrichment", "version": ENRICHMENT_VERSION, "sourceId": row["sourceId"],
@@ -333,6 +341,12 @@ def copy_curation(client: Any, reference: dict[str, Any], row: dict[str, Any], t
                                      summary.get("generatedAt") or iso(now), now)
         except Exception:  # noqa: BLE001 - the card is the record; a metadata write must not undo the copy
             card.setdefault("errors", []).append({"at": iso(now), "type": "metadata_summary_not_written"})
+    found = curation.get("sourceKind")
+    if found and not reference.get("evidenceLevel"):   # a finding of the rule never replaces a value that is already there
+        try:
+            client.update_record("Reference", {"id": reference["id"], "evidenceLevel": found["evidenceLevel"]})
+        except Exception:  # noqa: BLE001 - the card is the record; the backfill writes the field later
+            card.setdefault("errors", []).append({"at": iso(now), "type": "evidence_level_not_written"})
     card["status"] = compute_status(card)
     write_card(client, reference, card, now)
     return "copied"

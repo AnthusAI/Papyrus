@@ -33,6 +33,7 @@ from .options import normalize_string, parse_options, resolve_mutation_apply
 from .publication_dates import normalize_html_date, publication_date_resolution_record
 from .reference_capture import SHORT_BODY_CHARACTERS, Capture, capture_source
 from .reference_outbound_links import links_document, summarize_links
+from .reference_source_kind import source_kind_fields, source_kind_of_card
 from .reference_curation_store import (
     GROBID_SORT_KEY,
     GROBID_TEI_SORT_KEY,
@@ -315,6 +316,7 @@ def curate_reference(client: Any, reference: dict[str, Any], *, services: Servic
         if plan["capture"] and captured is not None:
             _record_capture(card, captured, reference, store, services.now())
             _publication_date_stage(client, reference, card, captured, services.now())
+            _source_kind_stage(client, reference, card)
         if plan["summary"]:
             _summary_stage(client, card, reference, store, services, captured, force)
         if plan["grobid"]:
@@ -365,6 +367,21 @@ def _record_capture(card: dict[str, Any], captured: Capture, reference: dict[str
     card["signals"] = captured.signals
     card["paper"] = captured.paper
     card["page"] = captured.page
+
+
+def _source_kind_stage(client: Any, reference: dict[str, Any], card: dict[str, Any]) -> None:
+    """Decide by rule whether the page is an aggregation (reference_source_kind.py): the finding goes on the card, and onto ``Reference.evidenceLevel``
+    only when that is empty. Reads the numbers capture just stored; no network, no model. A site whose data API has no such field gets the write sent
+    again without it (``graphql_authoring.MEDIUM_REFERENCE_FIELDS``); the backfill fills it in later."""
+    found = source_kind_of_card(reference.get("sourceUri"), card)
+    if found is None:
+        card.pop("sourceKind", None)
+        return
+    card["sourceKind"] = found.as_card()
+    fields = source_kind_fields(reference, found)
+    if fields:
+        client.update_record("Reference", {"id": reference["id"], **fields})
+        reference.update(fields)
 
 
 def _record_links(card: dict[str, Any], captured: Capture, reference: dict[str, Any], store: AttachmentStore, now: datetime) -> None:

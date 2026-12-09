@@ -1,0 +1,210 @@
+{
+ "measuredOn": "2026-11-04",
+ "note": "Each page was fetched once from the public web and reduced to the two numbers capture stores on the curation card: the text's word count (reference_capture.parse_html) and the count of content links (reference_outbound_links.extract_links). label: hub = a page a person would call a reading list, series index, syllabus or link roundup; listing = an index of one site's own posts with excerpts, or a list whose entries the extractor reads sparsely (judged ambiguous, not scored); article = an ordinary article or paper page.",
+ "pages": [
+  {
+   "url": "https://blog.kjamistan.com/a-deep-dive-into-memorization-in-deep-learning.html",
+   "label": "hub",
+   "words": 346,
+   "contentLinks": 19
+  },
+  {
+   "url": "https://github.com/Hannibal046/Awesome-LLM",
+   "label": "hub",
+   "words": 3821,
+   "contentLinks": 385
+  },
+  {
+   "url": "https://github.com/josephmisiti/awesome-machine-learning",
+   "label": "hub",
+   "words": 19749,
+   "contentLinks": 1286
+  },
+  {
+   "url": "https://www.deeplearning.ai/the-batch/",
+   "label": "hub",
+   "words": 728,
+   "contentLinks": 36
+  },
+  {
+   "url": "https://web.stanford.edu/class/cs224n/",
+   "label": "hub",
+   "words": 3636,
+   "contentLinks": 212
+  },
+  {
+   "url": "https://eugeneyan.com/start-here/",
+   "label": "hub",
+   "words": 1203,
+   "contentLinks": 107
+  },
+  {
+   "url": "https://simonwillison.net/2025/Mar/",
+   "label": "hub",
+   "words": 3383,
+   "contentLinks": 246
+  },
+  {
+   "url": "https://lobste.rs/",
+   "label": "hub",
+   "words": 303,
+   "contentLinks": 177
+  },
+  {
+   "url": "https://simonwillison.net/tags/llms/",
+   "label": "listing",
+   "words": 5766,
+   "contentLinks": 267
+  },
+  {
+   "url": "https://jalammar.github.io/",
+   "label": "listing",
+   "words": 4505,
+   "contentLinks": 181
+  },
+  {
+   "url": "https://lilianweng.github.io/",
+   "label": "listing",
+   "words": 1368,
+   "contentLinks": 10
+  },
+  {
+   "url": "https://blog.kjamistan.com/",
+   "label": "listing",
+   "words": 663,
+   "contentLinks": 15
+  },
+  {
+   "url": "https://github.com/dair-ai/ML-Papers-of-the-Week",
+   "label": "listing",
+   "words": 2092,
+   "contentLinks": 25
+  },
+  {
+   "url": "https://gwern.net/doc/index",
+   "label": "listing",
+   "words": 2357,
+   "contentLinks": 2
+  },
+  {
+   "url": "https://jalammar.github.io/illustrated-transformer/",
+   "label": "article",
+   "words": 3499,
+   "contentLinks": 49
+  },
+  {
+   "url": "https://arxiv.org/abs/1706.03762",
+   "label": "article",
+   "words": 311,
+   "contentLinks": 0
+  },
+  {
+   "url": "https://colah.github.io/posts/2015-08-Understanding-LSTMs/",
+   "label": "article",
+   "words": 2276,
+   "contentLinks": 18
+  },
+  {
+   "url": "https://distill.pub/2016/misread-tsne/",
+   "label": "article",
+   "words": 2215,
+   "contentLinks": 10
+  },
+  {
+   "url": "https://eugeneyan.com/writing/llm-patterns/",
+   "label": "article",
+   "words": 13092,
+   "contentLinks": 113
+  },
+  {
+   "url": "https://thegradient.pub/understanding-evaluation-metrics-for-language-models/",
+   "label": "article",
+   "words": 4715,
+   "contentLinks": 5
+  },
+  {
+   "url": "https://blog.kjamistan.com/deep-learning-memorization-and-why-you-should-care.html",
+   "label": "article",
+   "words": 1498,
+   "contentLinks": 7
+  },
+  {
+   "url": "https://blog.kjamistan.com/defining-privacy-attacks-in-ai-and-ml.html",
+   "label": "article",
+   "words": 3723,
+   "contentLinks": 32
+  },
+  {
+   "url": "https://blog.kjamistan.com/differential-privacy-in-deep-learning.html",
+   "label": "article",
+   "words": 2893,
+   "contentLinks": 26
+  },
+  {
+   "url": "https://blog.kjamistan.com/how-memorization-happens-repetition.html",
+   "label": "article",
+   "words": 3970,
+   "contentLinks": 26
+  },
+  {
+   "url": "https://blog.kjamistan.com/machine-unlearning-what-is-it.html",
+   "label": "article",
+   "words": 4798,
+   "contentLinks": 25
+  },
+  {
+   "url": "https://lilianweng.github.io/posts/2023-06-23-agent/",
+   "label": "article",
+   "words": 6021,
+   "contentLinks": 43
+  },
+  {
+   "url": "https://lilianweng.github.io/posts/2024-11-28-reward-hacking/",
+   "label": "article",
+   "words": 6932,
+   "contentLinks": 49
+  },
+  {
+   "url": "https://simonwillison.net/2023/Apr/25/dual-llm-pattern/",
+   "label": "article",
+   "words": 2828,
+   "contentLinks": 55
+  },
+  {
+   "url": "https://simonwillison.net/2024/Dec/31/llms-in-2024/",
+   "label": "article",
+   "words": 7167,
+   "contentLinks": 194
+  },
+  {
+   "url": "https://gwern.net/scaling-hypothesis",
+   "label": "article",
+   "words": 17155,
+   "contentLinks": 245
+  },
+  {
+   "url": "https://www.lesswrong.com/posts/pRkFkzwKZ2zfa3R6H/without-specific-countermeasures-the-easiest-path-to",
+   "label": "article",
+   "words": 28871,
+   "contentLinks": 97
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Differential_privacy",
+   "label": "article",
+   "words": 5976,
+   "contentLinks": 0
+  },
+  {
+   "url": "https://www.interconnects.ai/p/openais-o3-the-2024-finale-of-ai",
+   "label": "article",
+   "words": 3072,
+   "contentLinks": 0
+  },
+  {
+   "url": "https://importai.substack.com/p/import-ai-479-spacewar-low-latency",
+   "label": "article",
+   "words": 2545,
+   "contentLinks": 0
+  }
+ ]
+}

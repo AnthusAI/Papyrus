@@ -368,6 +368,28 @@ def references_backfill_medium(flags: list[str]) -> None:
             print(f"references\tbackfill-medium\t{key}\t{value}")
 
 
+def references_backfill_source_kind(flags: list[str]) -> None:
+    """``papyrus references backfill-source-kind (--site KEY | --corpus-key KEY[,KEY...] | --all-corpora) [--write]``.
+
+    Sets ``evidenceLevel`` to ``aggregation`` where the rule says so (src/papyrus_content/reference_source_kind_backfill.py), only where the field is
+    empty, from each current Reference's address and curation card. SAFE BY DEFAULT like ``backfill-medium``: without ``--write`` it prints one line per
+    Reference it would change and the counts, and writes nothing; ``--dry-run`` means the same. No network, no model.
+    """
+    from .reference_feed_backfill import corpus_ids_for
+    from .reference_source_kind_backfill import backfill_source_kind
+    options = parse_options(flags)
+    write = parse_boolean_option(options.get("write"), default=False, label="--write") and not parse_boolean_option(options.get("dry-run"), default=False, label="--dry-run")
+    client, _ = create_authoring_client()
+    corpus_ids = corpus_ids_for(client, site=normalize_string(options.get("site")), corpus_keys=normalize_string(options.get("corpus-key")),
+                                all_corpora=bool(options.get("all-corpora")))
+    print(f"references\tbackfill-source-kind\tmode\t{'write' if write else 'preview (nothing is written; add --write)'}")
+    for corpus_id in corpus_ids:
+        result = backfill_source_kind(client, corpus_id=corpus_id, dry_run=not write,
+                                      progress=lambda line: print(f"references\tbackfill-source-kind\t{line}"))
+        for key, value in result.items():
+            print(f"references\tbackfill-source-kind\t{key}\t{value}")
+
+
 def references_retire_citation_stubs(flags: list[str]) -> None:
     """``papyrus references retire-citation-stubs --corpus-key KEY [--dry-run]``.
 
