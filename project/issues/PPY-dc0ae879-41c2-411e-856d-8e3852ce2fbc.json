@@ -19,10 +19,17 @@
       "text": "PR #2333 merged to develop 2026-12-09 10:01 AM Eastern. Release and MoM deploy in progress; close after check-settings answers from the backend's capabilities live.",
       "created_at": "2026-12-09T15:37:47.015754Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0e0fccb3-0d9c-4c96-9470-6b43d85908ac",
+      "author": "home",
+      "text": "PR #2368: root cause was the announcements function (serves announcementsXStatus) carrying no Caducus; it now installs the notifications pin (shared CADUCUS_REQUIREMENT), so the status reads the real THREAD_SUPPORTED. Tests: Gherkin + requirement test + bundle test. Awaiting merge/release, then verify show-settings on MoM.",
+      "created_at": "2026-12-09T21:16:00.260861Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T14:59:25.384707Z",
-  "updated_at": "2026-12-09T15:37:47.150553Z",
+  "updated_at": "2026-12-09T21:16:00.272873Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
