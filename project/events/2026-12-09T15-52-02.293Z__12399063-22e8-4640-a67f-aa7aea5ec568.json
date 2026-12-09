@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "12399063-22e8-4640-a67f-aa7aea5ec568",
+  "issue_id": "PPY-fcfbe5a4-f4fb-48b2-8738-0123194240d6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T15:52:02.293Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "2. Slot overflow and deterministic tie-breaks (core)",
+    "description": "Lead slots take 5-star Stories in dwell; feature slots take leftover 5-star then 4-star in dwell; overflow gets minimum; a 4-star never takes a lead slot. Ties: newest date, newest updated, slug, item id. Gherkin for two 5-star in window with one lead slot, three 4-star with two feature slots, equal dates.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+    "labels": []
+  }
+}

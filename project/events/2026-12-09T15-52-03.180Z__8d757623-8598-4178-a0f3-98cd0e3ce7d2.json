@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "8d757623-8598-4178-a0f3-98cd0e3ce7d2",
+  "issue_id": "PPY-260f7f02-a63a-4270-b9e1-6248e280f810",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T15:52:03.180Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "6. Section pages and home of sections use the planner; core CSS",
+    "description": "_section_index_builder and home_sections_html use plan_rows; tier styles in core CSS; collection and tag pages planned on page 1 only. Gherkin: page 2 is a plain grid; the sectioned-fronts no-ratings fixture is byte for byte unchanged.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+    "labels": []
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a97e0e7a-5671-4a9b-b651-158a59f9b8e4",
+  "issue_id": "PPY-569bcccb-d8d9-4061-a563-0e880cb04b25",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T15:52:04.262Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "12. MoM layout measurement",
+    "description": "Extend tools/measure_section_page.cjs and features/text-size.feature at 375, 820, 1280, 1440px: at most 3 across at 1280, no holes, anchors span correctly, image heights on the 4px rhythm, text floors met.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+    "labels": []
+  }
+}

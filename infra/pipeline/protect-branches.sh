@@ -13,6 +13,8 @@
 #     it, auto-merge on. That needs the repository settings "Allow GitHub Actions to create pull requests" and "Allow auto-merge".
 #   - develop: repository admins may push directly, so board-only commits (project/, Kanbus) go straight to develop without a pull request.
 #     GitHub cannot limit a bypass to paths, so the rule that code always goes through a pull request is a working rule, not an enforced one.
+#     develop also does not hold pull requests whose commits no person authored (require_extra_approval_for_unattributed_changes false), so the
+#     release workflow's back-merge pull requests merge on green tests; main keeps that hold.
 # The release workflow runs the same tests before it publishes (release.yml, job `tests`), so a direct push to develop still publishes nothing red.
 # Needs admin rights on the repository and the gh CLI (gh auth login). Safe to run again: it updates the rulesets of the same names, and turns
 # the older single ruleset (main-and-develop-need-green-tests) into the main one.
@@ -39,7 +41,7 @@ done
 case "$REPO" in */*) ;; *) refuse "--repo must be OWNER/REPO" ;; esac
 command -v gh >/dev/null 2>&1 || refuse "the gh CLI is needed (https://cli.github.com), then gh auth login"
 
-ruleset_body() {  # name, branch ref, bypass actors (JSON array)
+ruleset_body() {  # name, branch ref, bypass actors (JSON array), require extra approval for unattributed changes (true|false)
   cat <<JSON
 {
   "name": "$1",
@@ -50,15 +52,15 @@ ruleset_body() {  # name, branch ref, bypass actors (JSON array)
   "rules": [
     {"type": "deletion"},
     {"type": "non_fast_forward"},
-    {"type": "pull_request", "parameters": {"required_approving_review_count": 0, "dismiss_stale_reviews_on_push": false, "require_code_owner_review": false, "require_last_push_approval": false, "required_review_thread_resolution": false}},
+    {"type": "pull_request", "parameters": {"required_approving_review_count": 0, "dismiss_stale_reviews_on_push": false, "require_code_owner_review": false, "require_last_push_approval": false, "required_review_thread_resolution": false, "require_extra_approval_for_unattributed_changes": $4}},
     {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": false, "required_status_checks": [{"context": "ts"}, {"context": "python"}]}}
   ]
 }
 JSON
 }
 
-MAIN_BODY="$(ruleset_body "$MAIN_RULESET" refs/heads/main '[]')"
-DEVELOP_BODY="$(ruleset_body "$DEVELOP_RULESET" refs/heads/develop "[{\"actor_id\": $REPOSITORY_ADMIN_ROLE_ID, \"actor_type\": \"RepositoryRole\", \"bypass_mode\": \"always\"}]")"
+MAIN_BODY="$(ruleset_body "$MAIN_RULESET" refs/heads/main '[]' true)"
+DEVELOP_BODY="$(ruleset_body "$DEVELOP_RULESET" refs/heads/develop "[{\"actor_id\": $REPOSITORY_ADMIN_ROLE_ID, \"actor_type\": \"RepositoryRole\", \"bypass_mode\": \"always\"}]" false)"
 
 if [ "$DRY_RUN" = 1 ]; then printf '[%s,\n%s]\n' "$MAIN_BODY" "$DEVELOP_BODY"; exit 0; fi
 

@@ -17,10 +17,17 @@
       "text": "Automatic MoM bumps, steps done 12-08. Gap found: bump_consumer re-pinned amplify.yml (it already covered the 4 pins, tests/test_site.py and both lockfiles) but never regenerated it, and MoM CI fails unless amplify.yml equals papyrus-infra print-buildspec. Fixed in Papyrus PR #2299 (detects which app's spec at the old pin equals amplify.yml, rewrites it with the new version's papyrus-infra; hand-written specs are only re-pinned). MoM PR #461 (merged) adds .github/workflows/bump-papyrus.yml (every 30 min + dispatch, base develop, ci-workflow deploy.yml) and workflow_dispatch on deploy.yml. Remaining: the reusable workflow and script are read from Papyrus main, so the fix only takes effect with the next Papyrus release; MoM's schedule only runs once develop is released to MoM main (default branch).",
       "created_at": "2026-12-09T04:31:12.919069Z",
       "comment_type": "default"
+    },
+    {
+      "id": "4b3e3636-0abe-47d9-ab94-807388bd456a",
+      "author": "home",
+      "text": "2026-12-09: MoM release-pr.yml opened release #463 by itself (first time); auto-merge failed on contents: read, fixed in MoM #464. MoM deploy skipped Amplify after a reused ci; fixed in MoM #465 and proven on job 211 (ci skipped, deploy ran). Bump of 5.181.1 failed once a minute after npm publish (fix PPY-a52791, in progress); the retry worked. Papyrus back-merges were stuck behind the unattributed-changes hold (79 PRs); develop hold turned off (#2341). Remaining: one release that flows Papyrus -> MoM live with no hand step.",
+      "created_at": "2026-12-09T15:37:47.872043Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T21:13:29.495930Z",
-  "updated_at": "2026-12-09T04:31:12.930844Z",
+  "updated_at": "2026-12-09T15:37:47.872325Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { compareLedgers, parseLedger, parseLedgers, SCHEMA_SOURCE } from "./lib/gsi-ledger";
-import { RESERVED_MINUTES } from "../packages/papyrus/src/backend-deploy.mjs";
-import { chunkReleases, dataStackSeconds, parseMeasurementFile, releaseBudget, secondsPerCreation } from "./lib/gsi-release-budget";
+import { CREDENTIAL_CEILING_MINUTES as DEPLOY_CEILING, RESERVED_MINUTES } from "../packages/papyrus/src/backend-deploy.mjs";
+import { CREDENTIAL_CEILING_MINUTES, chunkReleases, dataStackSeconds, parseMeasurementFile, releaseBudget, secondsPerCreation } from "./lib/gsi-release-budget";
 import { readSchema } from "./lib/schema-reader";
 
 const FIXTURES = join(process.cwd(), "features_backend/fixtures/gsi-ledger");
@@ -106,9 +106,10 @@ test("the budget comes from the measurement: job 107 took 3250 s for 23 index cr
   const file = measurementFile();
   assert.equal(file.measurements[0].date, "2026-11-14");
   assert.equal(Math.round(secondsPerCreation(file.measurements[0])), 141);
-  // (120 - 10 minutes) * 60 * (1 - 0.25) / 141.3 s = 35.0
+  // min(120, 50) = 50 minutes (the credential ceiling), less 10: (50 - 10) * 60 * (1 - 0.25) / 141.3 s = 12.7
   const budget = releaseBudget(file, 120);
-  assert.equal(budget.limit, 35);
+  assert.equal(budget.limit, 12);
+  assert.equal(budget.ceilingMinutes, 50);
   // At Amplify's own default of 30 minutes the same release fits 6 creations; the measurement says job 107's 23 never fitted.
   assert.equal(releaseBudget(file, 30).limit, 6);
   assert.ok(releaseBudget(file, 30).limit < file.measurements[0].indexCreations);
@@ -117,50 +118,64 @@ test("the budget comes from the measurement: job 107 took 3250 s for 23 index cr
 test("the slowest measurement holds, so a later fast release never loosens the budget", () => {
   const file = measurementFile();
   const faster = { ...file, measurements: [...file.measurements, { date: "2026-12-01", label: "later", indexCreations: 20, deploySeconds: 400 }] };
-  assert.equal(releaseBudget(faster, 120).limit, 35);
+  assert.equal(releaseBudget(faster, 120).limit, 12);
   const slower = { ...file, measurements: [...file.measurements, { date: "2026-12-01", label: "later", indexCreations: 10, deploySeconds: 3000 }] };
-  assert.equal(releaseBudget(slower, 120).limit, 16);
+  assert.equal(releaseBudget(slower, 120).limit, 6);
 });
 
 test("the budget reserves what the backend deploy command reserves, and an empty or invalid file is refused", () => {
   assert.equal(measurementFile().reservedMinutes, RESERVED_MINUTES);
+  assert.equal(CREDENTIAL_CEILING_MINUTES, DEPLOY_CEILING);
   assert.throws(() => parseMeasurementFile({ reservedMinutes: 10, safetyMargin: 0.25, measurements: [] }), /holds no measurement/);
   assert.throws(() => parseMeasurementFile({ reservedMinutes: 10, safetyMargin: 1, measurements: [] }), /safetyMargin/);
   assert.throws(() => parseMeasurementFile({ reservedMinutes: 10, safetyMargin: 0.25, measurements: [{ date: "x", indexCreations: 0, deploySeconds: 5 }] }), /needs a date/);
 });
 
-test("a release that adds one index to each of 40 tables fails, naming the tables, the limit and releases 1 and 2", () => {
+test("a release that adds one index to each of 40 tables fails, naming the tables, the limit and the releases it splits into", () => {
   const budget = releaseBudget(measurementFile(), 120);
   const report = compareLedgers(withTables(40, false), withTables(40, true), budget);
   assert.equal(report.creations, 40);
   assert.equal(report.failures.length, 1);
   assert.match(report.failures[0], /creates 40 indexes on existing tables \(Table0\.table0ByTenant, Table1\./);
-  assert.match(report.failures[0], /only 35 fit one release/);
+  assert.match(report.failures[0], /only 12 fit one release/);
   assert.match(report.failures[0], /141 s per creation \(measured 2026-11-14\)/);
-  assert.equal(report.releaseOrder.length, 2);
-  assert.match(report.releaseOrder[0], /^release 1: Table0\.table0ByTenant, .*Table34\.table34ByTenant$/);
-  assert.equal(report.releaseOrder[1], "release 2: Table35.table35ByTenant, Table36.table36ByTenant, Table37.table37ByTenant, Table38.table38ByTenant, Table39.table39ByTenant");
+  assert.equal(report.releaseOrder.length, 4);
+  assert.deepEqual(report.releaseOrder.map((line) => line.split(": ")[1].split(", ").length), [12, 12, 12, 4]);
+  assert.match(report.releaseOrder[0], /^release 1: Table0\.table0ByTenant, .*Table11\.table11ByTenant$/);
 });
 
-test("with a 60 minute build timeout the same release is listed as releases 1, 2 and 3", () => {
-  const budget = releaseBudget(measurementFile(), 60);
-  assert.equal(budget.limit, 15);
-  const report = compareLedgers(withTables(40, false), withTables(40, true), budget);
+test("a plan that would take 70 minutes is split into more deploys, because the credentials last one hour", () => {
+  const file = measurementFile();
+  const creations = Math.ceil((70 * 60) / secondsPerCreation(file.measurements[0])); // 30 creations: 70 minutes at the measured 141 s each
+  const budget = releaseBudget(file, 120);
+  assert.ok((creations * budget.secondsPerCreation) / 60 >= 70);
+  // Against the 120 minute build timeout alone the old budget (35) would have let all of it ship as one deploy.
+  assert.ok(creations <= 35);
+  const report = compareLedgers(withTables(creations, false), withTables(creations, true), budget);
+  assert.equal(report.failures.length, 1);
   assert.equal(report.releaseOrder.length, 3);
-  assert.deepEqual(report.releaseOrder.map((line) => line.split(": ")[1].split(", ").length), [15, 15, 10]);
+  for (const line of report.releaseOrder) assert.ok(line.split(": ")[1].split(", ").length * budget.secondsPerCreation <= 50 * 60);
+});
+
+test("a build timeout below the credential ceiling still governs: 30 minutes fits 6 creations", () => {
+  const budget = releaseBudget(measurementFile(), 30);
+  assert.equal(budget.limit, 6);
+  assert.equal(budget.ceilingMinutes, 30);
+  const report = compareLedgers(withTables(40, false), withTables(40, true), budget);
+  assert.equal(report.releaseOrder.length, 7);
 });
 
 test("a release that adds one index to each of 5 tables passes and prints its estimated deploy minutes", () => {
   const report = compareLedgers(withTables(5, false), withTables(5, true), releaseBudget(measurementFile(), 120));
   assert.deepEqual(report.failures, []);
-  assert.match(report.estimate!, /^5 index creations on existing tables: about 12 minutes of deploy; 35 index creations fit one release/);
+  assert.match(report.estimate!, /^5 index creations on existing tables: about 12 minutes of deploy; 12 index creations fit one release/);
   assert.equal(report.releaseOrder.length, 1);
 });
 
 test("a release exactly at the limit passes and one more fails; indexes of a new table do not count", () => {
   const budget = releaseBudget(measurementFile(), 120);
-  assert.deepEqual(compareLedgers(withTables(35, false), withTables(35, true), budget).failures, []);
-  assert.equal(compareLedgers(withTables(36, false), withTables(36, true), budget).failures.length, 1);
+  assert.deepEqual(compareLedgers(withTables(12, false), withTables(12, true), budget).failures, []);
+  assert.equal(compareLedgers(withTables(13, false), withTables(13, true), budget).failures.length, 1);
   const created = compareLedgers(new Map(), withTables(100, true), budget);
   assert.equal(created.creations, 0);
   assert.deepEqual(created.failures, []);

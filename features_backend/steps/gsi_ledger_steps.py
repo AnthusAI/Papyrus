@@ -67,6 +67,7 @@ def _tables(context, count):
     base.write_text(source(False))
     current.write_text(source(True))
     context.base, context.current = base, current
+    context.table_count = count
 
 
 @given('a change that adds a new table with three indexes')
@@ -90,16 +91,28 @@ def step_forty(context):
     _tables(context, 40)
 
 
+@given('a change that adds one new index to each of 30 tables')
+def step_thirty(context):
+    _tables(context, 30)
+
+
 @given('a change that adds one new index to each of 5 tables')
 def step_five(context):
     _tables(context, 5)
 
 
-@given('the measured time per index creation makes that more than the build timeout less 10 minutes')
+@given('the measured time per index creation makes that more than the credential ceiling less 10 minutes')
 def step_measured(context):
-    # 40 creations at the measured 141 seconds each are 94 minutes, which leaves less than the 25 percent margin of a 120 minute timeout.
+    # 40 creations at the measured 141 seconds each are 94 minutes, which leaves less than the 25 percent margin of the 50 minute credential ceiling.
     measurements = json.loads((REPO_ROOT / 'scripts' / 'data' / 'gsi-deploy-measurements.json').read_text())['measurements']
-    assert 40 * max(m['deploySeconds'] / m['indexCreations'] for m in measurements) > (120 - 10) * 60 * 0.75
+    assert 40 * max(m['deploySeconds'] / m['indexCreations'] for m in measurements) > (50 - 10) * 60 * 0.75
+
+
+@given('that plan would take about 70 minutes at the measured time per creation')
+def step_seventy(context):
+    measurements = json.loads((REPO_ROOT / 'scripts' / 'data' / 'gsi-deploy-measurements.json').read_text())['measurements']
+    minutes = 30 * max(m['deploySeconds'] / m['indexCreations'] for m in measurements) / 60
+    assert 65 <= minutes <= 75, minutes
 
 
 @given('a release whose backend update finished')
@@ -112,9 +125,9 @@ def step_run(context):
     _run(context)
 
 
-@when('CI runs the GSI ledger check with a build timeout of 60 minutes')
-def step_run_sixty(context):
-    _run(context, '--build-timeout', '60')
+@when('CI runs the GSI ledger check with a build timeout of 30 minutes')
+def step_run_thirty(context):
+    _run(context, '--build-timeout', '30')
 
 
 def _run(context, *extra):
@@ -138,30 +151,34 @@ def step_appended(context):
 def _fails_with_limit(context, limit):
     assert context.result.returncode == 1, context.result.stdout
     assert f'only {limit} fit one release' in context.result.stderr, context.result.stderr
-    for table in ('Table0.table0ByTenant', 'Table39.table39ByTenant'):
+    last = context.table_count - 1
+    for table in ('Table0.table0ByTenant', f'Table{last}.table{last}ByTenant'):
         assert table in context.result.stderr, context.result.stderr
 
 
-@then('the GSI ledger check fails saying 35 index creations fit one release and naming the tables')
-def step_fails_35(context):
-    _fails_with_limit(context, 35)
+@then('the GSI ledger check fails saying 12 index creations fit one release and naming the tables')
+def step_fails_12(context):
+    _fails_with_limit(context, 12)
 
 
-@then('the GSI ledger check fails saying 15 index creations fit one release and naming the tables')
-def step_fails_15(context):
-    _fails_with_limit(context, 15)
+@then('the GSI ledger check fails saying 6 index creations fit one release and naming the tables')
+def step_fails_6(context):
+    _fails_with_limit(context, 6)
 
 
-@then('it lists which indexes belong in release 1 and 2')
-def step_lists_two(context):
-    assert 'release 1: Table0.table0ByTenant' in context.result.stdout and 'release 2: Table35.table35ByTenant' in context.result.stdout, context.result.stdout
-    assert 'release 3' not in context.result.stdout
+@then('it lists which indexes belong in release 1, 2, 3 and 4')
+def step_lists_four(context):
+    for release in ('release 1: Table0.table0ByTenant', 'release 2: Table12.table12ByTenant', 'release 3: Table24.table24ByTenant', 'release 4: Table36.table36ByTenant'):
+        assert release in context.result.stdout, context.result.stdout
+    assert 'release 5' not in context.result.stdout
 
 
 @then('it lists which indexes belong in release 1, 2 and 3')
 def step_lists_three(context):
     for release in ('release 1:', 'release 2:', 'release 3:'):
         assert release in context.result.stdout, context.result.stdout
+    if context.table_count == 30:
+        assert 'release 4' not in context.result.stdout, context.result.stdout
 
 
 @then('it prints its estimated deploy minutes')

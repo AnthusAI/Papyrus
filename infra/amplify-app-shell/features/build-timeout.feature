@@ -28,7 +28,7 @@ Feature: A large backend release is never killed by the build timeout
   Scenario: The deploy passes use the configured timeout
     Given _BUILD_TIMEOUT is "120" in the build environment
     When papyrus-infra backend-deploy computes its time
-    Then it has 110 minutes for deploying
+    Then it has 40 minutes for deploying, because the build's credentials last one hour
 
   Scenario: The deploy workflow waits longer than the build can run
     Given a build timeout of 120 minutes

@@ -3,7 +3,7 @@
   "title": "X connection never grants media.write: request the renamed media scope",
   "description": "Connecting X with Allow native cover uploads always fails with 'X did not grant: media.write'. X renamed the OAuth 2.0 scope to media (media.write is a deprecated alias; existing media.write tokens keep working). Papyrus requests media.write and requires it back. Fix: request media; treat media or media.write as the upload permission everywhere (one helper has_media_permission); legacy connections keep working; plain wording; docs and Gherkin. Caducus src/caducus/notify/channels/x.py:502 also names media.write (report only).",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,9 +12,17 @@
     "PPY-3a265b"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e70bab66-6738-4acd-95cb-6036d49d3bea",
+      "author": "home",
+      "text": "PR #2339 merged to develop 2026-12-09 10:33 AM Eastern. Release and MoM deploy in progress; close after Ryan reconnects X and the saved scopes include media.",
+      "created_at": "2026-12-09T15:37:47.315085Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:19:00.533851Z",
-  "updated_at": "2026-12-09T15:19:00.534365Z",
+  "updated_at": "2026-12-09T15:37:47.463035Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

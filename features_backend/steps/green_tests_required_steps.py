@@ -95,6 +95,20 @@ def develop_admin_bypass_only(context):
     assert context.rulesets['refs/heads/develop']['bypass_actors'] == [{'actor_id': 5, 'actor_type': 'RepositoryRole', 'bypass_mode': 'always'}]
 
 
+def _unattributed_hold(ruleset):
+    return _rules_by_type(ruleset)['pull_request']['require_extra_approval_for_unattributed_changes']
+
+
+@then('develop does not hold pull requests whose commits no person authored')
+def develop_no_unattributed_hold(context):
+    assert _unattributed_hold(context.rulesets['refs/heads/develop']) is False
+
+
+@then('main holds pull requests whose commits no person authored')
+def main_unattributed_hold(context):
+    assert _unattributed_hold(context.rulesets['refs/heads/main']) is True
+
+
 @when('its back-merge job is read')
 def back_merge_job_read(context):
     job = context.workflow['jobs']['back-merge']

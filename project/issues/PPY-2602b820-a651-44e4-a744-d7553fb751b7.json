@@ -3,17 +3,25 @@
   "title": "papyrus references commands fail on a single-publication tenant site: the CLI never learns the site's one-publication declaration",
   "description": "papyrus --site newsroom.machines-on-machines.anth.us references list (and every Reference command) on the signed-in lane fails with 'References are unavailable without a tenant ownership key.' StaffReads._reference_scope (src/papyrus_content/mcp_tools.py) refuses when the client has a tenant_id and single_publication is False. The hosted MCP sets single_publication from PAPYRUS_SINGLE_PUBLICATION_BACKEND; the CLI builds StaffReads (grammar_cli._staff) without it, and the site publishes no such declaration. Fix: the site publishes single_publication in /.well-known/papyrus-site.json (from the same build variable, only with a tenant, never on a shared stack) and the signed-in CLI reads it. Never a user-supplied flag.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "bc3c7b6a-4042-4063-bb58-92904fee550e",
+      "author": "home",
+      "text": "Fixed in #2325, released in 5.181.1, live on MoM job 211 (2026-12-09 9:36 AM Eastern). Verified: the site publishes single_publication and `papyrus --site newsroom.machines-on-machines.anth.us references list` returns rows.",
+      "created_at": "2026-12-09T15:37:45.874278Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T12:59:45.986052Z",
-  "updated_at": "2026-12-09T12:59:45.986528Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T15:37:46.162653Z",
+  "closed_at": "2026-12-09T15:37:46.162617Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

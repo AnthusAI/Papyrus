@@ -1,0 +1,20 @@
+{
+  "id": "PPY-b25080cd-aa2a-4f69-be09-090ecbc41d3b",
+  "title": "13. Local visual review for Ryan on the LAN",
+  "description": "python3 tools/preview_production.py --papyrus-src ~/Projects/Papyrus/src on 0.0.0.0:5492; give Ryan the LAN address (never localhost, never written in the repo). Home plus Security, Music, Law and Policy at phone, iPad and desktop widths; preview as_of on a few dates to show Stories entering and leaving featured slots. Tune only projection.json values; record decisions on the epic.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T15:52:04.471304Z",
+  "updated_at": "2026-12-09T15:52:04.471336Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

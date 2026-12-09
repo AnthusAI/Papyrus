@@ -20,6 +20,7 @@ from ...quality_ranking import BUCKETS
 from ...markus_renderer.video import PROVIDERS as EMBED_PROVIDERS, VideoRendering
 from ...home_page.settings import HomePageSettings, home_page_settings_from_mapping
 from .grouping import valid_group_by
+from .prominence_config import ProminenceSettings, prominence_settings_from_mapping
 from .redirects import RedirectRule, rule_from_mapping
 from .select import Selection, selection_from_mapping
 from ...quality_floor import QualitySettings, quality_settings_from_mapping
@@ -311,6 +312,7 @@ class ListingSettings:
     tag_title: str = "Tagged {tag}"       # the title and heading of a tag page
     draft_field: str = ""             # a front matter field whose value (draft_values) marks an item as a draft
     draft_values: tuple[str, ...] = ("draft",)
+    prominence: ProminenceSettings = field(default_factory=ProminenceSettings)   # which Stories are featured and for how long (prominence.py): stars set prominence, ranking only sorts
     bucket: str = DEFAULT_STORY_BUCKET   # Stories rank by stars inside this rolling window (last 7 days for "week", last day for "day"), newest first; "none" keeps newest first (story_order.py)
 
 
@@ -819,7 +821,7 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
         raise ValueError("feeds.count must be positive")
 
     listings = dict(raw.get("listings") or {})
-    _only(listings, {"pageSize", "featuredCount", "path", "homeCount", "tags", "tagBase", "types", "tagSelect", "tagPageSize", "draft", "pageSuffix", "tagTitle", "bucket"}, "listings")
+    _only(listings, {"pageSize", "featuredCount", "path", "homeCount", "tags", "tagBase", "types", "tagSelect", "tagPageSize", "draft", "pageSuffix", "tagTitle", "bucket", "prominence"}, "listings")
     draft_raw = dict(listings.get("draft") or {})
     _only(draft_raw, {"field", "values"}, "listings.draft")
     listing_defaults = ListingSettings()
@@ -838,6 +840,7 @@ def standard_settings_from_mapping(raw: Mapping) -> StandardSettings:
         draft_field=str(draft_raw.get("field", "")),
         draft_values=tuple(str(value) for value in draft_raw.get("values", listing_defaults.draft_values)),
         bucket=str(listings.get("bucket", listing_defaults.bucket)),
+        prominence=prominence_settings_from_mapping(listings.get("prominence")),
     )
     if listing_settings.bucket not in STORY_BUCKETS:
         raise ValueError(f"listings.bucket must be one of {', '.join(STORY_BUCKETS)}, got {listing_settings.bucket!r}")
