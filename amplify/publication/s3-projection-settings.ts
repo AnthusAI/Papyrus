@@ -5,7 +5,6 @@
 export type S3ProjectionSettingsInput = {
   bucketName: string;
   bucketArn: string;
-  keyValueStoreArn: string;
   deadLetterQueueUrl: string;
   deadLetterQueueArn: string;
   distributionArn?: string;
@@ -37,7 +36,6 @@ export function s3ProjectionEnvironment(input: S3ProjectionSettingsInput): Recor
   const distributionId = input.distributionId
     ?? (input.distributionArn !== undefined ? distributionIdFromArn(input.distributionArn) : undefined);
   if (distributionId !== undefined) environment.PAPYRUS_EDGE_DISTRIBUTION_ID = distributionId;
-  environment.PAPYRUS_REDIRECTS_KVS_ARN = input.keyValueStoreArn;
   environment.PAPYRUS_PROJECTION_DLQ_URL = input.deadLetterQueueUrl;
   if (input.cache?.htmlSMaxAgeSeconds !== undefined) environment.PAPYRUS_HTML_S_MAXAGE_SECONDS = String(input.cache.htmlSMaxAgeSeconds);
   // The Python side splits the list on this separator; validatePublicationConfig refuses a prefix that contains it.
@@ -63,17 +61,6 @@ export function s3ProjectionPolicyStatements(input: S3ProjectionSettingsInput): 
     statements.push({ actions: ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"], resources: [input.distributionArn] });
   }
   statements.push(
-    {
-      actions: [
-        "cloudfront-keyvaluestore:DescribeKeyValueStore",
-        "cloudfront-keyvaluestore:GetKey",
-        "cloudfront-keyvaluestore:PutKey",
-        "cloudfront-keyvaluestore:DeleteKey",
-        "cloudfront-keyvaluestore:UpdateKeys",
-        "cloudfront-keyvaluestore:ListKeys",
-      ],
-      resources: [input.keyValueStoreArn],
-    },
     { actions: ["sqs:SendMessage"], resources: [input.deadLetterQueueArn] },
   );
   return statements;

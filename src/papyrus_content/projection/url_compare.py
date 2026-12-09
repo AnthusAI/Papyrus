@@ -2,7 +2,7 @@
 
 The tool projects one site's published rows twice into temporary directories, once with the site's current static
 directory and once with the changed one, and diffs what a reader, a crawler or a feed reader could see move: every
-generated path, the sitemap, the RSS and Atom feeds and the redirects. It reads rows from a snapshot file
+generated path, the sitemap, the RSS and Atom feeds and the configured redirect rules. It reads rows from a snapshot file
 (``--snapshot``: a JSON list of ``PublishedItem`` rows, saved by a read-only scan) and never talks to a backend, a
 bucket or a distribution: the only writer is a local directory under ``--work``.
 
@@ -13,7 +13,7 @@ bucket or a distribution: the only writer is a local directory under ``--work``.
 ``--plan`` is a section migration plan (``papyrus_content.section_migration``): its changes are applied to the rows
 for the new side only, so the comparison is "today's config on today's data" against "the new config on the migrated data".
 The two projections run in separate processes (a site's hooks module is loaded once per process). Exit status 1 when a path,
-a sitemap entry, a feed entry or a redirect differs; pages whose bytes differ at the same path are reported but do not fail.
+a sitemap entry, a feed entry or a redirect rule differs; pages whose bytes differ at the same path are reported but do not fail.
 """
 
 from __future__ import annotations
@@ -116,9 +116,8 @@ class ReadOnlyRenditions:
 
 
 def project_to(static_directory: Path, rows: list[dict], out: Path, renditions_bucket: str | None = None) -> dict:
-    """Project ``rows`` with the site in ``static_directory`` into the empty directory ``out`` and return its inventory plus the redirects."""
+    """Project ``rows`` with the site in ``static_directory`` into the empty directory ``out`` and return its inventory plus the redirect rules."""
     from ..projection.engine import ProjectionContext, project_all
-    from ..projection.model import SiteIndex
     from ..projection.runtime import SITE_STATIC_DIRECTORY_ENV, load_projector
     from ..projection.source import PublishedContentSource
     from ..projection.writers import LocalDirectoryWriter
@@ -132,12 +131,10 @@ def project_to(static_directory: Path, rows: list[dict], out: Path, renditions_b
     context = ProjectionContext(source=source, projector=projector, writer=LocalDirectoryWriter(out), keep_state=False)
     report = project_all(context)
     items = source.all_published_items()
-    site = SiteIndex(items=tuple(item.summary for item in items), load_item=source.load_item)
-    redirects = dict(projector.redirects(site))
     settings = getattr(projector, "standard", None)
     rules = [rule.to_edge_record() for rule in getattr(settings, "pattern_redirects", ())]
     inventory = inventory_of(out)
-    inventory.update({"redirects": redirects, "redirectRules": rules, "errors": list(report.errors), "itemCount": len(items)})
+    inventory.update({"redirectRules": rules, "errors": list(report.errors), "itemCount": len(items)})
     return inventory
 
 
@@ -147,16 +144,11 @@ def _delta(old: Iterable, new: Iterable) -> dict[str, list]:
 
 
 def compare_inventories(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict:
-    """What moved between two inventories. ``moved`` is empty exactly when no URL, sitemap entry, feed entry or redirect differs."""
+    """What moved between two inventories. ``moved`` is empty exactly when no URL, sitemap entry, feed entry or redirect rule differs."""
     paths = _delta(sorted(old["files"]), sorted(new["files"]))
     sitemap = {name: _delta(map(tuple, old["sitemaps"].get(name, [])), map(tuple, new["sitemaps"].get(name, []))) for name in sorted({*old["sitemaps"], *new["sitemaps"]})}
     feeds = {name: _delta(map(tuple, old["feeds"].get(name, [])), map(tuple, new["feeds"].get(name, []))) for name in sorted({*old["feeds"], *new["feeds"]})}
     feed_order = [name for name in sorted(set(old["feeds"]) & set(new["feeds"])) if old["feeds"][name] != new["feeds"][name] and not feeds[name]["removed"] and not feeds[name]["added"]]
-    redirects = {
-        "removed": sorted(source for source in old["redirects"] if source not in new["redirects"]),
-        "added": sorted(source for source in new["redirects"] if source not in old["redirects"]),
-        "changed": sorted(source for source in old["redirects"] if source in new["redirects"] and old["redirects"][source] != new["redirects"][source]),
-    }
     rules = _delta(map(json.dumps, old.get("redirectRules", [])), map(json.dumps, new.get("redirectRules", [])))
     changed_bytes = sorted(name for name in set(old["files"]) & set(new["files"]) if old["files"][name] != new["files"][name])
     moved = bool(
@@ -164,7 +156,6 @@ def compare_inventories(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict:
         or any(entry["removed"] or entry["added"] for entry in sitemap.values())
         or any(entry["removed"] or entry["added"] for entry in feeds.values())
         or feed_order
-        or redirects["removed"] or redirects["added"] or redirects["changed"]
         or rules["removed"] or rules["added"]
     )
     return {
@@ -175,7 +166,6 @@ def compare_inventories(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict:
         "feeds": {name: entry for name, entry in feeds.items() if entry["removed"] or entry["added"]},
         "feedsReordered": feed_order,
         "feedEntries": {"old": sum(len(v) for v in old["feeds"].values()), "new": sum(len(v) for v in new["feeds"].values())},
-        "redirects": {"old": len(old["redirects"]), "new": len(new["redirects"]), **redirects},
         "redirectRules": rules,
         "bytesChanged": {"count": len(changed_bytes), "files": changed_bytes},
         "errors": {"old": old.get("errors", []), "new": new.get("errors", [])},
@@ -214,16 +204,13 @@ def render(result: Mapping[str, Any], *, limit: int = 12) -> str:
         lines += [f"  {name}: removed {len(entry['removed'])}, added {len(entry['added'])}", *show("-", entry["removed"]), *show("+", entry["added"])]
     if result["feedsReordered"]:
         lines.append(f"  feeds with the same entries in another order: {', '.join(result['feedsReordered'])}")
-    redirects = result["redirects"]
-    lines.append(f"redirects: old {redirects['old']}, new {redirects['new']}, removed {len(redirects['removed'])}, added {len(redirects['added'])}, changed {len(redirects['changed'])}")
-    lines += [*show("-", redirects["removed"]), *show("+", redirects["added"]), *show("~", redirects["changed"])]
     if result["redirectRules"]["removed"] or result["redirectRules"]["added"]:
         lines.append(f"redirect rules: removed {len(result['redirectRules']['removed'])}, added {len(result['redirectRules']['added'])}")
     lines.append(f"pages at the same path with different bytes: {result['bytesChanged']['count']}")
     lines += show("*", result["bytesChanged"]["files"])
     if result["errors"]["old"] or result["errors"]["new"]:
         lines.append(f"projection errors: old {result['errors']['old']}, new {result['errors']['new']}")
-    lines.append("RESULT: URLS MOVED" if result["moved"] else "RESULT: no URL moved (paths, sitemap, feeds and redirects are identical)")
+    lines.append("RESULT: URLS MOVED" if result["moved"] else "RESULT: no URL moved (paths, sitemap, feeds and redirect rules are identical)")
     return "\n".join(lines)
 
 

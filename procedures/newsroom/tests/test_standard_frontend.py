@@ -235,11 +235,6 @@ def test_drafts_and_feed_false_are_handled_separately(flat):
     assert "algae" not in flat.text("feed.xml") and "algae" not in flat.text("atom.xml")
 
 
-def test_aliases_become_redirects_and_exact_rules_are_data(flat, sectioned):
-    assert flat.redirects.mapping == {"/old/lichen/": "/lichen.html"}
-    assert sectioned.redirects.mapping == {"/old-home/": "/"}
-
-
 # ------------------------------------------------------------------ head: goldens against the sites it was extracted from
 
 PILOBOL_OPEN_GRAPH = (

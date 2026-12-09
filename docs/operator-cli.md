@@ -484,7 +484,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories refresh-page <id> [--confirm]` | Make a Story's page show its latest text now. | editorial | MCP and CLI |
 | `papyrus stories move-stage <id> --version-id VALUE --revision VALUE --stage VALUE [--reason VALUE]` | Move a Story to another board stage. | editorial | MCP and CLI |
 | `papyrus stories spike <id> --version-id VALUE --revision VALUE --reason VALUE` | Spike a Story that is not published. | editorial | MCP and CLI |
-| `papyrus stories retire <id> --version-id VALUE --revision VALUE --redirect-to VALUE [--reason VALUE] [--dry-run]` | Take a published Story down and redirect its address to another Story. | editorial | MCP and CLI |
+| `papyrus stories retire <id> --version-id VALUE --revision VALUE [--reason VALUE] [--dry-run]` | Take a published Story down and move it to the retired stage. | editorial | MCP and CLI |
 | `papyrus stories delete <id> --version-id VALUE --revision VALUE --reason VALUE` | Delete a Story that is not published, with all its records. | editorial | MCP and CLI |
 | `papyrus stories add-note <id> --body TEXT [--summary VALUE] [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] [--reference VALUE] [--version N] [--agent VALUE] [--author-label VALUE] [--dry-run]` | Add a note to a Story, as an agent's note or a person's. | editorial | MCP and CLI |
 | `papyrus stories suggest-links <id> [--kinds VALUE] [--limit N] [--min-score N] [--include-linked]` | Rank related articles, posts and References for a Story. | editorial | MCP and CLI |

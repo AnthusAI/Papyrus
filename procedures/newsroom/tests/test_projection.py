@@ -16,7 +16,6 @@ from papyrus_content.markus_renderer.convert import convert_fragment, convert_te
 from papyrus_content.markus_renderer.shell import SiteChrome
 from papyrus_content.projection.projector import (
     MarkusSiteProjector,
-    normalized_redirect_source,
     settings_from_mapping,
     static_version,
 )
@@ -24,7 +23,6 @@ from papyrus_content.projection.runtime import context_from_environment, live_pr
 from papyrus_content.projection.stored import parse_front_matter, projection_metadata
 from papyrus_content.projection.writers import (
     DEFAULT_LIVE_S_MAXAGE_SECONDS,
-    KeyValueStoreRedirects,
     cache_control_for,
     content_type_for,
     invalidation_paths_for,
@@ -110,29 +108,6 @@ class WriterTests(unittest.TestCase):
         self.assertEqual(cache_control_for("css/site.3fa9c01b.css"), immutable)
         for mutable in ("css/site.css", "sitemap-0.xml", "robots.txt", "feed.json", "assets/responsive/cover/photo.meta.json"):
             self.assertIn("s-maxage=300", cache_control_for(mutable), mutable)
-
-    def test_redirect_sources_always_start_with_a_slash(self) -> None:
-        self.assertEqual(normalized_redirect_source("old/page"), "/old/page")
-        self.assertEqual(normalized_redirect_source("/old/page"), "/old/page")
-
-    def test_key_value_store_updates_in_batches_with_a_fresh_etag(self) -> None:
-        class FakeKeyValueStore:
-            def __init__(self) -> None:
-                self.updates: list[dict] = []
-
-            def describe_key_value_store(self, **_arguments) -> dict:
-                return {"ETag": f"etag-{len(self.updates)}"}
-
-            def update_keys(self, **arguments) -> None:
-                self.updates.append(arguments)
-
-        client = FakeKeyValueStore()
-        store = KeyValueStoreRedirects("arn:aws:cloudfront::1:key-value-store/x", client)
-        store.put_all({f"/old/{number}": f"/new/{number}" for number in range(60)})
-        self.assertEqual([len(update["Puts"]) for update in client.updates], [50, 10])
-        self.assertEqual([update["IfMatch"] for update in client.updates], ["etag-0", "etag-1"])
-        store.delete_all(["/old/1"])
-        self.assertEqual(client.updates[-1]["Deletes"], [{"Key": "/old/1"}])
 
 
 class ProjectorSettingsTests(unittest.TestCase):

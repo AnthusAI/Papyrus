@@ -70,9 +70,9 @@ Feature: The stories group on the unified grammar
     When the editor spikes it
     Then it is refused and names the unpublish command
 
-  Scenario: Retire redirects a Story to another
+  Scenario: Retire refuses a Story that was never published
     Given a Story in a site's records
-    When the editor retires it into a Story that is not published
+    When the editor retires a Story that was never published
     Then the retirement is refused and nothing changes
 
   Scenario: The read tool refuses delete and names the write tool

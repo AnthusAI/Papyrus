@@ -30,7 +30,7 @@ def context_with(site, *, plugins, disabled=frozenset()):
     """The same bucket, read by a projector that was given ``plugins`` (as a CLI run without PAPYRUS_PLUGINS is)."""
     projector = StandardMarkusProjector.from_static_directory(site.static, environ=site.environ, plugins=plugins)
     return ProjectionContext(
-        source=PublishedContentSource(site.client), projector=projector, writer=site.writer, redirect_store=site.redirects, disabled_plugins=disabled
+        source=PublishedContentSource(site.client), projector=projector, writer=site.writer, disabled_plugins=disabled
     )
 
 
@@ -170,7 +170,7 @@ def run_reconcile_cli(monkeypatch, capsys, tmp_path, *flags, env=None, outputs=N
     monkeypatch.setattr(project_commands, "_context_for", lambda _client, _options: SimpleNamespace(projector=SimpleNamespace()))
     monkeypatch.setattr(project_commands, "reconcile", lambda _context, **kwargs: reached.append(kwargs) or SimpleNamespace(
         dry_run=kwargs["dry_run"], drift=False, ok=True, errors=[], protected_pages=[], to_dict=lambda: {}, stale_items=[], removed_items=[],
-        stale_listings=[], orphan_pages=[], redirects_repaired=0))
+        stale_listings=[], orphan_pages=[]))
     outputs = outputs or write_outputs(tmp_path, {"newsletter": {}})
     code = cli.main(["content", "project", "--reconcile", "--amplify-outputs", outputs, *flags])
     return code, reached, capsys.readouterr()

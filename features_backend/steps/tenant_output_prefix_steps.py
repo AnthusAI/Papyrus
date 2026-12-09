@@ -23,7 +23,6 @@ def project_into(site: ProjectedSite, directory: Path, prefix: str) -> None:
         source=PublishedContentSource(site.client),
         projector=site.projector,
         writer=LocalDirectoryWriter(directory, prefix),
-        redirect_store=None,
     )
     report = project_all(context)
     assert report.ok, report.errors

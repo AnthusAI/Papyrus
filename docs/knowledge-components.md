@@ -73,7 +73,7 @@ The blocks are built from pure functions in `papyrus_content.projection.standard
 
 ## Linking entities from a site hook
 
-A site's `item_decorator` (or `source`, `page_inputs`, `redirects`) can link its own entity chips to the wiki. The hook is handed the `HookSite`, whose `knowledge` is a lookup over `index.json`. `item_decorator(html, summary)` may take a third parameter named `site` (a hook without it is called as before):
+A site's `item_decorator` (or `source`, `page_inputs`) can link its own entity chips to the wiki. The hook is handed the `HookSite`, whose `knowledge` is a lookup over `index.json`. `item_decorator(html, summary)` may take a third parameter named `site` (a hook without it is called as before):
 
 ```python
 def item_decorator(html, summary, site):

@@ -165,11 +165,7 @@ data, so `project --all` and `project --reconcile` treat it as removed and never
 To put it back, publish it again with `stories publish` and the draft's version id: the checklist and the site's publish approval apply as for any
 publish. The republished page's source-version marker restarts at 1, because unpublishing deleted the published row that held the count.
 
-**The old address shows the site's 404 page.** Static hosting cannot answer 410 Gone, and unpublishing does not write a redirect: the existing redirect
-mechanism (the projection's `redirects`, item aliases, `redirects.exact` in `projection.json`, the CloudFront KeyValueStore) is rebuilt from the site's
-configuration and from the published Stories' aliases. A site that wants the address to land on a section page adds
-`"redirects": {"exact": {"/articles/old-slug/": "/articles/"}}` to its `projection.json`, which needs a site deploy. To move a Story's address to another
-Story for good, use `stories retire` (below).
+**The old address shows the site's 404 page.** Static hosting cannot answer 410 Gone, and Papyrus implements no redirect mechanism: unpublishing writes nothing at the old address, and nothing can send it elsewhere. Old links stop working. To take a Story down and move it to the retired stage, use `stories retire` (below).
 
 The `write` line prints only after the move was saved (a failed move prints no `write` line); `--dry-run` prints its `dry run` line. `stories create`, `stories save-revision`, `stories link-reference` and `stories update` follow the same rule.
 
@@ -184,7 +180,7 @@ latest version. Add `--dry-run` to any command to preview.
 draft: saving a version or publishing one makes that record current and supersedes the rest. The **published** record is
 the one the lineage's `PublishedItem.sourceItemId` names. Neither is picked by the highest `versionNumber`, and
 publishing never changes any record's `versionNumber` (the publish counter lives on `PublishedItem`). `stories update`
-always acts on the published record, and keeps the old address as a redirect.
+always acts on the published record.
 
 To repair a lineage whose numbers are muddled (duplicate numbers, several current records), preview and then apply:
 
@@ -199,38 +195,31 @@ A human editing in the story editor presses **Save**: a draft is corrected in pl
 draft version, so readers see nothing until it is published. While there are unsaved changes a bar pinned to the bottom
 of the editor offers Save and Cancel (Cancel puts back the saved text).
 
-### Retiring a story and redirecting its address (`stories retire`)
+### Retiring a story (`stories retire`)
 
-Merging two stories into one article leaves the retired story's public addresses with nothing to say. `stories update --force` keeps only a
-story's *own* old slug as a redirect to itself, and `stories unpublish` leaves a 404. To send a story's readers to another story:
+Retiring takes a published story down for good and records that it was retired. Papyrus implements no redirect mechanism, so the old address answers not found
+(the site's 404 page); readers are not sent to another story.
 
 ```bash
-papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> --redirect-to <lineage|id> --dry-run   # lists what would change
-papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> --redirect-to <lineage|id>             # writes (like the other mutating commands)
-papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> --undo [--dry-run]                     # brings it back
+papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> [--reason TEXT] --dry-run   # lists what would change
+papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> [--reason TEXT]             # writes (like the other mutating commands)
+papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> --undo [--dry-run]          # brings it back
 ```
 
 `--no-trigger` skips the projection (as in `stories update`); run `papyrus system pages project --item <id>` later. The command refuses, and writes nothing, when the
-target is missing, is not published, is the story itself, or is retired (a redirect never points at another redirect; point at the story it was retired into), and when
-the story was never published (spike it instead). It does not need the same type: an article and a post can both redirect to an article.
+story was never published (spike it instead).
 
 What it writes: the live version is unpublished (`unpublish_item`, the same operation as `stories unpublish`), and the story's head version moves to the
-`retired` stage with `metadata.retiredInto` (`toLineageId`, `liveItemId`, `versionIds`, `previousStage`, `at`, `by`). No version is deleted. The projection then
-removes the story from the listings, the sitemap, the feeds and the public data, deletes its pages, and writes one permanent (301) redirect for every address the
-story was served at: its current address and Markdown twin, its aliases, the addresses of its earlier published versions and the former addresses the projection
-remembers (a rename, a change of type folder). The register of these addresses is `_papyrus/retired.json` in the site store; the redirects are computed from it
-against the site as it is now, so when the target changes address every redirect points at the new address (never through a chain), a `.md` twin goes to the
-target's `.md` twin, and a target that is later retired is followed to the story it was retired into. The cross-story boilerplate check ignores retired stories.
-
-Before it writes, the command prints one `redirect` row per request path the projection will redirect, from the public address readers use (for example `/articles/face-match/`, `/articles/face-match`, `/articles/face-match/index.md`) to the target's public address. These come from the site's own projector (the same computation the projection uses for the redirects it writes), not from the Markdown source path the story is stored under, so the command needs the site's settings: run it where `PAPYRUS_SITE_PROJECTOR` is set or pass `--static-dir DIR` (the folder with `projection.json`); it refuses, and writes nothing, when it cannot find them. `--undo` prints no redirect rows.
+`retired` stage with `metadata.retiredInto` (`liveItemId`, `versionIds`, `previousStage`, `at`, `by`). No version is deleted. The projection then
+removes the story from the listings, the sitemap, the feeds and the public data and deletes its pages. The cross-story boilerplate check ignores retired stories.
 
 The command prints the pages the projection wrote and deleted and the exact paths purged (`page` and `purged` rows; `NOT purged` for a path the site's cap held back):
 the projection purges only the pages it wrote or deleted, both URL forms, never a wildcard, and a call over the cap is the person's decision (`--force-paths` is not
 offered here).
 
 `--undo` clears `retiredInto` (kept as `metadata.unretired`), moves the story out of the retired stage and publishes the retired version again; the projection then
-rebuilds its page and removes its redirects. A site that requires approval to publish (`publish_gate`) refuses the undo from the CLI: restore from the console. When
-the story has a newer working version than the one that was live, nothing is republished and the redirects still go; publish the working version when it is ready.
+rebuilds its page. A site that requires approval to publish (`publish_gate`) refuses the undo from the CLI: restore from the console. When
+the story has a newer working version than the one that was live, nothing is republished; publish the working version when it is ready.
 
 ## References: consulted versus cited
 

@@ -385,18 +385,16 @@ papyrus stories publish LINEAGE --version-id LINEAGE-v3
 
 `--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks).
 
-### Retire a Story and redirect its address
-**Lane:** both. **Writes:** yes, immediately (no `--dry-run`, no `--undo`). Not released yet: it ships with the next Papyrus release.
+### Retire a Story
+**Lane:** both. **Writes:** yes, immediately; `--dry-run` lists what would change and `--undo` brings the Story back. Not released yet: it ships with the next Papyrus release.
 
-Use it when two Stories become one article: the Story that goes away keeps working for readers.
+Use it to take a published Story down for good. Papyrus keeps no redirects, so the Story's address answers not found; readers are not sent to another Story.
 
 ```sh
-papyrus stories retire LINEAGE --version-id <version-id> --revision <revision> --redirect-to TARGET_LINEAGE
+papyrus stories retire LINEAGE --version-id <version-id> --revision <revision> [--reason TEXT] [--dry-run] [--undo]
 ```
 
-The answer lists each redirect as the public address a reader uses, from the site's projector, except any address another live Story has since taken over (the projection leaves that one out). The site runs the retire with its own rights, so you need no site settings on your side.
-
-It removes any schedule the Story has first (a scheduled publish would bring it back), unpublishes the Story, moves it to the `retired` stage (every version stays) and has the site redirect every address the Story was served at (current address, aliases, earlier slugs and type folders, the `.md` twin) permanently to the target's address; if the target changes address later the redirects follow. The Story leaves listings, the sitemap, feeds, public data and the cross-story boilerplate check. The command prints the pages written and the exact paths purged; it never purges more than the site's cap. It refuses a target that is missing, unpublished, the Story itself or retired. Taking a retirement back (publishing the retired version again and removing the redirects) is done in the newsroom console; the command refuses a retire that would publish the Story again. The page work runs as a background job the command follows (the same job status as a publish), so it ends with the pages written, or with `still-running` and the command to check again, never with a timeout for work that went on; it reports a failure only when the job fails. Against a backend that predates this it fails at once and says to deploy one that includes PPY-f171b4.
+It removes any schedule the Story has first (a scheduled publish would bring it back), unpublishes the Story and moves it to the `retired` stage (every version stays). The Story leaves listings, the sitemap, feeds, public data and the cross-story boilerplate check. The command prints the pages written and the exact paths purged; it never purges more than the site's cap. It refuses a Story that was never published (spike it instead). The page work runs as a background job the command follows (the same job status as a publish), so it ends with the pages written, or with `still-running` and the command to check again, never with a timeout for work that went on; it reports a failure only when the job fails. Against a backend that predates this it fails at once and says to deploy one that includes PPY-f171b4.
 
 Retiring also takes back what was announced about the Story (`withdrew` lines): every Announcement that is now only about retired Stories is withdrawn, Delivery by Delivery, as `papyrus announcements withdraw` does. A Delivery that has not gone is stopped. A post that already went on X is deleted by the site's own X channel, which this command line does not hold, so its line says `NOT withdrawn` and names the Delivery; it stays sent until the site's own stack withdraws it.
 

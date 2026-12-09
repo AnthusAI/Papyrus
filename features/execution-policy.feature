@@ -44,7 +44,7 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     And the backend is synthesized with a distribution it creates, its certificate and its alias records in the site's zone
     When every action that any of those roles' policies allows, and every action of the AWS managed policies they carry, is read
     Then the boundary allows each of those actions, so none is denied at run time
-    And the list holds what the first deploy of a dedicated newsroom needed: assuming the CDK bootstrap roles, CloudFormation, certificates, records in the zone, the redirect key-value store, vector indexes, branch updates and deleting parameters
+    And the list holds what the first deploy of a dedicated newsroom needed: assuming the CDK bootstrap roles, CloudFormation, certificates, records in the zone, vector indexes, branch updates and deleting parameters
     And a statement or action removed from the boundary makes the release test fail and name the action
 
   Scenario: What the boundary adds is scoped to the newsroom
@@ -52,7 +52,7 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     Then assuming a role is allowed only for the account's CDK bootstrap roles
     And CloudFormation writes are allowed only on the newsroom's stacks, and other stacks can only be read
     And Route 53 changes are allowed only on the one zone and the status of a change, and never zone administration
-    And the redirect key-value stores are the account's, and vector indexes are the account's and never created or deleted by a role
+    And the key-value stores are the account's, and vector indexes are the account's and never created or deleted by a role
     And the explicit deny of the product's names, and no IAM, EC2, RDS or ECR, are unchanged
 
   Scenario: The boundary fits the size IAM allows

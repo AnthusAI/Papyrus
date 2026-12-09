@@ -439,7 +439,7 @@ def test_reproject_runs_the_site_projection_after_the_files_are_written(client, 
         errors: list = []
 
         def to_dict(self):
-            return {"written": 5, "deleted": 0, "redirectsWritten": 0, "invalidated": 0}
+            return {"written": 5, "deleted": 0, "invalidated": 0}
 
     def fake_project_all(context):
         seen.append(sorted(path.name for path in (tmp_path / "site" / "_data" / "knowledge").rglob("index.json")))

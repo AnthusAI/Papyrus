@@ -378,7 +378,7 @@ Because `body` is `string[]` of flattened paragraphs today, the model needs
 | --- | --- |
 | `bodyMarkus` (Anthus Markus source: `::image{}`, `[@key]`, `::citations{}`, directives) | The stored article body and source of truth, per [markus-content-markup.md](markus-content-markup.md). Never plain Markdown |
 | `bodyIr` (derived Markus document IR, schema-versioned) | Written by Papyrus's save/validate step (the editor needs Markus validation on save anyway), never by hand. Lets the Node/SSR side avoid running Python |
-| `aliases` (legacy URL paths) | Source of the 301 rules (Anth.us has 403 in `web/custom-rules.json`) |
+| `aliases` (legacy URL paths) | Kept as data. Superseded 2026-12-09 (PPY-461dbb): Papyrus keeps no redirect store, so `aliases` produce no redirects. |
 | `metadata` JSON (front matter, CSL-JSON citations, image options) | Round-trips what the importer reads |
 
 **How Pretext consumes it:** `lib/markus-projection.ts` /
@@ -640,8 +640,7 @@ drafts behind Cognito.
 4. Replace the `dbsyytcm9drqa` special cases (C5) first; they protect
    production S3 Vectors, backups and SES.
 
-Risks: reconnect must not rebuild the backend; keep old paths alive via
-redirects; the product-site rewrite is a content/design task, separate from the
+Risks: reconnect must not rebuild the backend; old paths are not kept alive (Papyrus keeps no redirects, PPY-461dbb); the product-site rewrite is a content/design task, separate from the
 pattern.
 
 ### 3.2 Threat Intelligence: de-fork plan
@@ -720,9 +719,9 @@ text is stale and gets rewritten in this phase.
    `AGENTS.md`.
 3. Importer must preserve: ~232 `::image{}` and 197 citation entries (25
    bibliographies); the content-branch dependency (`content/markus-native-markup`
-   of `anthus-site-content`); and **URLs and redirects**: 403 entries in
-   `web/custom-rules.json`, generated today by `anthus_urls.py`, must come from
-   `aliases`, with `_assert_no_shadowed_pages` kept.
+   of `anthus-site-content`); and **URLs**: the 403 redirect entries in
+   `web/custom-rules.json`, generated today by `anthus_urls.py`, are not carried over
+   (superseded 2026-12-09, PPY-461dbb: Papyrus keeps no redirect store), with `_assert_no_shadowed_pages` kept.
 4. Page-generation modules (`anthus_pages`, `anthus_page_html`, home/listings/
    tags) stay in `reader/`: they are the frontend, not content.
 5. Staging: the existing guarded `staging` branch becomes the Cognito-gated

@@ -53,7 +53,7 @@ Feature: The public wiki publishes the subjects of a publication and nothing els
 
   Scenario: A kind that leaves the vocabulary keeps its live pages
     A page that was ever public may be indexed by search engines, so the sync never takes one down.
-    Taking a page down is a deliberate, redirecting act, never a side effect of a daily run.
+    Taking a page down is a deliberate act, never a side effect of a daily run.
     Given the wiki was synced and published with a vocabulary of the kinds "maker, tool, personAuthor"
     When the wiki sync runs with a vocabulary of the kinds "maker, tool"
     Then the page for "Aaron Cohen" is still live

@@ -31,10 +31,9 @@ from procedures.newsroom.tests.incremental_site import (
 
 
 def assert_equals_full(test: unittest.TestCase, site: Site, label: str = "") -> None:
-    incremental_pages, incremental_redirects = site.incremental()
-    full_pages, _full_redirects = site.full()
-    test.assertEqual(incremental_pages, full_pages, label)
-    test.assertEqual(incremental_redirects, site.full_with_remembered_moves(), label)
+    incremental_pages = site.incremental()
+    test.assertEqual(incremental_pages, site.full(), label)
+    test.assertEqual(incremental_pages, site.full_with_remembered_state(), label)
 
 
 class ConcurrentPublishTests(unittest.TestCase):
@@ -51,20 +50,19 @@ class ConcurrentPublishTests(unittest.TestCase):
                             source=PublishedContentSource(site.client),
                             projector=site.projector,
                             writer=site.store,
-                            redirect_store=site.redirects,
                         ),
                         "item-b",
                     )
 
                 source = HookedSource(site.client, {1: second_publish_runs_to_completion})
                 context = ProjectionContext(
-                    source=source, projector=site.projector, writer=site.store, redirect_store=site.redirects
+                    source=source, projector=site.projector, writer=site.store
                 )
                 report = project(context, "item-a")
                 self.assertTrue(report.ok, report.errors)
                 self.assertGreaterEqual(report.rounds, 2)
                 assert_equals_full(self, site, kind)
-                pages, _ = site.incremental()
+                pages = site.incremental()
                 self.assertIn("articles/alpha-new.html", pages)
                 self.assertIn("articles/bravo-new.html", pages)
 
@@ -81,7 +79,6 @@ class ConcurrentPublishTests(unittest.TestCase):
                             source=PublishedContentSource(site.client),
                             projector=site.projector,
                             writer=slow,
-                            redirect_store=site.redirects,
                         )
                         for _ in range(2)
                     ]
@@ -110,7 +107,6 @@ class ConcurrentPublishTests(unittest.TestCase):
                 source=HookedSource(site.client, {1: edit_and_project_again}),
                 projector=site.projector,
                 writer=site.store,
-                redirect_store=site.redirects,
             )
             report = project(context, "item-a")
             self.assertTrue(report.ok, report.errors)
@@ -138,7 +134,6 @@ class FailureAndRetryTests(unittest.TestCase):
                         source=PublishedContentSource(site.client),
                         projector=site.projector,
                         writer=FailingWriter(site.store, fail_at),
-                        redirect_store=site.redirects,
                     )
                     with self.assertRaises(RuntimeError):
                         project(failing, "item-1")
@@ -161,7 +156,6 @@ class FailureAndRetryTests(unittest.TestCase):
                     source=PublishedContentSource(site.client),
                     projector=site.projector,
                     writer=FailingWriter(site.store, fail_at),
-                    redirect_store=site.redirects,
                 )
                 try:
                     project(failing, "item-1")
@@ -182,7 +176,7 @@ class ReconcileTests(unittest.TestCase):
                 preview = reconcile(site.context, dry_run=True)
                 self.assertEqual(sorted(preview.stale_items), ["item-1", "item-lost"])
                 self.assertTrue(preview.drift)
-                before, _ = site.incremental()
+                before = site.incremental()
                 self.assertNotIn("articles/never-rendered.html", before)
                 outcome = reconcile(site.context)
                 self.assertTrue(outcome.ok, outcome.errors)
@@ -199,7 +193,7 @@ class ReconcileTests(unittest.TestCase):
                 self.assertEqual(preview.removed_items, ["item-2"])
                 reconcile(site.context)
                 assert_equals_full(self, site, kind)
-                pages, _ = site.incremental()
+                pages = site.incremental()
                 self.assertNotIn("articles/seed-2.html", pages)
 
     def test_orphan_pages_stale_listings_and_lost_state_are_repaired(self) -> None:
@@ -219,20 +213,19 @@ class ReconcileTests(unittest.TestCase):
                 self.assertFalse(reconcile(site.context, dry_run=True).drift)
                 self.assertEqual(len(site.store.list("_papyrus/items/")), 3)
 
-    def test_many_unpublished_items_are_removed_in_one_pass_with_their_redirects(self) -> None:
+    def test_many_unpublished_items_are_removed_in_one_pass_(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             site = seeded_site("generic", Path(temporary), count=6)
             for number in (1, 2, 3):
                 site.drafts[f"item-{number}"].aliases = [f"old/{number}"]
                 site.publish(f"item-{number}")
                 site.project_item(f"item-{number}")
-            self.assertEqual(len(site.redirects.mapping), 3)
             for number in (1, 2, 3):
                 unpublish_item(site.client, f"item-{number}", actor=ACTOR, now=NOW)
                 site.published.discard(f"item-{number}")
             outcome = reconcile(site.context)
             self.assertEqual(outcome.removed_items, ["item-1", "item-2", "item-3"])
-            self.assertEqual(site.redirects.mapping, {})
+            self.assertFalse(hasattr(site, "redirects"))
             assert_equals_full(self, site)
             self.assertFalse(reconcile(site.context, dry_run=True).drift)
 
@@ -248,7 +241,9 @@ class ReconcileTests(unittest.TestCase):
                 site.published.discard(f"item-{number}")
             outcome = project_removals(site.context, ["item-1", "item-2", "item-3", "item-0", "never-existed"])
             self.assertTrue(outcome.ok and outcome.deleted)
-            self.assertEqual(site.redirects.mapping, {"/old/0": "/articles/seed-0.html"})
+            self.assertIn("articles/seed-0.html", site.incremental())
+            for number in (1, 2, 3):
+                self.assertNotIn(f"articles/seed-{number}.html", site.incremental())
             assert_equals_full(self, site)
             self.assertFalse(reconcile(site.context, dry_run=True).drift)
             self.assertEqual(project_removals(site.context, ["item-1"]).deleted, [])
@@ -265,32 +260,6 @@ class ReconcileTests(unittest.TestCase):
                 _item_ids_of(str(bad))
             with self.assertRaisesRegex(ValueError, "needs a JSON file"):
                 _item_ids_of(None)
-
-    def test_lost_redirects_are_restored(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            site = seeded_site("generic", Path(temporary))
-            site.drafts["item-0"].aliases = ["old/zero"]
-            site.publish("item-0")
-            site.project_item("item-0")
-            self.assertEqual(site.redirects.mapping, {"/old/zero": "/articles/seed-0.html"})
-            site.redirects.mapping.clear()
-            outcome = reconcile(site.context)
-            self.assertEqual(outcome.redirects_repaired, 1)
-            self.assertEqual(site.redirects.mapping, {"/old/zero": "/articles/seed-0.html"})
-
-    def test_projecting_everything_removes_a_redirect_whose_source_is_now_a_page(self) -> None:
-        # Data Parade, 2026-10-30: a rollback left /articles/x -> /posts/x exact entries; once the pages moved back to
-        # /articles, those entries looped with the /posts -> /articles redirect.
-        with tempfile.TemporaryDirectory() as temporary:
-            site = seeded_site("generic", Path(temporary))
-            site.drafts["item-0"].aliases = ["old/zero"]
-            site.publish("item-0")
-            site.project_item("item-0")
-            site.redirects.mapping["/articles/seed-0.html"] = "/posts/seed-0.html"
-            report = project_all(site.context)
-            self.assertNotIn("/articles/seed-0.html", site.redirects.mapping)
-            self.assertEqual(site.redirects.mapping, {"/old/zero": "/articles/seed-0.html"})
-            self.assertGreaterEqual(report.redirects_deleted, 1)
 
     def test_a_large_drift_is_repaired_by_projecting_everything(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -362,54 +331,6 @@ class S3SiteStoreTests(unittest.TestCase):
         store.delete("articles/a.html")
         self.assertIsNone(store.head("articles/a.html"))
 
-    def test_the_redirect_store_retries_a_conflicting_update_and_reads_back(self) -> None:
-        from papyrus_content.projection.writers import KeyValueStoreRedirects
-
-        class Conflict(Exception):
-            response = {"Error": {"Code": "ConflictException"}}
-
-        class MovedEtag(Exception):
-            response = {"Error": {"Code": "ValidationException", "Message": "Pre-Condition failed during update of Key-Value-Store"}}
-
-        class NotFound(Exception):
-            response = {"Error": {"Code": "ResourceNotFoundException"}}
-
-        class FakeKeyValueStore:
-            def __init__(self) -> None:
-                self.data: dict[str, str] = {}
-                self.calls = 0
-
-            def describe_key_value_store(self, **_arguments) -> dict:
-                return {"ETag": f"etag-{self.calls}"}
-
-            def update_keys(self, **arguments) -> None:
-                self.calls += 1
-                if self.calls == 1:
-                    raise Conflict()
-                if self.calls == 2:
-                    raise MovedEtag()
-                for entry in arguments.get("Puts", []):
-                    self.data[entry["Key"]] = entry["Value"]
-                for entry in arguments.get("Deletes", []):
-                    self.data.pop(entry["Key"], None)
-
-            def get_key(self, **arguments) -> dict:
-                if arguments["Key"] not in self.data:
-                    raise NotFound()
-                return {"Value": self.data[arguments["Key"]]}
-
-            def list_keys(self, **_arguments) -> dict:
-                return {"Items": [{"Key": key, "Value": value} for key, value in self.data.items()]}
-
-        fake = FakeKeyValueStore()
-        store = KeyValueStoreRedirects("arn:aws:cloudfront::1:key-value-store/x", fake)
-        store.put_all({"/old": "/new"})
-        self.assertEqual(fake.calls, 3)
-        self.assertEqual(store.get("/old"), "/new")
-        self.assertIsNone(store.get("/other"))
-        self.assertEqual(store.list_all(), {"/old": "/new"})
-
-
 class ReconcileCommandTests(unittest.TestCase):
     def run_command(self, site: Site, flags: list[str]) -> tuple[int, dict]:
         output = io.StringIO()
@@ -447,37 +368,23 @@ class ReconcileCommandTests(unittest.TestCase):
 
 
 class RenamedSlugTests(unittest.TestCase):
-    def test_a_renamed_item_leaves_a_redirect_from_its_old_address_and_nothing_stale(self) -> None:
+    def test_a_renamed_item_leaves_nothing_at_its_old_address_and_nothing_else_is_written(self) -> None:
         for kind in ("generic", "feed", "public"):
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as temporary:
                 site = seeded_site(kind, Path(temporary))
                 unpublish_item(site.client, "item-1", actor=ACTOR, now=NOW)
                 site.published.discard("item-1")
                 site.project_item("item-1")
-                pages, redirects = site.incremental()
-                self.assertNotIn("articles/seed-1.html", pages)
-                self.assertEqual(redirects, {})
+                self.assertNotIn("articles/seed-1.html", site.incremental())
                 site.drafts["item-1"].slug = "renamed-one"
                 site.publish("item-1")
-                site.project_item("item-1")
-                pages, redirects = site.incremental()
+                report = site.project_item("item-1")
+                pages = site.incremental()
                 self.assertIn("articles/renamed-one.html", pages)
                 self.assertNotIn("articles/seed-1.html", pages)
-                self.assertEqual(redirects, {"/articles/seed-1.html": "/articles/renamed-one.html"})
+                self.assertNotIn("redirectsWritten", report.to_dict())
+                self.assertFalse(hasattr(ProjectionContext, "redirect_store"))
                 assert_equals_full(self, site, kind)
-
-    def test_a_page_that_takes_over_a_redirected_address_is_not_shadowed(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            site = seeded_site("generic", Path(temporary))
-            unpublish_item(site.client, "item-1", actor=ACTOR, now=NOW)
-            site.project_item("item-1")
-            site.drafts["item-1"].slug = "renamed-one"
-            site.publish("item-1")
-            site.project_item("item-1")
-            add_item(site, "item-new", "seed-1")
-            site.project_item("item-new")
-            _pages, redirects = site.incremental()
-            self.assertNotIn("/articles/seed-1.html", redirects)
 
 
 if __name__ == "__main__":

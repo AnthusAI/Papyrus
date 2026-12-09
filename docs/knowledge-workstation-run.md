@@ -301,7 +301,7 @@ papyrus knowledge snapshot write --auth iam --amplify-outputs $OUT \
 curl -s https://shipped.anth.us/_data/knowledge/index.json | python -m json.tool | head -40
 ```
 
-`--concept-kinds` limits the concept of the week to those kinds (Shipped features a task, technique, concept or model family, not a platform or a licence); leave it out and every kind may be chosen. Add `--reproject` only when the site's pages use the knowledge blocks (it needs `PAPYRUS_REDIRECTS_KVS_ARN`). `--reproject` warns when the `--static-dir` checkout is behind its upstream and refuses to delete the pages of published items unless you pass `--allow-deletions`. The snapshot is deterministic for the same records and `--as-of`.
+`--concept-kinds` limits the concept of the week to those kinds (Shipped features a task, technique, concept or model family, not a platform or a licence); leave it out and every kind may be chosen. Add `--reproject` only when the site's pages use the knowledge blocks. `--reproject` warns when the `--static-dir` checkout is behind its upstream and refuses to delete the pages of published items unless you pass `--allow-deletions`. The snapshot is deterministic for the same records and `--as-of`.
 
 ### 13. Archive the week
 

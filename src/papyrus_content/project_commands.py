@@ -205,7 +205,7 @@ def content_project(flags: list[str]) -> None:
     else:
         print(
             f"Projected: {payload['written']} written, {payload['deleted']} deleted, "
-            f"{payload['redirectsWritten']} redirects, {payload['invalidated']} invalidation paths"
+            f"{payload['invalidated']} invalidation paths"
         )
         for error in report.errors:
             print(f"error: {error}")
@@ -224,8 +224,7 @@ def _run_reconcile(context: ProjectionContext, options: dict) -> None:
         verb = "Found" if report.dry_run else "Repaired"
         print(
             f"{verb}: {len(report.stale_items)} stale items, {len(report.removed_items)} removed items, "
-            f"{len(report.stale_listings)} stale listings, {len(report.orphan_pages)} orphan pages, "
-            f"{report.redirects_repaired} redirects"
+            f"{len(report.stale_listings)} stale listings, {len(report.orphan_pages)} orphan pages"
         )
         if report.protected_pages:
             print(f"Kept {len(report.protected_pages)} plugin pages that nothing here expects: {', '.join(report.protected_pages[:10])}")

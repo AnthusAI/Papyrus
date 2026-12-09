@@ -20,8 +20,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.content_item_lifecycle import RETIRED_STAGE  # noqa: E402
 from papyrus_content.cross_story_boilerplate import latest_stories  # noqa: E402
-from papyrus_content.projection.model import ItemSummary, SiteIndex  # noqa: E402
-from papyrus_content.projection.retired import RetiredEntry, registry_redirects  # noqa: E402
 from papyrus_content.publishing import unpublish_item  # noqa: E402
 from papyrus_content.story_retire import RetireRefused, apply_retire, plan_retire  # noqa: E402
 from procedures.newsroom.tests.incremental_site import Draft, Site, add_item  # noqa: E402
@@ -31,8 +29,8 @@ def item_id_for(slug: str) -> str:
     return f"item-{slug}"
 
 
-def retire(context, slug: str, target: str) -> None:
-    plan = plan_retire(context.site.client, item_id_for(slug), item_id_for(target))
+def retire(context, slug: str) -> None:
+    plan = plan_retire(context.site.client, item_id_for(slug))
     apply_retire(context.site.client, plan, actor="tester")
     context.site.published.discard(item_id_for(slug))
     context.site.project_item(item_id_for(slug))
@@ -71,21 +69,29 @@ def aliased_and_renamed(context, slug: str, alias: str, new_slug: str) -> None:
     site.project_item(item_id)
 
 
-@given('the story "{slug}" is retired into "{target}"')
-@when('the story "{slug}" is retired into "{target}"')
-def story_retired(context, slug: str, target: str) -> None:
-    retire(context, slug, target)
+@given('the story "{slug}" is retired')
+@when('the story "{slug}" is retired')
+def story_retired(context, slug: str) -> None:
+    retire(context, slug)
 
 
-@when('the story "{slug}" is renamed to "{new_slug}" and projected')
-def target_renamed(context, slug: str, new_slug: str) -> None:
-    site, item_id = context.site, item_id_for(slug)
-    unpublish_item(site.client, item_id, actor="tester")
-    site.published.discard(item_id)
-    site.project_item(item_id)
-    site.drafts[item_id].slug = new_slug
-    site.publish(item_id)
-    site.project_item(item_id)
+@then('the old address "{path}" answers not found')
+def old_address_not_found(context, path: str) -> None:
+    """The store answers a request path with the object at the path's key: the page itself, its directory index or its .html file."""
+    root = Path(context.work.name) / "incremental"
+    assert (root / "index.html").is_file(), "the site store is empty, so the check proves nothing"
+    bare = path.strip("/")
+    found = [key for key in (bare, f"{bare}.html", f"{bare}/index.html", f"{bare}/index.md") if (root / key).is_file()]
+    assert not found, f"{path} would be answered by {found}"
+
+
+@then('the retirement of "{slug}" is recorded with the version that was live')
+def retirement_recorded(context, slug: str) -> None:
+    head = context.site.client.get_record("Item", item_id_for(slug))
+    info = json.loads(head["metadata"]) if isinstance(head["metadata"], str) else head["metadata"]
+    recorded = info["retiredInto"]
+    assert recorded["liveItemId"] == item_id_for(slug) and recorded["by"] == "tester" and recorded["at"], recorded
+    assert "redirectTo" not in recorded and "target" not in recorded, recorded
 
 
 @then('the story "{slug}" is in the retired stage and still has its versions')
@@ -109,21 +115,11 @@ def pages_lack(context, first: str, second: str, third: str, text: str) -> None:
         assert text not in path.read_text(encoding="utf-8"), key
 
 
-@then('no redirect points at another redirect')
-def no_chain(context) -> None:
-    mapping = context.site.redirects.mapping
-    assert not [target for target in mapping.values() if target in mapping], mapping
-
-
-@when('retiring "{slug}" into "{target}" is attempted')
-def retire_attempted(context, slug: str, target: str) -> None:
-    if target == "retired-one":
-        add_item(context.site, item_id_for("retired-one"), "retired-one", section="notes")
-        context.site.project_item(item_id_for("retired-one"))
-        retire(context, "retired-one", "merged")
+@when('retiring "{slug}" is attempted')
+def retire_attempted(context, slug: str) -> None:
     context.before = snapshot(context)
     try:
-        plan_retire(context.site.client, item_id_for(slug), item_id_for(target))
+        plan_retire(context.site.client, item_id_for(slug))
         context.refusal = None
     except RetireRefused as error:
         context.refusal = str(error)
@@ -172,8 +168,9 @@ def command_run(context, command: str) -> None:
     assert answer.get("ok"), answer
     would = "" if answer.get("applied", True) else "would "
     lines = [f"stories\tretire\t{would}{row['label']}\t{row['text']}" for row in answer.get("changes") or []]
-    lines += [f"stories\tretire\t{would}redirect\t{row['from']}\t-> {row['to']}\t301" for row in answer.get("redirects") or []]
+    assert "redirects" not in answer and not [row for row in answer.get("changes") or [] if "redirect" in row["label"]], answer
     context.printed = lines
+    context.answer = answer
 
 
 @then('the command printed a line containing "{text}"')
@@ -181,21 +178,42 @@ def printed_line(context, text: str) -> None:
     assert any(text in line for line in context.printed), context.printed
 
 
-@then('the command printed the redirect from "{source}" to "{destination}"')
-def printed_redirect(context, source: str, destination: str) -> None:
-    rows = [line.split("\t") for line in context.printed]
-    shown = {columns[3]: columns[4].removeprefix("-> ") for columns in rows if len(columns) > 4 and columns[2] in ("redirect", "would redirect")}
-    assert shown.get(source) == destination, shown
+@then("the command answered that it applied the retirement and names no redirect")
+def answered_without_redirect(context) -> None:
+    answer = context.answer
+    assert answer.get("applied", True) is True, answer
+    assert "redirects" not in answer and "redirectTo" not in answer, answer
 
 
-@then('the command printed no redirect from "{source}"')
-def printed_no_redirect(context, source: str) -> None:
-    assert not any(f"redirect\t{source}\t" in line for line in context.printed), context.printed
+@then("the command printed no redirect line")
+def printed_no_redirect_line(context) -> None:
+    assert context.printed, "the command printed nothing, so the check proves nothing"
+    labels = [line.split("\t")[2] for line in context.printed]
+    assert not [label for label in labels if "redirect" in label], context.printed
+
+
+@when('the command "{command}" is attempted')
+def command_attempted(context, command: str) -> None:
+    from papyrus_content.command_grammar import CommandLineError, parse_command, tokenize
+
+    context.before = snapshot(context)
+    context.command_error = None
+    try:
+        parse_command(tokenize(command))
+    except CommandLineError as error:
+        context.command_error = error
+
+
+@then('the command is refused as having an unknown flag "{flag}"')
+def command_unknown_flag(context, flag: str) -> None:
+    error = context.command_error
+    assert error is not None, "the command was accepted"
+    assert flag in str(error) and "Unknown flag" in str(error), str(error)
 
 
 @when('the retirement of "{slug}" is undone')
 def retirement_undone(context, slug: str) -> None:
-    plan = plan_retire(context.site.client, item_id_for(slug), None, undo=True)
+    plan = plan_retire(context.site.client, item_id_for(slug), undo=True)
     apply_retire(context.site.client, plan, actor="tester")
     context.site.published.add(item_id_for(slug))
     context.site.project_item(item_id_for(slug))
@@ -206,32 +224,6 @@ def page_exists(context, key: str) -> None:
     assert (Path(context.work.name) / "incremental" / key).is_file(), key
 
 
-@then('the site redirect store has no redirect from "{source}"')
-def no_redirect_from(context, source: str) -> None:
-    assert source not in context.site.redirects.mapping, context.site.redirects.mapping
-
-
-@then('retiring "{slug}" into "{target}" again plans no change')
-def plans_no_change(context, slug: str, target: str) -> None:
-    assert plan_retire(context.site.client, item_id_for(slug), item_id_for(target)).unchanged
-
-
-class TwinProjector:
-    """Pages at <section>/<slug>.html with a Markdown twin at <section>/<slug>.md, as the standard projector writes them."""
-
-    def item_page_paths(self, summary):
-        base = f"{summary.section}/{summary.slug}"
-        return (f"{base}.html", f"{base}.md")
-
-
-@given("a site whose pages have Markdown twins")
-def twin_site(context) -> None:
-    target = ItemSummary("merged", "article", "articles", "merged", "articles/merged.md", 1, "Merged", None, {}, (), None, lineage_id="lineage-merged")
-    site = SiteIndex(items=(target,), load_item=lambda _item_id: None)
-    entry = RetiredEntry("old", "lineage-old", "lineage-merged", ("notes/old.html", "notes/old.md"))
-    context.twin_redirects = registry_redirects(TwinProjector(), site, {"lineage-old": entry})
-
-
-@then('the retired story\'s "{key}" redirects to "{target}"')
-def twin_redirects(context, key: str, target: str) -> None:
-    assert context.twin_redirects.get("/" + key) == target, context.twin_redirects
+@then('retiring "{slug}" again plans no change')
+def plans_no_change(context, slug: str) -> None:
+    assert plan_retire(context.site.client, item_id_for(slug)).unchanged

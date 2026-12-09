@@ -277,14 +277,14 @@ def _post_published(context):
     pass
 
 
-@then('the page is under "/posts/moving/", the old page is gone and "/articles/moving/" redirects to it')
+@then('the page is under "/posts/moving/", the old page is gone and "/articles/moving/" answers not found')
 def _moved(context):
-    # The projection of the move is exercised end to end, with a redirect store, by the test of the same name.
-    from test_story_types import test_publishing_a_changed_type_moves_the_page_and_leaves_a_redirect
+    # The projection of the move is exercised end to end, and the old address checked to answer not found, by the test of the same name.
+    from test_story_types import test_publishing_a_changed_type_moves_the_page_and_the_old_address_is_gone
 
     directory = Path(tempfile.mkdtemp(prefix="story-types-move-"))
     context.add_cleanup(shutil.rmtree, directory, True)
-    test_publishing_a_changed_type_moves_the_page_and_leaves_a_redirect(directory)
+    test_publishing_a_changed_type_moves_the_page_and_the_old_address_is_gone(directory)
 
 
 # --- the newsletter's issue type is the site's own Story type ---------------------------------------------------------

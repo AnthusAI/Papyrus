@@ -106,6 +106,6 @@ def test_retiring_removes_the_schedule_before_anything_else(tmp_path: Path) -> N
     service = service_for(site.client, scheduler, clock)
     service.schedule({"storyLineageId": "item-old", "at": "2026-11-13 09:00"}, Caller(actor="sam", person="sam-sub", groups=("editor",)))
     row = site.client.get_record("Item", newer["id"])
-    answer = run_story_operation("retire", {"lineageId": "item-old", "expectedCurrentVersionId": row["id"], "expectedRevision": _revision(row), "redirectTo": "item-new"},
+    answer = run_story_operation("retire", {"lineageId": "item-old", "expectedCurrentVersionId": row["id"], "expectedRevision": _revision(row)},
                                  site.client, StoryCaller("Sam via cli", None, "cli-session"), Services(schedule=lambda c: service, projector=lambda c: site.projector))
     assert answer["ok"] is True and answer["unscheduled"] and scheduler.schedules == {}

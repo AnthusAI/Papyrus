@@ -42,7 +42,6 @@ def context_for(site: Site, *, projector=None, guard: DeletionGuard | None = Del
         source=PublishedContentSource(site.client),
         projector=projector or site.projector,
         writer=site.store,
-        redirect_store=site.redirects,
         deletion_guard=guard,
     )
 
