@@ -1,0 +1,20 @@
+{
+  "id": "PPY-f479be83-dd1e-4221-aacd-b3581eee7a42",
+  "title": "Ideas: leverage the site viewer CloudFront Function for something more valuable",
+  "description": "Ryan, 2026-12-10: not a fan of having the viewer-request function at all (it exists because a private S3 bucket can't map a trailing-slash URL to index.html). We keep it and make it correct (id route added). Since it exists, think about ways to leverage it to make something great. Not for now; filed open. Also consider the no-function option of storing pages under their own trailing-slash key (needs a real-bucket test).",
+  "type": "task",
+  "status": "open",
+  "priority": 4,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T13:42:42.642717Z",
+  "updated_at": "2026-12-10T13:42:42.642821Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
