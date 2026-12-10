@@ -53,7 +53,7 @@ Feature: An agent drafts and schedules an X thread for a person from the command
     When an AI agent types "papyrus announcements threads create SAME --agent Claude" for the person
     Then the agent's command is refused saying "was withdrawn"
 
-  # PPY-f20ac2, PPY-002ba6, PPY-cea7f5: the first agent thread on Machines on Machines. The Article lives in the section ai-safety, but the site serves Articles at /articles/<slug>/,
+  # The first agent thread on Machines on Machines. The Article lives in the section ai-safety, but the site serves Articles at /articles/<slug>/,
   # its cover is a front matter picture with a Night version and alt text, and its three figures are image directives written over several lines, each with a dark version.
 
   Scenario: An agent writes the whole thread for a published Article, with the Article's real address, its cover and its figures, and the preview passes
