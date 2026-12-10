@@ -108,7 +108,7 @@ test("a reason or findings note is stored with every skipped, not-applicable and
 });
 
 test("a step is read from the sub-task Item: the newest version is the step, its entry says who and when", () => {
-  const meta = (state: string, entry: Record<string, unknown>) => JSON.stringify({ checklist: { stepKey: "review_search", stepOrder: 8, templateVersion: 2, command: "papyrus stories complete-step s1 --step review_search", entry: { state, ...entry } } });
+  const meta = (state: string, entry: Record<string, unknown>) => JSON.stringify({ checklist: { stepKey: "review_search", stepOrder: 8, templateVersion: 2, command: "papyrus stories steps complete s1 --step review_search", entry: { state, ...entry } } });
   const items = [
     { id: "step-s1-review_search-v2", lineageId: "step-s1-review_search", versionNumber: 2, type: "sub-task", status: "done", title: "Reviewed for search", parentLineageId: "s1", versionCreatedAt: "2026-11-07T10:00:00Z",
       metadata: meta("done", { at: "2026-11-07T10:00:00Z", actorKind: "person", actorLabel: "Ryan", note: "Reads well in results." }) },
@@ -185,7 +185,7 @@ test("a note needs text, and the preview appends it whatever the step's state an
   resetLocalPreviewStoryChecklists();
 });
 
-/** The Story procedure (src/papyrus_content/newsroom_process.py) is the one template; the preview mirrors its live steps, so the newsroom UI and `papyrus stories next-steps` list the same ones. */
+/** The Story procedure (src/papyrus_content/newsroom_process.py) is the one template; the preview mirrors its live steps, so the newsroom UI and `papyrus stories procedure show` list the same ones. */
 function pythonTemplate(): { version: number; steps: { key: string; title: string; status: string; optional: boolean }[] } {
   const source = readFileSync(new URL("../src/papyrus_content/newsroom_process.py", import.meta.url), "utf8");
   const version = Number(source.match(/^TEMPLATE_VERSION = (\d+)/m)?.[1]);

@@ -62,7 +62,7 @@ A correction identifies its date and affected published version. Reader-facing v
 Use the public correction’s identifier to withhold earlier versions across the story’s comparisons. Supply the retained picture’s source SHA-256 as well when it must be withheld anywhere it recurs. The dated correction stays in the timeline. A comparison containing a suppressed snapshot is withheld in full, including its earlier explanation and evidence links. A later comparison that reintroduces a recorded withdrawn paragraph or picture is also withheld. The affected version number remains visible.
 
 ```sh
-papyrus stories suppress-history STORY --correction-id CORRECTION
+papyrus stories history suppress STORY --correction-id CORRECTION
 ```
 
 Repeat the same request if regeneration fails or the cache purge is still running. The result distinguishes a saved suppression from completed cache invalidation. Historical pictures are stored privately and appear in comparisons as embedded verified renditions. A missing historical picture gets an unavailable label.

@@ -266,7 +266,7 @@ def run_command(context, command, flags):
 
 def read_full_view(context):
     """The operator's full view of a Story's procedure (the stored checklist beside the records), at the library level: the logic behind the rows
-    `papyrus stories next-steps` leaves out because the grammar answers an editor's view only."""
+    `papyrus stories procedure show` leaves out because the grammar answers an editor's view only."""
     with patched(context):
         client = client_of(context)
         before = len(client.write_calls())

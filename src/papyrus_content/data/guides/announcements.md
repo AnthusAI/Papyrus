@@ -7,9 +7,9 @@ A site announces its Stories on the publication's own X account: one Announcemen
 The announce agent wakes when a Story's page goes live or its rating changes, and asks the site's rules. A Story is announced when it is published, not retired, and any one rule matches. A rule names Story types (`article`, `post`), optional sections (none means every section), and a bar of 3, 4 or 5 stars. Floors sit under every rule and are not settings: nothing under three stars is announced, and a five counts only when a person gave it. References are never announced. A rule announces only what became announceable after the rule took effect, so a new rule announces no backlog. With `requireReviewedSource` on, a Story must also have been reviewed by a person on its current version.
 
 ```
-papyrus announcements show-settings
+papyrus announcements settings show
 papyrus announcements explain --story slow-water
-papyrus announcements list-blocked
+papyrus announcements blocked list
 ```
 
 `explain` names the rule that matched, or why none did. `list-blocked` lists the Stories that qualified and are waiting, each with its reason (paused, budget reached, a failed check, an account to reconnect).
@@ -26,8 +26,8 @@ The words are drafted from the Story's title, dek and summary under the site's w
 
 ```
 papyrus announcements preview slow-water
-papyrus announcements list-hashtags slow-water
-papyrus announcements list-for-story slow-water
+papyrus announcements hashtags list slow-water
+papyrus announcements stories list slow-water
 ```
 
 `preview` builds the post a Story would get and sends nothing (it makes one model call). `list-for-story` shows where a Story was announced, one line for each Delivery.
@@ -37,7 +37,7 @@ papyrus announcements list-for-story slow-water
 How much human review a Delivery gets is one setting of the publication, with overrides for a channel, a kind of Announcement or a list; the narrowest wins. `hard`: a person must release it. `soft`: it goes at its lock time unless a person edits or stops it. `none`: fully automatic. The choice is written onto each Delivery when it is made and applies to Announcements made afterwards. A person can change one Delivery that has not gone.
 
 ```
-papyrus announcements show-review --channel x
+papyrus announcements review show --channel x
 papyrus announcements set-review --approval soft --channel x --reason "Review every post for now"
 papyrus announcements set-delivery-review delivery-9 --approval hard
 ```
@@ -49,9 +49,9 @@ While a Delivery is a draft, anyone may read and edit its words: `list-versions`
 Each Delivery has a release time. A person, or an agent acting for them, moves it with `schedule` (an ISO time with its offset, or a local time with `--zone`); the lock keeps its distance from the release. A past time is refused.
 
 ```
-papyrus announcements list-scheduled --limit 10
+papyrus announcements scheduled list --limit 10
 papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America/New_York
-papyrus announcements history --limit 10
+papyrus announcements history list --limit 10
 ```
 
 Post spacing is the minimum number of minutes between posts on one account, set in the settings as `spacing`, keyed by `x#<account id>`. A post that would come too soon stays ready, says "post spacing" and is held back to a later time. `schedule` still makes the move and names every other post of the account that is nearer than the spacing.
@@ -61,7 +61,7 @@ Post spacing is the minimum number of minutes between posts on one account, set 
 The owner sets a budget for each X billing cycle (there is no default) and copies X's price list, with its date, into the settings. Announcements pause by themselves before the budget would be passed, and a budget pause ends by itself when there is room (a new cycle or a bigger budget). A pause a person made never ends by itself.
 
 ```
-papyrus announcements show-budget
+papyrus announcements budget show
 papyrus announcements set-budget --amount 10.00 --billing-cycle-day 1
 papyrus announcements pause --reason "Wrong figures in the digest"
 papyrus announcements resume --reason "Fixed"
@@ -72,9 +72,9 @@ The prices are part of the settings document (see below). `show-budget` shows th
 ## Settings
 
 ```sh
-papyrus announcements show-settings
-papyrus announcements check-settings --body-file settings.yaml
-papyrus announcements update-settings --mode dry_run --body-file settings.yaml
+papyrus announcements settings show
+papyrus announcements settings check --body-file settings.yaml
+papyrus announcements settings update --mode dry_run --body-file settings.yaml
 ```
 
 The scalars are flags (`--mode`, `--budget`, `--billing-cycle-day`, `--require-reviewed-source`, `--label-confirmed`); the lists and records are the YAML or JSON body: the rules, the prices, the spacing and the edit windows. A flag wins over the body. `check-settings` takes the same input and shows the settings as they would be, saving nothing. Every problem is listed in words and nothing is saved when one fails.
@@ -85,11 +85,11 @@ The scalars are flags (`--mode`, `--budget`, `--billing-cycle-day`, `--require-r
 papyrus announcements correct delivery-9 --text "The corrected post."
 papyrus announcements withdraw delivery-9
 papyrus announcements retry delivery-9
-papyrus announcements record-manual-post delivery-9 --url https://x.com/example/status/1
+papyrus announcements posts create delivery-9 --url https://x.com/example/status/1
 ```
 
 `correct` replaces a Delivery that went with a new one carrying the corrected text, checked like any new Delivery; the old post is deleted as part of it. `withdraw` stops a Delivery that has not gone and deletes a post that did. `retry` puts a failed Delivery back to ready. `record-manual-post` is for a Delivery whose post a person made by hand: it records the address and the person's name.
 
 ## Who may do what
 
-Only a person may: change the settings (`update-settings`, `set-budget`), turn announcements on, set the review (`set-review`, `set-delivery-review`), `resume`, `retry`, `unlock`, `change-pinned-block`, `record-example`, `save-preferred-version` and `record-manual-post`. An agent that tries one is refused as `human_required` and should ask a person. `schedule` and `start-thread` are not on that list: an agent acting for the signed-in person may run them (`--agent NAME` records `{person} via cli (NAME)`), and review still decides whether the Delivery goes out. Saving the X app's keys needs a person who is an admin. An agent may withdraw a Delivery only when every Story it announces was retired. Whether an agent may release a Delivery depends on the review: only under `none`. Connecting the X account is a browser step (`papyrus announcements show-connect-link` prints the page), and the CLI never takes a token or secret.
+Only a person may: change the settings (`update-settings`, `set-budget`), turn announcements on, set the review (`set-review`, `set-delivery-review`), `resume`, `retry`, `unlock`, `change-pinned-block`, `record-example`, `save-preferred-version` and `record-manual-post`. An agent that tries one is refused as `human_required` and should ask a person. `schedule` and `start-thread` are not on that list: an agent acting for the signed-in person may run them (`--agent NAME` records `{person} via cli (NAME)`), and review still decides whether the Delivery goes out. Saving the X app's keys needs a person who is an admin. An agent may withdraw a Delivery only when every Story it announces was retired. Whether an agent may release a Delivery depends on the review: only under `none`. Connecting the X account is a browser step (`papyrus announcements connection show` prints the page), and the CLI never takes a token or secret.

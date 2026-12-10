@@ -115,7 +115,7 @@ def person_confirms(context, story):
     patched = patch.object(actor_identity, "actor_kind", lambda *a, **k: "person")   # a person at a terminal; the agent-runtime markers of this process do not count
     patched.start()
     context.add_cleanup(patched.stop)
-    context.execute_steps(f'When the person types "papyrus stories confirm-rating {story} --json"')
+    context.execute_steps(f'When the person types "papyrus stories rating confirm {story} --json"')
 
 
 @then('the CLI succeeds and the confirm handler was asked for "{story}" as a person')

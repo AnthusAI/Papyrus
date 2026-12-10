@@ -208,7 +208,7 @@ def _reference_entry(row: Mapping[str, Any], note: str) -> dict[str, Any]:
 
 
 ITEM_KIND = "item"
-SEE_ALSO = "see_also"  # the one story-to-story relation: symmetric, written by `papyrus stories link-story`
+SEE_ALSO = "see_also"  # the one story-to-story relation: symmetric, written by `papyrus stories related link`
 
 
 def _related_stories(client: Any, published: Mapping[str, tuple[str, str]], outgoing: Mapping[str, list[dict[str, Any]]]) -> dict[str, tuple[str, ...]]:

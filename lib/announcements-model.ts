@@ -21,7 +21,7 @@ export type AnnouncementRule = {
   effectiveFrom?: string | null;
 };
 
-/** The pause. After it is lifted the record keeps the pause that was lifted and who resumed it, when and why, so the page (and `papyrus announcements show-settings`) can still say. */
+/** The pause. After it is lifted the record keeps the pause that was lifted and who resumed it, when and why, so the page (and `papyrus announcements settings show`) can still say. */
 export type PauseState = {
   paused: boolean; reason: PauseReason | null; detail: string | null; by: string | null; at: string | null;
   lastPause?: { reason: PauseReason | null; detail: string | null; by: string | null; at: string | null } | null;

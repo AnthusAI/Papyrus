@@ -21,11 +21,11 @@ Every time an agent changes the article, it records a **new version**; it does n
 papyrus stories save-revision <lineage --version-id <version-id>> --body-file draft.md \
   [--front-matter-file front-matter.yml] \
   --reason "added the Vercel corroboration" [--author-label "ChatGPT"]
-papyrus stories list-versions <lineage>
+papyrus stories versions list <lineage>
 ```
 
 Signed in (`papyrus login`), the version records the person who signed in, taken from the sign-in session, as its author, the same
-way `stories link-reference` does. `--author-label` is optional there and is ignored (the command says so on stderr), so a version
+way `stories references link` does. `--author-label` is optional there and is ignored (the command says so on stderr), so a version
 never names someone else; the backend does not verify the name, so the CLI does not accept one. A session that names no one stops
 the save and points at `papyrus whoami`. With an operator's AWS credentials (`PAPYRUS_GRAPHQL_AUTH=iam`) there is no sign-in, so
 `--author-label` is required and is recorded as given.
@@ -140,7 +140,7 @@ page. Three things to know:
 To move a story between board stages without saving a draft:
 
 ```bash
-papyrus stories move-stage <lineage --version-id <version-id> --revision <revision>> --stage reporting [--reason "why"] [--author-label "ChatGPT"]
+papyrus stories set-stage <lineage --version-id <version-id> --revision <revision>> --stage reporting [--reason "why"] [--author-label "ChatGPT"]
 ```
 
 **`--stage published` does not publish.** It only moves the card; no page is written and nothing goes live. The command prints a
@@ -156,7 +156,7 @@ papyrus stories unpublish <lineage> --version-id <published-version-id> --reason
 papyrus stories publish <lineage> --version-id <version-id>
 ```
 
-`stories move-stage --stage spiked` leaves the page live. `stories unpublish` takes the page down: it needs the published version's id (from
+`stories set-stage --stage spiked` leaves the page live. `stories unpublish` takes the page down: it needs the published version's id (from
 `stories show`) and a reason, has the site unpublish that version (`unpublish_item`, which deletes the lineage's `PublishedItem` and its media and has
 the projection remove the page, its Markdown twin and its listing entries), puts the version back to a draft and records the reason with who did it in
 the site's log. It refuses a Story that is not published, or a version id that is not the published one. A withdrawn Story is not in the published
@@ -167,7 +167,7 @@ publish. The republished page's source-version marker restarts at 1, because unp
 
 **The old address shows the site's 404 page.** Static hosting cannot answer 410 Gone, and Papyrus implements no redirect mechanism: unpublishing writes nothing at the old address, and nothing can send it elsewhere. Old links stop working. To take a Story down and move it to the retired stage, use `stories retire` (below).
 
-The `write` line prints only after the move was saved (a failed move prints no `write` line); `--dry-run` prints its `dry run` line. `stories create`, `stories save-revision`, `stories link-reference` and `stories update` follow the same rule.
+The `write` line prints only after the move was saved (a failed move prints no `write` line); `--dry-run` prints its `dry run` line. `stories create`, `stories save-revision`, `stories references link` and `stories update` follow the same rule.
 
 This is the same `Item.stage` update a card move makes. The stage must be one of the content item stages (`idea`, `assignment`, `reporting`, `copywriting`, `illustration`, `typesetting`, `published`, `held`, `spiked`). The move is recorded on the latest version's `metadata.stageMoves` (who, when, from, to and why), which `stories show` lists and the Reporting trail shows under Stage moves; it posts no Message. The `moveStoryStage` GraphQL mutation (input `{ lineageId, stage, reason }`, editor groups) does the same for browser and agent clients.
 
@@ -228,9 +228,9 @@ became:
 * `based_on`: the story is made from this Reference. Every path that makes a story from a Reference writes it, and a later `consulted` or `cited` link never replaces it ([core rules](reference-curation-pipeline.md#6a-stories-based-on-a-reference-core-rules)).
 
 ```bash
-papyrus stories link-reference <lineage> --reference <reference id> \
+papyrus stories references link <lineage> --reference <reference id> \
   --role consulted --note "primary source, sandbox escape write-up"
-papyrus stories link-reference <lineage> --reference <reference id> \
+papyrus stories references link <lineage> --reference <reference id> \
   --role cited --citation-key pwn2026
 ```
 
@@ -260,7 +260,7 @@ relation type. A story-to-story relation someone writes by hand under another na
 `unofficial-relation` line (`stories show --json` as `unofficialRelations`) so it is visible instead of silently ignored.
 
 ```bash
-papyrus stories link-story <lineage-or-slug> --to <lineage-or-slug> [--to <...>] [--note TEXT] [--dry-run] [--json]
+papyrus stories related link <lineage-or-slug> --to <lineage-or-slug> [--to <...>] [--note TEXT] [--dry-run] [--json]
 ```
 
 Both ends must be existing stories (any story type, article or post; not a wiki page or doctrine), a story cannot be linked to itself, and everything
@@ -281,7 +281,7 @@ Agents use the same code through `papyrus_link_stories(story, see_also_stories[]
 and refuses a Reference that is not accepted, because only accepted References are shown on the page.
 
 ```bash
-papyrus stories link-story <lineage-or-slug> --reference <reference-id> [--reference <...>] [--to <lineage-or-slug>] [--note TEXT] [--dry-run] [--json]
+papyrus stories related link <lineage-or-slug> --reference <reference-id> [--reference <...>] [--to <lineage-or-slug>] [--note TEXT] [--dry-run] [--json]
 ```
 
 All Reference ids are checked before anything is written; if one does not exist or is not accepted the command stops with a plain message naming it and writes nothing (no
@@ -322,8 +322,8 @@ always included; `--limit` takes at most N edges. A report is written to `.papyr
 [concept tag migration runbook](concept-tag-migration-runbook.md).
 
 ```bash
-papyrus stories link-concept <lineage-or-slug> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--dry-run] [--json]
-papyrus references link-concept --reference <id> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--dry-run] [--json]
+papyrus stories concepts link <lineage-or-slug> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--dry-run] [--json]
+papyrus references concepts link --reference <id> --concept <name|#hashtag|nodeKey> [--concept ...] [--note TEXT] [--dry-run] [--json]
 ```
 
 **The pages update at once, without a purge.** After a real write that created a link, `link-story` and `link-concept` (stories) ask the site to re-render exactly the published stories whose page changed (both ends of a story link; the story of a Reference or concept link; a Reference has no public page) with `papyrus system pages rerender --story LINEAGE --no-invalidate` behind the scenes. Nothing is purged: the HTML lifetime is five minutes, so the link shows within about five minutes. Each story prints `rerender  LINEAGE  no purge  ok`, then `visible on the site within about five minutes; nothing was purged`. A dry run, a repeat that wrote nothing and unpublished stories re-render nothing; `--no-rerender` skips it. At most 20 stories are re-rendered per command; the rest are listed as exact commands. Each re-render is a job on the server that the command follows (see "A re-render is a job you can ask about" in site-hosting.md): a failed re-render is a warning on stderr naming the stories and the manual command; one still running after `PAPYRUS_PROJECTION_TIMEOUT_SECONDS` (120 seconds when unset), or whose start got no answer, is a warning that says the outcome "has not been confirmed ... not a failure" and names the `rerender --story LINEAGE --no-invalidate --status` command to check it. The link stays and the command succeeds. The stories are followed one after another, and a progress line `rerendering LINEAGE (about a minute)...` is printed on stderr before each; pass `--no-rerender` and re-render later to skip the wait. The agent tools `papyrus_link_stories` and `papyrus_link_concepts` do the same and return a `rerendered` list (and `rerenderWarnings` on a failure).
@@ -353,9 +353,9 @@ Ryan, 2026-11-09: linking a story to related articles, posts and References star
 person or model judges a short ranked list. Two hops: first the **related concepts**, then the **carriers** of those concepts.
 
 ```bash
-papyrus stories suggest-links <lineage-or-slug> [--kinds articles,posts,references] [--limit N] [--min-score S] [--include-linked] [--json]
+papyrus stories links suggest <lineage-or-slug> [--kinds articles,posts,references] [--limit N] [--min-score S] [--include-linked] [--json]
 papyrus stories suggest-associations (--story <lineage-or-slug> | --reference <id>) [--kinds articles,posts,references] [--limit N] [--json]
-papyrus knowledge concepts related --concept <name|#hashtag|nodeKey> [--limit N] [--json]
+papyrus knowledge related list --concept <name|#hashtag|nodeKey> [--limit N] [--json]
 papyrus knowledge concepts search "free text" [--limit N] [--json]      # or: --list
 ```
 
@@ -367,7 +367,7 @@ weight times its rarity (`ln((N+1)/(df+1))`), a mention counting 0.6 of a tag, w
 stories counts at a low weight. Left out: the story itself, stories already linked by `see_also` in either direction, References already linked by `uses_evidence` (any role)
 or a `see_also` edge from the story, unpublished stories, References that are not accepted, and concepts that are not accepted. Output is grouped **See also**
 (articles), **Posts** and **Related findings** (References), top 5 each by default: score, title, type, date or host, the shared concepts by readable name, the path
-(`direct` or `via A, then B`), and the exact ready command (`papyrus stories link-story <lineage> --to <lineage>` or `--reference <id>`). A story with no accepted
+(`direct` or `via A, then B`), and the exact ready command (`papyrus stories related link <lineage> --to <lineage>` or `--reference <id>`). A story with no accepted
 concept says so; tag it first with `link-concept`. The last line is the request count (about 20 to 35 for one story on the live Machines on Machines site; no table is
 scanned: indexes and 25-key batched gets only).
 
@@ -376,7 +376,7 @@ scanned: indexes and 25-key batched gets only).
 same provider as `references suggest-links`) and only `concept_card` and `ontology_concept_profile` vectors are queried; popularity never affects the order. A typed
 exact (then prefix) concept name or alias comes first, labelled `name match`; the rest are `meaning`. Each result shows the similarity, whether the concept has a public wiki
 page (a published `wiki_page` Item whose `entityKey` is the bare slug, the part of the node key after `--`, read from the published-item summaries when the type index is empty;
-the same check `stories link-concept` and `check-links` use), how many published stories and accepted References carry it (information only), and duplicate flags in three
+the same check `stories concepts link` and `check-links` use), how many published stories and accepted References carry it (information only), and duplicate flags in three
 tiers: `same name` (equal once case and punctuation are ignored, or the same words in any order), `likely duplicate` (concept cards at least 0.90 alike) and `possible
 duplicate`, a suggestion for a person to check (cards at least 0.60 alike and a shared word of 4+ letters; the two "contextual integrity" cards are only 0.66 alike).
 
@@ -395,7 +395,7 @@ ranked by rarity and position (title over summary over body); no model, no embed
 vector index, the concepts nearest the text by meaning are added, otherwise one `NOTE` line says it matched by name only (a server-side concept query is still the follow-up above).
 (2) The top concepts seed the `suggest-links` graph pass (weight 0.4 to 0.8, below a curated tag), so related articles, posts and References are ranked even for an untagged
 item. Every concept and candidate prints its exact `link-concept` / `link-story` command; a concept the item already carries is marked `already tagged`. For a Reference the
-related stories carry `papyrus stories link-story <candidate> --reference <id>`, and its own text comes from the curation card and stored text (title alone if those
+related stories carry `papyrus stories related link <candidate> --reference <id>`, and its own text comes from the curation card and stored text (title alone if those
 cannot be read). Read only: it never writes a relation (it does not use `references suggest-links`). Code: `src/papyrus_content/association_suggestions.py`; specs:
 `features_backend/knowledge/suggest-associations.feature`.
 
@@ -404,12 +404,12 @@ cannot be read). Read only: it never writes a relation (it does not use `referen
 Messages come only from people. A person's note is a `Message`, and the newsroom, not the caller, says who wrote it. An AI agent never
 writes a Message: it saves an **agent note**, kept on the story and shown labelled as AI. Pick the command by who is writing.
 
-**A person's note** (`stories add-note`, without `--agent`). It goes in the story's ordered thread, with author, time and kind, and shows in the story's Reporting
+**A person's note** (`stories notes create`, without `--agent`). It goes in the story's ordered thread, with author, time and kind, and shows in the story's Reporting
 trail (Messages view). Signed in (`papyrus login`), the command posts through the `postMessage` mutation, which stamps the author from the
 sign-in. `--author-label` is ignored there (the command says so on stderr), so a note always names the person who signed in.
 
 ```bash
-papyrus stories add-note <lineage> \
+papyrus stories notes create <lineage> \
   --summary "Check the second source before we lean on it" \
   --body-file note.md [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] \
   [--reference <reference lineage>] [--version <n>]
@@ -421,10 +421,10 @@ line prints only after the note was saved. A refusal or any other failure exits 
 With an operator's AWS credentials (`PAPYRUS_GRAPHQL_AUTH=iam`) there is no sign-in to name the author, so `--author-label` is required and the
 message is written as a system message from an operator (`role` `system`, `authorKind` `operator`), never as a person.
 
-**An AI agent's note** (`stories add-note --agent NAME`).
+**An AI agent's note** (`stories notes create --agent NAME`).
 
 ```bash
-papyrus stories add-note <lineage> --agent "ChatGPT" \
+papyrus stories notes create <lineage> --agent "ChatGPT" \
   --summary "Vercel corroborates the host-memory disclosure" --body-file note.md \
   [--reference <reference lineage>] [--version <n>] [--dry-run]
 ```
@@ -440,7 +440,7 @@ marked **AI agent** in words and with an icon, never by colour alone.
 There is no separate "insight" record: a note about a reference or a story is a person's note or an agent note.
 
 **A limit that rests on instructions.** An agent that works under a person's own login cannot be told apart from that person by `postMessage`,
-so an agent that runs `stories add-note` with no `--agent` after `papyrus login` writes a Message under the person's name. Agents are told to give `--agent`; a hosted agent is refused without it
+so an agent that runs `stories notes create` with no `--agent` after `papyrus login` writes a Message under the person's name. Agents are told to give `--agent`; a hosted agent is refused without it
 (the reporting skill does). The newsroom enforces the rest: nothing it writes on its own is a Message. The same applies to the generic
 `createModelAttachmentUpload` mutation, which editors can also call: it accepts the `agent_note` role, so only `addStoryAgentNote` stamps who ran the agent.
 

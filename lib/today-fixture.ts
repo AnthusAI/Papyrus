@@ -81,7 +81,7 @@ const attention: TodayAttentionEntry[] = [
   {
     ...overdueDelivery, kind: "overdue", record: "Delivery", dueLocal: "6:00 AM",
     action: { kind: "wake_now", words: "Wake now", available: true, note: "Wake now sends this record's own timer wake again, with the same key, so it runs once.",
-              command: "papyrus procedures wake-overdue --record Delivery --id announcement-daily#email#site#g1 --reason TEXT" },
+              command: "papyrus procedures overdue wake --record Delivery --id announcement-daily#email#site#g1 --reason TEXT" },
   },
 ];
 

@@ -167,7 +167,7 @@ def no_layer(context):
 
 @given('the checklist records the step "{step}" as done')
 def checklist_done(context, step):
-    """A real checklist item, recorded against the Story's current version (`stories next-steps` reads the checklist, not a seam)."""
+    """A real checklist item, recorded against the Story's current version (`stories procedure show` reads the checklist, not a seam)."""
     from papyrus_content import story_checklist
 
     client = context.world.client or context.world.build()

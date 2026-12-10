@@ -12,7 +12,7 @@ EventBridge Scheduler schedule) and ``scheduleState`` (``scheduled``, ``publishi
 * **Time zones.** Only the UTC instant is stored. A time typed without an offset is read in the publication's time zone; a wall-clock time that does not exist
   (the spring-forward gap) is refused and one that happens twice (fall back) asks which.
 
-The operations ``OPERATIONS`` are the one table the content-actions Lambda, the ``papyrus stories schedule-publish`` / ``schedule-list`` commands and the MCP tools
+The operations ``OPERATIONS`` are the one table the content-actions Lambda, the ``papyrus stories schedule`` / ``schedule-list`` commands and the MCP tools
 ``stories_schedule`` / ``stories_schedule_list`` all use.
 """
 

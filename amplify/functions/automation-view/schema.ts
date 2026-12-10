@@ -27,7 +27,7 @@ export const automationViewSchemaDefinitions = {
     .returns(a.json())
     .authorization((allow) => [allow.groups(editors)])
     .handler(functionHandler("automationView", automationView)),
-  /** Wake now (PPY-e6f31e): the poke-in operation `agents_wake`, the same one `papyrus procedures wake` sends. `input` is `{agent, subject, reason}` as JSON. With `op` `agents_redirect` it is `papyrus procedures redirect`: `{agent, subject, say}`, the same wake sent again with the person's instruction as steering. With `op` `agents_undo` it is `papyrus procedures undo-run`: `{run, reason}`, which takes back what one run wrote where the records still stand as the run left them and lists what cannot be taken back. */
+  /** Wake now (PPY-e6f31e): the poke-in operation `agents_wake`, the same one `papyrus procedures wake` sends. `input` is `{agent, subject, reason}` as JSON. With `op` `agents_redirect` it is `papyrus procedures redirect`: `{agent, subject, say}`, the same wake sent again with the person's instruction as steering. With `op` `agents_undo` it is `papyrus procedures runs undo`: `{run, reason}`, which takes back what one run wrote where the records still stand as the run left them and lists what cannot be taken back. */
   agentWake: a
     .mutation()
     .arguments({ input: a.json().required() })

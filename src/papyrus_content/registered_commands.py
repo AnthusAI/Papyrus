@@ -63,7 +63,7 @@ def render_story_next(command: RegisteredCommand, result: dict[str, Any]) -> lis
     return story_next_rows(result)
 
 
-TAB_RENDERERS = {"stories:list-versions": render_story_versions, "stories:next-steps": render_story_next, "stories:set-rating": render_story_stars, "assignments:list": render_assignments_list, "assignments:show": render_assignment_show, "reviews:list": render_reviews_list,
+TAB_RENDERERS = {"stories:versions-list": render_story_versions, "stories:procedure-show": render_story_next, "stories:set-rating": render_story_stars, "assignments:list": render_assignments_list, "assignments:show": render_assignment_show, "reviews:list": render_reviews_list,
                  "reviews:show": render_review, "stories:show": render_story_show, "reviews:answer": render_review}
 
 

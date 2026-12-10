@@ -15,25 +15,25 @@ Save the article first. In the Story editor, the "X announcement" panel then off
 Start the thread. This creates the Story's X Delivery as a draft thread made by you:
 
 ```
-papyrus announcements start-thread slow-water
+papyrus announcements threads create slow-water
 ```
 
 Print the posts as a YAML document (redirect the output into `thread.yaml` in your shell to edit it):
 
 ```
-papyrus announcements show-thread delivery-9
+papyrus announcements threads show delivery-9
 ```
 
 Edit the file, then save it as the next version (on the hosted tools the document is the body of the call instead of `--body-file`). `--replaces` is the `version` you read; a stale one is refused:
 
 ```sh
-papyrus announcements save-thread delivery-9 --replaces 1 --body-file thread.yaml
+papyrus announcements threads save-revision delivery-9 --replaces 1 --body-file thread.yaml
 ```
 
 Look at it as X will show it, with its weight and cost, then set the release time:
 
 ```
-papyrus announcements preview-delivery delivery-9
+papyrus announcements deliveries preview delivery-9
 papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America/New_York
 ```
 
@@ -47,10 +47,10 @@ A person can hand the whole thread to a writing agent: it starts the thread, wri
 2. The agent, signed in as that person, starts the thread, reads, edits and saves it, then schedules it:
 
 ```sh
-papyrus announcements start-thread slow-water --agent Claude
-papyrus announcements show-thread delivery-9
-papyrus announcements save-thread delivery-9 --replaces 1 --body-file thread.yaml
-papyrus announcements preview-delivery delivery-9
+papyrus announcements threads create slow-water --agent Claude
+papyrus announcements threads show delivery-9
+papyrus announcements threads save-revision delivery-9 --replaces 1 --body-file thread.yaml
+papyrus announcements deliveries preview delivery-9
 papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America/New_York --agent Claude
 ```
 
@@ -104,7 +104,7 @@ A Story has one Announcement and one live X Delivery, never two. A thread replac
 
 ## When it goes out
 
-The thread is released when the Story publishes, at the time `schedule` gives it, whatever the Story's star rating, under the publication's review setting (`papyrus announcements show-review`): `soft` lets it go at its lock time unless a person stops it, `hard` waits for a person's release. A thread that does not meet the rules when the Story publishes stays a draft and says why; nothing else is announced in its place. Nothing is sent while the announcement mode is off, and a dry run sends nothing.
+The thread is released when the Story publishes, at the time `schedule` gives it, whatever the Story's star rating, under the publication's review setting (`papyrus announcements review show`): `soft` lets it go at its lock time unless a person stops it, `hard` waits for a person's release. A thread that does not meet the rules when the Story publishes stays a draft and says why; nothing else is announced in its place. Nothing is sent while the announcement mode is off, and a dry run sends nothing.
 
 ## Is it available, and what pictures cost
 
@@ -113,9 +113,9 @@ Threads need a deployed Caducus that can post them. The site's X status reports 
 Each picture is a media upload that X charges for. The price is `prices.mediaUpload` in the announcement settings, set by a person with `update-settings`. A thread with pictures and no `mediaUpload` price is blocked at the handoff and the answer names the missing price; `preview-delivery` shows the same as `missing`. Save the price with the rest of the price list, which is the whole `prices` record:
 
 ```sh
-papyrus announcements show-settings
-papyrus announcements check-settings --body-file settings.yaml
-papyrus announcements update-settings --body-file settings.yaml
+papyrus announcements settings show
+papyrus announcements settings check --body-file settings.yaml
+papyrus announcements settings update --body-file settings.yaml
 ```
 
 ```

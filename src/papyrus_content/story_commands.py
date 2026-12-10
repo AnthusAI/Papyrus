@@ -90,7 +90,7 @@ def save_version(client, lineage_id: str, *, expected: str, body: str, reason: s
     ``save-revision`` uses), so it is not atomic against a save that lands in the same moment.
 
     A figure (a picture with a ``<name>.figure.json`` beside it, written by ``papyrus figures render``) saved with no dark picture is a ``figure-light-only``
-    warning in the answer; the site's ``requireDarkFigures`` setting (``papyrus figures show-design-system``) or PAPYRUS_REQUIRE_DARK_FIGURES=1 refuses it instead, before anything is
+    warning in the answer; the site's ``requireDarkFigures`` setting (``papyrus figures design show``) or PAPYRUS_REQUIRE_DARK_FIGURES=1 refuses it instead, before anything is
     written. PAPYRUS_REQUIRE_DARK_FIGURES=0 saves a light-only figure even where the site refuses it.
 
     ``images`` is a folder: every local picture the body uses (``::image{src=...}`` and ``![](...)`` whose path resolves under it), plus a matching
@@ -233,7 +233,7 @@ def stories_pull(flags: list[str]) -> None:
         record = next((row for row in versions if int(row.get("versionNumber") or 0) == int(wanted)), None)
         if record is None:
             have = ", ".join(str(row.get("versionNumber")) for row in versions)
-            raise ValueError(f"Story {lineage_id} has no version {wanted} (it has {have}). `papyrus stories list-versions {lineage_id}` lists them.")
+            raise ValueError(f"Story {lineage_id} has no version {wanted} (it has {have}). `papyrus stories versions list {lineage_id}` lists them.")
     else:
         record = current_story_version(client, lineage_id)
     metadata = record.get("metadata")
@@ -527,7 +527,7 @@ def story_show_rows(result: dict) -> list[str]:
     if suggestion:
         stars = "five-star candidate" if suggestion["candidate"] else f"{suggestion['stars']} stars"
         rows.append("\t".join(["stories", "show", "suggestion", f"suggested {stars}", f"by {suggestion['by']}", f"at {suggestion['at']}", f"run {suggestion['run'] or '-'}",
-                                f"confirm with: papyrus stories confirm-rating {result['lineageId']}"]))
+                                f"confirm with: papyrus stories rating confirm {result['lineageId']}"]))
     rows += ["\t".join(["stories", "show", "claim", line]) for line in result["claims"]]
     for row in result["schedule"]:
         rows.append("\t".join(["stories", "show", "schedule", row["state"], f"version {row['versionNumber']}", f"publish at {row['scheduledPublishAt']} (UTC)", f"by {row['scheduledBy']}", row["note"]]))
@@ -708,7 +708,7 @@ def stories_fire_triggers(flags: list[str]) -> None:
 
 
 def stories_localize_all(options: dict) -> None:
-    """``papyrus stories localize --all``: the whole-site backfill (``localize/backfill.py``). One tab-separated row per Story and language, then a totals row."""
+    """``papyrus stories localizations create --all``: the whole-site backfill (``localize/backfill.py``). One tab-separated row per Story and language, then a totals row."""
     from .editorial_checks import GraphQLEditorialStore, settings_from
     from .editorial_languages import site_language
     from .language_serving import serving_languages
@@ -748,7 +748,7 @@ def stories_localize_all(options: dict) -> None:
         if as_json:
             print(json.dumps({"dryRun": dry_run, "languages": languages, "updated": window.describe(), "undated": window.undated, "rows": [], "message": window.empty_message()}, ensure_ascii=False))
         else:
-            print("\t".join(["stories", "localize", "none", window.empty_message()]))
+            print("\t".join(["stories", "localizations", "create", "none", window.empty_message()]))
         return
     todo = [job for job in jobs if job.status == backfill.PLANNED]
     request_meter.add_units(len(todo))   # each Story and language still to do is a unit of work the request budget allows for
@@ -773,11 +773,11 @@ def stories_localize_all(options: dict) -> None:
         print(json.dumps({"dryRun": dry_run, "languages": languages, **({"updated": window.describe(), "undated": window.undated} if window else {}), "rows": [job.row() for job in jobs], **summary}, ensure_ascii=False))
     else:
         if window is not None:
-            print("\t".join(["stories", "localize", "window", f"Stories updated {window.describe()}" + (f"; {window.undated} with no publish time left out" if window.undated else "")]))
+            print("\t".join(["stories", "localizations", "create", "window", f"Stories updated {window.describe()}" + (f"; {window.undated} with no publish time left out" if window.undated else "")]))
         for line in backfill.table(jobs):
-            print("\t".join(["stories", "localize", line]))
+            print("\t".join(["stories", "localizations", "create", line]))
         if dry_run:
-            print("\t".join(["stories", "localize", "plan", f"{len(todo)} to do, predicted ${summary['predictedUsd']:.4f}"
+            print("\t".join(["stories", "localizations", "create", "plan", f"{len(todo)} to do, predicted ${summary['predictedUsd']:.4f}"
                             + (f", {summary['withoutPrediction']} with no measured run of their language to predict from" if summary["withoutPrediction"] else "")]))
     failed = [job for job in jobs if job.status == backfill.FAILED]
     if failed:
@@ -857,11 +857,11 @@ def stories_import_translation(flags: list[str]) -> None:
     separated by blank lines), the same link targets, web addresses, citations, credits and figure settings, and the English's code blocks and rules; a copy
     that does not line up, or changes one of those, is refused and nothing is saved. No model is called: the parity and glossary rules and the language's
     copy-edit policies check each block and the whole body. An error-severity faithfulness finding is printed and leaves the version's "checked against the
-    original" step open, so it does not publish until you fix the copy and import it again or record that step skipped with a reason (papyrus stories complete-step);
+    original" step open, so it does not publish until you fix the copy and import it again or record that step skipped with a reason (papyrus stories steps complete);
     nothing is held and no review request is raised. Other findings are printed as advice.
 
     The Story must be published, in a language the site writes in, and not itself a translation. The command also writes the Story's translation request
-    finished, so ``papyrus stories localize --all`` counts the language up to date. It never publishes: use ``papyrus stories publish --id VERSION_ID``.
+    finished, so ``papyrus stories localizations create --all`` counts the language up to date. It never publishes: use ``papyrus stories publish --id VERSION_ID``.
 
     Writes by default; --dry-run prints the alignment and the findings and writes nothing. See docs/story-translation-procedure.md, "Finished copy"."""
     from .localize.import_copy import import_translation
@@ -909,7 +909,7 @@ def stories_import_translation(flags: list[str]) -> None:
         row("unchanged" if done.unchanged else f"saved {record['id']}", f"{len(done.pairs)} block(s) pinned to {written_by}", status)
 
 
-#: The flags of ``stories localize`` (one Story and ``--all``) that take a value, and what the value is: a bare one is refused when the flags are parsed.
+#: The flags of ``stories localizations create`` (one Story and ``--all``) that take a value, and what the value is: a bare one is refused when the flags are parsed.
 LOCALIZE_VALUE_FLAGS = {
     "story": "the Story's lineage id", "language": "a language tag", "procedure": "the procedure key", "automation": "an automation ID, for example SITE.story-localize",
     "openai-key-parameter": "the SSM parameter that holds the model key", "ceiling-usd": "a dollar amount", "concurrency": "a number of runs at a time",
@@ -1034,7 +1034,7 @@ def stories_localize_all_command(flags: list[str]) -> None:
     Finds every published primary-language Story with no up-to-date translation in the language (or in every enabled language) and runs them all, printing one row
     per Story and language (saved, failed, up to date, cost). ``--updated-since`` / ``--updated-before`` (an ISO date or datetime in UTC, or a duration such as 7d,
     36h, 1w before now) keep only the Stories whose current published version was published in the range (inclusive start, exclusive end), for every mode including
-    ``--publish-clean``. One Story is asked for with ``papyrus stories localize ID --language TAG``. See ``localize/backfill.py``."""
+    ``--publish-clean``. One Story is asked for with ``papyrus stories localizations create ID --language TAG``. See ``localize/backfill.py``."""
     options = parse_options(flags, values=LOCALIZE_VALUE_FLAGS)
     options["all"] = True
     stories_localize_all(options)

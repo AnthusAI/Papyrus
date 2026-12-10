@@ -10,7 +10,7 @@ Status words used here: Live, Beta, Not built yet.
 
 ## Searching concepts (Live)
 
-`papyrus knowledge concepts search "free text"` finds accepted concepts by meaning, from the `concept_card` and `ontology_concept_profile` vectors only; the order is relevance, never how many stories carry a concept, and a typed exact name comes first. `papyrus knowledge concepts related --concept NAME` shows the concepts near one concept, and `papyrus stories suggest-links` uses both hops to rank related content for a story. Search reports a concept index that is empty or missing concepts and the `knowledge-vector-index --action sync` command that rebuilds it, and flags likely duplicates (the same name filed twice). Details: [Suggesting related content](story-reporting.md#suggesting-related-content).
+`papyrus knowledge concepts search "free text"` finds accepted concepts by meaning, from the `concept_card` and `ontology_concept_profile` vectors only; the order is relevance, never how many stories carry a concept, and a typed exact name comes first. `papyrus knowledge related list --concept NAME` shows the concepts near one concept, and `papyrus stories links suggest` uses both hops to rank related content for a story. Search reports a concept index that is empty or missing concepts and the `knowledge-vector-index --action sync` command that rebuilds it, and flags likely duplicates (the same name filed twice). Details: [Suggesting related content](story-reporting.md#suggesting-related-content).
 
 ## Public wiki (Beta)
 

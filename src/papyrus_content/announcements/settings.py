@@ -87,7 +87,7 @@ RULE_KEYS = ("storyTypes", "sections", "minStars", "effectiveFrom")
 
 def validate_rules(value: Any) -> list[dict[str, Any]]:
     """The rule list checked, each rule in its stored shape but without ``effectiveFrom`` (the server stamps that: ``AnnouncementSettings.save``). Rules are numbered from 1 in every message,
-    the way ``papyrus announcements show-settings`` and the console number them. An empty list is allowed (nothing is announced); ``validate`` asks for a rule before Dry run or On."""
+    the way ``papyrus announcements settings show`` and the console number them. An empty list is allowed (nothing is announced); ``validate`` asks for a rule before Dry run or On."""
     if value is None:
         return []
     if not isinstance(value, list):

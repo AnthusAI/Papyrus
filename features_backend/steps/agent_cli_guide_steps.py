@@ -176,5 +176,5 @@ def documentation_is_known(context):
 
 @then("a command that does not exist is found when one is written")
 def unknown_is_found(context):
-    unknown = context.doc_commands.unknown_commands("Run `papyrus renderers markus-build` or `papyrus stories references STORY`, then `papyrus stories show STORY`.")
-    assert unknown == ["renderers markus-build", "stories references"], unknown
+    unknown = context.doc_commands.unknown_commands("Run `papyrus renderers markus-build` or `papyrus stories rename STORY`, then `papyrus stories show STORY`.")
+    assert unknown == ["renderers markus-build", "stories rename"], unknown

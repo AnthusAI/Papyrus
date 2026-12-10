@@ -254,7 +254,7 @@ def check_files(guidelines: list[Guideline], files: list[Path], *, scopes: list[
 
 
 def check_texts(guidelines: list[Guideline], texts: dict[str, str], *, scopes: list[str], language: str | None) -> dict[str, Any]:
-    """The answer of ``papyrus guidelines check-files``: findings, the rules not checked offline, and the exit rule (``error`` findings only).
+    """The answer of ``papyrus guidelines files check``: findings, the rules not checked offline, and the exit rule (``error`` findings only).
 
     The publication's guidelines always apply; each scope in ``scopes`` (``section/<id>``, ``channel/<name>``) adds its own. A guideline for a language other than
     the one given (or any, when none is given) is not decided: it is listed as not checked, never guessed at."""

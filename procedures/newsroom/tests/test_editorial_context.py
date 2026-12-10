@@ -61,7 +61,7 @@ class EditorialContextTests(unittest.TestCase):
         pack = resolve_editorial_context(client, endpoint='https://example.invalid/graphql', include_design_system=True)
         [entry] = [entry for entry in pack['entries'] if entry['kind'] == 'design-system']
         self.assertEqual(entry['scope'], 'publication')
-        self.assertIn('papyrus figures show-design-system', entry['text'])
+        self.assertIn('papyrus figures design show', entry['text'])
         self.assertEqual(entry['source']['versionNumber'], 3)
         self.assertIn('## publication: design-system', pack['text'])
         self.assertNotIn('design-system', [e['kind'] for e in resolve_editorial_context(client, endpoint='https://example.invalid/graphql')['entries']])

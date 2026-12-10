@@ -1,7 +1,7 @@
 # A neutral example mission and policy. It belongs to no publication. A new site is seeded with it so that
 # something sensible exists on day one; replace it in the newsroom (Administration) or with
 # `papyrus knowledge doctrine import-from-file --config <your file>`. A site's live doctrine is data in its own
-# backend: read it with `papyrus --site <site> guidelines show-editorial-context` (docs/editorial-context.md).
+# backend: read it with `papyrus --site <site> guidelines context show` (docs/editorial-context.md).
 schemaVersion: 1
 doctrine:
   - kind: mission

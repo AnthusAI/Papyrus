@@ -54,7 +54,7 @@ Rules:
 Procedure {
     input = {
         editorial_context_json = field.string{default = "", description = "Resolved editorial context source provenance for the run audit"},
-        editorial_context_text = field.string{default = "", description = "Required resolved live editorial context; fetch with papyrus guidelines show-editorial-context"},
+        editorial_context_text = field.string{default = "", description = "Required resolved live editorial context; fetch with papyrus guidelines context show"},
         editorial_context_hash = field.string{default = "", description = "Resolved editorial context provenance hash"},
         assignment_item_id = field.string{default = "", description = "Papyrus copywriting Assignment.id"},
         corpus_key = field.string{required = true, description = "Papyrus steering corpus key"},

@@ -1,4 +1,4 @@
-"""`papyrus stories schedule-publish`, `schedule-list`, the schedule line of `stories show`, the MCP tools, and `stories retire` removing a schedule first."""
+"""`papyrus stories schedule`, `schedule-list`, the schedule line of `stories show`, the MCP tools, and `stories retire` removing a schedule first."""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ def test_schedule_list_prints_one_line_each_and_json(cli, capsys) -> None:
     staff = staff_for(session)
     listed = staff.story_list_scheduled(principal(), **{"from": "2026-11-13 00:00"})
     lines = [line.split("\t") for line in _list_scheduled_lines(listed, {})]
-    assert lines[0][:3] == ["stories", "list-scheduled", LINEAGE] and lines[0][5] == "scheduled" and lines[-1][2] == "1 schedules" and lines[-1][-1] == f"publication time zone {ZONE}"
+    assert lines[0][:3] == ["stories", "scheduled-list", LINEAGE] and lines[0][5] == "scheduled" and lines[-1][2] == "1 schedules" and lines[-1][-1] == f"publication time zone {ZONE}"
     assert staff.story_list_scheduled(principal(), storyLineageId=LINEAGE)["schedules"][0]["scheduledPublishAt"] == "2026-11-13T14:00:00Z"
 
 

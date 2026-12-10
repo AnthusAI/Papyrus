@@ -1,4 +1,4 @@
-"""Translate the words of one figure for a language variant (``papyrus figures localize``; docs/figures.md, "Figures in other languages").
+"""Translate the words of one figure for a language variant (``papyrus figures variants create``; docs/figures.md, "Figures in other languages").
 
 The words are the figure's text segments (``figures.text.text_segments``), its alt text and its caption. They are translated with the same client, the same
 glossary entries and the same register notes as the Story's translation run (``record.collect``), then checked with the same Humanus checks: the language's

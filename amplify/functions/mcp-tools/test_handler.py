@@ -76,7 +76,7 @@ def test_shared_backend_hides_unscoped_models(monkeypatch):
     monkeypatch.setenv("PAPYRUS_TENANT_ID", "account-one")
     names = _available(monkeypatch, tenant="account-one")
     assert "stories show" in names
-    assert not names.intersection({"references show", "stories list-evidence", "knowledge concepts show", "assignments show", "reviews show"})
+    assert not names.intersection({"references show", "stories evidence list", "knowledge concepts show", "assignments show", "reviews show"})
 
 
 def test_story_save_discovery_requires_deployment_opt_in(monkeypatch):
@@ -120,16 +120,16 @@ def test_tenant_backend_that_declares_one_publication_offers_the_reference_and_u
     names = _tenant_tools(monkeypatch, decisions=True, declared=True)
     assert REFERENCE_COMMANDS <= names
     reference_words = {"references show", "references search", "references list", "references approve", "references reject", "references set-rating",
-                       "references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept", "references link-reference", "references read-text"}
+                       "references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink", "references related link", "references text show"}
     assert not {name for name in names if name.startswith("references ")} - reference_words
-    assert {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories list-evidence"} <= names
+    assert {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories evidence list"} <= names
     undeclared = _tenant_tools(monkeypatch, decisions=True, declared=False)
-    assert not undeclared & {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories list-evidence"}
+    assert not undeclared & {"assignments list", "assignments show", "reviews list", "reviews show", "reviews answer", "knowledge concepts show", "knowledge concepts search", "stories evidence list"}
 
 
 def test_tenant_backend_that_declares_one_publication_without_the_switch_offers_reference_reads_only(monkeypatch):
     names = {name for name in _tenant_tools(monkeypatch, decisions=False, declared=True) if name.startswith("references ")}
-    assert names == {"references show", "references search", "references list", "references read-text"}
+    assert names == {"references show", "references search", "references list", "references text show"}
 
 
 def test_tenant_backend_without_the_declaration_offers_no_reference_command(monkeypatch):
@@ -150,9 +150,9 @@ def test_declaration_must_be_exactly_true(monkeypatch):
 
 # --- references and knowledge (PPY-617c64, PPY-08bb30): the commands only the grammar reaches ---
 
-KNOWLEDGE_COMMANDS = {"knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts related",
+KNOWLEDGE_COMMANDS = {"knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge related list",
                       "knowledge concepts adopt", "knowledge sections list", "knowledge sections show", "knowledge sections create", "knowledge relations list"}
-REFERENCE_WRITES = {"references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept"}
+REFERENCE_WRITES = {"references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink"}
 
 
 def _available(monkeypatch, *, tenant=None, decisions=False, declared=False):
@@ -172,8 +172,8 @@ def test_knowledge_tools_are_withheld_on_a_tenant_backend_unless_it_declares_one
         assert not names & KNOWLEDGE_COMMANDS, (decisions, declared)
     for decisions in (False, True):
         assert KNOWLEDGE_COMMANDS <= _available(monkeypatch, tenant="account-one", decisions=decisions, declared=True)
-    assert "references read-text" not in _available(monkeypatch, tenant="account-one", decisions=True, declared=False)
-    assert "references read-text" in _available(monkeypatch, tenant="account-one", decisions=False, declared=True)
+    assert "references text show" not in _available(monkeypatch, tenant="account-one", decisions=True, declared=False)
+    assert "references text show" in _available(monkeypatch, tenant="account-one", decisions=False, declared=True)
 
 
 def test_reference_curation_writes_follow_the_reference_decision_switch(monkeypatch):
@@ -402,13 +402,13 @@ def test_list_pauses_and_story_preview_are_not_offered_over_mcp(monkeypatch):
     """The pauses are read from S3 through the signed-in identity pool and a Story's preview needs the site's origin and a model key: this function has neither."""
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
-    refused = unified_call("papyrus", command="procedures list-pauses")["structuredContent"]["error"]
-    assert refused["code"] == "unavailable" and refused["usage"].startswith("papyrus procedures list-pauses")
+    refused = unified_call("papyrus", command="procedures pauses list")["structuredContent"]["error"]
+    assert refused["code"] == "unavailable" and refused["usage"].startswith("papyrus procedures pauses list")
     assert unified_call("papyrus", command="announcements preview story-1")["structuredContent"]["error"]["code"] == "unavailable"
     procedures = unified_call("papyrus", command="procedures --help")["structuredContent"]["result"]["text"]
     announcements = unified_call("papyrus", command="announcements --help")["structuredContent"]["result"]["text"]
-    assert "list-runs" in procedures and "list-pauses" not in procedures
-    assert "preview-delivery" in announcements and "list-scheduled" in announcements and not any(line.strip().startswith("preview ") for line in announcements.splitlines())
+    assert "runs list" in procedures and "pauses list" not in procedures
+    assert "deliveries preview" in announcements and "scheduled list" in announcements and not any(line.strip().startswith("preview ") for line in announcements.splitlines())
 
 
 def test_the_rating_commands_are_offered(monkeypatch):
@@ -416,7 +416,7 @@ def test_the_rating_commands_are_offered(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     stories = unified_call("papyrus", command="stories --help")["structuredContent"]["result"]["text"]
-    assert "suggest-rating" in stories and "confirm-rating" in stories
+    assert "rating suggest" in stories and "rating confirm" in stories
     assert "backfill-reference-links" not in stories and "raise-rating-review" not in stories
 
 
@@ -463,20 +463,20 @@ def test_site_admin_comes_from_the_id_token_groups(monkeypatch):
 
 def test_system_tools_are_offered_only_when_configured(monkeypatch):
     claims = {"cognito:groups": ["admin"]}
-    unconfigured = _unified_with(monkeypatch, claims, "system deployments status")
+    unconfigured = _unified_with(monkeypatch, claims, "system deployments show")
     assert unconfigured["structuredContent"]["error"]["code"] == "unavailable"
-    assert _unified_with(monkeypatch, claims, "system costs summary")["structuredContent"]["error"]["code"] == "unavailable"
+    assert _unified_with(monkeypatch, claims, "system costs show")["structuredContent"]["error"]["code"] == "unavailable"
     help_text = _unified_with(monkeypatch, claims, "system --help")["structuredContent"]["result"]["text"]
-    assert "config show" in help_text and "corpora status" in help_text and "deployments status" not in help_text and "costs summary" not in help_text
+    assert "config show" in help_text and "corpora show" in help_text and "deployments show" not in help_text and "costs show" not in help_text
     configured = _unified_with(monkeypatch, claims, "system --help", PAPYRUS_CMS_AMPLIFY_APP_ID="app", PAPYRUS_TENANT_ID="news", PAPYRUS_MONITORING_TABLE_PARAMETER="/p")
-    assert "deployments status" in configured["structuredContent"]["result"]["text"] and "costs summary" in configured["structuredContent"]["result"]["text"]
+    assert "deployments show" in configured["structuredContent"]["result"]["text"] and "costs show" in configured["structuredContent"]["result"]["text"]
 
 
 def test_visual_tools_need_a_single_publication_on_a_tenant_backend(monkeypatch):
     claims = {"cognito:groups": ["editor"]}
     shared = _unified_with(monkeypatch, claims, "guidelines show --kind writing", PAPYRUS_TENANT_ID="account-one")
     assert shared["structuredContent"]["error"]["code"] == "unavailable"
-    assert _unified_with(monkeypatch, claims, "images show-capabilities", PAPYRUS_TENANT_ID="account-one")["structuredContent"]["error"]["code"] == "unavailable"
+    assert _unified_with(monkeypatch, claims, "images capabilities show", PAPYRUS_TENANT_ID="account-one")["structuredContent"]["error"]["code"] == "unavailable"
     seen = []
     monkeypatch.setattr(module.StaffReads, "guideline_show", lambda self, principal, **arguments: seen.append(arguments) or {"kind": "writing"})
     single = _unified_with(monkeypatch, claims, "guidelines show --kind writing", PAPYRUS_TENANT_ID="account-one", PAPYRUS_SINGLE_PUBLICATION_BACKEND="true")

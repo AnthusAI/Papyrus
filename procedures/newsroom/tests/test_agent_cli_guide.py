@@ -202,12 +202,12 @@ def test_the_priority_commands_document_their_real_flags():
         "references prepare-catalog": ["--catalog", "--output", "--corpus-key"],
         "references create-from-catalog": ["--catalog", "--corpus-key", "--status", "--dry-run", "--ingestion-rationale"],
         "references create-concept": ["--concept", "--display-name", "--note", "--dry-run"],
-        "references link-reference": ["--to", "--predicate", "--note"],
-        "references link-concept": ["--concept", "--note"],
+        "references related link": ["--to", "--predicate", "--note"],
+        "references concepts link": ["--concept", "--note"],
         "stories create": ["--title", "--type", "--section", "--stage", "--reference"],
         "stories save-revision": ["--version-id", "--reason", "--front-matter"],
-        "stories link-story": ["--to", "--note"],
-        "stories link-reference": ["--reference", "--role", "--citation-key"],
+        "stories related link": ["--to", "--note"],
+        "stories references link": ["--reference", "--role", "--citation-key"],
         "knowledge concepts search": ["--limit", "--list"],
         "system pages rerender": ["--story", "--no-invalidate", "--dry-run"],
     }
@@ -251,7 +251,7 @@ def test_papyrus_guide_lists_and_prints_tasks():
     status, out, _ = run_main(["guide", "--list"])
     assert status == 0 and "curate-references" in out and "troubleshooting" in out
     status, out, _ = run_main(["guide", "curate-references"])
-    assert status == 0 and out.startswith("# Curate References") and "references link-concept" in out
+    assert status == 0 and out.startswith("# Curate References") and "references concepts link" in out
     status, out, _ = run_main(["guide"])   # a bare guide lists the workflow guides and the older task recipes
     assert status == 0 and "Workflow guides" in out and "Older task recipes" in out and "curate-references" in out
     status, out, err = run_main(["guide", "no-such-task"])

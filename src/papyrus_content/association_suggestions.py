@@ -1,6 +1,6 @@
 """`papyrus stories suggest-associations` (read only): concept, story, post and Reference candidates for an item, derived from the item's own text.
 
-``stories suggest-links`` starts from the concepts an item already carries, so an untagged item gets nothing and an agent has to invent search phrases. Here ONE
+``stories links suggest`` starts from the concepts an item already carries, so an untagged item gets nothing and an agent has to invent search phrases. Here ONE
 query is built from the item (title, summary, the first ~300 words of the body, existing concept names). Step 1 finds candidate Concepts: the accepted concepts'
 names, aliases and #hashtags matched on word boundaries in that text (no model, no key, any lane), ranked by rarity and position (title over summary over body),
 plus, when the caller has an embedding key and a vector index, the concepts nearest the query by meaning; without them it is lexical only and says so in one line.
@@ -26,7 +26,7 @@ W_TITLE, W_SUMMARY, W_BODY = 3.0, 2.0, 1.0
 MAX_BODY_HITS = 3
 SHORT_NAME = 3                 # names this short or shorter must match in their own letter case ("AI" is not "ai")
 MEANING_BONUS = 1.0            # added to a concept that the vector search also found, scaled by similarity
-CONCEPT_ARG = {"item": ("papyrus stories link-concept", "--concept"), "reference": ("papyrus references link-concept --reference", "--concept")}
+CONCEPT_ARG = {"item": ("papyrus stories concepts link", "--concept"), "reference": ("papyrus references concepts link --reference", "--concept")}
 
 
 def item_text(client: Any, kind: str, ref: str) -> dict[str, Any]:

@@ -11,7 +11,7 @@ Feature: The person who reviewed a published version is on the published record,
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     Given the signed-in editor is named "Ana Reviewer"
-    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read it through as a reader'"
+    When I run "stories steps complete" with "story-1 --step review_people --state done --note 'Read it through as a reader'"
     And the Story is published by an editor
     Then publishing succeeded
     And the published record of "story-1" names the reviewer "Ana Reviewer"
@@ -20,7 +20,7 @@ Feature: The person who reviewed a published version is on the published record,
   Scenario: A delegated review names the person, not the agent
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When the editor's agent runs "papyrus stories complete-step story-1 --step review_people --state done --note 'Ana read it on her phone' --on-instruction-of 'Ana Reviewer' --quote 'I read it, mark the review done'"
+    When the editor's agent runs "papyrus stories steps complete story-1 --step review_people --state done --note 'Ana read it on her phone' --on-instruction-of 'Ana Reviewer' --quote 'I read it, mark the review done'"
     And the Story is published by an editor
     Then publishing succeeded
     And the published record of "story-1" names the reviewer "Ana Reviewer"
@@ -46,7 +46,7 @@ Feature: The person who reviewed a published version is on the published record,
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     Given the signed-in editor is named "Ana Reviewer"
-    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read it through'"
+    When I run "stories steps complete" with "story-1 --step review_people --state done --note 'Read it through'"
     And the operator saves the Story's next version with the text "A rewritten second paragraph" and the reason "edit"
     And the Story's newest version is published by an editor
     Then the published record of "story-1" names no reviewer
@@ -55,7 +55,7 @@ Feature: The person who reviewed a published version is on the published record,
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     Given the signed-in editor is named "reviewer@example.com"
-    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read it through'"
+    When I run "stories steps complete" with "story-1 --step review_people --state done --note 'Read it through'"
     And the Story is published by an editor
     Then the published record of "story-1" names no reviewer
 
@@ -64,7 +64,7 @@ Feature: The person who reviewed a published version is on the published record,
     And the Story's checklist exists
     When the Story is published by an editor
     Given the signed-in editor is named "Ana Reviewer"
-    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read it live'"
+    When I run "stories steps complete" with "story-1 --step review_people --state done --note 'Read it live'"
     And the Story is published by an editor
     Then the published record of "story-1" names the reviewer "Ana Reviewer"
     And the published record of "story-1" is published version 1

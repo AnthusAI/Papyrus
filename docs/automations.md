@@ -118,7 +118,7 @@ monitor automation names). No schema change: the three fields are read back as `
 * A failed or timed-out run, a hold, or a run that returns no version leaves the story where it is and raises a **flag** review
   request carrying the error or the reason.
 
-**When it fires.** A story enters a stage by `papyrus stories move-stage`, `stories save-revision --stage/--advance`, `stories create`
+**When it fires.** A story enters a stage by `papyrus stories set-stage`, `stories save-revision --stage/--advance`, `stories create`
 (the story has entered its stage), or the engine's own move. These deliver the stage's triggers after the change, best effort: a
 missing monitoring table or AWS credentials prints `not delivered` and never undoes the change. A move made on the console board
 writes the Item directly and fires nothing yet; run `papyrus stories fire-triggers --story <lineage>` (safe to repeat).
@@ -151,7 +151,7 @@ console board, and a sweeper that retries `deferred` starts without a new delive
 
 ## Translating on publish
 
-A site's translation procedure (`procedures/newsroom/story_localize.tac`) is started by an automation in two more ways: `papyrus stories localize ... --automation ID`
+A site's translation procedure (`procedures/newsroom/story_localize.tac`) is started by an automation in two more ways: `papyrus stories localizations create ... --automation ID`
 and, for a site that turned on `languages.auto`, by the site's dispatcher when a Story is published ([translating on publish](story-translation-procedure.md#translating-on-publish)).
 Both use the same "Run now" code, so the automation's `enabled`, timeout and `maxConcurrent` apply; an automation at its limit leaves the request `wanted` and
 the dispatcher starts it when a run ends. The procedure's inputs are snake_case, as every procedure input name must be (`^[a-z_][a-z0-9_]*$`).
@@ -177,7 +177,7 @@ A site backend that predates the two new fields refuses them. The runner then re
 (its outcome is never lost), and the history shows the cost as not recorded. Deploy the site backend before the
 runner image to get costs.
 
-`papyrus procedures list-runs` prints each run's cost and flags `OVER BUDGET`; the console shows it beside each run. The last line
+`papyrus procedures runs list` prints each run's cost and flags `OVER BUDGET`; the console shows it beside each run. The last line
 reads `$X total across N runs with a recorded cost (N of K listed runs; an estimate)`.
 
 ### Tools used
@@ -249,7 +249,7 @@ It reads and compares only. Fixing a difference means editing whichever side is 
 
 Everything an automation needs from the router (the publication's `appsyncEndpoint`, and the `openaiKeyParameter` that names the
 SSM parameter holding the site's model key) comes from the router publication the automation names. Run now, Stage Bots, translate on publish
-(`papyrus stories localize --automation`) and a monitor's `procedureTriggers` all read it, and all refuse to start with "the router publication has no openaiKeyParameter"
+(`papyrus stories localizations create --automation`) and a monitor's `procedureTriggers` all read it, and all refuse to start with "the router publication has no openaiKeyParameter"
 when the entry lacks it. The router config is not hand-written data. It is the file `infra/monitoring/router-config/<monitorId>.json` in this repository (for an automation on
 the default monitor, `hn.json`), applied to the monitoring table by the stack deploy ([router config in Git](monitoring-cloud.md#router-config-in-git)).
 To let a site's automations start: add `"openaiKeyParameter": "/amplify/shared/<amplifyAppId>/OPENAI_API_KEY"` to its publication entry, open a pull request, and merge; the release writes it.
@@ -292,7 +292,7 @@ Details worth knowing:
 ```bash
 papyrus procedures list
 papyrus procedures show --id distinctive.ttab
-papyrus procedures list-runs --id distinctive.ttab [--limit 20] [--json]
+papyrus procedures runs list --id distinctive.ttab [--limit 20] [--json]
 papyrus procedures run --id distinctive.ttab --input '{"proceeding":"97752244","opinion_url":"https://..."}' [--dry-run] [--json]
 papyrus procedures create-automation --id distinctive.ttab --title "Analyze new TTAB rulings" \
   --monitor ttab --publication distinctive --procedure distinctive.ttab.ruling-analysis \
@@ -323,7 +323,7 @@ papyrus procedures adopt --id distinctive.ttab --responsibility KEY
 
 The runner starts a run only for an adopted automation whose responsibility the site's agent policy raises above `off` and has not
 paused. Otherwise the run is recorded as "Nothing to do" with the reason `not_adopted`, `rung_off` or `paused` (shown by
-`papyrus procedures list-runs`), with the policy version and rung it was decided under. An adopted automation is not changed to another
+`papyrus procedures runs list`), with the policy version and rung it was decided under. An adopted automation is not changed to another
 responsibility by a second `adopt`. The steps for a site are in [releasing](releasing.md#enforcing-the-agent-policy-on-a-site).
 
 ## The registered copy of an agent definition
@@ -499,8 +499,8 @@ A lost timer is never silent. Every record that waits keeps a named due time in 
 
 - **Today** lists each overdue record first, under "Needs attention", as `⏰ Overdue: Delivery ID was due TIME (what it waited for) and nothing ran` (the console draws a Lucide alarm clock beside the word). One index query per kind of waiting record.
 - **The hygiene agent's daily wake** calls `overdue.recover`: for each overdue record it sends the record's wake again with the key its own timer would have used (`DeliveryTimers.wake_request`, the same function the timer uses), and raises one flag for the record and the due time it missed. A repeat inside the queue's deduplication window is dropped by the queue; a repeat after it is answered `duplicate` by the runner's once-only create, so the work is done once. Recovery does no work itself.
-- **Wake now on one record** (PPY-97180c): a Delivery and a soft review's deadline are woken by the engine's follow-up timers, not by an adopted agent, so `papyrus procedures wake` cannot reach them. An editor or admin who is a person presses Wake now beside the record on Today, or runs `papyrus procedures wake-overdue --record Delivery|ReviewRequest --id ID --reason TEXT` (the operation `agents_wake_overdue`; `overdue.wake_now`). The record is read by its id and must be Overdue, else the request is refused and nothing is sent. Its timer's own request goes on the site's wake queue again **with the same key**, so the queue or the runner's once-only create makes it one run; its trigger names who sent it again and why (`poke`), and the run record's summary says the same. No flag is raised: a person is looking at it. The Automation page function holds the names the timers are built from (`PAPYRUS_AGENT_PUBLICATION_ID`, `PAPYRUS_AGENT_TENANT_ID`, `PAPYRUS_SITE_BUCKET`, the account) on a dedicated site with a tenant, and reads the one Delivery or review request by id. Spec: `features_backend/agents/overdue-wake-now.feature`.
-- **Undo one run** (PPY-e6f31e): `papyrus procedures undo-run --run RUN_ID --reason TEXT` (the operation `agents_undo`; `agent_run_undo.undo`) takes back what a run wrote, from the list of writes its record carries (`output.result.writes`, names and ids, never text; `papyrus procedures show-run --run RUN_ID` shows it, and `agents undo --dry-run` shows the same). Each write is restored when the record still stands as the run left it (a rating suggestion off the Story, a Story out of the day's review, a Delivery that had not gone withdrawn with its Announcement), reported `already_undone` when it does not carry the change now, `changed_since` and left alone when somebody changed it (a person rated the Story, a later run suggested other stars, a review was answered), and `cannot_undo` and not touched when nothing here can take it back (an email that went out, a write the record does not describe). Each reversal is a write conditional on the record's own state, so undo is safe to run again. Who undid the run and why are kept on the run record (`output.undo`). A run that did not complete, or that recorded no list of its writes, is refused and nothing is changed. A person only, editor or admin: on the signed-in lane it goes through the Automation page function's `agentWake` with `op` `agents_undo`, whose role holds the writes an undo makes and no others (`AUTOMATION_VIEW_FUNCTION_FIELDS`; no create, no delete). Specs: `features_backend/agents/poke-in.feature`.
+- **Wake now on one record** (PPY-97180c): a Delivery and a soft review's deadline are woken by the engine's follow-up timers, not by an adopted agent, so `papyrus procedures wake` cannot reach them. An editor or admin who is a person presses Wake now beside the record on Today, or runs `papyrus procedures overdue wake --record Delivery|ReviewRequest --id ID --reason TEXT` (the operation `agents_wake_overdue`; `overdue.wake_now`). The record is read by its id and must be Overdue, else the request is refused and nothing is sent. Its timer's own request goes on the site's wake queue again **with the same key**, so the queue or the runner's once-only create makes it one run; its trigger names who sent it again and why (`poke`), and the run record's summary says the same. No flag is raised: a person is looking at it. The Automation page function holds the names the timers are built from (`PAPYRUS_AGENT_PUBLICATION_ID`, `PAPYRUS_AGENT_TENANT_ID`, `PAPYRUS_SITE_BUCKET`, the account) on a dedicated site with a tenant, and reads the one Delivery or review request by id. Spec: `features_backend/agents/overdue-wake-now.feature`.
+- **Undo one run** (PPY-e6f31e): `papyrus procedures runs undo --run RUN_ID --reason TEXT` (the operation `agents_undo`; `agent_run_undo.undo`) takes back what a run wrote, from the list of writes its record carries (`output.result.writes`, names and ids, never text; `papyrus procedures runs show --run RUN_ID` shows it, and `agents undo --dry-run` shows the same). Each write is restored when the record still stands as the run left it (a rating suggestion off the Story, a Story out of the day's review, a Delivery that had not gone withdrawn with its Announcement), reported `already_undone` when it does not carry the change now, `changed_since` and left alone when somebody changed it (a person rated the Story, a later run suggested other stars, a review was answered), and `cannot_undo` and not touched when nothing here can take it back (an email that went out, a write the record does not describe). Each reversal is a write conditional on the record's own state, so undo is safe to run again. Who undid the run and why are kept on the run record (`output.undo`). A run that did not complete, or that recorded no list of its writes, is refused and nothing is changed. A person only, editor or admin: on the signed-in lane it goes through the Automation page function's `agentWake` with `op` `agents_undo`, whose role holds the writes an undo makes and no others (`AUTOMATION_VIEW_FUNCTION_FIELDS`; no create, no delete). Specs: `features_backend/agents/poke-in.feature`.
 - **One flag for each overdue record**, not one for each check: the flag is a review request in mode `flag` whose id is made from the record and the due time, and raising an id that exists returns the existing request. A record that misses a later time is a new flag.
 - **A record that ran late** has a new due time or none, so it leaves the index and is no longer Overdue.
 - Only Deliveries have a due index today. A kind of record that waits adds its source to `overdue.py` when its own due index exists (review request deadlines, PPY-9b8e59). The operations hygiene agent itself is PPY-50445c; until it exists nothing calls `recover` on a schedule.
@@ -557,7 +557,7 @@ names no time zone is shown in UTC and Today says so) it shows, first, what only
   Center (`/newsroom/needs-me/<id>`); the command prints `papyrus reviews answer --id ID`.
 - **Needs attention**: runs whose outcome is unknown (**Settle**) and failures nobody has acknowledged (**Acknowledge**), from the run attention
   index; the records that are Overdue (see Overdue, above; **Wake now** sends the record's own timer wake again with the same key, with a reason,
-  through the `agentWake` mutation with the operation `agents_wake_overdue`, which is `papyrus procedures wake-overdue --record KIND --id ID --reason TEXT`;
+  through the `agentWake` mutation with the operation `agents_wake_overdue`, which is `papyrus procedures overdue wake --record KIND --id ID --reason TEXT`;
   the page says what happened in words beside a mark); and open flags (**Open**), less the flag the overdue check raised for a record already
   listed as Overdue. Settle and Acknowledge call the `acknowledgeRun` mutation (editors and admins), which is `papyrus procedures acknowledge-run --run ID`:
   the run leaves the list, records who and when, and keeps its outcome in the history.
@@ -576,7 +576,7 @@ Then:
   `Nothing woke it today`.
 - **Cost.** The sum of the runs' recorded costs. A run that recorded no cost is counted as `cost unknown for N runs`, never as free.
 - **Each line opens the runs.** On the page a line expands to the day's runs (outcome, reason, cost, run id) and links to the Automation page; on the
-  command line it prints `papyrus procedures list-runs --id ID`, and `--runs` lists every run of the day.
+  command line it prints `papyrus procedures runs list --id ID`, and `--runs` lists every run of the day.
 
 Every read is an index. The day's runs are one key-condition query per run status (`queued`, `started`, `running`, `completed`, `failed`, `notRunnable`; `RUN_STATUSES`
 in `today.py`) on the `ProcedureRun` status index (`runStatus` + `requestedAt`), so only the rows requested inside the day are read. The agents are read through
@@ -600,4 +600,4 @@ Distinctive's record (`distinctive.ttab`) exists already. Releasing this change 
    for the Distinctive session's OK. Until the router can read the record (the policy, or step 1), it behaves as before.
    Without `UpdateItem` the router could never move a row from `starting` to `started` (a latent gap, harmless: the
    runner moves the row on); with the grant it does, and counts of rows work the same either way.
-5. Check with `papyrus procedures show --id distinctive.ttab` and `papyrus procedures list-runs --id distinctive.ttab`.
+5. Check with `papyrus procedures show --id distinctive.ttab` and `papyrus procedures runs list --id distinctive.ttab`.

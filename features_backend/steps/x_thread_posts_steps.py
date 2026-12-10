@@ -380,9 +380,9 @@ def _preview_problems(context):
 def _preview_text(context):
     from papyrus_content.grammar.announcements import TEXT_RENDERERS
 
-    lines = TEXT_RENDERERS["announcements preview-delivery"](context.preview, {})
+    lines = TEXT_RENDERERS["announcements deliveries preview"](context.preview, {})
     assert any(line.startswith("[1/6]") for line in lines) and any(line.startswith("[6/6]") for line in lines) and lines[-2].startswith("Estimated cost of the thread"), lines
-    plain = TEXT_RENDERERS["announcements show-thread"](context.shown if hasattr(context, "shown") else shown(context), {})
+    plain = TEXT_RENDERERS["announcements threads show"](context.shown if hasattr(context, "shown") else shown(context), {})
     assert plain[0].startswith("delivery:"), plain[:2]
 
 

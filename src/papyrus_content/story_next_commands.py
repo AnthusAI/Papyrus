@@ -1,4 +1,4 @@
-"""The commands ``stories next-steps`` suggests: for each step still to do, the exact grammar command that does it (PPY-617c64).
+"""The commands ``stories procedure show`` suggests: for each step still to do, the exact grammar command that does it (PPY-617c64).
 
 Every suggestion is a ``papyrus <group> <verb> ...`` line the grammar parses, built from the Story's own id, version-id and revision. A value only the caller
 knows (a reason, the stars, the findings) is not guessed: it is listed in ``needs`` with plain words, and the command ends where that flag goes.
@@ -10,7 +10,7 @@ from typing import Any
 
 from .content_item_lifecycle import CONTENT_ITEM_STAGES, RETIRED_STAGE
 
-#: Steps whose own verb is more specific than ``stories complete-step``.
+#: Steps whose own verb is more specific than ``stories steps complete``.
 SPECIAL_STEPS = ("draft", "rated", "publish")
 #: Review steps a person closes: an agent closes them only on a person's instruction, so the command needs both flags.
 PERSON_REVIEW_STEPS = ("review_people", "human_review")
@@ -25,7 +25,7 @@ SAMPLE_VALUES = {"--reason": "Tighten the opening", "--stars": "3", "--note": "W
 
 def follow_up(client: Any, lineage_id: str) -> dict[str, Any]:
     """What a write that changes a Story's text or stage leaves to say: its stored checklist brought up to date (a new template step opens, evidence marks a step done;
-    a problem never fails the write) and the next step with the commands that do it, as ``stories next-steps`` suggests them. ``{}`` when the facts cannot be read."""
+    a problem never fails the write) and the next step with the commands that do it, as ``stories procedure show`` suggests them. ``{}`` when the facts cannot be read."""
     from .newsroom_process import reminder_assessment
     from .story_reporting import current_story_version
 
@@ -42,7 +42,7 @@ def follow_up(client: Any, lineage_id: str) -> dict[str, Any]:
 
 
 def follow_up_lines(result: dict[str, Any]) -> list[str]:
-    """The tab-separated lines of a result's ``nextSteps`` (the ones ``stories next-steps`` prints), or none."""
+    """The tab-separated lines of a result's ``nextSteps`` (the ones ``stories procedure show`` prints), or none."""
     steps = result.get("nextSteps")
     if not steps:
         return []
@@ -59,7 +59,7 @@ def follow_up_lines(result: dict[str, Any]) -> list[str]:
 
 
 def next_stage_after(stage: str | None) -> str | None:
-    """The board stage after ``stage`` that a Story moves to with ``stories move-stage``, or None."""
+    """The board stage after ``stage`` that a Story moves to with ``stories set-stage``, or None."""
     ordered = [name for name in CONTENT_ITEM_STAGES if name not in NOT_A_MOVE]
     return ordered[ordered.index(stage) + 1] if stage in ordered and ordered.index(stage) + 1 < len(ordered) else None
 
@@ -102,8 +102,8 @@ def suggestions(lineage_id: str, current: dict[str, Any], steps: list[dict[str, 
             needs = {"--note": "what you found"}
             if key in PERSON_REVIEW_STEPS:
                 needs |= {"--on-instruction-of": "the person who asked for this", "--quote": "their words"}
-            found.append({"step": key, "command": _line("stories complete-step", lineage_id, **{"--step": key}), "needs": needs, "body": False})
+            found.append({"step": key, "command": _line("stories steps complete", lineage_id, **{"--step": key}), "needs": needs, "body": False})
     if next_stage:
-        found.append({"step": None, "command": _line("stories move-stage", lineage_id, **{"--version-id": version, "--revision": revision, "--stage": next_stage}),
+        found.append({"step": None, "command": _line("stories set-stage", lineage_id, **{"--version-id": version, "--revision": revision, "--stage": next_stage}),
                       "needs": {}, "body": False})
     return found

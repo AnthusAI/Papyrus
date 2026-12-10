@@ -1,7 +1,7 @@
 """The figure library behind ``papyrus figures`` (the commands are in ``staff_visuals.StaffFigureCommands``, PPY-9ee137): rendering folders, the ``::image``
 line, the site's stored design system. Nothing here writes to a site.
 
-With neither ``--design-system`` nor ``--neutral-default``, ``render`` uses the design system the signed-in site stores (``papyrus figures show-design-system``); a folder
+With neither ``--design-system`` nor ``--neutral-default``, ``render`` uses the design system the signed-in site stores (``papyrus figures design show``); a folder
 given with ``--design-system`` overrides it. With none stored there is no default: it stops and says to use the neutral default or ask.
 
 Exit status: 0 when every figure passed, 1 when any had a problem. A usage error raises ``ValueError`` like the other commands.

@@ -135,8 +135,8 @@ REFERENCES_LINK_USAGE = (
     "papyrus references create-concept REF --concept NAME [--display-name TEXT] [--predicate tagged_with] [--note TEXT] [--dry-run]\n"
     "  Tags a Reference with a concept, making the concept first when no concept has that name (the capitals you type are kept). REF is a Reference id or lineage id.\n"
     "  NAME is a concept's name, alias, #hashtag or node key. A concept is tagged with tagged_with (related_to is accepted for it and means the same).\n"
-    "  Writes unless --dry-run; the site records that the link was made from the CLI. To tag with a concept that already exists use `references link-concept`;\n"
-    "  to link two References use `references link-reference`."
+    "  Writes unless --dry-run; the site records that the link was made from the CLI. To tag with a concept that already exists use `references concepts link`;\n"
+    "  to link two References use `references related link`."
 )
 KNOWLEDGE_ENTITIES_LINK_USAGE = (
     "papyrus knowledge concepts link --key CONCEPT --to CONCEPT --note TEXT [--dry-run]\n"

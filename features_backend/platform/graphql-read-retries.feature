@@ -1,5 +1,5 @@
 Feature: A read that fails for a moment is sent again, with a growing pause, and a write is never sent again by that rule
-  A big command such as `papyrus stories localize --all --dry-run` makes thousands of reads, and over that many a reset connection or a data-store timeout
+  A big command such as `papyrus stories localizations create --all --dry-run` makes thousands of reads, and over that many a reset connection or a data-store timeout
   is certain to happen. A read changes nothing, so the client sends it again after a pause that doubles each time (with jitter, so many workers do not return
   together), up to five attempts, when the failure is the network's or the data store's: a reset connection, a timeout, a throttled or briefly unavailable
   service, or an answer whose only errors are the store's own transient ones (AppSync reports a DynamoDB client timeout inside an otherwise normal answer).

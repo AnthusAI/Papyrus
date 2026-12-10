@@ -1,6 +1,6 @@
 """An editor links a story to related stories (features_backend/stories/story-links.feature).
 
-Runs the real `papyrus stories link-story` and `stories show` commands against `SignedInSite`, a stand-in that refuses what AppSync refuses a
+Runs the real `papyrus stories related link` and `stories show` commands against `SignedInSite`, a stand-in that refuses what AppSync refuses a
 signed-in token. No network, login or AWS.
 """
 from __future__ import annotations
@@ -73,14 +73,14 @@ def _link_command(context, command: str, who: str, name: str) -> None:
 
 @given('the editor has already linked "{one}" and "{other}"')
 def _linked(context, one, other):
-    _link_command(context, f"papyrus stories link-story {LINEAGES[one]} --to {LINEAGES[other]}", "editor", "Ada Example")
+    _link_command(context, f"papyrus stories related link {LINEAGES[one]} --to {LINEAGES[other]}", "editor", "Ada Example")
     assert context.failure is None, context.failure
     context.rerender_asked.clear()   # setup is not what a scenario measures
 
 
 @given('the editor has already noted a link from "{one}" to "{other}" saying "{note}"')
 def _linked_with_note(context, one, other, note):
-    _link_command(context, f"papyrus stories link-story {LINEAGES[one]} --to {LINEAGES[other]} --note {shlex.quote(note)}", "editor", "Ada Example")
+    _link_command(context, f"papyrus stories related link {LINEAGES[one]} --to {LINEAGES[other]} --note {shlex.quote(note)}", "editor", "Ada Example")
     assert context.failure is None, context.failure
 
 

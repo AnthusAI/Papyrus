@@ -116,6 +116,6 @@ Feature: Each language of a publication is checked against its own rules
     Then the check is refused and the message names "no-hype"
 
   Scenario: The command line checks a draft in the language it is given
-    When an operator checks a "zh-Hans" draft saying "值得注意的是,真的。" with papyrus guidelines run-editorial-checks
+    When an operator checks a "zh-Hans" draft saying "值得注意的是,真的。" with papyrus guidelines checks run
     Then the printed result names the language pack "zh-Hans"
     And the printed result has a "stock-connectives" finding

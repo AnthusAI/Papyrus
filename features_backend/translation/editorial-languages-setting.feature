@@ -1,14 +1,14 @@
 Feature: Which languages are public, and how each is served, are set in one place with one set of rules
   A site that writes in more than one language says how it serves them in the one languages setting: which enabled languages are public, the URL prefix of
   each language and each language's slug policy. An enabled language that is not public is written, translated and checked but gets no page. The console form
-  (Administration, Editorial checks) and the command `papyrus guidelines list-languages` both read and change those keys, and both are checked by the same
+  (Administration, Editorial checks) and the command `papyrus guidelines languages list` both read and change those keys, and both are checked by the same
   rules the projection applies, before anything is saved. A change touches only the keys it names; every other stored setting stays as it is.
 
   Background:
     Given a site whose stored settings write in "en, es-419, zh-Hans" with "en" as the primary and the house guidance "Plain words."
 
   Scenario: Listing shows each language's public state, prefix and slug policy, and marks the defaults
-    When the editor runs the languages command "papyrus guidelines list-languages"
+    When the editor runs the languages command "papyrus guidelines languages list"
     Then the listing says "es-419" is not public, served under "/es/ (default)" with the slug policy "translated (default)"
     And the listing says "zh-Hans" is served under "/zh/ (default)" with the slug policy "characters (default)"
     And no setting is written
@@ -74,7 +74,7 @@ Feature: Which languages are public, and how each is served, are set in one plac
     And the console form is told the default slug policy of "zh-Hans" is "characters"
 
   Scenario: Translating on publish is off until it is turned on, and turning it on needs an automation
-    When the editor runs the languages command "papyrus guidelines list-languages"
+    When the editor runs the languages command "papyrus guidelines languages list"
     Then the listing says translating on publish is off
     When the editor runs the languages command "papyrus guidelines set-languages --auto on"
     Then the command is refused saying to name the Automation that runs the translation procedure
@@ -96,6 +96,6 @@ Feature: Which languages are public, and how each is served, are set in one plac
 
   Scenario: An unknown key under auto is refused naming it
     Given the stored auto setting has the key "everything"
-    When the editor runs the languages command "papyrus guidelines list-languages"
+    When the editor runs the languages command "papyrus guidelines languages list"
     Then the command is refused naming the key "everything"
 

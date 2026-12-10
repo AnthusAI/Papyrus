@@ -193,4 +193,4 @@ def _suggested(context, lineage, stars):
 @then('the shown Story has a suggestion line "{words}" by "{by}" and how to confirm it')
 def _shown_suggestion(context, words, by):
     line = next(row for row in context.rows if row[2] == "suggestion")
-    assert words in line and f"by {by}" in line and any("papyrus stories confirm-rating" in cell for cell in line), line
+    assert words in line and f"by {by}" in line and any("papyrus stories rating confirm" in cell for cell in line), line

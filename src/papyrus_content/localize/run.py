@@ -34,7 +34,7 @@ def _hand_back_to_dispatcher(client, wanted: dict[str, Any], *, run_key: str, re
         desired_state.requeue(client, wanted, run_key=run_key, reason=reason, automation_id=continuing)
     else:
         desired_state.record_outcome(client, wanted, state="waiting", run_key=run_key,
-                                     reason=f"{reason} No automation continues it: run `papyrus stories localize` again, or name one with `languages.auto`.")
+                                     reason=f"{reason} No automation continues it: run `papyrus stories localizations create` again, or name one with `languages.auto`.")
 
 
 def localize_story(client, *, story: str, language: str, ceiling_usd: float | None = None, source_version: int | None = None, automation_id: str | None = None,

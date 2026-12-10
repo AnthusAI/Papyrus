@@ -184,4 +184,4 @@ def research_created(context, story, direction):
 def no_list_pauses(context):
     call(context, "papyrus", command="procedures --help")
     text = context.answer["result"]["text"]
-    assert "list-runs" in text and "list-pauses" not in text, text
+    assert "runs list" in text and "pauses list" not in text, text

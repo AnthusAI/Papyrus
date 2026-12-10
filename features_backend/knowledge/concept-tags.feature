@@ -3,7 +3,7 @@ Feature: An editor or an agent tags a story or a Reference with an existing conc
   A story or a Reference is tagged with a concept by one edge: `tagged_with`, from the story or Reference to an accepted SemanticNode, current, with
   `provenance` human (a signed-in person) or derived (an agent) and the kind `item.concept` or `reference.concept`. `mentions` stays for text the enrichment
   found, and `related_to` is the tag's older name: rows under it still exist and every reader accepts both until they are migrated. The commands
-  `papyrus stories link-concept` and `papyrus references link-concept <id> --concept NAME` (a grammar command, also on the hosted tools), and the agent tool `papyrus_link_concepts`, are the rigid way in: no option or field
+  `papyrus stories concepts link` and `papyrus references concepts link <id> --concept NAME` (a grammar command, also on the hosted tools), and the agent tool `papyrus_link_concepts`, are the rigid way in: no option or field
   chooses a predicate or a state, a concept is never created, and a name must match exactly (node key, hashtag, or name or alias, ignoring case) or the
   command lists the closest accepted concepts. A tag that already exists in any accepted form is left alone, and a tag a person rejected stays rejected.
   Each concept line says whether it has a public wiki page, because a story shows a concept as a link only once a page exists. `papyrus stories list-link-problems`

@@ -317,7 +317,7 @@ class CommandTest(unittest.TestCase):
 
 
 class LinkStoryRerenderOutcomeTest(unittest.TestCase):
-    """The re-render after ``stories link-story`` reports the same three outcomes."""
+    """The re-render after ``stories related link`` reports the same three outcomes."""
 
     def run_with(self, result: dict) -> dict:
         client = mock.Mock()

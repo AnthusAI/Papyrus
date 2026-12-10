@@ -3,7 +3,7 @@
 When a Story written in the site's primary language is published (a new version, or its first), :func:`request_translations` writes one desired-state
 record per enabled language other than the primary (``desired_state.want``): the newest published source version to translate, the Automation that runs
 the translation procedure and whether a clean result publishes. Nothing here calls a model or starts a run. The records are the durable trigger: the
-dispatcher (``dispatch.py``) reacts to them on the site's runner, and ``papyrus stories localize --all`` finds anything a failure left behind.
+dispatcher (``dispatch.py``) reacts to them on the site's runner, and ``papyrus stories localizations create --all`` finds anything a failure left behind.
 
 Once per change: a record already naming this very source text (same content hash) is left alone unless its run failed or stopped, so a publish that
 changes nothing, or the same version announced twice, requests nothing. A newer publish overwrites the record (coalescing): an older run that is still
@@ -47,7 +47,7 @@ def site_automation(client, settings: dict[str, Any] | None = None) -> str | Non
 def request_after_publish(client, item_id: str) -> None:
     """The one call every publish makes (``publishing.publish_item``, which the console, the command line, a schedule and an import all end in): request the
     Story's translations and say what happened in the log, whatever it was. A skip names its reason; a failure names its cause. It never raises: the publish is
-    already done, and ``papyrus stories localize --all`` writes any request that was not."""
+    already done, and ``papyrus stories localizations create --all`` writes any request that was not."""
     try:
         outcome = request_translations(client, item_id)
     except Exception as error:  # noqa: BLE001 - the publish stands; the log names the cause and the backfill command repairs it
@@ -61,7 +61,7 @@ def request_after_publish(client, item_id: str) -> None:
 
 def request_translations(client, item_id: str, *, settings: dict[str, Any] | None = None, now: str | None = None) -> dict[str, Any]:
     """After ``item_id`` was published: request its translations. Returns ``{"requested": [record ids], "reason": why none}``. Raises when a record cannot be
-    written (:func:`request_after_publish` reports it; the publish itself is already done and the next ``papyrus stories localize --all`` writes what is missing)."""
+    written (:func:`request_after_publish` reports it; the publish itself is already done and the next ``papyrus stories localizations create --all`` writes what is missing)."""
     settings = settings or settings_from(GraphQLEditorialStore(execute=client.graphql, tenant_id=getattr(client, "tenant_id", None)))
     serving = serving_languages(settings)
     if serving.auto is None:

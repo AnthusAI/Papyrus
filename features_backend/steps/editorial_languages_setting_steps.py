@@ -1,4 +1,4 @@
-"""`papyrus guidelines list-languages` and the describeEditorialLanguages query (features_backend/translation/editorial-languages-setting.feature). In-memory store; no network."""
+"""`papyrus guidelines languages list` and the describeEditorialLanguages query (features_backend/translation/editorial-languages-setting.feature). In-memory store; no network."""
 
 from __future__ import annotations
 

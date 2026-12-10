@@ -6,7 +6,7 @@ The editorial verbs run on the hosted tools too; a verb that only a person may r
 from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb, RID
 
-GROUP = Group("procedures", "Automation", "Procedures, their runs and agents.", ("Discover", "Run & Steer", "Deploy"), cli_migrated=True)
+GROUP = Group("procedures", "Automation", "Procedures, their runs and agents.", ("Discover", "Run & Steer", "Deploy"), cli_migrated=True, sub_nouns={"runs": "Runs of a procedure.", "pauses": "The pauses procedure runs are waiting at.", "overdue": "Procedure runs that are overdue."})
 
 AGENT = Positional("agent", "agent")
 RUN = Positional("run", "run")
@@ -18,15 +18,15 @@ VERBS: tuple[Verb, ...] = (
          "so it is for editors and admins.", ("papyrus procedures list",)),
     Verb("procedures:show", "procedures", "show", "Discover", "Read one procedure.",
          "Read one procedure (automation) by its id: its trigger, input, limits, router link and last run.", ("papyrus procedures show daily-digest",), positionals=(RID,)),
-    Verb("procedures:list-runs", "procedures", "list-runs", "Discover", "List a procedure's recent runs.",
+    Verb("procedures:runs-list", "procedures", "list", "Discover", "List a procedure's recent runs.",
          "List a procedure's recent runs, newest first, with outcome, cost and the Story each touched, and the runs of the same procedure that another automation started. The site returns "
-         "its ten most recent; --limit N (1 to 10) asks for fewer.", ("papyrus procedures list-runs daily-digest --limit 5",), positionals=(RID,)),
-    Verb("procedures:show-run", "procedures", "show-run", "Discover", "Read one run, with what it wrote.",
+         "its ten most recent; --limit N (1 to 10) asks for fewer.", ("papyrus procedures runs list daily-digest --limit 5",), positionals=(RID,), sub_noun="runs"),
+    Verb("procedures:runs-show", "procedures", "show", "Discover", "Read one run, with what it wrote.",
          "Read one run by its run id: status, outcome, cost, tools used, and what it wrote in order and in words. A run that did not complete, or whose agent does not list its writes, "
-         "has none to show; a note says why.", ("papyrus procedures show-run run-123",), positionals=(RUN,)),
-    Verb("procedures:list-pauses", "procedures", "list-pauses", "Discover", "Show what is paused on the site.",
+         "has none to show; a note says why.", ("papyrus procedures runs show run-123",), positionals=(RUN,), sub_noun="runs"),
+    Verb("procedures:pauses-list", "procedures", "list", "Discover", "Show what is paused on the site.",
          "Show what is paused: the site and each agent the agent policy names, with who paused it, when and why. An admin reads the policy document. Not offered on the hosted tools.",
-         ("papyrus procedures list-pauses",)),
+         ("papyrus procedures pauses list",), sub_noun="pauses"),
     Verb("procedures:run", "procedures", "run", "Run & Steer", "Start a run of a procedure now.",
          "Start a run of a procedure now (Run now). --input is a JSON object of the procedure's inputs; leave it out to use the automation's own input, which is refused when that input "
          "names an item placeholder. A disabled or unlinked procedure is refused with the reason. With --auth iam on the command line, --dry-run says what would start and starts nothing. "
@@ -38,20 +38,20 @@ VERBS: tuple[Verb, ...] = (
          f"Redirect the agent for one subject: its latest wake for that subject goes on the queue again with your instruction (--say, or the body), which the run is given as steering "
          f"as written. A paused agent starts nothing. {PERSON}",
          ('papyrus procedures redirect fact-checker --subject story-1',), positionals=(AGENT,), body="say"),
-    Verb("procedures:wake-overdue", "procedures", "wake-overdue", "Run & Steer", "Wake now one Overdue record.",
+    Verb("procedures:overdue-wake", "procedures", "wake", "Run & Steer", "Wake now one Overdue record.",
          f"Wake now one Overdue record that a follow-up timer wakes: a Delivery, or the deadline of a soft review (Today lists them). --record is Delivery or ReviewRequest. It is refused, "
          f"sending nothing, when the record is not Overdue. {PERSON}",
-         ('papyrus procedures wake-overdue delivery-9 --record Delivery --reason "Timer missed"',), positionals=(RID,)),
+         ('papyrus procedures overdue wake delivery-9 --record Delivery --reason "Timer missed"',), positionals=(RID,), sub_noun="overdue"),
     Verb("procedures:pause", "procedures", "pause", "Run & Steer", "Pause one agent, or every agent on the site.",
          f"Pause one agent (name it) or every agent on the site (name none), with a reason: a new version of the agent policy with who, when and why. The runner reads the policy at the start "
          f"of every run, so the next run starts nothing. {PERSON}", ('papyrus procedures pause fact-checker --reason "Wrong dates"',), positionals=(AGENT,)),
     Verb("procedures:resume", "procedures", "resume", "Run & Steer", "Resume one agent, or the site.",
          f"Resume one agent or the site, with a reason, and send once each change wake the pause stopped; a timer's skipped ticks stay skipped. {PERSON}",
          ('papyrus procedures resume fact-checker --reason "Fixed"',), positionals=(AGENT,)),
-    Verb("procedures:undo-run", "procedures", "undo-run", "Run & Steer", "Undo what one run wrote.",
+    Verb("procedures:runs-undo", "procedures", "undo", "Run & Steer", "Undo what one run wrote.",
          f"Undo one run: take back what it wrote where the records still stand as the run left them, leave alone what somebody changed since, and list what cannot be taken back (a sent email, "
          f"a post) without touching it. Safe to run again; who and why are kept on the run record. {PERSON}",
-         ('papyrus procedures undo-run run-123 --reason "Rated the wrong Stories"',), positionals=(RUN,)),
+         ('papyrus procedures runs undo run-123 --reason "Rated the wrong Stories"',), positionals=(RUN,), sub_noun="runs"),
 )
 
 

@@ -53,7 +53,7 @@ def reader(context):
 @when('the editor asks for the Story and its evidence')
 def read_story(context):
     context.story = papyrus(context, 'stories', 'show', 'story')
-    context.evidence = papyrus(context, 'stories', 'list-evidence', 'story')
+    context.evidence = papyrus(context, "stories", "evidence", "list", 'story')
 
 
 @then('the tools return the current Story version and the evidence lineage')
@@ -195,12 +195,12 @@ def list_staff_tools(context):
 def declared_tools_offered(context):
     assert {tool["name"] for tool in context.result["tools"]} == {"papyrus", "papyrus_write"}
     offered = {"references show", "references search", "references approve", "references reject", "references set-rating", "assignments list", "assignments show",
-               "reviews list", "reviews show", "reviews answer", "stories list-evidence", "knowledge concepts show", "knowledge concepts search",
-               "knowledge proposals list", "stories link-concept", "stories link-reference"}
+               "reviews list", "reviews show", "reviews answer", "stories evidence list", "knowledge concepts show", "knowledge concepts search",
+               "knowledge proposals list", "stories concepts link", "stories references link"}
     assert offered <= context.available, offered - context.available
     for group in ("references", "assignments", "reviews", "knowledge"):
         assert context.help[group]["ok"] is True, context.help[group]
-    assert "link-concept" in context.help["stories"]["result"]["text"] and "approve" in context.help["references"]["result"]["text"]
+    assert "concepts link" in context.help["stories"]["result"]["text"] and "approve" in context.help["references"]["result"]["text"]
 
 
 @then('no Reference command is offered')
@@ -212,7 +212,7 @@ def no_reference_tool(context):
 @then('no assignment, review, evidence, Concept, knowledge or Story link command is offered, and the help and guides stop naming them')
 def no_unkeyed_tools(context):
     assert not {words for words in context.available if words.startswith(("assignments ", "reviews ", "knowledge "))}
-    assert not context.available & {"stories list-evidence", "stories link-concept", "stories link-reference"}
+    assert not context.available & {"stories evidence list", "stories concepts link", "stories references link"}
     assert context.help["assignments"]["ok"] is False and context.help["reviews"]["ok"] is False and context.help["knowledge"]["ok"] is False
     assert "link-concept" not in context.help["stories"]["result"]["text"]
     topics = {topic["name"] for topic in context.guides["result"]["topics"]}
@@ -599,7 +599,7 @@ def saved_draft_and_check(context):
 
 @when('the editor asks for the next Story procedure steps')
 def next_story_steps(context):
-    context.result = papyrus(context, 'stories', 'next-steps', 'story')
+    context.result = papyrus(context, "stories", "procedure", "show", 'story')
 
 
 @then('the direction and research steps are reported as unknown')
@@ -713,7 +713,7 @@ def two_version_story(context):
 
 @when("the editor lists the Story's versions")
 def list_versions(context):
-    context.result = papyrus(context, 'stories', 'list-versions', 'x')["versions"]
+    context.result = papyrus(context, "stories", "versions", "list", 'x')["versions"]
 
 
 @then('no version carries its text')

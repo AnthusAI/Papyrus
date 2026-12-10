@@ -1,5 +1,5 @@
 Feature: Finished copy written by a person or another agent is attached as a Story's translation
-  A published English Story is translated by a model (`papyrus stories localize`), and a person corrects a published translation
+  A published English Story is translated by a model (`papyrus stories localizations create`), and a person corrects a published translation
   (`papyrus stories correct-translation`). Neither takes copy that was written separately and is already finished. The command
   `papyrus stories import-translation` does: it saves the copy as the next version of the sibling lineage `<story>--<language>`, the way the
   translation procedure saves one, as an unpublished companion edition of the English version it pairs with. The version's author is the writer, and its
@@ -11,7 +11,7 @@ Feature: Finished copy written by a person or another agent is attached as a Sto
   until the writer fixes the copy and imports it again or records that step skipped with a reason; nothing is held and no review request is raised. The copy must line up with the English
   block for block, and it must not change a link, a credit or a figure; a copy that does not, or that asks for a language the site does not write in, an
   unpublished Story or a translation, is refused and nothing is saved. The Story's translation request is written finished so that
-  `papyrus stories localize --all` counts the language up to date and leaves the copy alone. Importing never publishes.
+  `papyrus stories localizations create --all` counts the language up to date and leaves the copy alone. Importing never publishes.
 
   Background:
     Given the published English Story "story-waymo" version 3 in the Machines on Machines newsroom

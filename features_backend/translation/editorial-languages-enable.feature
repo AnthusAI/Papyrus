@@ -22,10 +22,10 @@ Feature: A language is enabled and disabled with the languages command
     Then the command output says "Did enable es-419: written, translated and checked, not public"
     And the command output says "Did import the starter pack word-choice-es-419"
     And the command output says "Saved."
-    And the command output says "papyrus guidelines save-version --kind writing --language es-419 --body-file OVERLAY.json"
+    And the command output says "papyrus guidelines save-revision --kind writing --language es-419 --body-file OVERLAY.json"
     And the command output says "register (usted or tu)"
-    And the command output says "papyrus guidelines save-version --kind glossary --language es-419"
-    And the command output says "papyrus stories localize LINEAGE --language es-419"
+    And the command output says "papyrus guidelines save-revision --kind glossary --language es-419"
+    And the command output says "papyrus stories localizations create LINEAGE --language es-419"
     And the command output says "--set-public es-419"
 
   Scenario: A dry run says what would happen and writes nothing

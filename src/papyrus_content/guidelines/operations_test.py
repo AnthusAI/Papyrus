@@ -67,7 +67,7 @@ def save(backend, identity, document, *, reason="Change", kind="writing", sectio
 
 def test_the_table_has_the_five_guideline_operations_and_they_are_staff_operations_of_the_guidelines_group():
     assert NAMES == ["guidelines_get", "guidelines_resolve", "guidelines_diff", "guidelines_save", "guidelines_history"]
-    assert [item.command for item in GUIDELINES] == [f"papyrus guidelines {word}" for word in ("show", "resolve", "diff", "save-version", "list-versions")]
+    assert [item.command for item in GUIDELINES] == [f"papyrus guidelines {word}" for word in ("show", "resolve", "versions diff", "save-revision", "versions list")]
     assert [item.effect for item in GUIDELINES] == ["read", "read", "read", "write", "read"]
     assert all(item.audience == "staff" and item.agent_allowed and item.summary.endswith(".") for item in GUIDELINES)
     assert set(GUIDELINE_HANDLERS) == set(NAMES)
@@ -96,8 +96,8 @@ def test_every_guideline_operation_has_a_grammar_verb_that_runs_it():
     from papyrus_content.command_registry import BY_PATH
 
     for entry in COMMANDS:
-        assert ("guidelines", entry["words"][0]) in BY_PATH, entry["words"]
-    assert {entry["words"][0] for entry in COMMANDS} == {"show", "resolve", "diff", "save-version", "list-versions"}
+        assert ("guidelines", *entry["words"]) in BY_PATH, entry["words"]
+    assert {entry["words"][0] for entry in COMMANDS} == {"show", "resolve", "versions", "save-revision"}
 
 
 def argv_for(item, arguments, tmp_path):

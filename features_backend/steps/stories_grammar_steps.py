@@ -66,7 +66,7 @@ def complete_step(context, step):
     from papyrus_content.command_runner import ToolError
 
     try:
-        context.answer = unified(context.staff, "papyrus_write", f"stories complete-step story-1 --step {step}")
+        context.answer = unified(context.staff, "papyrus_write", f"stories steps complete story-1 --step {step}")
     except ToolError as error:   # the hosted handler turns this into the invalid_argument envelope
         context.answer = {"ok": False, "error": {"code": error.code, "message": error.message}}
 
@@ -78,7 +78,7 @@ LONG_REFUSAL = "This step needs a person's own words, quoted from them. " * 30
 def long_refusal_site(context):
     context.site = Site(setStoryStep=lambda variables: json.dumps({"ok": False, "errors": [{"code": "delegation-required", "message": LONG_REFUSAL}]}))
     context.staff = Staff(context.site)
-    context.staff.story_next_steps = lambda principal, lineageId: {"procedure": {"steps": [{"key": "review_people"}]}}   # the Story's procedure names the step
+    context.staff.story_procedure_show = lambda principal, lineageId: {"procedure": {"steps": [{"key": "review_people"}]}}   # the Story's procedure names the step
 
 
 @then("the refusal is shown whole, not cut short")
@@ -93,8 +93,8 @@ def lists_steps(context):
 
 @when("the editor schedules the version and then cancels the schedule")
 def schedule_and_cancel(context):
-    unified(context.staff, "papyrus_write", "stories schedule-publish story-1 --version-id story-1-v1 --at '2099-01-01 09:00'")
-    unified(context.staff, "papyrus_write", "stories cancel-schedule story-1")
+    unified(context.staff, "papyrus_write", "stories schedule story-1 --version-id story-1-v1 --at '2099-01-01 09:00'")
+    unified(context.staff, "papyrus_write", "stories clear-schedule story-1")
 
 
 @then("the site was asked to schedule that version and then to clear it")

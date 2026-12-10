@@ -60,12 +60,12 @@ def _handler(context, name, answer):
     context.add_cleanup(started.stop)
 
 
-@given('the hosted handler of "references link-reference" answers with a link that was written')
+@given('the hosted handler of "references related link" answers with a link that was written')
 def link_handler(context):
     _handler(context, "reference_link_reference", LINK)
 
 
-@given('the hosted handler of "guidelines show-editorial-context" answers with a context pack')
+@given('the hosted handler of "guidelines context show" answers with a context pack')
 def pack_handler(context):
     _handler(context, "guideline_editorial_context", PACK)
 

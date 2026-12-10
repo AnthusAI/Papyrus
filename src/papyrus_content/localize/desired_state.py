@@ -1,7 +1,7 @@
 """The desired-state record that starts a translation run (docs/plans/multilingual-publishing.md, "Once per change, no O(N)").
 
 One ``LocalizationRequest`` row per language group and language (id ``{languageGroupId}#{language}``), holding the newest source version that
-should be translated. Whoever wants a translation writes it: ``papyrus stories localize`` today, the English publish next (M2, PPY-251157).
+should be translated. Whoever wants a translation writes it: ``papyrus stories localizations create`` today, the English publish next (M2, PPY-251157).
 A newer request overwrites the older one (coalescing); a run reads the row before it translates and stops, writing nothing, when the row
 names a newer source than the one it was started for, so an out-of-order run never replaces newer work. The run records its outcome on the row
 (``state``: wanted, started, saved, waiting, failed, stopped, unchanged, published; ``runKey``; ``reason``), so the row also answers "where does the
@@ -51,7 +51,7 @@ def settled(client, *, source: dict[str, Any], language: str, requested_by: str,
             now: str | None = None) -> dict[str, Any]:
     """Writes the request for ``source`` and ``language`` already finished (``saved``), for a translation that was not made by a run: finished
     copy a person or an agent wrote (``import_copy``). The request names no automation and never asks for a publish, so the dispatcher leaves it alone, and
-    ``papyrus stories localize --all`` counts the language of this Story as up to date for exactly this source text."""
+    ``papyrus stories localizations create --all`` counts the language of this Story as up to date for exactly this source text."""
     if state != "saved":
         raise ValueError("A request settled without a run is saved.")
     now = now or utc_now_iso()
@@ -67,7 +67,7 @@ def current(client, language_group: str, language: str) -> dict[str, Any] | None
 def stale_reason(record: dict[str, Any] | None, source: dict[str, Any]) -> str | None:
     """Why a run for ``source`` must not translate: no request exists, or the request names a newer source. None when it may run."""
     if record is None:
-        return "no translation is requested for this Story and language (papyrus stories localize writes the request)"
+        return "no translation is requested for this Story and language (papyrus stories localizations create writes the request)"
     if int(record.get("sourceVersionNumber") or 0) > int(source.get("versionNumber") or 0):
         return f"a newer source (version {record['sourceVersionNumber']}) is requested; this run was for version {source.get('versionNumber')}"
     return None

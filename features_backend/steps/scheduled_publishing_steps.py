@@ -615,7 +615,7 @@ def _show_blocked(context, number, message) -> None:
 
 @then('the list has one line: "{title}", version {number:d}, scheduled, "{label}", by {who}')
 def _list_line(context, title, number, label, who) -> None:
-    lines = [columns for columns in context.output if columns[:2] == ["stories", "list-scheduled"] and columns[2] == LINEAGE]
+    lines = [columns for columns in context.output if columns[:2] == ["stories", "scheduled", "list"] and columns[2] == LINEAGE]
     assert len(lines) == 1 and lines[0][3:6] == [title, f"version {number}", "scheduled"] and lines[0][6].startswith(label) and lines[0][7] == f"by {who.lower()}", lines
 
 
@@ -725,12 +725,12 @@ def _hour_counted(context) -> None:
 
 @then("the output says there is no suggestion yet")
 def _out_none(context) -> None:
-    assert context.output[0][:3] == ["stories", "suggest-publish-time", "none"] and context.output[0][3] == NO_HISTORY, context.output
+    assert context.output[0][:3] == ["stories", "times", "suggest", "none"] and context.output[0][3] == NO_HISTORY, context.output
 
 
 @then('the output suggests "{label}"')
 def _out_suggests(context, label) -> None:
-    assert context.output[0][:3] == ["stories", "suggest-publish-time", label], context.output
+    assert context.output[0][:3] == ["stories", "times", "suggest", label], context.output
 
 
 @then('the tool answers with the suggestion "{label}"')

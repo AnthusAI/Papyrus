@@ -1451,7 +1451,7 @@ def _save_cli(context, stars, amount):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "prices.json"
         path.write_text(json.dumps({"prices": PRICES}))
-        run_cli(context, f"papyrus announcements update-settings --mode dry_run --add-rule types=article min-stars={stars} --budget {amount} "
+        run_cli(context, f"papyrus announcements settings update --mode dry_run --add-rule types=article min-stars={stars} --budget {amount} "
                          f"--billing-cycle-day 1 --label-confirmed --input-file {path}")
 
 

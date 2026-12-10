@@ -1,4 +1,4 @@
-"""Steps for features_backend/stories/story-rated.feature that read `stories next-steps` output."""
+"""Steps for features_backend/stories/story-rated.feature that read `stories procedure show` output."""
 from behave import then
 
 

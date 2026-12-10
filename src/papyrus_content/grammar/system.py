@@ -80,15 +80,15 @@ OPERATOR_AND_SESSION_VERBS: tuple[Verb, ...] = (
 # --- end operator and session groups ---
 
 VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
-    Verb("system:deployments-status", "system", "status", "Inspect", "Show the recent build and deploy jobs.",
+    Verb("system:deployments-show", "system", "show", "Inspect", "Show the recent build and deploy jobs.",
          f"Show the recent jobs of each configured build: the CMS, the reader and the staging build, each with status, kind, commit and times. --limit sets how many jobs to show per build (1 to 20, default 5). {ADMIN}",
-         ("papyrus system deployments status", "papyrus system deployments status --limit 10"), sub_noun="deployments", lane=SYSTEM_READ),
-    Verb("system:costs-summary", "system", "summary", "Inspect", "Show what the site's AI work has cost this day, week and month.",
+         ("papyrus system deployments show", "papyrus system deployments show --limit 10"), sub_noun="deployments", lane=SYSTEM_READ),
+    Verb("system:costs-show", "system", "show", "Inspect", "Show what the site's AI work has cost this day, week and month.",
          f"Show the AI spend of the site in the current budget cycles: dollars, calls, calls with no price on file (a total with any is partial) and whether runs are halted and why. --period shows one cycle; "
-         f"--responsibility shows one agent's spend. {ADMIN}", ("papyrus system costs summary", "papyrus system costs summary --period week --responsibility rating"), sub_noun="costs", lane=SYSTEM_READ),
-    Verb("system:corpora-status", "system", "status", "Inspect", "Show each corpus, its catalog file and whether it matches the records.",
+         f"--responsibility shows one agent's spend. {ADMIN}", ("papyrus system costs show", "papyrus system costs show --period week --responsibility rating"), sub_noun="costs", lane=SYSTEM_READ),
+    Verb("system:corpora-show", "system", "show", "Inspect", "Show each corpus, its catalog file and whether it matches the records.",
          f"Show the site's corpora: role, item count, the catalog file in storage (exists, size, when it changed) and any issue (a catalog file that is missing, cannot be read, or lists a different number of items than the records). "
-         f"--corpus-key shows one. {ADMIN}", ("papyrus system corpora status", "papyrus system corpora status --corpus-key mom"), sub_noun="corpora", lane=SYSTEM_READ),
+         f"--corpus-key shows one. {ADMIN}", ("papyrus system corpora show", "papyrus system corpora show --corpus-key mom"), sub_noun="corpora", lane=SYSTEM_READ),
     Verb("system:config-show", "system", "show", "Inspect", "Show the site's deployed configuration and settings.",
          f"Show what the site was deployed with (publication, tenant, versions, which MCP features are on), its editorial settings (checks on or off, languages) and its publish approval setting. {ADMIN}",
          ("papyrus system config show",), sub_noun="config", lane=SYSTEM_READ),
@@ -199,4 +199,4 @@ def _costs(result: dict, arguments: dict) -> list[str]:
     return lines
 
 
-TEXT_RENDERERS = {"system deployments status": _deployments, "system costs summary": _costs}
+TEXT_RENDERERS = {"system deployments show": _deployments, "system costs show": _costs}

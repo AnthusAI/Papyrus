@@ -98,7 +98,7 @@ export type TrailAttachment = {
   byteSize: number | null;
 };
 
-/** An AI agent's note on the story (`stories add-note --agent`): a `ModelAttachment` owned by the story, never a Message. Always shown as AI. */
+/** An AI agent's note on the story (`stories notes create --agent`): a `ModelAttachment` owned by the story, never a Message. Always shown as AI. */
 export type TrailAgentNote = {
   id: string;
   /** The agent's name, a label only; who ran it is recorded by the backend. */

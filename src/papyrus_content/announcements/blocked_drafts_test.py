@@ -41,7 +41,7 @@ def settings(monkeypatch):
 
 def test_each_reason_names_the_action_that_moves_it():
     row = {"id": "delivery-9", "version": 3}
-    assert "save-draft delivery-9 --replaces 3" in blocked_drafts.next_step({**row, "blockedReason": CHECK_FAILED_CODE})
+    assert "save-revision delivery-9 --replaces 3" in blocked_drafts.next_step({**row, "blockedReason": CHECK_FAILED_CODE})
     assert "set-delivery-review delivery-9 --approval none" in blocked_drafts.next_step({**row, "blockedReason": CHECK_FAILED_CODE})
     assert "papyrus announcements resume" in blocked_drafts.next_step({**row, "blockedReason": PAUSED_CODE})
     assert "set-budget" in blocked_drafts.next_step({**row, "blockedReason": BUDGET_REACHED_CODE})

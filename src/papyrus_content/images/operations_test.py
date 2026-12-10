@@ -218,13 +218,13 @@ def test_an_unknown_operation_is_an_error_not_a_crash():
 
 
 @pytest.mark.parametrize("argv, arguments, path", [
-    (["list-candidates"], {}, "roundId"),
-    (["list-candidates", "r1", "--bogus", "x"], None, "--bogus"),
-    (["list-candidates", "r1", "r2"], None, "arguments"),
+    (["candidates", "list"], {}, "roundId"),
+    (["candidates", "list", "r1", "--bogus", "x"], None, "--bogus"),
+    (["candidates", "list", "r1", "r2"], None, "arguments"),
     (["show-style", "--version", "two"], None, "--version"),
     (["show-style", "--version", "0"], {"version": 0}, "version"),
     (["generate", "--story", "s", "--use", "banner", "--brief", "x"], {"target": {"kind": "story", "lineageId": "s"}, "use": "banner", "brief": "x"}, "use"),
-    (["discard", "--reason", "x"], {"reason": "x"}, ""),
+    (["candidates", "discard", "--reason", "x"], {"reason": "x"}, ""),
     (["generate", "--story", "s", "--use", "cover", "--brief", "x", "--image-type="], {"target": {"kind": "story", "lineageId": "s"}, "use": "cover", "brief": "x", "imageType": ""}, "imageType"),
     (["search", "--story", "s", "--image-type="], {"target": {"kind": "story", "lineageId": "s"}, "imageType": ""}, "imageType"),
 ])
@@ -270,7 +270,7 @@ def test_dry_run_checks_the_input_and_calls_nothing():
     status, envelope = run_cli(["generate", "--story", "s", "--use", "cover", "--brief", "a cabinet", "--speed", "batch", "--dry-run"], handlers)
     assert status == 0 and called == []
     assert envelope["result"] == {"dryRun": True, "input": {"target": {"kind": "story", "lineageId": "s"}, "use": "cover", "brief": "a cabinet", "speed": "batch"}}
-    assert run_cli(["list-candidates", "r1", "--dry-run"])[1]["error"]["details"]["path"] == "--dry-run"   # reads have nothing to preview
+    assert run_cli(["candidates", "list", "r1", "--dry-run"])[1]["error"]["details"]["path"] == "--dry-run"   # reads have nothing to preview
     assert run_cli(["generate", "--dry-run"])[1]["error"]["code"] == "invalid_input"
 
 
@@ -294,12 +294,11 @@ def test_a_handler_error_keeps_its_code_details_and_retry_flag():
 
 def test_the_routes_and_their_usage_come_from_the_generated_spec():
     tree = images_cli.route_tree()
-    assert set(tree) == {"show-style", "diff-style", "save-style", "list-style-versions", "resolve-style", "draft-style", "add-style-example", "remove-style-example",
-                         "show-capabilities", "brief", "preview-prompt", "search", "generate", "list-candidates", "show-candidate", "list", "retry", "iterate", "select", "unapply",
-                         "review", "review-queue", "apply", "discard", "figure"}
+    assert set(tree) == {"show-style", "diff-style", "save-style", "list-style-versions", "style", "examples", "capabilities", "brief", "prompt", "search", "generate", "candidates", "list",
+                         "retry", "iterate", "unapply", "review", "review-queue", "apply", "figure"}
     assert set(tree["figure"]) == {"add"}
     assert images_cli.usage_for(["generate"]).startswith("Usage: papyrus images generate [--story ID | --reference ID] [--section TEXT]")
-    assert "[--dry-run]" in images_cli.usage_for(["generate"]) and "[--dry-run]" not in images_cli.usage_for(["list-candidates"])
+    assert "[--dry-run]" in images_cli.usage_for(["generate"]) and "[--dry-run]" not in images_cli.usage_for(["candidates", "list"])
 
 
 def test_the_generator_script_exists_where_the_docs_say():

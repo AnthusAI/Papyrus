@@ -72,17 +72,17 @@ def _save_version_fails(context):
 
 @when('the story edge checks move the Story to "{stage}"')
 def _move(context, stage):
-    _go(context, f"stories move-stage {_lineage(context)} {quote(_site(context), _lineage(context))} --stage {stage} --json")
+    _go(context, f"stories set-stage {_lineage(context)} {quote(_site(context), _lineage(context))} --stage {stage} --json")
 
 
 @when('the story edge checks move the Story to "{stage}" and the save fails')
 def _move_fails(context, stage):
-    _go(context, f"stories move-stage {_lineage(context)} {quote(_site(context), _lineage(context))} --stage {stage} --json",
+    _go(context, f"stories set-stage {_lineage(context)} {quote(_site(context), _lineage(context))} --stage {stage} --json",
         patches=[mock.patch("papyrus_content.story_reporting.move_story_stage", side_effect=RuntimeError("Not Authorized"))])
 
 
 def _link(context, extra="", patches=(), actor="Ada Example via cli"):
-    _go(context, f"stories link-reference {_lineage(context)} --reference {REFERENCE} --role consulted {extra}".strip(), patches=patches, actor=actor)
+    _go(context, f"stories references link {_lineage(context)} --reference {REFERENCE} --role consulted {extra}".strip(), patches=patches, actor=actor)
 
 
 @when("the story edge checks link the Reference and the save fails")

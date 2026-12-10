@@ -1,7 +1,7 @@
 Feature: The CLI publish commands say honestly whether a page went live
   An operator publishes a story from the command line. Publishing has two halves: the published records in the data,
   and the page that the projection writes to the site. The command must never report success when only the first half
-  happened, must not let a story go live at a throwaway address, and must not let a board move pass for a publish: `stories move-stage` refuses the published stage and names `stories publish`.
+  happened, must not let a story go live at a throwaway address, and must not let a board move pass for a publish: `stories set-stage` refuses the published stage and names `stories publish`.
 
   Scenario: A signed-in publish triggers the projection through the newsroom's own publish mutation
     Given a site that projects its pages

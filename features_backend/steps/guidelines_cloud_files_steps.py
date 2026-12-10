@@ -75,7 +75,7 @@ def guard_of(context, section=None, language=None):
 
 
 def save_folder(context, folder, *, reason="Files", section=None, guard=None):
-    argv = ["save-files", str(folder), "--kind", "writing", "--reason", reason, "--version-id", guard or guard_of(context, section)]
+    argv = ["files", "save-revision", str(folder), "--kind", "writing", "--reason", reason, "--version-id", guard or guard_of(context, section)]
     argv += ["--section", section] if section else []
     context.status, context.answer = run(context.backend, context.files, argv)
     return context.answer
@@ -140,7 +140,7 @@ def step_version_files(context, number):
 @then("exporting the writing guidelines to a new folder gives every file byte for byte as it was in the folder")
 def step_export(context):
     target = Path(context.tmp.name) / "exported"
-    status, answer = run(context.backend, context.files, ["export-files", str(target), "--kind", "writing"])
+    status, answer = run(context.backend, context.files, ["files", "export", str(target), "--kind", "writing"])
     assert status == 0 and answer["ok"], answer
     exported = {path.relative_to(target).as_posix(): path.read_bytes() for path in target.rglob("*") if path.is_file()}
     assert exported == {path: text.encode("utf-8") for path, text in context.files_in.items()}
@@ -409,7 +409,7 @@ def step_hand_same(context):
 
 @then("a diff of the same folder lists the check as skipped because it is not drawn from these guidelines")
 def step_skipped(context):
-    status, answer = run(context.backend, context.files, ["diff-files", str(context.last_folder), "--kind", "writing"])
+    status, answer = run(context.backend, context.files, ["files", "diff", str(context.last_folder), "--kind", "writing"])
     plan = answer["result"]["policyPlan"]
     assert any(step["policy"] == "guideline-plain-claims" and step["action"] == "skipped" for step in plan), plan
 

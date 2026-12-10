@@ -34,12 +34,12 @@ def _tag(context, kind: str, target: str, concept: str, extra: str = "") -> None
     from papyrus_content.command_grammar import CommandLineError, Run, parse_command, tokenize
     from papyrus_content.story_operations import Caller, Services, run_story_operation
 
-    # `papyrus stories link-concept` is a grammar command that runs on the site: parse it as typed, then run the operation as the signed-in person.
+    # `papyrus stories concepts link` is a grammar command that runs on the site: parse it as typed, then run the operation as the signed-in person.
     lineage = TARGETS.get(target, ("story", target))[1]
     context.failure = None
     context.out = context.err = ""
     try:
-        parsed = parse_command(tokenize(f"stories link-concept {lineage} --concept {shlex.quote(concept)} {extra}".strip()))
+        parsed = parse_command(tokenize(f"stories concepts link {lineage} --concept {shlex.quote(concept)} {extra}".strip()))
         if not isinstance(parsed, Run):
             raise CommandLineError("this command was not run")
     except CommandLineError as error:
@@ -52,14 +52,14 @@ def _tag(context, kind: str, target: str, concept: str, extra: str = "") -> None
     lines, warnings = [], []
     for row in answer["concepts"]:
         page = "public page" if row["publicPage"] else "no public page"
-        lines.append("\t".join(["stories", "link-concept", row["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]))
+        lines.append("\t".join(["stories", "concepts", "link", row["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]))
         if row.get("warning"):
-            warnings.append(f"stories\tlink-concept\twarning\t{row['warning']}")
+            warnings.append(f"stories\tconcepts-link\twarning\t{row['warning']}")
     context.out, context.err = "\n".join(lines) + "\n", "\n".join(warnings) + "\n"
 
 
 def _tag_reference(context, target: str, concept: str) -> None:
-    """`papyrus references link-concept` is the grammar handler now: it answers with the tag row, which this prints in the tab-separated shape the Then steps read."""
+    """`papyrus references concepts link` is the grammar handler now: it answers with the tag row, which this prints in the tab-separated shape the Then steps read."""
     from papyrus_content.command_runner import Principal, StaffReads, ToolError
 
     context.failure = None
@@ -71,8 +71,8 @@ def _tag_reference(context, target: str, concept: str) -> None:
         return
     row = answer["concept"]
     page = "public page" if row["publicPage"] else "no public page"
-    context.out = "\t".join(["references", "link-concept", answer["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]) + "\n"
-    context.err = f"references\tlink-concept\twarning\t{row['warning']}\n" if row.get("warning") else ""
+    context.out = "\t".join(["references", "concepts", "link", answer["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]) + "\n"
+    context.err = f"references\tconcepts-link\twarning\t{row['warning']}\n" if row.get("warning") else ""
 
 
 @given('a site with a published article "A big story", an accepted Reference, and these concepts: an accepted "Voice Cloning" with a public page, an accepted "Unpublished idea" with none, accepted "Translation" concepts of three kinds, and a rejected "Spam"')

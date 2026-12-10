@@ -3,22 +3,22 @@ from ._text import tolerant
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb, ID, REV_FLAGS, STALE
 from ._wrapped import TAKES_ITS_FLAGS, wrapped
 
-GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True)
+GROUP = Group("references", "Daily & Discovery", "Sources the newsroom has collected, to accept or reject.", ("Discover", "Curate", "Links", "Intake", "Text & metadata", "Classify & prove", "Maintain"), cli_migrated=True, sub_nouns={"text": "A Reference's captured text.", "concepts": "The Concepts a Reference is tagged with.", "related": "The References a Reference is linked to."})
 
 VERBS: tuple[Verb, ...] = (
     Verb("references:show", "references", "show", "Discover", "Read one Reference with its version-id and revision.",
          "Read a current Reference: its title, source address, star rating, curation status, section, the Cyclotron's prediction and the progress of its intake (capture and prediction). The version-id and revision it prints are what approve, reject, set-rating, clear-rating and set-section must quote.",
          ("papyrus references show ref-123",), positionals=(ID,), card=True),
     # --- references curation (PPY-617c64) ---
-    Verb("references:read-text", "references", "read-text", "Discover", "Read a slice of a Reference's captured text.",
+    Verb("references:text-show", "references", "show", "Discover", "Read a slice of a Reference's captured text.",
          "Read the text the newsroom captured for a Reference, a slice at a time. --offset is where to start (default 0) and --length how many characters to return (1 to 50000, default 20000). "
          "The answer says the total length, whether the capture was cut short, and the offset to pass next. A Reference with no captured text says so.",
-         ("papyrus references read-text ref-123", "papyrus references read-text ref-123 --offset 20000 --length 20000"), positionals=(ID,)),
-    Verb("references:add", "references", "add", "Curate", "Add a source by its address; it is approved at once.",
+         ("papyrus references text show ref-123", "papyrus references text show ref-123 --offset 20000 --length 20000"), positionals=(ID,), sub_noun="text"),
+    Verb("references:create", "references", "create", "Curate", "Add a source by its address; it is approved at once.",
          "Add a web address as a Reference. A source added by hand is approved at once and never waits in the pending queue; --stars also rates it (1 to 5) and --section files it in a section (a title, slug or id). "
          "--title and --rationale are required: say what the source is and why it belongs. An address that is already a Reference is not added twice; if it was waiting for approval it is approved. "
          "An address a person already rejected stays rejected and the answer says so; use references approve to reverse that. The answer says the source is manual. It returns as soon as the Reference is recorded and approved; its text capture, preview and prediction continue on the site, and references show prints their progress.",
-         ('papyrus references add https://example.org/report --title "City budget report" --rationale "Primary source for the budget story" --stars 4 --section security',),
+         ('papyrus references create https://example.org/report --title "City budget report" --rationale "Primary source for the budget story" --stars 4 --section security',),
          positionals=(Positional("url", "url"),)),
     Verb("references:approve", "references", "approve", "Curate", "Accept a Reference into the newsroom's sources.",
          f"Accept the Reference. {STALE} --note records why.",
@@ -39,19 +39,19 @@ VERBS: tuple[Verb, ...] = (
          f"Put an accepted Reference in a section, named by its title, its slug or its id, or remove it from its section with --clear. Give one of --section and --clear. The approval, note and star rating are not changed. {STALE}",
          ("papyrus references set-section ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --section security", "papyrus references set-section ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --clear"),
          positionals=(ID,), flags=REV_FLAGS),
-    Verb("references:link-concept", "references", "link-concept", "Links", "Tag a Reference with an accepted Concept.",
+    Verb("references:concepts-link", "references", "link", "Links", "Tag a Reference with an accepted Concept.",
          "Tag the Reference with a Concept that already exists, named exactly by its node key, #hashtag, name or alias. A Concept is never created here. The answer says whether the tag was written or was already there, "
          "and whether the Concept has a public page. A tag a person rejected stays rejected. --note says why.",
-         ('papyrus references link-concept ref-123 --concept "city council"',), positionals=(ID,)),
-    Verb("references:unlink-concept", "references", "unlink-concept", "Links", "Remove a Concept tag from a Reference.",
+         ('papyrus references concepts link ref-123 --concept "city council"',), positionals=(ID,), sub_noun="concepts"),
+    Verb("references:concepts-unlink", "references", "unlink", "Links", "Remove a Concept tag from a Reference.",
          "Remove the Concept tag an editor or agent added to the Reference. The tag is rejected, not deleted, so it records who removed it and why (--note) and can be reinstated in the newsroom. "
          "A tag found by text extraction cannot be removed here; reject it in the newsroom. The answer says removed, or absent when there was no tag.",
-         ('papyrus references unlink-concept ref-123 --concept "city council" --note "Not about the council"',), positionals=(ID,)),
+         ('papyrus references concepts unlink ref-123 --concept "city council" --note "Not about the council"',), positionals=(ID,), sub_noun="concepts"),
     # --- references operator commands (legacy-routes slice): the editorial link between two References ---
-    Verb("references:link-reference", "references", "link-reference", "Links", "Link a Reference to another Reference.",
+    Verb("references:related-link", "references", "link", "Links", "Link a Reference to another Reference.",
          "Link the Reference to another Reference (--to) with --predicate: how they relate, one of the values in the usage line (the default is the first). --note says why. "
          "Linking the same pair with the same predicate again changes nothing. To tag a Reference with a Concept use link-concept; a Concept tag is refused here.",
-         ('papyrus references link-reference ref-123 --to ref-456 --predicate supports --note "Same budget figures"',), positionals=(ID,), flags={"toReference": "to"}),
+         ('papyrus references related link ref-123 --to ref-456 --predicate supports --note "Same budget figures"',), positionals=(ID,), flags={"toReference": "to"}, sub_noun="related"),
     # --- end references operator commands ---
 )
 
@@ -164,7 +164,7 @@ def _show(result: dict, arguments: dict) -> list[str]:
 
 @tolerant
 def _read_text(result: dict, arguments: dict) -> list[str]:
-    """The captured text, preceded by what a reviewer needs to trust it (the lines references read-text prints)."""
+    """The captured text, preceded by what a reviewer needs to trust it (the lines references text show prints)."""
     found = result["text"]
     if found is None:
         return [f"reference: {result.get('referenceId')}", f"url: {result.get('url')}",
@@ -181,8 +181,8 @@ def _read_text(result: dict, arguments: dict) -> list[str]:
 @tolerant
 def _link_reference(result: dict, arguments: dict) -> list[str]:
     """The two rows a link between two References prints."""
-    return [f"references\tlink-reference\t{result['reference']}\t{result['predicate']}\t{result['to']}\twrite",
-            f"references\tlink-reference\t{result.get('outcome')}\t{result.get('relationId')}"]
+    return [f"references\trelated-link\t{result['reference']}\t{result['predicate']}\t{result['to']}\twrite",
+            f"references\trelated-link\t{result.get('outcome')}\t{result.get('relationId')}"]
 
 
-TEXT_RENDERERS = {"references show": _show, "references read-text": _read_text, "references link-reference": _link_reference}
+TEXT_RENDERERS = {"references show": _show, "references text show": _read_text, "references related link": _link_reference}

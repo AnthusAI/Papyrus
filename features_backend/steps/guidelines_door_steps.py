@@ -327,14 +327,14 @@ def guard(context):
 
 
 def save_args(context, document, *, extra=()):
-    return ["save-version", "--kind", "writing", "--body-file", write_document(context, document), "--reason", "Narrowed", "--version-id", guard(context), *extra]
+    return ["save-revision", "--kind", "writing", "--body-file", write_document(context, document), "--reason", "Narrowed", "--version-id", guard(context), *extra]
 
 
 @when("an admin runs diff with a changed audience")
 def step_dry(context):
     context.before = created(context.backend)
     context.document = {**WRITING, "audience": "Engineers"}
-    context.status, context.answer = run(context.backend, context.files, ["diff", "--kind", "writing", "--body-file", write_document(context, context.document)])
+    context.status, context.answer = run(context.backend, context.files, ["versions", "diff", "--kind", "writing", "--body-file", write_document(context, context.document)])
 
 
 @then("the answer previews the audience change and nothing new is stored")
@@ -360,7 +360,7 @@ def step_v2(context, audience):
 def step_diff(context):
     context.before, context.writes = created(context.backend), len(context.backend.writes)
     path = write_document(context, {**WRITING, "tone": ["Brisk."], "constraints": []})
-    context.status, context.answer = run(context.backend, context.files, ["diff", "--kind", "writing", "--body-file", path])
+    context.status, context.answer = run(context.backend, context.files, ["versions", "diff", "--kind", "writing", "--body-file", path])
 
 
 @then("the answer lists the tone change and the removed constraint")
@@ -455,7 +455,7 @@ def step_identical(context):
         ops.test_every_example_fits_its_schemas_and_the_cli_and_the_mcp_tool_give_identical_json(item, pathlib.Path(tempfile.mkdtemp()))
 
 
-@when('an agent runs "papyrus guidelines save-version --help" with no site and no sign-in')
+@when('an agent runs "papyrus guidelines save-revision --help" with no site and no sign-in')
 def step_help(context):
     from papyrus import cli
 
@@ -465,7 +465,7 @@ def step_help(context):
     with patch.dict(os.environ, environment, clear=True), patch("papyrus_content.graphql_authoring.create_authoring_client", side_effect=lambda *a, **k: opened.append(1)), \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            context.status = cli.main(["guidelines", "save-version", "--help"])
+            context.status = cli.main(["guidelines", "save-revision", "--help"])
         except SystemExit as stop:
             context.status = int(stop.code or 0)
     context.help_output, context.opened = out.getvalue(), opened

@@ -271,7 +271,7 @@ function BrandPage({ profile, busy, onSave, isAdmin, door, guard, reload, setNot
             <li className="vs-tile bg-background p-3 text-sm" key={rule.id}><span className="font-medium">{rule.id}</span> <span className="text-muted-foreground">(version {rule.version ?? 1})</span><br />{rule.text}</li>
           ))}</ul>
         )}
-        <p className="text-sm text-muted-foreground">{isAdmin ? "You are an admin, so you can change these with the command line: papyrus guidelines save-version --kind image." : "Only an admin who is a person can add, change or remove a binding rule."} Agents cannot change them at all.</p>
+        <p className="text-sm text-muted-foreground">{isAdmin ? "You are an admin, so you can change these with the command line: papyrus guidelines save-revision --kind image." : "Only an admin who is a person can add, change or remove a binding rule."} Agents cannot change them at all.</p>
       </div>
 
       <div className={`${PANEL} space-y-2`} data-visual-style-brand-examples>

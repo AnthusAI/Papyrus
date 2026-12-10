@@ -18,7 +18,7 @@ Feature: A published Story is translated by an agent that revises it against the
   or timed out. The models are scripted here; nothing reaches a network.
 
   A run starts only from the desired-state record for its Story and language (LocalizationRequest, `{languageGroupId}#{language}`), which
-  names the newest published source version to translate. `papyrus stories localize STORY --language TAG` asks the site to write it, and the site's own translation automation runs it;
+  names the newest published source version to translate. `papyrus stories localizations create STORY --language TAG` asks the site to write it, and the site's own translation automation runs it;
   on a site that translates on publish the English publish writes the same record (story-localize-on-publish.feature), and `papyrus stories localize-all` writes it for every Story that lacks one (story-localize-all.feature). A run for an older source than the record names stops without writing anything, and every
   run records its outcome on the record.
 

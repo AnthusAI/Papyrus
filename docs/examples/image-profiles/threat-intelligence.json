@@ -19,7 +19,7 @@
       "negative": [{"name": "A glossy 3D render or stock-photo look", "note": "Anything that reads as a photograph or a product shot."}]
     }
   ],
-  "howToSave": "The profile is under the 'profile' key: jq .profile threat-intelligence.json > /tmp/ti-profile.json; papyrus guidelines diff --kind image --body-file /tmp/ti-profile.json; papyrus guidelines save-version --kind image --body-file /tmp/ti-profile.json --reason '...' --version-id none.",
+  "howToSave": "The profile is under the 'profile' key: jq .profile threat-intelligence.json > /tmp/ti-profile.json; papyrus guidelines versions diff --kind image --body-file /tmp/ti-profile.json; papyrus guidelines save-revision --kind image --body-file /tmp/ti-profile.json --reason '...' --version-id none.",
   "profile": {
     "schemaVersion": 2,
     "imageReview": "after_the_fact",

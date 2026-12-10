@@ -47,7 +47,7 @@ Publishing checks the checklist of the lineage being published, so nothing reach
 
 - A Story loaded from a pod (`papyrus pods load`) or imported (`papyrus system content import-markus`) keeps its readers' review (`review_people`) open. An imported Story's other steps are marked not applicable ("imported from <source>"); a pod-loaded Story has the ordinary checklist. A person reads the Story and ticks the review (with a findings note) before it publishes; the site's procedure decides whether that step is required, and the default procedure requires it. The refusal is `checklist-open`, naming each open step and the command.
 - A translation (`{story}--{language}`) has its own checklist: translate, faithfulness, copy edit, human review, publish. The run, the imported copy or the correction that saves a version records the first three; human review is a person's, required where the site requires the review of readers, and done against one version (an edit afterwards drops it). Rating and the cover are the original's. See [Publishing a translation](story-translation-procedure.md#publishing-a-translation).
-- `papyrus pods load` and `papyrus system content import-markus` still leave a Story as a draft (the import reports it as `storiesForAPerson`; pages still publish). `languages.auto` with `publish: true`, `papyrus stories localize --publish-clean`, a scheduled publish and an agent publish a Story or a translation only when its checklist is closed, and an automatic translation otherwise stays a ready draft. A schedule of a Story that is not ready is refused at publish time like any publish, not when it is made.
+- `papyrus pods load` and `papyrus system content import-markus` still leave a Story as a draft (the import reports it as `storiesForAPerson`; pages still publish). `languages.auto` with `publish: true`, `papyrus stories localizations create --publish-clean`, a scheduled publish and an agent publish a Story or a translation only when its checklist is closed, and an automatic translation otherwise stays a ready draft. A schedule of a Story that is not ready is refused at publish time like any publish, not when it is made.
 - Pages and wiki pages are not Stories and have no checklist to close.
 
 ## Enforcing the agent policy on a site
@@ -64,7 +64,7 @@ raised above `off` in the site's policy, starts nothing: the run is recorded as 
 3. Write the policy line for that responsibility at the rung that matches today's behaviour, with a reason. **Ryan approves the rung;
    an engineer never picks it.** (`papyrus procedures set-rung --id AGENT --rung RUNG --reason TEXT`, a dry run until `--apply`; see
    [the first agent](#the-first-agent-rating-on-machines-on-machines-ppy-d85860) for what it checks and the storage permission it needs.)
-4. Check: `papyrus procedures list-runs --id AUTOMATION_ID` after the next wake shows the run with the policy version and rung, not
+4. Check: `papyrus procedures runs list --id AUTOMATION_ID` after the next wake shows the run with the policy version and rung, not
    "Nothing to do (not_adopted)".
 
 Distinctive's TTAB analysis is the automation `distinctive.ttab`. The responsibility catalog has no entry for a ruling analysis, so which one it
@@ -212,7 +212,7 @@ papyrus --site machines-on-machines procedures update-automation --id rate --mon
 papyrus --site machines-on-machines procedures sync-schedules --brand machines-on-machines --dry-run
 papyrus --site machines-on-machines procedures sync-schedules --brand machines-on-machines
 papyrus --site machines-on-machines procedures run --id rate --input '{}'       # the first run now; otherwise the schedule runs it at 03:30 New York time
-papyrus --site machines-on-machines procedures list-runs --id rate
+papyrus --site machines-on-machines procedures runs list --id rate
 ```
 
 * `adopt` names the responsibility and sets no rung. Until a rung is set the policy says `off` for `rate`, and a wake is recorded as "Nothing to do (rung_off)", never run.
@@ -230,7 +230,7 @@ papyrus --site machines-on-machines procedures list-runs --id rate
   run's output lists each Story with the stars it would get and why, the five-star candidates for a person, any Story it could not judge, the gate's answers (the write
   operation `ratings_suggest` answers `human_required`, needing `propose`), and the cost. `papyrus stories list` shows no new rating. A person's judgement of the proposals is the evidence
   for raising the rung; raising it to `propose` is a change of the policy document and no code: the same run then writes each as a suggestion beside the rating and raises the day's one
-  review, "N ratings suggested, M five-star candidates" (PPY-e61642). It never writes a rating at any rung; a person confirms a suggestion in the Story editor or with `stories confirm-rating`.
+  review, "N ratings suggested, M five-star candidates" (PPY-e61642). It never writes a rating at any rung; a person confirms a suggestion in the Story editor or with `stories rating confirm`.
 * To stop it: switch the automation off (`automations update --id rate --enabled false`, then `agents schedules`), or pause it in the policy (the pause stops the next wake and says why).
 * Read it as it stands: the run reads every unrated published Story each day, newest first, until the index ends or the run's own deadline is near (the run says which). At `observe` nothing is
   rated, so the same Stories are judged again the next day and the model is paid for each time; the weekly budget (slice G1) is not built, so the cost is on the run record and nothing else limits it.
@@ -289,7 +289,7 @@ These words were renamed with no alias; the old words fail with a one-line hint 
 
 | Old | New |
 |---|---|
-| `papyrus design-system show` | `papyrus figures show-design-system` (also on the hosted `papyrus` tool) |
+| `papyrus design-system show` | `papyrus figures design show` (also on the hosted `papyrus` tool) |
 | `papyrus design-system pull` | `papyrus figures download-design-system` |
 | `papyrus design-system push` | `papyrus figures publish-design-system` (the deploy step of a site repository) |
 | `papyrus pod init`, `id`, `check`, `build`, `load` | `papyrus pods create`, `generate-ids`, `check`, `build`, `load` |

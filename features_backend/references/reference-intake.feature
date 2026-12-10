@@ -33,7 +33,7 @@ Feature: An editor registers a source as a pending Reference
     Then the Reference is recorded at once with no page read in the request
     And no preview is written in the request
 
-  # `papyrus references add` used to create the Reference pending and then make a second, a third and a fourth request to approve, rate and file it. A client
+  # `papyrus references create` used to create the Reference pending and then make a second, a third and a fourth request to approve, rate and file it. A client
   # that died between them left a pending, unrated Reference. The editor's decision now rides with the address and is part of the record that creates it.
   Scenario: An approval travels with the address and is recorded by the write that creates the Reference
     Given an isolated publication intake backend with the section "Privacy & Security"

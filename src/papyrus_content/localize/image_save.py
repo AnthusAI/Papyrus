@@ -1,4 +1,4 @@
-"""Save a language variant of a picture into a translation (``papyrus figures localize --save``, ``papyrus figures save-variant``). Optional, never required.
+"""Save a language variant of a picture into a translation (``papyrus figures variants create --save``, ``papyrus figures variants save-revision``). Optional, never required.
 
 The variant is stored like any picture the translation owns (``stories save-revision --images``: the same plan, the same ``MediaAsset`` rows and S3 objects, the
 same renditions, a light and a dark file), the translation's figure and cover are pointed at it, and the front matter records which original it stands in

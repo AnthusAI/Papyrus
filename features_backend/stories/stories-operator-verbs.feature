@@ -17,13 +17,13 @@ Feature: The remaining stories commands run on the unified grammar
 
   Scenario: Suggested links give the same answer on the command line and on papyrus
     Given a Story whose related content is already ranked
-    When the person runs "stories suggest-links story-1 --kinds articles" and an agent runs the same words on papyrus
+    When the person runs "stories links suggest story-1 --kinds articles" and an agent runs the same words on papyrus
     Then both answers are the same ranking
 
   Scenario: Listing the schedule and suggesting a publish time are reads
     Given an editor reads a Story on a site that schedules
-    When the editor reads "stories list-scheduled --states overdue,blocked" through papyrus
-    And the editor reads "stories suggest-publish-time" through papyrus
+    When the editor reads "stories scheduled list --states overdue,blocked" through papyrus
+    And the editor reads "stories times suggest" through papyrus
     Then the site was asked to list with the states "overdue" and "blocked" and to suggest a time
     And both commands are reads
 

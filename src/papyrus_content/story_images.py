@@ -651,7 +651,7 @@ def plan_lines(plan: StoryImagePlan, item_id: str) -> list[str]:
     lines += light_only_figure_lines(plan)
     lines += [
         f"stories\tsave-version\tfigure-embedded-text\t{image.ref}\tnote: this figure holds {image.figure['textLabels']} piece(s) of text, which a translation shows in this "
-        "language unless someone makes a variant (optional: `papyrus figures localize`). Prefer marks, or move the words into the caption."
+        "language unless someone makes a variant (optional: `papyrus figures variants create`). Prefer marks, or move the words into the caption."
         for image in plan.images if image.role == "light" and image.figure and image.figure.get("embeddedText")
     ]
     return lines

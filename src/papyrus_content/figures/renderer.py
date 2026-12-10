@@ -124,7 +124,7 @@ def render_figure(browser: Any, folder: Path, design_system: DesignSystem, out_d
         result.warnings.append(
             f"embedded text: the picture holds {len(labels)} piece{'s' if len(labels) != 1 else ''} of text, which a reader of a translation sees in this language "
             "(the alt text and caption are translated, the picture is not). Prefer numbers, symbols and icons, or move the words into the caption or the body; "
-            "keep what must stay short, as separate <text> lines. Localizing it later is optional: `papyrus figures localize`.")
+            "keep what must stay short, as separate <text> lines. Localizing it later is optional: `papyrus figures variants create`.")
     out_dir = out_dir or folder
     view_box = [float(value) for value in re.search(r'viewBox="([^"]+)"', figure_source).group(1).split()]
     canvas_width, canvas_height = int(view_box[2]), view_box[3]

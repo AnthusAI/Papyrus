@@ -32,10 +32,10 @@ def _suggest(context, story):
     context.suggestions = suggest_links(context.site, story)
 
 
-@then('the first article is "{title}" with the shared concepts and a "papyrus stories link-story" command')
+@then('the first article is "{title}" with the shared concepts and a "papyrus stories related link" command')
 def _first_article(context, title):
     first = context.suggestions["candidates"]["articles"][0]
-    assert first["title"] == title and first["shared"] and first["command"].startswith("papyrus stories link-story"), first
+    assert first["title"] == title and first["shared"] and first["command"].startswith("papyrus stories related link"), first
 
 
 @then('the first related finding carries a "--reference" command')

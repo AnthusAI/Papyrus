@@ -31,10 +31,10 @@ def test_flag_value_forms_are_equivalent():
 
 
 def test_boolean_flags_take_no_value_and_accept_equals_true_or_false():
-    assert parse("stories next-steps s1 --verbose").arguments == {"lineageId": "s1", "verbose": True}
-    assert parse("stories next-steps s1 --verbose=false").arguments["verbose"] is False
-    assert error("stories next-steps s1 --verbose=maybe").code == "invalid_argument"
-    assert error("stories next-steps s1 --verbose yes").message == "Unexpected argument 'yes'."
+    assert parse("stories procedure show s1 --verbose").arguments == {"lineageId": "s1", "verbose": True}
+    assert parse("stories procedure show s1 --verbose=false").arguments["verbose"] is False
+    assert error("stories procedure show s1 --verbose=maybe").code == "invalid_argument"
+    assert error("stories procedure show s1 --verbose yes").message == "Unexpected argument 'yes'."
 
 
 def test_positional_and_label_flag_are_the_same_argument():

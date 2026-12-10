@@ -1,7 +1,7 @@
 """Steps for pod-check-guidelines.feature: a pod's guidelines folder is checked by the guideline checker's own validation (PPY-58f931).
 
 The pod steps (``pod_steps.py``) run ``papyrus pods check`` through the real CLI with the network closed. The guideline steps write the files and run
-``papyrus guidelines check-files`` (``guidelines_cli.check_command``) on the same folder, so both verdicts come from the same code. Ids are ``sample-NNNN``.
+``papyrus guidelines files check`` (``guidelines_cli.check_command``) on the same folder, so both verdicts come from the same code. Ids are ``sample-NNNN``.
 """
 from __future__ import annotations
 
@@ -87,26 +87,26 @@ def empty_guidelines_folder(context):
     (context.pod / GUIDELINES).mkdir()
 
 
-@when("papyrus guidelines check-files reads the pod's guidelines folder")
+@when("papyrus guidelines files check reads the pod's guidelines folder")
 def guidelines_check_reads_pod(context):
     target = Path(tempfile.mkdtemp()) / "post.md"
     target.write_text("A post to check.\n", encoding="utf-8")
     out = io.StringIO()
 
     def closed(*args, **kwargs):
-        raise AssertionError("papyrus guidelines check-files opened a network connection")
+        raise AssertionError("papyrus guidelines files check opened a network connection")
 
     with patch.object(socket.socket, "connect", closed):
-        context.gl_status = grammar_cli.run(["guidelines", "check-files", str(context.pod / GUIDELINES), str(target), "--json"], client=object(), out=out, err=io.StringIO())
+        context.gl_status = grammar_cli.run(["guidelines", "files", "check", str(context.pod / GUIDELINES), str(target), "--json"], client=object(), out=out, err=io.StringIO())
     context.gl_answer = json.loads(out.getvalue())
 
 
-@then("papyrus guidelines check-files accepts the folder")
+@then("papyrus guidelines files check accepts the folder")
 def guidelines_accepts(context):
     assert context.gl_status == 0 and context.gl_answer["ok"] is True and context.gl_answer["result"]["ok"] is True, context.gl_answer
 
 
-@then('papyrus guidelines check-files refuses the folder with the key "{key}" and the message "{message}"')
+@then('papyrus guidelines files check refuses the folder with the key "{key}" and the message "{message}"')
 def guidelines_refuses(context, key, message):
     assert context.gl_status == 1 and context.gl_answer["ok"] is False, context.gl_answer
     text = context.gl_answer["error"]["message"]

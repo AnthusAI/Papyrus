@@ -11,7 +11,7 @@ Feature: A skipped step keeps the version it was skipped for, and a later text e
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     And the Story is saved as version 2 with only its picture changed
-    When I run "stories complete-step" with "story-1 --step review_search --state skipped --reason 'Only the picture changed'"
+    When I run "stories steps complete" with "story-1 --step review_search --state skipped --reason 'Only the picture changed'"
     Then the procedure command succeeded
     And the checklist item "review_search" was skipped on version 2 as "picture_only"
 
@@ -19,7 +19,7 @@ Feature: A skipped step keeps the version it was skipped for, and a later text e
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     And the Story is saved as version 2 with nothing changed
-    When I run "stories complete-step" with "story-1 --step review_people --state skipped --reason 'Republished with no change'"
+    When I run "stories steps complete" with "story-1 --step review_people --state skipped --reason 'Republished with no change'"
     Then the checklist item "review_people" was skipped on version 2 as "text_unchanged"
 
   Scenario: A skip carried onto a later version is shown with the version it was made for
