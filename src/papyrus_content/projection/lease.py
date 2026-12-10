@@ -118,6 +118,13 @@ class ProjectionLease:
         self.clock, self.sleep, self.jitter = clock, sleep, jitter
         self.depth = 0
         self._renewed_at = 0.0
+        #: An epoch time the lease never outlives, however it is renewed: a holder that can be stopped without running its ``finally`` (a Lambda
+        #: function at its timeout) sets it to its own end, so a stopped holder blocks the site for seconds, not for the rest of ``ttl_seconds``.
+        self.expires_by: float | None = None
+
+    def _expiry(self, now: float) -> int:
+        expiry = now + self.ttl_seconds
+        return int(expiry if self.expires_by is None else min(expiry, self.expires_by))
 
     def _try_put(self) -> bool:
         now = self.clock()
@@ -127,7 +134,7 @@ class ProjectionLease:
                     "publication": self.key,
                     "owner": self.owner,
                     "acquiredAt": _iso(now),
-                    "expiresAt": int(now + self.ttl_seconds),
+                    "expiresAt": self._expiry(now),
                     "purpose": self.purpose,
                 },
                 ConditionExpression="attribute_not_exists(publication) OR expiresAt < :now",
@@ -184,7 +191,7 @@ class ProjectionLease:
                 UpdateExpression="SET expiresAt = :expires",
                 ConditionExpression="#owner = :owner",
                 ExpressionAttributeNames={"#owner": "owner"},
-                ExpressionAttributeValues={":expires": int(now + self.ttl_seconds), ":owner": self.owner},
+                ExpressionAttributeValues={":expires": self._expiry(now), ":owner": self.owner},
             )
         except Exception as error:  # noqa: BLE001
             if _is_condition_failure(error):

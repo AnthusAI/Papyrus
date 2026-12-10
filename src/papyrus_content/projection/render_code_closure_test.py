@@ -63,7 +63,7 @@ def test_every_function_a_real_render_of_the_fixture_sites_runs_is_covered() -> 
 def test_the_hash_leaves_out_functions_a_render_never_runs() -> None:
     found = closure()
     units = set(found["units"])
-    assert "papyrus_content.projection.deploy_render:deploy_render" in units
+    assert "papyrus_content.projection.deploy_render:deploy_render_shell" in units
     assert "papyrus_content.story_provenance:PERSON_COMMAND" not in units, "a message only the command line prints"
     assert "papyrus_content.reference_images:attach_preview_for" not in units, "the asynchronous preview task, which the render never runs"
 

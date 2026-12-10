@@ -732,6 +732,23 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
 
 
 @_leased
+def project_site_shell(context: ProjectionContext) -> ProjectionReport:
+    """The static files and every listing page, and no item page: what a deploy changes that readers see first (the theme, the home page, the
+    section fronts). It reads the site index only, so it stays short on a site of any size; the item pages follow in parts (``project_item_pages``)."""
+    report = ProjectionReport()
+    projector = context.projector
+    site = context.source.site_index()
+    inputs = projector.listing_inputs(site)
+    tolerate = getattr(projector, "tolerating_unrenderable", None) if context.tolerate_unrenderable else None
+    with (tolerate() if tolerate is not None else contextlib.nullcontext([])) as skipped_by_listings:
+        listings = projector.listing_pages(site, None)
+    report.unrenderable.extend(skipped_by_listings)
+    _write_static(context, report, projector.static_files())
+    _write_listing_pages(context, report, listings, inputs)
+    return _finish(context, report)
+
+
+@_leased
 def project_item_pages(
     context: ProjectionContext,
     *,
@@ -772,7 +789,13 @@ def project_item_pages(
         report.resume_after = item_id
         if item_id == except_item_id:
             continue
-        pages = projector.item_pages(item, site)
+        try:
+            pages = projector.item_pages(item, site)
+        except content_error_types() as error:
+            if not context.tolerate_unrenderable:
+                raise
+            report.unrenderable.append({"itemId": item_id, "slug": item.summary.slug, "error": f"{type(error).__name__}: {error}"[:500]})
+            continue
         different = {key: body for key, body in pages.items() if stored.get(key) != body_etag(_marked(context, key, body, item.summary.version_number))}
         _write_item_pages(context, report, different, {key: item.summary.version_number for key in different})
     else:
