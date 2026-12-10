@@ -12,6 +12,18 @@
   "dependencies": [],
   "comments": [
     {
+      "id": "737ae7de-0d96-4dea-9115-6c3d6c6cac33",
+      "author": "home",
+      "text": "Status 2026-12-10 3:58 PM ET: assigned to an agent for the redesign: fetch on Cyclotron ready, poll overdue jobs only, no writes while pending, and a deadline give-up. Collection is ON now (monitors re-enabled today; the 3 PM run had 268 decisions, 0 failed) and stays on; any cutover must be seamless. Verification on the next monitor window or a capped manual run. Merges wait until release PR #2442 lands.",
+      "created_at": "2026-12-10T21:04:36.164817Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus PM session"
+      }
+    },
+    {
       "id": "19ccee7d-e662-4474-b9dc-e3ab121bed68",
       "author": "home",
       "text": "Design (branch feat/decision-collector-redesign). Already in production before this story: the Decision Ready bell fetches one decision (papyrus-monitoring-decision-ready rule on bus papyrus-cyclotron-decisions; 423 bells in the 2026-12-10 3 PM window, 0 failed invocations), the scheduled collect reads only overdue jobs from the job-polls due index with per-job doubling backoff on the pointer row, and a still-running answer writes no route row (#2265, released in v5.177.1). New here: (1) give-up deadline DECISION_GIVE_UP_SECONDS = 3 days after posting: at the next due check the story ends final.routing undecided with the reason, the pointer leaves the due index, no further lab call; the job and pointer stay, so a late bell still delivers it and clears the undecided final (no lost decisions). (2) The 15-minute safety-net collect now covers every live Cyclotron monitor with a job due, not only held ones: once the holds were lifted on 12-10, the nine non-HN monitors had no safety net and a lost bell on a job older than postSinceHours (48 h) was never asked about again. Fan-out invokes only monitors with a due job (one-row index read each). Cutover: the schedule keeps its logical id and name, only Input changes (heldMonitors -> allMonitors); either code version receiving either input falls through to a harmless HN collect. monitoring-no-pending-timeout.feature's never-give-up scenario is replaced by monitoring-decision-give-up.feature.",
