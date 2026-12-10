@@ -15,3 +15,7 @@ One group covers the listing and search commands.
 `stories list` and `references list` read an existing table index newest first and need no search document; ranked or multi-field discovery stays with search.
 
 - [Editors list Stories and References from the table indexes, with no search document](list-from-indexes.feature)
+
+## Search on a site with no search document
+
+- [A site with no search document still offers search and says it is not built](search-unavailable.feature)

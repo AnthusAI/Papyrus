@@ -59,10 +59,10 @@ def test_the_operator_commands_of_references_and_guidelines_are_offered_and_the_
     assert "references related link" in offered(tenant="t", single=True, switch=True)
 
 
-def test_the_search_commands_need_the_search_document_bucket():
+def test_the_search_commands_stay_offered_without_the_search_document_bucket_and_say_so_when_called():
     assert DISCOVERY <= offered()
-    assert not {"stories search", "references search"} & offered(bucket=False)
-    assert not {"stories search", "references search"} & offered(bucket=False, tenant="t", single=True, switch=True)
+    assert DISCOVERY <= offered(bucket=False)
+    assert DISCOVERY <= offered(bucket=False, tenant="t", single=True, switch=True)
 
 
 def test_the_lists_read_table_indexes_and_stay_offered_without_the_search_document_bucket():

@@ -31,6 +31,8 @@ class StaffDiscovery:
     groups: frozenset[str] = frozenset()
     #: A ``SearchDocumentReader`` (or a stand-in), set by the hosted tools function; None reads the signed-in person's storage bucket (the command line).
     search_store: Any = None
+    #: Set by the hosted tools function when its site has no search document bucket (PPY-27f8fb): search then answers "not built" instead of reading the command line's bucket.
+    search_document_not_wired: bool = False
 
     def story_list(self, principal, *, stage=None, status=None, type=None, since=None, limit=20, nextToken=None) -> dict:
         from .story_reference_list import story_list_page
@@ -67,15 +69,17 @@ class StaffDiscovery:
 
     def _discover(self, principal, kind: str, query: str | None, filters: dict, sort: str, limit: int | None, next_token: str | None) -> dict:
         from .editorial_context import find_section
-        from .command_runner import InvalidArgument, SearchNotBuilt, ToolForbidden
+        from .command_runner import InvalidArgument, SearchNotBuilt
         from .search_document.query import discover
         from .search_document.store import reader_for_cli
 
         store = self.search_store   # the hosted tools function sets it (its environment's reader) and the caller's groups
+        if store is not None or self.search_document_not_wired:
+            self._require_staff(principal)
         if store is None:
+            if self.search_document_not_wired:   # a hosted site whose search document bucket is not wired yet: the command is offered and says so
+                raise SearchNotBuilt("Search is not built on this site yet; an operator runs papyrus system search-document rebuild --write.")
             store = reader_for_cli()   # the command line: the storage bucket's access rule decides who may read
-        elif not principal.is_operator and not ({group.lower() for group in claim_groups(self.groups)} & STAFF_GROUPS):
-            raise ToolForbidden("Finding Stories and References is for editors and admins.")
         if kind == "references":
             self._reference_scope()
         if filters.get("language") is not None:
