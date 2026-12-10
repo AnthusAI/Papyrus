@@ -87,9 +87,9 @@ const cachedEnvironment = s3ProjectionEnvironment({
 });
 assert.equal(cachedEnvironment.PAPYRUS_HTML_S_MAXAGE_SECONDS, "120");
 assert.equal(cachedEnvironment.PAPYRUS_EDGE_INVALIDATION, "off");
-assert.equal(cachedEnvironment.PAPYRUS_HTML_LIVE_PREFIXES, undefined, "no live prefixes unless the site sets them");
 const liveEnvironment = s3ProjectionEnvironment({ ...settingsInput, cache: { livePrefixes: ["conversations/", "tools/conversations/"], liveSMaxAgeSeconds: 3 } });
-assert.equal(liveEnvironment.PAPYRUS_HTML_LIVE_PREFIXES, "conversations/,tools/conversations/");
+// The list travels in the content-actions bundle (papyrus_settings.json), not the environment (amplify/lambda-environment-budget.ts).
+assert.equal(liveEnvironment.PAPYRUS_HTML_LIVE_PREFIXES, undefined, "live prefixes are never an environment variable");
 assert.equal(liveEnvironment.PAPYRUS_HTML_LIVE_S_MAXAGE_SECONDS, "3");
 assert.equal(s3ProjectionEnvironment({ ...settingsInput, cache: { livePrefixes: ["conversations/"] } }).PAPYRUS_HTML_LIVE_S_MAXAGE_SECONDS, undefined, "the Python side owns the default");
 // "off" stops a Save purging, but an editor's explicit page refresh (PPY-105508) still needs the permission.

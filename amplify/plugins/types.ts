@@ -51,6 +51,12 @@ export type PapyrusPlugin<Config, Functions = unknown> = {
   schemaDefinitions: () => Record<string, unknown>;
   /** The settings the newsroom and the page component may read from `amplify_outputs.json` (`custom.papyrusPlugins.<name>`). Never secrets. */
   publicSettings: (config: Config) => Record<string, unknown>;
+  /**
+   * Structured settings the site's `content-actions` function reads at run time, bundled with its code as `papyrus_settings.json`
+   * (`plugins.<name>`, read by `papyrus_content/bundled_settings.py`). Use this, not an environment variable, for anything bigger
+   * than a name or an id: a function's whole environment is capped at 4 KB. Never secrets, never values known only at deploy time.
+   */
+  contentActionsSettings?: (config: Config) => Record<string, unknown>;
   /** Everything that needs the backend to exist: IAM, environment, WAF, outputs. */
   wire: (backend: any, config: Config, context: PluginWiringContext) => void;
 };

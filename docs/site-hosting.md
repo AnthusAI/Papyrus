@@ -1118,7 +1118,6 @@ The environment contract with the Python side:
 | `PAPYRUS_PROJECTION_DLQ_URL` | always |
 | `PAPYRUS_EDGE_DISTRIBUTION_ID` | a distribution is created or `edgeDistributionArn` is given |
 | `PAPYRUS_HTML_S_MAXAGE_SECONDS` | `cache.htmlSMaxAgeSeconds` is set |
-| `PAPYRUS_HTML_LIVE_PREFIXES` | `cache.livePrefixes` is set (comma-separated) |
 | `PAPYRUS_HTML_LIVE_S_MAXAGE_SECONDS` | `cache.liveSMaxAgeSeconds` is set (the writers default to 5) |
 | `PAPYRUS_EDGE_INVALIDATION=off` | `cache.invalidation` is `"off"` |
 | `PAPYRUS_EDGE_INVALIDATION=all` | `cache.invalidation` is `"all"` (the old collapse-to-`/*` purge; billable, discouraged) |
@@ -1127,6 +1126,8 @@ The environment contract with the Python side:
 | `PAPYRUS_SITE_PUBLIC_URL` | a distribution is created (`distribution.publicOrigin`, else the first alias, else its domain name) |
 | `PAPYRUS_SITE_PROJECTOR=site_projector` | `projector` is set |
 | `PAPYRUS_SITE_STATIC_DIR=/var/task/site_static` | `staticDir` is set |
+
+`cache.livePrefixes` is not an environment variable: it is a list of any length, so the backend writes it into the content-actions bundle as `papyrus_settings.json` (`publication.livePrefixes`), beside each plugin's run-time settings (`plugins.<name>`). Lambda caps a function's whole environment at 4 KB, so structured settings never go there, and the synth fails when any function's environment is over a 3,500-byte budget (`amplify/lambda-environment-budget.ts`).
 
 Existing sites are unaffected: with `publication` unset no stack, resource, environment variable, policy statement, memory change or bundled file is added.
 

@@ -45,7 +45,7 @@ export function readerActionsSettings(config: ReaderSteeringConfig, allowInterim
   };
 }
 
-/** What the `reader-snapshot` projection task reads from `PAPYRUS_READER_SNAPSHOT_SETTINGS`. */
+/** What the `reader-snapshot` projection task reads from the content-actions bundle's settings (`plugins["reader-steering"]`). */
 export function readerSnapshotSettings(config: ReaderSteeringConfig) {
   return {
     dimensions: config.dimensions,
@@ -144,6 +144,7 @@ export const readerSteeringPlugin: PapyrusPlugin<ReaderSteeringConfig, { readerA
     subjects: { types: config.subjects.types },
     moderation: { mode: config.moderation.mode },
   }),
+  contentActionsSettings: readerSnapshotSettings,
   wire(backend, config, context: PluginWiringContext) {
     const lambda = backend.readerActions.resources.lambda as LambdaFunction;
     const tables = backend.data.resources.tables as Record<string, ITable>;
@@ -203,7 +204,6 @@ export const readerSteeringPlugin: PapyrusPlugin<ReaderSteeringConfig, { readerA
     lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["iam:PassRole"], resources: [schedulerRole.roleArn] }));
     lambda.addEnvironment("PAPYRUS_READER_SNAPSHOT_FUNCTION_ARN", contentActions.functionArn);
     lambda.addEnvironment("PAPYRUS_READER_SCHEDULER_ROLE_ARN", schedulerRole.roleArn);
-    contentActions.addEnvironment("PAPYRUS_READER_SNAPSHOT_SETTINGS", JSON.stringify(readerSnapshotSettings(config)));
     // Proposals are private unless the site opts in (docs/reader-steering.md, Proposals); the snapshot reads this flag.
     contentActions.addEnvironment("PAPYRUS_READER_PUBLISH_PROPOSALS", config.proposals.publish ? "true" : "false");
 

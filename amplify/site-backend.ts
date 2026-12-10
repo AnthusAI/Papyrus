@@ -74,12 +74,13 @@ import { monitoringView } from "./functions/monitoring-view/resource";
 import { wireEmailReferenceIntake, wireMonitoringView } from "./functions/monitoring-view/wire";
 import { wireEditorialChecks } from "./functions/editorial-checks/wire";
 import { resolvePlugins } from "./plugins/registry";
+import { addLambdaEnvironmentBudgetCheck } from "./lambda-environment-budget";
 import { wirePlugins } from "./plugins/wire";
 import { assignmentAction } from "./functions/assignment-action/resource";
 import { scopeAssignmentDataAccess } from "./functions/assignment-action/data-access";
 import { categoryAction } from "./functions/category-action/resource";
 import { ConsoleChatResponderStack } from "./functions/console-chat-responder/resource";
-import { contentActions, contentActionsRequirements, setSiteFilesForContentActionsBundle } from "./functions/content-actions/resource";
+import { contentActions, contentActionsBundledSettings, contentActionsRequirements, setSiteFilesForContentActionsBundle } from "./functions/content-actions/resource";
 import { knowledgeQuery } from "./functions/knowledge-query/resource";
 import { wireReferenceWordIndex } from "./functions/reference-word-index/wire";
 import { allowSearchDocumentBuild, addSearchDocumentOnDeploy } from "./functions/search-document/build-on-deploy";
@@ -180,9 +181,12 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   const emailMonitorId = site.monitoring?.emailMonitorId ?? "hn";
   const publicationPlan = planS3ProjectionBackend(publication);
   const renditionsPlan = planRenditions(publication, process.cwd());
-  // The shared stack bundles no site's files: its configuration comes from the site store, one site per tenant.
-  setSiteFilesForContentActionsBundle(sharedTier ? [] : publicationPlan.enabled ? publicationPlan.siteFiles : undefined);
   const plugins = resolvePlugins(site.plugins, { staticDir: publication?.staticDir });
+  // The shared stack bundles no site's files: its configuration comes from the site store, one site per tenant.
+  // A plugin's structured settings travel in the bundle (papyrus_settings.json), never in the environment, which Lambda caps at 4 KB.
+  const bundledSettings = contentActionsBundledSettings(plugins, { livePrefixes: publication?.cache?.livePrefixes });
+  const publicationFiles = sharedTier ? [] : publicationPlan.enabled ? publicationPlan.siteFiles : undefined;
+  setSiteFilesForContentActionsBundle(bundledSettings ? [...(publicationFiles ?? []), bundledSettings] : publicationFiles);
   const pluginDefinitions = Object.assign({}, ...plugins.map(({ plugin }) => plugin.schemaDefinitions()));
   const pluginFunctions: Record<never, never> = Object.assign({}, ...plugins.map(({ plugin }) => plugin.functions()));
   // Off unless the site turns it on; then it needs the site's origin and compute role (see amplify/cli-login/remote-login.ts).
@@ -1131,12 +1135,12 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // A shared backend has no dedicated site's agent feeds. Each source record runs under its own verified tenant.
   const sharedMessage = feedPlacements.Message;
   if (!feedsRun && !bootstrapStage) {
-    const privateStreams = [];
+    const privateStreams: string[] = [];
     for (const model of ["Item", "Message", "ReviewRequest", ...STORY_SOURCE_TABLES]) {
       const arn = tableStream(backend, model, FEED_STREAM_VIEW);
       const sourceTable = backend.data.resources.tables[model as keyof typeof backend.data.resources.tables];
       if (!arn || !sourceTable) continue;
-      privateStreams.push({ model, name: sourceTable.tableName });
+      privateStreams.push(model);
       if (model === "Message" && sharedMessage.mode === "behind") {
         const carrier = sharedMessage.reader === "slack-delivery"
           ? backend.slackDelivery.resources.lambda : (backend as any).homePageTrigger.resources.lambda;
@@ -1153,7 +1157,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
         batchSize: 25, bisectBatchOnFunctionError: true, functionResponseTypes: ["ReportBatchItemFailures"],
       });
     }
-    contentActionsLambda.addEnvironment("PAPYRUS_PRIVATE_SOURCE_TABLES", Stack.of(contentActionsLambda).toJsonString(privateStreams));
+    // Model names, not table names: the handler reads a record's table from its stream ARN, and the full names (a JSON list) pushed the environment past Lambda's 4 KB.
+    contentActionsLambda.addEnvironment("PAPYRUS_PRIVATE_SOURCE_MODELS", privateStreams.join(","));
   }
   addAgentsStack(
     (name) => backend.createStack(name),
@@ -1282,6 +1287,9 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     throw new Error(`${PERMISSIONS_BOUNDARY_ENV} is for a dedicated newsroom; the shared tier already puts its own boundary on every role (amplify/shared-stack/isolation.ts).`);
   }
   applyPermissionsBoundary(backend.stack, permissionsBoundaryName);
+
+  // Lambda refuses an environment over 4 KB only at deploy; fail the synth instead, naming the variables (amplify/lambda-environment-budget.ts).
+  addLambdaEnvironmentBudgetCheck(backend.stack);
 
   return backend;
 }
