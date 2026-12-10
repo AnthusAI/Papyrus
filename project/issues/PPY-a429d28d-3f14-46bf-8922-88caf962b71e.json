@@ -1,0 +1,22 @@
+{
+  "id": "PPY-a429d28d-3f14-46bf-8922-88caf962b71e",
+  "title": "Merges are gated by tests run on our own hardware, not GitHub's hosted runners",
+  "description": "## Goal\nRyan, 2026-12-10: \"That's exactly what I'm suggesting: Making our own limits based on our own testing on our own (fast) hardware and not to have it wait for GitHub's slow cloud CI.\"\n\nToday every PR waits for the `tests` workflow on GitHub's free hosted runners. The aggregate `ts` and `python` jobs, which are the ruleset's required checks, often sit queued after every real job has passed. Every small fix means another full cloud round trip. On 2026-12-10 that held up the release for hours (#2441, #2449).\n\n## Design decisions and the reasoning behind them\n1. **Our own hardware decides.** The pass/fail that gates a merge comes from the same suites run on our machines, not from GitHub's hosted runners.\n2. **Keep the gate in GitHub, computed locally.** Merges still require named checks on the commit, so the ruleset keeps protecting develop and main. Those checks are produced on our hardware: either (a) a self-hosted GitHub Actions runner on this Mac running the existing `tests` jobs with the same names, or (b) a local CI command that runs the suites and posts commit statuses (`local/ts`, `local/python`), which the ruleset then requires instead of the hosted jobs. Pick (a) or (b) from measurements: (a) changes the least; (b) avoids runner security work. Propose one to Ryan before changing the ruleset.\n3. **Security for a public repository.** Code from outside forks never runs on our hardware. A self-hosted runner serves only members' branches, with each job in a clean workspace and no secrets beyond what the jobs need. Only repository writers can post the local statuses.\n4. **A local preflight command** (one script, e.g. `scripts/ci-local`) runs the same groups in parallel: pytest -n auto with the CI's ignores, the backend behave features through infra/pipeline/behave_side_by_side.py, `npm test`, typecheck, and the checks jobs. It prints one summary, and agents run it before pushing.\n5. **GitHub-hosted CI stays informational, or goes.** If kept, it no longer blocks merges. Decide with Ryan; the build spend cap still applies.\n\n## Acceptance\n- Measured: queue time versus run time over the last ~20 `tests` runs, and the local wall-clock time for the same suites.\n- The preflight script exists and is documented in AGENTS.md, and agents' briefs say to run it before pushing.\n- Merges to develop are gated by checks computed on our hardware, with job or status names stated in AGENTS.md. A PR merges within minutes of a green local run, with no wait for hosted runners.\n- No fork PR code runs on our machines (documented setting, tested once with a fork PR if possible).",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "ci"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T23:12:33.071141Z",
+  "updated_at": "2026-12-10T23:12:33.072277Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
