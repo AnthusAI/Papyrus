@@ -29,30 +29,30 @@ def article_fields(body: str = "Hello world.\n") -> ItemFields:
     )
 
 
-@given("a saved draft article")
+@given("an editor has saved an Article as a draft")
 def saved_draft(context) -> None:
     context.client = FakeAuthoringClient()
     save_item(context.client, article_fields(), actor="behave", now=NOW)
 
 
-@given("I publish the item")
-@when("I publish the item")
+@given("the editor publishes it")
+@when("the editor publishes it")
 def publish(context) -> None:
     context.result = publish_item(context.client, ITEM_ID, actor="behave", now=NOW)
 
 
-@when("I publish the item again")
+@when("the editor publishes it again without changing it")
 def publish_again(context) -> None:
     context.client.calls.clear()
     context.result = publish_item(context.client, ITEM_ID, actor="behave", now=NOW)
 
 
-@when("I unpublish the item")
+@when("the editor unpublishes it")
 def unpublish(context) -> None:
     context.result = unpublish_item(context.client, ITEM_ID, actor="behave", now=NOW)
 
 
-@when('I try to save an article using the directive "{name}"')
+@when('an editor saves an Article whose body uses the unknown directive "{name}"')
 def save_invalid(context, name: str) -> None:
     context.client = FakeAuthoringClient()
     context.error = None
@@ -62,23 +62,23 @@ def save_invalid(context, name: str) -> None:
         context.error = error
 
 
-@then("the published item exists with version {version:d}")
+@then("guests can read version {version:d} of the Article")
 def published_exists(context, version: int) -> None:
     row = context.client.tables["PublishedItem"]["published-" + ITEM_ID]
     assert row["versionNumber"] == version, row
 
 
-@then("no published item exists")
+@then("guests can no longer read the Article")
 def no_published(context) -> None:
     assert not context.client.tables.get("PublishedItem"), context.client.tables.get("PublishedItem")
 
 
-@then('the item status is "{status}"')
+@then('the newsroom shows the Article as "{status}"')
 def item_status(context, status: str) -> None:
     assert context.client.tables["Item"][ITEM_ID]["status"] == status
 
 
-@then("the publish reports no change")
+@then("the publish says nothing changed")
 def reports_no_change(context) -> None:
     assert context.result.changed is False
 
@@ -88,6 +88,6 @@ def nothing_written(context) -> None:
     assert context.client.write_calls() == [], context.client.write_calls()
 
 
-@then('saving fails with code "{code}"')
+@then('saving is refused with the code "{code}"')
 def saving_fails(context, code: str) -> None:
     assert context.error is not None and context.error.code == code, context.error
