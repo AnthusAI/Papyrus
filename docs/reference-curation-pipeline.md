@@ -257,7 +257,7 @@ collector discovers (title, URL)
 ## 2b. A Reference created by hand is enriched before it is predicted (PPY-d683da, PPY-47e246)
 
 Until 2026-11-06 only a monitor's items and the References an editor selected from an email ran the stages above. A Reference created through
-`papyrus references create-from-catalog` (signed in, or with AWS credentials), the Newsroom's Add dialog, chat, `papyrus references import` or a research
+`papyrus references create-from-catalog` (signed in, or with AWS credentials), `papyrus references add`, the Newsroom's Add dialog, chat or a research
 packet got a prediction request and nothing else: no captured text, no summary, no picture of its own, and nothing caught up later. Ten Machines on Machines
 References had to be captured by hand for that reason. Now the request that asks for the prediction also asks for the enrichment (`predictFor.enrich`, one
 row, keyed by `prediction_source_id`, so a retried creation adds nothing), and the router's five minute `email-references` task runs the existing stages first.
@@ -477,7 +477,7 @@ Not a video, on purpose: `music.youtube.com`, a Twitch channel page (live or not
 
 | Source | How |
 | --- | --- |
-| `papyrus references import`, assignment registration, email submission, Slack and console chat `Reference.create`, named imports | `catalog.reference_record` sets `medium`, `playlistUrl`, `evidenceLevel` and the key |
+| `papyrus references add`, `papyrus references create-from-catalog`, assignment registration, email submission, Slack and console chat `Reference.create`, named imports | `catalog.reference_record` sets `medium`, `playlistUrl`, `evidenceLevel` and the key |
 | Monitor delivery (`ReferenceIntake`) and the console and email hand-off Lambda (`find_or_create_source_reference`) | through `catalog.reference_record` |
 | GROBID citation stubs | `medium_fields` (a citation has a DOI, not an address, so it is empty in practice) |
 | Accession (next version, replacement lineage), a new version of a Reference | the stored fields are carried and the key is recomputed (`feed_keys`) |

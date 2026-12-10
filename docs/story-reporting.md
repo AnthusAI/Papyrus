@@ -293,7 +293,7 @@ pass `see_also_references[]` to `papyrus_link_stories` (Tactus and the MCP-shape
 ([surfable site](surfable-site.md)). `stories list-link-problems` treats a current edge to an accepted Reference as official and flags a state that is not `current`, a wrong kind, a
 Reference that is missing or not accepted, and any other story-to-Reference predicate than `uses_evidence` and `see_also`.
 
-**Deploy.** `see_also` is a new seeded relation type. A site accepts the row without it (`relationTypeId` is a plain id and `predicate` a free string; the seed now also allows a Reference object), but its relation-type table should hold it: on each site run `papyrus relations import-types --config corpora/papyrus-semantic-relation-types.yml` (an idempotent upsert of the seeds; the CLI must be the release that carries the new seed). No schema change, no backfill (no `see_also` row exists yet).
+**Deploy.** `see_also` is a new seeded relation type. A site accepts the row without it (`relationTypeId` is a plain id and `predicate` a free string; the seed now also allows a Reference object), but its relation-type table should hold it: on each site run `papyrus knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml` (an idempotent upsert of the seeds; the CLI must be the release that carries the new seed). No schema change, no backfill (no `see_also` row exists yet).
 
 **Removing a link is not a command.** The editor and administrator groups can create a `SemanticRelation` but never update or delete one, so removal
 needs a backend change: a `status` (or `relationState: retired`) field written through a new route like `setStoryReferenceRole`

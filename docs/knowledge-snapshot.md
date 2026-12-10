@@ -13,7 +13,7 @@ Everything heavy runs on a workstation. Papyrus stores only small rows and write
 1. Export the published items of the site to a Biblicus corpus with `papyrus knowledge corpus export --out DIR` (item id, slug, url, `publishedAt`, tags, entities in the front matter). The whole weekly run, command by command, is in [knowledge-workstation-run.md](knowledge-workstation-run.md).
 2. Run Biblicus on the workstation: topic modelling, `analyze topic-trends --bin weekly`, `analyze topic-identity` (stable cluster ids across runs), then `papyrus knowledge runs extract-concepts` (Jev decides which candidate names are real, what kind they are and whether they deserve a page).
 3. `papyrus knowledge runs publish --identity FILE --trends FILE --entities FILE` imports the run into the backend. It is a dry run until you add `--apply`.
-4. Someone reviews with `papyrus knowledge entities ...`, `papyrus knowledge clusters ...` and `papyrus knowledge relations ...`. For now an AI agent does this; later people will. Every review command says who: `--actor ai|human`.
+4. Someone reviews with `papyrus knowledge proposals list|show|approve|reject` (a proposal is a concept, a cluster or a relation), `papyrus knowledge concepts adopt|merge` and `papyrus knowledge relations list`. For now an AI agent does this; later people will. Every review command says who: `--actor ai|human`.
 5. `papyrus knowledge snapshot write` reads the backend and writes `_data/knowledge/`.
 6. `papyrus knowledge snapshot archive` stores the week's snapshot with its cluster identity under `_data/knowledge/history/` (see [Archive](#archive)).
 

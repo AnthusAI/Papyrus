@@ -2,7 +2,11 @@
 
 Status: **Partially implemented** on `feature/renderer-architecture`. Renderer
 contract + config union landed in PPY-d79ff2 / PPY-eca592; Markus static build
-in PPY-88f77b (#60). This doc mixes historical design notes with the current
+in PPY-88f77b (#60). The command that first built a Markus site, `papyrus system pages project --all`,
+no longer exists: a Markus site is built by the standard projector,
+`papyrus system pages project --all --from-dir content --static-dir web --out dist`, with its theme and other
+settings in `web/projection.json` ([building a static site](building-a-papyrus-static-site.md)).
+The paths and flags below (`web/content/articles`, `web/dist`, `--theme`) are the first design's. This doc mixes historical design notes with the current
 shape — when they disagree, trust `lib/renderer-config.ts` and
 `lib/site-brand.ts`.
 Kanbus: PPY-93a9c0 (initiative) → PPY-92f846 (epic).
@@ -178,7 +182,7 @@ From the AnthusAI/Markus repo (`pyproject.toml`, `cli.py`, `api.py`,
   (PyPI JSON 404 at research time). Plan to install from git until confirmed.
 
 **Implication:** Markus fits Papyrus's Python-first backend rule naturally. A
-Markus site is a **Python static build** (`poetry run papyrus renderers markus-build`
+Markus site is a **Python static build** (`poetry run papyrus system pages project --all`
 → `web/dist/`) plus vendored Markus CSS plus per-site theme CSS. It does **not**
 need Pretext, the client solver, Next.js reader routes, or fake
 `EditionLayoutPlan` geometry.
@@ -236,7 +240,7 @@ export function getSiteRenderer(): Renderer; // pretext only; throws for markus
 
 - `app/layout.tsx` calls `assertPretextSite()` — Markus brands fail fast in Next.
 - Reader `app/*` routes call `getSiteRenderer()` → `pretextRenderer`.
-- Markus production path: `poetry run papyrus renderers markus-build` → serve
+- Markus production path: `poetry run papyrus system pages project --all` → serve
   `web/dist/` statically. **No Next.js Markus preview.**
 
 ## 5. Standard content structure (one model, two renderers)
@@ -259,7 +263,7 @@ web/
       <slug>.md                       # Markus Markdown sources
   css/
     site-theme.css                    # site theme layer
-  dist/                               # gitignored — output of `papyrus renderers markus-build`
+  dist/                               # gitignored — output of `papyrus system pages project --all`
 ```
 
 Rules:
@@ -267,8 +271,8 @@ Rules:
 - Pretext editions from GraphQL carry `EditionContent.layoutPlan` per edition.
   Markus static builds **do not** require a fake `EditionLayoutPlan` — they read
   `web/content/articles/*.md` directly.
-- `web/content/articles/<slug>.md` holds Markus Markdown; `papyrus renderers
-  markus-build` emits static HTML under `web/dist/`.
+- `web/content/articles/<slug>.md` holds Markus Markdown; `papyrus system pages
+  project --all` emits static HTML under `web/dist/`.
 - Site CSS layers on top of vendored Markus CSS (`web/dist/css/markus-vendor.css`
   + `web/dist/css/site-theme.css`).
 
@@ -278,7 +282,7 @@ Rules:
 web/content/articles/*.md
         |
         v
-poetry run papyrus renderers markus-build --theme <name>
+poetry run papyrus system pages project --all --from-dir web/content --static-dir web --out web/dist
         |
         v
 web/dist/          (static HTML + css/markus-vendor.css + css/site-theme.css)
@@ -289,7 +293,7 @@ plain static file server (not Next.js)
 
 Key points:
 
-1. **Build-time Python step only.** `papyrus renderers markus-build` is the
+1. **Build-time Python step only.** `papyrus system pages project --all` is the
    Markus entry point. No Next.js route mounts Markus output.
 2. **No Pretext, no client solver, no React hydration** on the Markus path.
 3. **CSS layering:** vendored Markus CSS → theme CSS → site `site-theme.css`.
@@ -308,7 +312,7 @@ Coexistence is the default posture: Pretext and Markus differ at the
 **Done — renderer contract (PPY-d79ff2).** `lib/renderer.ts`, Pretext under
 `renderers/pretext/`, TI imports decoupled.
 
-**Done — Markus static build (PPY-88f77b / #60).** `papyrus renderers markus-build`
+**Done — Markus static build (PPY-88f77b / #60).** `papyrus system pages project --all`
 → `web/dist/`.
 
 **Done — config union (PPY-eca592).** `SiteBrand.rendererConfig` discriminated
@@ -326,7 +330,7 @@ edition JSON if GraphQL-less pods need it.
    `pilobol-us` with `rendererConfig: { kind: "markus", theme: "hackerman" }`.
 2. Set `PAPYRUS_SITE_BRAND=pilobol-us` in the pod's deploy env.
 3. Author Markdown under `web/content/articles/<slug>.md`.
-4. Run `poetry run papyrus renderers markus-build --theme hackerman`.
+4. Run `poetry run papyrus system pages project --all --from-dir web/content --static-dir web --out web/dist`.
 5. Serve `web/dist/` with a static host. **Do not** run `next dev` / `next build`
    for the Markus site — `assertPretextSite()` rejects Markus brands in Next.
 
@@ -339,7 +343,7 @@ No fake `layoutPlan`, no `defaultPresentation`, no Next.js reader shell.
   `lib/edition-sections.ts` — all shared. A Markus pod reuses the same item
   types, the same plan schema (minimal plan), the same route helpers.
 - The CLI authoring lane (`poetry run papyrus`) is shared; the Markus static
-  build is `papyrus renderers markus-build`.
+  build is `papyrus system pages project --all`.
 - BDD capabilities (`features/support/capabilities.js`) expose `data-renderer-kind`
   on `<html>` alongside `data-site-brand` and presentation attributes.
 
@@ -353,7 +357,7 @@ Ordered, smallest dependency first:
 2. **Pod content repository (optional).** `PodContentRepository` for local
    edition JSON if needed; Markus static path already reads `web/content/`.
 3. **Pilobol.us content + static deploy.** Author article Markdown, run
-   `papyrus renderers markus-build`, deploy `web/dist/`.
+   `papyrus system pages project --all`, deploy `web/dist/`.
 4. **BDD gating by renderer.** Extend scenario tags to skip Markus-only or
    Pretext-only cases using `data-renderer-kind`.
 
