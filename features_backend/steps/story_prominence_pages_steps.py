@@ -155,6 +155,14 @@ def shows_as_minimum(context, key: str, slug: str) -> None:
     assert found in ([], ["minimum"]) and slug in sp.slugs(main_of(context, key)), (key, found)
 
 
+@then('every Story on the page "{key}" is a minimum card in prominence rows')
+def every_story_minimum(context, key: str) -> None:
+    main = main_of(context, key)
+    placed = sp.tiers(main)
+    assert placed and {tier for tier, _ in placed} == {"minimum"}, (key, placed)
+    assert sorted(name for _, name in placed) == sorted(sp.slugs(main)), (key, placed)
+
+
 @then('the page "{key}" shows no prominence rows')
 def no_rows(context, key: str) -> None:
     text = context.site.text(key)
