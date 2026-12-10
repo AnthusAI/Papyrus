@@ -17,7 +17,7 @@ FINDINGS = [
 
 
 def run(flags):
-    """``papyrus guidelines check-version s-v1`` through the grammar CLI with the check and the stored run faked."""
+    """``papyrus guidelines versions check s-v1`` through the grammar CLI with the check and the stored run faked."""
     from papyrus_content import grammar_cli
 
     out = io.StringIO()
@@ -25,7 +25,7 @@ def run(flags):
     with mock.patch.object(commands, "request_item_check", return_value={"itemId": "s-v1", "violations": 1, "reviews": 2}), \
             mock.patch.object(commands, "read_item_check_run", return_value={"findings": FINDINGS}), \
             mock.patch.object(commands, "sync_checklist_of_version", lambda item_id, client=None: None):
-        grammar_cli.run(["guidelines", "check-version", "s-v1", *flags], client=client, out=out, err=io.StringIO())
+        grammar_cli.run(["guidelines", "versions", "check", "s-v1", *flags], client=client, out=out, err=io.StringIO())
     return out.getvalue()
 
 

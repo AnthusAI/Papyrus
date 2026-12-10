@@ -92,7 +92,7 @@ def plan_retire(client, story: str, *, undo: bool = False) -> RetirePlan:
     if not is_story_item_type(head.get("type")):
         raise RetireRefused(f"{lineage_id} is not a story (type {head.get('type')!r}).")
     if info is None and live is None and not any(_was_published(row) for row in versions):
-        raise RetireRefused(f"{lineage_id} was never published, so there is no page to take down. Spike it instead: papyrus stories move-stage {lineage_id} --version-id <version-id> --revision <revision> --stage spiked")
+        raise RetireRefused(f"{lineage_id} was never published, so there is no page to take down. Spike it instead: papyrus stories set-stage {lineage_id} --version-id <version-id> --revision <revision> --stage spiked")
     if info is not None:
         plan.unchanged = True
         return plan

@@ -9,7 +9,7 @@ own (``{story}--{language}``) that the machine wrote, three of that path's rules
 * **No translation is held.** The translation run ends with the translation its agent declared done, after every check that blocks was fixed or
   dismissed with a recorded reason (docs/story-translation-procedure.md, "The translator's loop"); it raises no review request and nothing here waits for a
   person to clear it. (A version saved by an older run with ``metadata.localization.outcome: held`` is not a finished translation: the dispatcher
-  and ``papyrus stories localize --publish-clean`` never publish it, and ``papyrus stories localize`` translates it again.)
+  and ``papyrus stories localizations create --publish-clean`` never publish it, and ``papyrus stories localizations create`` translates it again.)
 * **It is published only while its original is.** Its page is served beside the original's (hreflang, the original link in the label), so the original's
   published row must exist. The projection serves it by the same rule (``projection/source.py``), so taking the original down takes the translation
   off the site without touching its record, and publishing the original again brings it back.

@@ -1,4 +1,4 @@
-"""The editorial gate of the idea pipeline: the site's own policy pack, the same composition ``papyrus guidelines run-editorial-checks`` uses (PPY-373fdb)."""
+"""The editorial gate of the idea pipeline: the site's own policy pack, the same composition ``papyrus guidelines checks run`` uses (PPY-373fdb)."""
 
 from __future__ import annotations
 

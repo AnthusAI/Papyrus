@@ -48,13 +48,14 @@ class PapyrusContentTests(unittest.TestCase):
         self.assertFalse(papyrus_content_cli.is_ported_command("assignments", "intake-proposals"))
         # The editorial checks moved to the guidelines group of the unified grammar.
         from papyrus_content.command_registry import BY_PATH
-        self.assertIn(("guidelines", "run-editorial-checks"), BY_PATH)
-        self.assertIn(("guidelines", "suggest-rewrite"), BY_PATH)
+        self.assertIn(("guidelines", "checks", "run"), BY_PATH)
+        self.assertIn(("guidelines", "rewrites", "suggest"), BY_PATH)
         self.assertFalse(papyrus_content_cli.is_ported_command("editorial", "diagnose"))
         # The rest of the editorial group moved to guidelines (legacy-routes slice): the new words are verbs.
-        for old, new in (("pack", "show-policy-pack"), ("import", "import-style-profile"), ("copy-edit", "apply-copy-edits"), ("check-drafts", "check-unchecked-drafts"), ("context", "show-editorial-context")):
+        for old, new in (("pack", "show-policy-pack"), ("import", "import-style-profile"), ("copy-edit", "apply-copy-edits"), ("check-drafts", "check-unchecked-drafts")):
             self.assertFalse(papyrus_content_cli.is_ported_command("editorial", old))
             self.assertIn(("guidelines", new), BY_PATH)
+        self.assertIn(("guidelines", "context", "show"), BY_PATH)
         self.assertIn(("guidelines", "add-policies"), BY_PATH)
 
     def test_seed_edition_payload_builds_current_edition_records(self) -> None:

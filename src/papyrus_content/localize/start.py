@@ -1,4 +1,4 @@
-"""Starting a translation from the command line, with no automation (``papyrus stories localize`` without ``--automation``).
+"""Starting a translation from the command line, with no automation (``papyrus stories localizations create`` without ``--automation``).
 
 A person or an agent asks for one run: the translation request is written, then the site's registered ``story_localize`` procedure runs through
 the procedure runner's own code (``procedure_runner.run_procedure_request``): the procedure's published version is loaded from the site, a
@@ -58,10 +58,10 @@ def run_from_cli(client, *, story: str, language: str, ceiling_usd: float | None
     if not iam_requested():
         raise ValueError("A run started here executes the procedure in a child process that signs as the operator: use `papyrus --auth iam` "
                          "(AWS credentials for the site), or start it through an automation with --automation.")
-    request = {"appsyncEndpoint": client.endpoint, "procedureKey": procedure_key, "actorLabel": "papyrus stories localize",
+    request = {"appsyncEndpoint": client.endpoint, "procedureKey": procedure_key, "actorLabel": "papyrus stories localizations create",
                "wakeKey": wake_keys.manual_key(wake_keys.owner(None, procedure_key), uuid.uuid4().hex),
                "input": {"story": story, "language": language, "ceiling_usd": ceiling_usd or 0, "procedure_key": procedure_key},
-               "trigger": {"kind": "cli", "title": f"{procedure_key}: {story} into {language}", "summary": "Started with papyrus stories localize"}}
+               "trigger": {"kind": "cli", "title": f"{procedure_key}: {story} into {language}", "summary": "Started with papyrus stories localizations create"}}
     try:
         return run_procedure_request(request, client=client, policy=PersonStart(), execute=execute, seconds_available=RUN_SECONDS + 60,
                                      environment=child_environment(client, openai_api_key=key))

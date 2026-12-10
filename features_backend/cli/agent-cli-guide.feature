@@ -75,7 +75,7 @@ Feature: An agent can use the Papyrus CLI without guessing
 
   Scenario: The help and the guide name the citation key of a Reference link
     A link from a Story to a Reference it cites carries the key the body cites it by only when the agent gives one.
-    When an agent runs "papyrus stories link-reference --help"
+    When an agent runs "papyrus stories references link --help"
     Then the command succeeded
     And the printed text contains "--citation-key"
     When an agent runs "papyrus guide curate-references"

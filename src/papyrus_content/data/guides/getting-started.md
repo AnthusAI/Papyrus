@@ -58,7 +58,7 @@ When the operator lane fails with `Error when retrieving token from sso: Token h
 ## Write by default, and which commands cannot dry-run
 Mutation commands **write unless you pass `--dry-run`**. `--apply` is rejected ("no longer accepts --apply"). `--help` never writes: it is answered before anything runs.
 
-Commands that write with **no `--dry-run`** (their `--help` says `Writes: yes, immediately`): `papyrus knowledge concepts import-relation-types`, `papyrus system deployments start-rebuild`, `papyrus system deployments upload-preview`, `papyrus system pages project` (only `--reconcile` takes `--dry-run`), `papyrus stories fire-triggers`, `papyrus guidelines check-version` (it stores its result with the version), `papyrus ideas generate-from-digest` (it files the ideas it makes), `papyrus references add-to-local-pod`, `papyrus login` and `papyrus logout`. Never run one to see what it does. `--help` prints `Writes:` for every command; when it says `not stated`, assume the command writes immediately.
+Commands that write with **no `--dry-run`** (their `--help` says `Writes: yes, immediately`): `papyrus knowledge concepts import-relation-types`, `papyrus system deployments start-rebuild`, `papyrus system deployments upload-preview`, `papyrus system pages project` (only `--reconcile` takes `--dry-run`), `papyrus stories fire-triggers`, `papyrus guidelines versions check` (it stores its result with the version), `papyrus ideas generate-from-digest` (it files the ideas it makes), `papyrus references add-to-local-pod`, `papyrus login` and `papyrus logout`. Never run one to see what it does. `--help` prints `Writes:` for every command; when it says `not stated`, assume the command writes immediately.
 
 `papyrus system pages rerender --no-invalidate --dry-run` was seen to re-render the story's pages anyway on 5.100.0 (the flag is sent to the site's function, which acted on it). Preview a re-render with `papyrus system pages update-live --story LINEAGE --dry-run` instead.
 
@@ -70,9 +70,9 @@ Only these names exist; never invent one:
 
 | Relation | Used for |
 | --- | --- |
-| `see_also` | Story to Story or Story to accepted Reference (`stories link-story`) |
-| `tagged_with` | Story or Reference to a concept (`stories link-concept`, `references link-concept`) |
-| `uses_evidence` | Story to the Reference it uses (`stories link-reference`; roles `consulted`, `cited`, `based_on`) |
+| `see_also` | Story to Story or Story to accepted Reference (`stories related link`) |
+| `tagged_with` | Story or Reference to a concept (`stories concepts link`, `references concepts link`) |
+| `uses_evidence` | Story to the Reference it uses (`stories references link`; roles `consulted`, `cited`, `based_on`) |
 
 Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`, `contradicts`) and A Reference's or Story's tag on a concept is always written as `tagged_with`. Rows written before 2026-11-09 may still carry the legacy name `related_to` (`stories list-link-problems` reports them as "legacy: migrate"; an operator moves them with `papyrus knowledge concepts migrate-tags`).
 
@@ -82,4 +82,4 @@ Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`
 3. Run `papyrus guide` or `papyrus guide TASK`.
 
 
-> **Stories commands (PPY-617c64).** Every `papyrus stories` command takes the Story's id as the first word, not `--story`. A command that changes a Story quotes the `--version-id` and `--revision` that `papyrus stories show ID` prints; a stale pair is refused. `--dry-run` remains only on `set-rating`. Run `papyrus stories --help` for the commands, and `papyrus stories next-steps ID` for the exact command that does each step still to do.
+> **Stories commands (PPY-617c64).** Every `papyrus stories` command takes the Story's id as the first word, not `--story`. A command that changes a Story quotes the `--version-id` and `--revision` that `papyrus stories show ID` prints; a stale pair is refused. `--dry-run` remains only on `set-rating`. Run `papyrus stories --help` for the commands, and `papyrus stories procedure show ID` for the exact command that does each step still to do.

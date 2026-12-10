@@ -15,7 +15,7 @@ from typing import Any, Callable, Mapping
 
 from .command_registry import verb_words
 
-SYSTEM_READ_COMMANDS = verb_words("system deployments status", "system costs summary", "system corpora status", "system config show")
+SYSTEM_READ_COMMANDS = verb_words("system deployments show", "system costs show", "system corpora show", "system config show")
 CMS_APP_ENV, CMS_BRANCH_ENV, STAGING_BRANCH_ENV = "PAPYRUS_CMS_AMPLIFY_APP_ID", "PAPYRUS_CMS_BRANCH", "PAPYRUS_STAGING_BRANCH"
 READER_APP_ENV = "PAPYRUS_READER_AMPLIFY_APP_ID"
 TENANT_ENV, MONITORING_PARAMETER_ENV, SITE_BUCKET_ENV, SITE_CONFIG_ENV = "PAPYRUS_TENANT_ID", "PAPYRUS_MONITORING_TABLE_PARAMETER", "PAPYRUS_SITE_BUCKET", "PAPYRUS_SITE_CONFIG"
@@ -26,11 +26,11 @@ COMMIT_MESSAGE_LENGTH = 120
 def configured_system_commands(environment: Mapping[str, str]) -> frozenset[str]:
     """The system commands whose source the site configured: config and corpora always, deployments with an Amplify app, costs with a tenant and a ledger table."""
     present = {key for key, value in environment.items() if str(value).strip()}
-    tools = {"system config show", "system corpora status"}
+    tools = {"system config show", "system corpora show"}
     if CMS_APP_ENV in present or READER_APP_ENV in present:
-        tools.add("system deployments status")
+        tools.add("system deployments show")
     if TENANT_ENV in present and MONITORING_PARAMETER_ENV in present:
-        tools.add("system costs summary")
+        tools.add("system costs show")
     return frozenset(tools)
 
 

@@ -1,4 +1,4 @@
-"""``papyrus announcements list-for-story|recent|explain|dry-run|pause|resume|withdraw|settings show|settings set|account status|review ...``: a thin adapter over the operation table, like ``papyrus guidelines``."""
+"""``papyrus announcements stories list|recent|explain|dry-run|pause|resume|withdraw|settings show|settings set|account status|review ...``: a thin adapter over the operation table, like ``papyrus guidelines``."""
 from __future__ import annotations
 
 from typing import Callable, Mapping, TextIO

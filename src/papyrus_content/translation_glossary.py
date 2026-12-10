@@ -21,7 +21,7 @@ Two uses, both from this module, so the translator and the check read the same e
 * :meth:`Glossary.humanus` : the ``glossary`` of a Humanus check request (the ``glossary`` parity check verifies each one, as a faithfulness finding).
 
 Learning offers, never applies: nothing here writes a glossary. Starter documents for a language are data (``data/glossary/<tag>.json``); an admin
-saves one with ``papyrus guidelines save-version --kind glossary``.
+saves one with ``papyrus guidelines save-revision --kind glossary``.
 """
 from __future__ import annotations
 

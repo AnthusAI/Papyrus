@@ -17,7 +17,7 @@ papyrus references clear-rating ref-123 --version-id v-9 --revision 2026-12-07T1
 - A rating from a signed-in session is recorded as that person, with a plain note on how: `NAME via cli`, and `NAME via cli (AGENT)` when the agent that typed it passes `--agent AGENT` to `stories set-rating`. `--dry-run` on `stories set-rating` checks the version and revision and says what would change without writing.
 - An agent's own session on the hosted tools is recorded as that agent (`agent:<id>`), never as a person's judgement.
 - There is no star value for "none": `clear-rating` removes a rating. Clearing never changes a Reference's status.
-- `references add URL --title T --rationale W` approves a new source at once and takes `--stars` and `--section` too.
+- `references create URL --title T --rationale W` approves a new source at once and takes `--stars` and `--section` too.
 
 ## A rating approves a Reference
 
@@ -30,9 +30,9 @@ An agent's star on the hosted tools is an agent decision. It accepts a pending o
 An agent does not rate a Story on its own say-so. It suggests stars for a Story nobody has rated, and a person decides:
 
 ```
-papyrus stories suggest-rating story-1 --stars 3
-papyrus stories confirm-rating story-1
-papyrus stories confirm-rating story-1 --stars 4
+papyrus stories rating suggest story-1 --stars 3
+papyrus stories rating confirm story-1
+papyrus stories rating confirm story-1 --stars 4
 ```
 
 - `suggest-rating` takes 3 or 4, or 5 for a five-star candidate. The suggestion sits beside the rating and is never the rating. A Story somebody has rated is refused, because a person's rating always wins.

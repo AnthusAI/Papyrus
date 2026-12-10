@@ -361,7 +361,7 @@ def test_the_profile_commands_save_diff_and_resolve_through_the_same_handlers(tm
     assert status == 0 and saved["result"]["versionNumber"] == 1
     status, diff = command(backend, ["diff-style", "--file", str(document)])
     assert status == 0 and diff["result"]["changes"] == []
-    status, resolved = command(backend, ["resolve-style", "--story", "story-1", "--use", "cover"])
+    status, resolved = command(backend, ["style", "resolve", "--story", "story-1", "--use", "cover"])
     assert status == 2 and resolved["error"]["code"] == "image_type_required"   # a profile with no types has no default
     status, history = command(backend, ["list-style-versions"], {"PAPYRUS_ACTOR_KIND": "agent"})
     assert status == 0 and history["result"]["versions"][0]["by"] == "Edie Editor"

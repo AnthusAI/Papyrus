@@ -20,30 +20,30 @@ An agent (`PAPYRUS_ACTOR_KIND=agent`) may save a style document but not change a
 | Operation (MCP tool) | Command | Effect | What it does |
 | --- | --- | --- | --- |
 | [`image_profile_get`](#image-profile-get) | `papyrus guidelines show --kind image` | read | Read the publication's visual style profile, the current version or an older one. |
-| [`image_profile_resolve`](#image-profile-resolve) | `papyrus images resolve-style` | read | Show the style that would apply to a Story, section and use, with the layer every field came from. |
-| [`image_profile_diff`](#image-profile-diff) | `papyrus guidelines diff --kind image` | read | Show what saving a style document would change, without saving it. |
-| [`image_profile_save`](#image-profile-save) | `papyrus guidelines save-version --kind image` | write | Save a style document as a new profile version. |
-| [`image_profile_history`](#image-profile-history) | `papyrus guidelines list-versions --kind image` | read | List the profile's versions, newest first, with who changed it and why. |
-| [`image_profile_init`](#image-profile-init) | `papyrus images draft-style` | read | Draft a starting style document from the site's brand, for an editor to correct and save. Saves nothing. |
-| [`image_profile_example_add`](#image-profile-example-add) | `papyrus images add-style-example` | write | Add an example or an avoid-this picture to the profile, as a new version. |
-| [`image_profile_example_remove`](#image-profile-example-remove) | `papyrus images remove-style-example` | write | Remove an example picture from the profile, as a new version. |
-| [`image_capabilities`](#image-capabilities) | `papyrus images show-capabilities` | read | Say which image models this site can use and whether spending is approved. |
+| [`image_profile_resolve`](#image-profile-resolve) | `papyrus images style resolve` | read | Show the style that would apply to a Story, section and use, with the layer every field came from. |
+| [`image_profile_diff`](#image-profile-diff) | `papyrus guidelines versions diff --kind image` | read | Show what saving a style document would change, without saving it. |
+| [`image_profile_save`](#image-profile-save) | `papyrus guidelines save-revision --kind image` | write | Save a style document as a new profile version. |
+| [`image_profile_history`](#image-profile-history) | `papyrus guidelines versions list --kind image` | read | List the profile's versions, newest first, with who changed it and why. |
+| [`image_profile_init`](#image-profile-init) | `papyrus images style create` | read | Draft a starting style document from the site's brand, for an editor to correct and save. Saves nothing. |
+| [`image_profile_example_add`](#image-profile-example-add) | `papyrus images examples create` | write | Add an example or an avoid-this picture to the profile, as a new version. |
+| [`image_profile_example_remove`](#image-profile-example-remove) | `papyrus images examples delete` | write | Remove an example picture from the profile, as a new version. |
+| [`image_capabilities`](#image-capabilities) | `papyrus images capabilities show` | read | Say which image models this site can use and whether spending is approved. |
 | [`image_brief_draft`](#image-brief-draft) | `papyrus images (no command offers it yet)` | read | Work out a starting brief and stock search from a Story's title and deck. |
-| [`image_prompt_preview`](#image-prompt-preview) | `papyrus images preview-prompt` | read | Show exactly what would be asked of the image model, and what it would cost, without making anything. |
+| [`image_prompt_preview`](#image-prompt-preview) | `papyrus images prompt preview` | read | Show exactly what would be asked of the image model, and what it would cost, without making anything. |
 | [`image_search`](#image-search) | `papyrus images (no command offers it yet)` | read | Find stock pictures for a Story, four at a time. |
 | [`image_generate`](#image-generate) | `papyrus images generate` | spend | Make pictures from a brief in the publication's style. The pictures arrive later. |
 | [`image_figure_add`](#image-figure-add) | `papyrus images (no command offers it yet)` | write | Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing. |
-| [`image_round_get`](#image-round-get) | `papyrus images list-candidates` | read | Read a round of pictures and say whether they are all done. |
-| [`image_candidate_get`](#image-candidate-get) | `papyrus images show-candidate` | read | Read one picture's full record, with a short-lived preview address. |
+| [`image_round_get`](#image-round-get) | `papyrus images candidates list` | read | Read a round of pictures and say whether they are all done. |
+| [`image_candidate_get`](#image-candidate-get) | `papyrus images candidates show` | read | Read one picture's full record, with a short-lived preview address. |
 | [`image_list`](#image-list) | `papyrus images (no command offers it yet)` | read | List the rounds and pictures made for a Story or Reference, newest first. |
 | [`image_retry`](#image-retry) | `papyrus images (no command offers it yet)` | spend | Make a new picture to replace one that failed. The ones that worked stay. |
 | [`image_iterate`](#image-iterate) | `papyrus images (no command offers it yet)` | spend | Make new pictures from one you have, with an instruction such as 'less busy'. |
-| [`image_select`](#image-select) | `papyrus images select` | write | Record a picture as the pick. It changes no Story and is not approval. |
+| [`image_select`](#image-select) | `papyrus images candidates select` | write | Record a picture as the pick. It changes no Story and is not approval. |
 | [`image_unapply`](#image-unapply) | `papyrus images (no command offers it yet)` | write | Undo an applied picture: the Story gets a new version with the old cover or the placeholder back. |
 | [`image_review`](#image-review) | `papyrus images (no command offers it yet)` | write | Keep or remove a picture that was added without a person looking at it. Only a person may. |
 | [`image_review_queue`](#image-review-queue) | `papyrus images (no command offers it yet)` | read | List the pictures that were added without a person, oldest first. |
 | [`image_apply`](#image-apply) | `papyrus images apply` | write | Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes. |
-| [`image_discard`](#image-discard) | `papyrus images discard` | write | Reject a picture, or a whole round (which keeps the placeholder). The private file is deleted; the record stays. |
+| [`image_discard`](#image-discard) | `papyrus images candidates discard` | write | Reject a picture, or a whole round (which keeps the placeholder). The private file is deleted; the record stays. |
 
 Effect: `read` changes nothing; `write` changes records; `spend` asks an image provider to make something, which costs money and only works when the site's image generation is configured and approved. Every operation needs an editor or admin of the site; readers get none.
 
@@ -144,7 +144,7 @@ Example result:
 
 Show the style that would apply to a Story, section and use, with the layer every field came from.
 
-- Command: `papyrus images resolve-style`
+- Command: `papyrus images style resolve`
 - MCP tool: `image_profile_resolve`
 - Effect: read
 - Agent may call: from `observe`
@@ -237,7 +237,7 @@ Example result:
 
 Show what saving a style document would change, without saving it.
 
-- Command: `papyrus guidelines diff --kind image`
+- Command: `papyrus guidelines versions diff --kind image`
 - MCP tool: `image_profile_diff`
 - Effect: read
 - Agent may call: from `observe`
@@ -297,7 +297,7 @@ Example result:
 
 Save a style document as a new profile version.
 
-- Command: `papyrus guidelines save-version --kind image`
+- Command: `papyrus guidelines save-revision --kind image`
 - MCP tool: `image_profile_save`
 - Effect: write
 - Agent may call: from `prepare`
@@ -351,7 +351,7 @@ Example result:
 
 List the profile's versions, newest first, with who changed it and why.
 
-- Command: `papyrus guidelines list-versions --kind image`
+- Command: `papyrus guidelines versions list --kind image`
 - MCP tool: `image_profile_history`
 - Effect: read
 - Agent may call: from `observe`
@@ -401,7 +401,7 @@ Example result:
 
 Draft a starting style document from the site's brand, for an editor to correct and save. Saves nothing.
 
-- Command: `papyrus images draft-style`
+- Command: `papyrus images style create`
 - MCP tool: `image_profile_init`
 - Effect: read
 - Agent may call: from `observe`
@@ -469,7 +469,7 @@ Example result:
 
 Add an example or an avoid-this picture to the profile, as a new version.
 
-- Command: `papyrus images add-style-example`
+- Command: `papyrus images examples create`
 - MCP tool: `image_profile_example_add`
 - Effect: write
 - Agent may call: from `prepare`
@@ -526,7 +526,7 @@ Example result:
 
 Remove an example picture from the profile, as a new version.
 
-- Command: `papyrus images remove-style-example`
+- Command: `papyrus images examples delete`
 - MCP tool: `image_profile_example_remove`
 - Effect: write
 - Agent may call: from `prepare`
@@ -575,7 +575,7 @@ Example result:
 
 Say which image models this site can use and whether spending is approved.
 
-- Command: `papyrus images show-capabilities`
+- Command: `papyrus images capabilities show`
 - MCP tool: `image_capabilities`
 - Effect: read
 - Agent may call: from `observe`
@@ -688,7 +688,7 @@ Example result:
 
 Show exactly what would be asked of the image model, and what it would cost, without making anything.
 
-- Command: `papyrus images preview-prompt`
+- Command: `papyrus images prompt preview`
 - MCP tool: `image_prompt_preview`
 - Effect: read
 - Agent may call: from `observe`
@@ -964,7 +964,7 @@ Example result:
 
 Read a round of pictures and say whether they are all done.
 
-- Command: `papyrus images list-candidates`
+- Command: `papyrus images candidates list`
 - MCP tool: `image_round_get`
 - Effect: read
 - Agent may call: from `observe`
@@ -1029,7 +1029,7 @@ Example result:
 
 Read one picture's full record, with a short-lived preview address.
 
-- Command: `papyrus images show-candidate`
+- Command: `papyrus images candidates show`
 - MCP tool: `image_candidate_get`
 - Effect: read
 - Agent may call: from `observe`
@@ -1255,7 +1255,7 @@ Example result:
 
 Record a picture as the pick. It changes no Story and is not approval.
 
-- Command: `papyrus images select`
+- Command: `papyrus images candidates select`
 - MCP tool: `image_select`
 - Effect: write
 - Agent may call: from `draft`
@@ -1545,7 +1545,7 @@ Example result:
 
 Reject a picture, or a whole round (which keeps the placeholder). The private file is deleted; the record stays.
 
-- Command: `papyrus images discard`
+- Command: `papyrus images candidates discard`
 - MCP tool: `image_discard`
 - Effect: write
 - Agent may call: from `draft`

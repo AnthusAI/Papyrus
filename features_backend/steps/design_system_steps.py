@@ -263,12 +263,12 @@ def same_loaded(context):
 
 @when("an agent shows the site's design system")
 def show(context):
-    _run_grammar(context, ["figures", "show-design-system"])
+    _run_grammar(context, ["figures", "design", "show"])
 
 
 @when("an agent shows the site's design system as JSON")
 def show_json(context):
-    _run_grammar(context, ["figures", "show-design-system", "--json"])
+    _run_grammar(context, ["figures", "design", "show", "--json"])
 
 
 @then('the printed JSON has version {number:d}, the setting requireDarkFigures true and the figure role "{role}"')

@@ -1,7 +1,7 @@
 @backend @concept-tags
 Feature: A story or Reference tagged with a concept appears on that concept's page
   An editor or an agent tags a story with a concept by one `tagged_with` edge (`related_to` in rows written before the rename), through
-  `papyrus stories link-concept` or the newsroom. The concept's wiki page lists its related coverage, its trend and its neighbours from the
+  `papyrus stories concepts link` or the newsroom. The concept's wiki page lists its related coverage, its trend and its neighbours from the
   knowledge snapshot, and the snapshot counts only items linked to an entity. A tag is a person's (or a newsroom procedure's) confirmed
   decision, so the snapshot counts a current tag exactly as it counts a confirmed mention the extractor found. Before this, an editor's
   concept whose stories were tagged but never mentioned by the extractor had no entity file at all, and its page showed an empty

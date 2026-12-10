@@ -1,4 +1,4 @@
-"""``papyrus figures localize``: the words are translated, the folder for the language is written and rendered, and nothing is saved without --save."""
+"""``papyrus figures variants create``: the words are translated, the folder for the language is written and rendered, and nothing is saved without --save."""
 from __future__ import annotations
 
 import json

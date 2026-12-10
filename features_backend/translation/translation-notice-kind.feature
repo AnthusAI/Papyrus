@@ -1,6 +1,6 @@
 Feature: A translated page says what it is, and never claims AI for copy a person wrote
   A localization version records its kind in `metadata.localization.translation`: `machine` for a translation the procedure wrote
-  (`papyrus stories localize`) and `imported` for finished copy a person or another agent wrote (`papyrus stories import-translation`). The kind is
+  (`papyrus stories localizations create`) and `imported` for finished copy a person or another agent wrote (`papyrus stories import-translation`). The kind is
   record data; what the page says about it is small. Who made a Story is the byline's to say ("By various bots", "By various bots and NAME" or "By NAME",
   from the version's `author` and `drafting` front matter, translated into the page's language), so an imported translation's page adds nothing about its
   writer.

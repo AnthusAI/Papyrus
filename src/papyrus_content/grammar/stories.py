@@ -5,7 +5,7 @@ from ..command_registry import (
 from ._wrapped import wrapped
 
 GROUP = Group("stories", "Editorial & Visuals", "Stories: read, write, check, link, rate, schedule and publish.",
-              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True)
+              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True, sub_nouns={"versions": "A Story's saved versions.", "localizations": "A Story's translations.", "evidence": "The evidence linked to a Story.", "procedure": "Where a Story stands in its procedure and what is next.", "steps": "A Story's checklist steps.", "references": "The References a Story cites.", "concepts": "The Concepts a Story is tagged with.", "related": "The Stories a Story goes with.", "history": "A Story's public history.", "page": "A Story's published page.", "notes": "Notes on a Story.", "links": "Suggested links for a Story.", "scheduled": "Stories with a scheduled publish time.", "times": "Suggested publish times.", "rating": "A Story's star rating, suggested and confirmed."})
 
 VER_FLAGS = {"expectedCurrentVersionId": "version-id"}
 VERSION_NOTE = "--version-id is the current version-id that stories show printed; a stale one is refused, so read the Story again and retry."
@@ -16,12 +16,12 @@ VERBS: tuple[Verb, ...] = (
          "Read the current version of a Story: its editorial metadata, linked References and Concepts, rating signals and schedule. --version N reads the text of saved version N instead. "
          "--bucket day, week or none sets the rolling window the signals are counted in. The version-id and revision it prints are what the write commands must quote.",
          ("papyrus stories show story-1", "papyrus stories show story-1 --version 3", "papyrus stories show story-1 --bucket week"), positionals=(ID,), card=True),
-    Verb("stories:list-versions", "stories", "list-versions", "Discover", "List a Story's saved versions without their text.",
+    Verb("stories:versions-list", "stories", "list", "Discover", "List a Story's saved versions without their text.",
          "List every saved version of a Story: who saved it, when, why and where the Story stood, without the text. Read one version's text with stories show --version N.",
-         ("papyrus stories list-versions story-1",), positionals=(ID,)),
-    Verb("stories:list-localizations", "stories", "list-localizations", "Discover", "List a Story's translations, one row for each enabled language.",
+         ("papyrus stories versions list story-1",), positionals=(ID,), sub_noun="versions"),
+    Verb("stories:localizations-list", "stories", "list", "Discover", "List a Story's translations, one row for each enabled language.",
          "For each language the site translates into: whether a translation is requested, the request's state and the source version it names, the translation's version-id and status, and whether it is up to date with the published text.",
-         ("papyrus stories list-localizations story-1",), positionals=(ID,)),
+         ("papyrus stories localizations list story-1",), positionals=(ID,), sub_noun="localizations"),
     # --- Write & Edit ---------------------------------------------------------------------------------------------------------------------------
     Verb("stories:create", "stories", "create", "Write & Edit", "Create a Story at the idea, assignment or reporting stage.",
          "Create a new Story and its checklist; it always makes a new one, so search first. --type sets the Story type (article, post); without it the site's default applies. "
@@ -50,45 +50,45 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:clear-rating", "stories", "clear-rating", "Write & Edit", "Remove a Story's star rating.",
          f"Remove the Story's rating, who rated it and when, through the same conditional write as set-rating. {STALE}",
          ("papyrus stories clear-rating story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]'",), positionals=(ID,), flags=REV_FLAGS),
-    Verb("stories:localize", "stories", "localize", "Write & Edit", "Ask for a translation of a published Story.",
+    Verb("stories:localizations-create", "stories", "create", "Write & Edit", "Ask for a translation of a published Story.",
          "Ask for a translation of the Story's published text into one enabled language. This writes the request for the newest published version; the site's own runner then translates it and saves an unpublished translation, which this command never publishes. "
-         "Asking again refreshes the request to the newest published text. A Story that is not published, or a language the site does not translate into, is refused. Follow it with stories list-localizations.",
-         ("papyrus stories localize story-1 --language es-419",), positionals=(ID,)),
+         "Asking again refreshes the request to the newest published text. A Story that is not published, or a language the site does not translate into, is refused. Follow it with stories localizations list.",
+         ("papyrus stories localizations create story-1 --language es-419",), positionals=(ID,), sub_noun="localizations"),
     # --- Checklist & Links ----------------------------------------------------------------------------------------------------------------------
-    Verb("stories:list-evidence", "stories", "list-evidence", "Checklist & Links", "List the evidence linked to a Story.",
-         f"List the evidence linked to a Story. {PAGE_HELP}", ("papyrus stories list-evidence story-1 --limit 20",), positionals=(ID,), card=True),
-    Verb("stories:next-steps", "stories", "next-steps", "Checklist & Links", "Show where a Story stands in its procedure and what is next.",
+    Verb("stories:evidence-list", "stories", "list", "Checklist & Links", "List the evidence linked to a Story.",
+         f"List the evidence linked to a Story. {PAGE_HELP}", ("papyrus stories evidence list story-1 --limit 20",), positionals=(ID,), card=True, sub_noun="evidence"),
+    Verb("stories:procedure-show", "stories", "show", "Checklist & Links", "Show where a Story stands in its procedure and what is next.",
          "Show each step of the procedure with its state, the next step, and under suggest the exact command that does each step still to do. A value only you know (a reason, the stars, your findings) is listed under needs and is not guessed. --verbose adds each step's role and status.",
-         ("papyrus stories next-steps story-1", "papyrus stories next-steps story-1 --verbose"), positionals=(ID,), card=True),
-    Verb("stories:complete-step", "stories", "complete-step", "Checklist & Links", "Mark one step of a Story's checklist.",
-         "Mark the checklist step named by --step (a name stories next-steps prints) as done (the default), skipped or not_applicable, and record who did it and when. A skipped or not-applicable step needs --reason; a review step needs --note with the findings to be done. "
+         ("papyrus stories procedure show story-1", "papyrus stories procedure show story-1 --verbose"), positionals=(ID,), card=True, sub_noun="procedure"),
+    Verb("stories:steps-complete", "stories", "complete", "Checklist & Links", "Mark one step of a Story's checklist.",
+         "Mark the checklist step named by --step (a name stories procedure show prints) as done (the default), skipped or not_applicable, and record who did it and when. A skipped or not-applicable step needs --reason; a review step needs --note with the findings to be done. "
          "An agent closes a review of people only on a person's instruction: --on-instruction-of names the person and --quote gives their words, both recorded with the change; without them it is refused. --evidence names what proves the step.",
-         ('papyrus stories complete-step story-1 --step review_search --note "Title and dek read well in a result"',), positionals=(ID,)),
-    Verb("stories:link-reference", "stories", "link-reference", "Checklist & Links", "Link a Reference to a Story with a role.",
+         ('papyrus stories steps complete story-1 --step review_search --note "Title and dek read well in a result"',), positionals=(ID,), sub_noun="steps"),
+    Verb("stories:references-link", "stories", "link", "Checklist & Links", "Link a Reference to a Story with a role.",
          "Link the Reference --reference (its id) to the Story as consulted, cited or based_on (--role). Linking again changes the role, except that based_on is never weakened. --citation-key sets the key the text cites it by; --note says why.",
-         ("papyrus stories link-reference story-1 --reference ref-9 --role cited --citation-key smith2026",), positionals=(ID,)),
-    Verb("stories:unlink-reference", "stories", "unlink-reference", "Checklist & Links", "Take a Reference link back from a Story.",
+         ("papyrus stories references link story-1 --reference ref-9 --role cited --citation-key smith2026",), positionals=(ID,), sub_noun="references"),
+    Verb("stories:references-unlink", "stories", "unlink", "Checklist & Links", "Take a Reference link back from a Story.",
          "Take the link between the Story and the Reference --reference back. The link is kept as superseded and is written again if you link the pair again. A link that is not there is reported and nothing changes.",
-         ("papyrus stories unlink-reference story-1 --reference ref-9",), positionals=(ID,)),
-    Verb("stories:link-concept", "stories", "link-concept", "Checklist & Links", "Tag a Story with an accepted Concept.",
+         ("papyrus stories references unlink story-1 --reference ref-9",), positionals=(ID,), sub_noun="references"),
+    Verb("stories:concepts-link", "stories", "link", "Checklist & Links", "Tag a Story with an accepted Concept.",
          "Tag the Story with the accepted Concept --concept, found exactly by node key, hashtag, name or alias; a Concept is never created here. A tag that exists, or one a person rejected, is reported and nothing is written. A published Story's page is re-rendered with no purge; it shows within about five minutes.",
-         ('papyrus stories link-concept story-1 --concept "School boards" --note "The Story is about the board"',), positionals=(ID,)),
-    Verb("stories:unlink-concept", "stories", "unlink-concept", "Checklist & Links", "Take a Concept tag back from a Story.",
+         ('papyrus stories concepts link story-1 --concept "School boards" --note "The Story is about the board"',), positionals=(ID,), sub_noun="concepts"),
+    Verb("stories:concepts-unlink", "stories", "unlink", "Checklist & Links", "Take a Concept tag back from a Story.",
          "Take back the tag between the Story and the Concept --concept (found exactly, as when tagging). The tag is kept as superseded; a tag that is not there is reported and nothing changes.",
-         ('papyrus stories unlink-concept story-1 --concept "School boards"',), positionals=(ID,)),
-    Verb("stories:link-story", "stories", "link-story", "Checklist & Links", "Link a Story to another Story (see also).",
+         ('papyrus stories concepts unlink story-1 --concept "School boards"',), positionals=(ID,), sub_noun="concepts"),
+    Verb("stories:related-link", "stories", "link", "Checklist & Links", "Link a Story to another Story (see also).",
          "Link the Story to the Story --to (an id or slug) for the See also block. The link goes both ways, so one that exists in either direction is reported and nothing is written. A target that is not published gets a warning: the public block shows published Stories only.",
-         ("papyrus stories link-story story-1 --to story-2 --note \"Earlier coverage\"",), positionals=(ID,)),
-    Verb("stories:unlink-story", "stories", "unlink-story", "Checklist & Links", "Take a see-also link between two Stories back.",
+         ("papyrus stories related link story-1 --to story-2 --note \"Earlier coverage\"",), positionals=(ID,), sub_noun="related"),
+    Verb("stories:related-unlink", "stories", "unlink", "Checklist & Links", "Take a see-also link between two Stories back.",
          "Take back the see-also link between the Story and the Story --to. A link that is not there is reported and nothing changes.",
-         ("papyrus stories unlink-story story-1 --to story-2",), positionals=(ID,)),
+         ("papyrus stories related unlink story-1 --to story-2",), positionals=(ID,), sub_noun="related"),
     # --- Publish & Lifecycle --------------------------------------------------------------------------------------------------------------------
-    Verb("stories:schedule-publish", "stories", "schedule-publish", "Publish & Lifecycle", "Schedule a Story's version to publish at a time.",
+    Verb("stories:schedule", "stories", "schedule", "Publish & Lifecycle", "Schedule a Story's version to publish at a time.",
          f"Pin the version --version-id to a time (--at) when it is published by the normal publish path, once. A time without an offset is read in the publication's time zone; a time that does not exist there is refused. A newer version saved first blocks the schedule. {VERSION_NOTE}",
-         ('papyrus stories schedule-publish story-1 --version-id v-3 --at "2026-12-09 09:00"',), positionals=(ID,), flags=VER_FLAGS),
-    Verb("stories:cancel-schedule", "stories", "cancel-schedule", "Publish & Lifecycle", "Remove a Story's schedule.",
+         ('papyrus stories schedule story-1 --version-id v-3 --at "2026-12-09 09:00"',), positionals=(ID,), flags=VER_FLAGS),
+    Verb("stories:clear-schedule", "stories", "clear-schedule", "Publish & Lifecycle", "Remove a Story's schedule.",
          "Remove the schedule of every version of the Story. A Story with no schedule is reported and nothing changes.",
-         ("papyrus stories cancel-schedule story-1",), positionals=(ID,)),
+         ("papyrus stories clear-schedule story-1",), positionals=(ID,)),
     Verb("stories:request-publish", "stories", "request-publish", "Publish & Lifecycle", "Ask a person to approve publishing a Story.",
          f"Request a person's approval to publish the Story. Nothing is published until that person approves. {VERSION_NOTE}",
          ("papyrus stories request-publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
@@ -96,19 +96,19 @@ VERBS: tuple[Verb, ...] = (
          f"Publish the current version. Where the site needs a person's approval, the approval is checked first: a command line or an agent never approves its own publish, so the answer is approval-required with the request to make (stories request-publish). "
          f"Use --public-correction to publish a dated correction of the previous public version, optionally with --public-evidence-url and --public-evidence-label. The data is saved at once and the pages are built in the background. {VERSION_NOTE}",
          ("papyrus stories publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
-    Verb("stories:suppress-history", "stories", "suppress-history", "Publish & Lifecycle", "Withhold all snapshots preceding a dated correction.",
+    Verb("stories:history-suppress", "stories", "suppress", "Publish & Lifecycle", "Withhold all snapshots preceding a dated correction.",
          "A signed-in editor can withhold earlier versions throughout the public history and optionally a reused image by its source SHA-256. "
          "Repeat the same request to check whether the edge cache has completed invalidation.",
-         ("papyrus stories suppress-history story-1 --correction-id <correction-id>",), positionals=(ID,)),
+         ("papyrus stories history suppress story-1 --correction-id <correction-id>",), positionals=(ID,), sub_noun="history"),
     Verb("stories:unpublish", "stories", "unpublish", "Publish & Lifecycle", "Take a published Story's page down.",
-         "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. --version-id is the version that is published now (stories list-versions shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
+         "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. --version-id is the version that is published now (stories versions list shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
          ('papyrus stories unpublish story-1 --version-id v-3 --reason "Correction pending"',), positionals=(ID,), flags=VER_FLAGS),
-    Verb("stories:refresh-page", "stories", "refresh-page", "Publish & Lifecycle", "Make a Story's page show its latest text now.",
+    Verb("stories:page-refresh", "stories", "refresh", "Publish & Lifecycle", "Make a Story's page show its latest text now.",
          "Re-render the Story's page and the index pages that list it, then purge them from the edge cache, so an edit shows now instead of when the cache expires. More than five paths are a dry run until you repeat the command with --confirm.",
-         ("papyrus stories refresh-page story-1", "papyrus stories refresh-page story-1 --confirm"), positionals=(ID,)),
-    Verb("stories:move-stage", "stories", "move-stage", "Publish & Lifecycle", "Move a Story to another board stage.",
+         ("papyrus stories page refresh story-1", "papyrus stories page refresh story-1 --confirm"), positionals=(ID,), sub_noun="page"),
+    Verb("stories:set-stage", "stories", "set-stage", "Publish & Lifecycle", "Move a Story to another board stage.",
          f"Move the Story to the board stage --stage (idea, assignment, reporting, copywriting, illustration, typesetting or held) and record who moved it and why. Publishing, spiking and retiring are their own commands. {STALE}",
-         ("papyrus stories move-stage story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --stage copywriting --reason \"Reporting is done\"",),
+         ("papyrus stories set-stage story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --stage copywriting --reason \"Reporting is done\"",),
          positionals=(ID,), flags=REV_FLAGS),
     Verb("stories:spike", "stories", "spike", "Publish & Lifecycle", "Spike a Story that is not published.",
          f"Move a Story that is not published to the spiked stage, with the reason recorded. A published Story is refused: unpublish it first. {STALE}",
@@ -121,26 +121,26 @@ VERBS: tuple[Verb, ...] = (
          f"Then every version, checklist step, picture row, attachment, relation, translation request and schedule of the Story is deleted, its pages are projected away and its search entry is removed. {STALE}",
          ("papyrus stories delete story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --reason \"Duplicate of story-2\"",), positionals=(ID,), flags=REV_FLAGS),
     # --- the stories operator commands that moved to the grammar ---------------------------------------------------------------------------------
-    Verb("stories:add-note", "stories", "add-note", "Write & Edit", "Add a note to a Story, as an agent's note or a person's.",
+    Verb("stories:notes-create", "stories", "create", "Write & Edit", "Add a note to a Story, as an agent's note or a person's.",
          "Record a note on a Story's reporting trail; the caller decides the kind. --agent NAME saves an agent note, shown labelled as AI and never a message from a person; a hosted agent must give it. "
          "Without --agent it is a person's note: signed in, the newsroom names the author from your sign-in. Give the text in the tool's body field (on the command line, --body-file PATH). "
          "--summary is the one-line summary (the first line of the text by default). --kind sets a person's note kind (the default is note; the usage lists the rest). "
          "--reference names a Reference the note is about and --version the Story version. With AWS credentials (papyrus --auth iam) a person's note needs --author-label, since nobody is signed in. "
          "--dry-run checks the note and writes nothing.",
-         ('papyrus stories add-note story-1 --agent Claude --summary "Sources checked"', "papyrus stories add-note story-1 --kind editor_note --dry-run"),
-         positionals=(ID,), body="body"),
-    Verb("stories:suggest-links", "stories", "suggest-links", "Checklist & Links", "Rank related articles, posts and References for a Story.",
+         ('papyrus stories notes create story-1 --agent Claude --summary "Sources checked"', "papyrus stories notes create story-1 --kind editor_note --dry-run"),
+         positionals=(ID,), body="body", sub_noun="notes"),
+    Verb("stories:links-suggest", "stories", "suggest", "Checklist & Links", "Rank related articles, posts and References for a Story.",
          "Rank published articles and posts and accepted References that share concepts with the Story, each with the shared concepts, how it was reached and the command that links it. Read only: it writes nothing. "
          "--kinds is a comma list of articles, posts and references (all three by default); --limit is how many to show for each kind (5); --min-score drops weaker matches; --include-linked also shows what is already linked.",
-         ("papyrus stories suggest-links story-1", "papyrus stories suggest-links story-1 --kinds articles,posts --limit 10"), positionals=(ID,)),
-    Verb("stories:list-scheduled", "stories", "list-scheduled", "Publish & Lifecycle", "List scheduled, overdue and blocked versions, soonest first.",
+         ("papyrus stories links suggest story-1", "papyrus stories links suggest story-1 --kinds articles,posts --limit 10"), positionals=(ID,), sub_noun="links"),
+    Verb("stories:scheduled-list", "stories", "list", "Publish & Lifecycle", "List scheduled, overdue and blocked versions, soonest first.",
          "List the schedule of one Story (--story) or of every Story between --from and --to (both optional, inclusive; read as schedule-publish --at reads them), soonest first. "
          "--states is a comma list of scheduled, publishing, blocked and overdue. Overdue is a version whose time has passed and that has not published; blocked is one a newer version superseded.",
-         ("papyrus stories list-scheduled", 'papyrus stories list-scheduled --from "2026-12-09" --states overdue,blocked'), flags={"storyLineageId": "story"}),
-    Verb("stories:suggest-publish-time", "stories", "suggest-publish-time", "Publish & Lifecycle", "Suggest the next time to schedule a Story.",
+         ("papyrus stories scheduled list", 'papyrus stories scheduled list --from "2026-12-09" --states overdue,blocked'), flags={"storyLineageId": "story"}, sub_noun="scheduled"),
+    Verb("stories:times-suggest", "stories", "suggest", "Publish & Lifecycle", "Suggest the next time to schedule a Story.",
          "Read the publication's own history of first publications and suggest the earliest hour after now and after the latest scheduled time plus the mean gap, in the hour of the following day the publication has used most. "
          "--story leaves that Story's own schedule out. A publication with no history has no suggestion and the answer says so.",
-         ("papyrus stories suggest-publish-time", "papyrus stories suggest-publish-time --story story-1"), flags={"storyLineageId": "story"}),
+         ("papyrus stories times suggest", "papyrus stories times suggest --story story-1"), flags={"storyLineageId": "story"}, sub_noun="times"),
     # --- wrapped command-line commands: the words after the command are handed unchanged to the function the old command ran ---------------------
     wrapped("stories", "export-files", "story_commands:stories_pull", "Write & Edit", "Write a Story's stored text and front matter to two files.",
             "Write the Story's stored body and front matter to two files, exactly what stories save-revision takes back. Read only.",
@@ -187,7 +187,7 @@ VERBS: tuple[Verb, ...] = (
     wrapped("stories", "repair-image-paths", "story_commands:stories_repair_image_paths", "Maintain", "Repair image paths in a Story's versions.",
             "Operator repair; read only unless you pass --write.", "--story story-1", lane=OPERATOR_WRITE, writes=False),
     wrapped("stories", "localize-all", "story_commands:stories_localize_all_command", "Maintain", "Translate every published Story that lacks an up-to-date translation.",
-            "Find the published Stories with no up-to-date translation in a language (or in every enabled language) and translate them all. One Story is asked for with stories localize.",
+            "Find the published Stories with no up-to-date translation in a language (or in every enabled language) and translate them all. One Story is asked for with stories localizations create.",
             "--language es-419 --dry-run", lane=CLI_ANY, writes=True),
 )
 
@@ -247,8 +247,8 @@ def _update_lines(result: dict, arguments: dict) -> list[str]:
 
 def _move_stage_lines(result: dict, arguments: dict) -> list[str]:
     lineage = result.get("lineageId") or arguments.get("lineageId", "")
-    return ["\t".join(["stories", "move-stage", lineage, str(result.get("stage")), "write"]),
-            "\t".join(["stories", "move-stage", "moved" if result.get("changed") else "unchanged", str(result.get("from")), str(result.get("stage"))]), *_follow_up_lines(result)]
+    return ["\t".join(["stories", "set-stage", lineage, str(result.get("stage")), "write"]),
+            "\t".join(["stories", "set-stage", "moved" if result.get("changed") else "unchanged", str(result.get("from")), str(result.get("stage"))]), *_follow_up_lines(result)]
 
 
 def _save_from_files_lines(result: dict, arguments: dict) -> list[str]:
@@ -289,14 +289,14 @@ def _show_lines(result: dict, arguments: dict) -> list[str]:
 
 
 def _versions_lines(result: dict, arguments: dict) -> list[str]:
-    return ["\t".join(["stories", "list-versions", str(version.get("versionNumber")), str(version.get("versionState")), str(version.get("versionCreatedAt") or version.get("updatedAt") or ""),
+    return ["\t".join(["stories", "versions-list", str(version.get("versionNumber")), str(version.get("versionState")), str(version.get("versionCreatedAt") or version.get("updatedAt") or ""),
                        str(version.get("versionCreatedBy") or ""), _cell(version.get("changeReason")), str(version["id"])]) for version in result["versions"]]
 
 
 def _next_lines(result: dict, arguments: dict) -> list[str]:
     procedure = result["procedure"]
     lineage = arguments.get("lineageId", "")
-    lines = [f"stories\tnext-steps\t{lineage}\tstage {procedure['stage']}"]
+    lines = [f"stories\tprocedure-show\t{lineage}\tstage {procedure['stage']}"]
     for step in procedure["steps"]:
         lines.append("\t".join(["step", step["key"], step["state"], _cell(step["title"]), "optional" if step.get("optional") else "required"]))
     following = procedure.get("next")
@@ -317,23 +317,23 @@ def _add_note_lines(result: dict, arguments: dict) -> list[str]:
     lineage = result["lineageId"]
     if result["kind"] == "agent-note":
         if not result.get("applied"):
-            return [f"stories\tadd-note\t{lineage}\t{result['agent']}\tdry run"]
-        return [f"stories\tadd-note\t{lineage}\t{result['agent']}\twrite", f"stories\tadd-note\tsaved\t{result['attachmentId']}"]
+            return [f"stories\tnotes-create\t{lineage}\t{result['agent']}\tdry run"]
+        return [f"stories\tnotes-create\t{lineage}\t{result['agent']}\twrite", f"stories\tnotes-create\tsaved\t{result['attachmentId']}"]
     if not result.get("applied"):
-        return [f"stories\tadd-note\t{lineage}\t{result['noteKind']}\tdry run"]
-    return [f"stories\tadd-note\t{lineage}\t{result['noteKind']}\twrite", f"stories\tadd-note\tposted\t{result['messageId']}\t#{result['sequenceNumber']}",
-            *(f"stories\tadd-note\twarning\t{warning}" for warning in result.get("warnings") or [])]
+        return [f"stories\tnotes-create\t{lineage}\t{result['noteKind']}\tdry run"]
+    return [f"stories\tnotes-create\t{lineage}\t{result['noteKind']}\twrite", f"stories\tnotes-create\tposted\t{result['messageId']}\t#{result['sequenceNumber']}",
+            *(f"stories\tnotes-create\twarning\t{warning}" for warning in result.get("warnings") or [])]
 
 
 def _suggest_links_lines(result: dict, arguments: dict) -> list[str]:
     from ..link_suggestions import KIND_LABELS
 
-    lines = [f"stories\tsuggest-links\t{result['story']['lineageId']}\t{result['story']['title']}\t{len(result['concepts'])} concept(s) scanned; "
+    lines = [f"stories\tlinks-suggest\t{result['story']['lineageId']}\t{result['story']['title']}\t{len(result['concepts'])} concept(s) scanned; "
              f"{result['linkedStories']} story link(s) and {result['linkedReferences']} Reference link(s) already exist"]
     if result["concepts"]:
-        lines.append("stories\tsuggest-links\tconcepts: " + "; ".join(f"{c['name']} ({'wiki page' if c.get('publicPage') else 'no wiki page'}; {c['path']})" for c in result["concepts"]))
+        lines.append("stories\tlinks-suggest\tconcepts: " + "; ".join(f"{c['name']} ({'wiki page' if c.get('publicPage') else 'no wiki page'}; {c['path']})" for c in result["concepts"]))
     if result.get("note"):
-        lines.append(f"stories\tsuggest-links\t{result['note']}")
+        lines.append(f"stories\tlinks-suggest\t{result['note']}")
     for kind, items in result["candidates"].items():
         lines += ["", f"{KIND_LABELS[kind]} ({kind}): {len(items or [])}"]
         for index, item in enumerate(items or [], 1):
@@ -347,30 +347,30 @@ def _list_scheduled_lines(result: dict, arguments: dict) -> list[str]:
     from ..story_schedule_commands import schedule_line
 
     schedules = result.get("schedules") or []
-    return [*("\t".join(["stories", "list-scheduled", str(entry.get("lineageId")), *schedule_line(entry)]) for entry in schedules),
-            f"stories\tlist-scheduled\t{len(schedules)} schedules\tnow {result.get('now')}\tpublication time zone {result.get('timeZone') or 'not set'}"]
+    return [*("\t".join(["stories", "scheduled-list", str(entry.get("lineageId")), *schedule_line(entry)]) for entry in schedules),
+            f"stories\tscheduled-list\t{len(schedules)} schedules\tnow {result.get('now')}\tpublication time zone {result.get('timeZone') or 'not set'}"]
 
 
 def _suggest_publish_time_lines(result: dict, arguments: dict) -> list[str]:
     suggestion = result.get("suggestion")
     if not suggestion:
-        return ["\t".join(["stories", "suggest-publish-time", "none", str(result.get("reason") or "")])]
-    return ["\t".join(["stories", "suggest-publish-time", str(suggestion.get("label")), str(suggestion.get("at")),
+        return ["\t".join(["stories", "times-suggest", "none", str(result.get("reason") or "")])]
+    return ["\t".join(["stories", "times-suggest", str(suggestion.get("label")), str(suggestion.get("at")),
                        f"from {suggestion.get('publications')} first publications, a mean gap of {suggestion.get('meanGapHours')} hours"])]
 
 
 TEXT_RENDERERS = {
     "stories create": _create_lines,
     "stories update": _update_lines,
-    "stories move-stage": _move_stage_lines,
+    "stories set-stage": _move_stage_lines,
     "stories save-revision-from-files": _save_from_files_lines,
     "stories show": _show_lines,
-    "stories list-versions": _versions_lines,
-    "stories next-steps": _next_lines,
+    "stories versions list": _versions_lines,
+    "stories procedure show": _next_lines,
     "stories set-rating": _rating_lines,
     "stories clear-rating": _rating_lines,
-    "stories add-note": _add_note_lines,
-    "stories suggest-links": _suggest_links_lines,
-    "stories list-scheduled": _list_scheduled_lines,
-    "stories suggest-publish-time": _suggest_publish_time_lines,
+    "stories notes create": _add_note_lines,
+    "stories links suggest": _suggest_links_lines,
+    "stories scheduled list": _list_scheduled_lines,
+    "stories times suggest": _suggest_publish_time_lines,
 }

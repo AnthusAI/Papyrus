@@ -34,8 +34,8 @@ endpoint; set `PAPYRUS_GRAPHQL_AUTH=iam` for that endpoint.
 
 An item may carry `approval` (`{"stars": 1-5, "section": <name, slug or id>}`, both optional). It is the editor's decision to accept the source, and it is part of
 the record that creates the Reference: one write makes it accepted, rated and filed, with the vote recorded as an agent's (`curationActorKind` `agent`, so it never
-trains the Cyclotron) by `user:<sub> via references add`, and the first version's `changeReason` is `reference-intake-approved`. `papyrus references add` and the
-hosted `references add` tool send it, so a client that dies after the request cannot leave a pending, unrated Reference (PPY-6e7950). The stars and the section are
+trains the Cyclotron) by `user:<sub> via references create`, and the first version's `changeReason` is `reference-intake-approved`. `papyrus references create` and the
+hosted `references create` tool send it, so a client that dies after the request cannot leave a pending, unrated Reference (PPY-6e7950). The stars and the section are
 checked before anything is written; a section the site does not have, or stars outside 1 to 5, refuse the whole request. An address that is already a Reference
 keeps what its editors decided, and the command makes the ordinary approve, rate and set-section calls for it. The Newsroom's Add dialog sends no approval.
 
@@ -137,7 +137,7 @@ recovery path. Full input validation occurs before writes; a later infrastructur
 or legacy-duplicate conflict may leave earlier batch sources persisted. Rerun
 canonical URL lookup after any uncertain result. The CLI prints a flushed `recorded` line for each source as it
 finishes (`references create-from-catalog created <n>/<total> <url> <reference id> pending` for a Reference this request created, `already-existed <n>/<total> <url> <reference id> status=<current status> (existing; requested pending not applied)` for a URL already recorded in the corpus), with the actual record ids for
-`stories link-reference`. A source that fails or times out prints a `failed` line with the reason and the run carries on with the
+`stories references link`. A source that fails or times out prints a `failed` line with the reason and the run carries on with the
 rest; a final `summary` line gives `created=`, `already-existed=` and `not-confirmed=`, and the command exits non-zero if any source is not
 confirmed. Run the same command again: sources already recorded come back unchanged and are printed as `already-existed`, and only the missing ones are created.
 The server marks each returned Reference `created: true` or `created: false` (an exact URL match in the corpus also carries `matchedBy: ["sourceUri"]`). It never changes

@@ -118,7 +118,7 @@ def resolve_editorial_context(client, *, endpoint: str, publication_key: str | N
     ``visual-style`` entries with the version, hash and sha256); a scope with no document has no entry. Context packs leave it off: their guidelines layers carry the documents in full.
 
     ``include_design_system`` adds a short pointer when the site stores a design system for figures (PPY-74ef89): that it exists, its version and hash, and the commands
-    that read it. It costs one index query and no download; the design system itself is read with ``papyrus figures show-design-system`` or pulled when a figure is drawn."""
+    that read it. It costs one index query and no download; the design system itself is read with ``papyrus figures design show`` or pulled when a figure is drawn."""
     if not endpoint:
         raise ValueError('An endpoint is required for hosted editorial context.')
     publication = hosted_publication(client, publication_key)

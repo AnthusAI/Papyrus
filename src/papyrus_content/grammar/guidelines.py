@@ -3,12 +3,12 @@ from . import tolerant
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb
 from ._wrapped import TAKES_ITS_FLAGS, wrapped
 
-GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True)
+GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True, sub_nouns={"versions": "Saved versions of a guideline.", "drafts": "Drafts of a guideline.", "checks": "Editorial checks.", "rewrites": "Suggested rewrites.", "languages": "The site's languages.", "files": "Guidelines kept as files.", "context": "The editorial context an agent reads."})
 
 GUARD = {"expectedCurrentVersionId": "version-id"}
 SCOPE = "--section narrows it to one section and --language to one language's overlay."
 DOCUMENT = ("Give the document as the body (YAML or JSON; on the command line --body-file PATH, or - for standard input). A writing guideline stored as files takes --files as a JSON object of "
-            "path to text instead. An image document is laid over the current style, as images draft-style produces.")
+            "path to text instead. An image document is laid over the current style, as images style create produces.")
 SAVE_RULES = "Only an admin saves. Adding, changing or removing a binding rule needs an admin who is a person: an agent is refused and nothing is saved."
 DIR = Positional("dir", "dir")
 
@@ -20,58 +20,58 @@ VERBS: tuple[Verb, ...] = (
     Verb("guidelines:resolve", "guidelines", "resolve", "Read", "Show the effective guidelines, with where each field came from.",
          f"Show the guidelines that apply: the site's, a section's laid over them, and one language's overlay on top, with the layer every field came from. {SCOPE[:-1]}; --channel adds the rules written for one channel (x, linkedin, email).",
          ("papyrus guidelines resolve --kind writing --section news --language es-419",)),
-    Verb("guidelines:list-versions", "guidelines", "list-versions", "Read", "List the versions of a kind of guidelines.",
-         f"List the versions of a kind of guidelines, newest first, with who changed each, when and why. {SCOPE}", ("papyrus guidelines list-versions --kind writing",)),
-    Verb("guidelines:diff", "guidelines", "diff", "Change", "Show what saving a guideline document would change.",
+    Verb("guidelines:versions-list", "guidelines", "list", "Read", "List the versions of a kind of guidelines.",
+         f"List the versions of a kind of guidelines, newest first, with who changed each, when and why. {SCOPE}", ("papyrus guidelines versions list --kind writing",), sub_noun="versions"),
+    Verb("guidelines:versions-diff", "guidelines", "diff", "Change", "Show what saving a guideline document would change.",
          f"Show what saving a document would change, field by field and for binding rules. Nothing is saved. {DOCUMENT} {SCOPE}",
-         ("papyrus guidelines diff --kind writing",), body="body"),
-    Verb("guidelines:save-version", "guidelines", "save-version", "Change", "Save a guideline document as the next version.",
+         ("papyrus guidelines versions diff --kind writing",), body="body", sub_noun="versions"),
+    Verb("guidelines:save-revision", "guidelines", "save-revision", "Change", "Save a guideline document as the next version.",
          f"Save a document (or writing guideline files) as the next version of its kind and scope. {SAVE_RULES} --version-id is the version-id that show printed (none for the first save); a stale one "
          f"is refused, so read it again. --reason says why. {DOCUMENT} {SCOPE}",
-         ('papyrus guidelines save-version --kind writing --reason "Narrowed the audience" --version-id v-2',), flags=GUARD, body="body"),
-    Verb("guidelines:check-draft", "guidelines", "check-draft", "Check", "Check draft text against the site's guideline files.",
+         ('papyrus guidelines save-revision --kind writing --reason "Narrowed the audience" --version-id v-2',), flags=GUARD, body="body"),
+    Verb("guidelines:drafts-check", "guidelines", "check", "Check", "Check draft text against the site's guideline files.",
          "Check the draft (the body; on the command line --body-file PATH) against the site's stored guideline files, with no model: listed words, patterns and lengths are decided, and a rule "
          "that needs judgement is listed as not checked offline. The site's guidelines always apply; --section and --channel add theirs; --language says which language's rules apply. --kind defaults to writing.",
-         ("papyrus guidelines check-draft --section news",), body="body"),
-    Verb("guidelines:run-editorial-checks", "guidelines", "run-editorial-checks", "Check", "Check draft text against the editorial policies.",
+         ("papyrus guidelines drafts check --section news",), body="body", sub_noun="drafts"),
+    Verb("guidelines:checks-run", "guidelines", "run", "Check", "Check draft text against the editorial policies.",
          "Check the draft (the body) against the site's editorial policies, the way a saved version is checked: every finding with its id, policy and place. --story names the Story the draft revises, "
          "so its own saved versions are not counted as other Stories. --language defaults to the site's primary language. Read only.",
-         ("papyrus guidelines run-editorial-checks --story story-1",), body="body"),
-    Verb("guidelines:suggest-rewrite", "guidelines", "suggest-rewrite", "Check", "Suggest rewrites for one finding or passage.",
+         ("papyrus guidelines checks run --story story-1",), body="body", sub_noun="checks"),
+    Verb("guidelines:rewrites-suggest", "guidelines", "suggest", "Check", "Suggest rewrites for one finding or passage.",
          "Give rewrite options for one finding of run-editorial-checks (--finding-id) or for an exact passage of the draft (--select). --note steers them ('shorter'). Prints options and never edits the draft. "
-         "The draft is the body; give the same draft you checked.", ('papyrus guidelines suggest-rewrite --finding-id f-3 --note "shorter"',), body="body"),
-    Verb("guidelines:check-version", "guidelines", "check-version", "Check", "Run the editorial checks on a saved Story version.",
+         "The draft is the body; give the same draft you checked.", ('papyrus guidelines rewrites suggest --finding-id f-3 --note "shorter"',), body="body", sub_noun="rewrites"),
+    Verb("guidelines:versions-check", "guidelines", "check", "Check", "Run the editorial checks on a saved Story version.",
          "Check one saved version of a Story (its item id, such as story-1-v2), store the result with it and return every finding. A finished check updates the Story's checklist.",
-         ("papyrus guidelines check-version story-1-v2",), positionals=(Positional("itemId", "item-id"),)),
-    Verb("guidelines:list-languages", "guidelines", "list-languages", "Languages", "Show how the site serves its languages.",
+         ("papyrus guidelines versions check story-1-v2",), positionals=(Positional("itemId", "item-id"),), sub_noun="versions"),
+    Verb("guidelines:languages-list", "guidelines", "list", "Languages", "Show how the site serves its languages.",
          "Show the languages the site writes in: for each, whether it is public, its URL prefix and slug policy, and whether translation on publish is on. revision is what set-languages must quote.",
-         ("papyrus guidelines list-languages",)),
+         ("papyrus guidelines languages list",), sub_noun="languages"),
     Verb("guidelines:set-languages", "guidelines", "set-languages", "Languages", "Change which languages the site writes in and serves.",
          "Enable or disable languages (--enable, --disable: comma lists of tags such as es-419), choose the public ones (--set-public, a comma list; empty makes only the primary public) and set "
          "each language's URL prefix (--set-prefix TAG=PREFIX), slug policy (--set-slug TAG=POLICY: translated, characters, pinyin or primary) and path segments (--set-segment TAG:SEGMENT=TRANSLATED); "
          "several go in one comma list, and an empty value returns a language to its default. --auto on|off translates every Story on publish (needs --auto-automation); --auto-publish on|off publishes clean "
          "translations. --revision is the revision list-languages printed; if the settings changed since, the write is refused as stale. A language with translations cannot be disabled. --dry-run shows the result and writes nothing.",
          ("papyrus guidelines set-languages --revision 2026-12-07T10:00:00Z --enable es-419", "papyrus guidelines set-languages --revision none --set-public es-419 --dry-run"), flags={"expectedRevision": "revision"}),
-    Verb("guidelines:check-files", "guidelines", "check-files", "Check", "Check files on this machine against guideline files in a folder.",
+    Verb("guidelines:files-check", "guidelines", "check", "Check", "Check files on this machine against guideline files in a folder.",
          "Check files against the guideline files in <dir> (one folder per guideline, each holding GUIDELINE.md), with no network and no model. The publication's guidelines always apply; --scopes adds "
          "section/<id> or channel/<name> (comma list); --language picks which language's rules are decided. Exits 1 when an error guideline finds something. Runs on the command line only. File names must not contain spaces.",
-         ("papyrus guidelines check-files ./guidelines draft.md notes.md --scopes section/news",), positionals=(DIR, Positional("files", "files", variadic=True)), local=True),
-    Verb("guidelines:diff-files", "guidelines", "diff-files", "Change", "Show what saving a folder of guideline files would change.",
+         ("papyrus guidelines files check ./guidelines draft.md notes.md --scopes section/news",), positionals=(DIR, Positional("files", "files", variadic=True)), local=True, sub_noun="files"),
+    Verb("guidelines:files-diff", "guidelines", "diff", "Change", "Show what saving a folder of guideline files would change.",
          "Show what saving the guideline files in <dir> as writing guidelines would change. Nothing is saved. Runs on the command line only.",
-         ("papyrus guidelines diff-files ./guidelines --kind writing",), positionals=(DIR,)),
-    Verb("guidelines:save-files", "guidelines", "save-files", "Change", "Save a folder of guideline files as the next version.",
+         ("papyrus guidelines files diff ./guidelines --kind writing",), positionals=(DIR,), sub_noun="files"),
+    Verb("guidelines:files-save-revision", "guidelines", "save-revision", "Change", "Save a folder of guideline files as the next version.",
          f"Save the guideline files in <dir> as the next version of the writing guidelines. {SAVE_RULES} --version-id is the version-id show printed (none for the first save). Runs on the command line only.",
-         ('papyrus guidelines save-files ./guidelines --kind writing --reason "Plain claims rule" --version-id v-2',), positionals=(DIR,), flags=GUARD),
-    Verb("guidelines:export-files", "guidelines", "export-files", "Read", "Write a kind's guideline files to a folder.",
+         ('papyrus guidelines files save-revision ./guidelines --kind writing --reason "Plain claims rule" --version-id v-2',), positionals=(DIR,), flags=GUARD, sub_noun="files"),
+    Verb("guidelines:files-export", "guidelines", "export", "Read", "Write a kind's guideline files to a folder.",
          "Write the guideline files of a kind (writing) to <dir>, byte for byte as they were saved. Reads the site and changes nothing there. --version N exports an older version. Runs on the command line only.",
-         ("papyrus guidelines export-files ./guidelines --kind writing",), positionals=(DIR,)),
+         ("papyrus guidelines files export ./guidelines --kind writing",), positionals=(DIR,), sub_noun="files"),
     # --- guidelines operator commands (legacy-routes slice): the context pack every procedure fetches first ---
-    Verb("guidelines:show-editorial-context", "guidelines", "show-editorial-context", "Policies", "Read the editorial context pack for a section, Story or assignment.",
+    Verb("guidelines:context-show", "guidelines", "show", "Policies", "Read the editorial context pack for a section, Story or assignment.",
          "Read the editorial context pack: the publication's mission and policy, the section's and the assignment's laid over them, each entry with where it came from, and a pointer "
          "to every writing and image guideline and the design system the site stores. --section, --story and --assignment narrow it to what applies there; --max-characters cuts the text. "
          "The text is what an agent reads; --json prints the whole pack with its hash.",
-         ("papyrus guidelines show-editorial-context", "papyrus guidelines show-editorial-context --section news --assignment assignment-7 --max-characters 20000"),
-         flags={"maxCharacters": "max-characters"}),
+         ("papyrus guidelines context show", "papyrus guidelines context show --section news --assignment assignment-7 --max-characters 20000"),
+         flags={"maxCharacters": "max-characters"}, sub_noun="context"),
     # --- end guidelines operator commands ---
 )
 
@@ -133,4 +133,4 @@ def _editorial_context(result: dict, arguments: dict) -> list[str]:
     return str(result["text"]).splitlines()
 
 
-TEXT_RENDERERS = {"guidelines show-editorial-context": _editorial_context, "guidelines check-version": _version_check, "guidelines list-languages": _languages, "guidelines set-languages": _language_edit}
+TEXT_RENDERERS = {"guidelines context show": _editorial_context, "guidelines versions check": _version_check, "guidelines languages list": _languages, "guidelines set-languages": _language_edit}

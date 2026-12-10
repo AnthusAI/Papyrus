@@ -15,7 +15,7 @@ Feature: Procedures and knowledge queries from the command line without an AWS l
 
   Scenario: The run history is read from the site
     Given a signed-in editor of a site with one automation, on a machine with no AWS credentials and no AWS library
-    When the editor runs the signed-in command "papyrus procedures list-runs distinctive.ttab"
+    When the editor runs the signed-in command "papyrus procedures runs list distinctive.ttab"
     Then the command succeeds and prints the automation's runs and their cost line
 
   Scenario: Run now is asked of the site, with the input the editor gave
@@ -33,7 +33,7 @@ Feature: Procedures and knowledge queries from the command line without an AWS l
 
   Scenario: A longer run history than the site returns is refused
     Given a signed-in editor of a site with one automation, on a machine with no AWS credentials and no AWS library
-    When the editor runs the signed-in command "papyrus procedures list-runs distinctive.ttab --limit 500"
+    When the editor runs the signed-in command "papyrus procedures runs list distinctive.ttab --limit 500"
     Then the command fails saying the history is at most ten runs
     And nothing was sent to the site
 

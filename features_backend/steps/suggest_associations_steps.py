@@ -57,21 +57,21 @@ def _reference_ask(context, ref):
     _ask(context, "reference", ref)
 
 
-@then('the candidate concepts include "{first}" and "{second}" with a "papyrus stories link-concept" command')
+@then('the candidate concepts include "{first}" and "{second}" with a "papyrus stories concepts link" command')
 def _concepts(context, first, second):
     found = {entry["name"]: entry for entry in context.associations["concepts"]}
     assert first in found and second in found, list(found)
-    assert found[first]["command"].startswith("papyrus stories link-concept s9"), found[first]
+    assert found[first]["command"].startswith("papyrus stories concepts link s9"), found[first]
 
 
-@then('related items are ranked from those concepts with a "papyrus stories link-story" command')
+@then('related items are ranked from those concepts with a "papyrus stories related link" command')
 def _related(context):
     candidates = context.associations["candidates"]
     stories = [item for kind in ("articles", "posts") for item in candidates.get(kind, [])]
     references = candidates.get("references", [])
     assert stories or references
-    assert all(item["command"].startswith("papyrus stories link-story s9 --to ") for item in stories), stories
-    assert all(item["command"].startswith("papyrus stories link-reference s9 --reference ") for item in references), references
+    assert all(item["command"].startswith("papyrus stories related link s9 --to ") for item in stories), stories
+    assert all(item["command"].startswith("papyrus stories references link s9 --reference ") for item in references), references
 
 
 @then('"{first}" ranks above "{second}"')
@@ -86,7 +86,7 @@ def _tagged(context):
     assert all(entry["command"] is None for entry in tagged), tagged
 
 
-@then('the first related article is the one "stories suggest-links" ranks first')
+@then('the first related article is the one "stories links suggest" ranks first')
 def _same_first(context):
     plain = suggest_links(context.site, "s0")["candidates"]["articles"][0]["id"]
     assert context.associations["candidates"]["articles"][0]["id"] == plain
@@ -96,7 +96,7 @@ def _same_first(context):
 def _reference(context):
     assert context.associations["item"]["kind"] == "reference"
     stories = [item for kind in ("articles", "posts") for item in context.associations["candidates"][kind]]
-    assert stories and all(item["command"].startswith("papyrus stories link-reference ") and item["command"].endswith("--reference ref-1 --role consulted") for item in stories), stories
+    assert stories and all(item["command"].startswith("papyrus stories references link ") and item["command"].endswith("--reference ref-1 --role consulted") for item in stories), stories
 
 
 @then("the result says in one line that concepts were matched by name only")

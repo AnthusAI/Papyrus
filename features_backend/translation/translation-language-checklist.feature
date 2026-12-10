@@ -33,7 +33,7 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
     Given the translation run for "es-419" has finished
     When a person publishes the translation
     Then publishing is refused as "checklist-open" naming "Reviewed by a person (human_review)"
-    And publishing is refused naming the command "papyrus stories complete-step story-waymo--es-419"
+    And publishing is refused naming the command "papyrus stories steps complete story-waymo--es-419"
     And the translation is still a ready draft
     And no Spanish page is served
 
@@ -112,7 +112,7 @@ Feature: Each language of a Story has its own checklist, and publishing a transl
     And the translation's checklist rows are removed, as for a translation saved before language checklists
     When a person publishes the translation
     Then publishing is refused as "checklist-open" naming "Translated (translate)"
-    And publishing is refused naming the command "papyrus stories complete-step story-waymo--es-419"
+    And publishing is refused naming the command "papyrus stories steps complete story-waymo--es-419"
 
   Scenario: A person marks a step of the translation's own checklist from the command line
     Given the translation run for "es-419" has finished

@@ -282,7 +282,7 @@ def test_the_context_entry_is_a_pointer_from_the_catalog_row_alone(tmp_path):
     push(store, write_folder(tmp_path / "ds"))
     backend.reads.clear()
     entry = design_system_entry(backend, store.store)
-    assert "figures show-design-system" in entry["text"] and "version 1" in entry["text"] and "Never invent a brand" in entry["text"]
+    assert "figures design show" in entry["text"] and "version 1" in entry["text"] and "Never invent a brand" in entry["text"]
     assert entry["row"]["id"] == backend.items[0]["id"]
     assert {index for index, _ in backend.reads} == {"itemBySlug"}       # one index query; nothing downloaded
 
@@ -321,12 +321,12 @@ def test_push_needs_a_folder_and_a_reason(tmp_path):
 
 
 def run_show(store, backend, *arguments):
-    """``papyrus figures show-design-system`` through the grammar, against the in-memory site."""
+    """``papyrus figures design show`` through the grammar, against the in-memory site."""
     from papyrus_content import grammar_cli
 
     out = io.StringIO()
     with patch.object(records, "open_records", return_value=store):
-        status = grammar_cli.run(["figures", "show-design-system", *arguments], client=backend, out=out, err=io.StringIO())
+        status = grammar_cli.run(["figures", "design", "show", *arguments], client=backend, out=out, err=io.StringIO())
     return status, out.getvalue()
 
 
@@ -392,5 +392,5 @@ def test_the_group_is_routed_by_the_cli(tmp_path):
     out = io.StringIO()
     with patch.object(records, "open_records", return_value=store), patch("papyrus_content.grammar_cli._site_for", return_value=None), \
             patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(backend, {})), contextlib.redirect_stdout(out):
-        assert cli.main(["figures", "show-design-system"]) == 0
+        assert cli.main(["figures", "design", "show"]) == 0
     assert "This site has no design system" in out.getvalue()

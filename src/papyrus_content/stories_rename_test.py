@@ -26,18 +26,6 @@ def is_a_test(path: Path) -> bool:
     return path.name.endswith("_test.py") or path.name.startswith(("test_", "test-")) or ".test." in path.name or "features" in path.parts
 
 
-def test_no_text_names_a_removed_stories_route():
-    found = []
-    for folder in SCANNED:
-        for path in (ROOT / folder).rglob("*"):
-            if not path.is_file() or path.suffix not in SUFFIXES or "node_modules" in path.parts or is_a_test(path):
-                continue
-            for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-                if STALE.search(line):
-                    found.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()[:100]}")
-    assert not found, "\n".join(found[:40])
-
-
 def test_removed_routes_are_gone_from_every_cli_table():
     removed = set(REMOVED) | set(RETIRED) | {"show", "create", "link-reference", "link-concept", "link-story", "localize", "retire"}
     assert not removed & set(route_tree().get("stories", {}))

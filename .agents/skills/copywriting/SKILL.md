@@ -13,12 +13,12 @@ item version id is not a lineage). Read the story's current version, its linked
 References (`papyrus stories show LINEAGE`), and any reporting packets.
 Do not substitute assumptions for missing reporting. Name the site when several are signed in (`papyrus --site SITE_HOST <group> <command>`). Use only documented commands and never invent a command, flag or relation name. A post has no byline: never write "By ..." into a post body.
 
-The order of the steps for a Story, and what comes next, is defined once in [docs/story-procedure.md](../../../docs/story-procedure.md); run `papyrus stories next-steps LINEAGE` to see it. Every Story has a checklist made from it: record a step you skip or find not applicable with `papyrus stories complete-step LINEAGE --step KEY --state skipped|not_applicable --reason "why" --agent NAME` (a skip without a reason is refused), and a review step is done only with a findings note. An open required step blocks publishing.
+The order of the steps for a Story, and what comes next, is defined once in [docs/story-procedure.md](../../../docs/story-procedure.md); run `papyrus stories procedure show LINEAGE` to see it. Every Story has a checklist made from it: record a step you skip or find not applicable with `papyrus stories steps complete LINEAGE --step KEY --state skipped|not_applicable --reason "why" --agent NAME` (a skip without a reason is refused), and a review step is done only with a findings note. An open required step blocks publishing.
 
 ## Fetch guidance first
 
 ```bash
-papyrus guidelines show-editorial-context --backend cloud --story STORY_LINEAGE --format json
+papyrus guidelines context show --backend cloud --story STORY_LINEAGE --format json
 papyrus guidelines show-policy-pack
 ```
 
@@ -90,7 +90,7 @@ Run the site's checks on your own draft and fix what you can before anyone sees
 it:
 
 ```bash
-papyrus guidelines run-editorial-checks --draft draft.md
+papyrus guidelines checks run --draft draft.md
 ```
 
 Read `lanes`: if the judgment lane ran with zero detectors, or did not run,
@@ -101,7 +101,7 @@ finding and report it. Then follow
 
 ## Social preview review (`review_social`)
 
-Run `papyrus stories check-lenses --story LINEAGE --lens social --static web`. Check C4 fetches the planned share picture; read its finding, do not assume. A built address proves nothing about the file. A WebP, AVIF, small, oddly shaped, missing, invalid or unreachable picture is a warning or "Could not check" (not verified), never a pass: make a JPEG or PNG share rendition and keep modern formats for the page, and do not pad or upscale a small image without recording it. Read title, description and picture together for relevance, legibility, alt text and misleading context. Record the tested URL, format, dimensions and result in the `--note` of `stories complete-step --step review_social`, saying what you verified directly and what you only infer about a platform. After publishing, fetch the live page, check `og:image` and `twitter:image` match the tested address and that the address fetches publicly; report CDN or platform preview-cache staleness separately. A separate share picture needs front matter `image` (`ogImage` is only a fallback after `image` and `cover`). Details: [agent-cli-guide.md](../../../src/papyrus_content/data/agent-cli-guide.md).
+Run `papyrus stories check-lenses --story LINEAGE --lens social --static web`. Check C4 fetches the planned share picture; read its finding, do not assume. A built address proves nothing about the file. A WebP, AVIF, small, oddly shaped, missing, invalid or unreachable picture is a warning or "Could not check" (not verified), never a pass: make a JPEG or PNG share rendition and keep modern formats for the page, and do not pad or upscale a small image without recording it. Read title, description and picture together for relevance, legibility, alt text and misleading context. Record the tested URL, format, dimensions and result in the `--note` of `stories steps complete --step review_social`, saying what you verified directly and what you only infer about a platform. After publishing, fetch the live page, check `og:image` and `twitter:image` match the tested address and that the address fetches publicly; report CDN or platform preview-cache staleness separately. A separate share picture needs front matter `image` (`ogImage` is only a fallback after `image` and `cover`). Details: [agent-cli-guide.md](../../../src/papyrus_content/data/agent-cli-guide.md).
 
 ## Save, record, hand off
 
@@ -122,7 +122,7 @@ versions are kept. Follow the byline policy in your context pack (the default: a
   **Never publish as a side effect of writing or editing.** Publishing is a
   person's decision, or a site's explicit automatic-publish setting.
 - **Required, after every save-version and before you ask anyone to approve a publish: show the editor the console link of the version you just saved.** `stories save-revision` prints it as a `console ... story <url>` row (the exact VERSION id link; the `story-board` row means only "latest"). The editor reviews the draft in the web console, not on a production page. If the row says `unavailable` (the console address is unknown) say so and give `papyrus links --story LINEAGE --version N --console-url ...` once they supply it; never guess an address, and say plainly if you did not open the link. Details: [docs/console-links.md](../../../docs/console-links.md).
-- Read back the result: `papyrus stories list-versions LINEAGE`.
+- Read back the result: `papyrus stories versions list LINEAGE`.
 
 ## Associate before publish
 
@@ -130,15 +130,15 @@ After the draft and the copy edit, the Story needs its Concepts and related asso
 
 ```bash
 papyrus knowledge concepts search "main subject of the story" --limit 10     # or: --list; names only if no vector index
-papyrus stories link-concept LINEAGE --concept "Name" --note "why" --dry-run
-papyrus stories suggest-links LINEAGE --limit 8
-papyrus stories link-story LINEAGE --to OTHER_LINEAGE --reference REFERENCE_ID --note "why" --dry-run
+papyrus stories concepts link LINEAGE --concept "Name" --note "why" --dry-run
+papyrus stories links suggest LINEAGE --limit 8
+papyrus stories related link LINEAGE --to OTHER_LINEAGE --reference REFERENCE_ID --note "why" --dry-run
 papyrus stories list-link-problems --story LINEAGE
-papyrus stories complete-step LINEAGE --step concepts --state done --note "Tagged A, B. Left out C (too broad)." --agent "AI"
-papyrus stories complete-step LINEAGE --step related_content --state skipped --reason "specific reason" --agent "AI"
+papyrus stories steps complete LINEAGE --step concepts --state done --note "Tagged A, B. Left out C (too broad)." --agent "AI"
+papyrus stories steps complete LINEAGE --step related_content --state skipped --reason "specific reason" --agent "AI"
 ```
 
 - Relations are `tagged_with` (Concept tag, exact existing Concepts only, never created) and `see_also` (read this too, Story or accepted Reference). Sources you relied on are evidence (`link-reference` with `consulted`/`cited`), not see-also. `related_to` is legacy: never write it.
 - Tag the Story first: `suggest-links` starts from the Story's Concepts and returns nothing without them.
 - Do not purge anything; a link shows on the page within about five minutes.
-- The checklist steps "Associate with relevant Concepts" (`concepts`) and "Add related associations" (`related_content`) are closed with a findings note (what you added and what you left out, and why) or skipped with a reason. A step skipped without a reason is refused. Run `papyrus stories next-steps LINEAGE` for the keys on your build.
+- The checklist steps "Associate with relevant Concepts" (`concepts`) and "Add related associations" (`related_content`) are closed with a findings note (what you added and what you left out, and why) or skipped with a reason. A step skipped without a reason is refused. Run `papyrus stories procedure show LINEAGE` for the keys on your build.

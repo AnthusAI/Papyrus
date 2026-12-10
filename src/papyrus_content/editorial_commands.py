@@ -155,7 +155,7 @@ def editorial_import(flags: list[str]) -> None:
     parser = argparse.ArgumentParser(
         prog="papyrus guidelines import-style-profile",
         description="Add a style profile's controls to the site as editorial policies (scope: publication). To keep the checks in step with the writing guidelines "
-                    "instead, save them with `papyrus guidelines save-version --kind writing`.",
+                    "instead, save them with `papyrus guidelines save-revision --kind writing`.",
     )
     parser.add_argument("--profile", required=True, help="Style profile YAML/JSON, e.g. publications/anthus/style-profile.yml")
     parser.add_argument("--replace", action="store_true", help="Overwrite policies that already exist with the same key.")
@@ -341,12 +341,12 @@ def next_commands(tags: list[str]) -> list[str]:
     for tag in tags:
         register = registers_for(tag)
         starter = Path(__file__).parent / "data" / "glossary" / f"{tag}.json"
-        lines.append(f"papyrus guidelines save-version --kind writing --language {tag} --body-file OVERLAY.json --reason TEXT --version-id none   # {tag} tone, words to prefer and avoid"
+        lines.append(f"papyrus guidelines save-revision --kind writing --language {tag} --body-file OVERLAY.json --reason TEXT --version-id none   # {tag} tone, words to prefer and avoid"
                      + (f", and register ({' or '.join(register)})" if register else "") + "; the translator and the judge both read it")
-        lines.append(f"papyrus guidelines save-version --kind glossary --language {tag} --body-file "
+        lines.append(f"papyrus guidelines save-revision --kind glossary --language {tag} --body-file "
                      + (str(starter) if starter.exists() else "GLOSSARY.json")
                      + f" --reason \"Starter glossary\" --version-id none")
-        lines.append(f"papyrus stories localize LINEAGE --language {tag}   # ask for one published Story's translation")
+        lines.append(f"papyrus stories localizations create LINEAGE --language {tag}   # ask for one published Story's translation")
         lines.append(f"papyrus guidelines set-languages --revision REVISION --set-public {tag}   # when its interface strings are complete and translations are ready for readers")
     return lines
 
@@ -477,7 +477,7 @@ def check_after_save(item_id: str, execute=None) -> None:
     try:
         print(check_summary_line(request_item_check(item_id, execute)))
     except Exception as error:
-        print(f"editorial\tcheck\t{item_id}\tnot checked\t{str(error)[:200]} (run: papyrus guidelines check-version --item {item_id})")
+        print(f"editorial\tcheck\t{item_id}\tnot checked\t{str(error)[:200]} (run: papyrus guidelines versions check --item {item_id})")
 
 
 def format_findings(findings: list[dict[str, Any]]) -> list[str]:

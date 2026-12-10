@@ -675,7 +675,7 @@ def test_an_approval_creates_the_reference_accepted_rated_and_filed_in_one_write
     assert writes.count("Reference") == 1
     assert result["references"][0]["curationStatus"] == "accepted" and result["references"][0]["created"] is True
     assert (ref["curationStatus"], ref["curationStatusKey"], ref["starRating"], ref["starFeedKey"], ref["curationSectionId"]) == ("accepted", "corpus-one#accepted", 4, "corpus-one#stars#4", "mom#security")
-    assert (ref["curationActorKind"], ref["curationStatusUpdatedBy"], ref["curationStatusReason"]) == ("agent", "user:editor-sub via references add", "Primary reporting source")
+    assert (ref["curationActorKind"], ref["curationStatusUpdatedBy"], ref["curationStatusReason"]) == ("agent", "user:editor-sub via references create", "Primary reporting source")
     assert (ref["starRatedBy"], ref["curationSectionActorKind"], ref["curationSectionUpdatedBy"]) == ("agent:editor-sub", "agent", ref["curationStatusUpdatedBy"])
     assert ref["reviewedFeedKey"] and ref["feedStateKey"] and ref["publicFeedKey"] == "corpus-one#accepted"
     assert ref["versionCreatedBy"] == "user:editor-sub"

@@ -525,7 +525,7 @@ def test_max_concurrent_can_be_set_and_cleared_from_the_command_line(cli):
 
 def test_the_command_is_registered_under_the_papyrus_cli():
     from papyrus_content.command_registry import BY_PATH
-    for words in (("procedures", "list"), ("procedures", "show"), ("procedures", "list-runs"), ("procedures", "run"),
+    for words in (("procedures", "list"), ("procedures", "show"), ("procedures", "runs", "list"), ("procedures", "run"),
                   ("procedures", "create-automation"), ("procedures", "update-automation")):
         assert words in BY_PATH, words
 

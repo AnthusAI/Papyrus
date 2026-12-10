@@ -1,7 +1,7 @@
 Feature: An X thread is a list of posts that a person or an agent reads, edits, previews and schedules
   A thread Delivery records its posts as structured data: each post's words, its kind (lead, illustration, summary or link) and the picture it carries (the source, the dark source, the alt text
   and the caption). The words of a version are derived from the posts, and each save is one new version of the whole thread, so the lock, the edit window, the approval and the version history
-  are the ones of any Delivery. `papyrus announcements show-thread` prints the thread as a YAML document with the Article's illustrations to pick from, and `save-thread` saves the document back:
+  are the ones of any Delivery. `papyrus announcements threads show` prints the thread as a YAML document with the Article's illustrations to pick from, and `save-thread` saves the document back:
   posts can be added, removed and reordered, and pictures attached, replaced or removed. A save that breaks a rule is refused in plain words, every problem at once, and nothing is saved.
   The preview shows each post numbered N/M with its weight, picture and checks, then the checks of the whole thread and what it would cost. A person, or an agent acting for the signed-in person, schedules a Delivery
   for a time, and is told which other posts of the account are closer than its post spacing. Nothing here reaches X.

@@ -373,7 +373,7 @@ def restate(structure: Sequence[Mapping[str, Any]], text: str, delivery: str) ->
     texts = split_posts(text)
     if len(texts) != len(structure):
         raise ThreadRefused([f"{delivery} is a thread of {len(structure)} posts and these words make {len(texts)}; add, remove or reorder posts, or change a picture, by saving the posts "
-                             f"(papyrus announcements show-thread, then save-thread)"])
+                             f"(papyrus announcements threads show, then save-thread)"])
     posts = with_words(structure, text, delivery)
     problems = problems_of(analyze(posts))
     if problems:

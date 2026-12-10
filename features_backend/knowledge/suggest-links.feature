@@ -1,10 +1,10 @@
 @backend @suggest-links
 Feature: A person or a model judges a short ranked list of related content that was computed from the story's concepts
-  Linking a story to related articles, posts and References starts from the story's concepts and costs no model tokens. `papyrus stories suggest-links` takes
+  Linking a story to related articles, posts and References starts from the story's concepts and costs no model tokens. `papyrus stories links suggest` takes
   the story's concepts (a curated tag weighs 1.0, an accepted mention 0.4), adds the concepts near them in two hops (an editor-confirmed concept link about 0.5,
   a concept that appears together with it about 0.3 times its lift-based strength), and scans those for the published articles, posts and accepted
   References that carry them. Each shared concept counts by how rare it is, so a concept carried by a quarter of all stories counts for little. Nothing is
-  written: each candidate carries the exact link command. `papyrus knowledge concepts related` shows the first hop for one concept, and `papyrus knowledge
+  written: each candidate carries the exact link command. `papyrus knowledge related list` shows the first hop for one concept, and `papyrus knowledge
   concepts search` finds accepted concepts by meaning, never by popularity. Nothing here reaches a real site, login, model or AWS.
 
   Background:
@@ -12,7 +12,7 @@ Feature: A person or a model judges a short ranked list of related content that 
 
   Scenario: Candidates are ranked by the rare concepts they share and each carries its link command
     When I ask for link suggestions for the story "s0"
-    Then the first article is "Voice clones and your privacy" with the shared concepts and a "papyrus stories link-story" command
+    Then the first article is "Voice clones and your privacy" with the shared concepts and a "papyrus stories related link" command
     And the first related finding carries a "--reference" command
     And no row was written to the site
 

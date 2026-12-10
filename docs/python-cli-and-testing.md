@@ -38,7 +38,7 @@ module as a plugin toolset; every public function is a tool) include
 editorial checks on one saved version. Name the version with `version` (an item
 id) or with `story` (the lineage id) plus an optional `version_number` (0 means
 the newest). It calls the site's `checkItemVersion` mutation, the same call as
-`papyrus guidelines check-version`, then reads the stored check back and returns
+`papyrus guidelines versions check`, then reads the stored check back and returns
 `status` (`checked`, `skipped` when editorial checks are off, or `pending` if
 no stored result appears within `wait_seconds`), `clean` (true only when
 checked with no violations and nothing for review), `versionId`, `lineageId`,

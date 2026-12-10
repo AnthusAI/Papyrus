@@ -2,7 +2,7 @@
 
 Pure data and pure functions, no model calls, in the same style as ``newsroom_process.py``. Everything else is generated from it: the table in
 ``docs/four-lens-review.md`` (a test fails when the committed table differs), the context-pack layer every agent reads, the lens lines of
-``papyrus stories next-steps`` and, through ``lens_evidence.py``, the checks ``papyrus stories check-lenses`` runs.
+``papyrus stories procedure show`` and, through ``lens_evidence.py``, the checks ``papyrus stories check-lenses`` runs.
 
 The four ``step`` keys are the checklist's review steps (``review_people``, ``review_reader_agents``, ``review_search``, ``review_social``).
 The checklist itself lives in ``newsroom_process.py`` and ``story_checklist.py``; this module only names the steps."""
@@ -215,7 +215,7 @@ def lens_step_states(client: Any, lineage: str) -> dict[str, str]:
 
     try:
         rows = read_steps(client, lineage)
-    except Exception:  # noqa: BLE001 - an unreadable checklist is "not checked yet", never a failure of `stories next-steps`
+    except Exception:  # noqa: BLE001 - an unreadable checklist is "not checked yet", never a failure of `stories procedure show`
         return {}
     return {row["stepKey"]: row["state"] for row in rows if row["stepKey"] in LENS_BY_STEP}
 
@@ -263,7 +263,7 @@ def layer_text(role: str) -> str:
 
 
 def lens_lines(states: Mapping[str, str] | None = None, counts: Mapping[str, Mapping[str, int]] | None = None, lineage: str = "LINEAGE") -> list[str]:
-    """One ``lens`` line per lens step that is not done, for ``papyrus stories next-steps``.
+    """One ``lens`` line per lens step that is not done, for ``papyrus stories procedure show``.
 
     ``counts`` is ``{step: {state: n}}`` from stored evidence of the current version; with none a lens reads "not checked yet"."""
     lines = []

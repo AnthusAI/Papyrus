@@ -68,7 +68,7 @@ def test_the_grammar_claims_help_guide_and_migrated_groups_only():
     assert all(grammar_cli.claims(line) for line in (["stories", "list"], ["stories", "search", "school", "board"], ["references", "list", "--json"], ["references", "search", "x"]))
     assert grammar_cli.claims(["stories", "export-files", "--story", "s1"])   # stories has moved whole
     # The remaining editorial groups (PPY-e509d3): a moved group and a verb of a group that has not moved.
-    assert all(grammar_cli.claims(line) for line in (["ideas", "write-digest"], ["readers", "list-proposals"], ["stories", "suggest-rating", "s"]))
+    assert all(grammar_cli.claims(line) for line in (["ideas", "write-digest"], ["readers", "list-proposals"], ["stories", "rating", "suggest", "s"]))
     assert grammar_cli.claims(["--json", "today"]) and grammar_cli.claims(["today", "--body-file", "x.md"])
 
 

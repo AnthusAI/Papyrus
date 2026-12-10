@@ -1,7 +1,7 @@
 """Which saved translations may be published, decided in one place (docs/story-translation-procedure.md, "Publishing a translation").
 
 A translation run never publishes. Publishing is a separate act, by a person or by one of the two automatic callers: the dispatcher (``dispatch.py``,
-for a site that turned on ``languages.auto``) and ``papyrus stories localize --publish-clean``. Both ask :func:`publishable` which version, if any, a
+for a site that turned on ``languages.auto``) and ``papyrus stories localizations create --publish-clean``. Both ask :func:`publishable` which version, if any, a
 request's translation may publish, and then publish it through the ordinary path (``publishing.publish_item``), so the checklist, the hold rule, the
 original-published rule and the site's approval gate apply as to any publish.
 
@@ -60,7 +60,7 @@ def publishable(client, request: dict[str, Any], settings: dict[str, Any]) -> Pu
         return Publishable(None, "the newest translation is of another version of the Story than this request names")
     localization = _localization(current)
     if localization.get("outcome") != "saved":
-        return Publishable(None, f"the translation is {localization.get('outcome') or 'not saved'}: translate it again (papyrus stories localize) before it is published")
+        return Publishable(None, f"the translation is {localization.get('outcome') or 'not saved'}: translate it again (papyrus stories localizations create) before it is published")
     live = client.get_record("PublishedItem", published_item_id_for(current.get("lineageId") or current["id"]))
     live_hash = (json.loads(live["metadata"]) if isinstance(live.get("metadata"), str) else (live.get("metadata") or {})).get("sourceContentHash") if live else None
     if live is not None and live.get("status") in (None, "published") and live_hash == current.get("contentHash"):

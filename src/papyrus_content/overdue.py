@@ -9,7 +9,7 @@ its timer was lost, or its wake died. That record is *Overdue*.
 * ``recover`` is what the operations hygiene agent's daily wake does with them: send the record's wake again **with the key its timer would have used**, and
   raise one flag per overdue record. It is the same path as the timer: the wake carries the same key, the queue drops a repeat inside its window, and the
   runner's once-only create answers a repeat after it as a duplicate, so the work is done once. It does no work itself.
-* ``wake_now`` is the same for one record, asked by a person (Today's Wake now, ``papyrus procedures wake-overdue``; the operation ``agents_wake_overdue``,
+* ``wake_now`` is the same for one record, asked by a person (Today's Wake now, ``papyrus procedures overdue wake``; the operation ``agents_wake_overdue``,
   PPY-97180c): the record must be Overdue, and its timer's wake is sent again once, **with the same key**. A person is looking at the record, so no flag is
   raised; the wake's trigger says who sent it again and why (``poke``), and the run record's summary says the same.
 

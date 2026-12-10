@@ -16,14 +16,14 @@ Feature: The human review stamp is read from the checklist of the lineage being 
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
     Given the signed-in editor is named "Ryan"
-    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read it through as a reader'"
+    When I run "stories steps complete" with "story-1 --step review_people --state done --note 'Read it through as a reader'"
     Then the procedure command succeeded
     And the lineage "story-1" has a human review stamp on version 1 by "Ryan"
 
   Scenario: An agent alone cannot tick the review of readers
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When the editor's agent runs "papyrus stories complete-step story-1 --step review_people --state done --note 'Looks fine to me'"
+    When the editor's agent runs "papyrus stories steps complete story-1 --step review_people --state done --note 'Looks fine to me'"
     Then the procedure command was refused saying "only on a person's recorded instruction"
     And the checklist item "review_people" is "open"
     And the lineage "story-1" has no human review stamp on version 1
@@ -31,14 +31,14 @@ Feature: The human review stamp is read from the checklist of the lineage being 
   Scenario: An agent alone cannot skip the review of readers either
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When the editor's agent runs "papyrus stories complete-step story-1 --step review_people --state skipped --reason 'Short post'"
+    When the editor's agent runs "papyrus stories steps complete story-1 --step review_people --state skipped --reason 'Short post'"
     Then the procedure command was refused saying "only on a person's recorded instruction"
     And the checklist item "review_people" is "open"
 
   Scenario: An agent ticks the review on a person's recorded instruction, and the stamp is delegated and names the person
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When the editor's agent runs "papyrus stories complete-step story-1 --step review_people --state done --note 'Ryan read it on his phone' --on-instruction-of Ryan --quote 'I read it, mark the review done'"
+    When the editor's agent runs "papyrus stories steps complete story-1 --step review_people --state done --note 'Ryan read it on his phone' --on-instruction-of Ryan --quote 'I read it, mark the review done'"
     Then the procedure command succeeded
     And the checklist item "review_people" was changed by the agent "AI agent"
     And the checklist item "review_people" records the instruction of "Ryan" saying "I read it, mark the review done"
@@ -49,7 +49,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
   Scenario: An agent's instruction needs the person's words, not only their name
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When the editor's agent runs "papyrus stories complete-step story-1 --step review_people --state done --note 'Read it' --on-instruction-of Ryan"
+    When the editor's agent runs "papyrus stories steps complete story-1 --step review_people --state done --note 'Read it' --on-instruction-of Ryan"
     Then the procedure command was refused saying "only on a person's recorded instruction"
     And the checklist item "review_people" is "open"
 
@@ -61,7 +61,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
     Then the lineage "story-1" has a human review stamp on version 1 by "Editor"
     And the lineage "story-1" has no human review stamp on version 2
     Given the signed-in editor is named "Ryan"
-    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read the rewrite'"
+    When I run "stories steps complete" with "story-1 --step review_people --state done --note 'Read the rewrite'"
     Then the lineage "story-1" has a human review stamp on version 2 by "Ryan"
 
   # --- an imported Story --------------------------------------------------------------------------------------------------------------------------
@@ -69,7 +69,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
   Scenario: An imported Story's review is not ticked by an agent alone, so it does not publish
     Given a Story at the "copywriting" stage
     When the Story is imported from "articles/hello.md"
-    And the editor's agent runs "papyrus stories complete-step story-1 --step review_people --state done --note 'Imported copy reads fine'"
+    And the editor's agent runs "papyrus stories steps complete story-1 --step review_people --state done --note 'Imported copy reads fine'"
     Then the procedure command was refused saying "only on a person's recorded instruction"
     When the Story is published by an editor
     Then publishing was refused with the code "checklist-open" saying "Reviewed for readers (review_people)"
@@ -78,7 +78,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
   Scenario: An imported Story ticked by an agent on a person's instruction publishes with a delegated stamp
     Given a Story at the "copywriting" stage
     When the Story is imported from "articles/hello.md"
-    And the editor's agent runs "papyrus stories complete-step story-1 --step review_people --state done --note 'Ana checked it against the source' --on-instruction-of Ana --quote 'Checked it, it can go'"
+    And the editor's agent runs "papyrus stories steps complete story-1 --step review_people --state done --note 'Ana checked it against the source' --on-instruction-of Ana --quote 'Checked it, it can go'"
     Then the procedure command succeeded
     And the lineage "story-1" has a delegated human review stamp on version 1 naming "Ana" and the agent "AI agent"
     When the Story is published by an editor
@@ -88,7 +88,7 @@ Feature: The human review stamp is read from the checklist of the lineage being 
     Given a Story at the "copywriting" stage
     When the Story is imported from "articles/hello.md"
     Given the signed-in editor is named "Ana"
-    When I run "stories complete-step" with "story-1 --step review_people --state done --note 'Read it against its source'"
+    When I run "stories steps complete" with "story-1 --step review_people --state done --note 'Read it against its source'"
     Then the lineage "story-1" has a human review stamp on version 1 by "Ana"
 
   # --- a translation ------------------------------------------------------------------------------------------------------------------------------

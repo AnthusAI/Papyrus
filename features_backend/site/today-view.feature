@@ -65,7 +65,7 @@ Feature: Today says what the system did, what it decided to do nothing about, an
   Scenario: Each responsibility line points to the runs
     Given the "rate" responsibility finished 2 runs started by the automation "rate.new-references"
     When Today is read for the day
-    Then the "Rate and curate" line gives the command "papyrus procedures list-runs --id rate.new-references"
+    Then the "Rate and curate" line gives the command "papyrus procedures runs list --id rate.new-references"
 
   Scenario: The command line prints the same lines
     Given the "announce" responsibility finished 2 runs that found nothing to do because "not_rated"

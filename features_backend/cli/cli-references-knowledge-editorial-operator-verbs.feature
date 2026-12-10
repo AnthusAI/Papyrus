@@ -1,6 +1,6 @@
 Feature: The references, knowledge and editorial operator commands run on the papyrus grammar
   Every command of the references and knowledge groups that the old dispatch served, and every command of the old editorial group, is now a verb of the grammar.
-  Two of them are typed editorial verbs that the hosted tools offer too: references link-reference and guidelines show-editorial-context. The rest are command-line
+  Two of them are typed editorial verbs that the hosted tools offer too: references related link and guidelines context show. The rest are command-line
   commands that hand the words after them, unchanged, to the function they always ran: an editor runs the ones that work on a signed-in session, and the others need
   AWS credentials. Nothing here reaches a real site, login or AWS.
 
@@ -42,18 +42,18 @@ Feature: The references, knowledge and editorial operator commands run on the pa
 
   Scenario: Linking two References is the same command on the command line and on the hosted tools
     Given the person has signed in to "shipped.anth.us" only
-    And the hosted handler of "references link-reference" answers with a link that was written
-    When the person types "papyrus references link-reference ref-1 --to ref-2 --predicate supports --note 'Same budget figures' --json"
-    Then the CLI output is the result papyrus_write returns for "references link-reference ref-1 --to ref-2 --predicate supports --note 'Same budget figures'"
-    And the papyrus tool refuses "references link-reference ref-1 --to ref-2" because it writes
+    And the hosted handler of "references related link" answers with a link that was written
+    When the person types "papyrus references related link ref-1 --to ref-2 --predicate supports --note 'Same budget figures' --json"
+    Then the CLI output is the result papyrus_write returns for "references related link ref-1 --to ref-2 --predicate supports --note 'Same budget figures'"
+    And the papyrus tool refuses "references related link ref-1 --to ref-2" because it writes
 
   Scenario: The editorial context pack is a read that agents fetch with papyrus
     Given the person has signed in to "shipped.anth.us" only
-    And the hosted handler of "guidelines show-editorial-context" answers with a context pack
-    When the person types "papyrus guidelines show-editorial-context --section news"
+    And the hosted handler of "guidelines context show" answers with a context pack
+    When the person types "papyrus guidelines context show --section news"
     Then the CLI output has the line "Mission: Plain reporting."
-    And the papyrus tool returns the same pack for "guidelines show-editorial-context --section news"
-    And papyrus_write refuses "guidelines show-editorial-context" because it only reads
+    And the papyrus tool returns the same pack for "guidelines context show --section news"
+    And papyrus_write refuses "guidelines context show" because it only reads
 
   Scenario: An editor makes a Concept and tags a Reference with it, signed in
     Given the CLI is signed in to a site as an editor and has no AWS credentials

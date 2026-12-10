@@ -1,4 +1,4 @@
-"""`papyrus stories link-story`: see_also links between stories, symmetric, create-only, listed by `stories show`."""
+"""`papyrus stories related link`: see_also links between stories, symmetric, create-only, listed by `stories show`."""
 from __future__ import annotations
 
 import inspect

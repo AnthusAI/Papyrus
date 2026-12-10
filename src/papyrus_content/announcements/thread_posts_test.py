@@ -370,7 +370,7 @@ def test_the_mcp_body_of_a_save_is_the_document_show_thread_printed(world, monke
     delivery = world.thread()
     document = world.run("announcements_thread_show", {"delivery": delivery})["result"]["yaml"].replace("A box can hold a secret.", "A box holds a secret.")
     monkeypatch.setattr(StaffReads, "_operation_handlers", lambda self: world.handlers)
-    answer = as_tool(Principal("staff", "ellie"), "announcements_save-thread", {"delivery": delivery, "replaces": 1, "changes": document}, staff())
+    answer = as_tool(Principal("staff", "ellie"), "announcements_threads-save-revision", {"delivery": delivery, "replaces": 1, "changes": document}, staff())
     assert answer["status"] == "saved" and world.versions.thread_posts(world.row(delivery))[1].text == "A box holds a secret."
     assert command_runner  # the tool refused nothing
 

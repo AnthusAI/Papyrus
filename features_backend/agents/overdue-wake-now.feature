@@ -1,6 +1,6 @@
 Feature: Wake now on an Overdue Delivery or review deadline sends its timer's wake again, once, with the same key
   A Delivery and a soft review's deadline are woken by the engine's follow-up timers, not by an adopted agent, so waking an agent now cannot reach them. When
-  one is Overdue (its timer's wake was lost, so nothing ran), an editor presses Wake now beside it on Today, or runs `papyrus procedures wake-overdue`: one row of
+  one is Overdue (its timer's wake was lost, so nothing ran), an editor presses Wake now beside it on Today, or runs `papyrus procedures overdue wake`: one row of
   the operation table, `agents_wake_overdue`, for editors and admins who are people. It is the hygiene check's recovery for that one record: the record is
   read by its id and must be Overdue, and the wake its own timer sends goes on the site's wake queue again with the same key. The queue drops a repeat inside
   its window and the runner answers a repeat after it as a duplicate, so the work is done once. The wake says who sent it again and why, and so does the run
@@ -81,7 +81,7 @@ Feature: Wake now on an Overdue Delivery or review deadline sends its timer's wa
   Scenario: Today offers Wake now beside an Overdue Delivery, with the command that does the same
     Given the Delivery "weekly" waits for its release at "2026-11-19T09:00:00Z" and its timer fired into a queue that lost it
     When an editor opens Today
-    Then Today's Wake now for the Delivery "weekly" can be pressed, and names the command "papyrus procedures wake-overdue --record Delivery --id weekly --reason TEXT"
+    Then Today's Wake now for the Delivery "weekly" can be pressed, and names the command "papyrus procedures overdue wake --record Delivery --id weekly --reason TEXT"
 
   Scenario: Every request Wake now sends to the site's API is one the site's GraphQL schema accepts
     The fake site above answers whatever is asked, so a request AppSync would refuse could pass every scenario here and fail on a real site. The reads of one

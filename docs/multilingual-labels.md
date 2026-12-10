@@ -34,7 +34,7 @@ by default).
 
 ## Finding a concept by name
 
-`stories link-concept`, `references link-concept`, `knowledge sections list-concepts`, `links` and `knowledge concepts related` find a concept with `entity_labels.lookup.find_concepts`:
+`stories concepts link`, `references concepts link`, `knowledge sections list-concepts`, `links` and `knowledge related list` find a concept with `entity_labels.lookup.find_concepts`:
 an exact node key, else the name in the caller's language and then the site's primary language (a name, another name or a hashtag are all label rows), else the
 hashtag spelling of the typed words. Each reading is one index query. None of them lists the concept table. When no concept is found the error points at
 `papyrus knowledge concepts search`, which finds by meaning and by words (and still reads the catalogue, because a substring search cannot use an exact index).

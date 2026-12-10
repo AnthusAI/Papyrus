@@ -18,7 +18,7 @@ Feature: Agents run the site's automation and distribution through the papyrus g
   Scenario: An agent reads one run with what it wrote
     Given an editor connected to a site with MCP
     And the site holds the completed run "run-1" that suggested 4 stars for "story-1"
-    When the editor runs "procedures show-run run-1" on papyrus
+    When the editor runs "procedures runs show run-1" on papyrus
     Then the answer lists the write "Suggested 4 stars for story-1."
 
   Scenario: Redirecting a run needs a person
@@ -37,13 +37,13 @@ Feature: Agents run the site's automation and distribution through the papyrus g
   Scenario: An agent lists the scheduled announcements with their words
     Given an editor connected to a site with MCP
     And the site has a Delivery scheduled whose words are "Budget meeting tonight"
-    When the editor runs "announcements list-scheduled --limit 5" on papyrus
+    When the editor runs "announcements scheduled list --limit 5" on papyrus
     Then the answer lists the scheduled Delivery with the words "Budget meeting tonight"
 
   Scenario: An agent previews a Delivery's words as the channel shows them
     Given an editor connected to a site with MCP
     And the site shows the channel preview of the Delivery "delivery-9"
-    When the editor runs "announcements preview-delivery delivery-9 --version 2" on papyrus
+    When the editor runs "announcements deliveries preview delivery-9 --version 2" on papyrus
     Then the answer is the channel preview of version 2 of "delivery-9"
 
   Scenario: Setting the announcement budget needs a person
@@ -71,6 +71,6 @@ Feature: Agents run the site's automation and distribution through the papyrus g
 
   Scenario: A procedure command the site cannot serve over MCP is not offered
     Given an editor connected to a site with MCP
-    When the editor runs "procedures list-pauses" on papyrus
+    When the editor runs "procedures pauses list" on papyrus
     Then the answer is the error "unavailable"
     And the help of the procedures group does not list list-pauses

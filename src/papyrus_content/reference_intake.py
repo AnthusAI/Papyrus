@@ -116,7 +116,7 @@ def _approved(proposed: dict, approval: dict, *, actor: str, rationale: str) -> 
     provenance), and the feed keys are the ones an accepted, rated Reference has."""
     now = proposed["createdAt"]
     section = approval["sectionId"]
-    approved = {**proposed, "changeReason": APPROVED_AT_INTAKE, "curationStatusUpdatedBy": f"{actor} via references add", "curationStatusReason": rationale,
+    approved = {**proposed, "changeReason": APPROVED_AT_INTAKE, "curationStatusUpdatedBy": f"{actor} via references create", "curationStatusReason": rationale,
                 **vote_fields(AGENT, section_id=section)}
     if section:
         approved.update(curationSectionUpdatedAt=now, curationSectionUpdatedBy=approved["curationStatusUpdatedBy"], curationSectionActorKind=AGENT,

@@ -27,8 +27,8 @@ export const cardHtml = `<!doctype html><html lang="en"><head><meta charset="utf
     const noun = type === 'story' ? 'stories' : 'references', versionId = record.currentVersionId || record.id;
     button('Refresh', () => refresh().catch(e => { status.textContent = e.message; }));
     if (type === 'story') {
-      if (available.has('stories list-evidence')) button('Evidence', () => show(['stories','list-evidence',lineageId],'Evidence'));
-      if (available.has('stories next-steps')) button('Next step', () => show(['stories','next-steps',lineageId],'Next step'));
+      if (available.has('stories evidence list')) button('Evidence', () => show(["stories", "evidence", "list",lineageId],'Evidence'));
+      if (available.has('stories procedure show')) button('Next step', () => show(["stories", "procedure", "show",lineageId],'Next step'));
       if (available.has('reviews list')) button('Reviews', () => reviews(lineageId));
     } else if (available.has('references approve') && available.has('references reject') && versionId && record.updatedAt) {
       const noteLabel = document.createElement('label'); noteLabel.textContent = 'Decision note (required to reject)'; const note = document.createElement('textarea'); noteLabel.append(note); actions.append(noteLabel);

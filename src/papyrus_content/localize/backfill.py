@@ -1,4 +1,4 @@
-"""Translate a whole site: ``papyrus stories localize --all`` (docs/story-translation-procedure.md, "Translating the whole site").
+"""Translate a whole site: ``papyrus stories localizations create --all`` (docs/story-translation-procedure.md, "Translating the whole site").
 
 The work is found, not scanned per Story: one paged listing of the published summaries (every projection reads it; each carries its language, its language
 group and the source text's hash, the named sweep ``localize-all``) and the desired-state records (``LocalizationRequest``: one row per Story and language)

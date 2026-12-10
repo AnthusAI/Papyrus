@@ -4,14 +4,14 @@ Feature: papyrus guidelines reads and saves any kind of guidelines from the comm
   person uses their own session and the backend applies their rights. save-version writes; diff shows what it would change and stores nothing. --help is
   answered from the grammar and sends nothing. The tests use an in-memory backend.
 
-  Scenario: papyrus guidelines diff previews a change and save-version writes it
+  Scenario: papyrus guidelines versions diff previews a change and save-version writes it
     Given a command line onto a publication with saved writing guidelines
     When an admin runs diff with a changed audience
     Then the answer previews the audience change and nothing new is stored
     When the admin runs save-version with the same document
     Then the saved writing guidelines are at version 2 with the audience "Engineers"
 
-  Scenario: papyrus guidelines diff shows the change and saves nothing
+  Scenario: papyrus guidelines versions diff shows the change and saves nothing
     Given a command line onto a publication with saved writing guidelines
     When an admin runs diff with a changed tone and a removed binding constraint
     Then the answer lists the tone change and the removed constraint
@@ -44,6 +44,6 @@ Feature: papyrus guidelines reads and saves any kind of guidelines from the comm
     And the CLI and the MCP tool print identical JSON for each guideline operation
 
   Scenario: papyrus guidelines --help sends nothing
-    When an agent runs "papyrus guidelines save-version --help" with no site and no sign-in
+    When an agent runs "papyrus guidelines save-revision --help" with no site and no sign-in
     Then the printed usage shows "--version-id" and says the command changes the site
     And no connection to a site was opened

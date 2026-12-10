@@ -98,13 +98,13 @@ def _prints_id(context):
 
 @then("the Story's X line lists that Delivery")
 def _lists_it(context):
-    run(context, f"announcements list-for-story {context.lineage}")
+    run(context, f"announcements stories list {context.lineage}")
     assert context.thread_delivery in context.agent_cli["text"], context.agent_cli
 
 
 @when("the agent reads the thread and writes its lead")
 def _reads_and_rewords(context):
-    run(context, f"announcements show-thread {context.thread_delivery}")
+    run(context, f"announcements threads show {context.thread_delivery}")
     document = dict(result(context))
     posts = [dict(post) for post in document["posts"]]
     assert posts, document
@@ -115,9 +115,9 @@ def _reads_and_rewords(context):
 
 @when("the agent saves it, previews it and schedules it for \"{at}\"")
 def _saves_previews_schedules(context, at):
-    run(context, f"announcements save-thread {context.thread_delivery} --replaces {context.read_version} --body-file -", stdin=context.edited_thread)
+    run(context, f"announcements threads save-revision {context.thread_delivery} --replaces {context.read_version} --body-file -", stdin=context.edited_thread)
     context.saved = dict(context.agent_cli)
-    run(context, f"announcements preview-delivery {context.thread_delivery}")
+    run(context, f"announcements deliveries preview {context.thread_delivery}")
     context.previewed = dict(context.agent_cli)
     run(context, f"announcements schedule {context.thread_delivery} --at {at} --agent Claude")
     context.scheduled_cli = dict(context.agent_cli)

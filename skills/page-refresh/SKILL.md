@@ -5,7 +5,7 @@ description: Use when an edit must be visible on a Papyrus site now instead of a
 
 # Page refresh
 
-Papyrus sites keep a page at the edge for the cache lifetime (an hour by default). That stays. This skill is for the moments an edit has to be seen now, through the `papyrus stories refresh-page` and `rerender` commands or the `site_*` MCP tools. They are the same operations, with the same input and the same JSON result (`docs/site-hosting.md`, "Refreshing pages on demand").
+Papyrus sites keep a page at the edge for the cache lifetime (an hour by default). That stays. This skill is for the moments an edit has to be seen now, through the `papyrus stories page refresh` and `rerender` commands or the `site_*` MCP tools. They are the same operations, with the same input and the same JSON result (`docs/site-hosting.md`, "Refreshing pages on demand").
 
 The one command for the editing loop is `papyrus system pages update-live --story LINEAGE` (`site_update_live`): it re-projects the Story, purges exactly its pages and the index pages that list it (both URL forms), and checks the live page shows the new version. Start with it. The first call is a dry run that lists the paths; read the list, then repeat it with `--run`.
 

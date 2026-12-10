@@ -387,7 +387,7 @@ class StaffReads(
 
     def story_get(self, principal: Principal, *, lineageId: str, bucket: str | None = None, version: int | None = None) -> dict:
         if version is not None:
-            # A saved version's text, on demand: stories list-versions lists them without it (PPY-d0e24e).
+            # A saved version's text, on demand: stories versions list lists them without it (PPY-d0e24e).
             rows = [row for row in self._story_versions(lineageId) if int(row.get("versionNumber") or 0) == version]
             if not rows:
                 raise NotFound(f"Version {version} of Story {_shown(lineageId)} was not found.")
@@ -526,14 +526,14 @@ class StaffReads(
             raise RuntimeError("The site did not confirm clearing the Story rating.")
         return {**self._story_current(principal, lineageId=lineageId), "lineageId": lineageId, "previous": current.get("starRating") or 0, "stars": 0, "applied": True}
 
-    def story_list_versions(self, principal: Principal, *, lineageId: str) -> dict:
+    def story_versions_list(self, principal: Principal, *, lineageId: str) -> dict:
         rows = self._story_versions(lineageId)
         if not rows:
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         return {"versions": [_version_fields(row) for row in sorted(rows, key=lambda r: int(r.get("versionNumber") or 0), reverse=True)],
                 "note": "Metadata only. Read one version's text with stories show and its version number."}
 
-    def story_list_evidence(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
+    def story_evidence_list(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
         self._story_current(principal, lineageId=lineageId)
         if self._rows_lack_owner():
             raise ToolForbidden("Reference evidence has no tenant ownership key.")
@@ -560,7 +560,7 @@ class StaffReads(
     #: include it. Any other step is done by a person or on the Papyrus command line.
     _STEP_COMMANDS = {"draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories request-publish"}
 
-    def story_next_steps(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
+    def story_procedure_show(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
         from .item_stars import item_stars
         from .newsroom_process import _metadata_of, assess
         versions = self._story_versions(lineageId)

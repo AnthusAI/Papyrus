@@ -110,5 +110,5 @@ def tool_answers(context, number):
 @then("the command line prints the same design system as lines")
 def command_line_prints(context):
     out = io.StringIO()
-    status = grammar_cli.run(["figures", "show-design-system"], client=object(), out=out, err=io.StringIO())
+    status = grammar_cli.run(["figures", "design", "show"], client=object(), out=out, err=io.StringIO())
     assert status == 0 and out.getvalue().splitlines() == design_system_cli.show_lines(context.design_info), out.getvalue()

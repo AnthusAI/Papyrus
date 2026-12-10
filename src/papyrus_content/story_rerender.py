@@ -1,7 +1,7 @@
 """Re-render the story pages a new link changes, right after the link is written, without purging the edge.
 
 A ``see_also`` or concept link only shows on a story's page once something renders that page again; writing the link does not. The link commands
-(``stories link-story``, ``stories link-concept``) and the agent tools (``papyrus_link_stories``, ``papyrus_link_concepts``) therefore ask the site to
+(``stories related link``, ``stories concepts link``) and the agent tools (``papyrus_link_stories``, ``papyrus_link_concepts``) therefore ask the site to
 re-render exactly the published stories whose page changed, through the page-refresh operation ``site_rerender_pages`` with scope ``story`` and
 ``invalidate: false`` (the lane of ``papyrus system pages rerender --story LINEAGE --no-invalidate``: a signed-in editor asks the ``refreshSitePages``
 mutation, an operator invokes the content-actions function). Nothing is purged: the site's HTML lifetime is five minutes, so the change shows within

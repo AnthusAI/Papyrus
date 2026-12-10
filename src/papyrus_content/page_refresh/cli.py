@@ -1,4 +1,4 @@
-"""``papyrus stories refresh-page`` and ``papyrus system pages rerender``: flags in, one operation (``operations.py``), the same JSON out.
+"""``papyrus stories page refresh`` and ``papyrus system pages rerender``: flags in, one operation (``operations.py``), the same JSON out.
 
 Two lanes, one result, and neither needs ``cloudfront:CreateInvalidation``: the content-actions function does the purging, and enforces the path
 cap and dry-run-first (``budget.py``). The signed-in lane asks the newsroom's ``refreshSitePages`` mutation; the operator lane invokes the

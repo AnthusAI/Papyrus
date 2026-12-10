@@ -23,7 +23,7 @@ Find Concepts and the ones near a Concept:
 
 ```
 papyrus knowledge concepts search "city council"
-papyrus knowledge concepts related city-council
+papyrus knowledge related list city-council
 papyrus knowledge relations list --concept city-council
 ```
 
