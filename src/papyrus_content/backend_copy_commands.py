@@ -6,6 +6,7 @@ import json
 import sys
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -27,6 +28,8 @@ from .backend_copy_aws import (
     S3ObjectStore,
     resolve_location,
 )
+from .newsroom_hold import format_since
+from .newsroom_hold_aws import STACK_PREFIX, HoldError, hold_status, open_hold_session, stack_name_from_spec
 from .options import normalize_positive_integer, normalize_string, parse_options
 from .tenancy import validate_tenant_id
 
@@ -86,6 +89,32 @@ def parse_key_field_defaults(option: str | None) -> dict[str, str]:
             raise ValueError(f"--key-field-defaults entries must look like Model.field=value, got {assignment}.")
         defaults[name] = value
     return defaults
+
+
+def read_source_hold(source_spec: str, source_session: Any, session_factory: Callable[[str | None], Any]) -> dict[str, Any]:
+    """Whether the source newsroom is on hold: ``held`` (with since), ``open``, ``partial`` or ``unknown`` (with the reason). Reads only; a source it cannot read is reported, never assumed held."""
+    if not source_spec.startswith(STACK_PREFIX):
+        return {"state": "unknown", "since": None, "reason": "the hold is read from the source stack; pass --source-outputs stack:NAME"}
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    try:
+        session = source_session or session_factory(None)
+        account = str(session.client("sts").get_caller_identity()["Account"])
+        region = getattr(session, "region_name", None) or "us-east-1"
+        report = hold_status(open_hold_session(session, stack_name_from_spec(source_spec), region, account))
+    except (HoldError, BotoCoreError, ClientError) as error:
+        return {"state": "unknown", "since": None, "reason": str(error)}
+    return {"state": report.state, "since": report.since.isoformat() if report.since else None, "reason": ""}
+
+
+def describe_source_hold(hold: dict[str, Any]) -> str:
+    if hold["state"] == "held":
+        return f"source newsroom: held since {format_since(datetime.fromisoformat(hold['since']))}" if hold["since"] else "source newsroom: held"
+    if hold["state"] == "open":
+        return "source newsroom: not held: writes may land after this copy"
+    if hold["state"] == "partial":
+        return "source newsroom: only partly held: writes may land after this copy (run `papyrus system newsroom hold status`)"
+    return f"source newsroom: hold state unknown ({hold['reason']}): writes may land after this copy"
 
 
 def make_progress_reporter() -> Callable[[int, int, int], None]:

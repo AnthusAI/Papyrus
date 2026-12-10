@@ -16,6 +16,7 @@ import { testEditorOverrideAllowed } from "../lib/test-editor-override";
 import { downloadData, getUrl } from "aws-amplify/storage";
 import { fetchAuthSession } from "aws-amplify/auth";
 import type { Schema } from "../amplify/data/resource";
+import { plainWriteFailure } from "../lib/newsroom-hold";
 import type { NewsDeskAppendix, NewsDeskCategoryTreeNode } from "../lib/content-types";
 import { createEmptyCategorySteeringDashboard } from "../lib/category-dashboard";
 import type {
@@ -4078,7 +4079,7 @@ function assertNoGraphQLErrors(errors?: unknown[] | null) {
       return String(error);
     })
     .join("; ");
-  throw new Error(details);
+  throw new Error(plainWriteFailure(details));
 }
 
 function normalizeUnknownErrorMessage(error: unknown, fallback: string): string {

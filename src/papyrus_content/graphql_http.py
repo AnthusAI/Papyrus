@@ -18,7 +18,7 @@ import urllib.request
 from typing import Any
 
 from .env import graphql_endpoint, graphql_timeout_seconds, load_dotenv
-from .operator_errors import GraphQLRequestError, OperatorError, credential_recovery_guidance
+from .operator_errors import GraphQLRequestError, OperatorError, credential_recovery_guidance, hold_refusal_text
 
 CREDENTIAL_REJECTION_STATUS_CODES = frozenset({401, 403})
 
@@ -88,14 +88,16 @@ def execute_graphql(
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", errors="replace")
         message = f"GraphQL request failed: {error.code} {detail[:500]}"
-        if error.code in CREDENTIAL_REJECTION_STATUS_CODES:
+        if hold_refusal_text(detail):
+            message = hold_refusal_text(detail)
+        elif error.code in CREDENTIAL_REJECTION_STATUS_CODES:
             message = f"{message}\n{credential_recovery_guidance()}"
         raise GraphQLRequestError(message, status_code=error.code) from error
     except urllib.error.URLError as error:
         raise GraphQLRequestError(f"GraphQL request failed: cannot reach {endpoint}: {error.reason}") from error
     if parsed.get("errors"):
         messages = "; ".join(str(entry.get("message") or entry) for entry in parsed["errors"])
-        raise GraphQLRequestError(f"GraphQL request failed: {messages}")
+        raise GraphQLRequestError(hold_refusal_text(messages) or f"GraphQL request failed: {messages}")
     return parsed.get("data") or {}
 
 

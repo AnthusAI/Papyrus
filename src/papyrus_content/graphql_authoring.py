@@ -17,7 +17,7 @@ from .item_language import with_item_language
 from .env import graphql_endpoint, graphql_timeout_seconds, site_tenant_id
 from .guest_auth import refuse_guest_auth
 from .graphql_http import CREDENTIAL_REJECTION_STATUS_CODES, graphql_request_headers
-from .operator_errors import GraphQLRequestError, GraphQLTimeoutError, credential_recovery_guidance
+from .operator_errors import GraphQLRequestError, GraphQLTimeoutError, credential_recovery_guidance, hold_refusal_text
 from .tenancy import (
     TENANT_FIELD,
     TENANT_ID_ENVIRONMENT_VARIABLE,
@@ -1010,7 +1010,9 @@ class PapyrusGraphQLAuthoringClient:
                 response_body = response.read().decode("utf-8", errors="replace")
                 if response.status >= 400:
                     message = f"GraphQL request failed: {response.status} {response.reason}: {response_body}"
-                    if response.status in CREDENTIAL_REJECTION_STATUS_CODES:
+                    if hold_refusal_text(response_body):
+                        message = hold_refusal_text(response_body)
+                    elif response.status in CREDENTIAL_REJECTION_STATUS_CODES:
                         message = f"{message}\n{credential_recovery_guidance()}"
                     raise GraphQLRequestError(message, status_code=response.status)
                 body = json.loads(response_body)
@@ -1040,7 +1042,7 @@ class PapyrusGraphQLAuthoringClient:
         errors = body.get("errors") or []
         if errors:
             messages = "; ".join(str(entry.get("message") or entry) for entry in errors)
-            raise GraphQLRequestError(f"GraphQL request failed: {messages}")
+            raise GraphQLRequestError(hold_refusal_text(messages) or f"GraphQL request failed: {messages}")
         data = body.get("data")
         if not isinstance(data, dict):
             raise GraphQLRequestError("GraphQL response did not include data.")

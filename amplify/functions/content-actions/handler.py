@@ -1394,6 +1394,9 @@ def _handle_field(event):
             raise PermissionError("An editor of this publication is required.")
         args = event["arguments"]
         return story_activity_page(tenant.tenant_id, args["lineageId"], limit=args.get("limit"), cursor=args.get("cursor"))
+    if field == "newsroomHold":
+        from papyrus_content.newsroom_hold_aws import read_hold_answer
+        return read_hold_answer(os.environ.get("PAPYRUS_ITEM_TABLE_ARN", ""))
     arguments = {key: value for key, value in parse_input(event["arguments"]["input"]).items() if key != "tenantId"}   # the tenant is never taken from the body (an IAM caller's is in the context)
     actor = actor_from_event(event)
     try:
