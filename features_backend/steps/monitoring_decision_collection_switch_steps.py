@@ -107,6 +107,7 @@ def step_hn_cyclotron(context):
     assert context.hn["mode"] == "live" and context.hn["enabled"] is True and isinstance(context.hn.get("cyclotron"), dict)
 
 
-@then("its decide posts are held")
-def step_hn_posts_held(context):
-    assert context.hn.get("holdDecisions") is True, context.hn.get("holdDecisions")
+@then("its decide posts are not held and reach back only 48 hours")
+def step_hn_posts_recent(context):
+    assert context.hn.get("holdDecisions") is False, context.hn.get("holdDecisions")
+    assert context.hn.get("postSinceHours") == 48, context.hn.get("postSinceHours")
