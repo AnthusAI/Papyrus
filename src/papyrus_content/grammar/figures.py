@@ -1,7 +1,7 @@
 """The ``papyrus figures`` commands (PPY-9ee137): design-system charts and diagrams, drawn in light and dark."""
 from . import tolerant
 from ._wrapped import wrapped
-from ..command_registry import CLI_ANY, Former, Group, Positional, Verb
+from ..command_registry import CLI_ANY, Group, Positional, Verb
 
 GROUP = Group("figures", "Editorial & Visuals", "Charts and diagrams, in light and dark.", ("Check", "Render", "Design system"), cli_migrated=True)
 
@@ -52,16 +52,6 @@ VERBS: tuple[Verb, ...] = (
          "Signed in, the author is the person. Command line only.",
          examples=('papyrus figures publish-design-system ./design-system --reason "New display font" --dry-run',),
          lane=CLI_ANY, writes=True, note=""),
-    # --- end operator and session groups ---
-)
-
-FORMER: tuple[Former, ...] = (
-    Former("figures directive", ("figures show-directive",)), Former("figures rules", ("figures show-rules",)),
-    Former("figures primitives", ("figures show-primitives",)), Former("figures variant", ("figures save-variant",)),
-    # --- operator and session groups (PPY-6326a5) ---
-    Former("design-system", (), "moved to papyrus figures: show-design-system, download-design-system, publish-design-system."),
-    Former("design-system show", ("figures show-design-system",)), Former("design-system pull", ("figures download-design-system",)),
-    Former("design-system push", ("figures publish-design-system",)),
     # --- end operator and session groups ---
 )
 

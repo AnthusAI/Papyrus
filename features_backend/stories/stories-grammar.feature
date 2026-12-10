@@ -80,10 +80,6 @@ Feature: The stories group on the unified grammar
     When the editor reads "stories delete story-1 --version-id v --revision r --reason x" through papyrus
     Then the answer names papyrus_write
 
-  Scenario: An old stories command points to its new words
-    When someone runs the old command "stories set-stars story-1 --stars 3"
-    Then the answer says it is now "stories set-rating" and "stories clear-rating"
-
   Scenario: Rating from the CLI records the person and the agent label
     Given an editor reads a Story on a site that schedules
     When the editor rates it 4 stars with the agent label "Claude"

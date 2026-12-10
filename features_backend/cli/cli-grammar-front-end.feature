@@ -20,11 +20,6 @@ Feature: The papyrus command line runs the papyrus grammar
     Then the first line of the CLI output is "papyrus today [--day VALUE] [--time-zone VALUE] [--runs] [--attention-limit N] [--attention-next-token VALUE]"
     And the CLI output says it reads only, and shows the flags and an example
 
-  Scenario: A group that has left the old commands says where its commands went
-    When the person types "papyrus editorial --help"
-    Then the CLI fails with exit code 2
-    And the CLI error says "Its commands moved to papyrus guidelines"
-
   Scenario: The guide lists workflow guides and older task recipes
     When the person types "papyrus guide"
     Then the CLI output lists the workflow guides and then the older task recipes
@@ -40,10 +35,11 @@ Feature: The papyrus command line runs the papyrus grammar
     Then the CLI fails with exit code 2
     And the CLI error says "Did you mean '--day'?" and shows the usage line of today
 
-  Scenario: A former command name points to its new name
-    Given the group "sites" once had the command "sites all", now "sites list"
-    When the person types "papyrus sites all"
-    Then the CLI error says "'sites all' is now 'sites list'."
+  Scenario: A removed word is an ordinary unknown command
+    When the person types "papyrus stories set-stars"
+    Then the CLI fails with exit code 2
+    And the CLI error says "Unknown command 'stories set-stars'."
+    And the CLI error names only current commands, and no removed one
 
   Scenario: With several signed-in sites a command that names none is refused with the list
     Given the person has signed in to "alpha.example" and "beta.example"

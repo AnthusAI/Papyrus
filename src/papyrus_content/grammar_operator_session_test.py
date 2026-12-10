@@ -9,15 +9,9 @@ import pytest
 
 from . import grammar_cli, command_runner
 from .command_grammar import parse_command
-from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, OPERATOR_WRITE, REGISTRY, Former
+from .command_registry import BY_PATH, CLI_ANY, GRAMMAR, OPERATOR_WRITE, REGISTRY
 
 SESSION = ("login", "logout", "whoami", "doctor", "links")
-
-
-def _formers() -> list[Former]:
-    from .grammar import figures, pods, session, system
-
-    return [*session.FORMER, *pods.FORMER, *system.OPERATOR_AND_SESSION_FORMER, *(former for former in figures.FORMER if former.old.startswith("design-system"))]
 
 
 def _wrapped() -> list:
@@ -40,21 +34,10 @@ def run(*args, **options):
     return status, out.getvalue(), err.getvalue()
 
 
-def test_every_removed_word_says_where_it_went_and_every_new_name_exists():
-    formers = _formers()
-    assert len(formers) >= 35
-    for former in formers:
-        status, _, err = run(*former.old.split())
-        assert status == 2, former.old
-        assert re.search(r"is now |is gone|moved to|was removed", err), (former.old, err)
-        for name in former.new:
-            assert tuple(name.split()) in BY_PATH, (former.old, name)
-    status, _, err = run("auth", "status")
-    assert status == 2 and "papyrus whoami --no-renew" in err
-    status, _, err = run("analysis", "run-now", "--profile", "x")
-    assert status == 2 and "'analysis run-now' is now 'system analysis run-profile'." in err
-    status, _, err = run("analysis", "test", "doi-backfill")
-    assert status == 2 and "npm run test:identifier-backfill" in err
+def test_a_removed_word_is_refused_like_any_unknown_word():
+    for line in (("design-system", "push", "./ds"), ("pod", "check", "./notes"), ("analysis", "run-now", "--profile", "x"), ("account", "up"), ("auth", "status")):
+        status, _, err = run(*line)
+        assert status != 0 and "is now" not in err and "was removed" not in err and "moved to" not in err, (line, err)
 
 
 def test_the_session_verbs_are_top_level_words_that_run_ahead_of_the_site_checks():

@@ -15,7 +15,7 @@ import sys
 from typing import Any, Callable, TextIO
 
 from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, usage_line
-from .command_registry import CLI_GROUPS, EDITORIAL, FORMER_BY_WORDS, FORMER_FIRST_WORDS, OPERATOR_WRITE, TEXT_RENDERERS, Verb
+from .command_registry import CLI_GROUPS, EDITORIAL, OPERATOR_WRITE, TEXT_RENDERERS, Verb
 from .grammar_help import guide_topic, guide_topics, render_help
 
 CLI_ONLY_FLAGS = ("--json", "--body-file")
@@ -50,20 +50,14 @@ def _strip_cli_flags(args: list[str]) -> tuple[list[str], bool, str | None]:
 
 
 def claims(args: list[str]) -> bool:
-    """True when the grammar owns this line: no words, help, --help, -h, guide, a group or a former first word."""
+    """True when the grammar owns this line: no words, help, --help, -h, guide or a group."""
     try:
         words = _strip_cli_flags(args)[0]
     except CommandLineError:
         words = [word for word in args if word not in CLI_ONLY_FLAGS]
     if not words:
         return True
-    # --- references and knowledge (PPY-617c64, PPY-08bb30): a removed three-word command is the grammar's to explain ---
-    if tuple(words[:3]) in FORMER_BY_WORDS and len(words) >= 3:
-        return True
-    # --- end references and knowledge ---
-    # --- PPY-9ee137: a first word that only a Former names (editorial check) is claimed when the leading words are that Former; the group's other words still go to the old dispatch ---
-    return words[0] in GUIDE_WORDS | CLI_GROUPS or (words[0] in FORMER_FIRST_WORDS and any(tuple(words[:size]) in FORMER_BY_WORDS for size in (1, 2, 3)))
-    # --- end PPY-9ee137 ---
+    return words[0] in GUIDE_WORDS | CLI_GROUPS
 
 
 def cli_runnable(verb: Verb) -> bool:

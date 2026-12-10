@@ -22,4 +22,3 @@ VERBS = (
             "--mode edition-only --edition 2026-12-08 --dry-run", lane=CLI_ANY, writes=True),
 )
 
-FORMER = ()

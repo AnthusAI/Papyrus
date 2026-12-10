@@ -139,11 +139,6 @@ def suggestion(context, word):
     assert failure["code"] == "unknown_command" and f"Did you mean '{word}'?" in failure["message"] and failure["usage"].startswith("papyrus stories <")
 
 
-@then('the answer is the error "unknown_command" pointing to "{words}"')
-def former_name(context, words):
-    assert error(context)["code"] == "unknown_command" and f"'{words}'" in error(context)["message"]
-
-
 @then("nothing was run")
 def nothing_ran(context):
     assert context.calls == []

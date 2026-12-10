@@ -112,18 +112,6 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   # ---------------------------------------------------------------------------
 
   @references
-  Scenario: references text is now references read-text
-    Given operator CLI config selects backend "cloud"
-    When I run `papyrus references text ref-cloud-001`
-    Then the exit code should be 2
-    And stderr should contain "'references text' is now 'references read-text'"
-    And stderr should not contain a Python traceback
-
-  # ---------------------------------------------------------------------------
-  # references list on the operator backends (the cloud backend is the search document: features_backend/search/ranked-discovery.feature)
-  # ---------------------------------------------------------------------------
-
-  @config @references
   Scenario: references list uses the publication corpus default without a corpus key
     Given operator CLI config selects backend "cloud"
     And operator CLI config sets default corpus key "threat-intelligence"
@@ -191,13 +179,6 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   # ---------------------------------------------------------------------------
   # Auth
   # ---------------------------------------------------------------------------
-
-  @auth @cloud-backend
-  Scenario: The retired auth command does not mint or expose a token and names whoami
-    When I run `papyrus auth refresh`
-    Then the exit code should be 2
-    And stderr should mention `papyrus whoami --no-renew`
-    And stderr should not contain "Traceback"
 
   @auth @cloud-backend
   Scenario: Cloud authoring with no sign-in and no lane named says to log in, not to set up AWS

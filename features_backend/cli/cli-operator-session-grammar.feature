@@ -3,26 +3,6 @@ Feature: Sign-in, pods, system analysis, accounts and the design system run on t
   pods group. Analysis, Cyclotron examples, the AWS account definition and a site repository's Google secrets are system commands. The design system is read, downloaded
   and published under figures. A removed word answers with the new one and runs nothing.
 
-  Scenario Outline: A removed word points to its new name
-    When the person types "<line>"
-    Then the CLI fails with exit code 2
-    And the CLI error says "<message>"
-
-    Examples:
-      | line                                         | message                                                                                                         |
-      | papyrus design-system push ./ds --reason x   | 'design-system push' is now 'figures publish-design-system'.                                                  |
-      | papyrus pod check ./notes                    | 'pod check' is now 'pods check'.                                                                                 |
-      | papyrus pod init ./notes                     | 'pod init' is now 'pods create'.                                                                                 |
-      | papyrus analysis run-now --profile p         | 'analysis run-now' is now 'system analysis run-profile'.                                                        |
-      | papyrus account up                           | 'account up' is now 'system account apply'.                                                                      |
-      | papyrus site google-secrets set              | 'site google-secrets' is now 'system site set-google-secrets' or 'system site check-google-secrets'.           |
-      | papyrus auth status                          | 'auth' is gone: papyrus whoami --no-renew shows each signed-in session without renewing it.                    |
-
-  Scenario: The analysis tests command points to the npm scripts
-    When the person types "papyrus analysis test category-mappers"
-    Then the CLI fails with exit code 2
-    And the CLI error says "'analysis test' was removed: it only ran unit tests. Run npm run test:categories or npm run test:identifier-backfill."
-
   Scenario: Sign-in commands stay top-level and run ahead of the checkout guard and the site check
     Given the checkout guard would refuse every command
     And the environment names the site "ghost.example", which the person has not signed in to

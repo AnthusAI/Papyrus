@@ -355,14 +355,6 @@ def test_pull_writes_a_new_folder_and_refuses_a_full_one(tmp_path):
         run_command(design_system_cli.design_system_pull, [], store)
 
 
-def test_the_old_design_system_commands_point_to_figures(capsys):
-    from papyrus_content import grammar_cli
-
-    assert grammar_cli.run(["design-system", "nope"], err=io.StringIO()) == 2
-    err = io.StringIO()
-    assert grammar_cli.run(["design-system"], err=err) == 2 and "moved to papyrus figures" in err.getvalue()
-
-
 # --- figures render uses the stored design system ---------------------------------------------------------------------------------------------------------
 
 def test_render_defaults_to_the_stored_design_system(tmp_path, capsys):

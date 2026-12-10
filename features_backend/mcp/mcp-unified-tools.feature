@@ -56,12 +56,6 @@ Feature: Agents use one command grammar through two tools
     When the editor runs "stories shw story-1" on papyrus
     Then the answer is the error "unknown_command" suggesting "show" with the usage of the stories group
 
-  Scenario: A former command name points to its new name
-    Given an editor connected to a site with MCP
-    When the editor runs "stories next story-1" on papyrus
-    Then the answer is the error "unknown_command" pointing to "stories next-steps"
-    And nothing was run
-
   Scenario: A missing flag returns the command's exact usage line
     Given an editor connected to a site with MCP
     When the editor runs "references approve ref-1 --version-id v1" on papyrus_write

@@ -279,14 +279,6 @@ class Group:
     guide: str = ""
 
 
-# --- CLI front end (PPY-6326a5 slice) -------------------------------------------------------------------------------------------------------------
-@dataclass(frozen=True)
-class Former:
-    """A CLI route a migrated group removed, and where it went. It is a hint in the error for the old words and is never run."""
-    old: str                       # "stories move"
-    new: tuple[str, ...] = ()      # ("stories move-stage",); empty means the note says what happened
-    note: str = ""                 # "was removed; ..."
-# --- end CLI front end ---
 
 
 @dataclass(frozen=True)
@@ -469,11 +461,8 @@ for _verb in GRAMMAR:
 
 
 # --- CLI front end (PPY-6326a5 slice) -------------------------------------------------------------------------------------------------------------
-# A group marks itself migrated in its own grammar/<group>.py (``GROUP = Group(..., cli_migrated=True)``), lists every CLI route it removed in
-# ``FORMER``, and may add ``TEXT_RENDERERS``.
+# A group marks itself migrated in its own grammar/<group>.py (``GROUP = Group(..., cli_migrated=True)``) and may add ``TEXT_RENDERERS``.
 CLI_GROUPS = frozenset(group.name for group in GROUPS if group.cli_migrated)
-FORMER_BY_WORDS = {tuple(former.old.split()): former for module in _GROUP_MODULES for former in getattr(module, "FORMER", ())}
-FORMER_FIRST_WORDS = frozenset(words[0] for words in FORMER_BY_WORDS)
 TEXT_RENDERERS = {words: render for module in _GROUP_MODULES for words, render in getattr(module, "TEXT_RENDERERS", {}).items()}
 GRAMMAR_CLI_ROUTES = frozenset(verb.route for verb in GRAMMAR if verb.route and GROUPS_BY_NAME[verb.noun].cli_migrated)
 

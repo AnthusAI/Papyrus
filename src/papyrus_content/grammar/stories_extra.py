@@ -5,7 +5,7 @@ operation table (``ratings_suggest``, ``ratings_confirm``) on the hosted tools a
 ``confirm-rating`` is refused.
 """
 from ._wrapped import wrapped
-from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Positional, Verb
+from ..command_registry import CLI_ANY, OPERATOR_WRITE, Positional, Verb
 
 S = Positional("story", "id")
 
@@ -28,11 +28,3 @@ VERBS: tuple[Verb, ...] = (
          lane=OPERATOR_WRITE, writes=True, note=""),
 )
 
-FORMER = (
-    Former("ratings", (), "is gone. Rate with papyrus stories set-rating, suggest stars with papyrus stories suggest-rating, confirm them with papyrus stories confirm-rating "
-           "and raise the day's review with papyrus stories raise-rating-review."),
-    Former("ratings set", ("stories set-rating",)), Former("ratings suggest", ("stories suggest-rating",)), Former("ratings confirm", ("stories confirm-rating",)),
-    Former("ratings suggestions-review", ("stories raise-rating-review",)),
-    Former("items", (), "is gone. Its one command is papyrus --auth iam stories backfill-reference-links."),
-    Former("items link-references", ("stories backfill-reference-links",)),
-)

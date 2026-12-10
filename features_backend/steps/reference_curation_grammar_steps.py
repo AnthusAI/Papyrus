@@ -367,15 +367,3 @@ def _clear(context):
 @then("the Reference has no rating and is still accepted")
 def _cleared(context):
     assert context.answer["reference"]["starRating"] is None and context.answer["reference"]["curationStatus"] == "accepted"
-
-
-@when('a person runs the old command "{line}"')
-def _old(context, line):
-    out, err = io.StringIO(), io.StringIO()
-    context.status = grammar_cli.run(line.split(), client=object(), out=out, err=err)
-    context.err = err.getvalue()
-
-
-@then('the command line says it is now "{words}"')
-def _now(context, words):
-    assert context.status == 2 and f"is now '{words}'" in context.err, context.err

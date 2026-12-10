@@ -1,36 +1,8 @@
 Feature: ideas, editions, videos and readers run on the papyrus grammar, and the other editorial commands joined existing groups
   Four groups moved whole to the grammar: ideas, editions, videos and a new readers group, which takes in the old proposals commands and the reader feedback
   export. The rating commands joined stories (an agent suggests stars and a person confirms them), the section and doctrine editing joined knowledge, and the
-  maintenance commands joined system. Every old name answers with its new name and runs nothing. Each command that wraps an older function hands it the words
+  maintenance commands joined system. Each command that wraps an older function hands it the words
   after the command unchanged, and its --help runs nothing.
-
-  Scenario Outline: An old command points to its new words
-    When the person types "papyrus <old>"
-    Then the CLI fails with exit code 2
-    And the CLI error says "<message>"
-
-    Examples:
-      | old                                | message                                                                                    |
-      | ratings confirm story-1            | 'ratings confirm' is now 'stories confirm-rating'.                                         |
-      | sections update --id news          | 'sections update' is now 'knowledge sections update'.                                      |
-      | proposals list                     | 'proposals list' is now 'readers list-proposals'.                                          |
-      | messages list --kind form_submission | 'messages list' is now 'reviews list-submissions'.                                       |
-      | home-page snapshot                 | 'home-page snapshot' is now 'system pages write-home-page-snapshot'.                       |
-      | batch register-catalog --corpus-key x | 'batch register-catalog' is now 'system corpora register-catalog-in-batches'.           |
-      | videos seed --dry-run              | 'videos seed' is now 'videos render-lead-stories'.                                         |
-      | ideas digest --publication x       | 'ideas digest' is now 'ideas write-digest'.                                                |
-
-  Scenario Outline: A removed group says where its commands went
-    When the person types "papyrus <group>"
-    Then the CLI fails with exit code 2
-    And the CLI error says "<message>"
-
-    Examples:
-      | group     | message                                                       |
-      | sections  | 'sections' is gone.                                           |
-      | reader    | 'reader' is gone.                                             |
-      | proposals | 'proposals' is gone.                                          |
-      | items     | 'items' is gone.                                              |
 
   Scenario Outline: A command passes the words after it to the function it always ran
     Given the function "<target>" records the words it receives

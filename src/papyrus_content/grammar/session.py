@@ -4,7 +4,7 @@ They stay top-level words, as ``today`` does: ``papyrus login`` is the usual com
 Each runs ahead of the checkout root guard and of any ``--site`` check, as these commands always did, and passes the words after it unchanged to the function it always ran.
 """
 from ._wrapped import wrapped
-from ..command_registry import CLI_ANY, Former, Group, Verb
+from ..command_registry import CLI_ANY, Group, Verb
 
 _STAGE = ("Session",)
 GROUPS: tuple[Group, ...] = (
@@ -39,6 +39,3 @@ VERBS: tuple[Verb, ...] = (
              "console_links:links_command", ("papyrus links --story story-1",), writes=False),
 )
 
-FORMER: tuple[Former, ...] = (
-    Former("auth", (), "is gone: papyrus whoami --no-renew shows each signed-in session without renewing it."),
-)

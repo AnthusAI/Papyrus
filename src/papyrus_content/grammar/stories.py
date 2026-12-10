@@ -1,6 +1,6 @@
 """The ``papyrus stories`` commands."""
 from ..command_registry import (
-    CLI_ANY, OPERATOR_WRITE, Former, Group, Verb, ID, QUERY, REV_FLAGS, PAGE_HELP, STALE,
+    CLI_ANY, OPERATOR_WRITE, Group, Verb, ID, REV_FLAGS, PAGE_HELP, STALE,
 )
 from ._wrapped import wrapped
 
@@ -189,30 +189,6 @@ VERBS: tuple[Verb, ...] = (
     wrapped("stories", "localize-all", "story_commands:stories_localize_all_command", "Maintain", "Translate every published Story that lacks an up-to-date translation.",
             "Find the published Stories with no up-to-date translation in a language (or in every enabled language) and translate them all. One Story is asked for with stories localize.",
             "--language es-419 --dry-run", lane=CLI_ANY, writes=True),
-)
-
-FORMER = (
-    Former("stories save-version", ("stories save-revision", "stories save-revision-from-files")),
-    Former("stories save-draft", ("stories save-revision",)),
-    Former("stories set-stars", ("stories set-rating", "stories clear-rating")),
-    Former("stories versions", ("stories list-versions",)),
-    Former("stories next", ("stories next-steps",)),
-    Former("stories evidence", ("stories list-evidence",)),
-    Former("stories move", ("stories move-stage", "stories spike")),
-    Former("stories step", ("stories complete-step",)),
-    Former("stories set-slug", ("stories update",)),
-    Former("stories set-type", ("stories update",)),
-    Former("stories schedule", ("stories schedule-publish", "stories cancel-schedule")),
-    Former("stories withdraw", ("stories unpublish",)),
-    Former("stories note", ("stories add-note",)), Former("stories agent-note", ("stories add-note",)),
-    Former("stories schedule-list", ("stories list-scheduled",)), Former("stories schedule-suggest", ("stories suggest-publish-time",)),
-    Former("stories pull", ("stories export-files",)), Former("stories check-links", ("stories list-link-problems",)),
-    Former("stories checklist-backfill", ("stories backfill-checklists",)), Former("stories lens-check", ("stories check-lenses",)),
-    Former("stories fact-check", ("stories check-facts",)), Former("stories measure", ("stories measure-text",)),
-    Former("stories outline", ("stories write-outline",)), Former("stories draft", ("stories write-draft",)),
-    Former("stories head-index", ("stories backfill-head-index",)), Former("stories languages", ("stories backfill-languages",)),
-    Former("stories decks", ("stories backfill-decks",)),
-    Former("stories restore", ("stories publish",)),   # stories unpublish puts the version back to draft, so publishing it with its version-id republishes it
 )
 
 

@@ -61,11 +61,3 @@ Feature: Knowledge proposals, Concepts and sections on the papyrus grammar
     When the editor creates the section "trust" with a title, a mission and a policy
     Then the new section is hidden and takes the site's id prefix
     And creating a section that already exists is refused
-
-  Scenario: The old knowledge commands point to the new words
-    When a person runs the old knowledge command "knowledge entities accept --key task--voice --actor ai"
-    Then the knowledge command line says it is now "knowledge concepts adopt"
-    When a person runs the old knowledge command "knowledge clusters reject --uid tc-1 --actor ai"
-    Then the knowledge command line says it is now "knowledge proposals reject"
-    When a person runs the old knowledge command "knowledge relations accept --id rel-1 --actor ai"
-    Then the knowledge command line says it is now "knowledge proposals approve"

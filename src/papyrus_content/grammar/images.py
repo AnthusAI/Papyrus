@@ -1,6 +1,6 @@
 """The ``papyrus images`` commands (PPY-9ee137): pictures made for Stories and the publication's visual style."""
 from . import tolerant
-from ..command_registry import Former, Group, Positional, Verb
+from ..command_registry import Group, Positional, Verb
 
 GROUP = Group("images", "Editorial & Visuals", "Cover art and the publication's visual style.",
               ("Discover", "Make", "Choose & Apply", "Style"), cli_migrated=True)
@@ -61,18 +61,6 @@ VERBS: tuple[Verb, ...] = (
 )
 
 _NOT_BUILT = "is not built yet. Run papyrus images --help to see what is."
-FORMER: tuple[Former, ...] = (
-    Former("images capabilities", ("images show-capabilities",)),
-    Former("images prompt", ("images preview-prompt",)),
-    Former("images round", ("images list-candidates",)),
-    Former("images show", ("images show-candidate",)),
-    Former("images profile get", ("guidelines show",)), Former("images profile diff", ("guidelines diff",)),
-    Former("images profile save", ("guidelines save-version",)), Former("images profile history", ("guidelines list-versions",)),
-    Former("images profile resolve", ("images resolve-style",)), Former("images profile init", ("images draft-style",)),
-    Former("images profile example add", ("images upload-picture", "images add-style-example")),
-    Former("images profile example remove", ("images remove-style-example",)),
-    *(Former(f"images {word}", (), _NOT_BUILT) for word in ("list", "brief", "search", "figure add", "retry", "iterate", "unapply", "review", "review-queue")),
-)
 
 
 @tolerant

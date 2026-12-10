@@ -4,6 +4,7 @@ import base64
 import dataclasses
 import io
 import json
+import re
 import os
 import shlex
 import sys
@@ -19,7 +20,7 @@ from papyrus import cli
 from papyrus_content import command_grammar, grammar_cli, grammar_help, command_runner, mcp_tools, navigation_commands, site_document
 from papyrus_content import cli_user_auth, graphql_authoring
 from papyrus_content.cli_user_auth import save_selection
-from papyrus_content.command_registry import BY_PATH, FORMER_BY_WORDS, GRAMMAR, OPERATOR_WRITE, Former, Verb
+from papyrus_content.command_registry import BY_PATH, GRAMMAR, OPERATOR_WRITE, Verb
 from procedures.newsroom.tests.test_cli_multisite_auth import site
 
 OVERVIEW = {
@@ -143,15 +144,6 @@ def answers_today(context):
     _world(context).answers_today = True
 
 
-@given('the group "{group}" once had the command "{old}", now "{new}"')
-def former_command(context, group, old, new):
-    _world(context)
-    started = patch.dict(FORMER_BY_WORDS, {tuple(old.split()): Former(old, (new,))})
-    started.start(); context.add_cleanup(started.stop)
-    first = patch.object(grammar_cli, "FORMER_FIRST_WORDS", frozenset({old.split()[0]}))
-    first.start(); context.add_cleanup(first.stop)
-
-
 @given('the group "{group}" has the operator command "{words}" that wraps a CLI function')
 def operator_command(context, group, words):
     _world(context)
@@ -255,6 +247,14 @@ def error_with_usage(context, text):
 @then('the CLI error says "{text}"')
 def error_says(context, text):
     assert text in context.grammar_cli.err, context.grammar_cli.err
+
+
+@then('the CLI error names only current commands, and no removed one')
+def error_names_current_commands(context):
+    err = context.grammar_cli.err
+    named = set(re.findall(r"\b[a-z]+(?:-[a-z]+)+\b", err.split("Usage:", 1)[-1])) if "Usage:" in err else set()
+    current = {word for verb in GRAMMAR for word in verb.path}
+    assert named <= current and "is now" not in err and "was removed" not in err, err
 
 
 @then('the CLI succeeds and asked the backend of "{host}"')
