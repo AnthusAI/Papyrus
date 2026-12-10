@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from functools import cached_property
+from hashlib import sha256
+import json
 from urllib.parse import quote
 
 from lxml import etree, html
@@ -13,11 +15,13 @@ from ...markus_renderer.build import render_fragment_text
 from ...markus_renderer.citations import CitationRendering
 from ...markus_renderer.images import ImagePipeline, ImageRequest
 from ...markus_renderer.video import REGISTRY, VideoRendering
+from ...url_paths import encoded_path
 from ..spimes import PublicEvent, PublicStorySpime, SpimeVersion, safe_link
 from . import blocks
 from .components import esc, shown_date
 
 STYLESHEET = "css/papyrus-spime.css"
+SCRIPT = "js/papyrus-spime.js"
 DEFAULTS = {
     "comparisonUnavailable": "Before and after details are unavailable.",
     "relatedLink": "Related link", "present": "Present", "absent": "Absent",
@@ -129,6 +133,8 @@ class SpimePresentation:
     language: str
     date_format: str
     date_locale: str
+    directory: str = ""
+    files: dict[str, bytes] = field(default_factory=dict, init=False)
 
     @cached_property
     def history(self) -> PublicStorySpime | None:
@@ -233,9 +239,23 @@ class SpimePresentation:
         if event.evidence:
             links = "".join(f'<li><a href="{esc(url)}">{esc(label)}</a></li>' for label, url in event.evidence)
             notes.append(f'<p>{esc(self.label("evidence"))}</p><ul>{links}</ul>')
-        if detailed:
-            notes.append(self.comparison(event))
-        return f'<li><details id="{esc(anchor)}"><summary>{summary}</summary>{"".join(notes)}</details></li>'
+        comparison = self.comparison(event) if detailed else ""
+        if event.withheld:
+            notes.append(comparison)
+            comparison = ""
+        attrs = ""
+        if comparison:
+            name = sha256(f"{event.kind}\0{event.identifier}".encode()).hexdigest()
+            attrs = f' data-spime-url="{esc(self.response(name, comparison))}"'
+            notes.append('<div data-spime-content></div>')
+        return f'<li><details id="{esc(anchor)}"{attrs}><summary>{summary}</summary>{"".join(notes)}</details></li>'
+
+    def response(self, name: str, markup: str) -> str:
+        if not self.directory:
+            raise ValueError("A projected story history needs an output directory")
+        key = f"{self.directory}{name}.json"
+        self.files[key] = json.dumps({"html": markup}, ensure_ascii=False).encode()
+        return encoded_path("/" + key)
 
     def render(self, mode: str = "detailed", *, expanded: bool | None = None) -> str:
         if mode not in {"summary", "detailed"}:
@@ -252,7 +272,10 @@ class SpimePresentation:
         if self.history.development_incomplete:
             coverage += f'<p>{esc(self.label("developmentIncomplete"))}</p>'
         rows = "".join(self.entry(event, detailed=mode == "detailed") for event in self.history.events)
+        url = self.response(f"timeline-{mode}", f"{coverage}<ol>{rows}</ol>")
         if expanded is None:
             expanded = mode == "detailed" and not self.history.full_history
         opened = " open" if expanded else ""
-        return f'<details class="spime"{opened}><summary>{esc(self.label("heading"))}</summary>{coverage}<ol>{rows}</ol></details>'
+        unavailable = esc(self.label("comparisonUnavailable"))
+        return (f'<details class="spime" data-spime-url="{esc(url)}" data-spime-error="{unavailable}" data-nosnippet{opened}>'
+                f'<summary>{esc(self.label("heading"))}</summary><div data-spime-content></div></details>')

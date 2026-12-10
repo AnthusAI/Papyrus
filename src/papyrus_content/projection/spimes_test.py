@@ -78,14 +78,15 @@ def test_reader_expands_a_development_comparison_with_a_recorded_time():
     summary, retained, activity = history_fixture()
     history = build_public_spime(summary, activity, rollout_at=ROLLOUT, development=retained,
                                 load_development=lambda row: SpimeVersion(None, "", row["body"]))
-    presentation = SpimePresentation(lambda: history, convert_text_in_process, {}, "en", "", "")
+    presentation = SpimePresentation(lambda: history, convert_text_in_process, {}, "en", "", "", "_story-history/test/")
     rendered = presentation.render()
-    assert '<details class="spime">' in rendered
-    assert '<details class="spime" open>' in presentation.render(expanded=True)
-    assert "Development revision" in rendered and "12:00 UTC" in rendered
-    assert "spime-before" in rendered and "spime-after" in rendered
-    assert "R. Editor · OpenAI · Codex · Sol" in rendered
-    assert "future private draft" not in rendered
+    assert '<details class="spime"' in rendered and " open>" not in rendered
+    assert " open>" in presentation.render(expanded=True)
+    payloads = b"".join(presentation.files.values()).decode()
+    assert "Development revision" in payloads and "12:00 UTC" in payloads
+    assert "spime-before" in payloads and "spime-after" in payloads
+    assert "R. Editor · OpenAI · Codex · Sol" in payloads
+    assert "future private draft" not in payloads
 
 
 def test_legacy_missing_predecessor_discloses_a_coverage_gap():
@@ -111,9 +112,9 @@ def test_retained_video_with_unsupported_address_preserves_the_text_comparison()
     retained["v1"]["body"] = 'earliest lede\n\n::video{src="https://vimeo.com/123456789/private-hash"}'
     history = build_public_spime(summary, activity, rollout_at=ROLLOUT, development=retained,
                                 load_development=lambda row: SpimeVersion(None, "", row["body"]))
-    presentation = SpimePresentation(lambda: history, convert_text_in_process, {}, "en", "", "")
-
-    rendered = presentation.render()
+    presentation = SpimePresentation(lambda: history, convert_text_in_process, {}, "en", "", "", "_story-history/test/")
+    presentation.render()
+    rendered = b"".join(presentation.files.values()).decode()
 
     assert "earliest lede" in rendered and "first published copy" in rendered
     assert "spime-before" in rendered and "spime-after" in rendered

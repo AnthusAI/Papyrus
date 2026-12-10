@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 import boto3
 from behave import given, then, when
+from features_backend.fixtures.spime_page import opened_history
 from papyrus_content.spime_query import _JsonDeserializer
-from lxml import html
 from moto import mock_aws
 from boto3.dynamodb.types import TypeSerializer
 
@@ -117,7 +117,7 @@ def publish_budget(context):
 @then("the reader page compares the two amounts and identifies the version, agent and public source")
 def corrected_page(context):
     state = context.budget_journey
-    page = html.fromstring(state.site.text(state.page_key))
+    page = opened_history(state.site.text(state.page_key), state.site.text)
     detail, = page.xpath('//*[@id=$id]', id=state.anchor)
     state.correction_date, = detail.xpath(".//time/@datetime")
     assert detail.xpath('.//strong[text()="$1.5 million"]') and detail.xpath('.//strong[text()="$150,000"]')
@@ -139,7 +139,7 @@ def suppress_old_budget(context):
 @then("the regenerated page retains the dated correction and omits the withdrawn amount")
 def read_after_suppression(context):
     state = context.budget_journey
-    page = html.fromstring(state.site.text(state.page_key))
+    page = opened_history(state.site.text(state.page_key), state.site.text)
     detail, = page.xpath('//*[@id=$id]', id=state.anchor)
     assert not page.xpath('//a[@href=$anchor]', anchor="#" + state.anchor), page.text_content()
     assert detail.xpath(".//time/@datetime") == [state.correction_date]
@@ -149,5 +149,5 @@ def read_after_suppression(context):
     assert "/" + state.page_key in invalidations and all("*" not in path for path in invalidations), invalidations
     assert "$150,000" in page.text_content(), page.text_content()
     for file in state.site.out.rglob("*"):
-        if file.suffix in (".html", ".md"):
+        if file.suffix in (".html", ".md", ".json"):
             assert b"$1.5 million" not in file.read_bytes(), file

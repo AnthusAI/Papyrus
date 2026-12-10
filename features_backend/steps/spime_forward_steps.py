@@ -7,7 +7,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from behave import given, then
-from lxml import html
 from PIL import Image
 
 from features_backend.fixtures.spime_forward import LINEAGE, SENTINEL, generate
@@ -79,7 +78,10 @@ def reader_comparisons(context):
     assert [shot["byline"] for shot in shots[:3]] == ["Bench team", "Bench team", "Calibration team"]
     raw = (context.forward_dir / "reader-spime.html").read_text()
     assert SENTINEL not in raw
-    history = html.fromstring(raw)
+    from features_backend.fixtures.spime_page import opened_history
+
+    page = opened_history("<main>" + raw + "</main>", lambda key: (context.forward_dir / key).read_bytes())
+    history, = page.xpath('.//details[@class="spime"]')
     assert "open" in history.attrib and not history.xpath(".//li/details[@open]")
     entries = history.xpath(".//ol/li")
     dates = [entry.xpath(".//time/@datetime")[0] for entry in entries]

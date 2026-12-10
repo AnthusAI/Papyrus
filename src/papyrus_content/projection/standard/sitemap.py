@@ -51,11 +51,27 @@ def sitemap_files(style: str, environment: SiteEnvironment, urls: list[SitemapUr
     return {root + SINGLE_KEY: _urlset(environment.origin, every, lastmod).encode("utf-8")}
 
 
-def robots_text(style: str, environment: SiteEnvironment, extra: tuple[str, ...] = (), *, root: str = "") -> str:
+def robots_text(style: str, environment: SiteEnvironment, extra: tuple[str, ...] = (), *, root: str = "", history_path: str = "") -> str:
     """robots.txt stays at the bucket root (crawlers read only that one); its sitemap line names the sitemap under ``root``."""
     if environment.guarded:
         return "User-agent: *\nDisallow: /\n"
     sitemap_key = INDEX_KEY if style == "index" else SINGLE_KEY
     sitemap_line = f"Sitemap: {environment.origin}/{root}{sitemap_key}\n" if environment.origin else ""
-    extras = "".join(f"{line}\n" for line in extra)
-    return f"User-agent: *\nAllow: /\n{extras}{sitemap_line}"
+    lines = ["User-agent: *", "Allow: /"]
+    if not history_path:
+        return "\n".join([*lines, *extra]) + "\n" + sitemap_line
+    exclusion = f"Disallow: {history_path}"
+    has_rules = True
+    for line in extra:
+        directive = line.partition("#")[0].partition(":")[0].strip().lower()
+        if directive == "user-agent" and has_rules:
+            end = len(lines)
+            while end > 0 and not lines[end - 1].strip():
+                end -= 1
+            lines.insert(end, exclusion)
+            has_rules = False
+        elif directive in ("allow", "disallow"):
+            has_rules = True
+        lines.append(line)
+    lines.append(exclusion)
+    return "\n".join(lines) + "\n" + sitemap_line
