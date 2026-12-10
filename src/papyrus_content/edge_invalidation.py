@@ -1,4 +1,4 @@
-"""CloudFront invalidations: exact paths for small runs, one wildcard for large ones, retried on throttling, counted for the monthly alarm."""
+"""CloudFront invalidations: exact paths or prefix wildcards for a publish, one wildcard for a large legacy run, retried on throttling, counted for the monthly alarm."""
 
 from __future__ import annotations
 
@@ -176,6 +176,77 @@ def invalidate_exact_paths(
         if emit_metric:
             emit_invalidated_paths_metric(distribution_id, len(batch))
     return made
+
+
+
+def _directory(path: str) -> str:
+    return path[: path.rindex("/") + 1]
+
+
+def _wider(entry: str) -> str | None:
+    """One step wider: an exact path becomes its directory's wildcard, a wildcard its parent directory's. None at the top: a path in the site root,
+    or a first-level wildcard such as ``/articles/*``. The whole site (``/*``) is never reached this way."""
+    directory = _directory(entry)
+    if not entry.endswith("*"):
+        return None if directory == "/" else directory + "*"
+    parent = directory[: directory[:-1].rindex("/") + 1]
+    return None if parent == "/" else parent + "*"
+
+
+def _depth(entry: str) -> float:
+    """How deep an entry sits: the directory's depth, and an exact path half a level below its directory's wildcard, so it is widened first."""
+    return _directory(entry).count("/") + (0 if entry.endswith("*") else 0.5)
+
+
+def _merged(entries: Sequence[str]) -> list[str]:
+    """Each entry replaced by the widest wildcard in the list that covers it, duplicates dropped, in the order of the first entry each one covers."""
+    wildcards = sorted({entry for entry in entries if entry.endswith("*")}, key=len)
+    return list(dict.fromkeys(next((wildcard for wildcard in wildcards if entry.startswith(wildcard[:-1])), entry) for entry in entries))
+
+
+def collapse_under_prefixes(paths: Sequence[str], cap: int) -> tuple[list[str], list[str]]:
+    """The fewest paths, up to ``cap``, that purge every one of ``paths`` (already encoded, exact): returns ``(listed, skipped)``.
+
+    CloudFront bills a wildcard as one path, so two or more paths in one directory below the root become ``<directory>*`` (``/articles/a/``,
+    ``/articles/a/index.html`` and ``/articles/a/index.md`` become ``/articles/a/*``). A wildcard covers more than was written, never less, so no page is
+    left stale. While the list is over ``cap``, the deepest entries are widened to their parent directory, up to first-level wildcards such as
+    ``/articles/*``. Paths in the site root are always listed exactly and ``/*`` is never produced. Only when the root paths and first-level wildcards
+    alone are over ``cap`` are the last ones returned as ``skipped``. The order follows ``paths``: what covers the first path comes first.
+    """
+    entries = list(dict.fromkeys(paths))
+    if any("*" in entry for entry in entries):
+        raise WholeSiteInvalidationRefused(f"wildcard invalidation refused: {next(entry for entry in entries if '*' in entry)!r}")
+    per_directory: dict[str, int] = {}
+    for entry in entries:
+        per_directory[_directory(entry)] = per_directory.get(_directory(entry), 0) + 1
+    entries = _merged([(_wider(entry) or entry) if per_directory[_directory(entry)] > 1 else entry for entry in entries])
+    while len(entries) > cap:
+        widenable = [entry for entry in entries if _wider(entry) is not None]
+        if not widenable:
+            break
+        deepest = max(_depth(entry) for entry in widenable)
+        entries = _merged([(_wider(entry) or entry) if entry in widenable and _depth(entry) == deepest else entry for entry in entries])
+    return entries[:cap], entries[cap:]
+
+
+def invalidate_under_prefixes(
+    distribution_id: str,
+    paths: Sequence[str],
+    cap: int,
+    cloudfront_client: Any = None,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+) -> tuple[list[str], list[str]]:
+    """Purge these pages with one call of at most ``cap`` paths, collapsed under their prefixes (``collapse_under_prefixes``); returns ``(listed, skipped)``."""
+    listed, skipped = collapse_under_prefixes([encoded_path(path) for path in paths], cap)
+    if listed:
+        if cloudfront_client is None:
+            import boto3
+
+            cloudfront_client = boto3.client("cloudfront")
+        _create_invalidation_with_retries(cloudfront_client, distribution_id, listed, sleep)
+        emit_invalidated_paths_metric(distribution_id, len(listed))
+    return listed, skipped
 
 
 REVALIDATE_DISTRIBUTION_IDS_ENV = "PAPYRUS_REVALIDATE_DISTRIBUTION_IDS"

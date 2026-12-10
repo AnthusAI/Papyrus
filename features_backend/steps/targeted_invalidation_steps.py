@@ -88,18 +88,6 @@ def many_pages(context, count: int) -> None:
     quiet(_finish, type("Ctx", (), {"invalidate": context.invalidator.invalidate})(), context.report)
 
 
-@when("a publish writes the story page and {count:d} listing pages")
-def story_and_listings(context, count: int) -> None:
-    keys = [f"articles/p{number}/index.html" for number in range(count)] + ["articles/hello/index.html", "articles/hello/index.md"]
-    context.report = ProjectionReport(written=keys, item_paths=["articles/hello/index.html", "articles/hello/index.md"])
-    quiet(_finish, type("Ctx", (), {"invalidate": context.invalidator.invalidate})(), context.report)
-
-
-@then("the first paths purged are the story page and its twin")
-def story_first(context) -> None:
-    assert context.edge.paths[:3] == ["/articles/hello/index.html", "/articles/hello/", "/articles/hello/index.md"], context.edge.paths
-
-
 @when("the whole site is rendered")
 def whole_site(context) -> None:
     handler = handler_module()
@@ -135,18 +123,6 @@ def deploy(context) -> None:
         render.call_args.args[0].invalidate(["articles/a/index.html"])
 
 
-@then("the edge was asked to purge exactly the paths of the pages that publish wrote")
-def exact(context) -> None:
-    written = [key for key in [*context.report.written, *context.report.deleted] if not key.startswith("_papyrus/")]
-    assert sorted(context.edge.paths) == sorted(invalidation_paths_for(written)), (context.edge.paths, written)
-    assert context.edge.paths
-
-
-@then("no purged path is a wildcard")
-def no_wildcard(context) -> None:
-    assert "/*" not in context.edge.paths and not any("*" in path for path in context.edge.paths), context.edge.paths
-
-
 @then("the publish reports the pages written and the paths purged as separate outcomes")
 def separate(context) -> None:
     assert context.report.written and context.report.invalidated and not context.report.unpurged
@@ -175,3 +151,70 @@ def wildcard(context) -> None:
 @then("the edge was not asked to purge anything")
 def nothing(context) -> None:
     assert context.edge.paths == []
+
+
+def covered(path: str, purged: list[str]) -> bool:
+    return any(entry == path or (entry.endswith("*") and path.startswith(entry[:-1])) for entry in purged)
+
+
+@when('a publish writes the story page "{key}" and its twin')
+def story_page(context, key: str) -> None:
+    keys = [key, key.replace("index.html", "index.md")]
+    context.report = ProjectionReport(written=keys, item_paths=keys)
+    quiet(_finish, type("Ctx", (), {"invalidate": context.invalidator.invalidate})(), context.report)
+
+
+@when('a publish writes {count:d} pages under "{prefix}"')
+def pages_under(context, count: int, prefix: str) -> None:
+    keys = [f"{prefix}story-{number}/{name}" for number in range(count) for name in ("index.html", "index.md")]
+    context.report = ProjectionReport(written=keys)
+    quiet(_finish, type("Ctx", (), {"invalidate": context.invalidator.invalidate})(), context.report)
+
+
+@when('a publish writes the home page and "{key}"')
+def home_and_root_file(context, key: str) -> None:
+    context.report = ProjectionReport(written=["index.html", "index.md", key])
+    quiet(_finish, type("Ctx", (), {"invalidate": context.invalidator.invalidate})(), context.report)
+
+
+@when("a publish writes {count:d} pages, each in its own first-level section")
+def own_sections(context, count: int) -> None:
+    context.report = ProjectionReport(written=[f"section-{number}/index.html" for number in range(count)])
+    quiet(_finish, type("Ctx", (), {"invalidate": context.invalidator.invalidate})(), context.report)
+
+
+@when("a publish writes the story page and {count:d} listing pages in other sections")
+def story_and_listings(context, count: int) -> None:
+    keys = [f"section-{number}/index.html" for number in range(count)] + ["articles/hello/index.html", "articles/hello/index.md"]
+    context.report = ProjectionReport(written=keys, item_paths=["articles/hello/index.html", "articles/hello/index.md"])
+    quiet(_finish, type("Ctx", (), {"invalidate": context.invalidator.invalidate})(), context.report)
+
+
+@then("the first path purged covers the story page and its twin")
+def story_first(context) -> None:
+    for path in ("/articles/hello/index.html", "/articles/hello/", "/articles/hello/index.md"):
+        assert covered(path, context.edge.paths[:1]), context.edge.paths
+
+
+@then("every path of the pages that publish wrote is covered by a purged path")
+def every_path_covered(context) -> None:
+    written = [key for key in [*context.report.written, *context.report.deleted] if not key.startswith("_papyrus/")]
+    paths = invalidation_paths_for(written)
+    assert paths and all(covered(path, context.edge.paths) for path in paths), (context.edge.paths, paths)
+    assert len(context.edge.paths) < len(paths), (context.edge.paths, paths)
+
+
+@then("no purged path is the whole site")
+def not_whole_site(context) -> None:
+    assert context.edge.paths and "/*" not in context.edge.paths, context.edge.paths
+
+
+@then('the edge was asked to purge exactly {paths}')
+def purged_exactly(context, paths: str) -> None:
+    expected = [part.strip().strip('"') for part in paths.replace(" and ", ", ").split(",")]
+    assert context.edge.paths == expected, context.edge.paths
+
+
+@then("the publish names no paths that were not purged")
+def nothing_skipped(context) -> None:
+    assert not context.report.invalidation_capped and context.report.ok

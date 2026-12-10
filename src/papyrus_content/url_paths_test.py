@@ -58,5 +58,5 @@ class RecordingCloudFront:
 def test_exact_invalidation_purges_the_encoded_forms_and_counts_each_against_the_cap():
     cloudfront = RecordingCloudFront()
     listed = TargetedCloudFrontInvalidator("D1", 25, cloudfront).invalidate([KEY])
-    assert listed == [ENCODED_DIRECTORY + "index.html", ENCODED_DIRECTORY]
-    assert cloudfront.batches == [{"Quantity": 2, "Items": listed}]
+    assert listed == [ENCODED_DIRECTORY + "*"]   # both forms share the encoded directory, so one wildcard purges them (PPY-a5b91c)
+    assert cloudfront.batches == [{"Quantity": 1, "Items": listed}]
