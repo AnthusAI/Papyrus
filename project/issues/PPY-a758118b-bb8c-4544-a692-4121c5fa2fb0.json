@@ -3,17 +3,32 @@
   "title": "Newspaper fronts in the standard front end (move from MoM)",
   "description": "Move the newspaper-front index layout Ryan approved 2026-12-10 from MoM (PR 488) into the standard front end: front_html emits papyrus-front main/rail/grid markup from the plan; default minimum card is a brief; side-column fitting CSS and papyrus-front.js ride with the page; listings.prominence.slots.<kind>.briefs and include briefs set the candidate counts (group 15, others 12). Follows the 8 design decisions on the epic. Branch feat/standard-newspaper-fronts.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0360dc0a-156a-4804-a575-0be68987b219",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2386 (branch feat/standard-newspaper-fronts). Markup papyrus-front / -top / -main / -rail / -grid; default minimum card markus-brief with papyrus-brief-blurb; assets papyrus-prominence.css + papyrus-front.js inline once per front page; settings listings.prominence.slots.<kind>.briefs (group 15, others 12) and include briefs. Verified: prominence + newspaper-front features 32/32, features_backend/site 915 pass (9 need tsx, unrelated), pytest 875 pass. Migration note in docs/standard-site.md.",
+      "created_at": "2026-12-10T12:23:16.706943Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "5f6b8ec0-8872-4adc-9b8a-0f714912c706",
+      "author": "home",
+      "text": "Merged to develop as 31ff5698 (PR 2386, all CI checks green). Not released.",
+      "created_at": "2026-12-10T12:38:11.320854Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T12:19:02.808570Z",
-  "updated_at": "2026-12-10T12:19:12.648937Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T12:38:11.737231Z",
+  "closed_at": "2026-12-10T12:38:11.737197Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
