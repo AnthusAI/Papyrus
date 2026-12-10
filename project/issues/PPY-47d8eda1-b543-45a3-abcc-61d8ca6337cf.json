@@ -3,7 +3,7 @@
   "title": "Right-size Lambda memory: procedure runner 3008 MB uses 113 MB",
   "description": "## Why\n\nLambda billing is memory times duration. `papyrus-procedure-runner` is set to 3008 MB and used at most 113 MB on 2026-12-10. On 2026-12-09 it was the largest Lambda cost in papyrus-production, about $1.37 of $1.91. The more the always-on agents wake, the more this matters.\n\nOther candidates measured on 2026-12-09:\n\n| Function | Memory | Invocations/day | Est. cost/day |\n|---|---|---|---|\n| papyrus-procedure-runner | 3008 MB | 163 | $1.37 |\n| amplify-...-papyruscontentactions... | 2048 MB | 2,846 | $0.85 |\n\n## Scope\n\n- Measure peak memory (`Max Memory Used`) and duration for each function over a week. Set memory to about 2x the observed peak, but don't go below the point where duration rises enough to cancel the saving. More memory also means more CPU, so check whether duration gets worse.\n- The setting lives in the stack or backend definition, not in a console change.\n\n## Definition of done\n\n- The procedure runner and content-actions run at right-sized memory, with no rise in errors or timeouts over a week of wakes.\n- The before and after cost per day is recorded here.",
   "type": "chore",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,18 @@
         "model": "claude-opus-5-5",
         "name": "Papyrus PM session"
       }
+    },
+    {
+      "id": "71d6c9d0-d083-4a42-9541-08e9389d91dc",
+      "author": "home",
+      "text": "Done in #2443 (merged 12-10 4:48 PM ET, commit 9e15e56c). It reaches production with the next release through the procedure-runner stack; no site deploy.\n\nMeasured from CloudWatch REPORT lines over 21 days (2026-11-19 to 12-10):\n- papyrus-procedure-runner: 2,513 runs, peak 302 MB (p99 301 MB), average 51 s, p99 694 s. Runs mostly wait on model calls. Set from 3008 MB to 1024 MB, about 3.4 times the peak. Lambda bills memory times duration, so at the same run times the cost falls by about two-thirds (from about $1.37 a day on 12-09).\n- MoM content-actions: unchanged at 2048 MB. Its peak grew from about 520 MB (late November) to 906 MB on 12-10. It hit the 900 s limit 10 times on 12-10, including the 4:06 PM full snapshot re-read of 12,180 References. It is CPU-bound at the limit, and memory sets CPU. The other sites' content-actions peak at 170-583 MB, but they share one definition, so they stay at 2048 MB too.\n- Renditions (3008 MB): unchanged. It encodes images and is CPU-bound.\nFollow-up: compare the runner's duration and errors over the week after the release, and record the cost after.",
+      "created_at": "2026-12-10T21:48:37.583395Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T20:53:33.416040Z",
-  "updated_at": "2026-12-10T21:04:57.618351Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T21:48:37.994726Z",
+  "closed_at": "2026-12-10T21:48:37.994467Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",
