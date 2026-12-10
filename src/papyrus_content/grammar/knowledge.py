@@ -1,7 +1,8 @@
 """The ``papyrus knowledge`` commands."""
 from ._text import tolerant
 from ..command_registry import CLI_ANY, Group, Positional, Verb, OPERATOR_WRITE, RID, QUERY, PAGE_HELP
-from ._wrapped import TAKES_ITS_FLAGS, wrapped
+from ._wrapped import wrapped
+from ..knowledge_snapshot.parallel import MAXIMUM_WORKERS
 
 GROUP = Group("knowledge", "Knowledge & Distribution", "Concepts, sections, doctrine and relations.", ("Discover", "Curate", "Structure", "Operate"),
               {"proposals": "Concepts, topic clusters and relations waiting for a decision.", "concepts": "Concepts that tag Stories and References.",
@@ -13,6 +14,30 @@ GROUP = Group("knowledge", "Knowledge & Distribution", "Concepts, sections, doct
                "topics": "Topic and category steering.", "signals": "Signal and trend reports.", "wiki": "The public wiki pages.", "related": "The Concepts near a Concept."},
               # --- end knowledge operator commands ---
               cli_migrated=True)
+
+def _options(text: str = "", switch: str = "", whole: str = "", positive: str = "", number: str = "", repeated: str = "", **special: dict) -> dict:
+    """The flags of a wrapped verb, keyed by flag spelling with a JSON-schema rule each: ``text``, ``switch`` (takes no value), ``whole`` (an integer), ``positive`` (an
+    integer of at least 1), ``number`` and ``repeated`` (text that may be given again) name the flags of that kind, and ``special`` gives a flag its own rule."""
+    options: dict[str, dict] = {}
+    for kind, names in (({"type": "string"}, text), ({"type": "boolean"}, switch), ({"type": "integer"}, whole), ({"type": "integer", "minimum": 1}, positive),
+                        ({"type": "number"}, number), ({"type": "string", "repeatable": True}, repeated)):
+        options.update({name: dict(kind) for name in names.split()})
+    options.update({name.replace("_", "-"): rule for name, rule in special.items()})
+    return options
+
+
+def _choice(*values: str) -> dict:
+    return {"type": "string", "enum": list(values)}
+
+
+WORKERS = {"type": "integer", "minimum": 1, "maximum": MAXIMUM_WORKERS}
+ACTOR_NAMES = "actor actor-name"
+SNAPSHOT_TEXT = ("records out site-bucket bucket static-dir amplify-outputs from-dir reference-documents monitor-records beats-config beats-category-set beat-href as-of "
+                 "entity-href cluster-href maker-kind concept-kinds public-kinds vocabulary")
+SNAPSHOT_SPECIAL = {"parallel": WORKERS, "unaccepted_clusters": _choice("hide", "unnamed")}
+ONTOLOGY_CONCEPTS = "concept-id concept"
+ONTOLOGY_RELATIONS = "relation-id relation concept-id concept"
+STEERING_FILES = "config lexical-config"
 
 REVISION_FLAG = {"expectedRevision": "revision"}
 CONCEPT = Positional("concept", "concept")
@@ -85,26 +110,31 @@ _CONCEPT_FLAGS = "--section S --concept NAME [--note TEXT] [--create] [--display
 VERBS += (
     wrapped("knowledge", "import-from-file", "newsroom_commands:newsroom_import_sections", "Structure", "Create the sections a seed file lists that the site lacks.",
             "Usage: [--config FILE] [--tenant ID]. Reads the section seed file and adds each section the site lacks. A section that exists is never changed.",
-            "--config corpora/newsroom-sections.yml", sub_noun="sections", lane=CLI_ANY, writes=True),
+            "--config corpora/newsroom-sections.yml", sub_noun="sections", lane=CLI_ANY, writes=True, options=_options(text="config tenant")),
     wrapped("knowledge", "update", f"{_SECTIONS_EDITING}sections_update", "Structure", "Change a section's mission, policy, guidance or whether it shows.",
             "Usage: --id SECTION [--editorial-mission-file F] [--editorial-policy-file F] [--assignment-guidance-file F] [--kill-criteria-file F] [--enabled true|false] [--dry-run]. "
-            "It writes unless --dry-run is given.", "--id security --editorial-policy-file policy.md --dry-run", sub_noun="sections", lane=CLI_ANY, writes=True),
+            "It writes unless --dry-run is given.", "--id security --editorial-policy-file policy.md --dry-run", sub_noun="sections", lane=CLI_ANY, writes=True,
+            options=_options(text="id editorial-mission-file editorial-policy-file assignment-guidance-file kill-criteria-file enabled tenant", switch="dry-run"), required=("id",)),
     wrapped("knowledge", "list-concepts", f"{_SECTION_CONCEPTS}sections_list_concepts", "Structure", "List a section's core concepts.",
-            "Usage: --section S. The core concepts every agent working in that section knows. It reads only.", "--section security", sub_noun="sections", lane=CLI_ANY, writes=False),
+            "Usage: --section S. The core concepts every agent working in that section knows. It reads only.", "--section security", sub_noun="sections", lane=CLI_ANY, writes=False, options=_options(text="section tenant"), required=("section",)),
     wrapped("knowledge", "link-concept", f"{_SECTION_CONCEPTS}sections_link_concept", "Structure", "Add a core concept to a section.",
             f"Usage: {_CONCEPT_FLAGS}. NAME is a name, an alias, a hashtag or a node key; an unknown name fails unless --create makes the concept. It writes unless --dry-run is given.",
-            "--section security --concept city-council --dry-run", sub_noun="sections", lane=CLI_ANY, writes=True),
+            "--section security --concept city-council --dry-run", sub_noun="sections", lane=CLI_ANY, writes=True,
+            options=_options(text="section concept note display-name tenant", switch="create dry-run"), required=("section", "concept")),
     wrapped("knowledge", "unlink-concept", f"{_SECTION_CONCEPTS}sections_unlink_concept", "Structure", "Remove a core concept from a section.",
-            "Usage: --section S --concept NAME [--dry-run]. It writes unless --dry-run is given.", "--section security --concept city-council --dry-run", sub_noun="sections", lane=CLI_ANY, writes=True),
+            "Usage: --section S --concept NAME [--dry-run]. It writes unless --dry-run is given.", "--section security --concept city-council --dry-run", sub_noun="sections", lane=CLI_ANY, writes=True,
+            options=_options(text="section concept tenant", switch="dry-run"), required=("section", "concept")),
     wrapped("knowledge", "translate-labels", "section_labels:sections_labels", "Structure", "Translate section names and descriptions into other languages.",
             "Usage: (--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]. Needs AWS "
             "credentials, so run it as papyrus --auth iam knowledge sections translate-labels. A clean label is current; a held one raises a review request.",
-            "--language es-419 --dry-run", sub_noun="sections", lane=OPERATOR_WRITE, writes=True),
+            "--language es-419 --dry-run", sub_noun="sections", lane=OPERATOR_WRITE, writes=True,
+            options=_options(text="approved-file reviewed-by descriptions-file", repeated="language section", switch="dry-run json")),
     wrapped("knowledge", "import-from-file", "newsroom_commands:newsroom_import_doctrine", "Structure", "Create the doctrine records a seed file lists that the site lacks.",
             "Usage: --config FILE. One-time import of the publication's mission and policy: it creates what is absent and never touches what exists.",
-            "--config corpora/publication-doctrine.yml", sub_noun="doctrine", lane=CLI_ANY, writes=True),
+            "--config corpora/publication-doctrine.yml", sub_noun="doctrine", lane=CLI_ANY, writes=True, options=_options(text="config"), required=("config",)),
     wrapped("knowledge", "update", f"{_SECTIONS_EDITING}doctrine_update", "Structure", "Set the publication's mission or policy from a Markdown file.",
-            "Usage: --kind mission|policy --file MD [--dry-run]. It writes unless --dry-run is given.", "--kind mission --file mission.md --dry-run", sub_noun="doctrine", lane=CLI_ANY, writes=True),
+            "Usage: --kind mission|policy --file MD [--dry-run]. It writes unless --dry-run is given.", "--kind mission --file mission.md --dry-run", sub_noun="doctrine", lane=CLI_ANY, writes=True,
+            options=_options(text="file tenant", switch="dry-run", kind=_choice("mission", "policy")), required=("kind", "file")),
 )
 
 # --- knowledge operator commands (legacy-routes slice) --------------------------------------------------------------------------------------------
@@ -120,8 +150,112 @@ _RELATIONS = "relations_commands:"
 
 
 def _rows(rows: tuple[tuple, ...]) -> tuple[Verb, ...]:
-    return tuple(wrapped("knowledge", verb, function, stage, summary, TAKES_ITS_FLAGS, "--help", sub_noun=sub, lane=CLI_ANY if signed_in else OPERATOR_WRITE, writes=writes)
-                 for sub, verb, stage, function, summary, signed_in, writes in rows)
+    """One verb for each row; ``_FLAGS`` must name the flags of every row, so a verb cannot be added without them."""
+    verbs = []
+    for sub, verb, stage, function, summary, signed_in, writes in rows:
+        options, required, *positionals = _FLAGS[f"{sub} {verb}"]
+        verbs.append(wrapped("knowledge", verb, function, stage, summary, _HELP.get(f"{sub} {verb}", summary), "--help", sub_noun=sub, lane=CLI_ANY if signed_in else OPERATOR_WRITE,
+                             writes=writes, options=options, required=required, positionals=tuple(positionals[0]) if positionals else ()))
+    return tuple(verbs)
+
+
+_ACTOR_HELP = "--actor says who decided: ai or human (there is no default); --actor-name names the person or the agent."
+_HELP: dict[str, str] = {
+    "concepts import-relation-types": "Import the relation-type vocabulary. It writes at once: it has NO --dry-run.",
+    "concepts backfill-relations": "Backfill the relations between Concepts. It writes unless --dry-run is given.",
+    "concepts link": "Link two Concepts and say in words how they relate (--note). --key and --to are each a node key, node id or lineage id; running it again replaces the words.",
+    "concepts rename": f"Rename a Concept. {_ACTOR_HELP}",
+    "concepts edit-aliases": f"Add an alias to a Concept (--add NAME), or take one off (--remove NAME): give one of the two. {_ACTOR_HELP}",
+    "concepts describe": f"Set a Concept's description (--text). {_ACTOR_HELP}",
+    "concepts accept-description": f"A person accepts the description a Concept already has; --actor ai is refused. {_ACTOR_HELP}",
+    "concepts set-page": f"Decide whether a Concept has a public page: --set yes, no or machine. {_ACTOR_HELP}",
+    "concepts change-kind": f"Change a Concept's kind. {_ACTOR_HELP}",
+    "concepts create": f"Create an accepted Concept (or find it), add its aliases (repeat --alias for each other name), and tag Disambiguation when a name is ambiguous across kinds. Refuses a duplicate of an accepted Concept. {_ACTOR_HELP}",
+    "concepts list-duplicates": "List the pairs of accepted Concepts in which one duplicates the other, with the rule and the merge command. It reads only.",
+    "concepts write-registry": "Write the Concept registry JSON that knowledge runs extract-concepts reads with --registry.",
+    "concepts migrate-tags": "Move legacy Concept tags to the current kind of tag. It is a dry run unless --apply is given; --site or --corpus-key keeps the References of those corpora.",
+    "concepts backfill-labels": "Give every Concept its language and its name rows (the names it is found by). Run once after the release that adds them. It is a dry run unless --apply is given.",
+    "concepts localize-labels": "Name one Concept in other languages (--concept with --language), or --needed for the Concepts that pages are waiting for. A clean label is current; a held one raises a review request.",
+    "concepts list-labels": "Show every name of one Concept in every language: role, text, origin, state.",
+    "corpus query": "Query the shared knowledge engine: ranked records around a query text (--query), anchors (--anchor KIND:ID) or an input file (--input FILE, or - for standard input). It prints one JSON object; with no query it still succeeds, with an empty one.",
+    "runs undo": "Undo one knowledge run (--run-id). It is a dry run unless --apply is given.",
+    "runs restore": "Restore what an undone knowledge run changed (--run-id). It is a dry run unless --apply is given.",
+}
+
+
+_FLAGS: dict[str, tuple] = {
+    "runs run-cloud-stage": (_options(text="stage"), ("stage",)),
+    "runs list": (_options(text="site region table", positive="last", switch="json"), ("site",)),
+    "runs undo": (_options(text="run-id live-out amplify-outputs", switch="apply json"), ("run-id",)),
+    "runs restore": (_options(text="run-id amplify-outputs", switch="apply json"), ("run-id",)),
+    "runs publish": (_options(text="identity trends entities corpus-id corpus-key actor-name monitor-records monitor-ledger reference-documents category-set stop-words vocabulary amplify-outputs",
+                              switch="apply skip-front-matter monitor-full confirm-resolved json", parallel=WORKERS), ()),
+    "runs extract-concepts": (_options(text="corpus extraction-snapshot vocabulary out registry cache usage-out"), ("corpus", "extraction-snapshot", "vocabulary", "out")),
+    "snapshot write": (_options(text=SNAPSHOT_TEXT, switch="allow-deletions reproject json", **SNAPSHOT_SPECIAL), ()),
+    "snapshot archive": (_options(text=SNAPSHOT_TEXT, switch="allow-deletions replace json", **SNAPSHOT_SPECIAL), ()),
+    "corpus export": (_options(text="out types monitor-sources corpus-key as-of monitor-records-out reference-documents-bucket reference-documents-out reference-documents-extractor bucket static-dir amplify-outputs",
+                               switch="records-in-topic-model reference-documents-accepted json", positive="monitor-weeks"), ("out",)),
+    "corpus query": (_options(text="input query site", repeated="anchor include-kind exclude-kind include-message-kind exclude-message-kind include-assignment-type exclude-assignment-type",
+                              whole="max-tokens depth top-k", profile=_choice("researcher", "reporter", "reporting", "editor", "reviewer", "chat"),
+                              format=_choice("structured", "markdown", "both"), execution=_choice("auto", "remote", "local")), ()),
+    "corpus update-vector-index": (_options(text="corpus-id category-set-id", repeated="reference-id", whole="max-references max-chunks-per-reference chunk-words batch-size progress-every workers",
+                                            switch="no-source-vectors no-passage-vectors no-ontology-vectors no-concept-cards include-ontology-vectors force dry-run",
+                                            action=_choice("audit", "sync", "rebuild")), ()),
+    "signals report-concepts": (_options(text="corpus-key node-kinds run-id now input", whole="limit trend-window-days pagerank-iterations max-nodes-per-reference", number="pagerank-damping", switch="json",
+                                         report_type=_choice("all", "popularity", "trending", "pagerank")), ("corpus-key",)),
+    "signals report-trends": (_options(text="corpus-key date category category-key topic coverage-key sections run-id input", whole="since-days limit", switch="json"), ("corpus-key",)),
+    "wiki sync": (_options(text="public-kinds vocabulary section topics-section beats-config beats-category-set topics-url topic-sections run-id tenant amplify-outputs reference-documents monitor-records beat-href",
+                           switch="apply no-topics json", positive="subtopic-min-items items-per-topic", parallel=WORKERS), ()),
+    "wiki publish": (_options(text="page actor-name on section tenant amplify-outputs rebuild-app-id rebuild-branch", switch="all-drafts apply no-trigger json", actor=_choice("ai", "human")), ("actor",),
+                     (Positional("page", "page"),)),
+    "proposals name-cluster": (_options(text=f"uid name {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("uid", "name", "actor")),
+    "concepts rename": (_options(text=f"key name {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("key", "name", "actor")),
+    "concepts edit-aliases": (_options(text=f"key add remove {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("key", "actor")),
+    "concepts describe": (_options(text=f"key text {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("key", "text", "actor")),
+    "concepts accept-description": (_options(text=f"key {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("key", "actor")),
+    "concepts set-page": (_options(text=f"key set {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("key", "set", "actor")),
+    "concepts link": (_options(text="key to note amplify-outputs", switch="dry-run"), ("key", "to", "note")),
+    "concepts change-kind": (_options(text=f"key kind {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("key", "kind", "actor")),
+    "concepts create": (_options(text=f"kind name {ACTOR_NAMES} corpus-key corpus-id amplify-outputs", repeated="alias", switch="dry-run"), ("kind", "name", "actor")),
+    "concepts list-duplicates": (_options(text="kind amplify-outputs", switch="json"), ()),
+    "concepts write-registry": (_options(text="out vocabulary amplify-outputs"), ("out",)),
+    "concepts import-relation-types": (_options(text="config"), ()),
+    "concepts backfill-relations": (_options(text="config", switch="dry-run"), ()),
+    "concepts migrate-tags": (_options(text="site corpus-key", positive="limit", switch="apply dry-run json"), ()),
+    "concepts backfill-labels": (_options(positive="limit", switch="apply json"), ()),
+    "concepts list-labels": (_options(text="concept", switch="json"), ("concept",)),
+    "concepts localize-labels": (_options(text="concept", repeated="language", number="ceiling-usd", switch="needed sweep dry-run json"), ()),
+    "ontology check-ready": (_options(switch="json"), ()),
+    "ontology show-status": (_options(text=ONTOLOGY_RELATIONS, whole="limit", switch="json ranked include-operational deep-context"), ()),
+    "ontology remove-duplicates": (_options(text=ONTOLOGY_CONCEPTS, whole="limit", number="threshold", switch="dry-run json ranked include-operational"), ()),
+    "ontology diagnose": (_options(whole="limit", switch="json deep-context"), ()),
+    "ontology rank": (_options(whole="limit", switch="json include-operational skip-freshness deep-context"), ()),
+    "ontology explain": (_options(text=ONTOLOGY_RELATIONS, whole="limit", switch="dry-run json ranked include-operational force no-llm"), ()),
+    "ontology profile": (_options(text=ONTOLOGY_CONCEPTS, whole="limit", switch="dry-run json ranked include-operational force no-llm"), ()),
+    "ontology associate": (_options(text=ONTOLOGY_CONCEPTS, whole="limit", number="threshold", switch="dry-run json ranked include-operational"), ()),
+    "ontology recompute-authority": (_options(text=f"{ONTOLOGY_CONCEPTS} lineage-id node-key corpus-id", whole="limit", switch="dry-run json include-operational deep-context"), ()),
+    "topics import-steering": (_options(text=f"{STEERING_FILES} bundle topic-governance-snapshot corpus-key corpus classifier"), ()),
+    "topics import-config": (_options(text=STEERING_FILES), ()),
+    "topics write-sandbox-steering-config": (_options(text="config output bucket amplify-outputs"), ("output",)),
+    "topics export-category-set": (_options(text="category-set output"), ("category-set", "output")),
+    "topics export-category-tree": (_options(text="category-set output"), ("category-set", "output")),
+    "topics export-steering-feedback": (_options(text="category-set output"), ("category-set", "output")),
+    "topics export-lexical-steering": (_options(text="output lexical-config"), ("output",)),
+    "topics export-classifier-seed-manifest": (_options(text="category-set corpus-key output config"), ("category-set", "corpus-key", "output")),
+    "topics import-projection": (_options(text="bundle config category-set target-corpus-key authority-corpus-key target-corpus-id authority-corpus-id classifier"), ("bundle",)),
+    "topics create-draft": (_options(text="from-category-set title actor id description reason", switch="dry-run"), ("from-category-set", "title")),
+    "topics add-draft-topic": (_options(text="category-set display-name actor category-key parent-key lineage short-title subtitle description aliases reason", whole="rank", switch="pinned dry-run"),
+                               ("category-set", "display-name")),
+    "topics update-draft-topic": (_options(text="category display-name short-title subtitle description aliases reason", whole="rank", switch="dry-run"), ("category",)),
+    "topics archive-draft-topic": (_options(text="category reason", switch="dry-run"), ("category",)),
+    "topics promote-draft": (_options(text="category-set reason", switch="dry-run"), ("category-set",)),
+    "topics rebuild-roots": (_options(text=f"{STEERING_FILES} corpus-key classifier root-range run-id output-dir biblicus-workdir category-set extraction-snapshot actor reason draft-id", switch="yes dry-run"), ("yes",)),
+    "topics promote-rebuilt-roots": (_options(text=f"{STEERING_FILES} category-set reason run-id output-dir biblicus-workdir extraction-snapshot", switch="yes dry-run"), ("category-set", "yes")),
+    "topics review-proposal": (_options(text="proposal proposal-id action actor target-category-set note display-name short-title subtitle description", switch="dry-run"), ()),
+    "topics reset": (_options(text=f"{STEERING_FILES} category-set corpus-key classifier output-dir", switch="yes dry-run"), ("yes",)),
+    "topics run-curation-cycle": (_options(text=f"{STEERING_FILES} output-dir biblicus-workdir"), ()),
+    "topics write-config": (_options(text="out stop-words"), ("out",)),
+}
 
 
 VERBS += _rows((

@@ -82,7 +82,7 @@ def usage_text(path: list[str]) -> str:
 
     if path == ["guide"]:
         return GUIDE_USAGE
-    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH and not BY_PATH[tuple(path)].cli_function:
+    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH and (not BY_PATH[tuple(path)].cli_function or BY_PATH[tuple(path)].options is not None):
         return usage_line(BY_PATH[tuple(path)], True)
     entry = usage_for_path(path)
     return entry.render() if entry is not None else ""
@@ -124,8 +124,8 @@ def test_every_fenced_command_exists_with_the_flags_it_uses(name, number, pendin
     assert usage, f"line {number}: `{' '.join(path)}` prints no usage"
     from papyrus_content.command_registry import BY_PATH
 
-    if path[0] in {verb.noun for verb in BY_PATH.values() if verb.cli_function} and BY_PATH.get(tuple(path)) is not None and BY_PATH[tuple(path)].cli_function:
-        return   # a command-line command passes its words through to the function it wraps; its flags are in its help text
+    if path[0] in {verb.noun for verb in BY_PATH.values() if verb.cli_function} and BY_PATH.get(tuple(path)) is not None and BY_PATH[tuple(path)].cli_function and BY_PATH[tuple(path)].options is None:
+        return   # a command-line command that is not typed yet passes its words through to the function it wraps; its flags are in its help text
     for flag in flags_of(tokens[len(path):]):
         if flag in GLOBAL_FLAGS:
             continue
@@ -218,8 +218,10 @@ def test_the_priority_commands_document_their_real_flags():
 
 
 def test_a_command_with_no_dry_run_says_it_writes_immediately():
+    from papyrus_content.grammar_help import render_help
+
     for path in ("knowledge concepts import-relation-types", "system deployments start-rebuild"):
-        text = usage_text(path.split())
+        text = render_help(tuple(path.split()), lambda verb: True, surface="cli") if path.startswith("knowledge") else usage_text(path.split())
         assert "NO --dry-run" in text, path
     assert "NO --dry-run" not in usage_text(["stories", "create"])
 
