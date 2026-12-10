@@ -11,8 +11,8 @@ is a minimum card, always. The rule is in ``prominence.py``; this module is the 
         "dwellDays": {"5": 21, "4": 7},         # whole days a rated Story stays featured, from its publish date
         "slots": {"home": {"lead": 1, "feature": 2, "briefs": 12},
                   "group": {"lead": 1, "feature": 1, "streamRows": 1, "briefs": 15},
-                  "sectionFront": {"lead": 1, "feature": 2, "streamRows": 3, "briefs": 12},
-                  "listing": {"lead": 1, "feature": 2, "streamRows": 4, "briefs": 12}},
+                  "sectionFront": {"lead": 1, "feature": 2, "streamRows": 3, "briefs": 8},
+                  "listing": {"lead": 1, "feature": 2, "streamRows": 4, "briefs": 8}},
         "maxColumns": 3}}
 
 A block that features a Story is drawn as a newspaper front (``prominence_blocks.front_html``): the lead and the features in a main column, the minimum Stories
@@ -54,8 +54,8 @@ class BlockSlots:
 DEFAULT_SLOTS = {
     "home": BlockSlots(1, 2, None, 12),
     "group": BlockSlots(1, 1, 1, 15),
-    "sectionFront": BlockSlots(1, 2, 3, 12),
-    "listing": BlockSlots(1, 2, 4, 12),
+    "sectionFront": BlockSlots(1, 2, 3, 8),
+    "listing": BlockSlots(1, 2, 4, 8),
 }
 
 

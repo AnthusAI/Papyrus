@@ -51,6 +51,12 @@ Feature: A block of Stories that features one is drawn as a newspaper front
     And the side column of the page "essays/index.html" holds 2 briefs
     And every Story of the "essays" section is on exactly one of its listing pages
 
+  Scenario: A paged listing sends 8 briefs by default, so the briefs that do not fit page 1 are few
+    Given a prominence site of seven essays and five notes, the newest published on the day of the projection
+    And the prominence ratings "e5" 5
+    When the prominence site is projected
+    Then the side column of the page "all/index.html" holds 8 briefs
+
   Scenario: An include's briefs overrides the setting, and an include that caps by rows keeps its rows
     Given a prominence site with the pages
       | page    | include                                                                     |

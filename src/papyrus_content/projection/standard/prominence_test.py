@@ -142,6 +142,7 @@ def test_defaults_when_absent():
     assert (settings.slots_for("group").lead, settings.slots_for("group").feature, settings.slots_for("group").stream_rows) == (1, 1, 1)
     assert settings.slots_for("home").stream_rows is None
     assert settings.slots_for("sectionFront").stream_rows == 3 and settings.slots_for("listing").stream_rows == 4
+    assert {kind: settings.slots_for(kind).briefs for kind in ("group", "home", "sectionFront", "listing")} == {"group": 15, "home": 12, "sectionFront": 8, "listing": 8}
 
 
 def test_partial_config_keeps_the_other_defaults():
