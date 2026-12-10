@@ -9,3 +9,9 @@ Documentation: [Search document](../../docs/search-document.md), [Reference sear
 One group covers the listing and search commands.
 
 - [Editors list and search Stories and References best first](ranked-discovery.feature)
+
+## Listing from the table indexes
+
+`stories list` and `references list` read an existing table index newest first and need no search document; ranked or multi-field discovery stays with search.
+
+- [Editors list Stories and References from the table indexes, with no search document](list-from-indexes.feature)

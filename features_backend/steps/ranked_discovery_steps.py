@@ -31,7 +31,7 @@ def _story_lines(out: str) -> list[list[str]]:
 
 
 def _list(context, *flags):
-    status, out, err = context.search_site.cli("stories", "list", *flags)
+    status, out, err = context.search_site.cli("stories", "search", "title", *flags)
     context.status, context.out, context.err = status, out, err
     context.listed = [columns[5] for columns in _story_lines(out)]
 
@@ -71,7 +71,7 @@ def _(context):
 
 @when("an editor asks for the Reference list")
 def _(context):
-    status, out, err = context.search_site.cli("references", "list")
+    status, out, err = context.search_site.cli("references", "search", "title")
     context.status, context.out, context.err = status, out, err
     context.listed = [line.split("\t")[5] for line in out.splitlines() if "\t" in line]
 
@@ -92,8 +92,8 @@ def _(context):
 @when("an editor asks for the Story list and the Reference list as JSON")
 def _(context):
     site = context.search_site
-    context.story_json = json.loads(site.cli("stories", "list", "--json")[1])["result"]["stories"]
-    context.reference_json = json.loads(site.cli("references", "list", "--json")[1])["result"]["references"]
+    context.story_json = json.loads(site.cli("stories", "search", "title", "--json")[1])["result"]["stories"]
+    context.reference_json = json.loads(site.cli("references", "search", "title", "--json")[1])["result"]["references"]
 
 
 @then("each Story row has its rating, stage, status, section, type and dates and no text")
@@ -195,7 +195,7 @@ def _(context):
 def _(context):
     site, token, pages, seen = context.search_site, None, [], []
     while True:
-        words = ["stories", "list", "--limit", "3", "--json", *(["--next-token", token] if token else [])]
+        words = ["stories", "search", "title", "--limit", "3", "--json", *(["--next-token", token] if token else [])]
         result = json.loads(site.cli(*words)[1])["result"]
         pages.append(len(result["stories"]))
         seen += lineages(result, "stories")
@@ -214,7 +214,7 @@ def _(context):
 def _(context, title):
     site = _built(context)
     context.story = site.add_story("the-story", title=title)
-    site.cli("stories", "list")   # read once, so the reader holds a copy that has to expire
+    site.cli("stories", "search", "body")   # read once, so the reader holds a copy that has to expire
 
 
 @when('the Story is saved again as a new version titled "{title}"')
@@ -239,13 +239,13 @@ def _(context):
 
 @then('the search finds "{found}" and not "{missing}"')
 def _(context, found, missing):
-    _, out, _ = context.search_site.cli("stories", "list")
+    _, out, _ = context.search_site.cli("stories", "search", "body")
     assert found in out and missing not in out, out
 
 
 @then("the search no longer finds it")
 def _(context):
-    _, out, _ = context.search_site.cli("stories", "list")
+    _, out, _ = context.search_site.cli("stories", "search", "body")
     assert "the-story" not in out and "total 0" in out, out
 
 

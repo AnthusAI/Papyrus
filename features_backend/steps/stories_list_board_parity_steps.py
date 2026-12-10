@@ -27,7 +27,7 @@ def _use(context, *rows):
 
 
 def _list(context, *flags):
-    status, out, err = context.search_site.cli("stories", "list", "--json", *flags)
+    status, out, err = context.search_site.cli("stories", "search", "title", "--json", *flags)
     assert status == 0, err
     context.result = json.loads(out)["result"]
 

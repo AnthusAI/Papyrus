@@ -421,7 +421,7 @@ Sources the newsroom has collected, to accept or reject.
 | `papyrus references backfill-reviewed-feed-key [FLAGS...]` | Fill in the reviewed feed key of each Reference. | operator | CLI only |
 | `papyrus references backfill-vote-details [FLAGS...]` | Copy each Reference's vote details to its record. | operator | CLI only |
 | `papyrus references backfill-word-index [FLAGS...]` | Rebuild the word index of each Reference. | operator | CLI only |
-| `papyrus references list [--status pending|accepted|rejected] [--section VALUE] [--min-stars N] [--min-prediction N] [--since VALUE] [--sort quality|recent|stars|prediction] [--limit N] [--next-token VALUE]` | List References best first. | editorial | MCP and CLI |
+| `papyrus references list [--status pending|accepted|rejected] [--since VALUE] [--sort recent|prediction] [--limit N] [--next-token VALUE]` | List References newest first. | editorial | MCP and CLI |
 | `papyrus references search <query...> [--status pending|accepted|rejected] [--section VALUE] [--min-stars N] [--min-prediction N] [--since VALUE] [--sort quality|recent|stars|prediction] [--limit N] [--next-token VALUE]` | Find References by the words in any text field, best first. | editorial | MCP and CLI |
 <!-- /generated:commands:references -->
 
@@ -513,7 +513,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories backfill-published-dates [FLAGS...]` | Give published Stories their first publication time. | cli | CLI only |
 | `papyrus stories repair-image-paths [FLAGS...]` | Repair image paths in a Story's versions. | operator | CLI only |
 | `papyrus stories localize-all [FLAGS...]` | Translate every published Story that lacks an up-to-date translation. | cli | CLI only |
-| `papyrus stories list [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type article|post] [--section VALUE] [--min-stars N] [--since VALUE] [--include-archived] [--language VALUE] [--sort quality|recent|stars] [--limit N] [--next-token VALUE]` | List Stories best first. | editorial | MCP and CLI |
+| `papyrus stories list [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type article|post] [--since VALUE] [--limit N] [--next-token VALUE]` | List Stories newest first. | editorial | MCP and CLI |
 | `papyrus stories search <query...> [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type article|post] [--section VALUE] [--min-stars N] [--since VALUE] [--include-archived] [--language VALUE] [--sort quality|recent|stars] [--limit N] [--next-token VALUE]` | Find Stories by the words in any text field, best first. | editorial | MCP and CLI |
 | `papyrus stories rating suggest <id> --stars N` | Suggest stars for a Story nobody has rated. | editorial | MCP and CLI |
 | `papyrus stories rating confirm <id> [--stars N]` | Make a Story's suggested stars your rating. | editorial | MCP and CLI |

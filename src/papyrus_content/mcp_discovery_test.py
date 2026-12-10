@@ -59,7 +59,7 @@ def reference(lineage, days=1, **fields):
 
 
 def list_stories(found, **arguments):
-    return run_command(EDITOR, "stories search" if "query" in arguments else "stories list", arguments, staff=found)
+    return run_command(EDITOR, "stories search", {"query": "title", **arguments}, staff=found)   # ranking, filters and the document's paging are `search` (PPY-27f8fb)
 
 
 def test_list_defaults_to_originals_in_the_primary_language_without_spiked_or_retired():
@@ -94,7 +94,7 @@ def test_reference_filters():
     reader = document(references=[reference("p", 1, predictedAcceptProbability=0.9), reference("q", 2, curationStatus="accepted", starRating=5, curationSectionId="sec-1"),
                                   reference("r", 40, curationStatus="rejected", predictedAcceptProbability=0.2)])
     found = staff(reader, sections={"sec-1": {"id": "sec-1"}})
-    ask = lambda **arguments: sorted(row["lineageId"] for row in run_command(EDITOR, "references list", arguments, staff=found)["references"])
+    ask = lambda **arguments: sorted(row["lineageId"] for row in run_command(EDITOR, "references search", {"query": "title", **arguments}, staff=found)["references"])
     assert ask(status="pending") == ["p"] and ask(status="accepted") == ["q"] and ask(minStars=4) == ["q"] and ask(minPrediction=0.5) == ["p"]
     assert ask(since="7d") == ["p", "q"] and ask(section="sec-1") == ["q"] and ask(since="2020-01-01") == ["p", "q", "r"]
 
@@ -104,7 +104,7 @@ def test_every_row_carries_its_signals_and_no_text():
     found = staff(reader)
     row = list_stories(found)["stories"][0]
     assert {"starRating", "stage", "status", "section", "type", "updatedAt", "publishedAt", "dek", "blurb", "prediction", "score"} <= set(row) and row["dek"] == "Dek"
-    reference_row_ = run_command(EDITOR, "references list", {}, staff=found)["references"][0]
+    reference_row_ = run_command(EDITOR, "references search", {"query": "title"}, staff=found)["references"][0]
     assert {"starRating", "prediction", "predictionDecidedAt", "arrivedAt", "publishedAt", "status", "section", "type", "captureState", "sourceUri", "summary"} <= set(reference_row_)
     assert "secret" not in json.dumps(reference_row_) and "bodyMarkus" not in row and "textTokens" not in row and "fieldTokens" not in row
 
@@ -173,14 +173,14 @@ def test_callers_outside_editor_and_admin_are_refused():
     assert list_stories(staff(reader, groups=("admin",)))["total"] == 1
     assert list_stories(staff(reader, groups=("Editor",)))["total"] == 1
     operator = Principal("staff", "cli", is_operator=True)
-    assert run_command(operator, "stories list", {}, staff=staff(reader, groups=()))["total"] == 1
+    assert run_command(operator, "stories search", {"query": "title"}, staff=staff(reader, groups=()))["total"] == 1
 
 
 def test_references_are_refused_on_a_shared_backend():
     found = staff(document(references=[reference("r")]))
     found.client.tenant_id, found.single_publication = "tenant", False
     with pytest.raises(ToolForbidden, match="tenant"):
-        run_command(EDITOR, "references list", {}, staff=found)
+        run_command(EDITOR, "references search", {"query": "title"}, staff=found)
 
 
 def test_the_papyrus_tool_and_run_command_run_the_same_handler():

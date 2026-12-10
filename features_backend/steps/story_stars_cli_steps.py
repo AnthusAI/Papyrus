@@ -56,7 +56,7 @@ def _stories(context):
 
 
 def _ask(context, *flags):
-    context.status, context.out, context.err = context.search_site.cli("stories", "list", "--json", *flags)
+    context.status, context.out, context.err = context.search_site.cli("stories", "search", "title", "--json", *flags)
     context.listed = json.loads(context.out)["result"]["stories"] if context.status == 0 else []
 
 
