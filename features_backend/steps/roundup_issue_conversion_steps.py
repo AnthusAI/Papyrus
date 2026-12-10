@@ -212,7 +212,6 @@ def one_attempt(context, key):
     assert len(attempts) == 1 and attempts[0]["outcome"] == "sent" and "before roundups were Announcements" in attempts[0]["note"], attempts
 
 
-@then("the catalog holds {count:d} Announcements and {deliveries:d} Deliveries")
 @then("the roundup conversion catalog holds {count:d} Announcement and {deliveries:d} Delivery")
 def holds(context, count, deliveries):
     assert len(context.backend.rows("AnnouncementDecision")) == count and len(context.backend.rows("Delivery")) == deliveries, (len(context.backend.rows("AnnouncementDecision")), len(context.backend.rows("Delivery")))

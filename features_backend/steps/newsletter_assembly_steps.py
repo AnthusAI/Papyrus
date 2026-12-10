@@ -179,12 +179,6 @@ def slot_owner(context, story, owner, pinned):
     assert (slot["owner"], slot["pinned"]) == (owner, pinned == "pinned"), slot
 
 
-@then("the refill added {count:d} Stories")
-def refill_added_count(context, count):
-    assert context.error is None, repr(context.error)
-    assert len(context.filled.added) == count, context.filled
-
-
 @then('the refill added "{names}"')
 def refill_added(context, names):
     assert context.error is None, repr(context.error)
@@ -249,4 +243,3 @@ def lock_locked(context, action, number):
 @then('the lock answered "{action}" and nothing was locked')
 def lock_nothing(context, action):
     assert context.lock.action == action and not issue(context).get("lockedVersion"), (context.lock.action, issue(context))
-

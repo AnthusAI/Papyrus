@@ -1,18 +1,18 @@
 Feature: The GSI ledger keeps every release to one new index per table, and to what the build timeout allows
-  DynamoDB creates or deletes one global secondary index per table in one update, and a table holds at most 20.
-  A CI check compares the indexes of every data model with the last release tag. It fails when a table gains more
-  than one index, when an index changes its keys in place, or when a table has more than 20 indexes, the limit
-  DynamoDB sets. For every table whose indexes changed it reports how many index slots are left. It also prints the
-  order in which the pending indexes have to ship, one per table in each release. A renamed index counts as a removal plus an addition, which is what DynamoDB does.
-  It also budgets the number of tables that gain an index in one release. Machines on Machines job 107 (2026-11-14) created
-  23 indexes in 3,250 seconds of CloudFormation time and was stopped by Amplify's 30 minute build timeout. The check
-  derives how many index creations fit from the MEASURED seconds per creation in scripts/data/gsi-deploy-measurements.json,
-  the lesser of the build timeout (cms.buildTimeoutMinutes, 120 by default) and the 50 minute credential ceiling, the
-  minutes the build reserves for the rest (10) and a safety margin stored in the same file (25 percent). The ceiling
-  exists because the build's AWS credentials last one hour (the build role's MaxSessionDuration is 3600 and CDK's deploy
-  role is assumed from them, a role chain capped at 1 hour): Shipped's Amplify job 135 (2026-12-03) ran CloudFormation
-  for 78 minutes and failed with ExpiredToken at 60, before the front end deployed. Indexes created with a new table do not count: they take seconds.
-  Re-measure after a release with scripts/measure-gsi-deploy.ts and append the result to the file.
+  A release engineer can rely on one check to say whether a schema change can ship. DynamoDB creates or deletes one
+  global secondary index per table in one update, and a table holds at most 20. The check compares the indexes of
+  every data model with the last release. It fails when a table gains more than one index, when an index changes
+  its keys in place, or when a table passes 20. A renamed index counts as a removal plus an addition, which is what
+  DynamoDB does.
+
+  For every table whose indexes changed, the check reports how many index slots are left, and it prints the order in
+  which the pending indexes have to ship, one per table in each release.
+
+  The check also budgets how many tables may gain an index in one release, because each creation takes minutes and
+  the deploy has to finish inside the build. The budget comes from the slowest measured time per creation, the
+  build timeout or the lifetime of the build's credentials, whichever is shorter, the minutes reserved for the rest
+  of the build and a safety margin. Indexes created with a new table do not count: they take seconds. The
+  measurements, the formula and the builds that led to them are in docs/releasing.md, "The release budget".
 
   Scenario: Two new indexes on one table fail the build
     Given a change that adds two indexes to Reference

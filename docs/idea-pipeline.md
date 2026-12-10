@@ -1,5 +1,7 @@
 # Idea pipeline (v0)
 
+Specifications: [the ideas chapter](../features_backend/ideas/README.md) lists the features that prove what this page describes, in reading order.
+
 > **Cited Trends** is the name for the trend-story path below: ideas about what is rising or cooling in the weekly Knowledge Map, with every sentence cited and checked by code, filed as AI ideas in the Idea column of the Stories board for people to steer. See [feature-names.md](feature-names.md#cited-trends).
 
 `papyrus ideas write-digest` and `papyrus ideas generate-from-digest` turn a site's recent references into private story ideas. This is the first

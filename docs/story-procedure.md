@@ -1,5 +1,7 @@
 # The Story procedure
 
+Specifications: [the stories chapter](../features_backend/stories/README.md) lists the features that prove what this page describes, in reading order.
+
 One definition of how a Story moves through the newsroom. The command line reads it (`papyrus stories next-steps`, and the reminders printed after a write), and the context pack will read it later. It lives in `src/papyrus_content/newsroom_process.py` as an ordered list of steps. It applies to people and agents alike. It is also the **template** of every Story's editorial checklist, which records what was and was not done ([the checklist](#the-checklist)).
 
 ## The sequence

@@ -75,7 +75,6 @@ def _machine_kind(context, kind, who, stars):
     base.wake(context)
 
 
-@when('a {kind:Kind} that the person "{who}" rated {stars:d} stars is published')
 @when('an {kind:Kind} that the person "{who}" rated {stars:d} stars is published')
 def _person_kind(context, kind, who, stars):
     base.story(context, stars=stars, story_type=KINDS[kind], rated_by=who)

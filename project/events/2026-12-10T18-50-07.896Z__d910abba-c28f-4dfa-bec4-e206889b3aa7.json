@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "d910abba-c28f-4dfa-bec4-e206889b3aa7",
+  "issue_id": "PPY-32952505-8a16-4d25-861a-e7573adc1391",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T18:50:07.896Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "MoM release PR doesn't open after a bot-merged bump",
+    "description": "2026-12-10: MoM's release-pr.yml opens a release PR only on a push whose message starts with 'chore: bump Papyrus', but the bump PR is merged by GitHub's bot token (auto-merge), and a token-made push starts no workflow, so no release PR opens until the 6-hourly schedule (or a manual dispatch, as happened for #497). Same root cause as MoM #486 (deploy after a token merge). Fix: have bump-papyrus.yml dispatch release-pr.yml after enabling auto-merge and waiting for the merge (as deploy-main does), or run release-pr on a shorter schedule. Gherkin in MoM's release-pr.feature. Filed open.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

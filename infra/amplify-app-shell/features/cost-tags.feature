@@ -107,7 +107,7 @@ Feature: Every Papyrus stack tags its resources for Prospectus cost accounting
     And Anth.us's own edge templates are left unchanged, because Anth.us is never touched without an explicit instruction
 
   Scenario: IAM roles carry the tags, because they authorize usage sends
-    Given Prospectus lets a site's usage queue accept any role in its account tagged anthus:app "papyrus" and anthus:deployment the site ID (AnthusAI/Prospectus#150)
+    Given Prospectus lets a site's usage queue accept any role in its account tagged anthus:app "papyrus" and anthus:deployment the site ID
     When every stack and template is checked
     Then every IAM role carries the tags too, and a role without them fails CI
     And the pipeline's own deploy roles are left out, because they change only through their reviewed approval flow and never send usage

@@ -1,5 +1,7 @@
 # Monitoring in the cloud (HN collector)
 
+Specifications: [the monitoring chapter](../features_backend/monitoring/README.md) lists the features that prove what this page describes, in reading order.
+
 PPY-3212f1, step 1: the Hacker News collector runs on a schedule in AWS instead of
 on an operator's machine. It is a dedicated stack, `papyrus-monitoring`, not part
 of any site backend: the monitor is shared by several publications, no one site

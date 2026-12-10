@@ -1,5 +1,7 @@
 # Reader steering
 
+Specifications: [the readers chapter](../features_backend/readers/README.md) lists the features that prove what this page describes, in reading order.
+
 > **Reader Steering** is the name for this plugin: votes, ratings, flags and comments from signed-in readers. **Proposals** are the queue where AI proposes, readers steer and editors decide, and **Editor Override** is the editor tier on them. See [feature-names.md](feature-names.md#reader-steering-proposals-and-editor-override). Shipped (<https://shipped.anth.us/proposals/>) shows them.
 
 Readers sign in, pick a handle, upvote, mark "I used it", rate the items of a publication and submit links. Editors and

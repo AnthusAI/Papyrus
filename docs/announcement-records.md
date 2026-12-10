@@ -1,5 +1,7 @@
 # Announcement and Delivery records
 
+Specifications: [the announcements chapter](../features_backend/announcements/README.md) lists the features that prove what this page describes, in reading order.
+
 Status: records, indexes and relation types (PPY-3792dd, slice 1 of epic PPY-a36492), the attempt log (PPY-a570e8, slice 2), the review policy (PPY-97c0f2), the Story drawer and Announcements list (PPY-e4ae3a) and the editing window (PPY-e8ec54), and X on these records (PPY-efd06c: eligibility, drafting, the budget guard, dry run, withdraw, and the deletion of a corrected post); cloud only, X is off everywhere and nothing sends until the Caducus `x` channel is deployed and the owner turns it on. Design: `~/Projects/papyrus-announcement-delivery-design.md` sections 2, 2.1, 2.2 and 13.
 
 Two records replace "one row for each announcement on each channel":

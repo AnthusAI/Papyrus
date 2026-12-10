@@ -88,11 +88,6 @@ def _agent_types(context, line):
     run(context, line)
 
 
-@when('an AI agent types "papyrus {line}" for the person with the thread as standard input')
-def _agent_types_with_thread(context, line):
-    run(context, line, stdin=context.edited_thread)
-
-
 @then("the answer prints the new Delivery's id")
 def _prints_id(context):
     shown = context.agent_cli

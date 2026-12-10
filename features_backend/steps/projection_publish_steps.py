@@ -419,11 +419,6 @@ def stored_with_cache_header(context, key: str, content_type: str) -> None:
     assert stored.get("CacheControl"), stored
 
 
-@then("the deploy render report says nothing drifted")
-def deploy_render_clean(context) -> None:
-    assert context.task_result["drift"]["found"] is False, context.task_result
-
-
 @then('the deploy render report says the page "{key}" drifted')
 def deploy_render_orphan(context, key: str) -> None:
     drift = context.task_result["drift"]

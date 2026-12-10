@@ -1,5 +1,7 @@
 # Building a Papyrus static site
 
+Specifications: [the site chapter](../features_backend/site/README.md) lists the features that prove what this page describes, in reading order.
+
 A Markus static site is a `web/` folder and nothing else. Papyrus core renders it: pages, listings, tags, sitemap,
 robots.txt, a 404 page, RSS and Atom feeds, and every head tag search engines and social cards read. A site
 supplies **settings** (`projection.json`), a **theme** (CSS and tokens), **brand assets**, **nav and pattern-rule data**

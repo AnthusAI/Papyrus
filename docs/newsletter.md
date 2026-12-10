@@ -1,5 +1,7 @@
 # Newsletter
 
+Specifications: [the readers chapter](../features_backend/readers/README.md) lists the features that prove what this page describes, in reading order.
+
 Status: signup capture is Live. Sending infrastructure is Live for Shipped. The `newsletter` plugin with double opt-in subscriptions is Built (PPY-949d68) and enabled on Shipped (shipped.anth.us: double opt-in, the `/newsletter/*` pages, the branded email theme, alerts and the weekly roundup) and on Distinctive (a weekly roundup and ruling alerts). Unsubscribe, preferences, erasure, bounce and complaint suppression and the pause alarms are Built too (PPY-b5a699), as are roundup issues, admin approval and paced sending (PPY-3ae3b9). Alerts (PPY-d415c0) and the newsroom panel (PPY-4005de) are Built.
 
 ## What exists

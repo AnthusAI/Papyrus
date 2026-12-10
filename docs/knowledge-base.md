@@ -1,5 +1,7 @@
 # Knowledge base
 
+Specifications: [the knowledge chapter](../features_backend/knowledge/README.md) lists the features that prove what this page describes, in reading order.
+
 Each publication keeps what it knows as data in its own backend: accepted references, a topic tree, and a graph of entities and relations. Agents and editors read it; Papyrus does not train on it.
 
 Status words used here: Live, Beta, Not built yet.
