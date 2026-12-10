@@ -141,7 +141,7 @@ The dry run prints, for Section, Item, PublishedItem, MediaAsset and PublishedMe
 
 What it does:
 
-- Stamps `tenantId` and the tenant-prefixed `typeStatus`, `sectionStatus` and `tenantSlug` on Item, PublishedItem, MediaAsset and PublishedMediaAsset rows that have none.
+- Stamps `tenantId` and the tenant-prefixed `typeStatus`, `sectionStatus` and `tenantSlug` on Item, PublishedItem, MediaAsset and PublishedMediaAsset rows that have none. Each write sends the row's own `updatedAt` back, so adopting does not make every Story look freshly edited (PPY-b1edf1; the resolver otherwise gives a write the time of the write).
 - For each bare NewsroomSection row, whether or not it had a `tenantId`, creates `<tenant>#<key>` with the same fields and then deletes the bare row.
 
 What it will not do:

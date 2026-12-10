@@ -38,5 +38,6 @@ Feature: One backend serving several tenants
     When the adoption for tenant "alpha" is applied
     Then tenant "alpha" sees the Section "mission" by id and 2 items by list
     And the media storage path is unchanged
+    And each adopted item that had a last-updated time was written with that same time
     When the adoption for tenant "alpha" is applied
     Then nothing was written to the legacy backend

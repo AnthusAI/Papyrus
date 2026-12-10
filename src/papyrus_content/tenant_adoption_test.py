@@ -26,7 +26,8 @@ def legacy_backend():
     backend = LegacyBackend()
     backend.tables = {
         "Item": {
-            "item-articles-hello": {"id": "item-articles-hello", "slug": "hello", "typeStatus": "article#published", "sectionStatus": "articles#published"},
+            "item-articles-hello": {"id": "item-articles-hello", "slug": "hello", "typeStatus": "article#published", "sectionStatus": "articles#published",
+                                    "updatedAt": "2026-10-21T01:10:55.647Z"},
             "item-page-about": {"id": "item-page-about", "slug": "about", "typeStatus": "page#draft"},
         },
         "PublishedItem": {
@@ -134,3 +135,12 @@ def test_the_command_refuses_to_run_when_the_tenant_environment_variable_is_set(
 def test_the_command_accepts_a_valid_tenant_flag(monkeypatch):
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     assert adoption_tenant_from_options({"tenant": "p-apyr-us"}) == "p-apyr-us"
+
+
+def test_an_adoption_write_sends_the_rows_own_last_updated_time():
+    """The site's update resolver gives a write the time of the write unless it names updatedAt (PPY-b1edf1): adopting must not make every Story look edited."""
+    from papyrus_content.tenant_adoption import adoption_payload
+
+    payload = adoption_payload("Item", "alpha", {"id": "item-1", "typeStatus": "article#published", "updatedAt": "2026-10-21T01:10:55.647Z"})
+    assert payload["updatedAt"] == "2026-10-21T01:10:55.647Z" and payload["tenantId"] == "alpha"
+    assert "updatedAt" not in adoption_payload("Item", "alpha", {"id": "item-2", "typeStatus": "page#draft"})

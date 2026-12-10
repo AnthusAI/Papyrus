@@ -167,3 +167,15 @@ def tenant_sees_adopted(context, tenant: str, key: str, count: int) -> None:
 @then("the media storage path is unchanged")
 def media_path_unchanged(context) -> None:
     assert context.legacy.tables["MediaAsset"]["media-1"]["storagePath"] == "media/a/b.png"
+
+
+@then("each adopted item that had a last-updated time was written with that same time")
+def adopted_items_keep_updated_at(context) -> None:
+    """The site's update resolver would give the write its own time unless the write names updatedAt (PPY-b1edf1)."""
+    from papyrus_content.tenant_adoption_test import legacy_backend
+
+    before = {row_id: row.get("updatedAt") for row_id, row in legacy_backend().tables["Item"].items()}
+    plan = next(model for model in context.adoption_plan.models if model.model_name == "Item")
+    sent = {row_id: payload.get("updatedAt") for row_id, payload in plan.adopt}
+    assert any(before.values()), "the fixture holds no last-updated time"
+    assert all(sent[row_id] == stamp for row_id, stamp in before.items() if stamp), (sent, before)
