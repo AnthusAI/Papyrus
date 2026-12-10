@@ -131,7 +131,7 @@ def step_slow_site(context) -> None:
         clock.now += 300
         return case.project(projection, item_id, unpublished)
 
-    for patcher in (mock.patch.object(handler, "time", SimpleNamespace(monotonic=lambda: clock.now)), mock.patch.object(handler, "project", side_effect=slow_project)):
+    for patcher in (mock.patch.object(handler, "time", SimpleNamespace(monotonic=lambda: clock.now, time=lambda: 1_000_000.0 + clock.now)), mock.patch.object(handler, "project", side_effect=slow_project)):
         patcher.start()
         context.add_cleanup(patcher.stop)
 

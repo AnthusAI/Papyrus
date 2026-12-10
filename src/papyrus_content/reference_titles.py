@@ -26,7 +26,7 @@ STOCK_TITLES = frozenset({
     "just a moment...", "just a moment", "attention required! | cloudflare", "access denied", "access denied | cloudflare", "403 forbidden", "forbidden",
     "404 not found", "404", "not found", "page not found", "error", "an error occurred", "robot check", "are you a robot?", "are you a human?",
     "verify you are human", "please wait...", "one moment, please...", "security check", "request blocked", "service unavailable", "502 bad gateway",
-    "503 service unavailable", "pardon our interruption", "you have been blocked", "sign in", "log in", "login",
+    "503 service unavailable", "pardon our interruption", "you have been blocked", "sign in", "log in", "login", "x", "twitter",
 })
 
 _ADDRESS = re.compile(r"^https?://\S+$", re.IGNORECASE)

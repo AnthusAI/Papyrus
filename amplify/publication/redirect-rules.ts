@@ -12,7 +12,7 @@ const START_MARKER = "/*PAPYRUS_PATTERN_RULES*/";
 const END_MARKER = "/*END_PAPYRUS_PATTERN_RULES*/";
 
 type ProjectionRedirects = { patterns?: { pattern: string; to: string; status?: number; except?: string[] }[] };
-type ProjectionSettings = { site?: unknown; urls?: { style?: string }; redirects?: ProjectionRedirects; agents?: { markdown?: boolean } };
+type ProjectionSettings = { site?: unknown; urls?: { style?: string; storyAddress?: string }; redirects?: ProjectionRedirects; agents?: { markdown?: boolean } };
 
 /**
  * The pattern rules a site declares in projection.json: its `redirects.patterns`, plus, for
@@ -43,14 +43,26 @@ export function usesDirectoryTwins(settings: ProjectionSettings): boolean {
   return negotiatesMarkdown(settings) && settings.urls?.style === "directory";
 }
 
-export type EdgeConfig = { rules: EdgeRedirectRule[]; negotiateMarkdown: boolean; directoryTwins: boolean };
+/**
+ * `urls.storyAddress: "id"` serves a Story at `/<type base>/<id>/<slug>/` from its page at `/<type base>/<id>/`: the id selects the Story and the slug
+ * is decorative. Off by default, so every other site routes exactly as before. Any value other than "slug" (the default) or "id" is refused, as in
+ * `projection/standard/config.py`.
+ */
+export function usesStoryIdAddress(settings: ProjectionSettings): boolean {
+  const address = settings.urls?.storyAddress;
+  if (address === undefined || address === "slug") return false;
+  if (address === "id") return true;
+  throw new Error(`urls.storyAddress must be "slug" or "id", not ${JSON.stringify(address)}`);
+}
+
+export type EdgeConfig = { rules: EdgeRedirectRule[]; negotiateMarkdown: boolean; directoryTwins: boolean; storyAddressId: boolean };
 
 export function readEdgeConfig(staticDir: string | undefined, baseDirectory: string = process.cwd()): EdgeConfig {
-  if (staticDir === undefined) return { rules: [], negotiateMarkdown: false, directoryTwins: false };
+  if (staticDir === undefined) return { rules: [], negotiateMarkdown: false, directoryTwins: false, storyAddressId: false };
   const settingsPath = resolve(baseDirectory, staticDir, "projection.json");
-  if (!existsSync(settingsPath)) return { rules: [], negotiateMarkdown: false, directoryTwins: false };
+  if (!existsSync(settingsPath)) return { rules: [], negotiateMarkdown: false, directoryTwins: false, storyAddressId: false };
   const settings = JSON.parse(readFileSync(settingsPath, "utf8")) as ProjectionSettings;
-  return { rules: edgeRulesFromSettings(settings), negotiateMarkdown: negotiatesMarkdown(settings), directoryTwins: usesDirectoryTwins(settings) };
+  return { rules: edgeRulesFromSettings(settings), negotiateMarkdown: negotiatesMarkdown(settings), directoryTwins: usesDirectoryTwins(settings), storyAddressId: usesStoryIdAddress(settings) };
 }
 
 export function readEdgeRules(staticDir: string | undefined, baseDirectory: string = process.cwd()): EdgeRedirectRule[] {
@@ -63,6 +75,8 @@ const TWINS_START = "/*PAPYRUS_DIRECTORY_TWINS*/";
 const TWINS_END = "/*END_PAPYRUS_DIRECTORY_TWINS*/";
 const WWW_START = "/*PAPYRUS_WWW_REDIRECT*/";
 const WWW_END = "/*END_PAPYRUS_WWW_REDIRECT*/";
+const ID_START = "/*PAPYRUS_STORY_ADDRESS_ID*/";
+const ID_END = "/*END_PAPYRUS_STORY_ADDRESS_ID*/";
 
 function spliceFlag(source: string, start: string, end: string, label: string): string {
   const from = source.indexOf(start);
@@ -77,7 +91,7 @@ function spliceFlag(source: string, start: string, end: string, label: string): 
 export function compileRedirectFunctionSource(
   source: string,
   rules: EdgeRedirectRule[],
-  options: { negotiateMarkdown?: boolean; directoryTwins?: boolean; wwwRedirect?: boolean } = {},
+  options: { negotiateMarkdown?: boolean; directoryTwins?: boolean; wwwRedirect?: boolean; storyAddressId?: boolean } = {},
 ): string {
   const start = source.indexOf(START_MARKER);
   const end = source.indexOf(END_MARKER);
@@ -93,6 +107,9 @@ export function compileRedirectFunctionSource(
   }
   if (options.wwwRedirect === true) {
     compiled = spliceFlag(compiled, WWW_START, WWW_END, "www redirect");
+  }
+  if (options.storyAddressId === true) {
+    compiled = spliceFlag(compiled, ID_START, ID_END, "story address by id");
   }
   return compiled;
 }

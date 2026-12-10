@@ -26,6 +26,7 @@ from .ids import hash_short
 from .link_exploration import Exploration, PageMetadata, explore
 from .options import normalize_string, parse_options, resolve_mutation_apply
 from .reference_titles import needs_title, record_page_title
+from .x_post_title import is_x_post, x_post_title
 
 PREVIEW_ROLE = "preview"
 PREVIEW_SORT_KEY = "002-preview"
@@ -83,14 +84,19 @@ def attach_preview(
     explorer: Callable[..., Exploration] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     log: Callable[[str], None] = print,
+    post_title: Callable[[str], str | None] = x_post_title,
 ) -> str:
     """Write the preview attachment for one newly created Reference. Idempotent, and NEVER raises.
+
+    A Reference that is an X post and still titled with its address first takes the post's author and text as its title (``x_post_title.py``):
+    the page read below cannot give one.
 
     Skips when the Reference version already has a preview. Uses ``exploration`` when the caller already read the page (curation's
     capture), else fetches once. A page with no image still gets its "checked" row. Logs one JSON line and returns
     ``written``, ``exists`` or ``failed``; creating the Reference must never depend on this.
     """
     reference_id = reference.get("id") if isinstance(reference, dict) else None
+    _title_from_x_post(client, reference, post_title, log)
     try:
         if client.get_record("ReferenceAttachment", preview_attachment_id(reference)):
             return "exists"
@@ -137,6 +143,19 @@ def attach_preview_for(client: Any, reference_id: str, *, deadline_seconds: floa
         return "skipped"
     read = explorer or explore
     return attach_preview(client, reference, explorer=lambda url, **options: read(url, deadline_seconds=min(deadline_seconds or DEADLINE_SECONDS, DEADLINE_SECONDS), **options))
+
+
+def _title_from_x_post(client: Any, reference: Any, post_title: Callable[[str], str | None], log: Callable[[str], None]) -> None:
+    """An X post Reference titled with its own address takes ``<author> on X: "<text>"``. Never raises, never replaces a real title."""
+    try:
+        if not isinstance(reference, dict) or not needs_title(reference) or not is_x_post(reference.get("sourceUri")):
+            return
+        title = post_title(str(reference["sourceUri"]))
+        outcome = record_page_title(client, reference, title) if title else "unavailable"
+        log(json.dumps({"referenceTitle": outcome, "referenceId": reference.get("id"), "via": "x-oembed"}, sort_keys=True))
+    except Exception as error:  # noqa: BLE001 - the title is a repair on top of a delivered Reference
+        log(json.dumps({"referenceTitle": "failed", "referenceId": reference.get("id"), "via": "x-oembed",
+                        "reason": f"{type(error).__name__}: {str(error)[:200]}"}, sort_keys=True))
 
 
 def _title_from_preview(client: Any, reference: dict[str, Any], found: Exploration, log: Callable[[str], None]) -> None:

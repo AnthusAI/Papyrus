@@ -1,14 +1,13 @@
-"""The edge routing of a site, in Python: the twin of ``amplify/publication/redirect-and-index.js`` for the local preview, plus the id route.
+"""The edge routing of a site, in Python: the twin of ``amplify/publication/redirect-and-index.js``, the viewer-request CloudFront Function.
 
-The viewer-request CloudFront Function is the authority for everything except the id route, which it does not do: the id route is plain routing here
-for the local preview and for the origin-request function that will run it on cache misses only. The function's cases (those of
-``features_backend/fixtures/edge-routes-golden.json`` that are not marked ``originRequest``) are run by ``scripts/test-redirect-and-index-function.mjs``;
-this module runs all of them in ``edge_routes_test.py``. Left out because they are not routing: the ``www`` redirect and the query string.
+The function is the authority and this module is its twin for the local preview. Both run every golden case of
+``features_backend/fixtures/edge-routes-golden.json`` (``scripts/test-redirect-and-index-function.mjs`` and ``edge_routes_test.py``). Left out because they
+are not routing: the ``www`` redirect and the query string.
 
-The edge keeps no redirect store and does no lookup of any kind. Order, with ``story_address_id`` on: the id route, where a path with a segment of
-exactly 8 lowercase hex characters followed by exactly one more segment (``<id>/<slug>/``, ``<id>/<slug>/index.html``, ``<id>/<slug>/index.md``,
-``<id>/<slug>.md``) is rewritten to ``<id>/`` (or ``<id>/index.md``); the pattern rules (trailing slash and configured rules); the index document; the
-directory twin; Markdown negotiation. A rewrite is not a redirect: the id route changes the object looked up, never the address.
+The edge keeps no redirect store and does no lookup of any kind. Order, with ``story_address_id`` on (``urls.storyAddress: "id"``): the id route, where
+a path with a segment of exactly 8 lowercase hex characters followed by exactly one more segment (``<id>/<slug>/``, ``<id>/<slug>/index.html``,
+``<id>/<slug>/index.md``, ``<id>/<slug>.md``) is rewritten to ``<id>/`` (or ``<id>/index.md``); the pattern rules (trailing slash and configured rules);
+the index document; the directory twin; Markdown negotiation. A rewrite is not a redirect: the id route changes the object looked up, never the address.
 """
 
 from __future__ import annotations

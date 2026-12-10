@@ -27,6 +27,7 @@ from .writers import (
     TargetedCloudFrontInvalidator,
 )
 from ..page_refresh.budget import budget_from_environment
+from ..page_refresh.paths import named_addresses
 
 PUBLICATION_KIND_ENV = "PAPYRUS_PUBLICATION_KIND"
 SITE_BUCKET_ENV = "PAPYRUS_SITE_BUCKET"
@@ -196,13 +197,14 @@ def context_from_environment(
     output_prefix = normalize_output_prefix(environment.get(OUTPUT_PREFIX_ENV))
     source = PublishedContentSource(client)
     source.star_store = star_store_from_environment(environment)
+    projector = load_projector(environment)
     return ProjectionContext(
         source=source,
-        projector=load_projector(environment),
+        projector=projector,
         writer=S3PageWriter(
             bucket, s3_client, html_s_maxage_seconds(environment), output_prefix, live_prefixes(), live_s_maxage_seconds(environment)
         ),
-        invalidate=invalidator.invalidate if invalidator else None,
+        invalidate=(lambda keys: invalidator.invalidate(keys, named_addresses(projector))) if invalidator else None,
         lease=lease_from_environment(environment, store_name(environment), tenant_id=client.tenant_id),   # the call's own tenant, never the environment's
     )
 

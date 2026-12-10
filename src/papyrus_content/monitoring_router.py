@@ -3765,7 +3765,16 @@ def handler(event, context):
     if event.get("task") == "bookmark-intake":
         from .announcements.bookmark_intake import run_bookmark_intake
 
-        return run_bookmark_intake(event, os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}"), make_appsync_client)
+        from .monitoring_view import TableViewStore
+        from .reference_prediction_queue import queue_reference_predictions
+
+        lane = os.environ.get("PAPYRUS_REFERENCE_PREDICTION_MONITOR_ID") or ""
+        if not lane:
+            raise ValueError("Saved-X intake needs the reference prediction lane (ReferencePredictionMonitorId); nothing was delivered.")
+        lane_store = TableViewStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]), lane)
+        return run_bookmark_intake(event, os.environ.get("PAPYRUS_BOOKMARK_MONITORS", "{}"), make_appsync_client,
+                                   lambda endpoint, references: queue_reference_predictions(lane_store, endpoint=endpoint, references=references,
+                                                                                            subject="x-saved"))
     store = RouterStore(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
     if is_story_queue_event(event):
         from .monitor_stories_spend import MonitorStoriesSpend

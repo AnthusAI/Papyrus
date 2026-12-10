@@ -63,7 +63,7 @@ def test_every_function_a_real_render_of_the_fixture_sites_runs_is_covered() -> 
 def test_the_hash_leaves_out_functions_a_render_never_runs() -> None:
     found = closure()
     units = set(found["units"])
-    assert "papyrus_content.projection.deploy_render:deploy_render" in units
+    assert "papyrus_content.projection.deploy_render:deploy_render_shell" in units
     assert "papyrus_content.story_provenance:PERSON_COMMAND" not in units, "a message only the command line prints"
     assert "papyrus_content.reference_images:attach_preview_for" not in units, "the asynchronous preview task, which the render never runs"
 
@@ -79,7 +79,7 @@ def test_the_render_imports_by_a_computed_name_in_one_place_only() -> None:
             call = re.search(r"(?:import_module|__import__)\(\s*(?![\"'])", line)
             if call:
                 computed.append(f"{path.relative_to(SOURCE_ROOT)}:{line_number}")
-    assert computed == ["papyrus_content/projection/runtime.py:74"], (
+    assert computed == ["papyrus_content/projection/runtime.py:75"], (
         f"a module imported by a computed name is outside what the render-code hash can see: {computed}. "
         "Add its module to RENDER_ENTRY_POINTS.modules in render-code-hash.mjs, or say here why it cannot change a page."
     )

@@ -408,7 +408,7 @@ class AsynchronousPublishTest(LockTableCase):
 
     def test_the_drain_starts_no_story_it_has_no_time_to_finish(self) -> None:
         clock = SimpleNamespace(now=0.0)
-        fake_time = SimpleNamespace(monotonic=lambda: clock.now)
+        fake_time = SimpleNamespace(monotonic=lambda: clock.now, time=lambda: 1_000_000.0 + clock.now)
 
         def slow_project(context, item_id, unpublished=False):
             clock.now += 300   # a story build takes five minutes on this site

@@ -20,6 +20,7 @@ def set_destination(context, corpus_id):
                                 "corpus_id": corpus_id, "endpoint": context.bookmark_client.endpoint,
                                 "tenant_id": "example-site", "source": "x-bookmarks"}
     context.bookmark_calls = []
+    context.bookmark_queued = []
 
 
 @given("a saved-X monitor with a verified canonical library that differs from the publication name")
@@ -49,7 +50,7 @@ def run_worker(context):
         if FunctionName == "router":
             context.bookmark_calls.append("preflight" if not event["urls"] else "intake")
             try:
-                outcome = run_bookmark_intake(event, bindings, make_client)
+                outcome = run_bookmark_intake(event, bindings, make_client, queue)
             except ValueError:
                 return {"FunctionError": "Unhandled", "Payload": BytesIO(b"{}")}
         elif "consentId" in event:
@@ -58,6 +59,10 @@ def run_worker(context):
         else:
             outcome = {"consentId": "approved"}
         return {"Payload": BytesIO(json.dumps(outcome).encode())}
+
+    def queue(endpoint, references):
+        context.bookmark_queued.append((endpoint, references))
+        return {"queued": len(references), "alreadyQueued": 0}
 
     def reserve(*args, **kwargs):
         context.bookmark_calls.append("reserve")
@@ -95,3 +100,15 @@ def rejected(context):
     assert context.bookmark_error == "bookmark_destination_unavailable"
     assert context.bookmark_calls == ["preflight"]
     assert not context.bookmark_client.references()
+
+
+@then("the new Reference is queued once for its enrichment and prediction")
+def queued_for_enrichment(context):
+    ref, = context.bookmark_client.references()
+    assert context.bookmark_queued == [(context.bookmark_client.endpoint, [
+        {"referenceId": ref["id"], "sourceUri": "https://example.net/source", "title": "https://example.net/source"}])]
+
+
+@then("nothing is queued for enrichment or prediction")
+def nothing_queued(context):
+    assert context.bookmark_queued == []

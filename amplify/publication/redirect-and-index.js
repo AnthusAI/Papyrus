@@ -94,6 +94,38 @@ function directoryTwin(uri) {
   return uri.substring(0, uri.length - 3) + "/index.md";
 }
 
+// Story addresses by id (urls.storyAddress "id"): a segment of exactly 8 lowercase hex characters followed by exactly one more
+// segment, <base>/<id>/<slug>/ (also /index.html, /index.md) or <base>/<id>/<slug>.md, is rewritten to the Story's page at
+// <base>/<id>/ (or <base>/<id>/index.md). The id selects the Story; the slug is decorative. A rewrite, never a redirect, and
+// nothing is looked up. Matched by shape, so a language prefix or a translated segment needs no setting. The flag is spliced
+// in by redirect-rules.ts at deploy time. Twin: id_route in src/papyrus_content/edge_routes.py.
+const storyAddressById = /*PAPYRUS_STORY_ADDRESS_ID*/false/*END_PAPYRUS_STORY_ADDRESS_ID*/;
+const publicIdPattern = /^[0-9a-f]{8}$/;
+
+function idRoute(uri) {
+  const segments = uri.split("/");
+  for (let index = 0; index < segments.length - 1; index += 1) {
+    if (!publicIdPattern.test(segments[index])) {
+      continue;
+    }
+    const rest = segments.slice(index + 1);
+    const base = segments.slice(0, index + 1).join("/") + "/";
+    const slug = rest[0];
+    if (rest.length === 2 && slug !== "") {
+      if (rest[1] === "" || rest[1] === "index.html") {
+        return base;
+      }
+      if (rest[1] === "index.md") {
+        return base + "index.md";
+      }
+    }
+    if (rest.length === 1 && slug.length > 3 && slug !== "index.md" && slug.substring(slug.length - 3) === ".md") {
+      return base + "index.md";
+    }
+  }
+  return uri;
+}
+
 // A distribution that serves both an apex host and its www twin sends www to the apex. The flag is spliced in by
 // redirect-rules.ts at deploy time from publication.distribution.wwwRedirect.
 const redirectWww = /*PAPYRUS_WWW_REDIRECT*/false/*END_PAPYRUS_WWW_REDIRECT*/;
@@ -136,6 +168,9 @@ function handler(event) {
     if (wwwResponse !== null) {
       return wwwResponse;
     }
+  }
+  if (storyAddressById) {
+    request.uri = idRoute(request.uri);
   }
   const patternRedirect = lookUpPatternRedirect(request.uri);
   if (patternRedirect !== null) {

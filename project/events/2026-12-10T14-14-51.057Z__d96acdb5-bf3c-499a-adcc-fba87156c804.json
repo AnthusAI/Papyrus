@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "d96acdb5-bf3c-499a-adcc-fba87156c804",
+  "issue_id": "PPY-ad5e3622-642d-4916-81df-fe6186a4c293",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T14:14:51.057Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Capture original image-generation provenance for the spime",
+    "description": "Follow-up to PPY-035191. Record the generation agent and image model separately from the uploader and the revision editor. Carry explicit provenance from image tools that can report it, tied to the image digest and version, and disclose it only for retained eligible images. Leave old images with no matching record unattributed.\n\nAcceptance: generate and upload through different agents, then publish a revision. Its image comparison displays the correct generator and its model alongside the separately recorded uploader. Withholding the image suppresses this evidence.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6.2-sol",
+      "name": "Codex"
+    }
+  }
+}

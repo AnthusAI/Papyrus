@@ -1289,6 +1289,7 @@ Resources:
             - HasBookmarkBindingInSsm
             - !Sub '{{resolve:ssm:${BookmarkMonitorConfigSsm}}}'
             - !Ref BookmarkMonitorConfig
+          PAPYRUS_REFERENCE_PREDICTION_MONITOR_ID: !Ref ReferencePredictionMonitorId
           PAPYRUS_ROOT: /var/task
           PAPYRUS_RUNS_DIR: /tmp/.papyrus-runs
           PAPYRUS_GRAPHQL_AUTH: iam

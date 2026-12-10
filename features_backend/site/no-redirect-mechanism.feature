@@ -46,13 +46,16 @@ Feature: Papyrus implements no redirect mechanism; old links simply stop working
     When a reader requests "/articles/the-sound/"
     Then the edge serves "/articles/the-sound/index.html"
     And the edge answers with no redirect
-    When the origin-request routing is asked for "/articles/8100ac59/the-sound/"
-    Then it serves "/articles/8100ac59/index.html"
+    Given the edge routes Story addresses by id
+    When a reader requests "/articles/8100ac59/the-sound/"
+    Then the edge serves "/articles/8100ac59/index.html"
+    And the edge answers with no redirect
 
-  Scenario: The id route (plain routing) and the trailing-slash rule (the edge function) still work
-    Given a site that publishes Markdown twins in directory style
-    When the origin-request routing is asked for "/articles/0a1b2c3d/a-title-that-was-later-changed/"
-    Then it serves "/articles/0a1b2c3d/index.html"
+  Scenario: The id route and the trailing-slash rule of the edge function still work
+    Given a site addressed by id that publishes Markdown twins in directory style
+    When a reader requests "/articles/0a1b2c3d/a-title-that-was-later-changed/"
+    Then the edge serves "/articles/0a1b2c3d/index.html"
+    And the edge answers with no redirect
     When a reader requests "/articles/0a1b2c3d/any-slug"
     Then the edge redirects permanently to "/articles/0a1b2c3d/any-slug/"
     And the Python twin answers the same

@@ -45,7 +45,8 @@ def test_the_render_goes_on_and_the_line_names_the_site_and_the_reason(monkeypat
     with redirect_stdout(out), mock.patch.object(handler, "ensure_publication_from_environment"), mock.patch.object(handler, "ensure_item_languages", return_value={}), \
             mock.patch.object(handler, "ensure_item_decks", return_value={}), mock.patch.object(handler, "ensure_localize_flags_closed", return_value={}), \
             mock.patch.object(handler, "ensure_default_editorial_policies"), mock.patch.object(handler, "projection_context", return_value=context), \
-            mock.patch.object(handler, "drift_metric_line", return_value=""), mock.patch.object(handler, "deploy_render", return_value=report) as render:
+            mock.patch.object(handler, "drift_metric_line", return_value=""), mock.patch.object(handler, "schedule_item_pages"), \
+            mock.patch.object(handler, "deploy_render_shell", return_value=report) as render:
         handler.run_deploy_render_task(BrokenClient())
     lines = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith("{")]
     failure = next(line for line in lines if "announcementRulesError" in line)

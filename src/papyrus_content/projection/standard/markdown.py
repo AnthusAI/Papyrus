@@ -19,6 +19,7 @@ import re
 
 from ...markus_renderer.content_markup import drop_hidden_credits
 from ...url_paths import encoded_path
+from ...story_public_path import has_slug_segment
 from ...authors import absolute_author_url, normalize_authors
 from ...item_language import MACHINE_TRANSLATION
 
@@ -124,8 +125,19 @@ def home_markdown(title: str, description: str, source_text: str) -> str:
     return "\n".join(lines + [body]).rstrip() + "\n"
 
 
+def entry_twin_path(entry) -> str | None:
+    """The site path of an entry's Markdown twin. A Story at its id address (stored at ``articles/<id>/index.html``, named ``/articles/<id>/<slug>/``)
+    names its twin with its current slug, ``/articles/<id>/<slug>/index.md``, which the edge's id route serves from the twin stored at the id."""
+    if not entry.key:
+        return None
+    url = getattr(entry, "url", None) or ""
+    if entry.key.endswith("index.html") and url.endswith("/") and has_slug_segment(url):
+        return url + "index.md"
+    return md_path(entry.key)
+
+
 def entry_line(entry, origin: str | None) -> str:
-    target = md_path(entry.key) if entry.key else None
+    target = entry_twin_path(entry)
     href = _link(origin, target) if target else (entry.link or "")
     detail = f": {entry.summary_text}" if entry.summary_text else ""
     when = f" ({entry.date})" if entry.date else ""

@@ -13,7 +13,7 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     Then the id site stores the pages "articles/8100ac59/index.html" and "es/articles/8100ac59/index.html"
     And no stored page of the article "the-sound-now" has its slug in its key
 
-  Scenario: The canonical link, the sitemap and the language links name the current slug
+  Scenario: The canonical link, the sitemap, llms.txt, the feed and the language links name the current slug
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
     And the English article "the-sound" is published
     And its Spanish edition "el-sonido" is published
@@ -24,6 +24,8 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     And the id site page "articles/index.html" links to "/articles/8100ac59/the-sound-now/"
     And an id site sitemap lists "/articles/8100ac59/the-sound-now/"
     And no id site sitemap lists "/articles/the-sound-now/"
+    And the id site llms.txt links to "/articles/8100ac59/the-sound-now/index.md"
+    And the id site RSS feed links to "/articles/8100ac59/the-sound-now/"
 
   Scenario: A Story can pin its id
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
