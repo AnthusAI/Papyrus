@@ -80,6 +80,10 @@ def capture_snapshot(client, row, *, images):
     document = {"publishedVersionNumber": view.number, "title": view.title, "deck": view.deck, "body": view.body_markus, "cover": view.cover_src,
                 "coverDark": view.cover_dark_src, "byline": view.byline, "section": view.section, "tags": view.tags,
                 "media": {source: image.asset_id for source, image in images.items()}}
+    if view.cover_credit:
+        document["coverCredit"] = view.cover_credit
+    if view.cover_approval:
+        document["coverApproval"] = view.cover_approval
     data = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     digest = hashlib.sha256(data).hexdigest()
     bucket, s3 = _bucket_client()
@@ -112,4 +116,5 @@ def load_snapshot(tenant, lineage, version, digest):
                 if obj.get("Metadata", {}).get("source-sha256") == expected:
                     images[source] = SpimeMedia.from_webp(expected, stream.read(), uploader=archived_uploader(obj["Metadata"]))
     return SpimeVersion(publication_number(snapshot.get("publishedVersionNumber")), snapshot["title"], snapshot["body"], images, snapshot["cover"], snapshot["deck"], snapshot["coverDark"],
-                        snapshot.get("byline"), snapshot.get("section"), tuple(snapshot["tags"]) if "tags" in snapshot else None)
+                        snapshot.get("byline"), snapshot.get("section"), tuple(snapshot["tags"]) if "tags" in snapshot else None,
+                        snapshot.get("coverCredit", ""), snapshot.get("coverApproval", ""))
