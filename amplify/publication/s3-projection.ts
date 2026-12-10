@@ -186,6 +186,7 @@ export function addS3ProjectionPublication(
       stripFunctionComments(compileRedirectFunctionSource(readFileSync(redirectFunctionSourcePath, "utf8"), edgeConfig.rules, {
         negotiateMarkdown: edgeConfig.negotiateMarkdown,
         directoryTwins: edgeConfig.directoryTwins,
+        storyAddressId: edgeConfig.storyAddressId,
         wwwRedirect: props.distribution?.wwwRedirect === true,
       })),
     ),

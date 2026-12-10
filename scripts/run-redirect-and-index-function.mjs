@@ -1,5 +1,5 @@
 // Runs the real CloudFront Function source (amplify/publication/redirect-and-index.js) for one request.
-// Input on stdin, JSON: {flags: {negotiateMarkdown, directoryTwins}, rules, uri, accept}.
+// Input on stdin, JSON: {flags: {negotiateMarkdown, directoryTwins, storyAddressId}, rules, uri, accept}.
 // Output on stdout, JSON: the function's response (a redirect, or the request with its rewritten uri).
 // The behave steps (features_backend/steps/edge_id_routes_steps.py) use it so a scenario goes through the function a site runs.
 import fs from "node:fs";
@@ -12,6 +12,7 @@ let source = fs.readFileSync(path.join(here, "../amplify/publication/redirect-an
 for (const [flag, on] of [
   ["PAPYRUS_NEGOTIATE_MARKDOWN", input.flags?.negotiateMarkdown],
   ["PAPYRUS_DIRECTORY_TWINS", input.flags?.directoryTwins],
+  ["PAPYRUS_STORY_ADDRESS_ID", input.flags?.storyAddressId],
 ]) {
   if (on) source = source.replace(`/*${flag}*/false/*END_${flag}*/`, `/*${flag}*/true/*END_${flag}*/`);
 }

@@ -1,5 +1,5 @@
 {
- "description": "Golden cases for the edge routes. Run by scripts/test-redirect-and-index-function.mjs against amplify/publication/redirect-and-index.js and by src/papyrus_content/edge_routes_test.py against src/papyrus_content/edge_routes.py. The edge keeps no redirect store: A case with originRequest true is the id route (a rewrite to the page stored at the id): only the Python twin runs it today, the origin-request function will run it later; the viewer-request function has no id route. expect is a pattern-rule redirect (trailing slash, configured rules) or the rewritten uri.",
+ "description": "Golden cases for the edge routes: the shared spec of the viewer-request function and its Python twin. Run by scripts/test-redirect-and-index-function.mjs against amplify/publication/redirect-and-index.js and by src/papyrus_content/edge_routes_test.py against src/papyrus_content/edge_routes.py. With storyAddressId the viewer function's id route rewrites <base>/<id>/<slug>/ (and its index.html, index.md and <slug>.md forms) to the id's page before the index document: a rewrite, never a redirect, and nothing is looked up. The edge keeps no redirect store. expect is a pattern-rule redirect (trailing slash, configured rules) or the rewritten uri.",
  "rules": [
   {
    "p": "^/blog/([^/]+)/$",
@@ -49,8 +49,7 @@
    "accept": null,
    "expect": {
     "uri": "/articles/0a1b2c3d/index.html"
-   },
-   "originRequest": true
+   }
   },
   {
    "name": "another slug serves the id page",
@@ -63,8 +62,7 @@
    "accept": null,
    "expect": {
     "uri": "/articles/0a1b2c3d/index.html"
-   },
-   "originRequest": true
+   }
   },
   {
    "name": "slug index.html serves the id page",
@@ -77,8 +75,7 @@
    "accept": null,
    "expect": {
     "uri": "/articles/0a1b2c3d/index.html"
-   },
-   "originRequest": true
+   }
   },
   {
    "name": "slug index.md serves the id twin",
@@ -91,8 +88,7 @@
    "accept": null,
    "expect": {
     "uri": "/articles/0a1b2c3d/index.md"
-   },
-   "originRequest": true
+   }
   },
   {
    "name": "slug.md serves the id twin",
@@ -105,8 +101,7 @@
    "accept": null,
    "expect": {
     "uri": "/articles/0a1b2c3d/index.md"
-   },
-   "originRequest": true
+   }
   },
   {
    "name": "the id page's own twin passes through",
@@ -145,8 +140,7 @@
    "accept": "text/markdown",
    "expect": {
     "uri": "/articles/0a1b2c3d/index.md"
-   },
-   "originRequest": true
+   }
   },
   {
    "name": "Accept text/markdown gets index.md for the id address",
@@ -172,8 +166,7 @@
    "accept": null,
    "expect": {
     "uri": "/es/articulos/0a1b2c3d/index.html"
-   },
-   "originRequest": true
+   }
   },
   {
    "name": "a translated slug.md serves the id twin",
@@ -186,8 +179,7 @@
    "accept": null,
    "expect": {
     "uri": "/es/articulos/0a1b2c3d/index.md"
-   },
-   "originRequest": true
+   }
   },
   {
    "name": "no base at all",
@@ -200,8 +192,7 @@
    "accept": null,
    "expect": {
     "uri": "/0a1b2c3d/index.html"
-   },
-   "originRequest": true
+   }
   },
   {
    "name": "a missing trailing slash on a slug address still 301s",
@@ -379,8 +370,7 @@
    "accept": null,
    "expect": {
     "uri": "/articles/ffffffff/index.html"
-   },
-   "originRequest": true
+   }
   },
   {
    "name": "an old slug-shaped address of a moved Story is a plain path (not found), never a redirect",

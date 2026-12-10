@@ -7,9 +7,9 @@ purged under every form it answers to, with its Markdown twin. A wildcard is nev
 
 from __future__ import annotations
 
-from ..url_paths import encoded_path
+from ..url_paths import encoded_path, url_path
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from urllib.parse import urlsplit
 
 URL_STYLES = ("html", "directory", "clean")
@@ -90,11 +90,16 @@ def expand_site_paths(paths: Iterable[str], *, id_addresses: bool = False) -> li
     return list(dict.fromkeys(expanded))
 
 
-def paths_for_page_keys(keys: Iterable[str], url_style: str = "html") -> list[str]:
+def paths_for_page_keys(keys: Iterable[str], url_style: str = "html", named: Callable[[str], str | None] | None = None) -> list[str]:
     """The request paths of generated pages, by object key (``a/index.html``, ``a/b.html``, ``a/index.md``).
 
     Every ``index.html`` page is purged as ``/dir/`` and ``/dir/index.html``; a page ``x.html`` of a ``clean`` site is also ``/x``; other keys
     (including Markdown twins) are purged as ``/key``. A key never yields a wildcard.
+
+    ``named`` gives the address a page is named by when that is not its key's directory: on a site that addresses Stories by id, the page
+    ``articles/<id>/index.html`` is named ``/articles/<id>/<slug>/`` (the projector's ``canonical_path``). The viewer function's id route rewrites
+    that address to the id page, and a purge is matched against the address a reader asked for (as ``/dir/`` and ``/dir/index.html`` are, above),
+    so the current slug's forms are purged too: ``/articles/<id>/<slug>/``, ``.../<slug>/index.html`` and, for the twin, ``.../<slug>/index.md``.
     """
     paths: list[str] = []
     for key in keys:
@@ -105,7 +110,28 @@ def paths_for_page_keys(keys: Iterable[str], url_style: str = "html") -> list[st
             paths.append(encoded_path("/" + directory))
         elif url_style == "clean" and key.endswith(".html"):
             paths.append(encoded_path("/" + key[: -len(".html")]))
+        if named is not None:
+            paths.extend(_named_forms(key, name, named))
     return list(dict.fromkeys(paths))
+
+
+def _named_forms(key: str, name: str, named: Callable[[str], str | None]) -> list[str]:
+    if name not in ("index.html", "index.md"):
+        return []
+    directory = key[: -len(name)]
+    address = named(directory + "index.html")
+    if not address or not address.endswith("/") or url_path(address) == encoded_path("/" + directory):
+        return []
+    slug_directory = url_path(address)
+    return [slug_directory, slug_directory + "index.html"] if name == "index.html" else [slug_directory + "index.md"]
+
+
+def named_addresses(projector: object) -> Callable[[str], str | None] | None:
+    """The ``named`` argument of :func:`paths_for_page_keys` for a site's projector: its ``canonical_path`` on a site that addresses Stories by id, else
+    ``None`` (every page is named by its key)."""
+    if getattr(projector, "id_addresses", False) is not True:
+        return None
+    return getattr(projector, "canonical_path", None)
 
 
 def normalize_prefixes(prefixes: Iterable[str]) -> list[str]:

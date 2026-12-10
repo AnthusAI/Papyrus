@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { compileRedirectFunctionSource, stripFunctionComments, edgeRulesFromSettings, negotiatesMarkdown, usesDirectoryTwins, readEdgeConfig } from "../amplify/publication/redirect-rules";
+import { compileRedirectFunctionSource, stripFunctionComments, edgeRulesFromSettings, negotiatesMarkdown, usesDirectoryTwins, usesStoryIdAddress, readEdgeConfig } from "../amplify/publication/redirect-rules";
 
 const source = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), "../amplify/publication/redirect-and-index.js"),
@@ -11,11 +11,11 @@ const source = readFileSync(
 );
 
 type EdgeResponse = { statusCode?: number; headers?: { location: { value: string } }; uri?: string };
-type Run = { negotiateMarkdown?: boolean; directoryTwins?: boolean; accept?: string; wwwRedirect?: boolean; host?: string; querystring?: Record<string, { value: string }> };
+type Run = { negotiateMarkdown?: boolean; directoryTwins?: boolean; storyAddressId?: boolean; accept?: string; wwwRedirect?: boolean; host?: string; querystring?: Record<string, { value: string }> };
 
 /** Runs the CloudFront Function source: it keeps no redirect store and looks nothing up. */
 async function run(rules: ReturnType<typeof edgeRulesFromSettings>, uri: string, options: Run = {}): Promise<EdgeResponse> {
-  const compiled = compileRedirectFunctionSource(source, rules, { negotiateMarkdown: options.negotiateMarkdown, directoryTwins: options.directoryTwins, wwwRedirect: options.wwwRedirect })
+  const compiled = compileRedirectFunctionSource(source, rules, { negotiateMarkdown: options.negotiateMarkdown, directoryTwins: options.directoryTwins, wwwRedirect: options.wwwRedirect, storyAddressId: options.storyAddressId })
     .concat("\nreturn handler;");
   const handler = new Function(compiled)();
   const headers: Record<string, { value: string }> = {};
@@ -153,15 +153,37 @@ test("directory twins follow urls.style directory and agents.markdown", () => {
 });
 
 test("the compiled function stays within the CloudFront Functions size limit", () => {
-  const compiled = stripFunctionComments(compileRedirectFunctionSource(source, rules, { negotiateMarkdown: true, directoryTwins: true, wwwRedirect: true }));
+  const compiled = stripFunctionComments(compileRedirectFunctionSource(source, rules, { negotiateMarkdown: true, directoryTwins: true, wwwRedirect: true, storyAddressId: true }));
   assert.ok(Buffer.byteLength(compiled) < 10 * 1024);
   assert.ok(!/^\s*\/\//m.test(compiled), "whole-line comments are stripped from the deployed source");
 });
 
-test("the viewer-request function has no id route: a slug address after an id is a plain path", async () => {
-  assert.doesNotMatch(source, /storyAddress|idRoute|PAPYRUS_STORY_ADDRESS_ID/);
+test("with urls.storyAddress id, any slug after the id is rewritten to the id page, never redirected", async () => {
+  for (const [uri, expected] of [
+    ["/articles/0a1b2c3d/any-slug/", "/articles/0a1b2c3d/index.html"],
+    ["/articles/0a1b2c3d/another-slug/index.html", "/articles/0a1b2c3d/index.html"],
+    ["/articles/0a1b2c3d/any-slug/index.md", "/articles/0a1b2c3d/index.md"],
+    ["/articles/0a1b2c3d/any-slug.md", "/articles/0a1b2c3d/index.md"],
+    ["/articles/0a1b2c3d/", "/articles/0a1b2c3d/index.html"],
+    ["/articles/hello/", "/articles/hello/index.html"],
+  ]) {
+    const response = await run(rules, uri, { directoryTwins: true, storyAddressId: true });
+    assert.equal(response.statusCode, undefined, uri);
+    assert.equal(response.uri, expected, uri);
+  }
+});
+
+test("without the setting a slug address after an id is a plain path", async () => {
   const response = await run(rules, "/articles/0a1b2c3d/any-slug/", { directoryTwins: true });
   assert.equal(response.uri, "/articles/0a1b2c3d/any-slug/index.html");
+});
+
+test("urls.storyAddress is read from the settings and only slug or id is accepted", () => {
+  assert.equal(usesStoryIdAddress({ urls: { storyAddress: "id" } }), true);
+  assert.equal(usesStoryIdAddress({ urls: { storyAddress: "slug" } }), false);
+  assert.equal(usesStoryIdAddress({ urls: {} }), false);
+  assert.throws(() => usesStoryIdAddress({ urls: { storyAddress: "uuid" } }), /storyAddress/);
+  assert.equal(readEdgeConfig(undefined).storyAddressId, false);
 });
 
 // Accept: text/markdown is a URI rewrite to the page's twin, the same object the page actions copy and link and llms.txt lists.
