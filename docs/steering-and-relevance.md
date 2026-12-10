@@ -91,7 +91,7 @@ See [newsroom-operations.md](newsroom-operations.md) and [category-steering-runb
 
 Editorial checks run on drafts against the publication's policies. When an editor accepts, fixes or dismisses a finding, that decision is stored as `EditorialFeedback`. An admin can run `recalibrateEditorialPolicies` (Administration, Editorial checks) to turn those decisions into per-detector calibration for judgment checks. Details: [editorial-checks.md](editorial-checks.md).
 
-## Not built yet
+## Collaborative steering and reader accounts (built; closed in production)
 
-- **Collaborative steering by votes, ratings, karma and comments.** Readers and groups steering a publication this way does not exist. It is planned as initiative PPY-77bb3b, with epics PPY-73a82d, PPY-739cb4 and PPY-0b2cbb.
-- **Reader accounts.** There are no reader accounts today. Planned as PPY-1546fc.
+- **Collaborative steering by votes, ratings and comments** is the `reader-steering` plugin ([reader steering](reader-steering.md)): initiative PPY-77bb3b with epics PPY-73a82d (votes and ratings), PPY-739cb4 (comments as a steering signal) and PPY-0b2cbb (how editor and reader scores combine), all closed.
+- **Reader accounts** (PPY-1546fc, closed): a reader signs in through the site's Prospectus subject and picks a handle. Reader writes stay closed in production until Prospectus returns a site subject for the site; there is no other flag.

@@ -8,7 +8,7 @@ Status words used here: Live, Beta, Not built yet.
 
 A monitor that watches the Hacker News feed and offers items to the publications that want them.
 
-- **Collector.** A Lambda that runs every 15 minutes (EventBridge Scheduler). It fetches the feed, dedupes by fingerprint, keeps a checkpoint and records receipts in a DynamoDB table. It holds no provider keys and writes nothing to any publication.
+- **Collector.** A Lambda that runs on an EventBridge Scheduler schedule (see [The schedule setting](#the-schedule-setting)). It fetches the feed, dedupes by fingerprint, keeps a checkpoint and records receipts in a DynamoDB table. It holds no provider keys and writes nothing to any publication.
 - **Router.** A second Lambda in the same stack, on its own schedule offset from the collector. It asks the shared Cyclotron which collected items each configured publication wants. It delivers only the items the relevance output labels `include`, as `pending` References with a provenance Message. It never creates an accepted Reference, and it never resets a human decision.
 - **Modes.** The router config has `mode: dry-run` (no Cyclotron call, nothing written to a publication) and `mode: live`. Editor accepts and rejects can flow back to the Cyclotron as labels always in live mode for Cyclotron-decided monitors; there is no feedback switch.
 - **Deployment.** Both Lambdas are in the `papyrus-monitoring` CloudFormation stack, which is applied by hand with a change set. It is not part of any site's backend deploy.
@@ -54,10 +54,18 @@ How assignments work: [automated-publication-research-workflow.md](automated-pub
 
 When a reference points at a known kind of site, a plugin resolves its identifiers and finds the best text. The plugins in `src/papyrus_content/source_site_plugins.py` are DOI, ACM, arXiv, YouTube and ACL Anthology. Other URLs use the default path.
 
+## The monitors (Live)
+
+The collector reads the source types in `SOURCE_TYPES` (`src/papyrus_content/monitoring.py`): Hacker News (`hn-rss`), TTAB decisions (`ttab-decisions`), Hugging Face models and Hugging Face Papers, any RSS or Atom feed on an allowed host (`feed`, configured by the monitor's `sourceUrl`; `monitoring_feed.py`), web search (`web-search`, Tavily) and the private X likes and bookmarks lists. The monitors the stack schedules are the ones listed in `infra/monitoring/router-config/monitors.txt` (14 today: `hn`, `huggingface`, `ttab`, two arXiv paper feeds, `papers-huggingface`, `feed-metr` and the web-search monitors of the sites); each has its own router config, and the HN and TTAB monitors are described above.
+
+### The schedule setting
+
+How often the monitors run is a setting of the stack, not of the code. `ScheduleState` (`ENABLED` or `DISABLED`) switches the monitors' schedules on or off together (routing, feedback, monitor stories and the other timed passes); the decision collector follows its own parameter, `DecisionCollectionState` ([monitoring in the cloud](monitoring-cloud.md)). The schedules were switched off on purpose and are set to run twice a day, at 3 AM and 3 PM Eastern, by the change that re-enables them; until that change is released the rates in the stack template apply (the HN collector's 15 minutes above is the template's original rate).
+
 ## Not built yet
 
-- **General RSS and Atom monitors** for a publication's own feeds (PPY-731c23).
-- **Many monitors per publication** (PPY-7d9bbd). Today there are two monitors, Hacker News and TTAB decisions, each configured by an operator in the table.
+- **RSS and Atom monitors for a publication's own feeds** (PPY-731c23, open). The `feed` source type exists and an operator configures it in the table; the story stays open.
+- **Many monitors per publication, with optional sponsoring sections** (PPY-7d9bbd, open). A monitor is configured by an operator in the table; a publication is not yet configured to own several.
 - **A monitor that starts a procedure** (PPY-9a79b5): for example, the TTAB monitor starting a publication's ruling-analysis procedure for each new decision.
 - **X search** as a source (PPY-e50a74).
 - **Newsletter intake**, subscribing the publication to newsletters as a source (PPY-68d06c). Forwarding a newsletter by email to the submission address works today; a subscription does not.
