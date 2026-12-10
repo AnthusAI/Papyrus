@@ -66,6 +66,19 @@ class StoryFacts:
     rated_at: str = ""   # when the current rating was given (the Story's starRatedAt)
     first_published_at: str = ""   # the earliest time one of the Story's versions went live (server time; ``story_published_dates.recorded_publishes``)
     reviewed_at: str = ""   # when a person's review of this version was stamped; read only for a site that announces reviewed Stories only (``intake.with_review_time``)
+    cover: str = ""   # the Story's own picture (front matter ``image``, the page's og:image), its Night counterpart and its alt text (``imageAlt``): one of the illustrations a thread may carry
+    cover_dark: str = ""
+    cover_alt: str = ""
+
+
+#: The front matter fields of a Story's own picture, its Night counterpart and its description, in the order the projector reads them (``projection/standard/entries.py``).
+COVER_FIELDS = ("image", "cover", "ogImage", "thumbnail")
+COVER_DARK_FIELDS = ("imageDark", "coverDark", "thumbnailDark")
+COVER_ALT_FIELD = "imageAlt"
+
+
+def _first(front: Mapping[str, Any], names: tuple[str, ...]) -> str:
+    return next((str(front[name]).strip() for name in names if isinstance(front.get(name), str) and str(front[name]).strip()), "")
 
 
 def _line(value: Any) -> str:
@@ -103,6 +116,9 @@ def load_story(client: Any, lineage_id: str, *, item_url_style: str, site_origin
         rated_by=str(head.get("starRatedBy") or ""),
         rated_at=str(head.get("starRatedAt") or ""),
         first_published_at=first_published,
+        cover=_first(front, COVER_FIELDS),
+        cover_dark=_first(front, COVER_DARK_FIELDS),
+        cover_alt=_line(front.get(COVER_ALT_FIELD) or ""),
     )
 
 

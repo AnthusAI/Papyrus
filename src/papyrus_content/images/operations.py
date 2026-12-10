@@ -960,7 +960,8 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         obj({"delivery": text("The Delivery's id."), "replaces": whole("The version of the Delivery you read (show-thread). Refused as stale_version, naming the version that replaced it, when the Delivery has moved on."),
              "posts": many({"type": "object"}, "The whole thread, in order: each post is text, kind (lead, illustration, summary or link) and picture (source, sourceDark, alt, caption, or null for none)."),
              "version": whole("Ignored: the version the document was read at (use replaces)."), "link": {"type": ["string", "null"], "description": "Ignored: the Story's link, as show-thread prints it."},
-             "illustrations": many({"type": "object"}, "Ignored: the pictures show-thread offers.")}, ("delivery", "replaces", "posts")),
+             "illustrations": many({"type": "object"}, "Ignored: the pictures show-thread offers."),
+             "agent": text("For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)).")}, ("delivery", "replaces", "posts")),
         _DRAFT_RESULT, ("not_found", "stale_version", "locked", "constraint_conflict"),
         (Example({"delivery": "announcement-1#x#handle#g1", "replaces": 2,
                   "posts": [{"text": "Slow water is on shelves.", "kind": "lead", "picture": None},
@@ -969,7 +970,10 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         group="announcements", positional=("delivery",), agent_rung="draft",
         notes="Each save is one new version of the whole thread; lock, edit window, approval and version history are as for save-draft. It is refused, with every problem named and nothing saved, when: there are fewer than two posts; "
               "the Story's link is anywhere but once in the last post; a picture is not one of the Story's published illustrations, has no alt text (at most 1000 characters) or is used twice; a post is over X's weight. "
-              "Posts may be added, removed and reordered and pictures attached, replaced or removed. The words are derived from the posts. An agent's save is a redraft laid over what a person pinned and is dropped when the Delivery has moved on.",
+              "The Story's link is its published canonical URL, as show-thread prints it (link), so a thread that carries another link is corrected by saving this one. "
+              "Posts may be added, removed and reordered and pictures attached, replaced or removed. The words are derived from the posts. An agent acting for the signed-in person (give agent, its name: recorded as the person via cli (NAME)) "
+              "replaces what an agent or threads create wrote and keeps what a person pinned word for word; the thread as it would be saved is the one checked, so a pinned post that breaks a rule refuses the save. "
+              "A save against a version that is no longer the newest is refused as stale_version, never dropped. A draft whose Story is already published is ready once it meets every rule, and waits for its review.",
     ),
     Operation(
         "announcements_thread_start", ("threads", "create"), "Write the X thread for a Story before it publishes: the Story's X Delivery as a draft, made by a person or by an agent for them, that goes out when the Story publishes.", "write",

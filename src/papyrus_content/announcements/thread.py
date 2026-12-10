@@ -80,15 +80,24 @@ def _paragraph(text: str) -> str:
     return " ".join(text.split())
 
 
-def illustrations(body: str) -> list[Illustration]:
-    """The distinct illustrations of an Article's body in the order they appear. An image the site does not host (a URL) is not one of its published illustrations; the same
-    picture shown twice, and a picture and its dark counterpart, are one."""
+def illustrations(body: str, *, cover: str = "", cover_dark: str = "", cover_alt: str = "") -> list[Illustration]:
+    """The distinct illustrations of an Article in the order a reader meets them: its own picture (the cover, front matter ``image`` with ``imageDark`` and ``imageAlt``) first, then
+    each picture of its body. An image the site does not host (a URL) is not one of its published illustrations; the same picture shown twice, and a picture and its dark counterpart,
+    are one. A body picture is an ``::image{...}`` directive, on one line or with its attributes over several (the renderer reads both), or a Markdown image."""
     found: dict[str, Illustration] = {}
+    if cover:
+        _add(found, cover.lstrip("/"), cover_alt, "", cover_dark.lstrip("/") or None, "", "")
     heading, paragraph = "", ""
-    for line in body.splitlines():
+    directives = {match.start(): match for match in _IMAGE_DIRECTIVE_RE.finditer(body)}   # a directive may span lines: its attributes are read whole, from the line it starts on
+    skip_until, offset = -1, 0
+    for line in body.splitlines(keepends=True):
+        start, offset = offset, offset + len(line)
+        if start < skip_until:
+            continue
         text = line.strip()
-        directive = _IMAGE_DIRECTIVE_RE.match(text)
+        directive = directives.get(start)
         if directive:
+            skip_until = directive.end()
             attrs = {m["key"]: next(value for value in (m["dq"], m["sq"], m["bare"]) if value is not None) for m in _ATTR_RE.finditer(directive["attrs"])}
             _add(found, attrs.get("src", ""), attrs.get("alt", ""), attrs.get("caption", ""), attrs.get("srcDark"), heading, paragraph)
             continue
@@ -102,6 +111,12 @@ def illustrations(body: str) -> list[Illustration]:
         if words and not words.startswith("::"):
             paragraph = _paragraph(words)
     return list(found.values())
+
+
+def story_illustrations(story: Any) -> list[Illustration]:
+    """The illustrations of a Story as announcing reads it (``eligibility.StoryFacts``): its cover and the pictures of its live version's body."""
+    return illustrations(str(getattr(story, "body", "") or ""), cover=str(getattr(story, "cover", "") or ""), cover_dark=str(getattr(story, "cover_dark", "") or ""),
+                         cover_alt=str(getattr(story, "cover_alt", "") or ""))
 
 
 def _add(found: dict[str, Illustration], src: str, alt: str, caption: str, src_dark: str | None, heading: str, before: str) -> None:
@@ -381,11 +396,11 @@ def restate(structure: Sequence[Mapping[str, Any]], text: str, delivery: str) ->
     return structure_of(posts)
 
 
-def document_of(delivery: str, version: int, posts: Sequence[Post], available: Sequence[Illustration]) -> dict[str, Any]:
-    """The thread as a person edits it: the Delivery and version read, the Story's link, the ``posts`` to change, and ``illustrations``, the pictures a post may carry (which post has each
-    now). ``save-thread`` reads ``posts``; the rest is for the reader and is ignored."""
+def document_of(delivery: str, version: int, posts: Sequence[Post], available: Sequence[Illustration], *, link: str | None = None) -> dict[str, Any]:
+    """The thread as a person edits it: the Delivery and version read, the Story's link (``link``, the one the last post must carry; the one it carries when not given), the ``posts`` to
+    change, and ``illustrations``, the pictures a post may carry (which post has each now). ``save-thread`` reads ``posts``; the rest is for the reader and is ignored."""
     used = {post.picture["source"]: number for number, post in enumerate(posts, 1) if post.picture and post.picture.get("source")}
-    return {"delivery": delivery, "version": version, "link": canonical_link(posts), "posts": [post.record() for post in posts],
+    return {"delivery": delivery, "version": version, "link": link or canonical_link(posts), "posts": [post.record() for post in posts],
             "illustrations": [{**picture.picture(), "usedByPost": used.get(picture.src)} for picture in available]}
 
 
