@@ -1,7 +1,7 @@
 # Procedure runner
 
 The procedure runner executes a newsroom's published Tactus procedure in the cloud. It is one container
-Lambda (`papyrus-procedure-runner`, arm64, 15 minutes, 3 GB) with Tactus and the Papyrus procedure tools
+Lambda (`papyrus-procedure-runner`, arm64, 15 minutes, 1 GB) with Tactus and the Papyrus procedure tools
 installed. It runs any procedure a newsroom has published, not only the seeded kinds that the newsroom's
 own Lambdas handle (PPY-a2b94e). It is the consumer of each site's wake queue (below): the monitoring router
 (when a monitor delivers a new Reference, PPY-9a79b5), Run now, the story-stage triggers and translate-on-publish
