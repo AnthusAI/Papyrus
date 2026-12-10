@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event_id": "04a60a19-6c86-4a17-b273-a9d783428cdc",
+  "issue_id": "PPY-40a2460f-3789-4bbb-a5a3-3ea23f4e1dc2",
+  "event_type": "issue_deleted",
+  "occurred_at": "2026-12-10T12:18:40.983Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Test child",
+    "issue_type": "task",
+    "status": "open"
+  }
+}
