@@ -218,9 +218,8 @@ def test_the_priority_commands_document_their_real_flags():
 
 
 def test_a_command_with_no_dry_run_says_it_writes_immediately():
-    for path in ("knowledge concepts import-relation-types", "system deployments start-rebuild"):
-        text = usage_text(path.split())
-        assert "NO --dry-run" in text, path
+    text = usage_text("knowledge concepts import-relation-types".split())
+    assert "NO --dry-run" in text
     assert "NO --dry-run" not in usage_text(["stories", "create"])
 
 

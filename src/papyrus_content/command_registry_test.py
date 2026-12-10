@@ -548,14 +548,14 @@ def test_every_built_image_and_guideline_operation_has_one_verb_and_unbuilt_ones
 
 
 
-def test_operator_verbs_keep_every_flag_of_their_old_usage_line():
-    from papyrus.operator.command_usage import usage_for_path
+def test_operator_verbs_declare_their_flags_and_print_them_in_the_usage_line():
+    from .command_grammar import usage_line
     from .command_registry import GRAMMAR
 
-    # An operator verb hands its words unparsed to the command it replaced, so no flag can be lost; its --help prints the old usage entry under the new words.
     for verb in (verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")):
-        entry = usage_for_path(list(verb.path))
-        assert entry is not None and "papyrus " + verb.words in entry.render(), verb.words
+        assert verb.options is not None, verb.words
+        line = usage_line(verb, True)
+        assert line.startswith("papyrus " + verb.words) and all(f"--{name}" in line or any(item.name == name for item in verb.positionals) for name in verb.options), verb.words
 
 
 # The site-writing analysis verbs (the operator and session slice): they run only with --auth iam.
