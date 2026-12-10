@@ -313,7 +313,8 @@ def page_edge_lifetime(context, key: str, seconds: int) -> None:
 
 @given('the site names the live prefix "{prefix}"')
 def site_names_live_prefix(context, prefix: str) -> None:
-    context.live_environment = {"PAPYRUS_HTML_LIVE_PREFIXES": prefix}
+    context.live_settings = {"publication": {"livePrefixes": [prefix]}}   # the bundled papyrus_settings.json
+    context.live_environment = {}
 
 
 @given("the site sets the live lifetime to {seconds:d} seconds")
@@ -398,7 +399,7 @@ def projection_writes_pages(context, first: str, second: str) -> None:
 
     environment = getattr(context, "live_environment", {})
     writer = S3PageWriter(
-        "site-bucket", context.s3, html_s_maxage_seconds(environment), "", live_prefixes(environment), live_s_maxage_seconds(environment)
+        "site-bucket", context.s3, html_s_maxage_seconds(environment), "", live_prefixes(getattr(context, "live_settings", {})), live_s_maxage_seconds(environment)
     )
     for key in (first, second):
         writer.put(key, b"<p>page</p>")

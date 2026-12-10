@@ -274,11 +274,14 @@ for (const name of ["PAPYRUS_READER_PROFILE_TABLE", "PAPYRUS_READER_HANDLE_TABLE
   assert.ok(name in readerVariables, `${name} is set`);
 }
 assert.equal(JSON.parse(readerVariables.PAPYRUS_READER_SETTINGS).allowInterimSubjects, false, "a production synth refuses interim subjects");
-assert.equal(readerEnvironments.filter((variables) => variables.PAPYRUS_READER_SNAPSHOT_SETTINGS).length, 1, "content-actions gets the snapshot settings");
-assert.equal(readerEnvironments.find((variables) => variables.PAPYRUS_READER_SNAPSHOT_SETTINGS)?.PAPYRUS_READER_PUBLISH_PROPOSALS, "false", "proposals are not published unless the site opts in");
+// The snapshot settings travel in the content-actions bundle (papyrus_settings.json), never in an environment: Lambda caps one at 4 KB.
+assert.equal(readerEnvironments.filter((variables) => "PAPYRUS_READER_SNAPSHOT_SETTINGS" in variables).length, 0, "no function carries the snapshot settings in its environment");
+assert.deepEqual(readerSteeringPlugin.contentActionsSettings?.(shipped), readerSnapshotSettings(shipped), "content-actions gets the snapshot settings in its bundle");
+assert.equal(readerEnvironments.filter((variables) => variables.PAPYRUS_READER_PUBLISH_PROPOSALS).length, 1, "content-actions is told whether to publish proposals");
+assert.equal(readerEnvironments.find((variables) => variables.PAPYRUS_READER_PUBLISH_PROPOSALS)?.PAPYRUS_READER_PUBLISH_PROPOSALS, "false", "proposals are not published unless the site opts in");
 const optedIn = synthesize({ ...shipped, proposals: { publish: true } }, { SITE_ENV: "production" });
 const optedInVariables = Object.values(optedIn.template.findResources("AWS::Lambda::Function")).map((resource) => (resource as { Properties: { Environment?: { Variables: Record<string, string> } } }).Properties.Environment?.Variables ?? {});
-assert.equal(optedInVariables.find((variables) => variables.PAPYRUS_READER_SNAPSHOT_SETTINGS)?.PAPYRUS_READER_PUBLISH_PROPOSALS, "true", "an opted-in site tells the snapshot to publish");
+assert.equal(optedInVariables.find((variables) => variables.PAPYRUS_READER_PUBLISH_PROPOSALS)?.PAPYRUS_READER_PUBLISH_PROPOSALS, "true", "an opted-in site tells the snapshot to publish");
 const published = outputs.map((output) => (output as { custom: Record<string, { actionsFunction?: unknown }> }).custom.readerSteering).filter(Boolean);
 assert.equal(published.length, 1, "the function name is published for the CMS routes");
 assert.ok(published[0].actionsFunction);
@@ -350,11 +353,11 @@ const polled = synthesize(pollConfig, pollEnvironment);
 const polledRule = eventRules(polled)[0] as { Properties: { Targets: Array<{ Input: string }> } };
 assert.deepEqual(JSON.parse(polledRule.Properties.Targets[0].Input), { projectionTask: { task: "reader-snapshot", retirementPoll: true } }, "only the scheduled run polls");
 const polledFunctions = Object.values(polled.template.findResources("AWS::Lambda::Function")).map((resource) => (resource as { Properties: { Environment?: { Variables: Record<string, string> } } }).Properties.Environment?.Variables ?? {});
-const polledVariables = polledFunctions.find((variables) => variables.PAPYRUS_READER_SNAPSHOT_SETTINGS) as Record<string, string>;
+const polledVariables = polledFunctions.find((variables) => variables.PAPYRUS_READER_PUBLISH_PROPOSALS) as Record<string, string>;
 assert.equal(polledVariables.PAPYRUS_READER_POLL_URL, "https://reader.example.test");
 assert.equal(polledVariables.PAPYRUS_READER_POLL_SECRET_PARAMETER, "/papyrus/reader/reader-poll-secret");
 assert.ok(polledVariables.PAPYRUS_READER_RATE_TABLE, "the cursor lives in the rate table");
-assert.equal(JSON.parse(polledVariables.PAPYRUS_READER_SNAPSHOT_SETTINGS).retirementPoll, true);
+assert.equal(readerSteeringPlugin.contentActionsSettings?.(pollConfig).retirementPoll, true, "the bundled snapshot settings turn the poll on");
 // CDK moves statements that no longer fit the inline size limit into an overflow managed policy on the same role; both count.
 const statementsOf = (template: Template, rolePrefix: string) =>
   [...Object.values(template.findResources("AWS::IAM::Policy")), ...Object.values(template.findResources("AWS::IAM::ManagedPolicy"))]

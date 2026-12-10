@@ -24,7 +24,13 @@ Beside the manifest the plugin supplies four functions: `resolveConfig` (validat
 the site's settings), `schemaDefinitions` (models and operations), `functions`
 (Amplify functions) and `wire` (everything that needs the backend to exist: IAM,
 environment, a web ACL). `publicSettings` returns the non-secret settings the
-newsroom and the page component may read.
+newsroom and the page component may read. `contentActionsSettings` (optional)
+returns structured settings the `content-actions` function reads at run time:
+they are bundled with its code as `papyrus_settings.json` (`plugins.<name>`,
+read by `papyrus_content/bundled_settings.py`). `wire` puts only names and ids in
+a function's environment: Lambda caps a whole environment at 4 KB, and the synth
+fails when any function's environment is over a 3,500-byte budget
+(`amplify/lambda-environment-budget.ts`).
 
 ## Enabling it
 

@@ -191,6 +191,7 @@
     "test:reader-cache-lifetime": "tsx scripts/test-reader-cache-lifetime.ts",
     "test:page-refresh": "poetry run pytest -q procedures/newsroom/tests/test_page_refresh.py && poetry run behave features_backend/site/page-inspect.feature features_backend/site/page-refresh.feature features_backend/site/page-refresh-editor-lane.feature",
     "test:s3-projection-publication": "tsx scripts/test-s3-projection-publication.ts",
+    "test:lambda-environment-budget": "tsx scripts/test-lambda-environment-budget.ts && poetry run behave features_backend/platform/lambda-environment-budget.feature",
     "test:renditions-function": "tsx scripts/test-renditions-function.ts",
     "test:redirect-and-index-function": "node scripts/test-redirect-and-index-function.mjs",
     "test:public-machine-files-cors": "tsx scripts/test-public-machine-files-cors.ts && cucumber-js --profile publicMachineFilesCors",

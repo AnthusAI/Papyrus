@@ -95,9 +95,9 @@ class WriterTests(unittest.TestCase):
         self.assertEqual(cache_control_for("conversations/index.html", 300), "public, max-age=0, s-maxage=300, stale-while-revalidate=60", "no prefixes, no live pages")
         self.assertEqual(cache_control_for("conversations/css/site.3fa9c01b.css", 300, live), "public, max-age=31536000, immutable", "a hashed file stays immutable")
 
-    def test_the_environment_names_the_live_prefixes(self) -> None:
+    def test_the_bundled_settings_name_the_live_prefixes(self) -> None:
         self.assertEqual(live_prefixes({}), ())
-        self.assertEqual(live_prefixes({"PAPYRUS_HTML_LIVE_PREFIXES": "conversations/, tools/conversations/,"}), ("conversations/", "tools/conversations/"))
+        self.assertEqual(live_prefixes({"publication": {"livePrefixes": ["conversations/", " tools/conversations/", ""]}}), ("conversations/", "tools/conversations/"))
         self.assertEqual(live_s_maxage_seconds({}), DEFAULT_LIVE_S_MAXAGE_SECONDS)
         self.assertEqual(live_s_maxage_seconds({"PAPYRUS_HTML_LIVE_S_MAXAGE_SECONDS": "3"}), 3)
 

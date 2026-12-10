@@ -13,6 +13,7 @@ from .engine import ProjectionContext
 from .lease import lease_from_environment
 from .plugins import plugin_names_from_environment
 from .projector import MarkusSiteProjector, SiteProjector
+from ..bundled_settings import bundled_settings
 from ..renditions import S3RenditionStore
 from .source import PublishedContentSource
 from .story_stars import star_store_from_environment
@@ -33,9 +34,7 @@ OUTPUT_PREFIX_ENV = "PAPYRUS_SITE_OUTPUT_PREFIX"   # unset or empty: the site ow
 EDGE_DISTRIBUTION_ENV = "PAPYRUS_EDGE_DISTRIBUTION_ID"
 DEAD_LETTER_QUEUE_ENV = "PAPYRUS_PROJECTION_DLQ_URL"
 HTML_S_MAXAGE_ENV = "PAPYRUS_HTML_S_MAXAGE_SECONDS"
-LIVE_PREFIXES_ENV = "PAPYRUS_HTML_LIVE_PREFIXES"   # comma-separated site-key prefixes; the backend refuses a prefix that holds a comma
 LIVE_S_MAXAGE_ENV = "PAPYRUS_HTML_LIVE_S_MAXAGE_SECONDS"
-LIVE_PREFIX_SEPARATOR = ","
 EDGE_INVALIDATION_ENV = "PAPYRUS_EDGE_INVALIDATION"
 EDGE_INVALIDATION_OFF = "off"
 EDGE_INVALIDATION_TARGETED = "targeted"
@@ -161,9 +160,12 @@ def html_s_maxage_seconds(environment: Mapping[str, str]) -> int:
     return DEFAULT_HTML_S_MAXAGE_SECONDS if invalidation_enabled(environment) else FALLBACK_HTML_S_MAXAGE_SECONDS
 
 
-def live_prefixes(environment: Mapping[str, str]) -> tuple[str, ...]:
-    configured = environment.get(LIVE_PREFIXES_ENV) or ""
-    return tuple(prefix.strip() for prefix in configured.split(LIVE_PREFIX_SEPARATOR) if prefix.strip())
+def live_prefixes(settings: Mapping[str, Any] | None = None) -> tuple[str, ...]:
+    """The site-key prefixes of live pages (`publication.cache.livePrefixes`), from the settings bundled with the function (a list there,
+    not an environment variable: Lambda caps a function's whole environment at 4 KB)."""
+    document = bundled_settings() if settings is None else settings
+    configured = (document.get("publication") or {}).get("livePrefixes") or ()
+    return tuple(prefix.strip() for prefix in configured if isinstance(prefix, str) and prefix.strip())
 
 
 def live_s_maxage_seconds(environment: Mapping[str, str]) -> int:
@@ -198,7 +200,7 @@ def context_from_environment(
         source=source,
         projector=load_projector(environment),
         writer=S3PageWriter(
-            bucket, s3_client, html_s_maxage_seconds(environment), output_prefix, live_prefixes(environment), live_s_maxage_seconds(environment)
+            bucket, s3_client, html_s_maxage_seconds(environment), output_prefix, live_prefixes(), live_s_maxage_seconds(environment)
         ),
         invalidate=invalidator.invalidate if invalidator else None,
         lease=lease_from_environment(environment, store_name(environment), tenant_id=client.tenant_id),   # the call's own tenant, never the environment's
