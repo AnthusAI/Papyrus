@@ -128,6 +128,8 @@ jobs:
           npx tsx scripts/test-mcp-oauth-browser.ts
           npx tsx scripts/test-mcp-connections.ts
           npx tsx scripts/test-mcp-oauth-diagnostics.ts
+          npx tsx scripts/test-mcp-oauth-metadata-fetch.ts
+          npx tsx scripts/test-mcp-oauth-clients.ts
           npx tsx scripts/test-mcp-split-reader.ts
           npx tsx scripts/test-mcp-consent-secret.ts
           npx cucumber-js --profile mcpCards
@@ -135,6 +137,7 @@ jobs:
           npx cucumber-js --profile mcpOAuth
           npx cucumber-js --profile mcpConnections
           npx cucumber-js --profile mcpOAuthDiagnostics
+          npx cucumber-js --profile mcpClientMetadata
           npx cucumber-js --profile mcpSplitReader
           npx cucumber-js --profile mcpConsentSecret
 

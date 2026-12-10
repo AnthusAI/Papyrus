@@ -6,7 +6,6 @@
 export const MCP_REQUIRED_VARIABLES = [
   "PAPYRUS_ENABLE_MCP",
   "PAPYRUS_MCP_INVOKER_ROLE_ARN",
-  "PAPYRUS_MCP_OAUTH_CLIENTS",
   // The consent and staff sign-in sealing secret. The stack creates it whenever MCP is on, with or without Prospectus reader accounts.
   "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER",
 ] as const;

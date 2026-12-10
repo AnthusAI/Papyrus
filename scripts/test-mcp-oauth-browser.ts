@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import { once } from "node:events";
 import { chromium } from "playwright";
 import { createOAuthHttp, type StaffProvider } from "../lib/mcp/oauth-http";
-import { fakeGrantService } from "./mcp-oauth-fake-service";
+import { fakeGrantService, stubClients, stubClientId } from "./mcp-oauth-fake-service";
 
 async function listen(server: Server): Promise<string> {
   server.listen(0, "127.0.0.1");
@@ -32,7 +32,7 @@ async function main() {
   const provider: StaffProvider = {
     start: ({ state }) => `${idpOrigin}/authorize?state=${state}`,
   };
-  const make = (staffProvider?: StaffProvider) => createOAuthHttp({ origin, clients: { client: [`${callbackOrigin}/callback`] }, invoke: service.invoke, staffProvider,
+  const make = (staffProvider?: StaffProvider) => createOAuthHttp({ origin, clients: stubClients({ [stubClientId]: [`${callbackOrigin}/callback`] }), invoke: service.invoke, staffProvider,
     identity: async (_request, kind) => kind === "staff" && staffSignedIn ? { principal: { kind: "staff", subject: "newsroom-subject", accessToken: "t", idToken: "i" }, upstream_expiry: 4102444800, display: "the signed-in editor" } : null });
   let oauth: ReturnType<typeof make>;
   const server = createServer(async (request, response) => {
@@ -57,7 +57,7 @@ async function main() {
   origin = await listen(server);
   oauth = make();
   const redirect = `${callbackOrigin}/callback`;
-  const params = new URLSearchParams({ response_type: "code", client_id: "client", redirect_uri: redirect,
+  const params = new URLSearchParams({ response_type: "code", client_id: stubClientId, redirect_uri: redirect,
     resource: `${origin}/api/mcp`, code_challenge_method: "S256", code_challenge: "A".repeat(43), state: "browser-state" });
   const authorizeUrl = `${origin}/api/mcp/oauth/authorize?${params}`;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
