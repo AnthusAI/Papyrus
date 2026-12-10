@@ -32,7 +32,7 @@ Feature: Sign-in, pods, system analysis, accounts and the design system run on t
   Scenario: A pods command answers --help from its usage and runs nothing
     Given the CLI records the functions that commands wrap
     When the person types "papyrus pods check --help"
-    Then the CLI output starts with "Usage: papyrus pods check POD"
+    Then the CLI output starts with "Usage: papyrus pods check <pod>"
     And no wrapped function ran
 
   Scenario: A site-writing analysis command needs the operator lane
