@@ -158,7 +158,7 @@ page heights, section splits, or image variant scores.
 
 Signed in with `papyrus login`, an editor runs a newsroom command from any directory with no `amplify_outputs.json`,
 `PAPYRUS_GRAPHQL_ENDPOINT`, `PAPYRUS_TENANT_ID` or AWS login. Name the site before the command,
-`papyrus --site shipped.anth.us guidelines show-editorial-context`, or set `PAPYRUS_SITE`; otherwise the site the
+`papyrus --site shipped.anth.us guidelines context show`, or set `PAPYRUS_SITE`; otherwise the site the
 working directory declares in `infra/site.json` is used, then an `amplify_outputs.json`, then the only signed-in site. Several
 signed-in sites and no choice is an error that lists them. The flag is leading because several commands take their own `--site`
 after the command name, and those keep their meaning. An operator on the IAM lane (`papyrus --auth iam`) is never sent to a signed-in site
@@ -187,7 +187,7 @@ check itself is unchanged.
 
 `papyrus today` has changed with the move: `--json` now prints `{ok, result}` rather than `{ok, command, ...}`, the runs are listed only with `--runs`, and it passes the root guard like every grammar command. Executable spec: `features_backend/cli/cli-grammar-front-end.feature`.
 
-`references` and `knowledge` have moved too (PPY-617c64, PPY-08bb30). `references show|read-text|add|approve|reject|set-rating|clear-rating|set-section|link-concept|unlink-concept` and `knowledge proposals|concepts|sections|relations` are grammar commands, so `references show <id>` takes the id as a word, a `--json` flag prints `{ok, result}`, `references add` takes `--stars` and `--section` (PPY-22f25f; the old `--rating` is refused with a hint), and every write quotes the revision it read (`--version-id` and `--revision` for a Reference, `--revision` for knowledge) and is refused as stale when the row moved. Removed: `references text` (now `read-text`), `references decide`, `references set-stars` (now `set-rating`; `clear-rating` clears), `references concept-search|concept-get` (now `knowledge concepts search|show`), `references approve|reject --delegation-file` (the delegated relay is retired), `knowledge entities accept|reject|merge|list`, `knowledge clusters list|accept|reject` and `knowledge relations accept|reject` (now `knowledge concepts adopt|merge`, `knowledge proposals list|approve|reject`); each prints a hint with the new words. The rest of the two groups moved after them (legacy-routes slice, nothing is left in the old dispatch). Typed commands, also on the hosted tools: `references link-reference ID --to REF [--predicate related_to|cites|supports|contradicts] [--note TEXT]` (the old `references link --to-reference`) and `guidelines show-editorial-context [--section S] [--story S] [--assignment A] [--max-characters N]` (the old `editorial context`; it prints the pack's text, `--json` prints the whole pack, and `--publication` and `--backend cloud` are gone). Command-line commands that pass their words through unchanged, each with `--help`: `references create-concept` (the old `references link --concept NAME --create`, the only way to make a Concept, so the hosted tools never can), `references add-to-local-pod`, `list-link-problems`, `list-duplicates`, `add-label|remove-label|list-labels`, the catalog commands, the text and metadata pipeline (`fetch-source-documents`, `extract-text`, `generate-metadata-from-text`, `show-process-status` and the rest, without the old `find-` and `process-` prefixes), `curate-quality`, `backfill-*` and the proofs, `knowledge runs run-cloud-stage|list|undo|restore|publish|extract-concepts`, `knowledge snapshot write|archive`, `knowledge corpus export|query|update-vector-index`, `knowledge concepts rename|edit-aliases|describe|accept-description|set-page|link|change-kind|create|list-duplicates|write-registry|import-relation-types|backfill-relations|migrate-tags|backfill-labels|list-labels|localize-labels`, `knowledge proposals name-cluster`, `knowledge ontology ...`, `knowledge topics ...`, `knowledge signals report-concepts|report-trends`, `knowledge wiki sync|publish` and `guidelines show-policy-pack|import-style-profile|list-policies|import-starter-policies|ensure-default-policies|add-policies|export-policies|apply-copy-edits|check-unchecked-drafts`. A command an editor can run signed in works on a `papyrus login` session; the others need AWS credentials (`papyrus --auth iam`), as `knowledge concepts merge` does. `references request-delegation` is gone with the delegated curation relay. An old word answers with its new words and runs nothing; where an old word became a sub-noun (`knowledge runs`, `knowledge snapshot`, `knowledge signals`) it answers with that sub-noun's own list of commands. The scheduled knowledge run's container now starts `papyrus knowledge runs run-cloud-stage`, so the scheduled-jobs stack and the image are released together. Executable specs: `features_backend/references/reference-curation-grammar.feature`, `features_backend/knowledge/knowledge-curation-grammar.feature`.
+`references` and `knowledge` have moved too (PPY-617c64, PPY-08bb30). `references show|read-text|add|approve|reject|set-rating|clear-rating|set-section|link-concept|unlink-concept` and `knowledge proposals|concepts|sections|relations` are grammar commands, so `references show <id>` takes the id as a word, a `--json` flag prints `{ok, result}`, `references create` takes `--stars` and `--section` (PPY-22f25f; the old `--rating` is refused with a hint), and every write quotes the revision it read (`--version-id` and `--revision` for a Reference, `--revision` for knowledge) and is refused as stale when the row moved. Removed: `references text` (now `read-text`), `references decide`, `references set-stars` (now `set-rating`; `clear-rating` clears), `references concept-search|concept-get` (now `knowledge concepts search|show`), `references approve|reject --delegation-file` (the delegated relay is retired), `knowledge entities accept|reject|merge|list`, `knowledge clusters list|accept|reject` and `knowledge relations accept|reject` (now `knowledge concepts adopt|merge`, `knowledge proposals list|approve|reject`); each prints a hint with the new words. The rest of the two groups moved after them (legacy-routes slice, nothing is left in the old dispatch). Typed commands, also on the hosted tools: `references related link ID --to REF [--predicate related_to|cites|supports|contradicts] [--note TEXT]` (the old `references link --to-reference`) and `guidelines context show [--section S] [--story S] [--assignment A] [--max-characters N]` (the old `editorial context`; it prints the pack's text, `--json` prints the whole pack, and `--publication` and `--backend cloud` are gone). Command-line commands that pass their words through unchanged, each with `--help`: `references create-concept` (the old `references link --concept NAME --create`, the only way to make a Concept, so the hosted tools never can), `references add-to-local-pod`, `list-link-problems`, `list-duplicates`, `add-label|remove-label|list-labels`, the catalog commands, the text and metadata pipeline (`fetch-source-documents`, `extract-text`, `generate-metadata-from-text`, `show-process-status` and the rest, without the old `find-` and `process-` prefixes), `curate-quality`, `backfill-*` and the proofs, `knowledge runs run-cloud-stage|list|undo|restore|publish|extract-concepts`, `knowledge snapshot write|archive`, `knowledge corpus export|query|update-vector-index`, `knowledge concepts rename|edit-aliases|describe|accept-description|set-page|link|change-kind|create|list-duplicates|write-registry|import-relation-types|backfill-relations|migrate-tags|backfill-labels|list-labels|localize-labels`, `knowledge proposals name-cluster`, `knowledge ontology ...`, `knowledge topics ...`, `knowledge signals report-concepts|report-trends`, `knowledge wiki sync|publish` and `guidelines show-policy-pack|import-style-profile|list-policies|import-starter-policies|ensure-default-policies|add-policies|export-policies|apply-copy-edits|check-unchecked-drafts`. A command an editor can run signed in works on a `papyrus login` session; the others need AWS credentials (`papyrus --auth iam`), as `knowledge concepts merge` does. `references request-delegation` is gone with the delegated curation relay. An old word answers with its new words and runs nothing; where an old word became a sub-noun (`knowledge runs`, `knowledge snapshot`, `knowledge signals`) it answers with that sub-noun's own list of commands. The scheduled knowledge run's container now starts `papyrus knowledge runs run-cloud-stage`, so the scheduled-jobs stack and the image are released together. Executable specs: `features_backend/references/reference-curation-grammar.feature`, `features_backend/knowledge/knowledge-curation-grammar.feature`.
 
 ### images, figures, guidelines and system
 
@@ -195,24 +195,24 @@ These four moved to the grammar (PPY-9ee137, PPY-7f1d9e), and the `ops` group is
 
 | Was | Now |
 |---|---|
-| `images capabilities`, `prompt`, `round`, `show` | `images show-capabilities`, `preview-prompt`, `list-candidates`, `show-candidate` |
+| `images capabilities`, `prompt`, `round`, `show` | `images capabilities show`, `preview-prompt`, `list-candidates`, `show-candidate` |
 | `images profile get`, `diff`, `save`, `history` | `guidelines show`, `diff`, `save-version`, `list-versions` with `--kind image` |
-| `images profile resolve`, `init`, `example add`, `example remove` | `images resolve-style`, `draft-style`, `add-style-example`, `remove-style-example` (and `upload-picture` for the file) |
-| `figures directive`, `rules`, `primitives`, `variant` | `figures show-directive`, `show-rules`, `show-primitives`, `save-variant` (and the new `figures check`) |
-| `guidelines history`, `save`, `check`, `export`, `convert` | `guidelines list-versions`, `save-version` or `save-files`, `check-files` or `check-draft`, `export-files`, `system content convert-guideline-files` |
-| `editorial check`, `suggest`, `check-version`, `languages` | `guidelines run-editorial-checks`, `suggest-rewrite`, `check-version`, `list-languages` and `set-languages` |
+| `images profile resolve`, `init`, `example add`, `example remove` | `images style resolve`, `draft-style`, `add-style-example`, `remove-style-example` (and `upload-picture` for the file) |
+| `figures directive`, `rules`, `primitives`, `variant` | `figures directive show`, `show-rules`, `show-primitives`, `save-variant` (and the new `figures check`) |
+| `guidelines history`, `save`, `check`, `export`, `convert` | `guidelines versions list`, `save-version` or `save-files`, `check-files` or `check-draft`, `export-files`, `system content convert-guideline-files` |
+| `editorial check`, `suggest`, `check-version`, `languages` | `guidelines checks run`, `suggest-rewrite`, `check-version`, `list-languages` and `set-languages` |
 | `ops content update-live`, `rerender`, `inspect-page`, `project`, `renditions` | `system pages update-live`, `rerender`, `inspect`, `project`, `create-renditions` |
 | `ops content rebuild`, `upload-preview` | `system deployments start-rebuild`, `upload-preview` |
 | `ops content publish-gate`, `inspect`, `schema-check` | `system config set-publish-approval` (the setting is read with `system config show`), `check-access`, `check-schema` |
 | `ops content list`, `seed-edition`, `markus-derive`, `import-markus`, `export-published`, `copy-backend`, `convert-bodies`, `adopt-tenant-data`, `backfill-tenant-id` | `system content list-published`, `seed-edition`, `derive-markus`, `import-markus`, `export-published`, `copy-backend`, `convert-bodies`, `adopt-tenant-data`, `backfill-tenant-id` |
 | `ops content publish`, `unpublish`, `refresh` | `stories publish`, `unpublish`, `refresh-page` (the stories slice) |
-| `ops corpora status`, `worker-bootstrap`, `sync-from-cloud`, `sync-to-cloud`, `ops site copy` | `system corpora check-local` (the local steering check; `system corpora status` reads the site's corpora), `bootstrap-worker`, `sync-from-cloud`, `sync-to-cloud`, `system site copy` |
+| `ops corpora status`, `worker-bootstrap`, `sync-from-cloud`, `sync-to-cloud`, `ops site copy` | `system corpora check-local` (the local steering check; `system corpora show` reads the site's corpora), `bootstrap-worker`, `sync-from-cloud`, `sync-to-cloud`, `system site copy` |
 | `ops categories`, `ops relations`, `ops messages` | `knowledge topics`, `knowledge concepts import-relation-types`, `backfill-relations`, `list-labels` and `migrate-tags`, `system messages` |
 
 - **Operator commands of `system`** take every word after the verb unchanged (`--json`, `--help` and all), exactly as the command they replaced did; `--help` is answered first, with no credentials and no site, and never runs the command. They need `papyrus --auth iam`, except one that names its own lane, such as `system content export-published --auth guest`.
-- **`--version-id` and `--revision`** replace `--expected-current-version-id` and the language settings' `--dry-run`-only editing: `guidelines save-version` and `save-files` quote the version-id `show` printed, `set-languages` quotes the revision `list-languages` printed, and a stale one is refused.
-- **Commands that run on this machine** (`figures render`, `show-directive`, `localize`, `save-variant`, `show-rules`, `show-primitives` and `guidelines check-files`) need no site and no sign-in until they read the site's design system or rules.
-- A figure command that finds problems, and `guidelines check-files` when an error rule finds something, exits 1.
+- **`--version-id` and `--revision`** replace `--expected-current-version-id` and the language settings' `--dry-run`-only editing: `guidelines save-revision` and `save-files` quote the version-id `show` printed, `set-languages` quotes the revision `list-languages` printed, and a stale one is refused.
+- **Commands that run on this machine** (`figures render`, `show-directive`, `localize`, `save-variant`, `show-rules`, `show-primitives` and `guidelines files check`) need no site and no sign-in until they read the site's design system or rules.
+- A figure command that finds problems, and `guidelines files check` when an error rule finds something, exits 1.
 
 ### ideas, editions, videos, readers and the other editorial commands
 
@@ -234,16 +234,16 @@ Four groups moved whole to the grammar: `ideas`, `editions`, `videos` and a new 
 | `messages list`, `messages handle` | `reviews list-submissions`, `reviews mark-submission-handled` |
 | `home-page snapshot`, `batch register-catalog`, `batch enrich-references`, `publication init` | `system pages write-home-page-snapshot`, `system corpora register-catalog-in-batches`, `system corpora enrich-references-in-batches`, `system site create-publication` |
 
-- **An agent suggests and a person confirms.** `stories suggest-rating` and `stories confirm-rating` run on the hosted `papyrus_write` tool too (they run the rating operations): an agent's suggestion is recorded beside the rating and never in it, and an agent's `confirm-rating` is refused as a person's decision.
+- **An agent suggests and a person confirms.** `stories rating suggest` and `stories rating confirm` run on the hosted `papyrus_write` tool too (they run the rating operations): an agent's suggestion is recorded beside the rating and never in it, and an agent's `confirm-rating` is refused as a person's decision.
 - **`--site` after one of these commands** is the command's own flag (`ideas generate-from-monitors --site shipped` names a publication, `stories backfill-reference-links --site KEY` a corpus); only a leading `papyrus --site SITE` chooses the signed-in site.
 
 ## Creating stories and discovering commands
 
-`papyrus stories link-story LINEAGE|SLUG --to LINEAGE|SLUG [--note TEXT]` links a story to one related story for its See also block with the one official `see_also` relation (no relation can be chosen; one target for each command); a link in either direction counts as the same link, so repeating writes nothing, and a target that is not published yet is warned about. `papyrus stories unlink-story LINEAGE|SLUG --to LINEAGE|SLUG` takes the link back (it is kept as superseded). `stories show` lists a story's related stories and see-also References (and any item-to-item relation under a non-official name). After a write that created a link the site re-renders the affected published story pages with no purge (visible within about five minutes; a failure is a warning). `stories link-concept` does the same for its story; `references link-concept` re-renders nothing (`references unlink-concept` removes a Reference's tag). See [Linking stories to each other](story-reporting.md#linking-stories-to-each-other).
+`papyrus stories related link LINEAGE|SLUG --to LINEAGE|SLUG [--note TEXT]` links a story to one related story for its See also block with the one official `see_also` relation (no relation can be chosen; one target for each command); a link in either direction counts as the same link, so repeating writes nothing, and a target that is not published yet is warned about. `papyrus stories related unlink LINEAGE|SLUG --to LINEAGE|SLUG` takes the link back (it is kept as superseded). `stories show` lists a story's related stories and see-also References (and any item-to-item relation under a non-official name). After a write that created a link the site re-renders the affected published story pages with no purge (visible within about five minutes; a failure is a warning). `stories concepts link` does the same for its story; `references concepts link` re-renders nothing (`references concepts unlink` removes a Reference's tag). See [Linking stories to each other](story-reporting.md#linking-stories-to-each-other).
 
-`papyrus stories link-concept LINEAGE|SLUG --concept NAME|#HASHTAG|NODEKEY [--note TEXT]` (and `stories unlink-concept`) and `papyrus references link-concept ID --concept NAME [--note TEXT]` tag a story or a Reference with existing accepted concepts (`tagged_with`; exact matches only; a concept is never created; an existing or rejected tag is left alone; the public wiki page is checked). `papyrus stories list-link-problems [--story ...]` and `papyrus references list-link-problems (--reference ID | --corpus-id ID)` are read only audits of links and tags that are not the official shape. `papyrus knowledge concepts migrate-tags [--site KEY|--corpus-key KEY] [--limit N] [--apply]` (IAM lane; **dry run by default**) moves the legacy `related_to` concept tags of stories and References to `tagged_with` and retires the old rows (`superseded`, never deleted); `check-links --legacy-only` counts what is left. See [Tagging with concepts](story-reporting.md#tagging-with-concepts) and the [migration runbook](concept-tag-migration-runbook.md).
+`papyrus stories concepts link LINEAGE|SLUG --concept NAME|#HASHTAG|NODEKEY [--note TEXT]` (and `stories concepts unlink`) and `papyrus references concepts link ID --concept NAME [--note TEXT]` tag a story or a Reference with existing accepted concepts (`tagged_with`; exact matches only; a concept is never created; an existing or rejected tag is left alone; the public wiki page is checked). `papyrus stories list-link-problems [--story ...]` and `papyrus references list-link-problems (--reference ID | --corpus-id ID)` are read only audits of links and tags that are not the official shape. `papyrus knowledge concepts migrate-tags [--site KEY|--corpus-key KEY] [--limit N] [--apply]` (IAM lane; **dry run by default**) moves the legacy `related_to` concept tags of stories and References to `tagged_with` and retires the old rows (`superseded`, never deleted); `check-links --legacy-only` counts what is left. See [Tagging with concepts](story-reporting.md#tagging-with-concepts) and the [migration runbook](concept-tag-migration-runbook.md).
 
-`papyrus stories suggest-links LINEAGE|SLUG [--kinds articles,posts,references] [--limit N] [--min-score S] [--include-linked] [--json]` (read only) ranks related articles, posts and accepted References from the story's concepts and the concepts near them, with the shared concepts, the path and the ready `link-story` command; `papyrus knowledge concepts related NAME|#HASHTAG|NODEKEY [--limit N]` lists the concepts near a concept; `papyrus knowledge concepts search "free text" [--limit N]` (or `--list`) finds accepted concepts by name and, where the site has a concept index, by meaning, exact names first, duplicates flagged. See [Suggesting related content](story-reporting.md#suggesting-related-content).
+`papyrus stories links suggest LINEAGE|SLUG [--kinds articles,posts,references] [--limit N] [--min-score S] [--include-linked] [--json]` (read only) ranks related articles, posts and accepted References from the story's concepts and the concepts near them, with the shared concepts, the path and the ready `link-story` command; `papyrus knowledge related list NAME|#HASHTAG|NODEKEY [--limit N]` lists the concepts near a concept; `papyrus knowledge concepts search "free text" [--limit N]` (or `--list`) finds accepted concepts by name and, where the site has a concept index, by meaning, exact names first, duplicates flagged. See [Suggesting related content](story-reporting.md#suggesting-related-content).
 
 `papyrus stories suggest-associations (--story LINEAGE|SLUG | --reference ID) [--kinds articles,posts,references] [--limit N] [--json]` (read only, no embedding key needed) builds one query from the item's own title, summary and opening words, finds the accepted concepts that text names (name, alias or #hashtag as whole words, ranked by rarity and position; by meaning too when an embedding key and vector index exist), seeds `suggest-links` with them so an untagged item still gets related articles, posts and References, and prints the exact `link-concept` / `link-story` command for each. See [Suggesting related content](story-reporting.md).
 
@@ -335,16 +335,16 @@ Sources the newsroom has collected, to accept or reject.
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
 | `papyrus references show <id>` | Read one Reference with its version-id and revision. | editorial | MCP and CLI |
-| `papyrus references read-text <id> [--offset N] [--length N]` | Read a slice of a Reference's captured text. | editorial | MCP and CLI |
-| `papyrus references add <url> --title VALUE --rationale VALUE [--stars N] [--section VALUE]` | Add a source by its address; it is approved at once. | editorial | MCP and CLI |
+| `papyrus references text show <id> [--offset N] [--length N]` | Read a slice of a Reference's captured text. | editorial | MCP and CLI |
+| `papyrus references create <url> --title VALUE --rationale VALUE [--stars N] [--section VALUE]` | Add a source by its address; it is approved at once. | editorial | MCP and CLI |
 | `papyrus references approve <id> --version-id VALUE --revision VALUE [--note VALUE] [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable]` | Accept a Reference into the newsroom's sources. | editorial | MCP and CLI |
 | `papyrus references reject <id> --version-id VALUE --revision VALUE --note VALUE [--reason-code duplicate|low_quality|other|out_of_scope|policy_exclusion|provenance|unavailable]` | Reject a Reference, with a reason. | editorial | MCP and CLI |
 | `papyrus references set-rating <id> --version-id VALUE --revision VALUE --stars N` | Rate a Reference from 1 to 5 stars. | editorial | MCP and CLI |
 | `papyrus references clear-rating <id> --version-id VALUE --revision VALUE` | Remove a Reference's star rating. | editorial | MCP and CLI |
 | `papyrus references set-section <id> --version-id VALUE --revision VALUE [--section VALUE] [--clear]` | Set or clear an accepted Reference's section. | editorial | MCP and CLI |
-| `papyrus references link-concept <id> --concept VALUE [--note VALUE]` | Tag a Reference with an accepted Concept. | editorial | MCP and CLI |
-| `papyrus references unlink-concept <id> --concept VALUE [--note VALUE]` | Remove a Concept tag from a Reference. | editorial | MCP and CLI |
-| `papyrus references link-reference <id> --to VALUE [--predicate related_to|cites|supports|contradicts] [--note VALUE]` | Link a Reference to another Reference. | editorial | MCP and CLI |
+| `papyrus references concepts link <id> --concept VALUE [--note VALUE]` | Tag a Reference with an accepted Concept. | editorial | MCP and CLI |
+| `papyrus references concepts unlink <id> --concept VALUE [--note VALUE]` | Remove a Concept tag from a Reference. | editorial | MCP and CLI |
+| `papyrus references related link <id> --to VALUE [--predicate related_to|cites|supports|contradicts] [--note VALUE]` | Link a Reference to another Reference. | editorial | MCP and CLI |
 | `papyrus references create-concept [FLAGS...]` | Make a Concept and tag a Reference with it. | cli | CLI only |
 | `papyrus references add-to-local-pod [FLAGS...]` | Register a Reference in the local pod; no site is touched. | cli | CLI only |
 | `papyrus references make-catalog [FLAGS...]` | Turn a text file of URLs into a catalog file. | cli | CLI only |
@@ -459,39 +459,39 @@ Stories: read, write, check, link, rate, schedule and publish.
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
 | `papyrus stories show <id> [--version N] [--bucket day|week|none]` | Read a Story's current version, or one saved version. | editorial | MCP and CLI |
-| `papyrus stories list-versions <id>` | List a Story's saved versions without their text. | editorial | MCP and CLI |
-| `papyrus stories list-localizations <id>` | List a Story's translations, one row for each enabled language. | editorial | MCP and CLI |
+| `papyrus stories versions list <id>` | List a Story's saved versions without their text. | editorial | MCP and CLI |
+| `papyrus stories localizations list <id>` | List a Story's translations, one row for each enabled language. | editorial | MCP and CLI |
 | `papyrus stories create --title VALUE [--type VALUE] [--section VALUE] [--stage idea|assignment|reporting] [--summary VALUE] [--reference VALUE] [--with-assignment]` | Create a Story at the idea, assignment or reporting stage. | editorial | MCP and CLI |
 | `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
 | `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | operator | MCP and CLI |
 | `papyrus stories update <id> --version-id VALUE --revision VALUE [--title VALUE] [--subtitle VALUE] [--blurb VALUE] [--slug VALUE] [--section VALUE] [--type VALUE] [--reason VALUE]` | Change a Story's title, blurb, slug, section or type. | editorial | MCP and CLI |
 | `papyrus stories set-rating <id> --version-id VALUE --revision VALUE --stars N [--dry-run] [--agent VALUE]` | Rate a Story from 1 to 5 stars. | editorial | MCP and CLI |
 | `papyrus stories clear-rating <id> --version-id VALUE --revision VALUE` | Remove a Story's star rating. | editorial | MCP and CLI |
-| `papyrus stories localize <id> --language VALUE` | Ask for a translation of a published Story. | editorial | MCP and CLI |
-| `papyrus stories list-evidence <id> [--limit N] [--next-token VALUE]` | List the evidence linked to a Story. | editorial | MCP and CLI |
-| `papyrus stories next-steps <id> [--verbose]` | Show where a Story stands in its procedure and what is next. | editorial | MCP and CLI |
-| `papyrus stories complete-step <id> --step VALUE [--state done|skipped|not_applicable] [--reason VALUE] [--note VALUE] [--evidence VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Mark one step of a Story's checklist. | editorial | MCP and CLI |
-| `papyrus stories link-reference <id> --reference VALUE --role consulted|cited|based_on [--note VALUE] [--citation-key VALUE]` | Link a Reference to a Story with a role. | editorial | MCP and CLI |
-| `papyrus stories unlink-reference <id> --reference VALUE` | Take a Reference link back from a Story. | editorial | MCP and CLI |
-| `papyrus stories link-concept <id> --concept VALUE [--note VALUE]` | Tag a Story with an accepted Concept. | editorial | MCP and CLI |
-| `papyrus stories unlink-concept <id> --concept VALUE` | Take a Concept tag back from a Story. | editorial | MCP and CLI |
-| `papyrus stories link-story <id> --to VALUE [--note VALUE]` | Link a Story to another Story (see also). | editorial | MCP and CLI |
-| `papyrus stories unlink-story <id> --to VALUE` | Take a see-also link between two Stories back. | editorial | MCP and CLI |
-| `papyrus stories schedule-publish <id> --version-id VALUE --at VALUE` | Schedule a Story's version to publish at a time. | editorial | MCP and CLI |
-| `papyrus stories cancel-schedule <id>` | Remove a Story's schedule. | editorial | MCP and CLI |
+| `papyrus stories localizations create <id> --language VALUE` | Ask for a translation of a published Story. | editorial | MCP and CLI |
+| `papyrus stories evidence list <id> [--limit N] [--next-token VALUE]` | List the evidence linked to a Story. | editorial | MCP and CLI |
+| `papyrus stories procedure show <id> [--verbose]` | Show where a Story stands in its procedure and what is next. | editorial | MCP and CLI |
+| `papyrus stories steps complete <id> --step VALUE [--state done|skipped|not_applicable] [--reason VALUE] [--note VALUE] [--evidence VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Mark one step of a Story's checklist. | editorial | MCP and CLI |
+| `papyrus stories references link <id> --reference VALUE --role consulted|cited|based_on [--note VALUE] [--citation-key VALUE]` | Link a Reference to a Story with a role. | editorial | MCP and CLI |
+| `papyrus stories references unlink <id> --reference VALUE` | Take a Reference link back from a Story. | editorial | MCP and CLI |
+| `papyrus stories concepts link <id> --concept VALUE [--note VALUE]` | Tag a Story with an accepted Concept. | editorial | MCP and CLI |
+| `papyrus stories concepts unlink <id> --concept VALUE` | Take a Concept tag back from a Story. | editorial | MCP and CLI |
+| `papyrus stories related link <id> --to VALUE [--note VALUE]` | Link a Story to another Story (see also). | editorial | MCP and CLI |
+| `papyrus stories related unlink <id> --to VALUE` | Take a see-also link between two Stories back. | editorial | MCP and CLI |
+| `papyrus stories schedule <id> --version-id VALUE --at VALUE` | Schedule a Story's version to publish at a time. | editorial | MCP and CLI |
+| `papyrus stories clear-schedule <id>` | Remove a Story's schedule. | editorial | MCP and CLI |
 | `papyrus stories request-publish <id> --version-id VALUE` | Ask a person to approve publishing a Story. | editorial | MCP and CLI |
 | `papyrus stories publish <id> --version-id VALUE [--public-correction VALUE] [--public-evidence-url VALUE] [--public-evidence-label VALUE]` | Publish a Story’s current version under the site’s approval rules. | editorial | MCP and CLI |
-| `papyrus stories suppress-history <id> --correction-id VALUE [--asset-sha256 VALUE]` | Withhold all snapshots preceding a dated correction. | editorial | MCP and CLI |
+| `papyrus stories history suppress <id> --correction-id VALUE [--asset-sha256 VALUE]` | Withhold all snapshots preceding a dated correction. | editorial | MCP and CLI |
 | `papyrus stories unpublish <id> --version-id VALUE --reason VALUE` | Take a published Story's page down. | editorial | MCP and CLI |
-| `papyrus stories refresh-page <id> [--confirm]` | Make a Story's page show its latest text now. | editorial | MCP and CLI |
-| `papyrus stories move-stage <id> --version-id VALUE --revision VALUE --stage VALUE [--reason VALUE]` | Move a Story to another board stage. | editorial | MCP and CLI |
+| `papyrus stories page refresh <id> [--confirm]` | Make a Story's page show its latest text now. | editorial | MCP and CLI |
+| `papyrus stories set-stage <id> --version-id VALUE --revision VALUE --stage VALUE [--reason VALUE]` | Move a Story to another board stage. | editorial | MCP and CLI |
 | `papyrus stories spike <id> --version-id VALUE --revision VALUE --reason VALUE` | Spike a Story that is not published. | editorial | MCP and CLI |
 | `papyrus stories retire <id> --version-id VALUE --revision VALUE [--reason VALUE] [--dry-run]` | Take a published Story down and move it to the retired stage. | editorial | MCP and CLI |
 | `papyrus stories delete <id> --version-id VALUE --revision VALUE --reason VALUE` | Delete a Story that is not published, with all its records. | editorial | MCP and CLI |
-| `papyrus stories add-note <id> --body TEXT [--summary VALUE] [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] [--reference VALUE] [--version N] [--agent VALUE] [--author-label VALUE] [--dry-run]` | Add a note to a Story, as an agent's note or a person's. | editorial | MCP and CLI |
-| `papyrus stories suggest-links <id> [--kinds VALUE] [--limit N] [--min-score N] [--include-linked]` | Rank related articles, posts and References for a Story. | editorial | MCP and CLI |
-| `papyrus stories list-scheduled [--story VALUE] [--from VALUE] [--to VALUE] [--states VALUE]` | List scheduled, overdue and blocked versions, soonest first. | editorial | MCP and CLI |
-| `papyrus stories suggest-publish-time [--story VALUE]` | Suggest the next time to schedule a Story. | editorial | MCP and CLI |
+| `papyrus stories notes create <id> --body TEXT [--summary VALUE] [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] [--reference VALUE] [--version N] [--agent VALUE] [--author-label VALUE] [--dry-run]` | Add a note to a Story, as an agent's note or a person's. | editorial | MCP and CLI |
+| `papyrus stories links suggest <id> [--kinds VALUE] [--limit N] [--min-score N] [--include-linked]` | Rank related articles, posts and References for a Story. | editorial | MCP and CLI |
+| `papyrus stories scheduled list [--story VALUE] [--from VALUE] [--to VALUE] [--states VALUE]` | List scheduled, overdue and blocked versions, soonest first. | editorial | MCP and CLI |
+| `papyrus stories times suggest [--story VALUE]` | Suggest the next time to schedule a Story. | editorial | MCP and CLI |
 | `papyrus stories export-files [FLAGS...]` | Write a Story's stored text and front matter to two files. | cli | CLI only |
 | `papyrus stories suggest-associations [FLAGS...]` | Suggest related content for a Story or a Reference. | cli | CLI only |
 | `papyrus stories list-link-problems [FLAGS...]` | List Story links and concept tags that are not the official shape. | cli | CLI only |
@@ -515,8 +515,8 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories localize-all [FLAGS...]` | Translate every published Story that lacks an up-to-date translation. | cli | CLI only |
 | `papyrus stories list [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type article|post] [--section VALUE] [--min-stars N] [--since VALUE] [--include-archived] [--language VALUE] [--sort quality|recent|stars] [--limit N] [--next-token VALUE]` | List Stories best first. | editorial | MCP and CLI |
 | `papyrus stories search <query...> [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type article|post] [--section VALUE] [--min-stars N] [--since VALUE] [--include-archived] [--language VALUE] [--sort quality|recent|stars] [--limit N] [--next-token VALUE]` | Find Stories by the words in any text field, best first. | editorial | MCP and CLI |
-| `papyrus stories suggest-rating <id> --stars N` | Suggest stars for a Story nobody has rated. | editorial | MCP and CLI |
-| `papyrus stories confirm-rating <id> [--stars N]` | Make a Story's suggested stars your rating. | editorial | MCP and CLI |
+| `papyrus stories rating suggest <id> --stars N` | Suggest stars for a Story nobody has rated. | editorial | MCP and CLI |
+| `papyrus stories rating confirm <id> [--stars N]` | Make a Story's suggested stars your rating. | editorial | MCP and CLI |
 | `papyrus stories raise-rating-review [FLAGS...]` | Raise the day's one review of suggested ratings. | cli | CLI only |
 | `papyrus stories backfill-reference-links [FLAGS...]` | Link each Story to the References it used (operator backfill). | operator | CLI only |
 <!-- /generated:commands:stories -->
@@ -578,16 +578,16 @@ Procedures, their runs and agents.
 | --- | --- | --- | --- |
 | `papyrus procedures list` | List the site's procedures with their last run. | editorial | MCP and CLI |
 | `papyrus procedures show <id>` | Read one procedure. | editorial | MCP and CLI |
-| `papyrus procedures list-runs <id> [--limit N]` | List a procedure's recent runs. | editorial | MCP and CLI |
-| `papyrus procedures show-run <run>` | Read one run, with what it wrote. | editorial | MCP and CLI |
-| `papyrus procedures list-pauses` | Show what is paused on the site. | editorial | CLI only |
+| `papyrus procedures runs list <id> [--limit N]` | List a procedure's recent runs. | editorial | MCP and CLI |
+| `papyrus procedures runs show <run>` | Read one run, with what it wrote. | editorial | MCP and CLI |
+| `papyrus procedures pauses list` | Show what is paused on the site. | editorial | CLI only |
 | `papyrus procedures run <id> [--input JSON]` | Start a run of a procedure now. | editorial | MCP and CLI |
 | `papyrus procedures wake <agent> --subject VALUE --reason VALUE` | Wake an agent now for one subject. | editorial | MCP and CLI |
 | `papyrus procedures redirect <agent> --subject VALUE --say VALUE` | Redirect an agent for one subject. | editorial | MCP and CLI |
-| `papyrus procedures wake-overdue <id> --record Delivery|ReviewRequest --reason VALUE` | Wake now one Overdue record. | editorial | MCP and CLI |
+| `papyrus procedures overdue wake <id> --record Delivery|ReviewRequest --reason VALUE` | Wake now one Overdue record. | editorial | MCP and CLI |
 | `papyrus procedures pause [<agent>] --reason VALUE` | Pause one agent, or every agent on the site. | editorial | MCP and CLI |
 | `papyrus procedures resume [<agent>] --reason VALUE` | Resume one agent, or the site. | editorial | MCP and CLI |
-| `papyrus procedures undo-run <run> --reason VALUE` | Undo what one run wrote. | editorial | MCP and CLI |
+| `papyrus procedures runs undo <run> --reason VALUE` | Undo what one run wrote. | editorial | MCP and CLI |
 | `papyrus procedures validate-definitions [FLAGS...]` | Check a folder of agent definition files offline. | cli | CLI only |
 | `papyrus procedures apply-definitions [FLAGS...]` | Apply the agent definitions to the site, as its deploy does. | operator | CLI only |
 | `papyrus procedures sync-schedules [FLAGS...]` | Make the site's schedule group agree with the applied definitions. | operator | CLI only |
@@ -643,7 +643,7 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge proposals reject <id> --revision VALUE [--reason VALUE] [--actor ai|human]` | Reject a proposal, with a reason. | editorial | MCP and CLI |
 | `papyrus knowledge concepts search [<query...>] [--list] [--limit N] [--next-token VALUE]` | Find Concepts by a phrase, or list them all. | editorial | MCP and CLI |
 | `papyrus knowledge concepts show <id>` | Read one Concept. | editorial | MCP and CLI |
-| `papyrus knowledge concepts related <concept> [--limit N]` | Find the Concepts near one Concept. | editorial | MCP and CLI |
+| `papyrus knowledge related list <concept> [--limit N]` | Find the Concepts near one Concept. | editorial | MCP and CLI |
 | `papyrus knowledge concepts adopt <concept> --revision VALUE [--actor ai|human]` | Adopt a proposed Concept. | editorial | MCP and CLI |
 | `papyrus knowledge concepts merge <duplicate> --into VALUE --revision VALUE [--dry-run]` | Merge a duplicate Concept into the one that stays. | operator | CLI only |
 | `papyrus knowledge sections list [--include-disabled]` | List the site's sections. | editorial | MCP and CLI |
@@ -730,41 +730,41 @@ Social announcements.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus announcements list-scheduled [--limit N] [--before VALUE] [--after VALUE]` | List the Deliveries waiting for a time, soonest first. | editorial | MCP and CLI |
-| `papyrus announcements history [--limit N] [--before VALUE]` | List the Announcements, newest first, and what is overdue. | editorial | MCP and CLI |
+| `papyrus announcements scheduled list [--limit N] [--before VALUE] [--after VALUE]` | List the Deliveries waiting for a time, soonest first. | editorial | MCP and CLI |
+| `papyrus announcements history list [--limit N] [--before VALUE]` | List the Announcements, newest first, and what is overdue. | editorial | MCP and CLI |
 | `papyrus announcements preview <story>` | Build the exact post a Story would get, sending nothing. | editorial | CLI only |
-| `papyrus announcements preview-delivery <delivery> [--version N] [--text VALUE] [--language VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
-| `papyrus announcements list-for-story <story>` | Where a Story was announced. | editorial | MCP and CLI |
-| `papyrus announcements list-blocked` | List the Stories that qualified and are waiting. | editorial | MCP and CLI |
+| `papyrus announcements deliveries preview <delivery> [--version N] [--text VALUE] [--language VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
+| `papyrus announcements stories list <story>` | Where a Story was announced. | editorial | MCP and CLI |
+| `papyrus announcements blocked list` | List the Stories that qualified and are waiting. | editorial | MCP and CLI |
 | `papyrus announcements explain [--story VALUE] [--delivery VALUE]` | Why a Story was or was not announced. | editorial | MCP and CLI |
-| `papyrus announcements list-hashtags <story>` | List the hashtags a Story's announcement may use. | editorial | MCP and CLI |
-| `papyrus announcements list-versions <delivery> [--version N] [--candidate VALUE]` | List a Delivery's versions and candidates. | editorial | MCP and CLI |
-| `papyrus announcements save-draft <delivery> [--replaces N] [--text VALUE] [--image-key VALUE] [--candidate]` | Save a Delivery's words as the next version. | editorial | MCP and CLI |
-| `papyrus announcements choose-candidate <delivery> <candidate> --replaces N` | Choose one candidate as the Delivery's words. | editorial | MCP and CLI |
-| `papyrus announcements change-pinned-block <delivery> --replaces N --block N [--text VALUE] [--unpin]` | Change or unpin a block a person pinned. | editorial | MCP and CLI |
+| `papyrus announcements hashtags list <story>` | List the hashtags a Story's announcement may use. | editorial | MCP and CLI |
+| `papyrus announcements versions list <delivery> [--version N] [--candidate VALUE]` | List a Delivery's versions and candidates. | editorial | MCP and CLI |
+| `papyrus announcements save-revision <delivery> [--replaces N] [--text VALUE] [--image-key VALUE] [--candidate]` | Save a Delivery's words as the next version. | editorial | MCP and CLI |
+| `papyrus announcements candidates select <delivery> <candidate> --replaces N` | Choose one candidate as the Delivery's words. | editorial | MCP and CLI |
+| `papyrus announcements pins update <delivery> --replaces N --block N [--text VALUE] [--unpin]` | Change or unpin a block a person pinned. | editorial | MCP and CLI |
 | `papyrus announcements unlock <delivery> [--lock-at VALUE] [--release-at VALUE]` | Unlock a Delivery so it can be edited again. | editorial | MCP and CLI |
-| `papyrus announcements show-thread <delivery> [--version N]` | Show a thread Delivery as the posts to edit. | editorial | MCP and CLI |
-| `papyrus announcements start-thread <story> [--agent VALUE] [--changes VALUE]` | Write the X thread for a Story before it publishes. | editorial | MCP and CLI |
-| `papyrus announcements save-thread <delivery> --replaces N [--version N] [--changes VALUE]` | Save the whole thread as the Delivery's next version. | editorial | MCP and CLI |
+| `papyrus announcements threads show <delivery> [--version N]` | Show a thread Delivery as the posts to edit. | editorial | MCP and CLI |
+| `papyrus announcements threads create <story> [--agent VALUE] [--changes VALUE]` | Write the X thread for a Story before it publishes. | editorial | MCP and CLI |
+| `papyrus announcements threads save-revision <delivery> --replaces N [--version N] [--agent VALUE] [--changes VALUE]` | Save the whole thread as the Delivery's next version. | editorial | MCP and CLI |
 | `papyrus announcements schedule <delivery> --at VALUE [--zone VALUE] [--agent VALUE]` | Move a Delivery's release to a time. | editorial | MCP and CLI |
-| `papyrus announcements record-example <delivery> [--scope this_one|channel|kind|publication] [--reason VALUE]` | Say how far a person's edit should teach later drafts. | editorial | MCP and CLI |
-| `papyrus announcements save-preferred-version <delivery> --replaces N --text VALUE [--scope this_one|channel|kind|publication] [--reason VALUE]` | Save how a sent Delivery should have read. | editorial | MCP and CLI |
+| `papyrus announcements examples create <delivery> [--scope this_one|channel|kind|publication] [--reason VALUE]` | Say how far a person's edit should teach later drafts. | editorial | MCP and CLI |
+| `papyrus announcements set-preferred-version <delivery> --replaces N --text VALUE [--scope this_one|channel|kind|publication] [--reason VALUE]` | Save how a sent Delivery should have read. | editorial | MCP and CLI |
 | `papyrus announcements release <delivery>` | Release a Delivery now. | editorial | MCP and CLI |
 | `papyrus announcements retry <delivery>` | Try a failed Delivery again. | editorial | MCP and CLI |
 | `papyrus announcements withdraw <delivery>` | Withdraw a Delivery. | editorial | MCP and CLI |
 | `papyrus announcements correct <delivery> --text VALUE` | Correct a Delivery that went, with a new public text. | editorial | MCP and CLI |
-| `papyrus announcements record-manual-post <delivery> --url VALUE` | Record the address of a post a person made by hand. | editorial | MCP and CLI |
+| `papyrus announcements posts create <delivery> --url VALUE` | Record the address of a post a person made by hand. | editorial | MCP and CLI |
 | `papyrus announcements pause [--reason VALUE]` | Pause announcements. | editorial | MCP and CLI |
 | `papyrus announcements resume [--reason VALUE]` | Resume announcements. | editorial | MCP and CLI |
-| `papyrus announcements show-budget` | Show the mode, the pause, the cycle's spend and the connected account. | editorial | MCP and CLI |
+| `papyrus announcements budget show` | Show the mode, the pause, the cycle's spend and the connected account. | editorial | MCP and CLI |
 | `papyrus announcements set-budget --amount VALUE [--billing-cycle-day N]` | Set the announcement budget. | editorial | MCP and CLI |
-| `papyrus announcements show-settings` | Show the announcement settings. | editorial | MCP and CLI |
-| `papyrus announcements update-settings [--mode off|dry_run|on] [--require-reviewed-source] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Change the announcement settings. | editorial | MCP and CLI |
-| `papyrus announcements check-settings [--mode off|dry_run|on] [--require-reviewed-source] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
-| `papyrus announcements show-review [--channel VALUE] [--kind VALUE] [--list VALUE]` | Show the announcement review policy. | editorial | MCP and CLI |
+| `papyrus announcements settings show` | Show the announcement settings. | editorial | MCP and CLI |
+| `papyrus announcements settings update [--mode off|dry_run|on] [--require-reviewed-source] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Change the announcement settings. | editorial | MCP and CLI |
+| `papyrus announcements settings check [--mode off|dry_run|on] [--require-reviewed-source] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
+| `papyrus announcements review show [--channel VALUE] [--kind VALUE] [--list VALUE]` | Show the announcement review policy. | editorial | MCP and CLI |
 | `papyrus announcements set-review --approval none|soft|hard|inherit --reason VALUE [--channel VALUE] [--kind VALUE] [--list VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Set the announcement review. | editorial | MCP and CLI |
 | `papyrus announcements set-delivery-review <delivery> --approval none|soft|hard [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Change the review of one Delivery that has not gone. | editorial | MCP and CLI |
-| `papyrus announcements show-connect-link` | Print the page where the X account is connected. | editorial | MCP and CLI |
+| `papyrus announcements connection show` | Print the page where the X account is connected. | editorial | MCP and CLI |
 | `papyrus announcements save-x-app-keys [FLAGS...]` | Save the X app's client ID and secret. | cli | CLI only |
 <!-- /generated:commands:announcements -->
 
@@ -777,11 +777,11 @@ A folder of Markdown notes as a pod: create, check and load.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus pods create [FLAGS...]` | Start a level 1 pod in a folder. | cli | CLI only |
-| `papyrus pods generate-ids [FLAGS...]` | Print new permanent ids for notes. | cli | CLI only |
-| `papyrus pods check [FLAGS...]` | Report a pod's level and every problem. | cli | CLI only |
-| `papyrus pods build [FLAGS...]` | Refuses a pod that names a site; nothing is built. | cli | CLI only |
-| `papyrus pods load [FLAGS...]` | Load a pod's notes into a site as private newsroom data. | cli | CLI only |
+| `papyrus pods create <pod> --id-base VALUE [--namespace VALUE]` | Start a level 1 pod in a folder. | cli | CLI only |
+| `papyrus pods generate-ids <pod> [<n>]` | Print new permanent ids for notes. | cli | CLI only |
+| `papyrus pods check <pod>` | Report a pod's level and every problem. | cli | CLI only |
+| `papyrus pods build <pod>` | Refuses a pod that names a site; nothing is built. | cli | CLI only |
+| `papyrus pods load <pod> [--dry-run] [--tenant VALUE]` | Load a pod's notes into a site as private newsroom data. | cli | CLI only |
 <!-- /generated:commands:pods -->
 
 ### images
@@ -793,19 +793,19 @@ Cover art and the publication's visual style.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus images show-capabilities` | Say which image models this site can use. | editorial | MCP and CLI |
-| `papyrus images preview-prompt --use cover|inline|social --brief VALUE [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE] [--count N] [--spread variations|types] [--image-types VALUE] [--model VALUE] [--accept-fallback VALUE] [--references VALUE] [--speed auto|standard|batch]` | Show what would be asked of the image model, and what it would cost. | editorial | MCP and CLI |
+| `papyrus images capabilities show` | Say which image models this site can use. | editorial | MCP and CLI |
+| `papyrus images prompt preview --use cover|inline|social --brief VALUE [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE] [--count N] [--spread variations|types] [--image-types VALUE] [--model VALUE] [--accept-fallback VALUE] [--references VALUE] [--speed auto|standard|batch]` | Show what would be asked of the image model, and what it would cost. | editorial | MCP and CLI |
 | `papyrus images generate --use cover|inline|social --brief VALUE [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE] [--count N] [--spread variations|types] [--image-types VALUE] [--model VALUE] [--accept-fallback VALUE] [--references VALUE] [--speed auto|standard|batch]` | Make pictures from a brief in the publication's style. | editorial | CLI only |
-| `papyrus images list-candidates <round-id>` | List the pictures of a round and say whether they are done. | editorial | MCP and CLI |
-| `papyrus images show-candidate <candidate-id>` | Read one picture's record with a preview address. | editorial | MCP and CLI |
-| `papyrus images select <candidate-id> --reason VALUE` | Record a picture as the pick of its round. | editorial | MCP and CLI |
+| `papyrus images candidates list <round-id>` | List the pictures of a round and say whether they are done. | editorial | MCP and CLI |
+| `papyrus images candidates show <candidate-id>` | Read one picture's record with a preview address. | editorial | MCP and CLI |
+| `papyrus images candidates select <candidate-id> --reason VALUE` | Record a picture as the pick of its round. | editorial | MCP and CLI |
 | `papyrus images apply <candidate-id> --use cover|inline|social --alt VALUE --version-id VALUE [--story VALUE] [--reference VALUE] [--image-type VALUE] [--caption VALUE] [--reviewed] [--save]` | Put a generated picture on a Story or Reference. | editorial | CLI only |
-| `papyrus images discard [<candidate-id>] --reason VALUE [--round VALUE]` | Reject a picture, or a whole round. | editorial | MCP and CLI |
-| `papyrus images resolve-style --use cover|inline|social [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE]` | Show the style that applies to a Story, section and use. | editorial | MCP and CLI |
-| `papyrus images draft-style` | Draft a starting visual style from the brand. | editorial | MCP and CLI |
-| `papyrus images add-style-example --attachment-id VALUE --kind exemplar|negative --image-type VALUE --note VALUE --reason VALUE --version-id VALUE [--send-to-provider]` | Add an example or avoid-this picture to the visual style. | editorial | MCP and CLI |
-| `papyrus images remove-style-example <attachment-id> --reason VALUE --version-id VALUE [--image-type VALUE]` | Remove an example picture from the visual style. | editorial | MCP and CLI |
-| `papyrus images upload-picture <path> --kind exemplar|negative` | Upload an example picture from a file on this machine. | editorial | CLI only |
+| `papyrus images candidates discard [<candidate-id>] --reason VALUE [--round VALUE]` | Reject a picture, or a whole round. | editorial | MCP and CLI |
+| `papyrus images style resolve --use cover|inline|social [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE]` | Show the style that applies to a Story, section and use. | editorial | MCP and CLI |
+| `papyrus images style create` | Draft a starting visual style from the brand. | editorial | MCP and CLI |
+| `papyrus images examples create --attachment-id VALUE --kind exemplar|negative --image-type VALUE --note VALUE --reason VALUE --version-id VALUE [--send-to-provider]` | Add an example or avoid-this picture to the visual style. | editorial | MCP and CLI |
+| `papyrus images examples delete <attachment-id> --reason VALUE --version-id VALUE [--image-type VALUE]` | Remove an example picture from the visual style. | editorial | MCP and CLI |
+| `papyrus images pictures create <path> --kind exemplar|negative` | Upload an example picture from a file on this machine. | editorial | CLI only |
 <!-- /generated:commands:images -->
 
 ### figures
@@ -818,13 +818,13 @@ Charts and diagrams, in light and dark.
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
 | `papyrus figures check --body TEXT --metadata JSON [--neutral-default]` | Check a figure's source against the site's design system and rules. | editorial | MCP and CLI |
-| `papyrus figures show-rules [--packaged]` | Print the figure rules for this site. | editorial | MCP and CLI |
-| `papyrus figures show-primitives` | Print the shape library every figure can use. | editorial | MCP and CLI |
+| `papyrus figures rules show [--packaged]` | Print the figure rules for this site. | editorial | MCP and CLI |
+| `papyrus figures primitives show` | Print the shape library every figure can use. | editorial | MCP and CLI |
 | `papyrus figures render <folders...> [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only]` | Check figure folders and draw their light and dark pictures. | editorial | CLI only |
-| `papyrus figures show-directive <folder>` | Print the ::image line for a figure's Story. | editorial | CLI only |
-| `papyrus figures localize <folder> --story VALUE --language VALUE [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only] [--save] [--reason VALUE] [--original VALUE] [--author-label VALUE] [--dry-run]` | Make a language variant of a figure (optional). | editorial | CLI only |
-| `papyrus figures save-variant --story VALUE --language VALUE --original VALUE --light VALUE --reason VALUE [--dark VALUE] [--alt VALUE] [--caption VALUE] [--author-label VALUE] [--dry-run]` | Save picture files as a figure's language variant. | editorial | CLI only |
-| `papyrus figures show-design-system [--version N]` | Read the site's stored design system. | editorial | MCP and CLI |
+| `papyrus figures directive show <folder>` | Print the ::image line for a figure's Story. | editorial | CLI only |
+| `papyrus figures variants create <folder> --story VALUE --language VALUE [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only] [--save] [--reason VALUE] [--original VALUE] [--author-label VALUE] [--dry-run]` | Make a language variant of a figure (optional). | editorial | CLI only |
+| `papyrus figures variants save-revision --story VALUE --language VALUE --original VALUE --light VALUE --reason VALUE [--dark VALUE] [--alt VALUE] [--caption VALUE] [--author-label VALUE] [--dry-run]` | Save picture files as a figure's language variant. | editorial | CLI only |
+| `papyrus figures design show [--version N]` | Read the site's stored design system. | editorial | MCP and CLI |
 | `papyrus figures download-design-system [FLAGS...]` | Write the stored design system into a folder. | cli | CLI only |
 | `papyrus figures publish-design-system [FLAGS...]` | Publish a design system folder as the site's next version. | cli | CLI only |
 <!-- /generated:commands:figures -->
@@ -840,20 +840,20 @@ Writing, image and video guidelines.
 | --- | --- | --- | --- |
 | `papyrus guidelines show --kind VALUE [--section VALUE] [--language VALUE] [--version N]` | Read a kind of guidelines for the site or one section. | editorial | MCP and CLI |
 | `papyrus guidelines resolve --kind VALUE [--section VALUE] [--language VALUE] [--channel VALUE]` | Show the effective guidelines, with where each field came from. | editorial | MCP and CLI |
-| `papyrus guidelines list-versions --kind VALUE [--section VALUE] [--language VALUE]` | List the versions of a kind of guidelines. | editorial | MCP and CLI |
-| `papyrus guidelines diff --kind VALUE [--section VALUE] [--language VALUE] [--body TEXT] [--files JSON]` | Show what saving a guideline document would change. | editorial | MCP and CLI |
-| `papyrus guidelines save-version --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE] [--body TEXT] [--files JSON]` | Save a guideline document as the next version. | editorial | MCP and CLI |
-| `papyrus guidelines check-draft --body TEXT [--kind VALUE] [--section VALUE] [--language VALUE] [--channel VALUE]` | Check draft text against the site's guideline files. | editorial | MCP and CLI |
-| `papyrus guidelines run-editorial-checks --body TEXT [--story VALUE] [--section VALUE] [--language VALUE]` | Check draft text against the editorial policies. | editorial | CLI only |
-| `papyrus guidelines suggest-rewrite --body TEXT [--finding-id VALUE] [--select VALUE] [--note VALUE] [--story VALUE] [--section VALUE] [--language VALUE]` | Suggest rewrites for one finding or passage. | editorial | CLI only |
-| `papyrus guidelines check-version <item-id>` | Run the editorial checks on a saved Story version. | editorial | MCP and CLI |
-| `papyrus guidelines list-languages` | Show how the site serves its languages. | editorial | MCP and CLI |
+| `papyrus guidelines versions list --kind VALUE [--section VALUE] [--language VALUE]` | List the versions of a kind of guidelines. | editorial | MCP and CLI |
+| `papyrus guidelines versions diff --kind VALUE [--section VALUE] [--language VALUE] [--body TEXT] [--files JSON]` | Show what saving a guideline document would change. | editorial | MCP and CLI |
+| `papyrus guidelines save-revision --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE] [--body TEXT] [--files JSON]` | Save a guideline document as the next version. | editorial | MCP and CLI |
+| `papyrus guidelines drafts check --body TEXT [--kind VALUE] [--section VALUE] [--language VALUE] [--channel VALUE]` | Check draft text against the site's guideline files. | editorial | MCP and CLI |
+| `papyrus guidelines checks run --body TEXT [--story VALUE] [--section VALUE] [--language VALUE]` | Check draft text against the editorial policies. | editorial | CLI only |
+| `papyrus guidelines rewrites suggest --body TEXT [--finding-id VALUE] [--select VALUE] [--note VALUE] [--story VALUE] [--section VALUE] [--language VALUE]` | Suggest rewrites for one finding or passage. | editorial | CLI only |
+| `papyrus guidelines versions check <item-id>` | Run the editorial checks on a saved Story version. | editorial | MCP and CLI |
+| `papyrus guidelines languages list` | Show how the site serves its languages. | editorial | MCP and CLI |
 | `papyrus guidelines set-languages --revision VALUE [--enable VALUE] [--disable VALUE] [--set-public VALUE] [--set-prefix VALUE] [--set-slug VALUE] [--set-segment VALUE] [--auto on|off] [--auto-automation VALUE] [--auto-publish on|off] [--dry-run]` | Change which languages the site writes in and serves. | editorial | MCP and CLI |
-| `papyrus guidelines check-files <dir> <files...> [--scopes VALUE] [--language VALUE]` | Check files on this machine against guideline files in a folder. | editorial | CLI only |
-| `papyrus guidelines diff-files <dir> --kind VALUE [--section VALUE] [--language VALUE]` | Show what saving a folder of guideline files would change. | editorial | CLI only |
-| `papyrus guidelines save-files <dir> --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE]` | Save a folder of guideline files as the next version. | editorial | CLI only |
-| `papyrus guidelines export-files <dir> --kind VALUE [--section VALUE] [--language VALUE] [--version N]` | Write a kind's guideline files to a folder. | editorial | CLI only |
-| `papyrus guidelines show-editorial-context [--section VALUE] [--story VALUE] [--assignment VALUE] [--max-characters N]` | Read the editorial context pack for a section, Story or assignment. | editorial | MCP and CLI |
+| `papyrus guidelines files check <dir> <files...> [--scopes VALUE] [--language VALUE]` | Check files on this machine against guideline files in a folder. | editorial | CLI only |
+| `papyrus guidelines files diff <dir> --kind VALUE [--section VALUE] [--language VALUE]` | Show what saving a folder of guideline files would change. | editorial | CLI only |
+| `papyrus guidelines files save-revision <dir> --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE]` | Save a folder of guideline files as the next version. | editorial | CLI only |
+| `papyrus guidelines files export <dir> --kind VALUE [--section VALUE] [--language VALUE] [--version N]` | Write a kind's guideline files to a folder. | editorial | CLI only |
+| `papyrus guidelines context show [--section VALUE] [--story VALUE] [--assignment VALUE] [--max-characters N]` | Read the editorial context pack for a section, Story or assignment. | editorial | MCP and CLI |
 | `papyrus guidelines show-policy-pack [FLAGS...]` | Print the site's effective policy pack for a desk. | cli | CLI only |
 | `papyrus guidelines import-style-profile [FLAGS...]` | Add a style profile's controls as editorial policies. | cli | CLI only |
 | `papyrus guidelines list-policies [FLAGS...]` | List the site's editorial policies. | cli | CLI only |
@@ -966,9 +966,9 @@ Deployments, costs and site settings.
 | `papyrus system site set-google-secrets [FLAGS...]` | Store a site's Google sign-in client id and secret. | cli | CLI only |
 | `papyrus system site check-google-secrets [FLAGS...]` | Check a site's Google sign-in client id and secret. | cli | CLI only |
 | `papyrus system newsroom hold [FLAGS...]` | Hold a newsroom for a move, lift the hold, or say whether it is held. | cli | CLI only |
-| `papyrus system deployments status [--limit N]` | Show the recent build and deploy jobs. | system read (site admins) | CLI only |
-| `papyrus system costs summary [--period day|week|month] [--responsibility VALUE]` | Show what the site's AI work has cost this day, week and month. | system read (site admins) | CLI only |
-| `papyrus system corpora status [--corpus-key VALUE]` | Show each corpus, its catalog file and whether it matches the records. | system read (site admins) | MCP and CLI |
+| `papyrus system deployments show [--limit N]` | Show the recent build and deploy jobs. | system read (site admins) | CLI only |
+| `papyrus system costs show [--period day|week|month] [--responsibility VALUE]` | Show what the site's AI work has cost this day, week and month. | system read (site admins) | CLI only |
+| `papyrus system corpora show [--corpus-key VALUE]` | Show each corpus, its catalog file and whether it matches the records. | system read (site admins) | MCP and CLI |
 | `papyrus system config show` | Show the site's deployed configuration and settings. | system read (site admins) | MCP and CLI |
 | `papyrus system pages rerender [FLAGS...]` | Rebuild pages from the deployed hooks, then purge what was written. | operator | CLI only |
 | `papyrus system pages project [FLAGS...]` | Project the site's pages from the content store. | operator | CLI only |

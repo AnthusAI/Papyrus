@@ -145,9 +145,9 @@ def test_system_reads_refuse_a_non_admin_principal_and_allow_the_operator():
 
 
 def test_the_configured_commands_follow_the_environment():
-    assert configured_system_commands({}) == {"system config show", "system corpora status"}
-    assert configured_system_commands({"PAPYRUS_CMS_AMPLIFY_APP_ID": "a"}) >= {"system deployments status"}
-    assert "system costs summary" not in configured_system_commands({"PAPYRUS_TENANT_ID": "t"})
+    assert configured_system_commands({}) == {"system config show", "system corpora show"}
+    assert configured_system_commands({"PAPYRUS_CMS_AMPLIFY_APP_ID": "a"}) >= {"system deployments show"}
+    assert "system costs show" not in configured_system_commands({"PAPYRUS_TENANT_ID": "t"})
     assert configured_system_commands(ENVIRONMENT) == SYSTEM_READ_COMMANDS
 
 

@@ -705,7 +705,7 @@ def step_nobody(context):
 
 
 def _command(context, flags):
-    """`papyrus stories localize STORY --language TAG` as the site runs it: the storyCommand operation writes the request for the newest published source."""
+    """`papyrus stories localizations create STORY --language TAG` as the site runs it: the storyCommand operation writes the request for the newest published source."""
     from papyrus_content import story_operations
     from papyrus_content.story_operations import Caller, Services, run_story_operation
     from papyrus_content.story_operations_test import Serving

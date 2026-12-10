@@ -102,15 +102,15 @@ _ENTRIES = dict([
      "--story LINEAGE [--version ID] [--no-suggest] [--dry-run] [--json]", "both", _DRY),
   # ---- references: tag and link -----------------------------------------------------------------------------------
   _e("references create-concept", "Make a concept and tag a Reference with it (the only way an editor makes a concept).",
-     "REF --concept NAME [--display-name TEXT] [--note TEXT] [--dry-run]  (a concept is tagged with tagged_with; to tag with a concept that exists use `references link-concept`, "
-     "to link two References use `references link-reference`)", "editor", _DRY, "curate-references"),
+     "REF --concept NAME [--display-name TEXT] [--note TEXT] [--dry-run]  (a concept is tagged with tagged_with; to tag with a concept that exists use `references concepts link`, "
+     "to link two References use `references related link`)", "editor", _DRY, "curate-references"),
   _e("references list-link-problems", "List Reference concept tags that are not the official shape (legacy related_to, no public page).",
      "(--reference ID|LINEAGE | --corpus-id ID) [--json]", "both", "reads", "checks"),
   _e("references assign-sections-automatically", "Give each accepted Reference with no section (and no person's clear) the section the site cyclotron is sure of, by the threshold learned from the approved Section proof.",
      "[--config STEERING.yml] [--doctrine DOCTRINE.yml] [--all] [--worker NAME] [--dry-run] [--json]  (--doctrine is required unless --dry-run)", "both", _DRY, ""),
   _e("references promote-to-article", "Promote a Reference into a section.", "REFERENCE --section SECTION [--actor-label NAME] [--dry-run]", "operator", _DRY, ""),
   _e("references suggest-links", "Suggest related References and concepts from the vector index, written as `suggested` links.",
-     "--corpus-id ID --reference-id ID [--dry-run]  (needs PAPYRUS_S3_VECTOR_INDEX_ARN: fails signed in; editors use `stories suggest-links` and `knowledge concepts related`)",
+     "--corpus-id ID --reference-id ID [--dry-run]  (needs PAPYRUS_S3_VECTOR_INDEX_ARN: fails signed in; editors use `stories links suggest` and `knowledge related list`)",
      "operator", _DRY, "find"),
   _e("references accept-automatically", "Run the router's automatic acceptance against one site.", "--site KEY [--corpus-key KEY] [--positive-label LABEL] [--precision P] [--latency-quantile Q] [--dry-run]", "operator", _DRY, ""),
   _e("references accept-linked", "Accept every pending Reference that is already linked to a Story, a concept or another Reference (the rule new links follow on their own).",
@@ -120,14 +120,14 @@ _ENTRIES = dict([
   # ---- stories ----------------------------------------------------------------------------------------------------
   _e("stories export-files", "Write a Story's stored body and front matter to two files, exactly what `stories save-revision` takes back. Read only.",
      "--story LINEAGE --body-file FILE --front-matter-file FILE [--version N] [--json]", "both", "reads", "write-story"),
-  _e("stories localize-all", "Find every published Story with no up-to-date translation in a language (or in every enabled language) and translate them all (operator lane or an automation). One Story is asked for with `stories localize`.",
+  _e("stories localize-all", "Find every published Story with no up-to-date translation in a language (or in every enabled language) and translate them all (operator lane or an automation). One Story is asked for with `stories localizations create`.",
      "(--language TAG | --all-languages) [--publish-clean] [--dry-run] [--concurrency N] [--ceiling-usd N] [--updated-since DATE|7d|1w] [--updated-before DATE|7d|1w] [--procedure KEY] [--automation ID] [--openai-key-parameter SSM_PARAMETER] [--json]  (one row per Story and language: saved, failed, up to date, cost)",
      "operator", _DRY, ""),
-  _e("stories list-scheduled", "List the scheduled, overdue and blocked versions soonest first, of one Story or of the site between two times.",
+  _e("stories scheduled list", "List the scheduled, overdue and blocked versions soonest first, of one Story or of the site between two times.",
      "[--story LINEAGE] [--from TIME] [--to TIME] [--state scheduled|publishing|blocked|overdue ...] [--json]", "editor", "reads", "publish"),
-  _e("stories suggest-publish-time", "Read only. The next time to schedule a Story, learned from the publication's own first-publication history (or why there is none yet).",
+  _e("stories times suggest", "Read only. The next time to schedule a Story, learned from the publication's own first-publication history (or why there is none yet).",
      "[--story LINEAGE] [--json]  (--story leaves that Story's own schedule out of the latest scheduled time)", "editor", "reads", "publish"),
-  _e("stories suggest-links", "Rank related articles, posts and References for a Story, with the command that links each.",
+  _e("stories links suggest", "Rank related articles, posts and References for a Story, with the command that links each.",
      "STORY_ID [--kinds articles,posts,references] [--limit N] [--min-score S] [--include-linked] [--json]", "both", "reads", "find"),
   _e("stories suggest-associations", "Suggest related content for a Story or a Reference: concepts named in its own text, then related articles, posts and References. Read only.",
      "(--story LINEAGE|SLUG | --reference ID) [--kinds articles,posts,references] [--limit N] [--json]  (no embedding key needed; each hit comes with its link command)", "both", "reads", "find"),
@@ -140,7 +140,7 @@ _ENTRIES = dict([
      "(a source that refuses programs: save its text and give it as sourceTextFile; only a check with no finding is recorded and closes the step)", "both", _DRY, "checks"),
   _e("stories measure-text", "Plain measurements of a Story's text from Humanus: size, structure, sourcing and the change from another version. Guidance, never a limit. Read only.",
      "[--story LINEAGE] [--body-file FILE] [--front-matter-file FILE] [--language TAG] [--json]  (--story alone: the current version against the one before it; --body-file: a draft before it is saved, against the story's current version when --story is given; a draft with no --story needs --language)", "both", "reads", "checks"),
-  _e("stories add-note", "Add a note to a Story: an agent's note (shown labelled as AI) when --agent names the agent, otherwise a person's note.",
+  _e("stories notes create", "Add a note to a Story: an agent's note (shown labelled as AI) when --agent names the agent, otherwise a person's note.",
      "STORY_ID (--body TEXT | --body-file FILE) [--agent NAME] [--summary TEXT] [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] [--reference LINEAGE] [--version N] [--author-label NAME] [--dry-run]  "
      "(--kind is for a person's note only; --author-label is for the operator lane, where nobody is signed in)", "both", _DRY, ""),
   _e("stories assign-research", "Open a research assignment for an idea Story.",
@@ -328,13 +328,6 @@ _ENTRIES.update(dict([
   _e("links", "Print the console link of a Story (one version, or the drawer), Reference, Concept, Assignment or review item. Hand the editor these links.",
      "[--story LINEAGE|SLUG [--version N|VERSION_ID]] [--reference REFERENCE_ID|LINEAGE] [--concept NAME|NODEKEY] [--assignment ID] [--review ID] [--console-url URL] [--json]", "both", "reads", "write-story"),
   # ---- pods (a folder of Markdown notes; src/papyrus/pod/) ---------------------------------------------------------------
-  _e("pods create", "Start a level 1 pod in a folder: write context.jsonld (the id base) and the generated papyrus.context.jsonld. Changes no note; refuses a folder that already has context.jsonld.",
-     "POD --id-base URL [--namespace URL]", "files", "local"),
-  _e("pods generate-ids", "Print new permanent ids for notes, each the pod's id base and a random identifier (never made from a file name). Writes nothing.", "POD [N]", "files", "reads"),
-  _e("pods check", "Report a pod's level and every problem: ids, types, keys, links, the context files. Reads only; exits 1 when there is any problem.", "POD", "files", "reads"),
-  _e("pods build", "Refuses a pod that names a site (building a site from a pod is not part of papyrus pods yet); nothing is built.", "POD", "files", "reads"),
-  _e("pods load", "Load a pod's notes into a site as private newsroom data under the pod's commit. In a pod with a site, a note whose front matter says stage: published is then published through the site's publish step "
-     "(every publish rule still applies; a refused one is reported and the note stays loaded).", "POD [--dry-run] [--tenant ID]", "both", "dry-run"),
   # ---- system account (infra/account.yaml; src/papyrus/account/, infra/pipeline/account_definition.py) ------------------------------
   _e("system account plan", "Read the live AWS account against the account definition (infra/account.yaml) and say, for every stack, 'no changes' or the field and kind of drift (template, parameter, discovery). Read calls only: describe, get-template and the discovery lists.",
      "[--definition PATH] [--check]", "account", "reads"),
@@ -377,7 +370,7 @@ _ENTRIES.update(dict([
   _e("system cyclotron evaluate-promotion", "Compare a trained classifier version's held-out probabilities with the statistical promotion rule.",
      "--classifier reference-link-fit|idea-pack-fit --corpus-id ID --predictions FILE --store DIR [--held-out-share 0.3]", "both", "reads"),
   # ---- figures: the site's design system (tokens, fonts, mapping and worked examples, kept in the backend) -------------------------
-  _e("figures show-design-system", "Show the design system the site stores: its version, roles, fonts, worked examples and figure settings (or that it has none). Also on the hosted papyrus tool.",
+  _e("figures design show", "Show the design system the site stores: its version, roles, fonts, worked examples and figure settings (or that it has none). Also on the hosted papyrus tool.",
      "[--version N] [--json]", "both", "reads", "check-a-figure"),
   _e("figures download-design-system", "Write the stored design system into a folder, exactly as it was published (text verbatim, fonts as files, settings.json when set).",
      "DIR [--version N] [--force]  (DIR must be new or empty unless --force; the folder works as `figures render --design-system DIR`)", "both", "local", "check-a-figure"),

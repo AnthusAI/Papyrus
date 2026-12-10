@@ -1,7 +1,7 @@
 """The evidence behind the checklist step ``rated`` (docs/story-procedure.md, "The Rated step").
 
 A site can require that a Story is rated before it publishes: the design-system setting ``publishRequiresRating`` (true or false; off when unset, so no
-site is held to it unless it turns it on). Pure over a small dict of inputs read once (``inputs_for_item``), so the checklist, ``papyrus stories next-steps`` and
+site is held to it unless it turns it on). Pure over a small dict of inputs read once (``inputs_for_item``), so the checklist, ``papyrus stories procedure show`` and
 the publish gate all give the same answer. The step is done when the Story has an editor's star rating of 1 to 5 recorded by a person (``starRating`` with
 ``starRatedBy``, set with ``papyrus stories set-rating``). A rating of 0 clears it, and a prediction made by a model is a different record that never counts.
 """

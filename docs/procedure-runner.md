@@ -76,7 +76,7 @@ For each request, the runner does these steps:
    without a reason, or any other value, is recorded as `failed` with the reason `invalid_outcome`. A procedure error is
    `failed` with `procedure_error` (`timed_out` for a deadline). `unknown` is never set here: only settling an interrupted
    run sets it. Runs recorded before outcomes have none and are shown as "Recorded before outcomes"; they are not rewritten.
-   `papyrus procedures list-runs` and the console show each outcome as a word with a mark (✓ Did it, – Nothing to do, ? Asked,
+   `papyrus procedures runs list` and the console show each outcome as a word with a mark (✓ Did it, – Nothing to do, ? Asked,
    ✗ Failed, ! Outcome unknown). **Release order:** the site backend (which carries the new `ProcedureRun` fields,
    including `wakeKey`) goes out before the runner image and the CLI that write them.
 7. **Before anything is loaded, the runner reads the site's agent policy** (PPY-c8175e; `agent_policy/run_gate.py`). It reads the
@@ -92,7 +92,7 @@ For each request, the runner does these steps:
      `rung` it was decided under. A run that starts records the same three fields on its finished record.
    * A policy that cannot be read (S3 or the API fails, or the body does not match its hash) fails the run with the reason
      `policy_unreadable`. There is no fallback that starts a run anyway.
-   * A run a person starts in their own session (`papyrus stories localize`) uses `PersonStart`: a person's action is never limited by
+   * A run a person starts in their own session (`papyrus stories localizations create`) uses `PersonStart`: a person's action is never limited by
      an agent's rung, and its record carries no responsibility or rung.
    * **An agent's run knows its own policy.** When the decision starts a run, the runner puts one entry in the child's environment, `PAPYRUS_AGENT_RUN`
      (`agent_gate/run_context.py`): the run id, the responsibility, the policy as read for this run and the moment the child is stopped. A procedure that must
@@ -215,7 +215,7 @@ The second prints, and exits 0 only when the second answer was a duplicate of th
 ```
 
 If the site answers anything else, the command exits non-zero with `Expected created, then duplicate of <run id>; got ...` and still finishes the first
-record. Record the JSON on PPY-a5513c and PPY-567bf9. A second look at the site (`papyrus procedures list-runs`, or the console's recent runs
+record. Record the JSON on PPY-a5513c and PPY-567bf9. A second look at the site (`papyrus procedures runs list`, or the console's recent runs
 for the procedure) shows exactly one record for that wake key, with the outcome `nothing` and the reason `wake_guard_check`. Run it again with a
 new time in the key for another proof; never reuse a request id.
 
@@ -391,7 +391,7 @@ To run a procedure by hand, use `papyrus procedures run` (or Run now in the cons
 
 The runner may call a newsroom's API only if the role's `PublicationNewsrooms` statement names it. To grant a new site: add its `<Site>ApiId` parameter and its two resources (every Query field, every Mutation field) to
 `infra/procedures/papyrus-procedure-runner.yaml`, add its `ApiId<Site>` output to `infra/monitoring/papyrus-monitoring.yaml`, and its `<Site>ApiId` parameter line to the runner entry in `infra/pipeline/stacks.json`. Merge; the release's change set modifies only the runner role.
-No image rebuild is needed for a grant. The first run of a procedure on a newly granted newsroom shows in `papyrus procedures list-runs`; an AppSync "not authorized" error on a run means the grant is not live.
+No image rebuild is needed for a grant. The first run of a procedure on a newly granted newsroom shows in `papyrus procedures runs list`; an AppSync "not authorized" error on a run means the grant is not live.
 
 ## Limits
 

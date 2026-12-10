@@ -1,7 +1,7 @@
 """Every `papyrus <group> <verb>` the documentation shows is a command the registry knows (PPY-8e3e05 audit, 2026-12-10).
 
 The guides and the agent CLI guide have their own drift tests (flags included); this one covers the prose in AGENTS.md and docs/, which named commands that
-were renamed or never built (`renderers markus-build`, `references import`, `stories references`). Plans, designs, archives and hand-off notes describe what
+were renamed or never built (`renderers markus-build`, `references import`, `stories rename`). Plans, designs, archives and hand-off notes describe what
 was proposed or done at the time, so they are not read.
 """
 from __future__ import annotations

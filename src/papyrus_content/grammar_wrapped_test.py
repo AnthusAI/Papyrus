@@ -72,8 +72,13 @@ def test_a_site_set_in_the_environment_that_is_not_signed_in_does_not_refuse_a_v
     monkeypatch.setattr(navigation_commands, "cli_site_entries", lambda: [])
     monkeypatch.setattr(grammar_cli, "_call_function", lambda target, argv: ran.append((target.words, argv)) or 0)
     err = io.StringIO()
-    status = grammar_cli.run(list(verb.path), out=io.StringIO(), err=err)
-    assert status == 0 and ran == [(verb.words, [])], err.getvalue()
+    arguments = ["./notes"] if verb.noun == "pods" and verb.words != "pods create" else []
+    if verb.words == "pods create":
+        arguments = ["./notes", "--id-base", "https://example.org/id/"]
+    if verb.words == "pods generate-ids":
+        arguments = ["./notes", "3"]
+    status = grammar_cli.run([*verb.path, *arguments], out=io.StringIO(), err=err)
+    assert status == 0 and ran == [(verb.words, arguments)], err.getvalue()
 
 
 def test_a_verb_that_does_use_a_site_is_still_refused_for_a_site_that_is_not_signed_in(monkeypatch):

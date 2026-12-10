@@ -62,7 +62,7 @@ def test_operation_backed_verbs_derive_their_flags_from_the_operation_table():
         assert command.writes == ("reads" if item.effect == "read" else "writes") and command.handler == "run_operation"
     budget = BY_ROUTE["announcements:set-budget"]
     assert set(budget.required) == {"budget"} and set(budget.optional) == {"billingCycleDay"}
-    update = BY_ROUTE["announcements:update-settings"]
+    update = BY_ROUTE["announcements:settings-update"]
     assert {"changes", "mode", "budget", "billingCycleDay", "requireReviewedSource", "labelConfirmed"} <= set(update.optional) and not update.required
 
 
@@ -89,8 +89,8 @@ def test_person_only_procedure_verbs_answer_human_required_to_an_agent_and_run_f
     monkeypatch.setattr(StaffReads, "_operation_handlers", fake_handlers(**handlers))
     monkeypatch.setattr(actor_identity, "actor_kind", lambda *a, **k: "person")
     cases = {"procedures_wake": {"agent": "fact-checker", "subject": "story-1", "reason": "again"}, "procedures_redirect": {"agent": "fact-checker", "subject": "story-1", "say": "dates first"},
-             "procedures_wake-overdue": {"record": "Delivery", "id": "d-1", "reason": "missed"}, "procedures_pause": {"reason": "wrong"}, "procedures_resume": {"reason": "fixed"},
-             "procedures_undo-run": {"run": "run-1", "reason": "oops"}}
+             "procedures_overdue-wake": {"record": "Delivery", "id": "d-1", "reason": "missed"}, "procedures_pause": {"reason": "wrong"}, "procedures_resume": {"reason": "fixed"},
+             "procedures_runs-undo": {"run": "run-1", "reason": "oops"}}
     for route, arguments in cases.items():
         with pytest.raises(command_runner.ToolError) as refused:
             as_tool(AGENT, route, arguments, staff())
@@ -105,7 +105,7 @@ def test_a_stale_delivery_version_is_reported_as_stale_revision(monkeypatch):
 
     monkeypatch.setattr(StaffReads, "_operation_handlers", fake_handlers(announcements_draft=stale))
     with pytest.raises(command_runner.ToolError) as refused:
-        as_tool(AGENT, "announcements_save-draft", {"delivery": "d-1", "replaces": 2, "text": "Hello"}, staff())
+        as_tool(AGENT, "announcements_save-revision", {"delivery": "d-1", "replaces": 2, "text": "Hello"}, staff())
     assert refused.value.code == "stale_revision" and "version 3" in refused.value.message
 
 
@@ -114,12 +114,12 @@ def test_update_settings_merges_the_body_document_with_flags(monkeypatch):
     monkeypatch.setattr(StaffReads, "_operation_handlers", fake_handlers(announcements_settings_set=lambda arguments, caller: seen.append(arguments) or Outcome({"saved": True}, "pub"),
                                                                        announcements_settings_check=lambda arguments, caller: seen.append(arguments) or Outcome({"checked": True}, "pub")))
     document = "rules:\n  - storyTypes: [post]\n    minStars: 4\nmode: dry_run\nprices:\n  createPost: 1\n"
-    as_tool(PERSON, "announcements_update-settings", {"changes": document, "mode": "on"}, staff())
+    as_tool(PERSON, "announcements_settings-update", {"changes": document, "mode": "on"}, staff())
     assert seen[0]["mode"] == "on" and seen[0]["rules"] == [{"storyTypes": ["post"], "minStars": 4}] and seen[0]["prices"] == {"createPost": 1} and "changes" not in seen[0]
-    as_tool(PERSON, "announcements_check-settings", {"changes": document}, staff())
+    as_tool(PERSON, "announcements_settings-check", {"changes": document}, staff())
     assert seen[1]["mode"] == "dry_run"
     with pytest.raises(command_runner.InvalidArgument):
-        as_tool(PERSON, "announcements_update-settings", {"changes": "- a\n- b\n"}, staff())
+        as_tool(PERSON, "announcements_settings-update", {"changes": "- a\n- b\n"}, staff())
 
 
 def test_set_budget_sends_only_budget_and_cycle_day(monkeypatch):
@@ -152,7 +152,7 @@ def test_procedures_list_and_run_use_the_site_api_signed_in_and_the_direct_path_
                                       "lastRun": {"runId": "r-2", "status": "completed", "outcome": "done", "startedAt": "2026-12-07T10:00:00Z"}}]}
     shown = as_tool(AGENT, "procedures_show", {"id": "daily-digest"}, adapter)["procedure"]
     assert shown["lastRun"]["runId"] == "r-2" and "runs" not in shown
-    assert as_tool(AGENT, "procedures_list-runs", {"id": "daily-digest", "limit": 1}, adapter)["runs"][0]["runId"] == "r-2"
+    assert as_tool(AGENT, "procedures_runs-list", {"id": "daily-digest", "limit": 1}, adapter)["runs"][0]["runId"] == "r-2"
     with pytest.raises(command_runner.NotFound):
         as_tool(AGENT, "procedures_show", {"id": "missing"}, staff(Client(AutomationOverview=lambda v: answered("automationOverview", {"state": "empty", "automations": []}))))
     started = as_tool(AGENT, "procedures_run", {"id": "daily-digest", "input": {"day": "2026-12-07"}}, adapter)
@@ -181,12 +181,12 @@ def test_show_run_lists_writes_and_says_why_when_it_cannot(monkeypatch):
 
     row = {"id": "run-1", "runStatus": "completed", "startedAt": "2026-12-07T10:00:00Z", "output": {"result": {"writes": [{"kind": "rating_suggestion", "id": "story-1", "operation": "ratings_suggest", "stars": 4}]}}}
     monkeypatch.setattr(automations, "read_run", lambda client, run_id: dict(row) if run_id == "run-1" else ({**row, "runStatus": "failed"} if run_id == "run-2" else None))
-    shown = as_tool(AGENT, "procedures_show-run", {"run": "run-1"}, staff())["run"]
+    shown = as_tool(AGENT, "procedures_runs-show", {"run": "run-1"}, staff())["run"]
     assert shown["writes"] == [{"kind": "rating_suggestion", "id": "story-1", "operation": "ratings_suggest", "says": "Suggested 4 stars for story-1."}] and shown["writesNote"] is None
-    failed = as_tool(AGENT, "procedures_show-run", {"run": "run-2"}, staff())["run"]
+    failed = as_tool(AGENT, "procedures_runs-show", {"run": "run-2"}, staff())["run"]
     assert failed["writes"] is None and "not completed" in failed["writesNote"]
     with pytest.raises(command_runner.NotFound):
-        as_tool(AGENT, "procedures_show-run", {"run": "run-9"}, staff())
+        as_tool(AGENT, "procedures_runs-show", {"run": "run-9"}, staff())
 
 
 # --- monitors --------------------------------------------------------------------------------------------------------------------------------

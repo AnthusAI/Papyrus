@@ -6,7 +6,7 @@ A DynamoDB stream on ``LocalizationRequest`` invokes it (``amplify/functions/loc
   the Automation it names, by the same code as "Run now" (``automations.run_now``): the automation's limits, the router's publication and model key all
   apply. A record is claimed with a conditional write (``wanted`` to ``started``) before its run is invoked, so two overlapping batches never start one
   run twice. When the automation is at its limit of runs at a time the rest stay ``wanted``: the next record to change (a run that ends is one) starts them.
-  A record naming no automation (a person's ``papyrus stories localize`` run in process) is not the dispatcher's and is left alone.
+  A record naming no automation (a person's ``papyrus stories localizations create`` run in process) is not the dispatcher's and is left alone.
 * **publish** what a run saved cleanly. A record that just became ``saved`` with ``publish`` set asks the content-actions function to publish its
   translation (task ``publish-localization``), which publishes through the ordinary path and builds the page when the language is public.
 
@@ -62,7 +62,7 @@ def drain(client, *, reader, writer, invoke, site_endpoint: str | None, now: str
         automation = automations[automation_id]
         stamp = now or _now()
         if automation is None:
-            desired_state.record_outcome(client, row, state="failed", reason=f"The automation {automation_id} does not exist. Create it (docs/automations.md) and run `papyrus stories localize --all`.")
+            desired_state.record_outcome(client, row, state="failed", reason=f"The automation {automation_id} does not exist. Create it (docs/automations.md) and run `papyrus stories localizations create --all`.")
             outcome["status"] = "failed"
             continue
         claimed = client.update_record_if(desired_state.MODEL, {"id": row["id"], "state": "started", "reason": None, "updatedAt": stamp},

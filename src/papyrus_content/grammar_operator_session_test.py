@@ -56,7 +56,7 @@ def test_the_wrapped_verbs_answer_help_with_lane_and_writes_and_never_run(monkey
     assert len(verbs) >= 32
     for verb in verbs:
         status, out, err = run(*verb.path, "--help", enforce_root_guard=lambda args: (_ for _ in ()).throw(AssertionError("root guard")))
-        assert status == 0 and "Lane:" in out and "Writes:" in out and out.startswith("Usage: papyrus "), (verb.words, out, err)
+        assert status == 0 and "Lane:" in out and ("Writes:" in out or "Reads only" in out or "Changes the site" in out) and out.startswith("Usage: papyrus "), (verb.words, out, err)
 
 
 @pytest.mark.parametrize("name", SESSION)
@@ -129,16 +129,16 @@ DESIGN = {"publication": "pub", "version": 2, "itemId": "item-2", "contentHash":
 def test_the_hosted_papyrus_tool_serves_figures_show_design_system(monkeypatch):
     from .figures import design_system_cli, records
 
-    verb = BY_PATH[("figures", "show-design-system")]
+    verb = BY_PATH[("figures", "design", "show")]
     assert verb.words not in __import__("papyrus_content.staff_visuals", fromlist=["x"]).HOSTED_UNAVAILABLE_COMMANDS
     stored = type("Stored", (), {})()
     monkeypatch.setattr(records, "open_records", lambda client=None: object())
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored if version != 9 else None)
     monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
     staff = command_runner.StaffReads(client=object())
-    result = command_runner.run_command(command_runner.Principal("staff", "ada", is_operator=False), "figures show-design-system", {}, staff=staff)
+    result = command_runner.run_command(command_runner.Principal("staff", "ada", is_operator=False), "figures design show", {}, staff=staff)
     assert result["designSystem"] == DESIGN and "download-design-system" in result["next"]
-    none = command_runner.run_command(command_runner.Principal("staff", "ada", is_operator=False), "figures show-design-system", {"version": 9}, staff=staff)
+    none = command_runner.run_command(command_runner.Principal("staff", "ada", is_operator=False), "figures design show", {"version": 9}, staff=staff)
     assert none["designSystem"] is None
 
 
@@ -150,11 +150,11 @@ def test_the_hosted_papyrus_tool_and_the_command_line_both_serve_the_design_syst
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored)
     monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
     staff = command_runner.StaffReads(object())
-    tool = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus", {"command": "figures show-design-system"}, staff=staff)
+    tool = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus", {"command": "figures design show"}, staff=staff)
     assert tool["ok"] is True and tool["result"]["designSystem"] == DESIGN
-    status, out, _ = run("figures", "show-design-system", client=object())
+    status, out, _ = run("figures", "design", "show", client=object())
     assert status == 0 and out.splitlines() == design_system_cli.show_lines(DESIGN)
-    status, out, _ = run("figures", "show-design-system", "--json", client=object())
+    status, out, _ = run("figures", "design", "show", "--json", client=object())
     assert json.loads(out) == tool
 
 
@@ -162,9 +162,9 @@ def test_show_design_system_prints_the_lines_it_always_printed():
     from .figures.design_system_cli import NONE_SAYS, show_lines
 
     lines = show_lines(DESIGN)
-    assert lines[0] == "figures\tshow-design-system\tpub\tversion 2\titem-2"
-    assert "figures\tshow-design-system\tfonts\tfonts/D.ttf (10 bytes)" in lines and "figures\tshow-design-system\tsettings\trequireDarkFigures = true" in lines
-    assert lines[-1].startswith("figures\tshow-design-system\tnext\t") and "papyrus figures download-design-system DIR" in lines[-1]
+    assert lines[0] == "figures\tdesign-show\tpub\tversion 2\titem-2"
+    assert "figures\tdesign-show\tfonts\tfonts/D.ttf (10 bytes)" in lines and "figures\tdesign-show\tsettings\trequireDarkFigures = true" in lines
+    assert lines[-1].startswith("figures\tdesign-show\tnext\t") and "papyrus figures download-design-system DIR" in lines[-1]
     assert show_lines(None) == [NONE_SAYS] and "papyrus figures publish-design-system DIR --reason TEXT" in NONE_SAYS
 
 
@@ -183,7 +183,7 @@ def test_a_wrapped_verb_that_fails_for_missing_arguments_prints_its_usage_with_t
     from papyrus.operator.help_dispatch import print_usage_for_error
 
     print_usage_for_error(["pods", "check"], ValueError("papyrus pods check requires POD, the folder of notes."))
-    assert "Usage: papyrus pods check POD" in capsys.readouterr().err
+    assert "Usage: papyrus pods check <pod>" in capsys.readouterr().err
 
 
 def test_every_wrapped_function_is_importable():

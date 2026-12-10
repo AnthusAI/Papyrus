@@ -123,7 +123,7 @@ def test_help_after_other_arguments_is_still_help(forbidden_world, flag):
         ["system", "content", "list-published", "articles", "--limit", "5", flag],
         ["references", "backfill-feed-keys", "--site", "a.anth.us", flag],
         ["references", "show", "--backend", "cloud", flag],
-        ["--site", "a.anth.us", "stories", "move-stage", "x", "--stage", "idea", flag],
+        ["--site", "a.anth.us", "stories", "set-stage", "x", "--stage", "idea", flag],
     ):
         status, out, _ = run(cli.main, args)
         assert status == 0, args
@@ -154,7 +154,7 @@ def test_every_references_knowledge_and_guidelines_command_answers_help_with_its
 
 def test_a_group_lists_its_commands(forbidden_world):
     for group, expected in (("knowledge", ["concepts", "wiki", "corpus"]),
-                            ("references", ["show", "read-text", "approve"])):
+                            ("references", ["show", "text", "approve"])):
         status, out, _ = run(cli.main, [group, "--help"])
         assert status == 0
         for name in expected:

@@ -1,4 +1,4 @@
-"""The commands ``stories next-steps`` suggests are commands the grammar accepts, quoted and complete."""
+"""The commands ``stories procedure show`` suggests are commands the grammar accepts, quoted and complete."""
 from __future__ import annotations
 
 import pytest
@@ -39,7 +39,7 @@ def test_every_suggestion_parses_in_the_grammar():
     for entry in found:
         parsed = parse_command(tokenize(with_needs(entry)), body="x" if entry["body"] else None)
         assert isinstance(parsed, Run), entry
-        assert parsed.verb.words in {"stories save-revision", "stories set-rating", "stories request-publish", "stories publish", "stories complete-step", "stories move-stage"}
+        assert parsed.verb.words in {"stories save-revision", "stories set-rating", "stories request-publish", "stories publish", "stories steps complete", "stories set-stage"}
         if {"--reason", "--stars"} & set(entry["needs"]):   # without a value the grammar requires, the line fails only on what is missing (the findings of a review are checked by the site)
             with pytest.raises(CommandLineError) as missing:
                 parse_command(tokenize(entry["command"]), body="x" if entry["body"] else None)
@@ -55,7 +55,7 @@ def test_suggestions_quote_the_revision():
 def test_a_lineage_id_with_a_space_or_a_quote_cannot_break_out_of_the_line():
     odd = "story 1; rm -rf /"
     for entry in suggestions(odd, CURRENT, STEPS, next_stage="copywriting"):
-        assert tokenize(entry["command"])[3] == odd
+        assert odd in tokenize(entry["command"])
 
 
 def test_person_review_steps_need_an_instruction():
@@ -73,7 +73,7 @@ def test_closed_steps_and_steps_no_agent_does_by_hand_get_no_suggestion():
 def test_the_board_stage_after_the_current_one_is_a_move_stage_command_and_the_last_has_none():
     assert next_stage_after("idea") == "assignment" and next_stage_after("typesetting") is None and next_stage_after("published") is None
     move = every()[-1]
-    assert move["step"] is None and "stories move-stage story-1" in move["command"] and move["command"].endswith("--stage copywriting")
+    assert move["step"] is None and "stories set-stage story-1" in move["command"] and move["command"].endswith("--stage copywriting")
 
 
 def test_step_templates_print_grammar_commands():
@@ -86,4 +86,4 @@ def test_step_templates_print_grammar_commands():
             continue
         words = line.split()
         if words[1] == "stories":
-            assert tuple(words[1:3]) in BY_PATH, line
+            assert tuple(words[1:3]) in BY_PATH or tuple(words[1:4]) in BY_PATH, line

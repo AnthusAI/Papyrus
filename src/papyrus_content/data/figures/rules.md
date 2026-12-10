@@ -142,7 +142,7 @@ A Story may be translated into other languages. The translation's alt text and c
 - **A text-free composition** (an illustration, a pattern, a shape arrangement) needs nothing from anyone.
 - **When words are unavoidable, keep them few and separable**: a word or two per label (the 25-character limit is a ceiling, not a target), one `<text>` per label, never a sentence, never text baked into a raster layer or drawn as paths. Leave room: the same label is often 30 to 40 percent longer in another language, so a shape that holds a label should have spare width, and a label that would need two lines in a longer language should have the room for them.
 - `papyrus figures render` says `embedded text` in a note when a figure holds words. The note is advice, not a problem; it never fails the figure.
-- **Localizing is optional**: a translation with no variant shows the original, complete with translated alt text and caption. Make a variant (`papyrus figures localize`) only when the words matter to the reader and the picture is worth the extra check; never hold a translation or a publish for it.
+- **Localizing is optional**: a translation with no variant shows the original, complete with translated alt text and caption. Make a variant (`papyrus figures variants create`) only when the words matter to the reader and the picture is worth the extra check; never hold a translation or a publish for it.
 
 ## 9. Density
 

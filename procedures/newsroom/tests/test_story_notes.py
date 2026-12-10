@@ -1,4 +1,4 @@
-"""`papyrus stories add-note`: a person's note (a Message) and, with an agent's name, an AI agent's note (never a Message)."""
+"""`papyrus stories notes create`: a person's note (a Message) and, with an agent's name, an AI agent's note (never a Message)."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ class StoredBodies:
 
 
 def run_note(client, *, signed_in: bool, **arguments) -> tuple[dict | None, BaseException | None]:
-    """The core `stories add-note` runs, on the signed-in lane (a person at the newsroom) or the operator lane (AWS credentials)."""
+    """The core `stories notes create` runs, on the signed-in lane (a person at the newsroom) or the operator lane (AWS credentials)."""
     arguments.setdefault("body", "x")
     try:
         return story_commands.add_story_note(client, LINEAGE, operator=not signed_in, **arguments), None

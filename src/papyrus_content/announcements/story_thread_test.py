@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from papyrus_content.announcements import delivery_text, edit_handlers, story_thread, thread
+from papyrus_content.announcements import delivery_text, edit_handlers, public_paths, story_thread, thread
 from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.deliveries import Deliveries, Plan
 from papyrus_content.announcements.delivery_versions import Versions
@@ -35,15 +35,16 @@ WRITTEN = [{"text": "A box can keep a secret.", "kind": "lead", "picture": None}
 class World:
     def __init__(self, monkeypatch, *, published=False, stars=5):
         monkeypatch.setattr(edit_handlers, "_publication", lambda client: "publication")
+        monkeypatch.setattr(public_paths, "_cache", {})
         self.backend = StoryRecordsBackend()
         self.files = MemoryDeliveryFiles(self.backend)
         self.deliveries = Deliveries(self.backend, self.files)
         self.announcements = Announcements(self.backend, self.deliveries)
         self.backend.add_story("live", stars=stars, published=published, body=BODY, summary="A secret.")
-        self.handlers = edit_handlers.signed_in_handlers(client_factory=lambda: self.backend, files=self.files, clock=lambda: NOW)
+        self.handlers = edit_handlers.signed_in_handlers(client_factory=lambda: self.backend, files=self.files, clock=lambda: NOW, sitemap=self.backend.sitemap())
         self.environ = {"SITE_ORIGIN": ORIGIN}
         self.handlers["announcements_thread_start"] = lambda arguments, caller: edit_handlers.thread_start(self.backend, arguments, caller, None, self.files, NOW, account=lambda client: "mom",
-                                                                                                           environ=self.environ)
+                                                                                                           environ=self.environ, sitemap=self.backend.sitemap())
 
     def start(self, **arguments):
         return execute("announcements_thread_start", {"story": "live", **arguments}, PERSON, self.handlers)

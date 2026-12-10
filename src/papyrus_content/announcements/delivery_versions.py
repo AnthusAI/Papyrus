@@ -240,12 +240,16 @@ class Versions:
         return Saved(dict(row), dict(entry), UNCHANGED, f"This save was already made as version {entry['number']}.")
 
     def save(self, delivery_id: str, *, replaces: int, text: str | None = None, image_key: Any = dt.KEEP, by: str, owner: str = dt.HUMAN,
-             checks: Sequence[Mapping[str, Any]] = (), now: str | None = None, preferred_only: bool = False, posts: Sequence[Mapping[str, Any]] | None = None) -> Saved:
+             checks: Sequence[Mapping[str, Any]] = (), now: str | None = None, preferred_only: bool = False, posts: Sequence[Mapping[str, Any]] | None = None,
+             released: Callable[[dict[str, Any]], Sequence[str]] | None = None, check: Callable[[str], None] | None = None) -> Saved:
         """Save the words (and the picture) as the next version, naming the version read. ``text`` None keeps the words (a change of picture only).
 
         A person's save marks the blocks it changed as theirs and pinned; a block that is in the version it replaces word for word keeps its flags wherever it moved. A machine's
         (``owner`` machine) is laid over the pinned blocks, which come out unchanged. Refused as ``StaleVersion`` when the Delivery is not at ``replaces``, as ``Locked`` after the
-        lock, and (for a machine) as ``NotEditable`` while an attempt is open; for a person an open attempt makes it a preferred version."""
+        lock, and (for a machine) as ``NotEditable`` while an attempt is open; for a person an open attempt makes it a preferred version.
+
+        ``released(row)`` names blocks that are pinned on the record but are nobody's words (a thread's seed, ``seed_blocks``): a machine's save is not laid over them. ``check(text)`` is
+        called with the words that would be saved, after they are laid over what a person pinned, and refuses (raises) when they break a rule."""
         def compose(row: dict[str, Any], head: dict[str, Any] | None, head_text: str, number: int) -> Composed:
             image = (head.get("imageKey") if head else row.get("imageKey")) if image_key is dt.KEEP else image_key
             given = head_text if text is None else text
@@ -253,8 +257,14 @@ class Versions:
             current_texts = dt.split_blocks(head_text)
             current = list(zip(current_texts, dt.flags_of(head, current_texts)))
             if owner == dt.HUMAN:
+                if check is not None:
+                    check(given)
                 return Composed(texts, dt.person_flags(current, texts), image, text=given, posts=posts)
+            free = set(released(row)) if released is not None else set()
+            current = [(block, dt.MACHINE_FLAGS if block in free else flag) for block, flag in current]
             merged, flags = dt.merge_redraft(current, texts)
+            if check is not None:
+                check(dt.join_blocks(merged))
             if posts is not None:
                 try:
                     thread.with_words(posts, dt.join_blocks(merged), row["id"])
@@ -286,22 +296,40 @@ class Versions:
             raise RecordError(f"{row['id']} is a single post, not a thread: its words are saved with save-draft.")
         return thread.posts_in(row, entry, self.text_of_version(row, number))
 
+    def seed_blocks(self, row: Mapping[str, Any]) -> list[str]:
+        """The blocks of a thread's seed: the one post start-thread writes when no posts are given (the Story's link alone, version 1). It is nobody's words, so it is never a person's pin,
+        though a thread started before PPY-002ba6 recorded it as one; an agent's save replaces it."""
+        first = dt.entry_of(row, 1)
+        posts = (first or {}).get(thread.POSTS) or []
+        if len(posts) != 1 or posts[0].get("kind") != thread.LINK_POST or posts[0].get("picture"):
+            return []
+        return dt.split_blocks(self.text_of_version(row, 1))
+
     def save_thread(self, delivery_id: str, *, replaces: int, posts: Any, available: Sequence[thread.Illustration], by: str, owner: str = dt.HUMAN,
-                    now: str | None = None) -> Saved:
+                    now: str | None = None, link: str | None = None) -> Saved:
         """Save the whole thread as the next version. ``posts`` is the list as a person or an agent gives it (``thread.parse_posts``); it is refused with every problem, and nothing is saved,
-        unless it meets every rule (``thread.validate``): the Story's link once and only in the last post, each picture one of ``available`` (the Story's published illustrations)
-        with alt text and used once, each post within X's weight, and at least two posts. Adding, removing and reordering posts and attaching, replacing or removing a picture are all
-        saves. The words are derived from the posts; a save names the version it replaces and follows every rule of an ordinary save (the lock, an open attempt, a stale version)."""
-        try:
-            row = self.row(delivery_id)
-            self._mode(row, replaces, owner, False)   # a Delivery that cannot be edited, or has moved on, says so before the thread is looked at
-            link = thread.canonical_link(self.thread_posts(row))
-            checked = thread.validate(thread.parse_posts(posts, available), link=link, available=available)
-            return self.save(delivery_id, replaces=replaces, text=thread.words_of(checked), by=by, owner=owner, posts=thread.structure_of(checked), now=now)
-        except (StaleVersion, Locked, NotEditable) as refused:
-            if owner != dt.MACHINE:
-                raise
-            return Saved(self.row(delivery_id), None, DROPPED, f"Dropped: {refused}")   # a machine's draft is never saved over a person's newer version
+        unless the thread that would be saved meets every rule (``thread.validate``): the Story's link (``link``, its published canonical URL; the link the thread carries when None) once and
+        only in the last post, each picture one of ``available`` (the Story's illustrations) with alt text and used once, each post within X's weight, and at least two posts. Adding,
+        removing and reordering posts and attaching, replacing or removing a picture are all saves. The words are derived from the posts; a save names the version it replaces and follows
+        every rule of an ordinary save (the lock, an open attempt, a stale version), refused in words, never dropped.
+
+        An agent's save (``owner`` machine) replaces what an agent or start-thread wrote and keeps a person's pinned posts word for word; the thread that comes out is the one checked, so a
+        pinned post that breaks a rule, or that does not fit the posts given, refuses the save and names the post for a person to change."""
+        row = self.row(delivery_id)
+        self._mode(row, replaces, owner, False)   # a Delivery that cannot be edited, or has moved on, says so before the thread is looked at
+        expected = link if link is not None else thread.canonical_link(self.thread_posts(row))
+        checked = thread.validate(thread.parse_posts(posts, available), link=expected, available=available)
+        structure = thread.structure_of(checked)
+
+        def check(text: str) -> None:
+            try:
+                laid = thread.with_words(structure, text, row["id"])
+            except thread.ThreadMismatch as changed:
+                raise thread.ThreadRefused([f"A person pinned words in {row['id']} that are not in the posts you gave, and they are kept word for word, so the thread would not be the one you "
+                                            f"wrote ({changed}); ask a person to change or unpin them (change-pinned-block)"]) from changed
+            thread.validate(laid, link=expected, available=available)
+
+        return self.save(delivery_id, replaces=replaces, text=thread.words_of(checked), by=by, owner=owner, posts=structure, now=now, released=self.seed_blocks, check=check)
 
     def change_pinned(self, delivery_id: str, *, replaces: int, block: int, by: str, text: str | None = None, unpin: bool = False, now: str | None = None) -> Saved:
         """A person changes the words of a pinned block, or unpins it, as the next version. A block that is not pinned is edited with an ordinary save."""

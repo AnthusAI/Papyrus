@@ -80,7 +80,9 @@ def _placeholder(rule: dict, name: str) -> str:
 def verb_schema(verb: Verb, cli: bool = False) -> dict[str, Any]:
     """The verb's argument schema. ``cli`` adds the operator-only arguments the verb's ``cli_flags`` name, and no other operator argument."""
     if verb.cli_function:
-        return {"type": "object", "properties": {}, "required": [], "additionalProperties": True}
+        if verb.options is None:
+            return {"type": "object", "properties": {}, "required": [], "additionalProperties": True}
+        return {"type": "object", "properties": dict(verb.options), "required": list(verb.required), "additionalProperties": False}
     schema = verb.command.schema_for(False)
     if not (cli and verb.cli_flags):
         return schema
@@ -109,11 +111,13 @@ def _positional_label(item, optional: bool = False) -> str:
 
 def positional_is_optional(verb: Verb, item) -> bool:
     """A positional the schema does not require (``knowledge concepts search`` takes none with ``--list``)."""
-    return not verb.cli_function and item.name not in verb.command.schema_for(False)["required"] and item.name not in verb.required
+    if verb.cli_function:
+        return item.name not in verb.required
+    return item.name not in verb.command.schema_for(False)["required"] and item.name not in verb.required
 
 
 def usage_line(verb: Verb, cli: bool = False) -> str:
-    if verb.cli_function:
+    if verb.cli_function and verb.options is None:
         return f"papyrus {verb.words} [FLAGS...]"
     required, optional = _flag_items(verb, cli)
     return " ".join(["papyrus", verb.words, *(_positional_label(item, positional_is_optional(verb, item)) for item in verb.positionals), *required, *optional])
@@ -126,6 +130,9 @@ def _verbs_under(group: Group, sub: str, runnable: Callable[[Verb], bool]) -> li
 def group_usage(group: str, runnable: Callable[[Verb], bool] = _always, sub: str = "") -> str:
     entry = GROUPS_BY_NAME[group]
     if entry.sub_nouns and not sub:
+        direct = [verb.verb for verb in _verbs_under(entry, "", runnable)]
+        if direct:
+            return f"papyrus {group} <{'|'.join([*direct, *entry.sub_nouns])}>"
         return f"papyrus {group} <{'|'.join(entry.sub_nouns)}> <verb>"
     verbs = [verb.verb for verb in _verbs_under(entry, sub, runnable)]
     return f"papyrus {group}{' ' + sub if sub else ''} <{'|'.join(verbs)}>"
@@ -163,7 +170,7 @@ def _resolve(words: list[str], runnable: Callable[[Verb], bool], *, partial: boo
     if verb is None:
         names = [item.verb for item in candidates] or list(group.sub_nouns)
         if group.sub_nouns and not sub:
-            names = list(group.sub_nouns)
+            names = [*(item.verb for item in candidates), *group.sub_nouns]
         raise CommandLineError("unknown_command", f"Unknown command '{' '.join(words[:len(words) - len(rest) + 1])}'.{_suggest(word, names)}", group_usage(group.name, runnable, sub))
     if not runnable(verb):
         raise CommandLineError("unavailable", f"papyrus {verb.words} is not available on this site.", usage_line(verb))
@@ -275,7 +282,7 @@ def parse_command(tokens: list[str], *, body: str | None = None, site: str | Non
         if early is not None:
             if not runnable(early):
                 raise CommandLineError("unavailable", f"papyrus {early.words} is not available here.", usage_line(early))
-            return Run(early, {"argv": tokens[len(early.path):]}, site)
+            return Run(early, {"argv": _checked_words(early, tokens[len(early.path):])}, site)
     # --- end PPY-e509d3 ---
     tokens, site = _take_site(tokens, site)
     if not tokens or tokens in (["help"], ["--help"], ["-h"]):
@@ -291,7 +298,7 @@ def parse_command(tokens: list[str], *, body: str | None = None, site: str | Non
         if wrapped is not None:
             if not runnable(wrapped):
                 raise CommandLineError("unavailable", f"papyrus {wrapped.words} is not available here.", usage_line(wrapped))
-            return Run(wrapped, {"argv": tokens[len(wrapped.path):]}, site)
+            return Run(wrapped, {"argv": _checked_words(wrapped, tokens[len(wrapped.path):])}, site)
     # --- end CLI front end ---
     if any(token in ("--help", "-h") for token in tokens[:tokens.index("--") if "--" in tokens else len(tokens)]):
         words = [token for token in tokens if not token.startswith("-")]
@@ -309,6 +316,18 @@ def parse_command(tokens: list[str], *, body: str | None = None, site: str | Non
         return Help(tuple(word for word in (group, sub) if word), site)
     _require_tool(verb, tool)
     return Run(verb, _arguments(verb, tokens[len(verb.path):], body, cli), site)
+
+
+#: Flags the papyrus command line itself reads on any wrapped verb: they are accepted, not declared per verb.
+WRAPPED_PASS_THROUGH_FLAGS = {"auth": "a value", "site": "a value"}
+
+
+def _checked_words(verb: Verb, tokens: list[str]) -> list[str]:
+    """The words after a wrapped verb, checked against its declared flags when it has them (unknown flag, missing required one, bad value: the usage line, nothing runs).
+    Help is answered before any check, and the words are always handed to the function as they were typed."""
+    if verb.options is not None and not any(token in ("--help", "-h") for token in tokens):
+        _arguments(verb, tokens, None, True)
+    return tokens
 
 
 def _arguments(verb: Verb, tokens: list[str], body: str | None, cli: bool = False) -> dict[str, Any]:
@@ -330,6 +349,12 @@ def _arguments(verb: Verb, tokens: list[str], body: str | None, cli: bool = Fals
             only_words = True
             continue
         name, equals, inline = token.lstrip("-").partition("=")
+        if verb.cli_function and token.startswith("--") and name in WRAPPED_PASS_THROUGH_FLAGS and name not in spellings:
+            if not equals:
+                if index >= len(tokens):
+                    raise CommandLineError("invalid_argument", f"--{name} needs a value.", usage)
+                index += 1
+            continue
         if not token.startswith("--") or name not in spellings:
             # --- ranked discovery (PPY-388a28): a flag an old command had and the new one dropped says so ---
             from .grammar.search_verbs import RETIRED_FLAGS
@@ -341,9 +366,9 @@ def _arguments(verb: Verb, tokens: list[str], body: str | None, cli: bool = Fals
             hint = f" Did you mean '--{close[0]}'?" if close else ""
             raise CommandLineError("unknown_flag", f"Unknown flag '{token.split('=', 1)[0]}'.{hint}", usage)
         argument = spellings[name]
-        if argument in flagged:
-            raise CommandLineError("invalid_argument", f"--{name} was given twice.", usage)
         rule = properties[argument]
+        if argument in flagged and not rule.get("repeatable"):
+            raise CommandLineError("invalid_argument", f"--{name} was given twice.", usage)
         if rule["type"] == "boolean":
             if equals and inline not in ("true", "false"):
                 raise CommandLineError("invalid_argument", f"--{name} is true or false.", usage)
@@ -355,7 +380,10 @@ def _arguments(verb: Verb, tokens: list[str], body: str | None, cli: bool = Fals
                 inline, index = tokens[index], index + 1
             value = _convert(f"--{name}", rule, inline, usage)
         flagged.add(argument)
-        given[argument] = value
+        if rule.get("repeatable"):
+            given[argument] = [*given.get(argument, []), value]
+        else:
+            given[argument] = value
     for item in verb.positionals:
         if not words:
             break

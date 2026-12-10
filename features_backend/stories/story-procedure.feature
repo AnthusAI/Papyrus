@@ -4,7 +4,7 @@ Feature: One definition of the Story procedure
   honest, and a step with no record to read is never reported as done. A skipped step needs a recorded reason and an open
   required step blocks publishing (features_backend/stories/story-checklist.feature); there are no new stages, and human review is
   never a stage. Between the copy edit and publishing sit the four review lenses, done by hand with a findings note. People
-  and agents read the same list: papyrus stories next-steps shows where a Story stands and what comes next, and a research report
+  and agents read the same list: papyrus stories procedure show shows where a Story stands and what comes next, and a research report
   reminds the writer.
 
   Scenario: Choosing is done once the Story is past the idea stage
@@ -169,7 +169,7 @@ Feature: One definition of the Story procedure
 
   Scenario: Stories next-steps prints every step with its state and then what comes next
     Given a Story at the "idea" stage
-    When I run "stories next-steps" with "story-1"
+    When I run "stories procedure show" with "story-1"
     Then the procedure output has a step line for each of the 18 steps
     And the procedure output has a "next" line for "choose"
 
@@ -181,7 +181,7 @@ Feature: One definition of the Story procedure
 
   Scenario: Stories next-steps writes nothing
     Given a Story at the "reporting" stage
-    When I run "stories next-steps" with "story-1"
+    When I run "stories procedure show" with "story-1"
     Then the procedure command wrote no records
 
   Scenario: Assigning research reminds the writer

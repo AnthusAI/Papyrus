@@ -201,7 +201,7 @@ def move(context, stage: str) -> None:
     row.setdefault("lineageId", ITEM_ID)
     row.update(versionState="current", updatedAt=NOW)
     with mock.patch("papyrus_content.story_triggers.deliver_from_environment", return_value={}):
-        context.ran = run_stories(site, f"stories move-stage {ITEM_ID} {quote(site, ITEM_ID)} --stage {stage}")
+        context.ran = run_stories(site, f"stories set-stage {ITEM_ID} {quote(site, ITEM_ID)} --stage {stage}")
     context.stdout, context.stderr = context.ran.out, context.ran.err
 
 

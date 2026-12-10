@@ -480,4 +480,4 @@ Feature: papyrus pods check reports a pod's level and every problem
 
   Scenario: Checking needs a folder
     When I run the pod command "papyrus pods check"
-    Then the pod command fails with the message "papyrus pods check requires POD"
+    Then the pod command fails with the message "Missing <pod>."

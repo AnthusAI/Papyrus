@@ -1,4 +1,4 @@
-"""Reading `papyrus stories next-steps` output: a step is still to do while its state is open ("not_done") or stale."""
+"""Reading `papyrus stories procedure show` output: a step is still to do while its state is open ("not_done") or stale."""
 from __future__ import annotations
 
 from behave import then

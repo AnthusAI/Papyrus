@@ -2,7 +2,7 @@
 Feature: Rating is part of publishing
   A site can require that a Story is rated before it publishes, so nothing arrives unrated. "Rate the Story" is a live, required step of the
   Story procedure, and it applies only to a site that turns on the design-system setting publishRequiresRating, which is off unless the site sets
-  it. Where it applies, the step is on the Story's checklist, counted in its progress, shown by "papyrus stories next-steps" and by the newsroom panel,
+  it. Where it applies, the step is on the Story's checklist, counted in its progress, shown by "papyrus stories procedure show" and by the newsroom panel,
   and checked when a Story publishes. It is closed by evidence, never by hand: the Story has an editor's star rating of 1 to 5 recorded by a
   person, the private rating that "papyrus stories set-rating" sets. A rating of 0 clears it, and a model's prediction is a different record that
   never counts. The step has no exception: a person cannot skip it or mark it not applicable. A new version of a Story keeps its rating, so a
@@ -25,7 +25,7 @@ Feature: Rating is part of publishing
     And the site requires a rating before publishing
     And the Story's checklist exists
     Then the checklist item "rated" is "open"
-    When I run "stories next-steps" with "story-1"
+    When I run "stories procedure show" with "story-1"
     Then the procedure output has a "step" line for "rated" showing "not_done"
     And the procedure output suggests a command for "rated"
 
@@ -93,7 +93,7 @@ Feature: Rating is part of publishing
     Given a Story at the "copywriting" stage
     And the site requires a rating before publishing
     And the Story's checklist exists
-    When I run "stories complete-step" with "story-1 --step rated --state done --note 'Seems fine'"
+    When I run "stories steps complete" with "story-1 --step rated --state done --note 'Seems fine'"
     Then the procedure command was refused saying "cannot be marked done by hand"
     And the procedure command was refused saying "papyrus stories set-rating story-1 --version-id <version-id> --revision <revision> --stars N"
     And the checklist item "rated" is "open"
@@ -128,6 +128,6 @@ Feature: Rating is part of publishing
     Given a Story at the "published" stage
     And the site requires a rating before publishing
     And the Story's checklist exists
-    When I run "stories next-steps" with "story-1"
+    When I run "stories procedure show" with "story-1"
     Then the checklist has no item for "rated"
     And the procedure output says no step is next

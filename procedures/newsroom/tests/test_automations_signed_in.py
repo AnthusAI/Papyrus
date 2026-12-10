@@ -63,16 +63,16 @@ def test_show_names_one_procedure_and_the_router_link(env, monkeypatch):
 
 
 def test_list_runs_prints_each_run_with_its_cost(env, monkeypatch):
-    code, out, _ = run(env, monkeypatch, "list-runs", "distinctive.ttab")
+    code, out, _ = run(env, monkeypatch, "runs", "list", "distinctive.ttab")
     runs = json.loads(out)["runs"]
     assert code == 0 and runs[0]["sourceId"] == "97752246-EXA_26" and runs[0]["triggerStatus"] == "started" and "costNote" in runs[0]
 
 
 def test_list_runs_limit_cuts_the_list_and_a_longer_one_is_refused(env, monkeypatch):
-    code, out, _ = run(env, monkeypatch, "list-runs", "distinctive.ttab", "--limit", "1")
+    code, out, _ = run(env, monkeypatch, "runs", "list", "distinctive.ttab", "--limit", "1")
     assert code == 0 and len(json.loads(out)["runs"]) == 1
     count = len(env.requests)
-    code, _, err = run(env, monkeypatch, "list-runs", "distinctive.ttab", "--limit", "500")
+    code, _, err = run(env, monkeypatch, "runs", "list", "distinctive.ttab", "--limit", "500")
     assert code == 2 and "--limit must be a whole number from 1 to 10" in err and len(env.requests) == count
 
 
@@ -86,13 +86,13 @@ def test_an_unknown_procedure_and_a_missing_id_are_one_line(env, monkeypatch):
     env.answer = lambda request: FakeResponse(200, json.dumps({"data": {"automationOverview": json.dumps({"state": "empty", "automations": [], "monitoring": "ready"})}}))
     code, _, err = run(env, monkeypatch, "show", "nope")
     assert code == 1 and err.splitlines()[0] == "Procedure 'nope' was not found."
-    code, _, err = run(env, monkeypatch, "list-runs")
+    code, _, err = run(env, monkeypatch, "runs", "list")
     assert code == 2 and "Missing <id>." in err
 
 
 def test_list_runs_without_the_monitoring_table_is_refused(env, monkeypatch):
     env.answer = lambda request: FakeResponse(200, json.dumps({"data": {"automationOverview": json.dumps({**OVERVIEW, "monitoring": "not_configured"})}}))
-    code, _, err = run(env, monkeypatch, "list-runs", "distinctive.ttab")
+    code, _, err = run(env, monkeypatch, "runs", "list", "distinctive.ttab")
     assert code == 1 and "monitoring table" in err
 
 

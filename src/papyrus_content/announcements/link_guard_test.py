@@ -129,3 +129,21 @@ def test_the_verified_url_must_also_be_the_link_the_provider_extracts():
     with pytest.raises(LinkGuardRejected, match="not the Story's canonical published URL"):
         verify(text, page_fetch=page, image_fetch=image)
     assert page_reads == image_reads == []
+
+
+def test_a_threads_cover_picture_is_found_as_the_pages_share_image_by_its_alt_text():
+    """PPY-cea7f5: a thread may carry the Story's own picture (its cover). The page shows it as its share image (og:image, described by og:image:alt), not as a body <img> with that alt."""
+    from papyrus_content.announcements.link_guard import _PageTags, verify_illustrations
+
+    tags = _PageTags()
+    tags.feed(f'<meta property="og:image" content="{IMAGE}"><meta property="og:image:alt" content="Enchanted  brooms carry water"><img src="/x.png" alt="">')
+    fetched = []
+
+    def fetch(url, origin, limit):
+        fetched.append(url)
+        return Resource(200, url, "image/jpeg", IMAGE_BYTES)
+
+    described = verify_illustrations(tags, [{"src": "assets/cover.jpg", "alt": "Enchanted brooms carry water"}], CANONICAL, ORIGIN, fetch)
+    assert fetched == [IMAGE] and described[0]["sha256"] == hashlib.sha256(IMAGE_BYTES).hexdigest()
+    with pytest.raises(LinkGuardRejected):
+        verify_illustrations(tags, [{"src": "assets/other.jpg", "alt": "A picture the page does not show"}], CANONICAL, ORIGIN, fetch)

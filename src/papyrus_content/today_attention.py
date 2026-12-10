@@ -157,7 +157,7 @@ def overdue_line(entry: Mapping[str, Any], time_zone: str, day: str) -> dict[str
     """An Overdue record (`overdue.read`), with its due time in the site's zone. Its action is Wake now: its own timer's wake sent again (`agents_wake_overdue`)."""
     return {**entry, "kind": "overdue", "record": entry["kind"], "dueLocal": local_time(entry["dueAt"], time_zone, day),
             "action": {"kind": "wake_now", "words": ACTIONS["wake_now"], "record": entry["kind"], "recordId": entry["id"], "available": True, "note": WAKE_NOW_NOTE,
-                       "command": f"papyrus procedures wake-overdue --record {entry['kind']} --id {entry['id']} --reason TEXT"}}
+                       "command": f"papyrus procedures overdue wake --record {entry['kind']} --id {entry['id']} --reason TEXT"}}
 
 
 def needs_attention(attention_runs: Iterable[Mapping[str, Any]], overdue_entries: Iterable[Mapping[str, Any]], open_requests: Iterable[Mapping[str, Any]],

@@ -1,6 +1,6 @@
 """The site's announcement voice (PPY-64378c): how a post on the publication's X account sounds, beyond its writing guidelines.
 
-A publication-only site rule, saved like the others (``papyrus guidelines save-version --kind announcement``). The post is drafted under the site's writing guidelines
+A publication-only site rule, saved like the others (``papyrus guidelines save-revision --kind announcement``). The post is drafted under the site's writing guidelines
 (voice, audience, binding rules) and these rules. The wording of a site's voice is data; nothing here names a site.
 """
 from __future__ import annotations

@@ -1,8 +1,8 @@
 @backend @story-links
 Feature: An editor links a story to related stories
   A story's See also block lists other stories that go with it: an article points to related articles, and a larger story points to several of its
-  posts. An editor builds that list with `papyrus stories link-story <lineage or slug> --to <lineage or slug>`, one target at a time, in a session opened with `papyrus login`
-  (and takes one back with `papyrus stories unlink-story`). The site writes the link with its own rights, as the person who signed in. A link is a `see_also` SemanticRelation between two stories. It is
+  posts. An editor builds that list with `papyrus stories related link <lineage or slug> --to <lineage or slug>`, one target at a time, in a session opened with `papyrus login`
+  (and takes one back with `papyrus stories related unlink`). The site writes the link with its own rights, as the person who signed in. A link is a `see_also` SemanticRelation between two stories. It is
   symmetric, so a link from A to B and one from B to A are the same link: if either exists the command says so and writes nothing, which makes it safe
   to repeat. A link is only ever created or taken back (kept as superseded), never edited. The command
   prints each target's title, type and stage, and warns (without failing) when a target is not published yet, because the public See also block shows
@@ -14,43 +14,43 @@ Feature: An editor links a story to related stories
     Given a site with a published article "A big story", a published post "First post" and a draft post "Second post"
 
   Scenario: An editor attaches an article to several posts, one command each
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-1"
-    And a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-2"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related link big --to post-1"
+    And a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related link big --to post-2"
     Then the link command succeeds
     And it printed a "write" line for "Second post" as a post at stage draft
     And there are 2 links, each recorded as added by "Grace Editor via cli"
 
   Scenario: A target that is not published yet is a warning, not an error
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-2"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related link big --to post-2"
     Then the link command succeeds
     And it warned that "Second post" is not published yet and the public See also block shows published stories only
     And there is 1 link
 
   Scenario: Linking the same pair again, from either end, writes nothing
     Given the editor has already linked "A big story" and "First post"
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story post-1 --to big"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related link post-1 --to big"
     Then the link command succeeds
     And it printed an "exists" line for "A big story" and no "write" line
     And there is still 1 link
 
   Scenario: A story cannot be linked to itself
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to big"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related link big --to big"
     Then the link command fails with "A story cannot be linked to itself"
     And there are 0 links
 
   Scenario: The target must be an existing story before anything is written
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to missing"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related link big --to missing"
     Then the link command fails with "No story found"
     And there are 0 links
 
   Scenario: A linked story is taken back and the link is kept as superseded
     Given the editor has already linked "A big story" and "First post"
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories unlink-story post-1 --to big"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related unlink post-1 --to big"
     Then the link command succeeds
     And the link is superseded, not deleted
 
   Scenario: Taking back a link that is not there changes nothing
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories unlink-story big --to post-1"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related unlink big --to post-1"
     Then the link command succeeds
     And there are 0 links
 
@@ -62,10 +62,10 @@ Feature: An editor links a story to related stories
     Then the related stories listed are "Second post" as a post at stage draft with the note "goes deeper"
 
   Scenario: No relation name can be chosen, so every link carries the one official name
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-1 --relation expands_on"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related link big --to post-1 --relation expands_on"
     Then the link command fails with "--relation"
     And there are 0 links
-    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories link-story big --to post-1"
+    When a signed-in editor "Grace Editor" asks the CLI: "papyrus stories related link big --to post-1"
     Then the written link is the one official relation see_also, with its seeded relation type
 
   Scenario: A link written by hand under another name is surfaced, not silently ignored

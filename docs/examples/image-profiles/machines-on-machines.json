@@ -68,7 +68,7 @@
       ]
     }
   ],
-  "howToSave": "The profile is under the 'profile' key. Extract it, check it, then save it as an admin who is a person (the binding constraint needs one): jq .profile machines-on-machines.json > /tmp/mom-profile.json; papyrus guidelines diff --kind image --body-file /tmp/mom-profile.json; papyrus guidelines save-version --kind image --body-file /tmp/mom-profile.json --reason '...' --version-id none. Example pictures are added afterwards, one by one, with: papyrus images add-style-example --body-file PICTURE --image-type KEY --kind exemplar|negative --note '...' --reason '...'.",
+  "howToSave": "The profile is under the 'profile' key. Extract it, check it, then save it as an admin who is a person (the binding constraint needs one): jq .profile machines-on-machines.json > /tmp/mom-profile.json; papyrus guidelines versions diff --kind image --body-file /tmp/mom-profile.json; papyrus guidelines save-revision --kind image --body-file /tmp/mom-profile.json --reason '...' --version-id none. Example pictures are added afterwards, one by one, with: papyrus images examples create --body-file PICTURE --image-type KEY --kind exemplar|negative --note '...' --reason '...'.",
   "profile": {
     "schemaVersion": 2,
     "imageReview": "after_the_fact",

@@ -8,23 +8,23 @@ Feature: People and agents at a terminal manage announcements
     And the announcement commands run against the site's backend
 
   Scenario: Settings are shown with the connected account
-    When a person types "papyrus announcements show-settings"
+    When a person types "papyrus announcements settings show"
     Then the announcement command succeeds
     And the announcement answer shows mode "off" and the account "mom"
 
   Scenario: A rule the site enforces is refused with its sentence
-    When a person types "papyrus announcements update-settings --mode dry_run --add-rule types=article min-stars=2"
+    When a person types "papyrus announcements settings update --mode dry_run --add-rule types=article min-stars=2"
     Then the announcement command fails with "settings_refused"
     And the announcement answer says "Rule 1 can't go below your quality floor of 3 stars."
 
   Scenario: An agent may not change the settings, at any rung
-    When an AI agent types "papyrus announcements update-settings --mode dry_run --add-rule types=article min-stars=5"
+    When an AI agent types "papyrus announcements settings update --mode dry_run --add-rule types=article min-stars=5"
     Then the announcement command fails with "blocked"
 
   Scenario: Settings are saved and shown
     When a person saves the announcement settings in Dry run at 5 stars with a budget of $10.00
     Then the announcement command succeeds
-    And "papyrus announcements show-settings" shows mode "dry_run" and the first rule's bar 5
+    And "papyrus announcements settings show" shows mode "dry_run" and the first rule's bar 5
 
   Scenario: Previewing a Story's announcement sends and records nothing
     Given the announcement settings are saved for the account "mom" in Dry run at 5 stars
@@ -44,15 +44,15 @@ Feature: People and agents at a terminal manage announcements
     Given the announcement settings are saved for the account "mom" in Dry run at 5 stars
     When a person types "papyrus announcements pause"
     Then the announcement command succeeds
-    And "papyrus announcements show-budget" shows paused true
+    And "papyrus announcements budget show" shows paused true
 
   Scenario: A dry run of pause changes nothing
     Given the announcement settings are saved for the account "mom" in Dry run at 5 stars
     When a person types "papyrus announcements pause --dry-run"
-    Then "papyrus announcements show-budget" shows paused false
+    Then "papyrus announcements budget show" shows paused false
 
   Scenario: The CLI never takes a secret
-    When a person types "papyrus announcements update-settings --client-secret abc"
+    When a person types "papyrus announcements settings update --client-secret abc"
     Then the announcement command fails with "invalid_input"
 
   Scenario: The X app keys are saved with the secret on standard input

@@ -1,6 +1,6 @@
 @brand-agnostic
 Feature: A story's Messages view shows the notes AI agents wrote, labelled as AI
-  An agent that works on a story records what it found with `papyrus stories add-note --agent`. The note is kept on the story as an
+  An agent that works on a story records what it found with `papyrus stories notes create --agent`. The note is kept on the story as an
   attachment, never as a Message, and Messages come only from people. The story's Messages view puts each agent note in the same
   list as the people's notes, newest first, and marks it as AI in words ("AI agent" and the agent's name) and with an icon, never
   by colour alone. A note a person wrote carries no AI mark. The mark is a flat tinted block, with no border or outline. These

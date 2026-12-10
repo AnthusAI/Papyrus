@@ -14,7 +14,7 @@
 * **The engine's own follow-ups are not an agent's wake** (``engine_follow_ups.py``): a soft review's deadline wake starts with no adopted
   automation and no rung; only the site's pause stops it.
 * **A person's own command is not an agent's wake.** ``PersonStart`` is the gate for a run a person starts in their own session
-  (``papyrus stories localize``): a person's action is never limited by an agent's rung (architecture section 5.4). It records no
+  (``papyrus stories localizations create``): a person's action is never limited by an agent's rung (architecture section 5.4). It records no
   responsibility, rung or policy version, because none applied.
 """
 from __future__ import annotations

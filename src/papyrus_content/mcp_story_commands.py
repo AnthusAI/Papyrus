@@ -104,7 +104,7 @@ class StaffStoryCommands:
     def story_complete_step(self, principal, *, lineageId, step, state="done", reason=None, note=None, evidence=None, onInstructionOf=None, quote=None) -> dict:
         from .story_provenance import current_provenance
 
-        valid = [row["key"] for row in self.story_next_steps(principal, lineageId=lineageId)["procedure"]["steps"]]   # a read, to check the name
+        valid = [row["key"] for row in self.story_procedure_show(principal, lineageId=lineageId)["procedure"]["steps"]]   # a read, to check the name
         if step not in valid:
             raise _tools().InvalidArgument(f"Unknown step {_tools()._shown(step)}. This Story's steps: {', '.join(valid)}.", field="step")
         payload = {"lineageId": lineageId, "stepKey": step, "state": state, "reason": reason, "note": note, "evidence": evidence, "onInstructionOf": onInstructionOf, "quote": quote}
@@ -212,7 +212,7 @@ class StaffStoryCommands:
             arguments["confirm"] = True
         self._story_current(principal, lineageId=lineageId)   # a Story that is not there is not_found, not a refusal from the site
         result = rerender_with_job(lambda name, given: run_signed_in(self.client, name, given), "site_rerender_pages", arguments,
-                                   check=f"papyrus stories refresh-page {lineageId}")
+                                   check=f"papyrus stories page refresh {lineageId}")
         if result.get("ok") is False:
             error = result.get("error") or {}
             raise _tools().InvalidArgument(_remote(error.get("message") or error.get("code"), "The page was not refreshed."))

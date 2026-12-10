@@ -1,6 +1,6 @@
 """A signed-in editor marks a Story's consulted source as cited (features_backend/stories/story-reference-role.feature).
 
-The CLI half runs the real `papyrus stories link-reference` command against `SignedInSite`, a stand-in that refuses what AppSync refuses a
+The CLI half runs the real `papyrus stories references link` command against `SignedInSite`, a stand-in that refuses what AppSync refuses a
 signed-in token; the route's half runs the site's own code through scripts/story-reference-role-probe.ts. No network, login or AWS.
 """
 from __future__ import annotations
@@ -46,11 +46,11 @@ def metadata(context, relation_id=RELATION) -> dict:
 def run_command(context, command: str, *, label: str) -> None:
     """Run the command line as the person's CLI session: the site writes with its own rights over the same rows the stand-in holds."""
     words = shlex.split(command)
-    assert words[:3] == ["papyrus", "stories", "link-reference"], command
+    assert words[:4] == ["papyrus", "stories", "references", "link"], command
     ops = FakeAuthoringClient({})
     ops.tables = context.site.tables
     site = SiteOverFake(ops, lane="cli-session", actor=f"{label} via cli", person=None, services=Services(clock=lambda: NOW))
-    ran = run_stories(site, f"stories link-reference {LINEAGE} --reference {REFERENCE} {' '.join(words[3:])}")
+    ran = run_stories(site, f"stories references link {LINEAGE} --reference {REFERENCE} {' '.join(words[4:])}")
     context.out, context.err = ran.out, ran.err
     context.failure = None if ran.status == 0 else ran.err
     context.answer = json.loads(ran.out) if ran.status == 0 else {}
@@ -63,7 +63,7 @@ def _story(context):
 
 @given('the Reference is attached to the Story as consulted by "{name}"')
 def _attached(context, name):
-    run_command(context, "papyrus stories link-reference --role consulted", label=name)
+    run_command(context, "papyrus stories references link --role consulted", label=name)
     assert context.failure is None, context.failure
     assert metadata(context)["role"] == "consulted" and metadata(context)["addedBy"] == f"{name} via cli"
     context.site.refused.clear()

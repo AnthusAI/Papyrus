@@ -1,8 +1,8 @@
-"""``papyrus figures localize`` and ``papyrus figures save-variant``: a language variant of a figure, optional and never required.
+"""``papyrus figures variants create`` and ``papyrus figures variants save-revision``: a language variant of a figure, optional and never required.
 
-    papyrus figures localize FOLDER --story STORY --language LANGUAGE [--design-system DIR | --neutral-default] [--out DIR] [--check-only] [--json]
+    papyrus figures variants create FOLDER --story STORY --language LANGUAGE [--design-system DIR | --neutral-default] [--out DIR] [--check-only] [--json]
                              [--save --reason TEXT [--original STORED_PATH] [--author-label NAME] [--dry-run]]
-    papyrus figures save-variant --story STORY --language LANGUAGE --original STORED_PATH --light FILE [--dark FILE] [--alt TEXT] [--caption TEXT]
+    papyrus figures variants save-revision --story STORY --language LANGUAGE --original STORED_PATH --light FILE [--dark FILE] [--alt TEXT] [--caption TEXT]
                              --reason TEXT [--author-label NAME] [--dry-run]
 
 ``localize`` takes a figure's folder (``figure.svg`` and ``figure.json``, as ``figures render`` does), translates only its ``<text>`` content, its alt text and
@@ -60,10 +60,10 @@ def figures_localize(tokens: list[str]) -> int:
     folders, options = _flags(tokens, ("--design-system", "--out", "--story", "--language", "--reason", "--original", "--author-label"),
                               ("--neutral-default", "--check-only", "--json", "--save", "--dry-run"))
     if len(folders) != 1:
-        raise ValueError("figures localize takes one figure folder (holding figure.svg and figure.json).")
+        raise ValueError("figures variants create takes one figure folder (holding figure.svg and figure.json).")
     story, language = options.get("--story"), options.get("--language")
     if not story or not language:
-        raise ValueError("figures localize needs --story and --language: the Story's glossary and register notes translate the words, and the Story names the language's lineage.")
+        raise ValueError("figures variants create needs --story and --language: the Story's glossary and register notes translate the words, and the Story names the language's lineage.")
     if options.get("--save") and not options.get("--reason"):
         raise ValueError("--save needs --reason TEXT, the change reason of the version it saves.")
     folder = Path(folders[0])
@@ -102,7 +102,7 @@ def figures_localize(tokens: list[str]) -> int:
     light, dark = pictures / f"{result.slug}.png", pictures / f"{result.slug}.dark.png"
     original = options.get("--original") or _original_path(client, str(story), _source_slug(metadata, folder), language)
     if not options.get("--save"):
-        print(f"{result.slug}: pictures are in {pictures}. Save them as the {language} variant with: papyrus figures save-variant --story {story} --language {language} "
+        print(f"{result.slug}: pictures are in {pictures}. Save them as the {language} variant with: papyrus figures variants save-revision --story {story} --language {language} "
               f"--original {original} --light {light} --dark {dark} --alt \"{words['alt']}\" --caption \"{words['caption']}\" --reason \"...\"")
         return 0
     return _save(client, options, story=str(story), language=language, original=str(original), light=light, dark=dark,

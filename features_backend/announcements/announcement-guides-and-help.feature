@@ -17,10 +17,10 @@ Feature: The command line and the hosted tools explain announcements and hand-wr
   Scenario: The x-threads guide names each step of writing and scheduling a thread
     When the person types "papyrus guide x-threads"
     Then the printed guide contains "Write the X thread"
-    And the printed guide contains "papyrus announcements start-thread"
-    And the printed guide contains "papyrus announcements show-thread"
-    And the printed guide contains "papyrus announcements save-thread"
-    And the printed guide contains "papyrus announcements preview-delivery"
+    And the printed guide contains "papyrus announcements threads create"
+    And the printed guide contains "papyrus announcements threads show"
+    And the printed guide contains "papyrus announcements threads save-revision"
+    And the printed guide contains "papyrus announcements deliveries preview"
     And the printed guide contains "papyrus announcements schedule"
     And the printed guide contains "at least two posts"
     And the printed guide contains "once, in the last post only"
@@ -39,9 +39,9 @@ Feature: The command line and the hosted tools explain announcements and hand-wr
 
     Examples:
       | command      |
-      | start-thread |
-      | show-thread  |
-      | save-thread  |
+      | threads create |
+      | threads show |
+      | threads save-revision |
       | schedule     |
 
   Scenario: The command line help of the announcements group points to the overview
@@ -57,7 +57,7 @@ Feature: The command line and the hosted tools explain announcements and hand-wr
     When the editor runs "guide --list" on papyrus
     Then the tool answer lists the guide topics "announcements" and "x-threads"
     When the editor runs "guide x-threads" on papyrus
-    Then the tool answer's guide text contains "papyrus announcements start-thread"
+    Then the tool answer's guide text contains "papyrus announcements threads create"
     And the tool answer's guide text contains "prices.mediaUpload"
 
   Scenario Outline: The hosted tools' help of a thread command points to the x-threads guide
@@ -67,9 +67,9 @@ Feature: The command line and the hosted tools explain announcements and hand-wr
 
     Examples:
       | command      |
-      | start-thread |
-      | show-thread  |
-      | save-thread  |
+      | threads create |
+      | threads show |
+      | threads save-revision |
       | schedule     |
 
   Scenario: The hosted tools' help of the announcements group points to the overview

@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from papyrus_content.announcements import delivery_text as dt
-from papyrus_content.announcements import edit_handlers, thread
+from papyrus_content.announcements import edit_handlers, public_paths, thread
 from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.deliveries import Deliveries, Plan
 from papyrus_content.announcements.delivery_versions import Versions
@@ -56,6 +56,7 @@ def drafted() -> list[thread.Post]:
 class World:
     def __init__(self, monkeypatch, *, settings=None):
         monkeypatch.setattr(edit_handlers, "_publication", lambda client: "publication")
+        monkeypatch.setattr(public_paths, "_cache", {})
         self.backend = StoryRecordsBackend()
         self.files = MemoryDeliveryFiles(self.backend)
         self.deliveries = Deliveries(self.backend, self.files)
@@ -64,7 +65,7 @@ class World:
         self.announcements = Announcements(self.backend, self.deliveries)
         self.settings = settings if settings is not None else {"prices": PRICES, "spacing": {"x#mom": 60}}
         self.handlers = edit_handlers.signed_in_handlers(client_factory=lambda: self.backend, files=self.files, clock=lambda: NOW, settings=lambda client: self.settings,
-                                                         rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []})
+                                                         rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []}, sitemap=self.backend.sitemap())
 
     def thread(self, name="thread", posts=None, *, account="mom", release=LATER, approval="hard", structured=True) -> str:
         posts = posts or drafted()
@@ -344,14 +345,29 @@ def test_a_refused_thread_is_a_plain_sentence_with_every_problem(world):
     assert any(problem.startswith("Post 1 has a link") for problem in refusal["error"]["details"]["problems"])   # each problem on its own, for the console to show beside its post
 
 
-def test_an_agent_may_save_a_draft_and_a_stale_one_is_dropped(world):
+def test_an_agent_may_save_a_draft_recorded_as_the_persons_agent_and_a_stale_one_is_refused(world):
     delivery = world.thread()
     posts = [post.record() for post in drafted()]
     posts[2]["text"] = "Channels carry information."
-    saved = world.run("announcements_thread_save", {"delivery": delivery, "replaces": 1, "posts": posts}, AGENT)
-    assert saved["ok"] and saved["result"]["status"] == "saved" and dt.entry_of(world.row(delivery), 2)["owner"] == "machine"
-    late = world.run("announcements_thread_save", {"delivery": delivery, "replaces": 1, "posts": posts}, AGENT)
-    assert late["ok"] and late["result"]["status"] == "dropped" and world.row(delivery)["version"] == 2
+    saved = world.run("announcements_thread_save", {"delivery": delivery, "replaces": 1, "posts": posts, "agent": "Claude"}, AGENT)
+    entry = dt.entry_of(world.row(delivery), 2)
+    assert saved["ok"] and saved["result"]["status"] == "saved" and entry["owner"] == "machine" and entry["by"] == "announce via cli (Claude)", (saved, entry)
+    late = world.run("announcements_thread_save", {"delivery": delivery, "replaces": 1, "posts": posts, "agent": "Claude"}, AGENT)
+    assert not late["ok"] and late["error"]["code"] == "stale_version" and world.row(delivery)["version"] == 2, late   # an interactive agent is told, never silently dropped
+
+
+def test_an_agent_save_that_a_persons_pin_would_break_is_refused_naming_every_problem(world):
+    delivery = world.thread()
+    person = [post.record() for post in drafted()]
+    person[0]["text"] = f"Read it now: {LINK}"   # a person pins a lead that carries the link
+    person[3]["text"] = "The full essay."
+    with pytest.raises(thread.ThreadRefused):
+        thread.validate(thread.parse_posts(person, thread.illustrations(BODY)), link=LINK)
+    world.versions.save(delivery, replaces=1, text=thread.words_of(thread.parse_posts(person)), by="ellie", owner=dt.HUMAN, posts=thread.structure_of(thread.parse_posts(person)), now=NOW)
+    refused = world.run("announcements_thread_save", {"delivery": delivery, "replaces": 2, "posts": [post.record() for post in drafted()], "agent": "Claude"}, AGENT)
+    assert not refused["ok"] and refused["error"]["code"] == "constraint_conflict", refused
+    assert any("only the last post carries the Story's link" in problem for problem in refused["error"]["details"]["problems"]), refused
+    assert world.row(delivery)["version"] == 2
 
 
 def test_a_locked_delivery_refuses_a_late_thread_save(world):
@@ -370,7 +386,7 @@ def test_the_mcp_body_of_a_save_is_the_document_show_thread_printed(world, monke
     delivery = world.thread()
     document = world.run("announcements_thread_show", {"delivery": delivery})["result"]["yaml"].replace("A box can hold a secret.", "A box holds a secret.")
     monkeypatch.setattr(StaffReads, "_operation_handlers", lambda self: world.handlers)
-    answer = as_tool(Principal("staff", "ellie"), "announcements_save-thread", {"delivery": delivery, "replaces": 1, "changes": document}, staff())
+    answer = as_tool(Principal("staff", "ellie"), "announcements_threads-save-revision", {"delivery": delivery, "replaces": 1, "changes": document}, staff())
     assert answer["status"] == "saved" and world.versions.thread_posts(world.row(delivery))[1].text == "A box holds a secret."
     assert command_runner  # the tool refused nothing
 

@@ -113,7 +113,7 @@ const safeDoctrineKey = (value: string) => value.trim().toLowerCase().replace(/[
 export function guidelinePointer(label: string, scope: "publication" | "section", command: string, row: EditorialRecord, section: string | null) {
   const where = scope === "publication" ? `The publication's ${label}` : `This section's ${label} (laid over the publication's)`;
   const flag = section ? ` --section ${section}` : "";
-  const readWith = command === "image" ? "papyrus images resolve-style" : `papyrus guidelines resolve --kind ${command}${flag}`;
+  const readWith = command === "image" ? "papyrus images style resolve" : `papyrus guidelines resolve --kind ${command}${flag}`;
   return `${where} are stored as versioned data: version ${row.versionNumber}, ${row.contentHash}. ` +
     `Read them resolved for this scope with \`${readWith}\`; an agent's context pack carries them in full.`;
 }
@@ -152,7 +152,7 @@ export function buildEditorialContext(publication: EditorialRecord, scope: Edito
   return { ...payload, contextHash: digest(JSON.stringify(canonical(payload))), resolvedAt: new Date().toISOString() };
 }
 
-/** Private source adapter for the same deterministic contract exposed by papyrus guidelines show-editorial-context. */
+/** Private source adapter for the same deterministic contract exposed by papyrus guidelines context show. */
 export async function resolveEditorialContext(client: EditorialClient, options: EditorialOptions) {
   if (!options.endpoint) throw new Error("Explicit publication endpoint is required for hosted editorial context.");
   const corpora = ownCorpora(await pages(client, "KnowledgeCorpus", "listKnowledgeCorporaByRoleAndName", { role: "canonical" }), options.tenantId);

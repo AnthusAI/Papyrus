@@ -4,7 +4,7 @@ Feature: The editorial checklist of a Story
   who did them, and why any were skipped. Following Kanbus, each live step of the procedure is a sub-task of the Story:
   an Item of type sub-task whose parent is the Story, in the same Item table as the Story, with a state: open, done,
   skipped or not applicable. Every change is a new version of that Item, so versions are the history. A skipped or not-applicable item needs a reason, a review item needs a findings note to be done,
-  and only a person reopens an item. Evidence marks items done through the same logic that "papyrus stories next-steps" uses,
+  and only a person reopens an item. Evidence marks items done through the same logic that "papyrus stories procedure show" uses,
   once, after a write. A template that gains a step gives an unpublished Story that step as open the next time the Story
   changes. Publishing refuses while a required item is open. The board reads a small summary kept on the Story, never
   the items, until a Story panel opens.
@@ -38,14 +38,14 @@ Feature: The editorial checklist of a Story
   Scenario: Skipping a step without a reason is refused
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories complete-step" with "story-1 --step outline --state skipped"
+    When I run "stories steps complete" with "story-1 --step outline --state skipped"
     Then the procedure command was refused saying "needs a reason"
     And the checklist item "outline" is "open"
 
   Scenario: Skipping a step with a reason records who and when
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories complete-step" with "story-1 --step outline --state skipped --reason 'The editor wrote it by hand'"
+    When I run "stories steps complete" with "story-1 --step outline --state skipped --reason 'The editor wrote it by hand'"
     Then the procedure command succeeded
     And the checklist item "outline" is "skipped"
     And the checklist item "outline" has the reason "The editor wrote it by hand"
@@ -55,17 +55,17 @@ Feature: The editorial checklist of a Story
   Scenario: Not applicable also needs a reason
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories complete-step" with "story-1 --step direction --state not_applicable"
+    When I run "stories steps complete" with "story-1 --step direction --state not_applicable"
     Then the procedure command was refused saying "needs a reason"
-    When I run "stories complete-step" with "story-1 --step direction --state not_applicable --reason 'Started from a Reference'"
+    When I run "stories steps complete" with "story-1 --step direction --state not_applicable --reason 'Started from a Reference'"
     Then the checklist item "direction" is "not_applicable"
 
   Scenario: A review step needs a findings note to be done
     Given a Story at the "copywriting" stage
     And the Story's checklist exists
-    When I run "stories complete-step" with "story-1 --step review_search --state done"
+    When I run "stories steps complete" with "story-1 --step review_search --state done"
     Then the procedure command was refused saying "findings note"
-    When the editor's agent runs "stories complete-step story-1 --step review_search --state done --note 'Title and description read well in results'"
+    When the editor's agent runs "stories steps complete story-1 --step review_search --state done --note 'Title and description read well in results'"
     Then the checklist item "review_search" is "done"
     And the checklist item "review_search" has the note "Title and description read well in results"
     And the checklist item "review_search" was changed by the agent "AI agent"
@@ -73,7 +73,7 @@ Feature: The editorial checklist of a Story
   Scenario: An unknown step is refused
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories complete-step" with "story-1 --step proofread --state done"
+    When I run "stories steps complete" with "story-1 --step proofread --state done"
     Then the procedure command was refused saying "Unknown step"
 
   Scenario: Only a person reopens a step, and the history keeps every change
@@ -148,7 +148,7 @@ Feature: The editorial checklist of a Story
     Given a Story at the "reporting" stage
     And the Story's checklist was made before the step "review_social" existed
     Then the checklist has no item for "review_social"
-    When I run "stories move-stage" with "story-1 --version-id story-1-v1 --revision '[\"2026-11-03T09:00:00.000000Z\",null]' --stage copywriting"
+    When I run "stories set-stage" with "story-1 --version-id story-1-v1 --revision '[\"2026-11-03T09:00:00.000000Z\",null]' --stage copywriting"
     And the checklist is brought up to date after a change
     Then the checklist item "review_social" is "open"
 
@@ -161,8 +161,8 @@ Feature: The editorial checklist of a Story
   Scenario: The Story carries a summary the board card reads
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories complete-step" with "story-1 --step outline --state skipped --reason 'Written by hand'"
-    And I run "stories complete-step" with "story-1 --step direction --state not_applicable --reason 'From a Reference'"
+    When I run "stories steps complete" with "story-1 --step outline --state skipped --reason 'Written by hand'"
+    And I run "stories steps complete" with "story-1 --step direction --state not_applicable --reason 'From a Reference'"
     Then the Story card progress reads "2/15 · 1 skipped"
     And the Story summary lists "research" among the required steps still open
 
@@ -171,7 +171,7 @@ Feature: The editorial checklist of a Story
     When the Story is published by an editor
     Then publishing was refused saying "Publishing is blocked"
     And publishing was refused saying "Reviewed for readers"
-    And publishing was refused saying "papyrus stories complete-step story-1"
+    And publishing was refused saying "papyrus stories steps complete story-1"
 
   Scenario: Publishing works once every required step is done, skipped with a reason or not applicable with a reason
     Given a Story at the "copywriting" stage
@@ -241,7 +241,7 @@ Feature: The editorial checklist of a Story
   Scenario: A step is a sub-task Item whose parent is its Story and whose versions are its history
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    When I run "stories complete-step" with "story-1 --step outline --state skipped --reason 'Written by hand'"
+    When I run "stories steps complete" with "story-1 --step outline --state skipped --reason 'Written by hand'"
     Then the checklist step "outline" is an Item of type "sub-task" with the parent "story-1"
     And the checklist step "outline" has 2 versions, the newest by "Editor"
     And the sub-task Items have no stage, no section and no body
@@ -302,7 +302,7 @@ Feature: The editorial checklist of a Story
     And the Story's checklist exists
     When the person "Ryan" adds the note "First thought" to the step "outline"
     And the person "Sierra" adds the note "A correction to the first thought" to the step "outline"
-    And I run "stories complete-step" with "story-1 --step outline --state skipped --reason 'Written by hand'"
+    And I run "stories steps complete" with "story-1 --step outline --state skipped --reason 'Written by hand'"
     Then the checklist item "outline" has 2 notes, the newest saying "A correction to the first thought"
     And the checklist item "outline" has the notes in order "First thought" then "A correction to the first thought"
     And the checklist item "outline" has 2 history entries

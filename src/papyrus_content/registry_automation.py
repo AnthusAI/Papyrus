@@ -36,18 +36,18 @@ def _cmd(group: str, command: str, handler: str, required: dict | None = None, o
 def _announcements() -> tuple[RegisteredCommand, ...]:
     op = lambda command, name, **options: operation_command("announcements", command, name, **options)   # noqa: E731
     return (
-        op("list-scheduled", "announcements_scheduled"), op("history", "announcements_recent"), op("preview", "announcements_dry_run"),
-        op("preview-delivery", "announcements_preview"), op("list-for-story", "announcements_where"), op("list-blocked", "announcements_blocked"),
-        op("explain", "announcements_explain"), op("list-hashtags", "announcements_hashtags"), op("list-versions", "announcements_versions"),
-        op("save-draft", "announcements_draft"), op("choose-candidate", "announcements_candidate_choose"), op("change-pinned-block", "announcements_pinned_change"),
-        op("unlock", "announcements_unlock"), op("record-example", "announcements_example"), op("save-preferred-version", "announcements_preferred"),
-        op("show-thread", "announcements_thread_show"), op("start-thread", "announcements_thread_start", extra=CHANGES), op("save-thread", "announcements_thread_save", extra=CHANGES), op("schedule", "announcements_schedule"),
+        op("scheduled-list", "announcements_scheduled"), op("history-list", "announcements_recent"), op("preview", "announcements_dry_run"),
+        op("deliveries-preview", "announcements_preview"), op("stories-list", "announcements_where"), op("blocked-list", "announcements_blocked"),
+        op("explain", "announcements_explain"), op("hashtags-list", "announcements_hashtags"), op("versions-list", "announcements_versions"),
+        op("save-revision", "announcements_draft"), op("candidates-select", "announcements_candidate_choose"), op("pins-update", "announcements_pinned_change"),
+        op("unlock", "announcements_unlock"), op("examples-create", "announcements_example"), op("set-preferred-version", "announcements_preferred"),
+        op("threads-show", "announcements_thread_show"), op("threads-create", "announcements_thread_start", extra=CHANGES), op("threads-save-revision", "announcements_thread_save", extra=CHANGES), op("schedule", "announcements_schedule"),
         op("release", "announcements_release"), op("retry", "announcements_retry"), op("withdraw", "announcements_withdraw"), op("correct", "announcements_correct"),
-        op("record-manual-post", "announcements_record_manual"), op("pause", "announcements_pause"), op("resume", "announcements_resume"),
-        op("show-budget", "announcements_account_status"), op("set-budget", "announcements_settings_set", only=("budget", "billingCycleDay"), required=("budget",)),
-        op("show-settings", "announcements_settings_show"), op("update-settings", "announcements_settings_set", extra=CHANGES),
-        op("check-settings", "announcements_settings_check", extra=CHANGES), op("show-review", "announcements_review_show"), op("set-review", "announcements_review_set"),
-        op("set-delivery-review", "announcements_delivery_review_set"), op("show-connect-link", "announcements_account_connect"),
+        op("posts-create", "announcements_record_manual"), op("pause", "announcements_pause"), op("resume", "announcements_resume"),
+        op("budget-show", "announcements_account_status"), op("set-budget", "announcements_settings_set", only=("budget", "billingCycleDay"), required=("budget",)),
+        op("settings-show", "announcements_settings_show"), op("settings-update", "announcements_settings_set", extra=CHANGES),
+        op("settings-check", "announcements_settings_check", extra=CHANGES), op("review-show", "announcements_review_show"), op("set-review", "announcements_review_set"),
+        op("set-delivery-review", "announcements_delivery_review_set"), op("connection-show", "announcements_account_connect"),
     )
 
 
@@ -56,14 +56,14 @@ def _procedures() -> tuple[RegisteredCommand, ...]:
     return (
         _cmd("procedures", "list", "procedures_list"),
         _cmd("procedures", "show", "procedure_get", {"id": STRING}),
-        _cmd("procedures", "list-runs", "procedure_runs", {"id": STRING}, {"limit": RUN_LIMIT}),
-        _cmd("procedures", "show-run", "procedure_run_get", {"run": STRING}),
-        op("list-pauses", "agents_pauses"),
+        _cmd("procedures", "runs-list", "procedure_runs", {"id": STRING}, {"limit": RUN_LIMIT}),
+        _cmd("procedures", "runs-show", "procedure_run_get", {"run": STRING}),
+        op("pauses-list", "agents_pauses"),
         # dryRun is the operator's: --dry-run on the command line with --auth iam, never an argument of the hosted tools.
         RegisteredCommand("procedures", "run", STAFF, "procedure_start", {"id": STRING}, {"input": {"type": "object"}}, writes="writes",
                           operator_extra={"dryRun": {"type": "boolean"}}),
-        op("wake", "agents_wake"), op("redirect", "agents_redirect"), op("wake-overdue", "agents_wake_overdue"), op("pause", "agents_pause"), op("resume", "agents_resume"),
-        op("undo-run", "agents_undo"),
+        op("wake", "agents_wake"), op("redirect", "agents_redirect"), op("overdue-wake", "agents_wake_overdue"), op("pause", "agents_pause"), op("resume", "agents_resume"),
+        op("runs-undo", "agents_undo"),
     )
 
 

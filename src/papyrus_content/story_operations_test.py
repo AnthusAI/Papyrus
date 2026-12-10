@@ -509,7 +509,7 @@ def test_a_story_never_saved_is_read_by_show_and_next_steps():
     principal = Principal("staff", "cli")
     shown = staff._story_current(principal, lineageId=created["lineageId"])
     assert shown["story"]["id"] == row["id"]
-    assert staff.story_next_steps(principal, lineageId=created["lineageId"])["procedure"]["steps"]
+    assert staff.story_procedure_show(principal, lineageId=created["lineageId"])["procedure"]["steps"]
 
 
 def test_a_draft_beside_a_current_version_is_never_the_working_record():
@@ -541,8 +541,8 @@ def test_create_and_move_stage_bring_the_checklist_up_to_date_and_name_the_next_
     finally:
         story_checklist.sync_quietly = original
     assert seen and set(seen) == {lineage}, "a move brings the stored checklist up to date"
-    assert moved["nextSteps"]["stage"] == "assignment" and any("stories move-stage" in suggestion["command"] for suggestion in moved["nextSteps"]["suggest"]), moved["nextSteps"]
-    quoted = [suggestion["command"] for suggestion in moved["nextSteps"]["suggest"] if "move-stage" in suggestion["command"]][0]
+    assert moved["nextSteps"]["stage"] == "assignment" and any("stories set-stage" in suggestion["command"] for suggestion in moved["nextSteps"]["suggest"]), moved["nextSteps"]
+    quoted = [suggestion["command"] for suggestion in moved["nextSteps"]["suggest"] if "set-stage" in suggestion["command"]][0]
     assert f"--version-id {row['id']}" in quoted
 
 

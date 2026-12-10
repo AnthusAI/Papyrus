@@ -333,14 +333,14 @@ def step_again(context):
 
 # --- the command line ---------------------------------------------------------------------------------------------------------------------------
 
-@when('an operator checks a "{language}" draft saying "{text}" with papyrus guidelines run-editorial-checks')
+@when('an operator checks a "{language}" draft saying "{text}" with papyrus guidelines checks run')
 def step_cli_language(context, language, text):
     from papyrus_content.editorial_commands import PackFileStore, draft_check
 
     pack = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
     json.dump(builtin_pack("ai-writing-tells-zh-hans"), pack, ensure_ascii=False)
     pack.close()
-    # papyrus guidelines run-editorial-checks checks with the site's policies; the same check runs here against a policy-pack file's rules.
+    # papyrus guidelines checks run checks with the site's policies; the same check runs here against a policy-pack file's rules.
     context.cli_result = draft_check(text, editorial.Services(store=PackFileStore(Path(pack.name))), language=language)
 
 

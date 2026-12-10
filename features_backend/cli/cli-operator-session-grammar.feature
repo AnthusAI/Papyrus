@@ -32,7 +32,7 @@ Feature: Sign-in, pods, system analysis, accounts and the design system run on t
   Scenario: A pods command answers --help from its usage and runs nothing
     Given the CLI records the functions that commands wrap
     When the person types "papyrus pods check --help"
-    Then the CLI output starts with "Usage: papyrus pods check POD"
+    Then the CLI output starts with "Usage: papyrus pods check <pod>"
     And no wrapped function ran
 
   Scenario: A site-writing analysis command needs the operator lane
@@ -63,6 +63,6 @@ Feature: Sign-in, pods, system analysis, accounts and the design system run on t
 
   Scenario: An agent reads the design system through the papyrus tool
     Given a site that stores a design system at version 2
-    When the agent runs "figures show-design-system" on the papyrus tool
+    When the agent runs "figures design show" on the papyrus tool
     Then the tool answers with the design system at version 2
     And the command line prints the same design system as lines

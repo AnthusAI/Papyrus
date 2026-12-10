@@ -6,7 +6,7 @@ Then the *carriers* (``suggest_links``): the published stories and accepted Refe
 or a related concept (about 0.5 confirmed, about 0.3 times strength co-occurring), scored by rarity (IDF), so a person or model judges a short ranked list.
 
 Every read goes through an index or a batched get (25 keys to a request); no table is scanned (the one exception is the concept catalogue the exact resolver
-of ``stories link-concept`` already reads). Nothing here writes.
+of ``stories concepts link`` already reads). Nothing here writes.
 """
 
 from __future__ import annotations
@@ -269,7 +269,7 @@ class Graph:
 
 
 def related_concepts(client: Any, concept: str, *, limit: int = 15) -> dict[str, Any]:
-    """The concepts near one concept (read only). The concept is found by the same exact resolver as ``stories link-concept``; it is never created or guessed."""
+    """The concepts near one concept (read only). The concept is found by the same exact resolver as ``stories concepts link``; it is never created or guessed."""
     before = _requests(client)
     node = resolve_concept_exact(client, concept)
     graph = Graph(client)
@@ -344,7 +344,7 @@ def suggest_links(client: Any, story_ref: str, *, kinds: tuple[str, ...] = ("art
     result: dict[str, Any] = {"story": {"lineageId": lineage, "title": story.get("headline") or story.get("title") or lineage}, "concepts": [], "candidates": {kind: [] for kind in kinds},
                               "linkedStories": len(linked_stories) - (owner_kind == "item"), "linkedReferences": len(linked_references) - (owner_kind == "reference")}
     if not own:
-        result["note"] = "The story has no accepted concepts, so there is nothing to start from. Tag it with `papyrus stories link-concept` first."
+        result["note"] = "The story has no accepted concepts, so there is nothing to start from. Tag it with `papyrus stories concepts link` first."
         result["requests"] = _requests(client) - before
         return result
     neighbours = graph.related([entry["node"] for entry in own.values()], limit=NEIGHBOURS_PER_CONCEPT)
@@ -397,8 +397,8 @@ def suggest_links(client: Any, story_ref: str, *, kinds: tuple[str, ...] = ("art
         kind = "articles" if summary.get("type") == "article" else "posts"
         if kind in kinds:
             built = finish(kind, owner, entry, summary.get("title") or owner, summary.get("type"), summary.get("publishedAt"), {})
-            built["command"] = (f"papyrus stories link-story {lineage} --to {built['id']}" if owner_kind == "item"
-                                else f"papyrus stories link-reference {built['id']} --reference {lineage} --role consulted")
+            built["command"] = (f"papyrus stories related link {lineage} --to {built['id']}" if owner_kind == "item"
+                                else f"papyrus stories references link {built['id']} --reference {lineage} --role consulted")
             result["candidates"][kind].append(built)
     if "references" in kinds:
         ranked = sorted(((owner, entry) for owner, entry in scores.items() if owner.startswith("reference:")), key=lambda pair: -pair[1]["score"])
@@ -410,7 +410,7 @@ def suggest_links(client: Any, story_ref: str, *, kinds: tuple[str, ...] = ("art
                 continue
             host = _host(row.get("sourceUri"))
             built = finish("references", owner, entry, row.get("title") or owner, host or "reference", row.get("sourcePublishedAt") or row.get("createdAt"), {"host": host})
-            built["command"] = f"papyrus stories link-reference {lineage} --reference {built['id']} --role consulted" if owner_kind == "item" else ""
+            built["command"] = f"papyrus stories references link {lineage} --reference {built['id']} --role consulted" if owner_kind == "item" else ""
             result["candidates"]["references"].append(built)
     for kind in kinds:
         ordered = sorted(result["candidates"][kind], key=lambda item: -item["score"])

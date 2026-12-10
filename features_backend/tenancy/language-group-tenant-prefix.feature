@@ -5,7 +5,7 @@ Feature: On a tenant backend, every reader of a language group strips the tenant
   tenant saw the prefixed group as a different lineage and so treated every original as a translation of `machines-on-machines#<itself>`: tagging an
   original with a concept failed, and the roundup and the announce agent took a prefixed translation for a Story of its own. The tenant is a required argument of
   `translation_original` and `localization_original`, so a caller cannot leave it out, and each caller passes its client's tenant.
-  (`papyrus stories link-concept` itself is covered in concept-tags.feature.) Nothing here reaches a real site, login or AWS.
+  (`papyrus stories concepts link` itself is covered in concept-tags.feature.) Nothing here reaches a real site, login or AWS.
 
   Background:
     Given the tenant backend "machines-on-machines" has the published Story "story-rivers" and its Spanish translation "story-rivers--es-419", each stored with a prefixed language group

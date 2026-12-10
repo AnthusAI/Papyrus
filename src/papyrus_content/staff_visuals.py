@@ -17,10 +17,10 @@ from typing import Any
 from .command_registry import GRAMMAR, verb_words
 
 HOSTED_UNAVAILABLE_COMMANDS = verb_words(
-    "images generate", "images apply", "images upload-picture",
-    "figures render", "figures show-directive", "figures localize", "figures save-variant",
-    "guidelines check-files", "guidelines diff-files", "guidelines save-files", "guidelines export-files",
-    "guidelines run-editorial-checks", "guidelines suggest-rewrite",   # they may call models: the tools function holds no model credentials and times out at 25 seconds
+    "images generate", "images apply", "images pictures create",
+    "figures render", "figures directive show", "figures variants create", "figures variants save-revision",
+    "guidelines files check", "guidelines files diff", "guidelines files save-revision", "guidelines files export",
+    "guidelines checks run", "guidelines rewrites suggest",   # they may call models: the tools function holds no model credentials and times out at 25 seconds
 )
 #: Guideline and candidate rows live in a one-publication backend; a tenant backend that serves several publications offers none of them (PPY-9ee137).
 VISUAL_COMMANDS = frozenset(verb.words for verb in GRAMMAR if verb.route and verb.noun in ("images", "figures", "guidelines"))

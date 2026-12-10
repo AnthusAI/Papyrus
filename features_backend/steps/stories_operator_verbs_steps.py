@@ -48,13 +48,13 @@ def _staff(context):
 
 @when('an agent adds a note naming itself "{agent}"')
 def agent_note(context, agent):
-    call_unified_tool(AGENT, "papyrus_write", {"command": f'stories add-note {LINEAGE} --agent {agent} --summary "Sources checked"', "body": "Two sources agree."}, staff=_staff(context))
+    call_unified_tool(AGENT, "papyrus_write", {"command": f'stories notes create {LINEAGE} --agent {agent} --summary "Sources checked"', "body": "Two sources agree."}, staff=_staff(context))
 
 
 @when("an agent adds a note without naming itself")
 def unnamed_agent_note(context):
     try:
-        call_unified_tool(AGENT, "papyrus_write", {"command": f"stories add-note {LINEAGE}", "body": "A note."}, staff=_staff(context))
+        call_unified_tool(AGENT, "papyrus_write", {"command": f"stories notes create {LINEAGE}", "body": "A note."}, staff=_staff(context))
     except InvalidArgument as error:
         context.refusal = error
 
@@ -62,7 +62,7 @@ def unnamed_agent_note(context):
 @when("a person adds a note on the command line")
 def person_note(context):
     out, err = io.StringIO(), io.StringIO()
-    status = grammar_cli.run(["stories", "add-note", LINEAGE, "--body", "Check the second source.", "--json"], client=context.client, out=out, err=err)
+    status = grammar_cli.run(["stories", "notes", "create", LINEAGE, "--body", "Check the second source.", "--json"], client=context.client, out=out, err=err)
     assert status == 0, err.getvalue()
 
 
@@ -91,7 +91,7 @@ def nothing_written(context):
 # --- suggest-links on both doors ------------------------------------------------------------------------------------------------------------------
 RANKING = {"story": {"lineageId": "story-1", "title": "A story"}, "concepts": [], "linkedStories": 0, "linkedReferences": 0,
            "candidates": {"articles": [{"score": 1.5, "title": "Earlier", "type": "article", "date": "2026-12-01", "shared": ["Budget"], "path": "direct",
-                                        "command": "papyrus stories link-story story-1 --to earlier"}]}}
+                                        "command": "papyrus stories related link story-1 --to earlier"}]}}
 
 
 @given("a Story whose related content is already ranked")
@@ -129,4 +129,4 @@ def asked_schedule(context, first, second):
 
 @then("both commands are reads")
 def both_reads(context):
-    assert all(BY_PATH[("stories", word)].access == "read" for word in ("list-scheduled", "suggest-publish-time"))
+    assert all(BY_PATH[("stories", *words)].access == "read" for words in (("scheduled", "list"), ("times", "suggest")))

@@ -117,7 +117,7 @@ class AfterMergeTests(WithRecorder):
         for command, operation in ((found["articles"][0]["command"], "link_story"), (found["references"][0]["command"], "link_reference")):
             parsed = parse_command(tokenize(command))
             self.assertIsInstance(parsed, Run)
-            self.assertEqual(parsed.verb.command.command, operation.replace("_", "-"))
+            self.assertEqual(parsed.verb.command.command, {"link_story": "related-link", "link_reference": "references-link"}[operation])
             answer = run_story_operation(operation, dict(parsed.arguments), client, Caller("Ada Example via cli", None, "cli-session"), services)
             self.assertTrue(answer["ok"], answer)
         self.assertTrue(any("s0" in lineages for lineages in asked))

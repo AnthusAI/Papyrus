@@ -161,7 +161,7 @@
           },
           "editorial_context_text": {
             "type": "string",
-            "description": "Required resolved live editorial context; fetch with papyrus guidelines show-editorial-context"
+            "description": "Required resolved live editorial context; fetch with papyrus guidelines context show"
           },
           "editorial_context_hash": {
             "type": "string",
@@ -334,7 +334,7 @@
           },
           "editorial_context_text": {
             "type": "string",
-            "description": "Required resolved live editorial context; fetch with papyrus guidelines show-editorial-context"
+            "description": "Required resolved live editorial context; fetch with papyrus guidelines context show"
           },
           "editorial_context_hash": {
             "type": "string",
@@ -460,7 +460,7 @@
           },
           "editorial_context_text": {
             "type": "string",
-            "description": "Required resolved live editorial context; fetch with papyrus guidelines show-editorial-context"
+            "description": "Required resolved live editorial context; fetch with papyrus guidelines context show"
           },
           "editorial_context_hash": {
             "type": "string",

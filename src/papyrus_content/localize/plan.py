@@ -1,4 +1,4 @@
-"""What one translation run would do, from what it collected: the plan ``papyrus stories localize --dry-run`` prints (one Story) and the whole-site dry run sums."""
+"""What one translation run would do, from what it collected: the plan ``papyrus stories localizations create --dry-run`` prints (one Story) and the whole-site dry run sums."""
 from __future__ import annotations
 
 from typing import Any

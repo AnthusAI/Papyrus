@@ -6,21 +6,21 @@ Feature: Agents work with pictures, figures and guidelines through the papyrus t
 
   Scenario: An agent lists and inspects the candidates of a round
     Given a site with MCP with a finished round of two pictures
-    When the agent runs "images list-candidates round-1" on papyrus
+    When the agent runs "images candidates list round-1" on papyrus
     Then the answer lists the pictures "candidate-1" and "candidate-2" and says the round is done
-    When the agent runs "images show-candidate candidate-1" on papyrus
+    When the agent runs "images candidates show candidate-1" on papyrus
     Then the answer holds the picture's model and a preview address and not its file path
 
   Scenario: An agent selects a picture without changing the Story
     Given a site with MCP with a finished round of two pictures
-    When the agent runs "images select candidate-2 --reason 'Calmest of the two'" on papyrus_write
+    When the agent runs "images candidates select candidate-2 --reason 'Calmest of the two'" on papyrus_write
     Then the answer records the pick of "candidate-2" by an agent with the reason "Calmest of the two"
     And the picture "candidate-2" is still ready and no Story was saved
 
   Scenario: Generating and applying pictures is not offered on the hosted tools
     Given a site with MCP with a finished round of two pictures
     When the agent runs "images --help" on papyrus
-    Then the help lists "show-candidate" and "select" and not "generate" or "apply"
+    Then the help lists "candidates show" and "candidates select" and not "generate" or "apply"
     When the agent runs "images generate --use cover --brief 'A cabinet'" on papyrus_write
     Then the answer is the error "unavailable"
 
@@ -32,7 +32,7 @@ Feature: Agents work with pictures, figures and guidelines through the papyrus t
 
   Scenario: A draft is checked against the site's guidelines
     Given a site with MCP whose writing guidelines avoid "game-changing"
-    When the agent checks the draft "A game-changing day." with guidelines check-draft on papyrus
+    When the agent checks the draft "A game-changing day." with guidelines drafts check on papyrus
     Then the answer has one error finding for "game-changing"
 
   Scenario: Setting languages with a stale revision is refused

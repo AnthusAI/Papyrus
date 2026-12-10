@@ -30,6 +30,12 @@ Feature: The papyrus command line runs the papyrus grammar
     When the person types "papyrus today --json"
     Then the CLI output is the envelope the papyrus tool returns for "today"
 
+  Scenario: A command written to the verb rule works on the command line and on the papyrus tool
+    Given the hosted handler of "stories versions list" answers with one saved version
+    When the person types "papyrus stories versions list story-1 --json"
+    Then the CLI succeeds with the answer of the hosted handler
+    And the CLI output is the envelope the papyrus tool returns for "stories versions list story-1"
+
   Scenario: A mistyped command gets a suggestion and the usage line
     When the person types "papyrus today --dya 2026-12-07"
     Then the CLI fails with exit code 2

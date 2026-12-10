@@ -82,7 +82,7 @@ def next_step(row: Mapping[str, Any]) -> str:
     reason = str(row.get("blockedReason") or "")
     delivery = row.get("id") or "<delivery>"
     if reason == CHECK_FAILED_CODE:
-        return (f"Edit its words with `papyrus announcements save-draft {delivery} --replaces {row.get('version') or 1}`, then let them go with "
+        return (f"Edit its words with `papyrus announcements save-revision {delivery} --replaces {row.get('version') or 1}`, then let them go with "
                 f"`papyrus announcements set-delivery-review {delivery} --approval none`; or edit the Story or the writing guidelines, and the announce agent drafts it again the next time it wakes for the Story. "
                 "`papyrus announcements retry` only tries a failed Delivery again.")
     if reason.startswith(LINK_BLOCKED_CODE):

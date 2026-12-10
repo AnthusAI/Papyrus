@@ -1,4 +1,4 @@
-"""`papyrus stories link-concept` and the two `check-links` audits (docs/story-reporting.md, "Tagging with concepts")."""
+"""`papyrus stories concepts link` and the two `check-links` audits (docs/story-reporting.md, "Tagging with concepts")."""
 
 from __future__ import annotations
 

@@ -8,7 +8,7 @@ const requests: Array<Record<string, unknown>> = [];
 const config = { clientsConfigured: true, oauth: { origin: 'https://example.test', functionArn: 'arn:aws:lambda:us-east-1:123456789012:function:oauth' }, domain: { functionArn: 'arn:aws:lambda:us-east-1:123456789012:function:tools', appsEnabled: true, allowedOrigins: ['https://client.example'] } };
 const handler = createSiteMcpHandler({ ...config,
   verify: async request => { assert.deepEqual(request, { operation: 'verify', token: 'staff', resource: 'https://example.test/api/mcp' }); return { principal: staff }; },
-  invoke: async (_arn, request) => { requests.push(request); return request.operation === 'list' ? { tools: [{ name: 'papyrus', inputSchema: { type: 'object' } }, { name: 'papyrus_write', inputSchema: { type: 'object' } }] } : { content: [{ type: 'text', text: 'Seeded story' }], structuredContent: { ok: true, result: { story: { title: 'Seeded story' } } }, _meta: { papyrus: { availableCommands: ['stories show', 'stories next-steps'] } } }; },
+  invoke: async (_arn, request) => { requests.push(request); return request.operation === 'list' ? { tools: [{ name: 'papyrus', inputSchema: { type: 'object' } }, { name: 'papyrus_write', inputSchema: { type: 'object' } }] } : { content: [{ type: 'text', text: 'Seeded story' }], structuredContent: { ok: true, result: { story: { title: 'Seeded story' } } }, _meta: { papyrus: { availableCommands: ['stories show', 'stories procedure show'] } } }; },
 });
 const post = (h: typeof handler, method: string, params = {}, token = 'staff', extra: Record<string, string> = {}) => h(new Request('https://example.test/api/mcp', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...extra }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }));
 async function main() {
@@ -17,7 +17,7 @@ async function main() {
   assert.equal(list.result.tools[0]._meta.ui.resourceUri, 'ui://papyrus/card'); assert.equal(list.result.tools[1]._meta, undefined);
   const call = await (await post(handler, 'tools/call', { name: 'papyrus', arguments: { argv: ['stories', 'show', '1'] } })).json();
   assert.equal(call.result.content[0].text, 'Seeded story'); assert.equal(call.result.structuredContent.result.story.title, 'Seeded story');
-  assert.deepEqual(call.result._meta.papyrus.availableCommands, ['stories show', 'stories next-steps']);
+  assert.deepEqual(call.result._meta.papyrus.availableCommands, ['stories show', 'stories procedure show']);
   assert.ok(!JSON.stringify(call).includes('private-token')); assert.ok(!JSON.stringify(call).includes('private-id-token'));
   assert.deepEqual(requests.find(x => x.operation === 'call')?.principal, { kind: 'staff', subject: 'staff-1', idToken: 'private-id-token' });
   assert.deepEqual(requests.find(x => x.operation === 'call')?.arguments, { argv: ['stories', 'show', '1'] });

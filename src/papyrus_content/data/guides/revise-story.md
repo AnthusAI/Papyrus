@@ -15,7 +15,7 @@ papyrus stories save-revision story-1 --version-id v-3 --reason "Tighten the ope
 Each save creates a new version, so read the new version-id from the result or from `show` before the next write. Check where the Story stands:
 
 ```
-papyrus stories next-steps story-1 --verbose
+papyrus stories procedure show story-1 --verbose
 ```
 
 When the steps are done, request approval. Nothing is published until a person approves:

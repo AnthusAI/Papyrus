@@ -57,9 +57,9 @@ Feature: References on the papyrus grammar
     And the card says the capture is full, the prediction is ready and nothing continues
 
   Scenario: The command line takes --stars and --section, and refuses the old --rating by name
-    When the command line is given "references add https://example.org/report --title T --rationale W --stars 4 --section security"
+    When the command line is given "references create https://example.org/report --title T --rationale W --stars 4 --section security"
     Then the add is sent to the site with 4 stars and the section "security"
-    When the command line is given "references add https://example.org/report --title T --rationale W --rating 4"
+    When the command line is given "references create https://example.org/report --title T --rationale W --rating 4"
     Then the command line is refused saying --rating is not available and --stars rates it
 
   Scenario: Captured text is read in slices with the next offset

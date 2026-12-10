@@ -197,7 +197,7 @@ def test_the_gate_names_each_open_step_with_the_command_and_a_wiki_page_is_not_h
     item = create_story(client, title="Held", section_key=None, actor="AI")
     with pytest.raises(checklist.ChecklistError) as error:
         checklist.require_checklist_closed(client, item)
-    assert "Reviewed for social previews (review_social)" in str(error.value) and f"papyrus stories complete-step {item['lineageId']}" in str(error.value)
+    assert "Reviewed for social previews (review_social)" in str(error.value) and f"papyrus stories steps complete {item['lineageId']}" in str(error.value)
     checklist.require_checklist_closed(client, {**item, "type": "wiki_page"})
 
 

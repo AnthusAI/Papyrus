@@ -1,4 +1,4 @@
-"""papyrus stories localize without an automation: the runner's own code runs the registered procedure here."""
+"""papyrus stories localizations create without an automation: the runner's own code runs the registered procedure here."""
 from __future__ import annotations
 
 from types import SimpleNamespace

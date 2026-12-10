@@ -5,9 +5,9 @@ Check a chart or diagram against the site's design system and figure rules, then
 Read the rules, the shape library and the site's design system first (its version, roles, fonts and worked examples; it also says when the site stores none):
 
 ```
-papyrus figures show-rules
-papyrus figures show-primitives
-papyrus figures show-design-system
+papyrus figures rules show
+papyrus figures primitives show
+papyrus figures design show
 ```
 
 Check the source without drawing it. Give the SVG as the body and the JSON as `--metadata`. The answer lists problems, warnings, the `::image` line for the Story and which rules applied; it works on the hosted tools too. With no stored design system it stops: add `--neutral-default` only for the unbranded default and say so in your note.
@@ -20,22 +20,22 @@ Draw the pictures on a machine with Chromium or Chrome, and print the line to pa
 
 ```
 papyrus figures render ./flow
-papyrus figures show-directive ./flow
+papyrus figures directive show ./flow
 ```
 
 ## Render a figure in light and dark
 **Lane:** both (it reads the signed-in site's design system and writes only local picture files).
 
-A figure is a folder with `figure.svg` (colors as `{role}` names, type as `t-<role>` classes) and `figure.json` (the acceptance criteria, alt text and caption; no credit, since our own figures carry none). The skill `.agents/skills/figures` says when to draw and how to choose a form; no person's approval is needed unless the site opted in (`illustrationRequireApprovalCredit`); the rules are `papyrus figures show-rules` (the signed-in site's own text when it saved figure rules, otherwise the general rules; it says which on stderr; `--packaged` prints the general ones) and the shape library `papyrus figures show-primitives`. Both light and dark are mandatory: `render` always writes both from the one source.
+A figure is a folder with `figure.svg` (colors as `{role}` names, type as `t-<role>` classes) and `figure.json` (the acceptance criteria, alt text and caption; no credit, since our own figures carry none). The skill `.agents/skills/figures` says when to draw and how to choose a form; no person's approval is needed unless the site opted in (`illustrationRequireApprovalCredit`); the rules are `papyrus figures rules show` (the signed-in site's own text when it saved figure rules, otherwise the general rules; it says which on stderr; `--packaged` prints the general ones) and the shape library `papyrus figures primitives show`. Both light and dark are mandatory: `render` always writes both from the one source.
 
 ```sh
-papyrus figures show-rules
-papyrus figures show-primitives
+papyrus figures rules show
+papyrus figures primitives show
 papyrus figures render ./search-nobody-sees --check-only
 papyrus figures render ./search-nobody-sees --out ./pictures
 papyrus figures render ./search-nobody-sees --design-system ./design-system --out ./pictures
 papyrus figures render ./search-nobody-sees --neutral-default --json
-papyrus figures show-directive ./search-nobody-sees
+papyrus figures directive show ./search-nobody-sees
 ```
 
 - With no `--design-system` and no `--neutral-default`, `render` draws with the design system the **signed-in site stores** (see "Read and publish the site's design system" below) and prints a `figures: using the site's stored design system` line on stderr. `--design-system DIR` overrides it with a folder: `mapping.json` (roles, canvas, fonts, tokens inline or `tokens_file`), the font files it names, and optional `examples/NAME/figure.svg` + `figure.json`. **A site with no design system:** pass `--neutral-default` (unbranded grays, this machine's own sans-serif, no logos) and tell the person you did. Never invent a brand. If the site stores none or cannot be read, the command refuses and says why; it does not fall back.
@@ -50,9 +50,9 @@ papyrus figures show-directive ./search-nobody-sees
 A translation shows the original's picture with its alt text and caption translated, and that is complete. Prefer figures that need no translation (figure rules, section 8). When a figure holds words and a language variant is worth it:
 
 ```sh
-papyrus figures localize ./figures/hazard --story STORY --language es-419 --out ./figures
-papyrus figures localize ./figures/hazard --story STORY --language es-419 --save --reason "Spanish labels"
-papyrus figures save-variant --story STORY --language es-419 --original assets/story/hazard.png --light hazard-es.png --dark hazard-es.dark.png --reason "Spanish labels"
+papyrus figures variants create ./figures/hazard --story STORY --language es-419 --out ./figures
+papyrus figures variants create ./figures/hazard --story STORY --language es-419 --save --reason "Spanish labels"
+papyrus figures variants save-revision --story STORY --language es-419 --original assets/story/hazard.png --light hazard-es.png --dark hazard-es.dark.png --reason "Spanish labels"
 ```
 
 - `localize` translates only the SVG's `<text>` content, the alt text and the caption (the Story's glossary, register notes and Humanus checks; findings are printed as `note:` lines and never block), renders light and dark with the usual figure checks, and prints the `figures variant` command for the pictures; `--save --reason` stores them as the translation's variant in one go (`--dry-run` previews). A figure with no text says so and does nothing.
@@ -65,8 +65,8 @@ papyrus figures save-variant --story STORY --language es-419 --original assets/s
 A site's tokens, fonts, role mapping and worked examples are backend data, kept beside its mission and policy. An agent that can sign in to the site reads them; the site's repository publishes them at deploy.
 
 ```sh
-papyrus figures show-design-system
-papyrus figures show-design-system --version 2 --json
+papyrus figures design show
+papyrus figures design show --version 2 --json
 papyrus figures download-design-system ./design-system
 papyrus figures download-design-system ./design-system --force
 papyrus figures publish-design-system ./design-system --reason "New display font" --dry-run

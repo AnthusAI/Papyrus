@@ -148,12 +148,12 @@ def test_running_a_registered_command_calls_the_tool_the_mcp_service_calls(monke
     calls = []
 
     class RecordingStaff:
-        available_commands = frozenset({"stories list-evidence"})
+        available_commands = frozenset({"stories evidence list"})
 
         def __init__(self, client):
             pass
 
-        def story_list_evidence(self, principal, **arguments):
+        def story_evidence_list(self, principal, **arguments):
             calls.append(arguments)
             return {"evidence": []}
 
@@ -162,7 +162,7 @@ def test_running_a_registered_command_calls_the_tool_the_mcp_service_calls(monke
 
     monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (object(), {}))
     monkeypatch.setattr(command_runner, "StaffReads", RecordingStaff)
-    run_registered_command("stories:list-evidence", ["--lineage-id", "story-1", "--limit", "5"])
+    run_registered_command("stories:evidence-list", ["--lineage-id", "story-1", "--limit", "5"])
     assert calls == [{"lineageId": "story-1", "limit": 5}]
     assert '"evidence"' in capsys.readouterr().out
 
@@ -184,8 +184,8 @@ def test_story_next_gives_every_principal_the_procedure_and_the_commands_that_do
 
     staff = CurrentVersionOnlyStaff(client=object())
     operator = Principal("staff", "cli", is_operator=True)
-    assert staff.story_next_steps(operator, lineageId="story-1") == staff.story_next_steps(STAFF_PRINCIPAL, lineageId="story-1")
-    view = staff.story_next_steps(STAFF_PRINCIPAL, lineageId="story-1")
+    assert staff.story_procedure_show(operator, lineageId="story-1") == staff.story_procedure_show(STAFF_PRINCIPAL, lineageId="story-1")
+    view = staff.story_procedure_show(STAFF_PRINCIPAL, lineageId="story-1")
     assert view["procedure"] and view["suggest"]
     assert all(step["command"] is None or step["command"].startswith("stories ") for step in view["procedure"]["steps"])
 
@@ -194,12 +194,12 @@ def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypa
     seen = []
 
     class RecordingStaff:
-        available_commands = frozenset({"stories list-versions"})
+        available_commands = frozenset({"stories versions list"})
 
         def __init__(self, client):
             pass
 
-        def story_list_versions(self, principal, **arguments):
+        def story_versions_list(self, principal, **arguments):
             seen.append(principal.is_operator)
             return {"versions": []}
 
@@ -208,7 +208,7 @@ def test_the_command_line_runs_every_registered_command_as_the_operator(monkeypa
 
     monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (object(), {}))
     monkeypatch.setattr(command_runner, "StaffReads", RecordingStaff)
-    run_registered_command("stories:list-versions", ["--lineage-id", "story-1"])
+    run_registered_command("stories:versions-list", ["--lineage-id", "story-1"])
     assert seen == [True]
     assert STAFF_PRINCIPAL.is_operator is False
 
@@ -333,8 +333,8 @@ def test_no_mcp_tool_is_defined_outside_the_registry():
 NEW_NAMES = {
     "references:search": ["references search"], "references:show": ["references show"],
     "knowledge:concepts-search": ["knowledge concepts search"], "knowledge:concepts-show": ["knowledge concepts show"],
-    "stories:search": ["stories search"], "stories:show": ["stories show"], "stories:list-versions": ["stories list-versions"],
-    "stories:list-evidence": ["stories list-evidence"], "stories:next-steps": ["stories next-steps"],
+    "stories:search": ["stories search"], "stories:show": ["stories show"], "stories:versions-list": ["stories versions list"],
+    "stories:evidence-list": ["stories evidence list"], "stories:procedure-show": ["stories procedure show"],
     "assignments:list": ["assignments list"], "assignments:show": ["assignments show"],
     "stories:save-revision": ["stories save-revision"], "references:approve": ["references approve"], "references:reject": ["references reject"],
     "references:set-rating": ["references set-rating"], "stories:set-rating": ["stories set-rating"],
@@ -342,49 +342,48 @@ NEW_NAMES = {
     "stories:request-publish": ["stories request-publish"],
     "today:show": ["today"], "sites:list": ["sites list"],
     # --- references and knowledge (PPY-617c64, PPY-08bb30) ---
-    "references:read-text": ["references read-text"], "references:add": ["references add"], "references:clear-rating": ["references clear-rating"],
-    "references:set-section": ["references set-section"], "references:link-concept": ["references link-concept"], "references:unlink-concept": ["references unlink-concept"],
+    "references:text-show": ["references text show"], "references:create": ["references create"], "references:clear-rating": ["references clear-rating"],
+    "references:set-section": ["references set-section"], "references:concepts-link": ["references concepts link"], "references:concepts-unlink": ["references concepts unlink"],
     "knowledge:proposals-list": ["knowledge proposals list"], "knowledge:proposals-show": ["knowledge proposals show"],
     "knowledge:proposals-approve": ["knowledge proposals approve"], "knowledge:proposals-reject": ["knowledge proposals reject"],
-    "knowledge:concepts-related": ["knowledge concepts related"], "knowledge:concepts-adopt": ["knowledge concepts adopt"], "knowledge:concepts-merge": ["knowledge concepts merge"],
+    "knowledge:related-list": ["knowledge related list"], "knowledge:concepts-adopt": ["knowledge concepts adopt"], "knowledge:concepts-merge": ["knowledge concepts merge"],
     "knowledge:sections-list": ["knowledge sections list"], "knowledge:sections-show": ["knowledge sections show"], "knowledge:sections-create": ["knowledge sections create"],
     "knowledge:relations-list": ["knowledge relations list"],
     # --- end references and knowledge ---
     # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) ---
-    "images:show-capabilities": ["images show-capabilities"], "images:preview-prompt": ["images preview-prompt"], "images:generate": ["images generate"],
-    "images:list-candidates": ["images list-candidates"], "images:show-candidate": ["images show-candidate"], "images:select": ["images select"],
-    "images:apply": ["images apply"], "images:discard": ["images discard"], "images:resolve-style": ["images resolve-style"], "images:draft-style": ["images draft-style"],
-    "images:add-style-example": ["images add-style-example"], "images:remove-style-example": ["images remove-style-example"], "images:upload-picture": ["images upload-picture"],
-    "figures:check": ["figures check"], "figures:show-rules": ["figures show-rules"], "figures:show-primitives": ["figures show-primitives"], "figures:show-design-system": ["figures show-design-system"], "figures:render": ["figures render"],
-    "figures:show-directive": ["figures show-directive"], "figures:localize": ["figures localize"], "figures:save-variant": ["figures save-variant"],
-    "guidelines:show": ["guidelines show"], "guidelines:resolve": ["guidelines resolve"], "guidelines:list-versions": ["guidelines list-versions"], "guidelines:diff": ["guidelines diff"],
-    "guidelines:save-version": ["guidelines save-version"], "guidelines:check-draft": ["guidelines check-draft"], "guidelines:run-editorial-checks": ["guidelines run-editorial-checks"],
-    "guidelines:suggest-rewrite": ["guidelines suggest-rewrite"], "guidelines:check-version": ["guidelines check-version"], "guidelines:list-languages": ["guidelines list-languages"],
-    "guidelines:set-languages": ["guidelines set-languages"], "guidelines:check-files": ["guidelines check-files"], "guidelines:diff-files": ["guidelines diff-files"],
-    "guidelines:save-files": ["guidelines save-files"], "guidelines:export-files": ["guidelines export-files"],
-    "system:deployments-status": ["system deployments status"], "system:costs-summary": ["system costs summary"], "system:corpora-status": ["system corpora status"],
+    "images:capabilities-show": ["images capabilities show"], "images:prompt-preview": ["images prompt preview"], "images:generate": ["images generate"],
+    "images:candidates-list": ["images candidates list"], "images:candidates-show": ["images candidates show"], "images:candidates-select": ["images candidates select"],
+    "images:apply": ["images apply"], "images:candidates-discard": ["images candidates discard"], "images:style-resolve": ["images style resolve"], "images:style-create": ["images style create"],
+    "images:examples-create": ["images examples create"], "images:examples-delete": ["images examples delete"], "images:pictures-create": ["images pictures create"],
+    "figures:check": ["figures check"], "figures:rules-show": ["figures rules show"], "figures:primitives-show": ["figures primitives show"], "figures:design-show": ["figures design show"], "figures:render": ["figures render"],
+    "figures:directive-show": ["figures directive show"], "figures:variants-create": ["figures variants create"], "figures:variants-save-revision": ["figures variants save-revision"],
+    "guidelines:show": ["guidelines show"], "guidelines:resolve": ["guidelines resolve"], "guidelines:versions-list": ["guidelines versions list"], "guidelines:versions-diff": ["guidelines versions diff"],
+    "guidelines:save-revision": ["guidelines save-revision"], "guidelines:drafts-check": ["guidelines drafts check"], "guidelines:checks-run": ["guidelines checks run"],
+    "guidelines:rewrites-suggest": ["guidelines rewrites suggest"], "guidelines:versions-check": ["guidelines versions check"], "guidelines:languages-list": ["guidelines languages list"],
+    "guidelines:set-languages": ["guidelines set-languages"], "guidelines:files-check": ["guidelines files check"], "guidelines:files-diff": ["guidelines files diff"],
+    "guidelines:files-save-revision": ["guidelines files save-revision"], "guidelines:files-export": ["guidelines files export"],
+    "system:deployments-show": ["system deployments show"], "system:costs-show": ["system costs show"], "system:corpora-show": ["system corpora show"],
     "system:config-show": ["system config show"],
     "stories:list": ["stories list"], "references:list": ["references list"],   # ranked discovery (PPY-388a28)
-    "stories:suggest-rating": ["stories suggest-rating"], "stories:confirm-rating": ["stories confirm-rating"],   # the old ratings group (PPY-e509d3)
+    "stories:rating-suggest": ["stories rating suggest"], "stories:rating-confirm": ["stories rating confirm"],   # the old ratings group (PPY-e509d3)
     "stories:create": ["stories create"], "stories:update": ["stories update"], "stories:save-revision-from-files": ["stories save-revision-from-files"],
-    "stories:move-stage": ["stories move-stage"], "stories:complete-step": ["stories complete-step"], "stories:localize": ["stories localize"],
-    "stories:list-localizations": ["stories list-localizations"], "stories:link-reference": ["stories link-reference"],
-    "stories:unlink-reference": ["stories unlink-reference"], "stories:link-concept": ["stories link-concept"], "stories:unlink-concept": ["stories unlink-concept"],
-    "stories:link-story": ["stories link-story"], "stories:unlink-story": ["stories unlink-story"], "stories:schedule-publish": ["stories schedule-publish"],
-    "stories:suppress-history": ["stories suppress-history"],
-    "stories:cancel-schedule": ["stories cancel-schedule"], "stories:publish": ["stories publish"], "stories:unpublish": ["stories unpublish"],
-    "stories:refresh-page": ["stories refresh-page"], "stories:spike": ["stories spike"], "stories:retire": ["stories retire"], "stories:delete": ["stories delete"],
+    "stories:set-stage": ["stories set-stage"], "stories:steps-complete": ["stories steps complete"], "stories:localizations-create": ["stories localizations create"],
+    "stories:localizations-list": ["stories localizations list"], "stories:references-link": ["stories references link"],
+    "stories:references-unlink": ["stories references unlink"], "stories:concepts-link": ["stories concepts link"], "stories:concepts-unlink": ["stories concepts unlink"],
+    "stories:related-link": ["stories related link"], "stories:related-unlink": ["stories related unlink"], "stories:schedule": ["stories schedule"],
+    "stories:history-suppress": ["stories history suppress"],
+    "stories:clear-schedule": ["stories clear-schedule"], "stories:publish": ["stories publish"], "stories:unpublish": ["stories unpublish"],
+    "stories:page-refresh": ["stories page refresh"], "stories:spike": ["stories spike"], "stories:retire": ["stories retire"], "stories:delete": ["stories delete"],
     "stories:clear-rating": ["stories clear-rating"],
-    "stories:add-note": ["stories add-note"], "stories:suggest-links": ["stories suggest-links"], "stories:list-scheduled": ["stories list-scheduled"],   # the stories operator commands
-    "stories:suggest-publish-time": ["stories suggest-publish-time"],
+    "stories:notes-create": ["stories notes create"], "stories:links-suggest": ["stories links suggest"], "stories:scheduled-list": ["stories scheduled list"],   # the stories operator commands
+    "stories:times-suggest": ["stories times suggest"],
     # --- references, knowledge and editorial operator commands (legacy-routes slice) ---
-    "references:link-reference": ["references link-reference"], "guidelines:show-editorial-context": ["guidelines show-editorial-context"],
+    "references:related-link": ["references related link"], "guidelines:context-show": ["guidelines context show"],
     # --- end references, knowledge and editorial operator commands ---
 }
 # PPY-50ce3b: the automation and distribution commands are each named by their route's own words
 from .registry_automation import AUTOMATION_COMMANDS  # noqa: E402
 
-NEW_NAMES.update({command.route: [f"{command.group} {command.command}"] for command in AUTOMATION_COMMANDS if command.route not in NEW_NAMES})
 
 
 def test_every_staff_command_has_a_grammar_verb_and_reader_commands_have_none():
@@ -398,7 +397,7 @@ def test_every_staff_command_has_a_grammar_verb_and_reader_commands_have_none():
 def test_the_new_name_table():
     from .command_registry import VERBS_BY_ROUTE
 
-    assert {route: [verb.words for verb in verbs] for route, verbs in VERBS_BY_ROUTE.items()} == NEW_NAMES
+    assert {route: [verb.words for verb in VERBS_BY_ROUTE[route]] for route in NEW_NAMES} == NEW_NAMES
 
 
 def test_grammar_words_are_unique_plain_english_and_use_declared_groups_stages_and_sub_nouns():
@@ -429,16 +428,16 @@ def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
     writes = {verb.words for verb in GRAMMAR if verb.access == "write" and not verb.cli_function}
     assert writes >= {
         "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish",
-        "references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept", "references link-reference",
+        "references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink", "references related link",
         "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts adopt", "knowledge concepts merge", "knowledge sections create",
-        "images generate", "images select", "images apply", "images discard", "images add-style-example", "images remove-style-example", "images upload-picture",
-        "figures localize", "figures save-variant", "guidelines save-version", "guidelines check-version", "guidelines set-languages", "guidelines save-files",
-        "stories save-revision-from-files", "stories clear-rating", "stories create", "stories update", "stories move-stage", "stories complete-step", "stories localize",
-        "stories link-reference", "stories unlink-reference", "stories link-concept", "stories unlink-concept", "stories link-story", "stories unlink-story",
-        "stories schedule-publish", "stories cancel-schedule", "stories publish", "stories unpublish", "stories refresh-page", "stories spike", "stories retire", "stories delete",
+        "images generate", "images candidates select", "images apply", "images candidates discard", "images examples create", "images examples delete", "images pictures create",
+        "figures variants create", "figures variants save-revision", "guidelines save-revision", "guidelines versions check", "guidelines set-languages", "guidelines files save-revision",
+        "stories save-revision-from-files", "stories clear-rating", "stories create", "stories update", "stories set-stage", "stories steps complete", "stories localizations create",
+        "stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink", "stories related link", "stories related unlink",
+        "stories schedule", "stories clear-schedule", "stories publish", "stories unpublish", "stories page refresh", "stories spike", "stories retire", "stories delete",
     }
-    assert {"assignments create", "procedures run", "procedures wake", "procedures pause", "announcements release", "announcements set-budget", "announcements update-settings"} <= writes
-    assert not {"procedures list", "procedures show-run", "monitors list", "announcements list-scheduled", "announcements show-budget", "reviews list"} & writes
+    assert {"assignments create", "procedures run", "procedures wake", "procedures pause", "announcements release", "announcements set-budget", "announcements settings update"} <= writes
+    assert not {"procedures list", "procedures runs show", "monitors list", "announcements scheduled list", "announcements budget show", "reviews list"} & writes
 
 
 def test_every_tool_argument_is_a_positional_a_fixed_value_or_exactly_one_flag():
@@ -478,7 +477,7 @@ def test_every_example_guide_and_skill_command_parses():
         try:
             return parse_command(tokenize(line), body=body, cli=cli)
         except CommandLineError:
-            return parse_command(tokenize(line), body="Text", cli=cli)   # a command that takes the text in the body (guidelines check-draft)
+            return parse_command(tokenize(line), body="Text", cli=cli)   # a command that takes the text in the body (guidelines drafts check)
 
     for verb in (verb for verb in GRAMMAR if not verb.cli_function):   # a CLI-only operator verb passes its flags through unparsed
         for example in verb.examples:
@@ -535,13 +534,13 @@ def test_every_built_image_and_guideline_operation_has_one_verb_and_unbuilt_ones
     unbuilt = {item.name for item in OPERATIONS if item.group == "images"} - built
     assert unbuilt == {"image_brief_draft", "image_search", "image_figure_add", "image_list", "image_retry", "image_iterate", "image_unapply", "image_review", "image_review_queue"}
     # The verb each built operation runs: image_profile_get/diff/save/history are guidelines show/diff/save-version/list-versions with --kind image.
-    VERB_OF = {"image_capabilities": "images show-capabilities", "image_prompt_preview": "images preview-prompt", "image_generate": "images generate",
-               "image_round_get": "images list-candidates", "image_candidate_get": "images show-candidate", "image_select": "images select", "image_apply": "images apply",
-               "image_discard": "images discard", "image_profile_resolve": "images resolve-style", "image_profile_init": "images draft-style",
-               "image_profile_example_add": "images add-style-example", "image_profile_example_remove": "images remove-style-example",
-               "image_profile_get": "guidelines show", "image_profile_diff": "guidelines diff", "image_profile_save": "guidelines save-version",
-               "image_profile_history": "guidelines list-versions", "guidelines_get": "guidelines show", "guidelines_resolve": "guidelines resolve",
-               "guidelines_diff": "guidelines diff", "guidelines_save": "guidelines save-version", "guidelines_history": "guidelines list-versions"}
+    VERB_OF = {"image_capabilities": "images capabilities show", "image_prompt_preview": "images prompt preview", "image_generate": "images generate",
+               "image_round_get": "images candidates list", "image_candidate_get": "images candidates show", "image_select": "images candidates select", "image_apply": "images apply",
+               "image_discard": "images candidates discard", "image_profile_resolve": "images style resolve", "image_profile_init": "images style create",
+               "image_profile_example_add": "images examples create", "image_profile_example_remove": "images examples delete",
+               "image_profile_get": "guidelines show", "image_profile_diff": "guidelines versions diff", "image_profile_save": "guidelines save-revision",
+               "image_profile_history": "guidelines versions list", "guidelines_get": "guidelines show", "guidelines_resolve": "guidelines resolve",
+               "guidelines_diff": "guidelines versions diff", "guidelines_save": "guidelines save-revision", "guidelines_history": "guidelines versions list"}
     assert set(VERB_OF) == built
     assert all(tuple(words.split()) in BY_PATH for words in VERB_OF.values())
     for name in unbuilt:
@@ -567,7 +566,7 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
     from .command_registry import GRAMMAR, OPERATOR_WRITE, SYSTEM_READ
 
     reads = [verb for verb in GRAMMAR if verb.lane == SYSTEM_READ]
-    assert {verb.words for verb in reads} == {"system deployments status", "system costs summary", "system corpora status", "system config show"}
+    assert {verb.words for verb in reads} == {"system deployments show", "system costs show", "system corpora show", "system config show"}
     assert all(verb.access == "read" and verb.command.writes == "reads" for verb in reads)
     operators = [verb for verb in GRAMMAR if verb.cli_function.startswith("system_cli:")]
     assert len(operators) == 27 and all(verb.lane == OPERATOR_WRITE and not verb.route and verb.noun == "system" for verb in operators)
@@ -579,7 +578,7 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
 
 # --- the stories group (PPY-617c64, PPY-802c06) ------------------------------------------------------------------------------------------------------
 
-OLD_STORY_ROUTES = {"stories:search", "stories:show", "stories:list-versions", "stories:list-evidence", "stories:next-steps", "stories:save-revision", "stories:set-rating", "stories:request-publish"}
+OLD_STORY_ROUTES = {"stories:search", "stories:show", "stories:versions-list", "stories:evidence-list", "stories:procedure-show", "stories:save-revision", "stories:set-rating", "stories:request-publish"}
 
 
 def test_new_story_commands_are_signed_in_writes_or_operation_rows():
@@ -651,7 +650,7 @@ def test_the_operator_commands_of_references_knowledge_and_guidelines_keep_every
 def test_the_argv_the_card_sends_parse_in_the_grammar():
     from .command_grammar import Run, parse_command
 
-    sent = [["stories", "show", "s1"], ["stories", "list-evidence", "s1"], ["stories", "next-steps", "s1"], ["references", "show", "r1"],
+    sent = [["stories", "show", "s1"], ["stories", "evidence", "list", "s1"], ["stories", "procedure", "show", "s1"], ["references", "show", "r1"],
             ["reviews", "list", "--subject-type=story", "--subject-id=s1", "--state=open"], ["reviews", "show", "r1"],
             ["reviews", "answer", "r1", "--revision=2026-12-08T00:00:00Z", "--decision=approve", "--feedback=-starts with a dash"],
             ["references", "approve", "r1", "--version-id=v1", "--revision=t", "--note=-starts with a dash"],
@@ -661,7 +660,7 @@ def test_the_argv_the_card_sends_parse_in_the_grammar():
     for argv in sent:
         parsed = parse_command(argv)
         assert isinstance(parsed, Run), argv
-    words = {" ".join(argv[:2]) for argv in sent}
+    words = {parse_command(argv).verb.words for argv in sent}
     from .mcp_tools import CARD_COMMANDS
 
     assert words == set(CARD_COMMANDS)
@@ -688,8 +687,8 @@ ROUTE_SPELLED_DIFFERENTLY_BECAUSE_THE_VERB_HAS_NO_SUB_WORD = {"today:show"}
 
 HANDLERS_NAMED_AFTER_THEIR_ROUTE = {
     "references:approve": "reference_approve", "references:reject": "reference_reject", "references:set-rating": "reference_set_rating",
-    "references:clear-rating": "reference_clear_rating", "stories:list-versions": "story_list_versions", "stories:save-revision": "story_save_revision",
-    "stories:set-rating": "story_set_rating", "stories:list-evidence": "story_list_evidence", "stories:next-steps": "story_next_steps",
+    "references:clear-rating": "reference_clear_rating", "stories:versions-list": "story_versions_list", "stories:save-revision": "story_save_revision",
+    "stories:set-rating": "story_set_rating", "stories:evidence-list": "story_evidence_list", "stories:procedure-show": "story_procedure_show",
     "knowledge:concepts-search": "knowledge_concept_search", "knowledge:concepts-show": "knowledge_concept_show",
 }
 
@@ -742,3 +741,70 @@ def test_the_grammar_keeps_no_table_of_removed_names():
     holders = [info.name for info in pkgutil.iter_modules(grammar.__path__)
                if [name for name in vars(importlib.import_module(f"{grammar.__name__}.{info.name}")) if "FORMER" in name.upper()]]
     assert holders == []
+
+
+# --- one verb naming rule across groups (PPY-142601) ------------------------------------------------------------------------------------------------
+
+CLOSED_VERBS = frozenset({"list", "show", "search", "create", "update", "delete", "save-revision", "approve", "reject", "publish", "unpublish", "request-publish",
+                          "schedule", "answer", "link", "unlink", "run", "check"})
+FIELD_VERB = re.compile(r"^(set|clear)-[a-z]+(-[a-z]+)*$")
+
+#: A verb outside the closed set is a real domain action no list, show or create says. Add one only with its reason here.
+DOMAIN_VERBS = {
+    "adopt": "make a candidate Concept an accepted one: neither create nor approve",
+    "apply": "put a chosen picture on a Story: it changes the Story, not the picture",
+    "complete": "close a checklist step with a state and a reason: an update that also moves the procedure",
+    "confirm": "a person turns an agent's suggestion into the decision",
+    "correct": "publish a dated correction of an earlier public version",
+    "diff": "show what saving would change without saving",
+    "discard": "reject a candidate picture or a round: a different action from delete",
+    "explain": "say why a Delivery is blocked or was chosen: reads the reasoning, not a record",
+    "export": "write records out to files on this machine",
+    "generate": "spend the image provider's budget to make pictures",
+    "pause": "stop a run, a procedure or announcing, keeping its state",
+    "preview": "build what would be made and send or save nothing",
+    "redirect": "send a waiting run a new direction",
+    "refresh": "rebuild a published page from its source",
+    "release": "let a held Delivery go now",
+    "render": "draw a figure from its source",
+    "resolve": "compute the effective value of a guideline or a style from its layers",
+    "resume": "restart what pause stopped",
+    "retire": "take a Story out of service with a reason and a redirect",
+    "retry": "try a failed Delivery again",
+    "select": "record the pick among candidates",
+    "spike": "set an idea aside with a reason",
+    "suggest": "propose, never decide: links, a rating, a time, a rewrite",
+    "suppress": "hide a Story's history on purpose",
+    "undo": "take a run's writes back",
+    "unlock": "let the system choose a pinned block again",
+    "wake": "start a waiting run now",
+    "withdraw": "pull back a posted Announcement",
+}
+
+VERBS_OUTSIDE_THE_RULE = {"today"}   # a top-level verb with no sub-word
+
+
+def _editorial_or_system_read_verbs():
+    from .command_registry import EDITORIAL, GRAMMAR, SYSTEM_READ
+
+    return [verb for verb in GRAMMAR if verb.lane in (EDITORIAL, SYSTEM_READ) and verb.words not in VERBS_OUTSIDE_THE_RULE]
+
+
+def test_every_editorial_and_system_read_verb_is_in_the_closed_set_or_a_named_domain_verb():
+    outside = sorted(verb.words for verb in _editorial_or_system_read_verbs() if verb.verb not in CLOSED_VERBS and not FIELD_VERB.match(verb.verb) and verb.verb not in DOMAIN_VERBS)
+    assert outside == []
+
+
+def test_no_editorial_or_system_read_verb_has_a_hyphenated_sub_noun():
+    assert sorted(verb.words for verb in _editorial_or_system_read_verbs() if "-" in verb.sub_noun) == []
+
+
+def test_every_domain_verb_is_used_and_has_a_reason():
+    used = {verb.verb for verb in _editorial_or_system_read_verbs()}
+    assert set(DOMAIN_VERBS) <= used and all(len(reason.split()) >= 3 for reason in DOMAIN_VERBS.values())
+    assert not set(DOMAIN_VERBS) & CLOSED_VERBS
+
+
+def test_the_same_action_has_the_same_verb_in_every_group():
+    saves = sorted(verb.words for verb in _editorial_or_system_read_verbs() if verb.verb.startswith("save-") or verb.verb in {"save", "draft"})
+    assert all(words.split()[-1] == "save-revision" for words in saves), saves

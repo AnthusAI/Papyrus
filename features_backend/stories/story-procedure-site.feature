@@ -25,7 +25,7 @@ Feature: A site defines its own Story procedure
     Given a Story at the "copywriting" stage
     And a site whose procedure is choose, draft, a step of its own "label_check" at the "copywriting" stage, and publish
     And the Story's checklist exists
-    When I run "stories complete-step" with "story-1 --step label_check --state done"
+    When I run "stories steps complete" with "story-1 --step label_check --state done"
     Then the procedure command was refused saying "needs a short findings note"
 
   Scenario: Publishing refuses while a step of the site's own is open
@@ -47,7 +47,7 @@ Feature: A site defines its own Story procedure
     Given a Story at the "copywriting" stage
     And a site whose procedure is choose, draft, a step of its own "label_check" at the "copywriting" stage, and publish
     And the Story's checklist exists
-    When I run "stories complete-step" with "story-1 --step review_people --state done --note found-nothing"
+    When I run "stories steps complete" with "story-1 --step review_people --state done --note found-nothing"
     Then the procedure command was refused saying "Unknown step"
 
   Scenario: A procedure that does not end with publishing is refused when saved
@@ -68,7 +68,7 @@ Feature: A site defines its own Story procedure
   Scenario: A site's procedure that cannot be read is never guessed
     Given a Story at the "copywriting" stage
     And a site whose procedure document cannot be read
-    When I run "stories next-steps" with "story-1"
+    When I run "stories procedure show" with "story-1"
     Then the procedure command was refused saying "could not be read"
     And publishing is refused rather than judged against the default list
 

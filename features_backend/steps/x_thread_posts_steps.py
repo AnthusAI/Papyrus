@@ -33,8 +33,10 @@ AGENT = Caller(kind="agent", subject="announce")
 
 def handlers(context):
     edit_handlers._publication = lambda client: "publication"   # the publication's key is read from the site's own record, which these specs do not build
+    from x_article_thread_steps import site_sitemap
+
     return edit_handlers.signed_in_handlers(client_factory=lambda: context.backend, files=context.files, clock=lambda: context.now, settings=lambda client: context.functions.read(),
-                                            rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []})
+                                            rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []}, sitemap=site_sitemap(context))
 
 
 def door(context, operation, arguments, caller=PERSON):
@@ -304,9 +306,9 @@ def _agent_stale(context):
     context.saved = door(context, "announcements_thread_save", {"replaces": int(row["version"]), **edited}, AGENT)
 
 
-@then("the agent's save is dropped and the person's version stays")
-def _agent_dropped(context):
-    assert context.saved["ok"] and context.saved["result"]["status"] == "dropped", context.saved
+@then("the agent's save is refused as stale and the person's version stays")
+def _agent_stale_refused(context):
+    assert not context.saved["ok"] and context.saved["error"]["code"] == "stale_version", context.saved
     assert thread_posts(context)[0].text == "The person's lead."
 
 
@@ -380,9 +382,9 @@ def _preview_problems(context):
 def _preview_text(context):
     from papyrus_content.grammar.announcements import TEXT_RENDERERS
 
-    lines = TEXT_RENDERERS["announcements preview-delivery"](context.preview, {})
+    lines = TEXT_RENDERERS["announcements deliveries preview"](context.preview, {})
     assert any(line.startswith("[1/6]") for line in lines) and any(line.startswith("[6/6]") for line in lines) and lines[-2].startswith("Estimated cost of the thread"), lines
-    plain = TEXT_RENDERERS["announcements show-thread"](context.shown if hasattr(context, "shown") else shown(context), {})
+    plain = TEXT_RENDERERS["announcements threads show"](context.shown if hasattr(context, "shown") else shown(context), {})
     assert plain[0].startswith("delivery:"), plain[:2]
 
 

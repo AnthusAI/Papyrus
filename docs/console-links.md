@@ -50,7 +50,7 @@ address: `src/papyrus_content/console_links.py`.
 
 | Item | Address | Needs | Wrong id | Not signed in |
 | --- | --- | --- | --- | --- |
-| Story, one exact version (draft or published) | `BASE/articles/<version id>` | the version record id (`stories list-versions` prints it) | "That article was not found." banner. A lineage id here is a wrong id. | Editor sign-in gate; sign-in returns to this page |
+| Story, one exact version (draft or published) | `BASE/articles/<version id>` | the version record id (`stories versions list` prints it) | "That article was not found." banner. A lineage id here is a wrong id. | Editor sign-in gate; sign-in returns to this page |
 | Story, by lineage id (drawer) | `BASE/articles?open=contentItem%3A<lineage id>` | query `open` | The board opens with no drawer, silently. Also silent when the Story's column is not loaded (published and spiked columns load when opened) | Editor sign-in gate; the query survives sign-in |
 | Story checklist | same as the drawer | | | The checklist is a panel inside the drawer; it has no address, hash or anchor of its own |
 | Reference | `BASE/references/<lineage id>` | the lineage id (`reference-...`), not the `-v1` record id | "Reference not found: <id>" | Editor sign-in gate |

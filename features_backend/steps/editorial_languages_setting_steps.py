@@ -1,4 +1,4 @@
-"""`papyrus guidelines list-languages` and the describeEditorialLanguages query (features_backend/translation/editorial-languages-setting.feature). In-memory store; no network."""
+"""`papyrus guidelines languages list` and the describeEditorialLanguages query (features_backend/translation/editorial-languages-setting.feature). In-memory store; no network."""
 
 from __future__ import annotations
 
@@ -75,7 +75,7 @@ def step_run(context, command):
     from papyrus_content import grammar_cli
 
     words = shlex.split(command)
-    assert words[:2] in (["papyrus", "guidelines"],) and words[2] in ("list-languages", "set-languages"), command
+    assert words[:2] in (["papyrus", "guidelines"],) and (words[2:4] == ["languages", "list"] or words[2] == "set-languages"), command
     if words[2] == "set-languages" and "--revision" not in words:
         words += ["--revision", str(context.store.row.get("updatedAt", "none")) if context.store.row else "none"]   # the revision list-languages printed for this store
     out, err = io.StringIO(), io.StringIO()
