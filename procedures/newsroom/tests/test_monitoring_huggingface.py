@@ -775,6 +775,6 @@ def test_template_collects_and_routes_the_huggingface_monitor_and_grants_shipped
     collect, route_schedule = template["HuggingFaceCollectSchedule"]["Properties"], template["HuggingFaceRouteSchedule"]["Properties"]
 
     assert collect["Target"]["Input"] == '{"monitorId":"huggingface"}' and route_schedule["Target"]["Input"] == '{"monitorId":"huggingface"}'
-    assert collect["ScheduleExpression"] == "rate(6 hours)" and route_schedule["ScheduleExpression"] == "cron(17 * * * ? *)"
+    assert collect["ScheduleExpression"] == "cron(0 3,15 * * ? *)" and route_schedule["ScheduleExpression"] == "cron(17 3,15 * * ? *)"
     assert "DeadLetterConfig" in collect["Target"] and "DeadLetterConfig" in route_schedule["Target"]
     assert "ShippedApiId" in json.dumps(template["RouterShippedIntakePolicy"]["Properties"]["PolicyDocument"])

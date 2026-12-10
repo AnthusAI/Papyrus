@@ -534,7 +534,7 @@ def test_one_daily_schedule_for_the_hn_monitor_names_no_publication():
     resources = _template()["Resources"]
     hn = resources["MonitorStoriesSchedule"]["Properties"]
     assert json.loads(hn["Target"]["Input"]) == {"task": "monitor-stories", "monitorId": "hn"}
-    assert hn["ScheduleExpression"] == "cron(30 7 * * ? *)" and hn["Target"]["RetryPolicy"] == {"MaximumEventAgeInSeconds": 3600, "MaximumRetryAttempts": 0}
+    assert hn["ScheduleExpression"] == "cron(30 3 * * ? *)" and hn["ScheduleExpressionTimezone"] == "America/New_York" and hn["Target"]["RetryPolicy"] == {"MaximumEventAgeInSeconds": 3600, "MaximumRetryAttempts": 0}
     assert not [n for n in resources if n.startswith("MonitorStories") and n.endswith("Schedule") and n != "MonitorStoriesSchedule"]
 
 
