@@ -1,5 +1,7 @@
 # Notifications (the `notifications` plugin)
 
+Specifications: [the readers chapter](../features_backend/readers/README.md) lists the features that prove what this page describes, in reading order.
+
 Status: Built, off everywhere (PPY-44721a, PPY-38be08, public audiences PPY-1081ad). Nothing is enabled on any site. Plan: [plans/public-audiences.md](plans/public-audiences.md). Architecture: `docs/notifications-plan.md` in AnthusAI/Caducus. There is no central service: [Caducus](https://pypi.org/project/caducus/) (`caducus[notify]`, pinned exactly in `amplify/plugins/notifications/function/requirements.txt`) runs inside each site's own stack, with the site's own table.
 
 ## What a site gets

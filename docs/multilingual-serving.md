@@ -1,5 +1,7 @@
 # Serving a site in several languages
 
+Specifications: [the translation chapter](../features_backend/translation/README.md) lists the features that prove what this page describes, in reading order.
+
 Status: built in the engine (initiative PPY-82f150, epic PPY-756495); no site serves a second language yet. How a translation is published, and what holds it back: [the translation procedure](story-translation-procedure.md#publishing-a-translation). Plan: [docs/plans/multilingual-publishing.md](plans/multilingual-publishing.md). Specifications: `features_backend/translation/language-serving.feature`, `features_backend/translation/language-serving-settings.feature`, `features_backend/translation/item-language.feature`.
 
 A translation of a Story is a sibling Story (its lineage is `{primaryLineageId}--{language}`) joined to the original by its language group (`Item.language`, `Item.languageGroupId`, PPY-843a7c). This page covers what happens once such a localization is published: where it is served, what its page says about the other languages, and what each language's listings, sitemaps and links contain.

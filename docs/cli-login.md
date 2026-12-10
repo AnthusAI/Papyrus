@@ -1,5 +1,7 @@
 # Native newsroom CLI login
 
+Specifications: [the cli chapter](../features_backend/cli/README.md) lists the features that prove what this page describes, in reading order.
+
 `papyrus login` opens normal Google sign-in through a **reviewed public
 Cognito app client**, then stores the renewable session in the machine's secure
 credential store (see [Supported platforms](#supported-platforms-and-secure-storage)).
