@@ -202,7 +202,7 @@ assert.deepEqual(Object.keys(staticEnvironment).sort(), [
   "AWS_REGION", "HF_HOME", "HF_HUB_OFFLINE", "KNOWLEDGE_ALLOW_TEST_FAILURE", "KNOWLEDGE_BEATS_CONFIG", "KNOWLEDGE_CONTENT_ACTIONS_FUNCTION", "KNOWLEDGE_AMPLIFY_APP_ID", "PAPYRUS_PLUGINS",
   "KNOWLEDGE_APPSYNC_API_ID", "KNOWLEDGE_CONCEPT_KINDS", "KNOWLEDGE_DECISION_KEY_PARAMETER", "KNOWLEDGE_LEDGER_TABLE", "KNOWLEDGE_MONITOR_SOURCES", "KNOWLEDGE_MONITOR_SUGGESTIONS", "KNOWLEDGE_OPENAI_KEY_PARAMETER", "KNOWLEDGE_PUBLICATION", "KNOWLEDGE_SETTINGS_ARCHIVE", "KNOWLEDGE_SITE_BRANCH",
   "KNOWLEDGE_SITE_REPO", "KNOWLEDGE_STATE_BUCKET", "KNOWLEDGE_STATIC_SUBDIR", "PAPYRUS_EDGE_DISTRIBUTION_ID", "PAPYRUS_PROJECTION_LOCK_TABLE",
-  "PAPYRUS_PROJECTION_LOCK_WAIT_SECONDS", "PAPYRUS_PUBLICATION_KIND", "PAPYRUS_REDIRECTS_KVS_ARN", "PAPYRUS_SITE_BUCKET", "TREND_DRAFTS_MAX_AGE_DAYS",
+  "PAPYRUS_PROJECTION_LOCK_WAIT_SECONDS", "PAPYRUS_PUBLICATION_KIND", "PAPYRUS_SITE_BUCKET", "TREND_DRAFTS_MAX_AGE_DAYS",
 ].sort());
 assert.equal(staticEnvironment.TREND_DRAFTS_MAX_AGE_DAYS, "1", "the trend-drafts step accepts a snapshot one day older than the execution by default");
 const withTrendKnobs = knowledgeStack((site) => { site.knowledgeRun.trendWindowDays = 14; site.knowledgeRun.trendSnapshotMaxAgeDays = 3; site.knowledgeRun.trendCooldownDays = 0; });
@@ -348,9 +348,7 @@ const taskStatements = policyStatements(template, "JobTaskRoleDefaultPolicy");
 const allowedActions = new Set([
   "s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts", "s3:ListBucket", "s3:GetBucketLocation",
   "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:BatchWriteItem",
-  "ssm:GetParameter", "appsync:GraphQL", "appsync:GetGraphqlApi", "lambda:GetFunctionConfiguration", "amplify:ListJobs", "cloudfront:CreateInvalidation", "cloudfront:DescribeKeyValueStore",
-  "cloudfront-keyvaluestore:DescribeKeyValueStore", "cloudfront-keyvaluestore:GetKey", "cloudfront-keyvaluestore:ListKeys",
-  "cloudfront-keyvaluestore:PutKey", "cloudfront-keyvaluestore:DeleteKey", "cloudfront-keyvaluestore:UpdateKeys",
+  "ssm:GetParameter", "appsync:GraphQL", "appsync:GetGraphqlApi", "lambda:GetFunctionConfiguration", "amplify:ListJobs", "cloudfront:CreateInvalidation",
 ]);
 for (const statement of taskStatements) {
   const actions = ([] as string[]).concat(statement.Action);
@@ -386,7 +384,6 @@ assert.deepEqual(statementBySid("ReadDeployedCommit").Resource, [
 assert.deepEqual(statementBySid("SiteBucketObjects").Resource, `arn:aws:s3:::${config.siteBucket}/*`);
 assert.deepEqual(statementBySid("SiteBucketList").Resource, `arn:aws:s3:::${config.siteBucket}`);
 assert.deepEqual(statementBySid("InvalidateEdge").Resource, "arn:aws:cloudfront::712236451410:distribution/EUQZ249T4OKXH");
-assert.deepEqual(statementBySid("RedirectsKeyValueStore").Resource, config.redirectsKvsArn);
 assert.ok(!everything.toLowerCase().includes("secretsmanager"), "SSM only: no Secrets Manager anywhere");
 template.hasResourceProperties("AWS::IAM::Role", {
   AssumeRolePolicyDocument: { Statement: [Match.objectLike({ Principal: { Service: "ecs-tasks.amazonaws.com" } })] },
@@ -499,7 +496,6 @@ const rejects = (change: (block: any) => void, pattern: RegExp) => {
 };
 rejects((block) => { block.surprise = 1; }, /knowledgeRun\.surprise is not a known field/);
 rejects((block) => { delete block.siteBucket; }, /knowledgeRun\.siteBucket must be a non-empty string/);
-rejects((block) => { block.redirectsKvsArn = "arn:aws:cloudfront::1:distribution/x"; }, /knowledgeRun\.redirectsKvsArn is invalid/);
 rejects((block) => { block.edgeDistributionId = "nope"; }, /knowledgeRun\.edgeDistributionId is invalid/);
 rejects((block) => { block.vCpu = 3; }, /knowledgeRun\.vCpu must be one of/);
 rejects((block) => { block.memoryMiB = 4096; }, /knowledgeRun\.memoryMiB must be at least/);

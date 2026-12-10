@@ -155,7 +155,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "unpublish", STAFF, "story_unpublish", {**VERSION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "refresh-page", STAFF, "story_refresh_page", LINEAGE, {"confirm": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "spike", STAFF, "story_spike", {**REVISION, "reason": REASON}, **_STORY_NEW),
-    _command("stories", "retire", STAFF, "story_retire", {**REVISION, "redirectTo": STRING},
+    _command("stories", "retire", STAFF, "story_retire", REVISION,
              {"reason": REASON, "dryRun": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "delete", STAFF, "story_delete", {**REVISION, "reason": REASON}, **_STORY_NEW),
     _command("stories", "clear-rating", STAFF, "story_clear_rating", REVISION, **_STORY_NEW),
@@ -275,6 +275,8 @@ class Group:
     # --- CLI front end (PPY-6326a5 slice) ---
     # True: the papyrus CLI runs this whole group through the grammar. Set only in the group's own grammar/<group>.py.
     cli_migrated: bool = False
+    # The workflow guide that explains the whole group, printed as a "Recipe:" line at the end of the group's help (``papyrus guide NAME``).
+    guide: str = ""
 
 
 
@@ -326,6 +328,8 @@ class Verb:
     # AWS credentials (system pages project --from-dir DIR --out DIR).
     local_with: str = ""
     cloud_with: tuple[str, ...] = ()
+    # The workflow guide that teaches the whole flow this command is a step of, printed as a "Recipe:" line at the end of the command's help (``papyrus guide NAME``).
+    guide: str = ""
 
     def runs_locally(self, argv) -> bool:
         """True when this run touches nothing but local files: a local verb, or ``local_with`` given without any of ``cloud_with``."""
@@ -427,7 +431,13 @@ def _module_groups(module) -> tuple[Group, ...]:
 
 GROUPS: tuple[Group, ...] = tuple(group for module in _GROUP_MODULES for group in _module_groups(module))   # a verbs-only module has no GROUP
 # --- end operator and session groups ---
-GRAMMAR: tuple[Verb, ...] = tuple(verb for module in _GROUP_MODULES for verb in module.VERBS)
+# --- workflow guide pointers: the Recipe line of a command's and a group's help (guide_pointers.py) ---
+from dataclasses import replace as _replace  # noqa: E402
+from .guide_pointers import GUIDE_GROUPS as _GUIDE_GROUPS, GUIDE_OF_COMMAND as _GUIDE_OF_COMMAND  # noqa: E402
+
+GROUPS = tuple(_replace(group, guide=group.guide or _GUIDE_GROUPS.get(group.name, "")) for group in GROUPS)
+GRAMMAR: tuple[Verb, ...] = tuple(_replace(verb, guide=verb.guide or _GUIDE_OF_COMMAND.get(verb.words, "")) for module in _GROUP_MODULES for verb in module.VERBS)
+# --- end workflow guide pointers ---
 
 GROUPS_BY_NAME = {group.name: group for group in GROUPS}
 BY_PATH = {verb.path: verb for verb in GRAMMAR}

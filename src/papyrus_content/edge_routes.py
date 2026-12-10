@@ -1,44 +1,27 @@
-"""The edge routing of a site, in Python: the twin of ``amplify/publication/redirect-and-index.js`` for the local preview.
+"""The edge routing of a site, in Python: the twin of ``amplify/publication/redirect-and-index.js``, the viewer-request CloudFront Function.
 
-The CloudFront Function is the authority. Both are run against ``features_backend/fixtures/edge-routes-golden.json`` (the
-function by ``scripts/test-redirect-and-index-function.mjs``, this module by ``edge_routes_test.py``), so they cannot drift
-apart. Left out because they are not routing: the ``www`` redirect and the query string (a redirect keeps it).
+The function is the authority and this module is its twin for the local preview. Both run every golden case of
+``features_backend/fixtures/edge-routes-golden.json`` (``scripts/test-redirect-and-index-function.mjs`` and ``edge_routes_test.py``). Left out because they
+are not routing: the ``www`` redirect and the query string.
 
-Order, with ``story_address_id`` on: the redirect store on the raw path (old addresses first); the id route, where a path
-with a segment of exactly 8 lowercase hex characters followed by exactly one more segment (``<id>/<slug>/``,
-``<id>/<slug>/index.html``, ``<id>/<slug>/index.md``, ``<id>/<slug>.md``) is rewritten to ``<id>/`` (or ``<id>/index.md``);
-the store again on that id path (a retired Story redirects for any slug); the pattern rules; the index document; the
-directory twin; Markdown negotiation. With it off, only the first, fourth and later steps run, exactly as before.
+The edge keeps no redirect store and does no lookup of any kind. Order, with ``story_address_id`` on (``urls.storyAddress: "id"``): the id route, where
+a path with a segment of exactly 8 lowercase hex characters followed by exactly one more segment (``<id>/<slug>/``, ``<id>/<slug>/index.html``,
+``<id>/<slug>/index.md``, ``<id>/<slug>.md``) is rewritten to ``<id>/`` (or ``<id>/index.md``); the pattern rules (trailing slash and configured rules);
+the index document; the directory twin; Markdown negotiation. A rewrite is not a redirect: the id route changes the object looked up, never the address.
 """
 
 from __future__ import annotations
 
-import hashlib
 import re
 from dataclasses import dataclass
-from typing import Mapping, Protocol
-
-#: A KeyValueStore key is at most 512 bytes; a longer path is stored and looked up as ``h:`` + the SHA-256 hex of the path.
-MAX_STORE_KEY_BYTES = 512
-HASHED_KEY_PREFIX = "h:"
+from typing import Mapping
 
 _PUBLIC_ID = re.compile(r"^[0-9a-f]{8}$")
 
 
-def store_key(path: str) -> str:
-    """The key a redirect for ``path`` is written and looked up under (the same rule as ``storeKey`` in the edge function)."""
-    if len(path.encode("utf-8")) <= MAX_STORE_KEY_BYTES:
-        return path
-    return HASHED_KEY_PREFIX + hashlib.sha256(path.encode("utf-8")).hexdigest()
-
-
-class RedirectLookup(Protocol):
-    def get(self, key: str, default: str | None = None) -> str | None: ...
-
-
 @dataclass(frozen=True)
 class EdgeRule:
-    """One pattern redirect: regex, target with ``$1..$9``, status, excluded paths (``p``, ``t``, ``s``, ``x`` in the function)."""
+    """One pattern rule (a redirect such as the trailing slash): regex, target with ``$1..$9``, status, excluded paths (``p``, ``t``, ``s``, ``x`` in the function)."""
 
     pattern: str
     target: str
@@ -59,7 +42,7 @@ class EdgeFlags:
 
 @dataclass(frozen=True)
 class EdgeResult:
-    """Either a redirect (``status`` and ``location``) or the path to serve (``uri``)."""
+    """Either a pattern-rule redirect (``status`` and ``location``) or the path to serve (``uri``)."""
 
     uri: str | None = None
     status: int | None = None
@@ -142,22 +125,13 @@ def _directory_twin(uri: str) -> str | None:
 def route(
     uri: str,
     *,
-    store: RedirectLookup,
     rules: tuple[EdgeRule, ...] = (),
     flags: EdgeFlags = EdgeFlags(),
     accept: str | None = None,
 ) -> EdgeResult:
-    """What the edge does with a request for ``uri``. ``store`` maps ``store_key(path)`` to a redirect target."""
-    target = store.get(store_key(uri))
-    if target:
-        return EdgeResult(status=301, location=str(target))
+    """What the edge does with a request for ``uri``."""
     if flags.story_address_id:
-        routed = id_route(uri)
-        if routed != uri:
-            target = store.get(store_key(routed))
-            if target:
-                return EdgeResult(status=301, location=str(target))
-            uri = routed
+        uri = id_route(uri)
     pattern = _pattern_redirect(uri, rules)
     if pattern is not None:
         return EdgeResult(status=pattern[0], location=pattern[1])

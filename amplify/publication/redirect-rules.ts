@@ -44,8 +44,9 @@ export function usesDirectoryTwins(settings: ProjectionSettings): boolean {
 }
 
 /**
- * `urls.storyAddress: "id"` serves a Story at `/<type base>/<id>/<slug>/` with the id selecting the Story. Off by default, so every other
- * site routes exactly as before. Any other value than "slug" (the default) or "id" is refused.
+ * `urls.storyAddress: "id"` serves a Story at `/<type base>/<id>/<slug>/` from its page at `/<type base>/<id>/`: the id selects the Story and the slug
+ * is decorative. Off by default, so every other site routes exactly as before. Any value other than "slug" (the default) or "id" is refused, as in
+ * `projection/standard/config.py`.
  */
 export function usesStoryIdAddress(settings: ProjectionSettings): boolean {
   const address = settings.urls?.storyAddress;
@@ -72,10 +73,10 @@ const NEGOTIATE_START = "/*PAPYRUS_NEGOTIATE_MARKDOWN*/";
 const NEGOTIATE_END = "/*END_PAPYRUS_NEGOTIATE_MARKDOWN*/";
 const TWINS_START = "/*PAPYRUS_DIRECTORY_TWINS*/";
 const TWINS_END = "/*END_PAPYRUS_DIRECTORY_TWINS*/";
-const ID_START = "/*PAPYRUS_STORY_ADDRESS_ID*/";
-const ID_END = "/*END_PAPYRUS_STORY_ADDRESS_ID*/";
 const WWW_START = "/*PAPYRUS_WWW_REDIRECT*/";
 const WWW_END = "/*END_PAPYRUS_WWW_REDIRECT*/";
+const ID_START = "/*PAPYRUS_STORY_ADDRESS_ID*/";
+const ID_END = "/*END_PAPYRUS_STORY_ADDRESS_ID*/";
 
 function spliceFlag(source: string, start: string, end: string, label: string): string {
   const from = source.indexOf(start);
@@ -104,11 +105,11 @@ export function compileRedirectFunctionSource(
   if (options.directoryTwins === true) {
     compiled = spliceFlag(compiled, TWINS_START, TWINS_END, "directory twin");
   }
-  if (options.storyAddressId === true) {
-    compiled = spliceFlag(compiled, ID_START, ID_END, "story address by id");
-  }
   if (options.wwwRedirect === true) {
     compiled = spliceFlag(compiled, WWW_START, WWW_END, "www redirect");
+  }
+  if (options.storyAddressId === true) {
+    compiled = spliceFlag(compiled, ID_START, ID_END, "story address by id");
   }
   return compiled;
 }

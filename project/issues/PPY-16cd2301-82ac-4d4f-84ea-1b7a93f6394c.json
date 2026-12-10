@@ -3,7 +3,7 @@
   "title": "URL 6. Body links and language link map by id",
   "description": "Resolve internal hrefs at render via the redirect map then id-path normalisation; key link_map by id path. Gherkin: an old slug body link renders as the current id URL in the reader's language. (PPY-461dbb)",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,39 @@
     "PPY-461dbb"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "bd8ec01c-d5c6-4ef6-9177-f28fca298499",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2364 (no redirect lookups, id path only)",
+      "created_at": "2026-12-09T19:14:16.918764Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "878d5755-fbaa-4822-b45c-37f24732c62b",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2364 (id path only, no redirect lookups)",
+      "created_at": "2026-12-09T19:14:24.935485Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "6a3656db-f347-4e8e-8458-068d5d6ed0bb",
+      "author": "home",
+      "text": "merged to develop via #2364, not released",
+      "created_at": "2026-12-09T23:53:09.508385Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "cddccd2f-5023-457b-b3bb-ef6c7f7c216a",
+      "author": "home",
+      "text": "Closed: built and released in v6.0.0-next.2 and so v6.0.0 (Papyrus #2364, merge 9e601ebf48); live verification happens at the MoM switch (PPY-461dbb).",
+      "created_at": "2026-12-10T15:32:02.015681Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T18:17:06.835582Z",
-  "updated_at": "2026-12-09T18:17:06.835642Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T15:32:02.155875Z",
+  "closed_at": "2026-12-10T15:32:02.155845Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

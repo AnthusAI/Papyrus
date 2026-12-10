@@ -3,7 +3,7 @@
   "title": "Account baseline roles fit a shared account: hyphenated prefix and Route 53, SES and CloudFront scoping",
   "description": "Found while preparing M1: the baseline Prefix pattern refused dataparade-news, and the service role could change any Route 53 record and CloudFront distribution in the account (the product shares it). Fixed in PR 1975 (6edef3748): hyphenated prefixes (2 to 40 chars), ZoneId and RecordNamePatterns scoping, AllowPlaceholderSite, SesIdentityDomains, budgets by prefix when scoped.\n\nFeature: The pipeline roles cannot touch a product in a shared account\n  Scenario: A hyphenated prefix is accepted\n    Given the prefix dataparade-news\n    Then the baseline templates accept it and the role names fit IAM limits\n  Scenario: Route 53 is limited to the zone and record names\n    Given ZoneId and RecordNamePatterns are set\n    Then the service role can change only those records in that zone and cannot create a zone\n  Scenario: Defaults are unchanged\n    Given no new parameter is set\n    Then the service role statements are identical to before",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "m1"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e981de6f-b19e-4663-8ef9-e99a287234ed",
+      "author": "home",
+      "text": "2026-12-10 closed. Fixed in Papyrus PR 1975 (merge 6edef3748): hyphenated prefixes, Route 53 limited to ZoneId and RecordNamePatterns, defaults unchanged. Applied in dataparade-prod as dataparade-news-account-roles (CREATE_COMPLETE 2026-12-01) and used for every DataParade deploy since.",
+      "created_at": "2026-12-10T08:42:40.257806Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-30T22:43:42.075387Z",
-  "updated_at": "2026-11-30T22:43:42.075742Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T08:42:40.382185Z",
+  "closed_at": "2026-12-10T08:42:40.382153Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "4e3aab9a-d266-4b78-978f-8f1807385004",
+  "issue_id": "PPY-413939b0-e419-43d8-a3a0-4d960eb0f422",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:41:00.848Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Trend view per threat category and a rising-this-month strip",
+    "description": "Check whether Papyrus core has a per-Concept trend page; if not, file the gap against core instead of building it in TI. LAN preview before release.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

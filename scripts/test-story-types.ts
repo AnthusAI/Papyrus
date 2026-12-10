@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { editorTypeChoices, typeLabel } from "../lib/newsroom-articles";
 import { SYSTEM_ITEM_TYPES, UNTYPED_ITEM_TYPE, isStoryItemType } from "../lib/content-item-lifecycle";
-import { describeBase, siteStoryTypes, storyAddress, storyTypesFromProjection, typeForNewStory } from "../lib/site-story-types";
+import { describeBase, describeStoryPath, siteStoryTypes, storyAddress, storyTypesFromProjection, typeForNewStory } from "../lib/site-story-types";
 import { projectionTypesEnvironment, projectionTypesSlice } from "../packages/papyrus/src/with-papyrus.mjs";
 import path from "node:path";
 import os from "node:os";
@@ -40,6 +40,15 @@ assert.equal(storyAddress(routed, "case_study", null).kind, "none", "a type the 
 assert.match((storyAddress(routed, "case_study", null) as { reason: string }).reason, /no page for the type "case_study"/);
 assert.equal(storyAddress(storyTypesFromProjection({}), "article", null).kind, "route", "the article type is always projected");
 assert.equal(describeBase("posts"), "/posts/");
+
+// A site that addresses its Stories by id names each with its current slug; every other site is as it was.
+const byId = storyTypesFromProjection({ urls: { storyAddress: "id", types: { post: { base: "posts" } } } });
+assert.deepEqual(storyAddress(byId, "post", null), { kind: "route", base: "posts", via: "type", byId: true });
+assert.equal(describeStoryPath(storyAddress(byId, "post", null) as never, "the-sound-now"), "/posts/<id>/the-sound-now/");
+assert.equal(describeStoryPath(storyAddress(byId, "post", null) as never, ""), "/posts/<id>/<slug>/");
+assert.deepEqual(storyAddress(byId, "article", null), { kind: "route", base: "", via: "root" }, "a page of the root has no id address");
+assert.equal(describeStoryPath(storyAddress(routed, "post", null) as never, "the-sound"), "/posts/the-sound/");
+assert.deepEqual((projectionTypesSlice({ urls: { storyAddress: "id" } }) as { urls: { storyAddress: string } }).urls.storyAddress, "id");
 assert.equal(describeBase(""), "the site root");
 
 // What the editor offers: the site's types, the page, and the Item's own type when it is neither.
@@ -69,6 +78,12 @@ console.warn = warn;
 // withPapyrus copies only the Story-type settings of the site's projection.json.
 const slice = projectionTypesSlice({ site: { name: "x" }, nav: [], urls: { style: "directory", types: { post: { base: "posts", label: "Posts" } }, sections: { a: { base: "a", aliases: ["A"], pages: false } } }, listings: { types: ["post"], pageSize: 9 }, storyTypes: { default: "post" } });
 assert.deepEqual(slice, { storyTypes: { default: "post" }, urls: { types: { post: { base: "posts" } }, sections: { a: { base: "a", aliases: ["A"] } } }, listings: { types: ["post"] } });
+// A site that addresses its Stories by id says so in the slice, and the editor reads it; any other site does not.
+assert.equal((projectionTypesSlice({ urls: { storyAddress: "id" } }).urls as Record<string, unknown>).storyAddress, "id");
+assert.equal("storyAddress" in (projectionTypesSlice({ urls: { storyAddress: "slug" } }).urls as object), false);
+assert.equal(storyTypesFromProjection({ urls: { storyAddress: "id" } }).addressedById, true);
+assert.equal(storyTypesFromProjection({ urls: { storyAddress: "slug" } }).addressedById, false);
+assert.equal(storyTypesFromProjection({}).addressedById, false);
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "story-types-"));
 assert.deepEqual(projectionTypesEnvironment(directory), {}, "a site with no projection.json sets nothing");
 fs.mkdirSync(path.join(directory, "web"));

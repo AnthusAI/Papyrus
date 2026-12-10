@@ -288,10 +288,10 @@ def _agent_saves(context):
     context.saved = save_document(context, edited, AGENT)
 
 
-@then("the agent's save is a new version owned by the machine")
+@then("the agent's save changes nothing and the person's lead stays")
 def _agent_owner(context):
-    assert context.saved["ok"] and context.saved["result"]["status"] == "saved"
-    assert entry_of(x_row_fresh(context), int(context.saved["result"]["version"]))["owner"] == "machine"
+    assert context.saved["ok"] and context.saved["result"]["status"] == "unchanged", context.saved
+    assert x_row_fresh(context)["version"] == 1 and thread_posts(context)[0].text == "A system can keep a secret from itself."
 
 
 @when("an AI agent saves the thread over a version a person has since replaced")
@@ -418,6 +418,31 @@ def _agent_schedule(context, at):
     context.scheduled = door(context, "announcements_schedule", {"at": at}, AGENT)
 
 
+@when("an AI agent schedules the X Delivery for \"{at:Q}\" on behalf of a person")
+def _agent_schedule_for_person(context, at):
+    context.scheduled = door(context, "announcements_schedule", {"at": at, "agent": "Claude"}, Caller(kind="agent", subject="ellie"))
+
+
+@when("an AI agent with no signed-in person schedules the X Delivery for \"{at:Q}\"")
+def _agent_schedule_alone(context, at):
+    context.scheduled = door(context, "announcements_schedule", {"at": at}, Caller(kind="agent", subject=""))
+
+
+@when("an AI agent updates the announcement settings")
+def _agent_settings(context):
+    context.settings_change = execute("announcements_settings_set", {"mode": "on"}, Caller(kind="agent", subject="ellie"), handlers(context))
+
+
+@then("the settings change is refused as an agent's")
+def _settings_refused(context):
+    assert not context.settings_change["ok"] and context.settings_change["error"]["code"] == "blocked" and "needs a person" in context.settings_change["error"]["message"], context.settings_change
+
+
+@then("the schedule was made by the person via their agent")
+def _scheduled_via_agent(context):
+    assert "ellie via cli (Claude)" in str(x_row_fresh(context)["history"]), x_row_fresh(context)["history"]
+
+
 @then("the X Delivery's release time is {when}")
 def _release(context, when):
     assert context.scheduled["ok"], context.scheduled
@@ -471,3 +496,48 @@ def _lead(context, minutes):
     row = x_row_fresh(context)
     release = datetime.fromisoformat(row["releaseAt"].replace("Z", "+00:00"))
     context.deliveries._change(row, {"lockAt": (release - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")}, by="deliver", note="lock lead", now=context.now)
+
+
+@when("a person previews a thread with a new empty post and the posts reordered")
+def _preview_posts_as_given(context):
+    context.version_before = int(x_row_fresh(context)["version"])
+    posts = shown(context)["posts"]
+    given = [posts[0], {"text": "", "kind": "summary", "picture": None}, *reversed(posts[1:-1]), posts[-1]]
+    context.given_posts = given
+    answer = door(context, "announcements_preview", {"posts": given})
+    assert answer["ok"], answer
+    context.preview = answer["result"]
+
+
+@then("the preview numbers the new thread's posts one to the end and names the post with no words")
+def _preview_posts_numbered(context):
+    posts = context.preview["thread"]["posts"]
+    assert [post["label"] for post in posts] == [f"{number}/{len(context.given_posts)}" for number in range(1, len(context.given_posts) + 1)]
+    assert context.preview["saved"] is False and context.preview["passed"] is False
+    assert any("Post 2 has no words" in problem for check in posts[1]["checks"] for problem in check["problems"])
+
+
+@then("the preview keeps each picture on the post it was moved with")
+def _preview_posts_pictures(context):
+    posts = context.preview["thread"]["posts"]
+    for shown_post, given in zip(posts, context.given_posts):
+        assert (shown_post["picture"] or {}).get("alt") == (given["picture"] or {}).get("alt")
+
+
+@then("the Delivery is still at the version it was")
+def _preview_saved_nothing(context):
+    assert int(x_row_fresh(context)["version"]) == context.version_before
+
+
+@when("a person lists the versions of the X Delivery")
+def _list_versions(context):
+    answer = door(context, "announcements_versions", {})
+    assert answer["ok"], answer
+    context.listing = answer["result"]
+
+
+@then("the listing says the Delivery is a thread, with its release time and its state")
+def _listing_thread(context):
+    row = x_row_fresh(context)
+    assert context.listing["thread"] is True and context.listing["channel"] == "x"
+    assert context.listing["releaseAt"] == row["releaseAt"] and context.listing["state"] == row["state"]

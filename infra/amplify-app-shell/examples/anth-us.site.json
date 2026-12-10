@@ -37,7 +37,6 @@
     "schedule": "cron(0 6 * * ? *)",
     "siteBucket": "amplify-d7s858igkyct5-main-bran-sitebucket397a1860-9qdsd4orbwi7",
     "edgeDistributionId": "E3UMOOJRMY7FK7",
-    "redirectsKvsArn": "arn:aws:cloudfront::712236451410:key-value-store/363702bd-98ef-4fc8-af12-2a516b6c5404",
     "appSyncApiId": "4qiunzl7drcedaz22rl4xu56ga",
     "amplifyAppId": "d7s858igkyct5",
     "contentActionsFunction": "amplify-d7s858igkyct5-mai-papyruscontentactionsE8B-RwNHN0KC1Zoi",

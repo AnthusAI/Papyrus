@@ -34,7 +34,6 @@ from papyrus_content.reader_steering.snapshot import (
 )
 from papyrus_content.reader_steering.task import (
     PROFILE_TABLE_ENV,
-    SETTINGS_ENV,
     VOTE_TABLE_ENV,
     ReaderSnapshotNotEnabled,
     run_reader_snapshot,
@@ -470,12 +469,12 @@ class PrivacyScanTests(unittest.TestCase):
             row = {"id": published_item_id_for("item-one"), "itemLineageId": "item-one", "sourceItemId": "item-one", "type": "article", "status": "published", "slug": "item-one", "section": "articles", "title": "Item one", "publishedAt": timestamp(NOW - HOUR), "metadata": "{}"}
             client = SimpleNamespace(get_record=lambda model, record_id: {"status": "published", "publishedAt": timestamp(NOW - HOUR)}, list_published_item_summaries=lambda: [row])
             context = SimpleNamespace(projector=site.projector, writer=site.store, invalidate=None)
+            settings = {"dimensions": ["real"], "karma": {}, "ranking": {}, "hypeMinimum": 5}
             environment = {
-                SETTINGS_ENV: json.dumps({"dimensions": ["real"], "karma": {}, "ranking": {}, "hypeMinimum": 5}),
                 VOTE_TABLE_ENV: TABLE_NAMES["vote"],
                 PROFILE_TABLE_ENV: TABLE_NAMES["profile"],
             }
-            run_reader_snapshot(context, client, environment=environment, resource=backend.resource, now_seconds=NOW, submitter_of=lambda subject: reader_ids[0])
+            run_reader_snapshot(context, client, environment=environment, settings_mapping=settings, resource=backend.resource, now_seconds=NOW, submitter_of=lambda subject: reader_ids[0])
             written = {path.relative_to(Path(temporary) / "incremental").as_posix(): path.read_bytes() for path in (Path(temporary) / "incremental").rglob("*") if path.is_file()}
             self.assertIn("_data/reader/items.json", written)
             self.assertIn("_data/reader/readers.json", written)

@@ -104,7 +104,7 @@ Feature: Paper monitors read research feeds and Hugging Face daily papers into o
     And the request's text is the title, the address and the abstract
     And the request names the feed as its source
 
-  Scenario: Each paper monitor has a collect schedule and an hourly route schedule
+  Scenario: Each paper monitor has a collect schedule and a route schedule in the 3 AM and 3 PM Eastern windows
     Given the paper monitors in the monitoring stack template
-    Then papers-arxiv-ai, papers-arxiv-security, papers-huggingface and feed-metr each have a schedule running the collector every 6 hours and a schedule running the router hourly, each naming its monitor
+    Then papers-arxiv-ai, papers-arxiv-security, papers-huggingface and feed-metr each have a schedule running the collector at 3:00 AM and 3:00 PM Eastern and a schedule running the router once in each of those hours, each naming its monitor
     And no paper monitor routes in the same minute as another monitor

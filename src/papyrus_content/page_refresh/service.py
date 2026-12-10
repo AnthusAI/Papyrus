@@ -27,7 +27,7 @@ from ..edge_invalidation import FREE_PATHS_PER_MONTH, USD_PER_PATH_AFTER_FREE, i
 from .budget import DRY_RUN_ABOVE, Budget
 from ..projection.model import SiteIndex
 from ..publishing import published_item_id_for
-from .paths import InvalidPagePath, expand_site_paths, forms_of_path, keys_under, normalize_prefixes, paths_for_page_keys
+from .paths import InvalidPagePath, expand_site_paths, forms_of_path, keys_under, named_addresses, names_story_slug, normalize_prefixes, paths_for_page_keys
 
 STATE_PREFIX = "_state/"
 RERENDER_SCOPES = ("story", "indexes", "all")
@@ -86,10 +86,20 @@ class RefreshService:
         if not paths:
             raise RefreshError("invalid_input", "Name at least one page path to refresh.")
         try:
-            expanded = expand_site_paths(paths)
+            expanded = expand_site_paths(paths, id_addresses=self._by_id_for(paths))
         except InvalidPagePath as error:
             raise RefreshError("invalid_input", str(error)) from error
         return self._finish("site_refresh_pages", {"paths": list(paths)}, expanded, dry_run=dry_run, confirm=confirm, force_paths=force_paths)
+
+    def _by_id_for(self, paths: Sequence[str]) -> bool:
+        """Whether the paths are to be read as Stories at their id address: only when one has that shape and the site addresses its Stories by id (the projector
+        says; it is not loaded for any other path)."""
+        if not any(names_story_slug(path) for path in paths):
+            return False
+        try:
+            return bool(getattr(self._projection().projector, "id_addresses", False))
+        except RefreshError:   # a lane that cannot read the site cannot say, so the paths are read as they are written
+            return False
 
     def refresh_story(self, lineage: str, *, dry_run: bool = False, confirm: bool = False, force_paths: int | None = None) -> dict[str, Any]:
         context = self._projection()
@@ -98,7 +108,7 @@ class RefreshService:
         projector = context.projector
         own, index_keys = story_keys(projector, site, summary, lineage)
         keys = list(dict.fromkeys([*own, *index_keys]))
-        result = self._finish("site_refresh_story", {"storyLineageId": lineage, "itemId": summary.item_id}, paths_for_page_keys(keys, url_style_of(projector)), dry_run=dry_run, confirm=confirm, force_paths=force_paths)
+        result = self._finish("site_refresh_story", {"storyLineageId": lineage, "itemId": summary.item_id}, paths_for_page_keys(keys, url_style_of(projector), named_addresses(projector)), dry_run=dry_run, confirm=confirm, force_paths=force_paths)
         result["pages"] = {"story": own, "indexes": index_keys}
         return result
 
@@ -106,7 +116,7 @@ class RefreshService:
         context = self._projection()
         projector = context.projector
         keys = index_keys_of(projector, context.source.site_index())
-        result = self._finish("site_refresh_indexes", {}, paths_for_page_keys(keys, url_style_of(projector)), dry_run=dry_run, confirm=confirm, force_paths=force_paths)
+        result = self._finish("site_refresh_indexes", {}, paths_for_page_keys(keys, url_style_of(projector), named_addresses(projector)), dry_run=dry_run, confirm=confirm, force_paths=force_paths)
         result["pages"] = {"indexes": keys}
         return result
 
@@ -138,7 +148,7 @@ class RefreshService:
             if not planned:
                 raise RefreshError("no_pages_match", f"No index page has a URL path starting with {', '.join(prefixes)}. This site has {len(every)} index page files; the first are: {', '.join('/' + key for key in every[:8])}.")
             target["under"] = prefixes
-        planned_paths = paths_for_page_keys(planned, url_style_of(projector)) if invalidate else []
+        planned_paths = paths_for_page_keys(planned, url_style_of(projector), named_addresses(projector)) if invalidate else []
         verdict = self._guard(planned_paths, dry_run=dry_run, confirm=confirm, force_paths=force_paths, requested=invalidate)
         if verdict["dry"] or verdict["refusal"]:
             result = self._finish("site_rerender_pages", target, planned_paths, dry_run=dry_run, invalidate=invalidate, confirm=confirm, force_paths=force_paths, verdict=verdict)
@@ -150,7 +160,7 @@ class RefreshService:
         # An editor's explicit re-render purges every page it rendered, including pages whose stored bytes were already current: the edge may
         # still hold an older copy, and these paths were counted and approved by the guard above. Only a publish skips unchanged pages (PPY-3acc8d).
         pages = [key for key in dict.fromkeys([*written, *report.unchanged, *report.deleted]) if key.endswith(PAGE_SUFFIXES)]
-        result = self._finish("site_rerender_pages", target, paths_for_page_keys(pages, url_style_of(projector)) if invalidate else [], dry_run=False, invalidate=invalidate, confirm=True, force_paths=force_paths)
+        result = self._finish("site_rerender_pages", target, paths_for_page_keys(pages, url_style_of(projector), named_addresses(projector)) if invalidate else [], dry_run=False, invalidate=invalidate, confirm=True, force_paths=force_paths)
         result["rendered"] = rendered
         result["ok"] = bool(rendered["ok"] and result["invalidation"]["ok"])
         return result
@@ -165,7 +175,7 @@ class RefreshService:
         projector = context.projector
         own, index_keys = story_keys(projector, site, summary, lineage)
         keys = list(dict.fromkeys([*own, *index_keys]))
-        paths = paths_for_page_keys(keys, url_style_of(projector))
+        paths = paths_for_page_keys(keys, url_style_of(projector), named_addresses(projector))
         target = {"storyLineageId": lineage, "itemId": summary.item_id, "publishedVersion": summary.version_number}
         verdict = self._guard(paths, dry_run=dry_run, confirm=confirm, force_paths=force_paths, requested=True)
         if verdict["dry"] or verdict["refusal"]:
@@ -176,22 +186,22 @@ class RefreshService:
         report = run_rerender(context, "story", summary.item_id)
         written = [key for key in report.written if not key.startswith(STATE_PREFIX)]
         rendered = {"ok": report.ok, "written": written, "count": len(written), "deleted": list(report.deleted), "errors": list(report.errors)}
-        purged = paths_for_page_keys(list(dict.fromkeys([*keys, *(key for key in written if key.endswith(PAGE_SUFFIXES))])), url_style_of(projector))
+        purged = paths_for_page_keys(list(dict.fromkeys([*keys, *(key for key in written if key.endswith(PAGE_SUFFIXES))])), url_style_of(projector), named_addresses(projector))
         result = self._finish("site_update_live", target, purged, dry_run=False, confirm=True, force_paths=force_paths)
         result["rendered"] = rendered
         result["pages"] = {"story": own, "indexes": index_keys}
-        verification = self._verify(own, summary.version_number, verify_seconds) if result["invalidation"]["ok"] and rendered["ok"] else {"checked": False, "reason": "not attempted: the write or the invalidation did not succeed"}
+        verification = self._verify(own, summary.version_number, verify_seconds, named_addresses(projector)) if result["invalidation"]["ok"] and rendered["ok"] else {"checked": False, "reason": "not attempted: the write or the invalidation did not succeed"}
         result["verification"] = verification
         result["verdict"] = verdict_of(rendered, result["invalidation"], verification)
         result["ok"] = bool(rendered["ok"] and result["invalidation"]["ok"] and verification.get("current") is not False)
         return result
 
-    def _verify(self, own_keys: list[str], version: int | None, seconds: int) -> dict[str, Any]:
+    def _verify(self, own_keys: list[str], version: int | None, seconds: int, named: Any = None) -> dict[str, Any]:
         """Fetch the story's public page under both URL forms until each shows ``version`` in its source-version marker, or the time is up."""
         if not self.public_url:
             return {"checked": False, "reason": "this site has no public URL configured (PAPYRUS_SITE_PUBLIC_URL)"}
         html_keys = [key for key in own_keys if key.endswith(".html")][:1]
-        urls = [self.public_url.rstrip("/") + path for path in paths_for_page_keys(html_keys) if not path.endswith(".md")]
+        urls = [self.public_url.rstrip("/") + path for path in paths_for_page_keys(html_keys, named=named) if not path.endswith(".md")]
         return verify_public_urls(urls, version, seconds, fetch=self.fetch, sleep=self.sleep)
 
     # ------------------------------------------------------------------ inspect: what is wrong with a page, stage by stage
@@ -204,8 +214,8 @@ class RefreshService:
         site = context.source.site_index()
         projector = context.projector
         if path:
-            wanted = set(forms_of_path(path))
-            summary = next((item for item in site.items if wanted & set(paths_for_page_keys(projector.item_page_paths(item), url_style_of(projector)))), None)
+            wanted = set(forms_of_path(path, id_addresses=self._by_id_for([path])))
+            summary = next((item for item in site.items if wanted & set(paths_for_page_keys(projector.item_page_paths(item), url_style_of(projector), named_addresses(projector)))), None)
             if summary is None:
                 return self._not_published(path, None)
             lineage = summary.lineage_id or summary.item_id

@@ -36,6 +36,7 @@ BODY = """## One
 PRICES = {"createPost": "0.015", "createPostWithUrl": "0.2", "mediaUpload": "0.005", "asOf": "2026-12-08"}
 PERSON = Caller(kind="person", subject="ellie", is_admin=False)
 AGENT = Caller(kind="agent", subject="announce")
+AGENT_WITHOUT_PERSON = Caller(kind="agent", subject="")
 
 
 def picture(name: str, alt: str, dark: str | None = None, caption: str = "") -> dict:
@@ -340,6 +341,7 @@ def test_a_refused_thread_is_a_plain_sentence_with_every_problem(world):
     refusal = world.run("announcements_thread_save", {"delivery": delivery, "replaces": 1, "posts": posts})
     assert not refusal["ok"] and refusal["error"]["code"] == "constraint_conflict"
     assert "Post 1 has a link" in refusal["error"]["message"] and "has no alt text" in refusal["error"]["message"] and refusal["error"]["message"].endswith("Nothing was saved.")
+    assert any(problem.startswith("Post 1 has a link") for problem in refusal["error"]["details"]["problems"])   # each problem on its own, for the console to show beside its post
 
 
 def test_an_agent_may_save_a_draft_and_a_stale_one_is_dropped(world):
@@ -407,6 +409,18 @@ def test_the_preview_names_what_each_post_and_the_whole_get_wrong(world):
     assert any(check["name"] == "link" and not check["passed"] and "Post 3 has a link" in check["problems"][0] for check in shown["checks"])
 
 
+def test_the_preview_of_an_unsaved_thread_follows_the_posts_as_given(world):
+    delivery = world.thread()
+    posts = [post.record() for post in drafted()]
+    moved = [posts[0], posts[2], posts[1], posts[3]]
+    moved.insert(1, {"text": "", "kind": "summary", "picture": None})   # a new post with no words yet is shown with its problem, not refused
+    result = world.run("announcements_preview", {"delivery": delivery, "posts": moved})["result"]
+    shown = result["thread"]
+    assert result["saved"] is False and [post["label"] for post in shown["posts"]] == ["1/5", "2/5", "3/5", "4/5", "5/5"]
+    assert shown["posts"][3]["picture"]["alt"] == "A box with a secret inside" and shown["passed"] is False
+    assert world.row(delivery)["version"] == 1   # nothing was saved
+
+
 # --- schedule -------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -429,9 +443,16 @@ def test_a_local_time_is_read_in_the_zone_named_and_with_no_zone_it_is_refused(w
     assert not unclear["ok"] and unclear["error"]["code"] == "invalid_input" and "offset" in unclear["error"]["message"]
 
 
-def test_an_agent_may_not_schedule(world):
+def test_an_agent_schedules_for_the_person_it_acts_for_and_it_is_recorded_as_their_agent(world):
     delivery = world.thread()
-    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-14T14:00:00Z"}, AGENT)
+    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-14T14:00:00Z", "agent": "Claude"}, Caller(kind="agent", subject="ellie"))
+    assert answer["ok"] and answer["result"]["releaseAt"] == "2026-12-14T14:00:00Z"
+    assert "ellie via cli (Claude)" in str(world.row(delivery)["history"])
+
+
+def test_an_agent_with_no_person_behind_it_may_not_schedule(world):
+    delivery = world.thread()
+    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-14T14:00:00Z"}, AGENT_WITHOUT_PERSON)
     assert not answer["ok"] and answer["error"]["code"] == "human_required"
     assert world.row(delivery)["releaseAt"] == LATER
 

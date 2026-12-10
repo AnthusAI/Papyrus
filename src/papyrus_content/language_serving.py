@@ -10,7 +10,7 @@ which languages the site writes in; the keys below say how they are served. Ther
 ``public``    the languages whose pages the public site serves, the primary always among them. Default: only the primary. A language that is enabled
               but not public is written, translated and checked, and its published localizations get no page (the plan's "preview" state). The
               projection refuses a public language whose interface strings are not complete (``projection/standard/interface_strings.py``).
-``slugs``     ``{tag: policy}``: how a localization's slug is drafted at its first publish (then fixed by the slug lock, like every slug):
+``slugs``     ``{tag: policy}``: how a localization's slug is drafted at its first publish (then fixed by the slug lock, like every slug, on a site that addresses its Stories by slug; on an id-addressed site a slug can change at any time):
               ``translated`` (the translated title, folded to ASCII), ``characters`` (the translated title in its own script, Chinese characters
               kept), ``pinyin`` (the title romanized by the romanizer the caller supplies) or ``primary`` (the primary Story's slug). Default by the
               language's script: ``characters`` for a language Humanus counts in characters (Chinese), ``translated`` for every other.

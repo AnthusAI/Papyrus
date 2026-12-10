@@ -1,0 +1,37 @@
+{
+  "id": "PPY-0459bb2d-f58a-49cb-8679-5bbdca3abccf",
+  "title": "Write the X thread with the article; publish uses it, never drafts a duplicate",
+  "description": "See PPY-09ee86 design decisions (2026-12-09). Behaviour: (1) from the Story editor, an X announcement step lets the editor write a thread before publication (posts, pictures from the article, alt, send time), stored with the Story as its X Delivery draft; (2) on publish the announce flow uses that Delivery as the one X announcement for the Story, at the editor's time, with approval as configured; it drafts nothing for X; (3) no hand-written thread: the existing single-post announcement; (4) automatic thread drafting is off; (5) a hand-written thread sends whatever the Story's rating. Builds on PPY-6e1170 (structured posts, show/save-thread, schedule) and PPY-151d6e (console thread editor). Gherkin: write before publish, publish sends it once at the set time; no hand-written thread gives one single post; never two X announcements for a Story; a 3-star Story with a hand-written thread still sends it.",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [
+    "PPY-3a265b"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c777ff22-4286-4f44-b4d9-f03145848397",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2370 (branch feature/PPY-0459bb-thread-with-article, into develop; carries #2365's commit as its base). Built: start-thread / announcements_thread_start (person only), the Story editor X announcement step, publish releases the person-written X Delivery, a thread supersedes an unsent single post, refused once a post went or was withdrawn; the articleThreads setting and thread drafter removed. Gherkin: announcement-story-thread.feature (every order of events, one X Delivery), newsroom-story-x-thread.feature. Open for Ryan (in the PR body): approval of a thread follows the publication policy at publish (hard until then); a thread for an already-published Story with no X Delivery waits for the next announce wake.",
+      "created_at": "2026-12-09T22:08:30.560030Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "c7b85917-e484-4957-8566-93052e1e669f",
+      "author": "home",
+      "text": "merged to develop via #2370, not released",
+      "created_at": "2026-12-09T23:32:46.256314Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T21:34:23.225141Z",
+  "updated_at": "2026-12-09T23:32:46.256671Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

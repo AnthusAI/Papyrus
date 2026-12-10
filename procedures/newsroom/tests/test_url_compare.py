@@ -8,24 +8,22 @@ from pathlib import Path
 from papyrus_content.projection import url_compare
 
 
-def inventory(files=None, sitemaps=None, feeds=None, redirects=None, rules=None):
-    return {"files": files or {}, "sitemaps": sitemaps or {}, "feeds": feeds or {}, "redirects": redirects or {}, "redirectRules": rules or [], "errors": [], "itemCount": 1}
+def inventory(files=None, sitemaps=None, feeds=None, rules=None):
+    return {"files": files or {}, "sitemaps": sitemaps or {}, "feeds": feeds or {}, "redirectRules": rules or [], "errors": [], "itemCount": 1}
 
 
 def test_identical_inventories_moved_nothing():
-    same = inventory({"a/index.html": "1"}, {"sitemap.xml": [["https://x/a/", "2026-01-01"]]}, {"feed.xml": [["link", "https://x/a/"]]}, {"/old": "/a/"})
+    same = inventory({"a/index.html": "1"}, {"sitemap.xml": [["https://x/a/", "2026-01-01"]]}, {"feed.xml": [["link", "https://x/a/"]]})
     result = url_compare.compare_inventories(same, same)
     assert result["moved"] is False and result["bytesChanged"]["count"] == 0
 
 
-def test_a_removed_or_added_path_a_sitemap_entry_a_feed_entry_or_a_redirect_is_a_move():
-    base = inventory({"a/index.html": "1"}, {"sitemap.xml": [["https://x/a/", ""]]}, {"feed.xml": [["link", "https://x/a/"]]}, {"/old": "/a/"})
-    moved_path = url_compare.compare_inventories(base, inventory({"b/index.html": "1"}, base["sitemaps"], base["feeds"], base["redirects"]))
+def test_a_removed_or_added_path_a_sitemap_entry_a_feed_entry_or_a_redirect_rule_is_a_move():
+    base = inventory({"a/index.html": "1"}, {"sitemap.xml": [["https://x/a/", ""]]}, {"feed.xml": [["link", "https://x/a/"]]})
+    moved_path = url_compare.compare_inventories(base, inventory({"b/index.html": "1"}, base["sitemaps"], base["feeds"]))
     assert moved_path["moved"] and moved_path["paths"]["removed"] == ["a/index.html"] and moved_path["paths"]["added"] == ["b/index.html"]
     assert url_compare.compare_inventories(base, {**base, "sitemaps": {"sitemap.xml": [["https://x/b/", ""]]}})["moved"]
     assert url_compare.compare_inventories(base, {**base, "feeds": {"feed.xml": [["link", "https://x/b/"]]}})["moved"]
-    assert url_compare.compare_inventories(base, {**base, "redirects": {"/old": "/b/"}})["redirects"]["changed"] == ["/old"]
-    assert url_compare.compare_inventories(base, {**base, "redirects": {}})["redirects"]["removed"] == ["/old"]
     assert url_compare.compare_inventories(base, {**base, "redirectRules": ['{"p": "^/x$"}']})["moved"]
 
 

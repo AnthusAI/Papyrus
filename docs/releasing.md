@@ -299,4 +299,4 @@ These words were renamed with no alias; the old words fail with a one-line hint 
 | `papyrus site google-secrets set`, `check` | `papyrus system site set-google-secrets`, `check-google-secrets` |
 | `papyrus auth status` | `papyrus whoami --no-renew` |
 
-`login`, `logout`, `whoami`, `doctor` and `links` keep their words. `papyrus analysis test ...` was removed: run `npm run test:categories` or `npm run test:identifier-backfill`.
+`login`, `logout`, `whoami`, `doctor` and `links` keep their words. The old `analysis test` command was removed: run `npm run test:categories` or `npm run test:identifier-backfill`.

@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from functools import cached_property
+from hashlib import sha256
+import json
 from urllib.parse import quote
 
 from lxml import etree, html
@@ -13,11 +15,14 @@ from ...markus_renderer.build import render_fragment_text
 from ...markus_renderer.citations import CitationRendering
 from ...markus_renderer.images import ImagePipeline, ImageRequest
 from ...markus_renderer.video import REGISTRY, VideoRendering
+from ...story_images import body_image_sources
+from ...url_paths import encoded_path
 from ..spimes import PublicEvent, PublicStorySpime, SpimeVersion, safe_link
 from . import blocks
 from .components import esc, shown_date
 
 STYLESHEET = "css/papyrus-spime.css"
+SCRIPT = "js/papyrus-spime.js"
 DEFAULTS = {
     "comparisonUnavailable": "Before and after details are unavailable.",
     "relatedLink": "Related link", "present": "Present", "absent": "Absent",
@@ -27,6 +32,8 @@ DEFAULTS = {
     "heading": "Story history", "first_publication": "First published", "revision_published": "Revision published",
     "correction": "Correction", "public_metadata_changed": "Story details updated", "withdrawal": "Withdrawal",
     "before": "Before", "after": "After", "version": "Version {number}", "updated": "Updated {date}",
+    "headlineImageUpdated": "Headline image updated", "imageUpdated": "Image updated", "imageUploader": "Image uploaded by {actor}",
+    "headlineImageUploader": "Headline image uploaded by {actor}",
     "currentVersion": "This is published version {number}.",
     "coverage": "Detailed change tracking began {date}. Earlier revisions are outside this timeline.", "withheld": "Historical material withheld.",
     "unavailable": "Historical picture unavailable.",
@@ -34,6 +41,39 @@ DEFAULTS = {
     "modelUnavailable": "Model version unavailable", "evidence": "Public evidence", "approval": "Approved by {name}",
     "versionAffected": "Affected: {versions}", "unavailableVersion": "Historical version unavailable.",
 }
+
+
+IMAGE_LABELS = {
+    "es": {"headlineImageUpdated": "Imagen de portada actualizada", "imageUpdated": "Imagen actualizada",
+           "headlineImageUploader": "Imagen de portada subida por {actor}", "imageUploader": "Imagen subida por {actor}"},
+    "zh": {"headlineImageUpdated": "头图已更新", "imageUpdated": "图片已更新",
+           "headlineImageUploader": "头图上传者：{actor}", "imageUploader": "图片上传者：{actor}"},
+}
+
+
+def _image_update(event: PublicEvent) -> tuple[str, tuple[str, ...]] | None:
+    before, after = event.before, event.after
+    if event.withheld or before is None or after is None:
+        return None
+
+    def changed(previous: tuple[str, ...], current: tuple[str, ...]) -> bool:
+        if previous != current:
+            return True
+        return any(before.media[src].asset_id != after.media[src].asset_id
+                   for src in previous if src in before.media and src in after.media)
+
+    before_cover, after_cover = (before.cover_src, before.cover_dark_src), (after.cover_src, after.cover_dark_src)
+    before_body, after_body = body_image_sources(before.body_markus), body_image_sources(after.body_markus)
+    cover_changed, body_changed = changed(before_cover, after_cover), changed(before_body, after_body)
+    if not (cover_changed or body_changed):
+        return None
+    previous_sources = set((*before_cover, *before_body))
+    new_sources = tuple(dict.fromkeys(
+        src for src in (*after_cover, *after_body)
+        if src in after.media and (src not in previous_sources
+                                   or src in before.media and before.media[src].asset_id != after.media[src].asset_id)
+    ))
+    return ("headlineImageUpdated" if cover_changed else "imageUpdated"), new_sources
 
 
 def has_story_include(text: str) -> bool:
@@ -129,6 +169,8 @@ class SpimePresentation:
     language: str
     date_format: str
     date_locale: str
+    directory: str = ""
+    files: dict[str, bytes] = field(default_factory=dict, init=False)
 
     @cached_property
     def history(self) -> PublicStorySpime | None:
@@ -138,7 +180,10 @@ class SpimePresentation:
         value = self.strings.get(f"spime.{key}")
         if value:
             return value
-        if self.language and self.language.split("-")[0] != "en":
+        language = self.language.split("-")[0]
+        if key in {"headlineImageUpdated", "imageUpdated", "headlineImageUploader", "imageUploader"}:
+            return IMAGE_LABELS.get(language, DEFAULTS)[key]
+        if language and language != "en":
             raise ValueError(f"Missing spime.{key} in the {self.language} site's interface strings")
         return DEFAULTS[key]
 
@@ -199,6 +244,9 @@ class SpimePresentation:
     def entry(self, event: PublicEvent, *, detailed: bool) -> str:
         anchor = "spime-" + quote(event.identifier, safe="")
         action = esc(self.label(event.kind))
+        image_update = _image_update(event)
+        if image_update:
+            action += " · " + esc(self.label(image_update[0]))
         if event.after and event.after.number is not None:
             version = self.label("version").format(number=event.after.number)
             action += " · " + esc(version)
@@ -219,10 +267,20 @@ class SpimePresentation:
         actor = attribution(event.actor)
         if event.version_actor:
             actor = self.label("publisher").format(actor=actor)
+        elif image_update and event.kind == "revision_saved" and event.actor.category != "unrecorded":
+            actor = self.label("editor").format(actor=actor)
         notes = [f'<p class="spime-attribution">{esc(actor)}</p>']
         if event.version_actor:
             editor = self.label("editor").format(actor=attribution(event.version_actor))
             notes.append(f'<p class="spime-attribution">{esc(editor)}</p>')
+        if image_update:
+            headline_sources = {event.after.cover_src, event.after.cover_dark_src}
+            uploaders = dict.fromkeys((src in headline_sources, event.after.media[src].uploader) for src in image_update[1])
+            for headline, uploader in uploaders:
+                if uploader:
+                    label = "headlineImageUploader" if headline else "imageUploader"
+                    credit = self.label(label).format(actor=attribution(uploader))
+                    notes.append(f'<p class="spime-attribution">{esc(credit)}</p>')
         if event.affected_versions:
             versions = ", ".join(self.label("version").format(number=n) for n in event.affected_versions)
             notes.append(f'<p>{esc(self.label("versionAffected").format(versions=versions))}</p>')
@@ -233,9 +291,23 @@ class SpimePresentation:
         if event.evidence:
             links = "".join(f'<li><a href="{esc(url)}">{esc(label)}</a></li>' for label, url in event.evidence)
             notes.append(f'<p>{esc(self.label("evidence"))}</p><ul>{links}</ul>')
-        if detailed:
-            notes.append(self.comparison(event))
-        return f'<li><details id="{esc(anchor)}"><summary>{summary}</summary>{"".join(notes)}</details></li>'
+        comparison = self.comparison(event) if detailed else ""
+        if event.withheld:
+            notes.append(comparison)
+            comparison = ""
+        attrs = ""
+        if comparison:
+            name = sha256(f"{event.kind}\0{event.identifier}".encode()).hexdigest()
+            attrs = f' data-spime-url="{esc(self.response(name, comparison))}"'
+            notes.append('<div data-spime-content></div>')
+        return f'<li><details id="{esc(anchor)}"{attrs}><summary>{summary}</summary>{"".join(notes)}</details></li>'
+
+    def response(self, name: str, markup: str) -> str:
+        if not self.directory:
+            raise ValueError("A projected story history needs an output directory")
+        key = f"{self.directory}{name}.json"
+        self.files[key] = json.dumps({"html": markup}, ensure_ascii=False).encode()
+        return encoded_path("/" + key)
 
     def render(self, mode: str = "detailed", *, expanded: bool | None = None) -> str:
         if mode not in {"summary", "detailed"}:
@@ -252,7 +324,10 @@ class SpimePresentation:
         if self.history.development_incomplete:
             coverage += f'<p>{esc(self.label("developmentIncomplete"))}</p>'
         rows = "".join(self.entry(event, detailed=mode == "detailed") for event in self.history.events)
+        url = self.response(f"timeline-{mode}", f"{coverage}<ol>{rows}</ol>")
         if expanded is None:
             expanded = mode == "detailed" and not self.history.full_history
         opened = " open" if expanded else ""
-        return f'<details class="spime"{opened}><summary>{esc(self.label("heading"))}</summary>{coverage}<ol>{rows}</ol></details>'
+        unavailable = esc(self.label("comparisonUnavailable"))
+        return (f'<details class="spime" data-spime-url="{esc(url)}" data-spime-error="{unavailable}" data-nosnippet{opened}>'
+                f'<summary>{esc(self.label("heading"))}</summary><div data-spime-content></div></details>')

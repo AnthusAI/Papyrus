@@ -188,14 +188,6 @@
         "backend:features"
       ]
     },
-    "AWS::CloudFront::KeyValueStore": {
-      "actions": [
-        "cloudfront:*"
-      ],
-      "foundIn": [
-        "backend:features"
-      ]
-    },
     "AWS::CloudFront::OriginAccessControl": {
       "actions": [
         "cloudfront:*"
@@ -729,24 +721,6 @@
     "cloudformation:ListStacks": [
       "app-shell:example-10 (AdministratorAccess)"
     ],
-    "cloudfront-keyvaluestore:DeleteKey": [
-      "backend:features"
-    ],
-    "cloudfront-keyvaluestore:DescribeKeyValueStore": [
-      "backend:features"
-    ],
-    "cloudfront-keyvaluestore:GetKey": [
-      "backend:features"
-    ],
-    "cloudfront-keyvaluestore:ListKeys": [
-      "backend:features"
-    ],
-    "cloudfront-keyvaluestore:PutKey": [
-      "backend:features"
-    ],
-    "cloudfront-keyvaluestore:UpdateKeys": [
-      "backend:features"
-    ],
     "cloudfront:CreateInvalidation": [
       "backend:features"
     ],
@@ -832,6 +806,10 @@
       "backend:features"
     ],
     "dynamodb:GetRecords": [
+      "backend:defaults",
+      "backend:features"
+    ],
+    "dynamodb:GetResourcePolicy": [
       "backend:defaults",
       "backend:features"
     ],

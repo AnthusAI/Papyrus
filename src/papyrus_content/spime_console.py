@@ -5,6 +5,7 @@ import json
 import os
 
 from .publishing import ItemFields, PublishError, _source_content_hash
+from .story_types import stories_addressed_by_id
 from .story_reporting import _carry_media_forward, current_story_version, save_story_version, story_versions
 
 
@@ -32,7 +33,7 @@ def save_console_revision(client, existing, fields: ItemFields, *, actor, reason
         return latest
     if latest.get("contentHash") == target_hash and not separate:
         return latest
-    if not separate and existing.get("versionPublishedAt") and fields.slug != existing.get("slug"):
+    if not separate and existing.get("versionPublishedAt") and fields.slug != existing.get("slug") and not stories_addressed_by_id():   # on an id-addressed site the slug is decoration after the id
         raise PublishError("slug-locked", "The slug cannot change once the item has been published.")
     def persist(lineage, previous, following):
         persist_agent_story_version(client, os.environ["PAPYRUS_ITEM_TABLE"], boto3.client("dynamodb"), lineage, previous,

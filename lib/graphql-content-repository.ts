@@ -23,6 +23,7 @@ import { collectVideoScriptTargets, parseVideoScriptRef, videomlItemSlug, type V
 import { selectedTenantIdFromCookies } from "./prospectus-tenant";
 import { currentContentSource, currentRequestClient, currentTenantId, runWithContentSource } from "./content-source-context";
 import { rowBelongsToTenant, tenantScopedValue } from "./tenant-keys";
+import { isNewsroomHoldRefusal, plainWriteFailure } from "./newsroom-hold";
 import { withRateLimitRetry } from "./rate-limit-retry";
 import { getContentSource } from "./site-env";
 
@@ -1140,5 +1141,6 @@ function normalizeShortSlug(value: string | null | undefined): string | undefine
 
 function assertNoGraphQLErrors(errors: unknown[] | null | undefined): void {
   if (!errors?.length) return;
-  throw new Error(`GraphQL content request failed: ${JSON.stringify(errors)}`);
+  const detail = JSON.stringify(errors);
+  throw new Error(isNewsroomHoldRefusal(detail) ? plainWriteFailure(detail) : `GraphQL content request failed: ${detail}`);
 }

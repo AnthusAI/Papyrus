@@ -3,7 +3,7 @@ import "./delivery-draft-editor.css";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CircleCheck, CircleHelp, CircleX, History, Link2, Lock, Pencil, Save, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleHelp, CircleX, Link2, Pencil, Save, TriangleAlert } from "lucide-react";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { channelName, type AnnouncementsDoor } from "../lib/announcement-lines";
@@ -13,7 +13,7 @@ import { formatWhen } from "../lib/announcements-model";
 import { createDemoDraftStore } from "../lib/delivery-editor-demo";
 import {
   deliveryParts, deliveryTitle, loadDelivery, loadVersionText, ownerMark, ownerWords, previewWords, saveWords,
-  type Loaded, type Previewed, type VersionLine,
+  type Loaded, type Previewed,
 } from "../lib/delivery-editor";
 import { isLocalPreviewEnabled } from "../lib/local-preview";
 import { newsroomHref } from "../lib/newsroom-base-path";
@@ -25,6 +25,8 @@ import { NewsDeskAccessGate } from "./newsroom-access-gate";
 import { useOptionalNewsDeskClient } from "./news-desk-client-provider";
 import { articlesAccessBlocked } from "./newsroom-articles-view";
 import { NewsroomOpsShell } from "./newsroom-ops-shell";
+import { ThreadEditor } from "./delivery-thread-editor";
+import { VersionsPanel } from "./delivery-versions-panel";
 
 const PREVIEW_DELAY_MS = 250;
 
@@ -34,7 +36,7 @@ type PreviewState = { status: "empty" } | { status: "loading" } | { status: "pro
 declare global {
   interface Window {
     /** The demo workspace only: a second editor's save, for the stale-save check. Not present on a real site. */
-    __papyrusDemoDeliveries?: { saveAs(delivery: string, by: string, text: string): number };
+    __papyrusDemoDeliveries?: { saveAs(delivery: string, by: string, text: string): number; saveThreadAs(delivery: string, by: string): number; lock(delivery: string): void };
   }
 }
 
@@ -113,32 +115,6 @@ function PreviewPanel({ state, channel }: { state: PreviewState; channel: string
   );
 }
 
-function VersionsPanel({ loaded, onUse }: { loaded: Loaded; onUse: (version: number) => void }) {
-  return (
-    <section className="dde-panel" aria-label="Versions" data-draft-versions>
-      <h2 className="dde-panel__title"><History aria-hidden="true" size={16} /> Versions</h2>
-      {loaded.lockedVersion ? <p className="dde-quiet" data-draft-locked><Lock aria-hidden="true" size={14} /> Version {loaded.lockedVersion} is locked to go.</p> : null}
-      {loaded.versions.length === 0 ? <p className="dde-quiet">No words have been saved yet.</p> : null}
-      <ul className="dde-versions">
-        {loaded.versions.map((entry: VersionLine) => {
-          const pinned = entry.blocks.filter((block) => block.pinned).length;
-          return (
-            <li className="dde-version" key={entry.number} data-version={entry.number} data-owner={entry.owner}>
-              <span className="dde-version__head">
-                <strong>Version {entry.number}</strong>
-                {entry.number === loaded.version ? <span className="dde-tag">Newest</span> : null}
-                <span className="dde-version__who"><MarkIcon mark={ownerMark(entry)} /> {ownerWords(entry)}</span>
-              </span>
-              <span className="dde-quiet">{formatWhen(entry.at)}{entry.replaces ? `, replaced version ${entry.replaces}` : ""}{pinned ? `, ${pinned} ${pinned === 1 ? "block" : "blocks"} pinned` : ""}</span>
-              <button type="button" className="dde-link" onClick={() => onUse(entry.number)} data-version-use>Use these words</button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
 /**
  * The draft editor for one Delivery: its words, the way the channel will show them beside the checks that apply, and the versions kept. A save names the version read and makes the
  * next one; one the Delivery has moved past is refused in plain words and the words typed stay. It reads when it opens and as the words change, and never subscribes to anything.
@@ -152,7 +128,7 @@ export function DeliveryDraftEditor({ deliveryId, demo }: { deliveryId: string; 
   const writeDoor: AnnouncementsWriteDoor = store ? store.write : announcementsWriteDoor;
   useEffect(() => {
     if (!store) return undefined;
-    window.__papyrusDemoDeliveries = { saveAs: store.saveAs };
+    window.__papyrusDemoDeliveries = { saveAs: store.saveAs, saveThreadAs: (delivery, by) => store.saveThreadAs(delivery, by), lock: store.lock };
     return () => { delete window.__papyrusDemoDeliveries; };
   }, [store]);
 
@@ -186,7 +162,7 @@ export function DeliveryDraftEditor({ deliveryId, demo }: { deliveryId: string; 
   useEffect(() => { void open(); }, [open]);
 
   useEffect(() => {
-    if (!loaded) return undefined;
+    if (!loaded || loaded.thread) return undefined;   // a thread is previewed post by post by its own editor
     if (!text.trim()) { setPreview({ status: "empty" }); return undefined; }
     const ticket = ++asked.current;
     setPreview((current) => (current.status === "ready" ? current : { status: "loading" }));
@@ -263,6 +239,9 @@ export function DeliveryDraftEditor({ deliveryId, demo }: { deliveryId: string; 
             {loaded.versions[0] ? <> · <MarkIcon mark={ownerMark(loaded.versions[0])} /> {ownerWords(loaded.versions[0])}</> : null}
           </p>
         </header>
+        {loaded.thread ? (
+          <ThreadEditor deliveryId={deliveryId} door={door} writeDoor={writeDoor} loaded={loaded} onChanged={() => void open()} />
+        ) : (<>
         <div className="dde-grid">
           <section className="dde-panel" aria-label="Words">
             <h2 className="dde-panel__title"><Pencil aria-hidden="true" size={16} /> Words</h2>
@@ -294,6 +273,7 @@ export function DeliveryDraftEditor({ deliveryId, demo }: { deliveryId: string; 
           <PreviewPanel state={preview} channel={channel} />
         </div>
         <VersionsPanel loaded={loaded} onUse={(version) => void openVersion(version)} />
+        </>)}
       </div>
     );
   })();

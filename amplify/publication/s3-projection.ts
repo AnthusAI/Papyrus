@@ -34,7 +34,6 @@ export type S3ProjectionMedia = {
 
 export type S3ProjectionPublication = {
   bucket: s3.Bucket;
-  keyValueStore: cloudfront.KeyValueStore;
   redirectFunction: cloudfront.Function;
   /** On a distribution this construct creates: the viewer-response function that shows a Markdown twin in a browser (text/plain) and keeps text/markdown for a client that prefers it. A site with its own edge stack gets the same function from that stack's template. */
   markdownContentTypeFunction?: cloudfront.Function;
@@ -180,7 +179,6 @@ export function addS3ProjectionPublication(
   assertValidPublicationConfig({ kind: "s3-projection", ...props });
   const bucket = createSiteBucket(scope, props.retainBucketOnDelete !== false);
 
-  const keyValueStore = new cloudfront.KeyValueStore(scope, "RedirectsKeyValueStore");
   const edgeConfig = readEdgeConfig(props.staticDir);
   const redirectFunction = new cloudfront.Function(scope, "RedirectAndIndexFunction", {
     runtime: cloudfront.FunctionRuntime.JS_2_0,
@@ -192,7 +190,6 @@ export function addS3ProjectionPublication(
         wwwRedirect: props.distribution?.wwwRedirect === true,
       })),
     ),
-    keyValueStore,
   });
   const deadLetterQueue = new sqs.Queue(scope, "ProjectionDeadLetterQueue", {
     encryption: sqs.QueueEncryption.SQS_MANAGED,
@@ -239,7 +236,6 @@ export function addS3ProjectionPublication(
   const settingsInput = {
     bucketName: bucket.bucketName,
     bucketArn: bucket.bucketArn,
-    keyValueStoreArn: keyValueStore.keyValueStoreArn,
     deadLetterQueueUrl: deadLetterQueue.queueUrl,
     deadLetterQueueArn: deadLetterQueue.queueArn,
     distributionArn,
@@ -258,7 +254,6 @@ export function addS3ProjectionPublication(
   }
   return {
     bucket,
-    keyValueStore,
     redirectFunction,
     markdownContentTypeFunction,
     deadLetterQueue,

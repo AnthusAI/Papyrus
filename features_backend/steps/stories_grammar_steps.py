@@ -270,11 +270,11 @@ def names_unpublish(context):
     assert error_code(context.answer) == "story-published" and "stories unpublish" in context.answer["errors"][0]["message"]
 
 
-@when("the editor retires it into a Story that is not published")
+@when("the editor retires a Story that was never published")
 def retire(context):
     context.world.services.projector = lambda client: None
     context.world.services.schedule = lambda client: None
-    context.answer = context.world.run("retire", **context.world.quote(), redirectTo="nowhere")
+    context.answer = context.world.run("retire", **context.world.quote())
 
 
 @then("the retirement is refused and nothing changes")

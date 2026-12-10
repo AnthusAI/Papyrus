@@ -3,7 +3,7 @@
   "title": "Site repo: move pull request (pins, config, guard, workflows)",
   "description": "In AnthusAI/DataParade-newsroom on a branch from develop: pin the current Papyrus release in all four places; papyrus.config.ts uses distribution.create for articles.dataparade.io and drops the edgeDistributionArn literal; infra/site.json drops aws.accountId and the Prospectus stage ARN, sets cms.domainName dataparade.io and domainPrefix newsroom, new Cognito prefix, OAuth redirects, sending identity news.dataparade.io, autoDeploy false and the ci leftblock-receipt gate; amplify.yml gets the owning-app guard; add infra/stacks.json, npm run ci and the pre-push hook. NO .github/workflows (no Actions minutes). npm test stays green with new-host cases. No account ids, app ids or emails in Git. Merge locally only after the old-app guard is verified on a throwaway commit.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "m2"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "83ada496-fffb-41ce-a844-059e72bb240b",
+      "author": "home",
+      "text": "2026-12-10 closed. The move landed on DataParade-newsroom main: PR 66 (account as code, local CI), f51e12c (newsroom on the new account), then pin bumps through 32e664a (Papyrus 5.182.0, distribution.create for articles.dataparade.io with publicOrigin https://dataparade.io, no edgeDistributionArn, no account id in infra/site.json, console at newsroom.dataparade.io). Built and live: Amplify job 14.",
+      "created_at": "2026-12-10T08:42:40.007883Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-30T18:17:49.407685Z",
-  "updated_at": "2026-11-30T18:23:35.034038Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T08:42:40.135033Z",
+  "closed_at": "2026-12-10T08:42:40.135002Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",

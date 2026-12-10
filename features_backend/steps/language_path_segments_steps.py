@@ -99,39 +99,9 @@ def _offered(context, base: str, expected: list[str]) -> None:
         assert view.links[url] == dict(zip(("en", "es-419", "zh-Hans"), expected)), view.links.get(url)
 
 
-@then('the redirect store sends "{old}" to "{new}" and "{old_story}" to "{new_story}"')
-def step_redirects(context, old, new, old_story, new_story):
-    mapping = _site(context).redirects.mapping
-    assert mapping.get(old) == new and mapping.get(old_story) == new_story, mapping
-
-
-@then('it sends "{old}" to "{new}"')
-def step_sends(context, old, new):
-    assert _site(context).redirects.mapping.get(old) == new, _site(context).redirects.mapping
-
-
-@then('it sends the percent-encoded "{old}" to the percent-encoded "{new}"')
-def step_sends_encoded(context, old, new):
-    mapping = _site(context).redirects.mapping
-    assert mapping.get(encoded_path(old)) == encoded_path(new), mapping
-
-
-@then('it sends "{old}" to the percent-encoded "{new}"')
-def step_sends_to_encoded(context, old, new):
-    assert _site(context).redirects.mapping.get(old) == encoded_path(new), _site(context).redirects.mapping
-
-
-@then("no English address is redirected and every redirect source and target is ASCII")
-def step_ascii(context):
-    mapping = _site(context).redirects.mapping
-    assert all(source.isascii() and target.isascii() for source, target in mapping.items()), mapping
-    assert not any(source.startswith(("/articles/", "/wiki/")) for source in mapping), mapping
-
-
 @when('the Spanish articles segment is changed to "{segment}" and the site is projected')
 def step_change_segment(context, segment):
     from papyrus_content.projection.engine import project_all
-    from papyrus_content.projection.writers import request_paths_for_key
 
     site = _site(context)
     site.languages["segments"]["es-419"]["articles"] = segment
@@ -140,8 +110,8 @@ def step_change_segment(context, segment):
     original = site.store.delete
 
     def recording_delete(key):
-        paths = request_paths_for_key(key)
-        context.removed.append((key, [site.redirects.mapping.get(path) for path in paths]))
+        replacement = key.replace("es/articulos/", f"es/{segment}/", 1)
+        context.removed.append((key, replacement, site.exists(replacement)))
         return original(key)
 
     site.store.delete = recording_delete
@@ -153,11 +123,20 @@ def step_change_segment(context, segment):
 
 @then('the Spanish pages under "{prefix}" were removed')
 def step_removed(context, prefix):
-    assert any(key.startswith(prefix) for key, _ in context.removed), context.removed
+    assert any(key.startswith(prefix) for key, _, _ in context.removed), context.removed
 
 
-@then('each of them already had its redirect to "{target}" in the redirect store when it was removed')
-def step_removed_redirected(context, target):
-    for key, found in context.removed:
-        if key.startswith("es/articulos/"):
-            assert found and all(value and value.startswith(target) for value in found), (key, found)
+@then('each of them was removed only after its replacement under "{prefix}" was written')
+def step_removed_after_replacement(context, prefix):
+    seen = [(key, replacement, written) for key, replacement, written in context.removed if key.startswith("es/articulos/")]
+    assert seen, context.removed
+    for key, replacement, written in seen:
+        assert replacement.startswith(prefix) and written, (key, replacement, written)
+
+
+@then("the multilingual site store holds no redirect entry")
+def step_no_redirect_entry(context):
+    keys = _site(context).keys()
+    assert keys, "the site store is empty, so the check proves nothing"
+    strange = [key for key in keys if "redirect" in key.lower()]
+    assert not strange, strange

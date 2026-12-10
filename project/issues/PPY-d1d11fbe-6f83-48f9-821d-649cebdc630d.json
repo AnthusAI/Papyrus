@@ -3,7 +3,7 @@
   "title": "8. Re-render when a dwell window ends or a rating changes the featured set (core)",
   "description": "story-stars task and stale-listings pass compare order and the featured set. Gherkin: a 4-star whose window ends overnight is corrected by the stale pass and a second pass rewrites nothing; a rating that moves a Story into a feature slot without changing order rewrites the listing pages, no Story page.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,25 @@
       "text": "home: PR 2345 on AnthusAI/Papyrus: page digests carry the featured set, so the story-stars task and stale pass rewrite listings on a tier change or a dwell end and never Story pages; a second pass rewrites nothing. Left in_progress until merged.",
       "created_at": "2026-12-09T16:26:49.406168Z",
       "comment_type": "default"
+    },
+    {
+      "id": "36ffb9a1-3110-4556-abe5-77fcf6081e2a",
+      "author": "home",
+      "text": "Merged in #2345 and released in Papyrus 5.182.0, live on MoM since 2026-12-09 2:22 PM Eastern (job 213). MoM's pages adopt it in MoM #476 (tasks 10-12).",
+      "created_at": "2026-12-09T22:36:48.850491Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "e283b5bb-0c81-45d0-93ff-308629c2ee94",
+      "author": "home",
+      "text": "Correction 2026-12-09: closed in error. #2345 merged to develop at 11:28 AM but Papyrus 5.182.0 was cut from the release merged at 10:36 AM, so this is NOT released yet (git tag --contains shows no tag). It ships in the next Papyrus release, with MoM #476.",
+      "created_at": "2026-12-09T22:53:16.036899Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T15:52:03.544140Z",
-  "updated_at": "2026-12-09T16:26:49.406411Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T22:53:16.037108Z",
+  "closed_at": "2026-12-09T22:36:48.977704Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

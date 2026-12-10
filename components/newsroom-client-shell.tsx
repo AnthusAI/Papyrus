@@ -1,4 +1,5 @@
 import { NewsDeskClientProvider } from "./news-desk-client-provider";
+import { NewsroomHoldBanner } from "./newsroom-hold-banner";
 import { createDemoCategorySteeringDashboard } from "../lib/category-repository";
 import { resolveDevSandboxEditorAuth } from "../lib/dev-sandbox-editor-auth";
 import { isLocalPreviewEnabled } from "../lib/local-preview";
@@ -14,6 +15,7 @@ export function NewsroomClientShell({ children }: Readonly<{ children: React.Rea
 
   return (
     <NewsDeskClientProvider devSandboxEditorAuth={devSandboxEditorAuth} localPreviewDashboard={localPreviewDashboard}>
+      <NewsroomHoldBanner />
       {children}
     </NewsDeskClientProvider>
   );

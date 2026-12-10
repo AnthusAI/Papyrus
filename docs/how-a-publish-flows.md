@@ -20,7 +20,7 @@ If the change is not visible after about a minute, see "If something looks stale
 - **Publish.** Publish makes the article live. The page appears on the site and in the lists, tag pages and sitemap.
 - **Save on a live article.** **Save** stores your edit as a new draft version. The live page does not change until you publish that version.
 - **Unpublish.** The page leaves the website and the lists, and its address stops working (visitors see the "not found" page). The article and all its versions stay in the newsroom, and you can publish it again.
-- **Changing the address (slug).** The old address redirects to the new one.
+- **Changing the address (slug).** The old address stops working (visitors see the "not found" page); nothing redirects to the new one.
 
 ## A site can require a person's approval to publish
 

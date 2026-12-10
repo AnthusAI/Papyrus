@@ -1,9 +1,9 @@
 {
   "id": "PPY-d7624a2e-a24c-4966-ac30-dc2fbb7eeed9",
   "title": "URL 9. No-growth proof",
-  "description": "Slug edit writes 0 redirects and deletes 0 pages; 10 edits leave redirectStoreCount unchanged. (PPY-461dbb)",
+  "description": "No-growth proof: a slug edit on an id site writes 0 pages and deletes 0 pages, and the projection writes no redirect of any kind (there is no redirect store); 10 edits leave the page store unchanged. (PPY-461dbb)",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,9 +12,31 @@
     "PPY-461dbb"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "5f5331ca-c53c-465d-afdc-7b1cb018d103",
+      "author": "home",
+      "text": "In progress on branch worktree-agent-a8adf951f2da7eaa8; PR to follow (feat: slugs are always editable on id-address sites; stable feed ids).",
+      "created_at": "2026-12-09T19:10:16.365366Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "0c44c252-7e96-43db-990e-883cdbf5f64b",
+      "author": "home",
+      "text": "merged to develop via #2367 (fix!: remove the redirect store), not released",
+      "created_at": "2026-12-09T23:33:56.545126Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "39fc787a-bd54-4bb3-b742-f10de105d3bb",
+      "author": "home",
+      "text": "merged to develop via #2363, not released",
+      "created_at": "2026-12-09T23:34:11.225574Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T18:17:07.443787Z",
-  "updated_at": "2026-12-09T18:17:07.443814Z",
+  "updated_at": "2026-12-09T23:34:11.225849Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

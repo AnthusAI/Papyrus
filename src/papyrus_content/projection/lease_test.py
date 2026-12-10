@@ -237,3 +237,33 @@ def test_two_tenants_on_one_bucket_hold_their_leases_at_once(monkeypatch, table)
     same_tenant = ProjectionLease(table, lease_key(KEY, "alpha"), table_name=TABLE, owner="other", clock=clock, sleep=clock.sleep, jitter=lambda: 1.0, wait_seconds=0)
     with pytest.raises(ProjectionLeaseHeld):
         same_tenant.acquire()
+
+
+def test_a_lease_bounded_to_its_holders_end_never_outlives_it_however_it_is_renewed(table):
+    """A Lambda invocation stopped at its timeout runs no ``finally``: its lease must expire with it, not 30 minutes later (PPY-664fac)."""
+    clock = Clock()
+    holder = make(table, clock, "lambda")
+    holder.expires_by = clock.now + 900 + 30   # the invocation's end plus the grace
+    holder.acquire()
+    assert int(stored(table)["expiresAt"]) == int(clock.now + 930)
+    clock.now += 1000                           # renewals past the half-life keep the cap
+    holder.renew(force=True)
+    assert int(stored(table)["expiresAt"]) == 1_000_000 + 930
+
+
+def test_a_stopped_holder_blocks_the_next_one_only_until_its_bounded_expiry(table):
+    clock = Clock()
+    stopped = make(table, clock, "stopped")
+    stopped.expires_by = clock.now + 930
+    stopped.acquire()                           # and never released: the function timed out
+    clock.now += 931
+    successor = make(table, clock, "next", wait_seconds=10)
+    successor.acquire()
+    assert stored(table)["owner"] == "next"
+
+
+def test_an_unbounded_lease_keeps_its_time_to_live(table):
+    clock = Clock()
+    lease = make(table, clock, "cli")
+    lease.acquire()
+    assert int(stored(table)["expiresAt"]) == int(clock.now + 1800)

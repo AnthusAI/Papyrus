@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "e85c90e0-6de5-43c7-bafa-795ddf35b403",
+  "issue_id": "PPY-764f9dfb-e8c2-4e08-82e1-f7ce206516cb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:18:35.352Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Port TI's theme to the standard front end tokens",
+    "description": "Replace the 1637-line site-theme.css (old Next.js class names) with a token set the core layout reads; keep signal orange on ink, Geist, octagon mark. LAN preview and Ryan's approval before release. Depends on the core newspaper-front task landing.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

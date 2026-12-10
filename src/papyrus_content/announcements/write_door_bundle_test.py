@@ -130,7 +130,7 @@ for model, rows in state["records"].items():
     backend.records.setdefault(model, {}).update(rows)
 files = MemoryDeliveryFiles(backend)
 files.texts.update(state["texts"])
-handlers = review_handlers.door_write_handlers(backend, files, None, {"SITE_ORIGIN": "https://machines.example"}, settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}})
+handlers = review_handlers.door_write_handlers(backend, files, None, {"SITE_ORIGIN": "https://machines.example"}, settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}}, account=lambda client: "mom")
 caller = Caller(kind=state["caller"], subject="ada@example.test")
 answers = {}
 for operation in review_handlers.DOOR_WRITE_OPERATIONS:
@@ -213,6 +213,7 @@ def seeded_door_state() -> dict:
         "announcements_thread_save": [{"delivery": ids["thread"], "replaces": 1, "posts": [{"text": "A new first post.", "kind": "lead", "picture": None},
                                                                                          {"text": f"Second words.\n\n{link}", "kind": "link", "picture": None}]}],
         "announcements_schedule": [{"delivery": ids["schedule"], "at": "2099-01-01T00:00:00Z"}],
+        "announcements_thread_start": [{"story": "live"}],
         "announcements_record_manual": [{"delivery": ids["manual"], "url": "https://x.com/mom/status/1"}],
         # An X post's facts are checked with the model (the judge); another channel's words are written as given, with the relation between the two Deliveries.
         "announcements_correct": [{"delivery": ids["correct"], "text": "Corrected first words."}, {"delivery": ids["correct_email"], "text": "Corrected first words."}],

@@ -13,7 +13,8 @@ from ..tenant_knowledge_keys import corpus_key_of
 from .bookmark_monitor import BookmarkBinding
 
 
-def deliver_bookmark_urls(client, binding: BookmarkBinding, urls, now: str) -> int:
+def deliver_bookmark_urls(client, binding: BookmarkBinding, urls, now: str) -> list[dict]:
+    """Accept each saved destination into the publication's library; returns the References this batch created (an existing one is left alone)."""
     if not isinstance(urls, (list, tuple)) or len(urls) > 1000 or datetime.fromisoformat(now).tzinfo is None:
         raise ValueError("Invalid bookmark intake batch.")
     if not all(safe_editorial_url(url) == url and canonical_url(url) == url for url in urls):
@@ -22,20 +23,26 @@ def deliver_bookmark_urls(client, binding: BookmarkBinding, urls, now: str) -> i
                           binding.endpoint, Path("."), source_url="", source_name="Editor selection")
     intake = ReferenceIntake(client, destination, auth_mode="iam", tenant_id=binding.tenant_id,
                              listing=ReferenceListing(client), canonical_corpus_key=corpus_key_of(binding.corpus_id))
-    accepted = 0
+    created = []
     for url in dict.fromkeys(urls):
         item = SourceItem(hash_short([url]), url, url, url, None)
         provenance = {**destination.binding, "sourceId": item.source_id, "fingerprint": item.fingerprint,
                       "sourceItemUrl": url, "observedAt": now}
-        accepted += intake(item, provenance, _trusted_selection=True)["createdAccepted"]
-    return accepted
+        outcome = intake(item, provenance, _trusted_selection=True)
+        if outcome["createdAccepted"]:
+            created.append({"referenceId": outcome["referenceId"], "sourceUri": url, "title": url})
+    return created
 
 
-def run_bookmark_intake(event, config, make_client):
+def run_bookmark_intake(event, config, make_client, queue_predictions):
+    """``queue_predictions(endpoint, references)`` asks the router's prediction lane to enrich (capture, title, summary, preview) and predict each new
+    Reference, exactly as the other creation paths do (reference_prediction_queue.py). Without it a saved link kept its address as its title."""
     monitor_id = event.get("monitorId")
     raw = (json.loads(config) or {}).get(monitor_id)
     if not isinstance(raw, dict):
         raise ValueError("Bookmark intake destination is not configured.")
     binding = BookmarkBinding(monitor_id=monitor_id, **raw["binding"])
     client = make_client(binding.endpoint, binding.tenant_id)
-    return {"new": deliver_bookmark_urls(client, binding, event.get("urls"), event.get("observedAt"))}
+    created = deliver_bookmark_urls(client, binding, event.get("urls"), event.get("observedAt"))
+    queued = queue_predictions(binding.endpoint, created) if created else {"queued": 0, "alreadyQueued": 0}
+    return {"new": len(created), "predictionsQueued": queued["queued"] + queued["alreadyQueued"]}

@@ -175,7 +175,7 @@ HANDLERS.update({name: _review_handler(name) for name in REVIEW_OPERATIONS})
 
 # The editing window (PPY-e8ec54): versions, candidates, pinned blocks and unlock of a Delivery, imported by the call for the same reason.
 EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_versions", "announcements_preview", "announcements_unlock", "announcements_example", "announcements_preferred",
-                  "announcements_thread_show", "announcements_thread_save", "announcements_schedule")
+                  "announcements_thread_show", "announcements_thread_start", "announcements_thread_save", "announcements_schedule")
 
 
 def _edit_handler(name: str) -> Handler:

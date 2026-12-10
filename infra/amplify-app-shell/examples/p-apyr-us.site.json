@@ -47,7 +47,6 @@
     "corpusKey": "ai-ml-research",
     "siteBucket": "amplify-ds6yswxui41yi-main-bran-sitebucket397a1860-y3dzuduvsux5",
     "edgeDistributionId": "E2EM0JLBC2W9WW",
-    "redirectsKvsArn": "arn:aws:cloudfront::712236451410:key-value-store/27bad446-124c-42fd-86cd-11bf831baf97",
     "appSyncApiId": "36xh4ckhhvfyrlxxbltoy246ea",
     "amplifyAppId": "ds6yswxui41yi",
     "contentActionsFunction": "amplify-ds6yswxui41yi-mai-papyruscontentactionsE8B-l8LUa08YMLSs",

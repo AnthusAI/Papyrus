@@ -22,24 +22,6 @@ FIXTURES = PAPYRUS_ROOT / "features_backend" / "fixtures" / "standard-site"
 PRODUCTION = {"PAPYRUS_SITE_PUBLIC_URL": ""}
 
 
-class FakeRedirects:
-    def __init__(self) -> None:
-        self.mapping: dict[str, str] = {}
-
-    def put_all(self, redirects):
-        self.mapping.update(redirects)
-
-    def delete_all(self, sources):
-        for source in sources:
-            self.mapping.pop(source, None)
-
-    def list_all(self):
-        return dict(self.mapping)
-
-    def get(self, source):
-        return self.mapping.get(source)
-
-
 def split_front_matter(text: str) -> tuple[dict, str, str | None]:
     if not text.startswith("---\n"):
         return {}, text, None
@@ -106,7 +88,6 @@ class ProjectedSite:
         self.projector = StandardMarkusProjector.from_static_directory(self.static, environ=self.environ, plugins=plugins)
         if clock is not None:   # the UTC day rolling buckets count back from (Stories and References), fixed before the first projection
             self.projector.clock = clock
-        self.redirects = FakeRedirects()
         self.ids = publish_tree(self.client, self.content_root)
         self.out = self.work / "out"
         for key, body in (seed or {}).items():
@@ -114,7 +95,7 @@ class ProjectedSite:
             (self.out / key).write_bytes(body)
         self.writer = RecordingWriter(self.out)
         self.context = ProjectionContext(
-            source=PublishedContentSource(self.client), projector=self.projector, writer=self.writer, redirect_store=self.redirects
+            source=PublishedContentSource(self.client), projector=self.projector, writer=self.writer
         )
         self.report = project_all(self.context)
         assert self.report.ok, self.report.errors

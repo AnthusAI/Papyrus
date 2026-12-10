@@ -41,16 +41,16 @@ A setting that breaks a rule is refused with a message naming it when the projec
 
 Specification: `features_backend/translation/editorial-languages-setting.feature` (the rules and the CLI), `features_backend/translation/editorial-languages-enable.feature` (enabling and disabling a language), `features/newsroom-editorial-languages-admin.feature` (the console form).
 
-**Translated path segments.** With a `segments` table an edition serves `/es/articulos/el-sonido/` and `/zh/文章/…/` instead of `/es/articles/…`. Every listing, Story page, feed, sitemap entry, `hreflang`, canonical, switcher alternate, navigation link and Markdown twin uses the translated path (non-ASCII segments percent-encoded in every URL, NFC in object keys, as for Chinese slugs). English keeps its addresses, and `/wiki/` and `/es/conceptos/` are each other's alternates. Every address an edition served with the English segment redirects permanently to the translated one with the same path: the edition writes one exact redirect per listing, paged listing, feed, Markdown twin and Story page into the site's redirect store (a Story page's old address also through the item's former page keys), and the edge function keeps the request's query string on every redirect it answers. A redirect source is limited by the store's 512-byte keys (see Unicode addresses). A later change of a translated segment redirects the Story pages through their former keys; the listings of the old translated segment are not redirected (the table keeps no history yet).
+**Translated path segments.** With a `segments` table an edition serves `/es/articulos/el-sonido/` and `/zh/文章/…/` instead of `/es/articles/…`. Every listing, Story page, feed, sitemap entry, `hreflang`, canonical, switcher alternate, navigation link and Markdown twin uses the translated path (non-ASCII segments percent-encoded in every URL, NFC in object keys, as for Chinese slugs). English keeps its addresses, and `/wiki/` and `/es/conceptos/` are each other's alternates. The addresses an edition served with the English segment are not redirected: the render removes the old pages once the translated ones are written, and the old addresses answer not found (Papyrus keeps no redirect store, PPY-461dbb). A later change of a translated segment works the same way.
 
 **Changing the segments table (the safe order).** The table is data in the editorial check settings, and an edition changes address only when it is next projected. Do it in this order, once, with nothing else projecting:
 1. Pause anything that publishes translations (a projection of one Story while the full render runs doubles the work and the render holds a lease).
 2. `papyrus guidelines set-languages --set-segment TAG:SEGMENT=value ... --dry-run`, read the table it prints, then run it again without `--dry-run`. Nothing is served differently yet.
 3. Re-render the site once: `papyrus system pages rerender --all --no-invalidate`. The CLI call can time out (exit 5) on a site this size: that is not a failure, follow the job with the same command plus `--status` and never start a second one while it says running. Do not purge the whole site: a full invalidation is thousands of paths; the new pages are new keys and the sitemap and feeds are refreshed by the render.
-4. Wait for the redirect rules: request an old listing address with a query string (`/es/articles/?utm=1`) and expect a `301` to the new address with the query kept. The render writes the redirects after the pages (thousands of keys, 50 per call), so on a large site this is minutes after the pages are live.
-5. Verify the old addresses of Story pages, listings, feeds and the `.md` twin, the switcher in both directions, `hreflang` and the sitemap, and only then announce the new addresses.
+4. Verify the old addresses are gone: request an old listing address (`/es/articles/`) and an old Story address and expect the site's 404 page, not a redirect and not the old page. The render removes the old pages after it writes the new ones, so on a large site the old pages can answer for a short while after the new ones are live.
+5. Verify the new addresses of Story pages, listings, feeds and the `.md` twin, the switcher in both directions, `hreflang` and the sitemap, and only then announce the new addresses.
 
-A render deletes the pages of the old layout. Before the fix that ships with this section, it did that before it wrote the redirect rules, so on Machines on Machines (2026-11-15) every old Story address was a 404 for about 20 minutes while the redirect rules were still being written. The projection now writes the redirects first and removes the pages that an old address pointed at last (the full render and a single Story's projection), so a page is never gone before its address redirects; the redirect keys are still written in a batch after the new pages, so an old address can answer with its old page for a while, never with a 404 (`features_backend/translation/language-path-segments.feature`, the scenario "A page whose address moved is removed only once its old address redirects").
+A render deletes the pages of the old layout once the pages of the new layout are written, so an old address answers with its old page until then and with a 404 afterwards. Nothing redirects from it (`features_backend/translation/language-path-segments.feature`).
 
 Only the "primary at root" URL mode exists: the primary language keeps every address it has; each other language lives under its prefix with the same structure (`/es/articles/{slug}/`). The "language prefixed" mode for new sites is not built.
 
@@ -94,6 +94,28 @@ On a site that serves more than one public language:
 Alternates exist for Story pages (the published members of the language group), the home, and page 1 of each section listing: the edition's listing of the same section, found by the section's address in the primary language (the Concepts are `/wiki/` in English and `/concepts/` in every other language, and are each other's alternates). A home or section front page that a site writes as an authored page (`pages` with `path` equal to the listing's address, as Machines on Machines' home is) carries the same alternates, so the language switcher is on every index page and not only on the generated ones.
 
 Publishing, renaming or taking down a localization renders the other languages of its group again (their alternates change): as many item pages as the group has languages, in the same projection (`dependent_item_ids` in the projector, `_render_dependents` in the engine), and only those. A listing page's input digest includes its alternates, so the home and section pages of each language are rendered again when a language gains or loses that page.
+
+## How a reader reaches their language, and why
+
+Papyrus core provides the language switcher, the translation pages and their `hreflang` alternates (above). Choosing a language for a reader happens in the browser, and today that code is site code, not core: Machines on Machines loads its own script, `web/assets/mom-language.js` in `AnthusAI/Machines-on-Machines`, on pages that exist in more than one language. The countdown banner it shows is also the site's own; core does not build one (see "Not built yet").
+
+What that script does, in order:
+
+1. A remembered reading language wins. It is kept in `localStorage`, set only by the reader's own action. A page that exists in that language is replaced by it at once, with a quiet "Switched to ..." note and an Undo. A page that does not exist in it is left alone.
+2. Otherwise the browser's language list is matched against the languages the page exists in. If the page exists in a different language the reader prefers, a banner counts down 15 seconds and then switches. The countdown never goes toward the primary language: the reader gets a quiet link instead. A crawler that runs scripts and prefers English is therefore never sent away from a translated page.
+3. The language switcher stores the language the reader picks.
+
+The script reads the page's own `hreflang` alternates, makes no request and sets no cookie. With storage blocked the page still works and asks again. Search engines get the `hreflang` alternates and `x-default`.
+
+Why the server does not redirect by language:
+
+- The remembered choice lives in the browser and is not sent with a request. Sending it would mean a cookie, with the consent questions that brings.
+- The browser's language list is a weak signal, and an automatic redirect is hard for the reader to undo.
+- Google advises against automatic language redirects and recommends `hreflang` plus a visible switcher or banner.
+- One address that answers differently by language caches badly.
+- Papyrus keeps no redirects.
+
+The cost: a reader who chose another language loads one extra page. Everyone else gets the page they asked for at full speed.
 
 ## What a site's hooks receive
 
@@ -145,7 +167,7 @@ The strings are part of the shared fingerprint, so changing one renders the site
 A Chinese localization has a slug in Chinese characters (`能泄露你住在哪里的声音`). One rule covers every address (`src/papyrus_content/url_paths.py`):
 
 - An object key (S3, a local build) is the page's path as text in Unicode NFC: `zh/articles/能泄露你住在哪里的声音/index.html`. A slug is normalised to NFC when it is drafted and when its key is built, so a decomposed spelling is the same page.
-- Every URL Papyrus writes is the percent-encoded form of that key (UTF-8, upper-case hex, RFC 3986 path characters left as they are): links, canonical, `og:url`, `hreflang`, sitemap `<loc>`, redirect sources and targets, and edge invalidation paths. A key in ASCII is unchanged by the encoding, so no existing address changes.
+- Every URL Papyrus writes is the percent-encoded form of that key (UTF-8, upper-case hex, RFC 3986 path characters left as they are): links, canonical, `og:url`, `hreflang`, sitemap `<loc>`, and edge invalidation paths. A key in ASCII is unchanged by the encoding, so no existing address changes.
 - `UrlPolicy.key_for_path` decodes a path back to its NFC key.
 - An invalidation path is counted once per form a page is cached under (`/dir/` and `/dir/index.html`), encoded, against the 25-path cap.
 
@@ -154,19 +176,19 @@ A slug's stored form is `page_slug` (`markus_renderer/build.py`): a name whose e
 Drafting a slug (`localized_slug`, used by the translation procedure at a localization's first publish):
 
 - `characters`: full-width letters and digits become ordinary ones and letters are lowercased (NFKC); every run of anything that is not a letter or digit (punctuation, full-width punctuation such as `，。「」`, symbols, spaces including the ideographic space) becomes one hyphen. `AI，会说谎吗？「真相」` becomes `ai-会说谎吗-真相`.
-- There is no chosen length limit (Ryan, 2026-11-13). The one technical limit is the directory name a page is written under: 255 bytes of UTF-8 on the file systems a site is built on (85 Chinese characters). Only a longer title is cut, at a hyphen or a whole character; a stored slug longer than that is refused when its page is projected. Its percent-encoded address (at most 765 bytes for the slug) stays inside an S3 key (1,024 bytes) and CloudFront's request line (8,192 bytes). It can exceed the 512-byte key of the edge's redirect store (a CloudFront KeyValueStore), which only a retired or renamed page needs: a Chinese slug above 56 characters cannot be redirected from until the redirect store takes longer keys (a decision for Ryan).
+- There is no chosen length limit (Ryan, 2026-11-13). The one technical limit is the directory name a page is written under: 255 bytes of UTF-8 on the file systems a site is built on (85 Chinese characters). Only a longer title is cut, at a hyphen or a whole character; a stored slug longer than that is refused when its page is projected. Its percent-encoded address (at most 765 bytes for the slug) stays inside an S3 key (1,024 bytes) and CloudFront's request line (8,192 bytes).
 - A title that leaves nothing (only punctuation) is refused: the localization waits for a person to give it a slug. No address is invented.
 - `unique_slug` adds `-2`, `-3` and so on until no other Story of the same language has the slug.
-- After the first publish the slug is fixed by the slug lock; a later change is a retire with redirect for that language only.
+- On a site that addresses its Stories by slug, a published Story's address changes only when a new version with another slug (`papyrus stories update LINEAGE ... --slug NEW`, per language) is published, and the old address then stops working: Papyrus keeps no redirect. On a site that sets `urls.storyAddress` to `"id"` the slug is decoration after the id and can change at any time ([story addresses](story-public-ids.md)).
 
-What the tests prove (synthetic site, fakes): the NFC key in the page writer's store; the encoded canonical, `hreflang`, sitemap entry and listing link; a decomposed slug served at the composed key; a renamed Chinese page redirected from the encoded old address to the encoded new one; encoded invalidation paths, one per cached form.
+What the tests prove (synthetic site, fakes): the NFC key in the page writer's store; the encoded canonical, `hreflang`, sitemap entry and listing link; a decomposed slug served at the composed key; encoded invalidation paths, one per cached form.
 
 What only a real CloudFront and S3 can prove (a gated check before any Chinese page is public; no AWS was used to build this):
 
 1. A browser request for the encoded path reaches the S3 object stored under the UTF-8 key, through the edge function's directory-index rewrite.
-2. The edge function's redirect lookup matches the encoded request URI exactly (a client that sends raw UTF-8 or lower-case hex would miss the redirect).
+2. The edge function's pattern rules match the encoded request URI exactly (a client that sends raw UTF-8 or lower-case hex would miss a pattern rule).
 3. CloudFront accepts the encoded invalidation paths and purges the cached page.
-4. The S3 page writer's `put_object` and `head_object` with a non-ASCII key, and the redirect store's `update_keys` with an encoded key near the 512-byte limit.
+4. The S3 page writer's `put_object` and `head_object` with a non-ASCII key.
 5. Search engines and social previews read the encoded canonical and `hreflang` as the same page.
 
 ## Not built yet

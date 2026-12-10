@@ -1,4 +1,4 @@
-"""Runs the post-deploy render (`deploy_render`) over every fixture site and prints, as JSON, the papyrus functions it ran (`{"module": ..., "name": ...}`).
+"""Runs the post-deploy render the page-building function runs (`deploy_render_shell`, then the item-pages pass it queues) over every fixture site and prints, as JSON, the papyrus functions it ran (`{"module": ..., "name": ...}`).
 
 Used by `src/papyrus_content/projection/render_code_closure_test.py`, which checks that the render-code hash covers every one of them.
 Local directories only; nothing leaves the machine."""
@@ -11,7 +11,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from papyrus_content.projection.deploy_render import deploy_render
+from papyrus_content.projection.deploy_render import deploy_render_shell
+from papyrus_content.projection.engine import project_item_pages
 from papyrus_content.projection.directory_source import DirectoryContentSource
 from papyrus_content.projection.engine import ProjectionContext
 from papyrus_content.projection.runtime import SITE_STATIC_DIRECTORY_ENV, load_projector
@@ -40,8 +41,9 @@ for site in SITES:
             writer=LocalDirectoryWriter(Path(output)),
             keep_state=False,
         )
-        report = deploy_render(context)
-        if not report.ok or not report.render.written:
+        report = deploy_render_shell(context)
+        pages = project_item_pages(context)
+        if not report.ok or not report.render.written or not pages.ok:
             raise SystemExit(f"the deploy render of {site.name} failed or wrote no page")
 sys.setprofile(None)
 print(json.dumps([{"module": module, "name": name} for module, name in sorted(ran)]))

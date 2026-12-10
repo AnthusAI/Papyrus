@@ -3,18 +3,18 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
   and the caption). The words of a version are derived from the posts, and each save is one new version of the whole thread, so the lock, the edit window, the approval and the version history
   are the ones of any Delivery. `papyrus announcements show-thread` prints the thread as a YAML document with the Article's illustrations to pick from, and `save-thread` saves the document back:
   posts can be added, removed and reordered, and pictures attached, replaced or removed. A save that breaks a rule is refused in plain words, every problem at once, and nothing is saved.
-  The preview shows each post numbered N/M with its weight, picture and checks, then the checks of the whole thread and what it would cost. A person, and only a person, schedules a Delivery
+  The preview shows each post numbered N/M with its weight, picture and checks, then the checks of the whole thread and what it would cost. A person, or an agent acting for the signed-in person, schedules a Delivery
   for a time, and is told which other posts of the account are closer than its post spacing. Nothing here reaches X.
 
   Background:
     Given a site whose quality floor is 3 stars
     And an X account "mom" is connected to the site
     And the announce agent may act without a person's release
-    And the site announces Articles and Posts rated 5 stars as threads, with announcements On
-    And the model drafts a thread with a text-only summary after the first picture
+    And the site announces Articles and Posts rated 5 stars, with announcements On
+    And a person wrote a thread with a text-only summary after the first picture before the Article was published
     And a 5-star Article with three illustrations is published
 
-  Scenario: A drafted thread is recorded as posts and its words are derived from them
+  Scenario: A hand-written thread is recorded as posts and its words are derived from them
     Then version 1 of the X Delivery records these posts
       | kind         | picture            |
       | lead         |                    |
@@ -24,7 +24,6 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
       | illustration | assets/a/three.png |
       | link         |                    |
     And the words of version 1 are the posts' words joined by a line holding only ---
-    And the Delivery lists the checks structure, length, markup, media, cost and facts as passed
 
   Scenario: show-thread prints the posts and the illustrations to pick from as a YAML document
     When a person asks to show the thread of the X Delivery
@@ -126,9 +125,9 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     When a person tries to save the thread with an added text-only point before the link
     Then the thread save is refused as "locked"
 
-  Scenario: An agent may save a draft of the thread, which is a version owned by the machine
+  Scenario: An agent's save never changes what a person wrote: every post of a hand-written thread is pinned
     When an AI agent saves the thread with a reworded lead
-    Then the agent's save is a new version owned by the machine
+    Then the agent's save changes nothing and the person's lead stays
 
   Scenario: An agent's save is a draft over a person's newer version and is dropped
     When an AI agent saves the thread over a version a person has since replaced
@@ -151,6 +150,16 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     When a person previews the words of a thread whose second post is over X's limit and whose third post has a link
     Then the preview does not pass and names the long post and the early link
 
+  Scenario: The console previews a thread it is still editing, with its new post and moved picture, and saves nothing
+    When a person previews a thread with a new empty post and the posts reordered
+    Then the preview numbers the new thread's posts one to the end and names the post with no words
+    And the preview keeps each picture on the post it was moved with
+    And the Delivery is still at the version it was
+
+  Scenario: The versions listing says that a Delivery is a thread and when it goes out
+    When a person lists the versions of the X Delivery
+    Then the listing says the Delivery is a thread, with its release time and its state
+
   Scenario: A person schedules a Delivery for a time with its offset
     Given the X Delivery's lock comes 5 minutes before its release
     When a person schedules the X Delivery for "2026-12-14T09:00:00-05:00"
@@ -168,11 +177,20 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     Then the schedule is refused as "invalid_input" saying "add an offset"
     And the X Delivery's release time did not change
 
-  Scenario: An agent may not schedule
+  Scenario: An agent schedules for the person it acts for and it is recorded as their agent
+    When an AI agent schedules the X Delivery for "2026-12-14T14:00:00Z" on behalf of a person
+    Then the X Delivery's release time is 2026-12-14T14:00:00Z
+    And the schedule was made by the person via their agent
+
+  Scenario: An agent with no person behind it may not schedule
     Given the X Delivery's release time is noted
-    When an AI agent schedules the X Delivery for "2026-12-14T14:00:00Z"
-    Then the schedule is refused as "human_required" saying "needs a person"
+    When an AI agent with no signed-in person schedules the X Delivery for "2026-12-14T14:00:00Z"
+    Then the schedule is refused as "human_required" saying "signed-in person"
     And the X Delivery's release time did not change
+
+  Scenario: An agent may not change the announcement settings
+    When an AI agent updates the announcement settings
+    Then the settings change is refused as an agent's
 
   Scenario: A time that has passed is refused
     Given the X Delivery's release time is noted

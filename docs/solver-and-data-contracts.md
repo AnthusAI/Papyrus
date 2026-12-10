@@ -137,21 +137,18 @@ GraphQL (or `?scenario=<id>` fixture overrides for tests/debug only).
 - `graphql_authoring.py` uses **fixed** query field lists and explicit input
   shaping. Do not add runtime schema introspection to adapt to undeployed fields.
   See [Schema and API alignment (no compatibility shims)](schema-and-api-alignment.md).
-- `content inspect`, `content list`, and `content delete all --yes` are the
-  stable deployed-API operations. `content diff` and `content sync` are
-  source-driven publishing commands; do not use them as a production runbook
-  unless the current source adapter and source payload exist.
+- `papyrus system content list-published` is the stable deployed-API read of
+  the published articles. There is no `content diff` or `content sync`: loading a folder of Markus files is
+  `papyrus system content import-markus`; do not use it as a production runbook
+  unless the current source payload exists and has been validated.
 - Production content refreshes should be targeted GraphQL upserts/deletes after
-  an explicit planned diff. Do not run sandbox seed, sandbox provisioning, or
-  `content delete all --yes` for a production refresh unless the user explicitly
-  asks for that destructive reset.
+  an explicit planned diff. Do not run sandbox seed or sandbox provisioning
+  for a production refresh.
 - In the current CLI authoring path, media assets must use external URLs. Do
   not add half-working direct S3 uploads without also introducing an
   authenticated Storage strategy that matches the chosen credentials model.
-- The CLI should expose `inspect`, `list`, `diff`, `sync`, and explicit
-  `content delete all --yes`; it also owns `categories import-config`,
-  `categories import-steering`, `categories export-category-set`, and
-  `categories import-projection` for category, reference, and graph steering.
+- The CLI owns `papyrus knowledge topics import-config`, `import-steering`,
+  `export-category-set` and `import-projection` for category, reference, and graph steering.
   Do not add `content login` or `content logout` unless the auth model changes
   again.
 

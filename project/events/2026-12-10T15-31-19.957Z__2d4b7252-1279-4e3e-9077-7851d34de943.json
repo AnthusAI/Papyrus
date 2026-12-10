@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "2d4b7252-1279-4e3e-9077-7851d34de943",
+  "issue_id": "PPY-ea5716d6-f0a2-40b1-8e40-fb737d62445a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T15:31:19.957Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Show recorded public illustration credits and approvals in the spime",
+    "description": "Follow-up to PPY-035191. Show explicitly public credit and approval for the matching retained image when available, and omit the evidence when the image is withheld. Keep these roles distinct from upload, editing and generation.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6.2-sol",
+      "name": "Codex"
+    }
+  }
+}

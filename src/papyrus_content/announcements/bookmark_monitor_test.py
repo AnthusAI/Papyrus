@@ -41,7 +41,7 @@ def test_existing_scheduler_imports_bookmark_without_preview_and_keeps_budgeted_
                 "meta": {} if cursor else {"next_token": "next"}})
 
     allowance = [True, True, False, True, True]
-    adapter = BookmarkMonitorSource(binding, lambda: grant, lambda _: allowance.pop(0), lambda urls, now: deliver_bookmark_urls(client, binding, urls, now), fetch,
+    adapter = BookmarkMonitorSource(binding, lambda: grant, lambda _: allowance.pop(0), lambda urls, now: len(deliver_bookmark_urls(client, binding, urls, now)), fetch,
                                     lambda now: deliver_bookmark_urls(client, binding, (), now))
 
     def source(monitor_id, *args):

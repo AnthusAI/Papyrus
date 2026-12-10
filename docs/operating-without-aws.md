@@ -65,7 +65,7 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 Remove these first, because they contradict the sign-in rule:
 
 - `knowledge runs` ignores the user session.
-- `readers publish-proposals` calls Lambda or the monitoring table directly. `papyrus automations` (list, show, runs, run) and `knowledge query` (remote) no longer do when signed in (PPY-544564); `automations create` and `update` already use the authoring client.
+- `readers publish-proposals` calls Lambda or the monitoring table directly. `papyrus procedures` (`list`, `show`, `list-runs`, `run`) and `papyrus knowledge corpus query` (remote) no longer do when signed in (PPY-544564); `procedures create-automation` and `update-automation` already use the authoring client.
 - `knowledge snapshot`, `archive` and `system pages write-home-page-snapshot --auth user` take a user session for GraphQL but still write S3, CloudFront and the key-value store with AWS credentials.
 
 The final step, in PPY-ba1f31, is updating the manuals and proposing reduced operator permissions. That IAM change is Ryan's decision.

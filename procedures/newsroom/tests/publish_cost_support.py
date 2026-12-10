@@ -18,7 +18,7 @@ from papyrus_content.projection.standard.projector import StandardMarkusProjecto
 from papyrus_content.publishing import ItemFields, publish_item, save_item
 from procedures.newsroom.tests.fake_client import FakeAuthoringClient
 from procedures.newsroom.tests.projection_fixtures import RecordingWriter
-from procedures.newsroom.tests.standard_frontend_support import FakeRedirects, static_directory
+from procedures.newsroom.tests.standard_frontend_support import static_directory
 
 ORIGIN = "https://cost.example.org"
 SECTIONS = ("notes", "essays", "reviews")
@@ -59,14 +59,13 @@ class CostSite:
         self.static = static_directory(self.work, settings, extra)
         self.projector = StandardMarkusProjector.from_static_directory(self.static, environ=ENVIRON)
         self.writer = writer_factory(self.work / "out") if writer_factory else RecordingWriter(self.work / "out")
-        self.redirects = FakeRedirects()
         self.next_number = stories
         report = project_all(self.context())
         assert report.ok, report.errors
 
     def context(self) -> ProjectionContext:
         """A new source each time, as each Lambda invocation has: nothing read by an earlier projection is remembered in memory."""
-        context = ProjectionContext(source=PublishedContentSource(self.client), projector=self.projector, writer=self.writer, redirect_store=self.redirects)
+        context = ProjectionContext(source=PublishedContentSource(self.client), projector=self.projector, writer=self.writer)
         context.defer_follow_up = True   # as in the function: the item-pages follow-up is its own task
         return context
 

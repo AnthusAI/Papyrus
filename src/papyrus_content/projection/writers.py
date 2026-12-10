@@ -1,20 +1,18 @@
-"""Where projected pages go: a local directory, an S3 bucket behind CloudFront, a redirect store."""
+"""Where projected pages go: a local directory or an S3 bucket behind CloudFront."""
 
 from __future__ import annotations
 
 import hashlib
 import mimetypes
-import random
 import re
-import time
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
-from ..edge_routes import store_key
 from ..edge_invalidation import InvalidationCapped, invalidate_distribution, invalidate_exact_paths
 from ..page_refresh.paths import paths_for_page_keys
 from ..url_paths import decoded_path, encoded_path  # noqa: F401 - re-exported: the page writer's paths
+from .history_paths import is_history_payload
 
 STATE_PREFIX = "_papyrus/"
 HEAD_WORKERS = 16
@@ -34,7 +32,6 @@ IMMUTABLE_KEY_PREFIXES = ("assets/responsive/", "_next/static/")
 HASHED_FILE_NAME = re.compile(r"[.-][0-9a-f]{8,}\.[A-Za-z0-9]+$")
 VERSION_METADATA_KEY = "papyrus-version"
 INPUTS_METADATA_KEY = "papyrus-inputs"
-KEY_VALUE_STORE_BATCH_SIZE = 50
 CONTENT_TYPES_BY_SUFFIX = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -107,6 +104,8 @@ def cache_control_for(
     live_prefixes: tuple[str, ...] = (),
     live_s_maxage_seconds: int = DEFAULT_LIVE_S_MAXAGE_SECONDS,
 ) -> str:
+    if is_history_payload(key):
+        return "no-store"
     if is_immutable_key(key):
         return IMMUTABLE_CACHE_CONTROL
     if is_live_key(key, live_prefixes):
@@ -306,9 +305,10 @@ def request_paths_for_key(key: str) -> tuple[str, ...]:
     return (encoded_path("/" + key),)
 
 
-def invalidation_paths_for(keys: list[str], url_style: str = "html") -> list[str]:
-    """The request paths to invalidate for written page keys, every form a page is cached under (``page_refresh/paths.py``)."""
-    return paths_for_page_keys(keys, url_style)
+def invalidation_paths_for(keys: list[str], url_style: str = "html", named: Any = None) -> list[str]:
+    """The request paths to invalidate for written page keys, every form a page is cached under (``page_refresh/paths.py``), with the current slug
+    address of a Story stored at its id when ``named`` (the projector's ``canonical_path`` on an id-addressed site) is given."""
+    return paths_for_page_keys(keys, url_style, named)
 
 
 class CloudFrontInvalidator:
@@ -316,8 +316,8 @@ class CloudFrontInvalidator:
         self._distribution_id = distribution_id
         self._cloudfront = cloudfront_client
 
-    def invalidate(self, keys: list[str]) -> list[str]:
-        return invalidate_distribution(self._distribution_id, invalidation_paths_for(keys), self._cloudfront)
+    def invalidate(self, keys: list[str], named: Any = None) -> list[str]:
+        return invalidate_distribution(self._distribution_id, invalidation_paths_for(keys, named=named), self._cloudfront)
 
 
 class TargetedCloudFrontInvalidator:
@@ -331,98 +331,11 @@ class TargetedCloudFrontInvalidator:
         self._cap = cap
         self._cloudfront = cloudfront_client
 
-    def invalidate(self, keys: list[str]) -> list[str]:
-        paths = invalidation_paths_for(keys)
+    def invalidate(self, keys: list[str], named: Any = None) -> list[str]:
+        paths = invalidation_paths_for(keys, named=named)
         listed, skipped = paths[: self._cap], paths[self._cap :]
         if listed:
             invalidate_exact_paths(self._distribution_id, listed, self._cloudfront)
         if skipped:
             raise InvalidationCapped(listed, skipped, self._cap)
         return listed
-
-
-class RedirectStore(Protocol):
-    def put_all(self, redirects: dict[str, str]) -> None: ...
-
-    def delete_all(self, sources: list[str]) -> None: ...
-
-    def list_all(self) -> dict[str, str]: ...
-
-    def get(self, source: str) -> str | None: ...
-
-
-KEY_VALUE_STORE_CONFLICT_CODES = frozenset({"ConflictException", "PreconditionFailed", "PreconditionFailedException"})
-KEY_VALUE_STORE_CONFLICT_ATTEMPTS = 8
-
-
-def key_value_store_conflict(error: Exception) -> bool:
-    """A concurrent update moved the store's ETag: the service answers ValidationException "Pre-Condition failed"."""
-    details = getattr(error, "response", {}).get("Error", {})
-    if str(details.get("Code", "")) in KEY_VALUE_STORE_CONFLICT_CODES:
-        return True
-    return str(details.get("Code", "")) == "ValidationException" and "Pre-Condition" in str(details.get("Message", error))
-
-
-class KeyValueStoreRedirects:
-    """CloudFront KeyValueStore: request path to redirect target, read by the edge function.
-
-    A path longer than 512 bytes (a store key's limit) is keyed as ``h:`` + its SHA-256 hex, as the edge function looks it up
-    (``store_key``). ``list_all`` returns the keys as stored, so a long path appears there under its hashed key.
-    """
-
-    def __init__(self, key_value_store_arn: str, kvs_client: Any = None) -> None:
-        if kvs_client is None:
-            import boto3
-
-            kvs_client = boto3.client("cloudfront-keyvaluestore")
-        self._arn = key_value_store_arn
-        self._kvs = kvs_client
-
-    def _etag(self) -> str:
-        return self._kvs.describe_key_value_store(KvsARN=self._arn)["ETag"]
-
-    def _update(self, *, puts: list[dict[str, str]], deletes: list[dict[str, str]]) -> None:
-        for attempt in range(KEY_VALUE_STORE_CONFLICT_ATTEMPTS):
-            arguments: dict[str, Any] = {"KvsARN": self._arn, "IfMatch": self._etag()}
-            if puts:
-                arguments["Puts"] = puts
-            if deletes:
-                arguments["Deletes"] = deletes
-            try:
-                self._kvs.update_keys(**arguments)
-                return
-            except Exception as error:  # noqa: BLE001 - a concurrent writer moved the ETag; retry with a fresh one
-                if not key_value_store_conflict(error) or attempt == KEY_VALUE_STORE_CONFLICT_ATTEMPTS - 1:
-                    raise
-                time.sleep(random.random() * 0.05 * (attempt + 1))
-
-    def put_all(self, redirects: dict[str, str]) -> None:
-        entries = [{"Key": store_key(source), "Value": target} for source, target in redirects.items()]
-        for start in range(0, len(entries), KEY_VALUE_STORE_BATCH_SIZE):
-            self._update(puts=entries[start : start + KEY_VALUE_STORE_BATCH_SIZE], deletes=[])
-
-    def delete_all(self, sources: list[str]) -> None:
-        entries = [{"Key": store_key(source)} for source in sources]
-        for start in range(0, len(entries), KEY_VALUE_STORE_BATCH_SIZE):
-            self._update(puts=[], deletes=entries[start : start + KEY_VALUE_STORE_BATCH_SIZE])
-
-    def get(self, source: str) -> str | None:
-        try:
-            return str(self._kvs.get_key(KvsARN=self._arn, Key=store_key(source))["Value"])
-        except Exception as error:  # noqa: BLE001 - only "no such key" is an expected absence
-            if str(getattr(error, "response", {}).get("Error", {}).get("Code", "")) == "ResourceNotFoundException":
-                return None
-            raise
-
-    def list_all(self) -> dict[str, str]:
-        found: dict[str, str] = {}
-        token: str | None = None
-        while True:
-            arguments: dict[str, Any] = {"KvsARN": self._arn}
-            if token:
-                arguments["NextToken"] = token
-            page = self._kvs.list_keys(**arguments)
-            found.update({entry["Key"]: entry["Value"] for entry in page.get("Items", [])})
-            token = page.get("NextToken")
-            if not token:
-                return found

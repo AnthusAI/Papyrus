@@ -47,7 +47,7 @@ Open item for Ryan: does MoM's X account exist yet, and what is its handle?
 | The publish announcement hook | `src/papyrus_content/publish_alerts.py` | The only place a publish announces. Invokes the newsletter and the `notifications` router asynchronously on a real publish (`PublishResult.changed`), after the page is live, never on unpublish or reprojection. Announcements hang off this hook. |
 | Caducus in each site | `amplify/plugins/notifications/`, `docs/notifications.md`, Caducus `docs/notifications-plan.md`, `caducus/notify/channels/base.py` | Per-site table, dedupe by event id, delivery log with `providerMessageId` and status, a `Channel` interface returning an `Outcome` (email now; Slack and Discord planned). Built, off everywhere. |
 | Ratings | `item_stars.py` (`effective_rating`), PPY-0e8d66 | The three-star floor for anything public or in a notification. Unrated is 0 and never qualifies; a model prediction never qualifies. |
-| Retirement | `story_retire.py` | Retire with redirect. Announcements must follow it. |
+| Retirement | `story_retire.py` | Retire (the address answers not found; Papyrus keeps no redirect). Announcements must follow it. |
 | Share card | `share_preview.py`, `share_image_check.py` | Open Graph and Twitter card tags on every Story page. X builds the link card from these, so no media upload is needed. |
 | Operations shared by CLI and routes | e.g. `editorial_checks.py` `OPERATIONS` | One operation table that the console route, the CLI and MCP call. |
 
@@ -136,7 +136,7 @@ X documents no idempotency key for creating posts. So the announcement row moves
 
 ### Retirement and corrections
 
-Retiring a Story with a redirect deletes its announcement post ($0.010 per delete on the 2026-11 price list) and records "withdrawn: Story retired". A correction (a new version, usually with a revision note) leaves the post alone: the link now shows the corrected page and its history. If the post text itself repeats the corrected claim, the editor uses "Withdraw announcement" (delete). A new post for the same Story is not made automatically. X's create-post API documents an edit option (`edit_options.previous_post_id`), but its eligibility rules (time window, edit count, account type) were not verified, so editing is not part of the first version.
+Retiring a Story deletes its announcement post ($0.010 per delete on the 2026-11 price list) and records "withdrawn: Story retired". A correction (a new version, usually with a revision note) leaves the post alone: the link now shows the corrected page and its history. If the post text itself repeats the corrected claim, the editor uses "Withdraw announcement" (delete). A new post for the same Story is not made automatically. X's create-post API documents an edit option (`edit_options.previous_post_id`), but its eligibility rules (time window, edit count, account type) were not verified, so editing is not part of the first version.
 
 ### Audit trail
 

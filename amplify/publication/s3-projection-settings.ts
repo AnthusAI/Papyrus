@@ -5,7 +5,6 @@
 export type S3ProjectionSettingsInput = {
   bucketName: string;
   bucketArn: string;
-  keyValueStoreArn: string;
   deadLetterQueueUrl: string;
   deadLetterQueueArn: string;
   distributionArn?: string;
@@ -21,7 +20,6 @@ export type S3ProjectionPolicyStatementSpec = {
   resources: string[];
 };
 
-export const LIVE_PREFIX_SEPARATOR = ",";
 export const S3_PROJECTION_PROJECTOR_MODULE = "site_projector";
 export const S3_PROJECTION_STATIC_DIRECTORY = "/var/task/site_static";
 
@@ -37,11 +35,9 @@ export function s3ProjectionEnvironment(input: S3ProjectionSettingsInput): Recor
   const distributionId = input.distributionId
     ?? (input.distributionArn !== undefined ? distributionIdFromArn(input.distributionArn) : undefined);
   if (distributionId !== undefined) environment.PAPYRUS_EDGE_DISTRIBUTION_ID = distributionId;
-  environment.PAPYRUS_REDIRECTS_KVS_ARN = input.keyValueStoreArn;
   environment.PAPYRUS_PROJECTION_DLQ_URL = input.deadLetterQueueUrl;
   if (input.cache?.htmlSMaxAgeSeconds !== undefined) environment.PAPYRUS_HTML_S_MAXAGE_SECONDS = String(input.cache.htmlSMaxAgeSeconds);
-  // The Python side splits the list on this separator; validatePublicationConfig refuses a prefix that contains it.
-  if (input.cache?.livePrefixes !== undefined) environment.PAPYRUS_HTML_LIVE_PREFIXES = input.cache.livePrefixes.join(LIVE_PREFIX_SEPARATOR);
+  // cache.livePrefixes is a list of any length, so it travels in the bundled settings (contentActionsBundledSettings), not here.
   if (input.cache?.liveSMaxAgeSeconds !== undefined) environment.PAPYRUS_HTML_LIVE_S_MAXAGE_SECONDS = String(input.cache.liveSMaxAgeSeconds);
   if (input.cache?.maxInvalidationPaths !== undefined) environment.PAPYRUS_INVALIDATION_MAX_PATHS = String(input.cache.maxInvalidationPaths);
   if (input.cache?.invalidation === "off") environment.PAPYRUS_EDGE_INVALIDATION = "off";
@@ -63,17 +59,6 @@ export function s3ProjectionPolicyStatements(input: S3ProjectionSettingsInput): 
     statements.push({ actions: ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"], resources: [input.distributionArn] });
   }
   statements.push(
-    {
-      actions: [
-        "cloudfront-keyvaluestore:DescribeKeyValueStore",
-        "cloudfront-keyvaluestore:GetKey",
-        "cloudfront-keyvaluestore:PutKey",
-        "cloudfront-keyvaluestore:DeleteKey",
-        "cloudfront-keyvaluestore:UpdateKeys",
-        "cloudfront-keyvaluestore:ListKeys",
-      ],
-      resources: [input.keyValueStoreArn],
-    },
     { actions: ["sqs:SendMessage"], resources: [input.deadLetterQueueArn] },
   );
   return statements;

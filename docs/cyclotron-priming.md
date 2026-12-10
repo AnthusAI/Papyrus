@@ -128,7 +128,7 @@ poetry run papyrus references decide-relevance --apply --doctrine <path>    # de
 > covers `references decide-site-sections --apply`, and `knowledge doctrine import-from-file`
 > requires an explicit `--config <path>`.
 
-Run it after research intake (`assignments research-intake-now --apply`) and on
+Run it after research intake (`assignments process-research-now --apply`) and on
 a schedule. Each run:
 
 1. Claims the `cyclotron.relevance` Assignment for this cyclotron; a second

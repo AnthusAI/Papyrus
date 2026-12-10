@@ -20,7 +20,7 @@ Feature: Stories are exported as the input of the static site build
     When I export the published content
     Then the export fails with "no items"
 
-  Scenario: Aliases become redirect rules
+  Scenario: An aliased article is exported without any redirect file
     Given a CMS with a published article aliased from "/blog/live-old"
     When I export the published content
-    Then the redirects map "/blog/live-old" to "/articles/live.html"
+    Then the export has no redirects file

@@ -1019,6 +1019,13 @@ const schema = a.schema({
     .authorization((allow) => [allow.groups(contentWriteGroups)])
     .handler(functionHandler("contentActions", contentActions)),
 
+  // The newsroom write hold (docs/site-hosting.md#holding-a-newsroom-for-a-move): whether it is on and since when, read from the Item table's policy. The console shows a banner from it.
+  newsroomHold: a
+    .query()
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups), allow.authenticated("identityPool")])
+    .handler(functionHandler("contentActions", contentActions)),
+
   storyCommand: a
     .mutation()
     .arguments({ input: a.json().required() })

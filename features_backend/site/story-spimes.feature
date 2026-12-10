@@ -44,6 +44,19 @@ Feature: A reader can inspect a story's public provenance
     And only the night variant of the published cover has changed
     When its publisher projects the detailed history and updated date on the article
     Then both versions retain their night cover and the same day illustration
+    And the collapsed update is labeled "Headline image updated"
+
+  Scenario: A revision changes a body illustration
+    Given an existing article whose project cost was corrected after history rollout
+    When its publisher projects the detailed history and updated date on the article
+    Then the collapsed update is labeled "Image updated"
+
+  Scenario: A revision replaces the headline image at the same address
+    Given an existing article whose project cost was corrected after history rollout
+    And the published cover has new retained bytes at the same address
+    When its publisher projects the detailed history and updated date on the article
+    Then the collapsed update is labeled "Headline image updated"
+    And the expanded update identifies the recorded uploader separately
 
   Scenario: Later versions reuse an earlier confidential paragraph with different emphasis
     Given an existing article whose project cost was corrected after history rollout
@@ -84,3 +97,22 @@ Feature: A reader can inspect a story's public provenance
       | mode     | expanded | state     |
       | detailed | false    | collapsed |
       | summary  | true     | expanded  |
+
+  Scenario: History details are served separately from the crawlable story
+    Given an existing article whose project cost was corrected after history rollout
+    When its publisher projects the detailed history and updated date on the article
+    Then the article sends only the history control and the current story
+    And the history delivers a small timeline and separately requested comparisons
+    And the dedicated history path is excluded for general and named search crawlers
+
+  Scenario Outline: A projected comparison is removed after suppression
+    Given an opted-in published story initially has no history available
+    And a public comparison has been served from its own URL
+    When the editor withholds the comparison and the publisher refreshes "<scope>"
+    Then the dated entry remains and its previous comparison URL is gone
+
+    Examples:
+      | scope          |
+      | the story      |
+      | all item pages |
+      | the whole site |

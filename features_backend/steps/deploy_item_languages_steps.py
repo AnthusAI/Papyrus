@@ -105,7 +105,7 @@ def step_failing(context):
 
 def _deploy(context):
     handler, order = context.handler, []
-    real_languages, real_render = handler.ensure_item_languages, handler.deploy_render
+    real_languages, real_render = handler.ensure_item_languages, handler.deploy_render_shell
 
     def languages(*args, **kwargs):
         order.append("languages written")
@@ -126,7 +126,9 @@ def _deploy(context):
         mock.patch.object(handler, "publish_jobs_from_environment", lambda: None),
         mock.patch.object(handler, "ensure_item_languages", languages),
         mock.patch.object(handler, "ensure_item_decks", lambda *args, **kwargs: {}), mock.patch.object(handler, "ensure_localize_flags_closed", lambda *args, **kwargs: {}), mock.patch.object(handler, "ensure_rules_are_a_list", lambda *args, **kwargs: {}),   # its own feature: deploy-item-decks.feature
-        mock.patch.object(handler, "deploy_render", render),
+        mock.patch.object(handler, "deploy_render_shell", render),
+        # The deploy queues the item-pages pass; here the queue runs it at once, as the build queue would in its parts.
+        mock.patch.object(handler, "schedule_item_pages", lambda except_item_id: handler.project_item_pages(context.projection)),
     ]
     for patch in patches:
         patch.start()

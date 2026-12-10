@@ -212,5 +212,5 @@ Feature: A site's design system is backend data, published from the site's repos
     Then the printed text contains "show-design-system"
     And the printed text contains "download-design-system"
     And the printed text contains "publish-design-system"
-    When an agent runs "papyrus guide figures"
+    When an agent runs "papyrus guide check-a-figure"
     Then the printed text contains "papyrus figures show-design-system"

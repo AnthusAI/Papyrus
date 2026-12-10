@@ -104,3 +104,15 @@ def default_story_type(environ: Mapping[str, str] | None = None) -> str | None:
 def type_for_new_story(environ: Mapping[str, str] | None = None) -> str:
     """The type a new Story is stored with: the site's default, else ``UNTYPED_ITEM_TYPE`` (an editor picks one before it is published)."""
     return default_story_type(environ) or UNTYPED_ITEM_TYPE
+
+
+def stories_addressed_by_id(environ: Mapping[str, str] | None = None) -> bool:
+    """Whether the site addresses its Stories by id (``urls.storyAddress: "id"`` in its ``projection.json``). Then a slug is only the decoration after the id
+    in a Story's public address, so it can change at any time; on any other site, or with no ``projection.json`` found, a published Story's slug is locked."""
+    environment = os.environ if environ is None else environ
+    directory = (environment.get(SITE_STATIC_DIRECTORY_ENV) or "").strip()
+    if directory:
+        found: Path | None = Path(directory)
+    else:
+        found = Path("web") if Path("web/projection.json").is_file() else None
+    return (dict(read_projection_settings(found).get("urls") or {})).get("storyAddress") == "id"

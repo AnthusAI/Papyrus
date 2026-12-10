@@ -161,7 +161,7 @@ class ExportTests(unittest.TestCase):
         self.assertIn(directive, text)
         self.assertNotIn("![A wide chart]", text)
 
-    def test_manifest_and_redirects(self):
+    def test_manifest_and_no_redirects(self):
         item_id = add_item(self.client, "hello", aliases=["/blog/hello-old"])
         add_media(self.client, item_id, "assets/a.png", published=True)
         add_item(self.client, "index", section=None, item_type="page", aliases=["/old-home"])
@@ -174,9 +174,7 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(entry["versionNumber"], 1)
         self.assertTrue(entry["contentHash"].startswith("sha256:"))
         self.assertEqual(manifest["media"][0]["storagePath"], "media/assets/a.png")
-        redirects = json.loads((self.out / "_papyrus" / "redirects.json").read_text())
-        self.assertIn({"from": "/blog/hello-old", "to": "/articles/hello.html", "status": 301}, redirects)
-        self.assertIn({"from": "/old-home", "to": "/index.html", "status": 301}, redirects)
+        self.assertFalse((self.out / "_papyrus" / "redirects.json").exists(), "Papyrus writes no redirects")
 
     def test_graphql_error_propagates(self):
         add_item(self.client, "live")

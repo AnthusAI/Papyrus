@@ -1,5 +1,6 @@
 """Project a published story through the standard site hooks and Markus includes."""
 import dataclasses
+import json
 import sys
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from lxml import html
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from features_backend.fixtures.spime_page import opened_history
 from procedures.newsroom.tests.standard_frontend_content_support import DirectorySite, item, settings
 
 
@@ -41,7 +43,7 @@ def no_public_changes(context):
 def project(context, *, include, include_attributes='mode="summary"'):
     from papyrus_content.projection.directory_source import DirectoryContentSource
     from papyrus_content.projection.standard.projector import StandardMarkusProjector
-    from papyrus_content.projection.spimes import build_public_spime, SpimeMedia, SpimeVersion
+    from papyrus_content.projection.spimes import build_public_spime, PublicActor, SpimeMedia, SpimeVersion
     hook = {} if include else {"hooks.py": 'def page_body(page):\n    if page.kind == "item":\n        return page.fragment + page.story_updated_date() + page.story_spime(mode="detailed")\n'}
     body = "Read the published story."
     if include:
@@ -70,6 +72,13 @@ def project(context, *, include, include_attributes='mode="summary"'):
                 "metadata": {"frontMatterYaml": f"cover: same-day.webp\ncoverDark: {side}-night.webp"}},
                 media={"same-day.webp": SpimeMedia("day", "/history/day.webp"),
                        f"{side}-night.webp": SpimeMedia(side, f"/history/{side}.webp")})
+    if getattr(context, "cover_replaced_in_place", False):
+        for number, side in ((1, "old"), (4, "new")):
+            versions[f"v{number}"] = dataclasses.replace(
+                versions[f"v{number}"], cover_src="cover.webp", body_markus="The same text.",
+                media={"cover.webp": SpimeMedia(side, f"/history/{side}.webp",
+                                               PublicActor("autonomous", product="Image desk", model="Cover artist") if side == "new" else None)},
+            )
     if getattr(context, "repeated_paragraph", False):
         from papyrus_content.projection.spimes import withdrawn_text_hashes
         first = dataclasses.replace(versions["v1"], body_markus="The confidential source was **Alice Gray**.")
@@ -101,10 +110,45 @@ def project(context, *, include, include_attributes='mode="summary"'):
         return build_public_spime(story, context.spime_rows, rollout_at="2026-12-08T10:00:00.000Z", current_public_version=6, load_snapshot=load_snapshot)
     index = dataclasses.replace(index, items=(summary,), load_spime=load_spime)
     live = dataclasses.replace(source.load_item(summary.item_id), summary=summary)
-    result = StandardMarkusProjector.from_static_directory(site.static, environ=site.environ).item_pages(live, index)
+    projector = StandardMarkusProjector.from_static_directory(site.static, environ=site.environ)
+    result = projector.item_pages(live, index)
+    context.projected_spime = result
+    context.history_robots = projector.static_files()["robots.txt"].decode()
     context.public_html = next(v.decode() for k,v in result.items() if k.endswith(".html"))
-    context.spime_page = html.fromstring(context.public_html)
+    context.spime_page = opened_history(context.public_html, result.__getitem__)
     context.spime_reads = reads
+
+
+@then("the article sends only the history control and the current story")
+def article_shell(context):
+    article = html.fromstring(context.public_html)
+    assert article.xpath('//details[@class="spime"][@data-spime-url]')
+    assert not article.xpath('//details[@class="spime"]//ol')
+    assert "$1.5 million" not in article.text_content()
+    assert "/history/" not in context.public_html
+
+
+@then("the history delivers a small timeline and separately requested comparisons")
+def separate_comparison(context):
+    article = html.fromstring(context.public_html)
+    timeline_path, = article.xpath('//details[@class="spime"]/@data-spime-url')
+    timeline = json.loads(context.projected_spime[timeline_path.lstrip("/")])["html"]
+    timeline_html = html.fragment_fromstring(timeline, create_parent=True)
+    assert "$1.5 million" not in timeline
+    path, = timeline_html.xpath('//details[@id="spime-correct-1"]/@data-spime-url')
+    comparison = json.loads(context.projected_spime[path.lstrip("/")])["html"]
+    assert "$1.5 million" in comparison
+    assert "/history-media/" in comparison
+
+
+@then("the dedicated history path is excluded for general and named search crawlers")
+def history_crawl_policy(context):
+    assert "User-agent: *\nAllow: /\nDisallow: /_story-history/" in context.history_robots
+    from papyrus_content.projection.standard.sitemap import robots_text
+    from papyrus_content.projection.standard.environment import SiteEnvironment
+
+    robots = robots_text("single", SiteEnvironment(True, None), ("", "User-agent: Googlebot", "Allow: /"), history_path="/news/_story-history/")
+    assert "User-agent: Googlebot\nAllow: /\nDisallow: /news/_story-history/" in robots
 
 
 @when("its publisher projects the detailed history and updated date on the article")
@@ -274,7 +318,7 @@ def history_delta_setup(context):
     context.add_cleanup(site.cleanup)
     source = Source(site.content)
     projector = StandardMarkusProjector.from_static_directory(site.static, environ=site.environ)
-    ctx = ProjectionContext(source=source, projector=projector, writer=LocalDirectoryWriter(site.out), keep_state=False)
+    ctx = ProjectionContext(source=source, projector=projector, writer=LocalDirectoryWriter(site.out))
     assert not project_all(ctx).errors
     summary, = source.site_index().items
     key, *_ = projector.item_page_paths(summary)
@@ -301,7 +345,8 @@ def history_delta_style(context):
     css = (site.out / "css/papyrus-spime.css").read_bytes()
     digest = hashlib.sha256(css).hexdigest()[:16]
     page = site.text(key)
-    assert f'/css/papyrus-spime.css?v={digest}' in page and "spime-related" in page and "2026-12-10" in page
+    assert f'/css/papyrus-spime.css?v={digest}' in page
+    assert opened_history(page, site.text).xpath('//*[@id="spime-related"]//time[starts-with(@datetime, "2026-12-10")]')
     assert ctx.source.published_item(summary.item_id).summary.version_number == summary.version_number
 
 
@@ -315,12 +360,59 @@ def history_delta_stylesheet_refresh(context):
     asset = "papyrus-spime.css"
     newer = (standard.ASSET_DIRECTORY / asset).read_bytes() + b"\n/* new release */\n"
     (site.work / asset).write_bytes(newer)
+    (site.work / "papyrus-spime.js").write_bytes((standard.ASSET_DIRECTORY / "papyrus-spime.js").read_bytes())
     ctx.projector = standard.StandardMarkusProjector.from_static_directory(site.static, environ=site.environ)
     with patch.object(standard, "ASSET_DIRECTORY", site.work):
         report = project_one(ctx, summary.item_id)
     assert not report.errors and site.text(key) != original
     assert (site.out / "css" / asset).read_bytes() == newer
     history_delta_style(context)
+
+
+@given("a public comparison has been served from its own URL")
+def comparison_already_served(context):
+    from papyrus_content.projection.engine import project as project_one
+    from papyrus_content.projection.spimes import PublicActor, PublicEvent, PublicStorySpime
+
+    site, ctx, summary, key = context.delta
+    at = "2026-12-10T12:00:00Z"
+    event = PublicEvent("public_metadata_changed", at, "related", PublicActor("unrecorded"), related_link=(True, False))
+    ctx.source.history = PublicStorySpime("2026-12-01T12:00:00Z", None, (event,), at)
+    assert project_one(ctx, summary.item_id).ok
+    article = html.fromstring(site.text(key))
+    timeline, = article.xpath('//details[@class="spime"]/@data-spime-url')
+    body = json.loads(site.text(timeline.lstrip("/")))["html"]
+    target, = html.fragment_fromstring(body, create_parent=True).xpath('//*[@id="spime-related"]/@data-spime-url')
+    context.history_target = target.lstrip("/")
+    assert "Related link" in site.text(context.history_target)
+
+
+@when('the editor withholds the comparison and the publisher refreshes "{scope}"')
+def refresh_with_suppression(context, scope):
+    from papyrus_content.projection.engine import project as project_one, project_all, project_item_pages
+
+    _, ctx, summary, _ = context.delta
+    history = ctx.source.history
+    event, = history.events
+    ctx.source.history = dataclasses.replace(history, events=(dataclasses.replace(event, withheld=True, related_link=None),))
+    if scope == "the story":
+        report = project_one(ctx, summary.item_id)
+    elif scope == "all item pages":
+        report = project_item_pages(ctx)
+    else:
+        report = project_all(ctx)
+    assert report.ok and context.history_target in report.deleted
+
+
+@then("the dated entry remains and its previous comparison URL is gone")
+def withheld_comparison_url(context):
+    site, _, _, key = context.delta
+    assert not (site.out / context.history_target).exists()
+    reader = opened_history(site.text(key), site.text)
+    entry, = reader.xpath('//*[@id="spime-related"]')
+    assert "Historical material withheld." in entry.text_content()
+    assert entry.xpath('.//time[starts-with(@datetime, "2026-12-10")]')
+    assert "data-spime-url" not in entry.attrib
 
 
 @given("the old publication's snapshot has no verified public version number")
@@ -335,3 +427,22 @@ def has_unnumbered_heading(context):
     assert p.xpath('//section[@class="spime-before"]/h4/text()') == ["Before"]
     assert p.xpath('//section[@class="spime-after"]/h4/text()') == ["After · Version 4"]
     assert p.xpath('//section[@class="spime-before"]//strong[text()="$1.5 million"]')
+
+
+@given("the published cover has new retained bytes at the same address")
+def same_address_cover_replaced(context):
+    context.cover_replaced_in_place = True
+
+
+@then('the collapsed update is labeled "{label}"')
+def collapsed_image_label(context, label):
+    summaries = context.spime_page.xpath('//details[@class="spime"]//details[not(@open)]/summary')
+    assert any(label in summary.text_content() for summary in summaries)
+
+
+@then("the expanded update identifies the recorded uploader separately")
+def image_uploader(context):
+    detail, = context.spime_page.xpath('//details[@id="spime-correct-1"]')
+    assert "Headline image uploaded by Autonomous AI · Image desk · Cover artist" in detail.text_content()
+    assert "Studio · Recorder · Editor" in detail.text_content()
+    assert "private-principal" not in detail.text_content()

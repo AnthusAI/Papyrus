@@ -652,7 +652,6 @@ RULE_WORDS = (("types", "storyTypes"), ("sections", "sections"), ("min-stars", "
 SETTINGS = record({
     "mode": choice("off", "dry_run", "on"), "rules": many(RULE, "The announcement rules, in order. A Story is announced when any rule matches; each rule has its own bar for the Story types it names."),
     "requireReviewedSource": flag("On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule."),
-    "articleThreads": flag("On: an Article is announced on X as an illustrated thread; a Post keeps its one post. Off by default."),
     "budget": {"type": ["number", "null"], "description": "Dollars for each X billing cycle. No default."}, "billingCycleDay": {"type": ["integer", "null"]},
     "prices": {"type": "object", "description": "X's price list: createPost, createPostWithUrl, deletePost, readPost in dollars, and asOf, the date it was copied."},
     "labelConfirmed": flag(), "spacing": {"type": "object", "description": "Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing."},
@@ -673,8 +672,6 @@ _SETTINGS_CHANGES = {
     "removeRules": many(whole("A rule's number, from 1, as `settings show` lists them."), "Rules to remove, by number."),
     "requireReviewedSource": flag("On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent "
                                   "on a person's recorded instruction). Off by default. One setting for the whole site."),
-    "articleThreads": flag("On: an Article is announced on X as an illustrated thread (a lead, a post for each picture with its alt text, and the link last); a Post keeps its one post. Off by default. "
-                           "Needs a checked media-upload price in `prices`, and, with the mode On, the connection's permission to upload media (X's `media` scope, or the older `media.write`) and a Caducus that can post a thread."),
     "budget": text("Dollars for each X billing cycle, such as 10.00. No default."), "billingCycleDay": whole("The day of the month your X billing cycle starts."),
     "prices": {"type": "object", "description": "X's price list in dollars: createPost, createPostWithUrl, deletePost, readPost, and asOf (YYYY-MM-DD, the date you copied it)."},
     "labelConfirmed": flag("The account shows X's Automated label, managed by a person's account."),
@@ -879,7 +876,10 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         "announcements_versions", ("list-versions",), "List a Delivery's versions and candidates: who saved each, when, what it replaced and which blocks are pinned. With a version or a candidate, its words.", "read",
         obj({"delivery": text("The Delivery's id."), "version": whole("Show the words of this version."), "candidate": text("Show the words of this candidate.")}, ("delivery",)),
         record({"id": text(), "version": whole(), "approvedVersion": {"type": ["integer", "null"]}, "lockedVersion": {"type": ["integer", "null"]}, "lockedAt": {"type": ["string", "null"]},
-                "preferredVersion": {"type": ["integer", "null"]}, "versions": many({"type": "object"}), "candidates": many({"type": "object"}), "text": text("The words asked for.")},
+                "preferredVersion": {"type": ["integer", "null"]}, "versions": many({"type": "object"}), "candidates": many({"type": "object"}), "text": text("The words asked for."),
+                "channel": text("The Delivery's channel."), "state": text("Where the Delivery is: drafted, ready, sending, sent, blocked and so on."),
+                "releaseAt": {"type": ["string", "null"], "description": "When it goes out."}, "lockAt": {"type": ["string", "null"], "description": "When it locks."},
+                "thread": flag("True for an X Delivery whose version is a thread of posts: it is edited with show-thread and save-thread.")},
                ("id", "version", "versions", "candidates")), ("not_found",),
         (Example({"delivery": "announcement-1#x#handle#g1"},
                  {"id": "announcement-1#x#handle#g1", "version": 2, "approvedVersion": None, "lockedVersion": None, "lockedAt": None, "preferredVersion": None,
@@ -892,12 +892,14 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "announcements_preview", ("preview-delivery",), "Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel.", "read",
         obj({"delivery": text("The Delivery's id."), "version": whole("Show this saved version; the newest when left out."),
-             "text": text("Show these words instead, before they are saved. Nothing is saved."), "language": text("The language the words are written in, so rule files for that language are decided.")}, ("delivery",)),
+             "text": text("Show these words instead, before they are saved. Nothing is saved."),
+             "posts": many({"type": "object"}, "Show this thread instead, before it is saved: each post is text, kind and picture, as save-thread takes them. For a thread Delivery only. Nothing is saved."), "language": text("The language the words are written in, so rule files for that language are decided.")}, ("delivery",)),
         record({"id": text(), "channel": text(), "version": whole(), "saved": flag("False when the words shown are the ones given, not a saved version."),
                 "rendering": {"type": "object", "description": "How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url."},
                 "checks": many({"type": "object"}, "Each check with its name, passed and problems: length for X and rules for every channel."),
                 "rules": {"type": "object", "description": "The channel's rule files laid over the writing guidelines: applied (name, severity, scope), findings (what a program decided) and notChecked (what needs judgement)."},
-                "passed": flag("False when a check failed, which a finding at error severity or a post over X's limit does."), "guidelines": many({"type": "object"}, "The guideline layers read.")},
+                "passed": flag("False when a check failed, which a finding at error severity or a post over X's limit does."), "guidelines": many({"type": "object"}, "The guideline layers read."),
+                "thread": {"type": "object", "description": "For a thread: posts (each numbered label N/M with weight, limit, over, picture, checks and passed), checks of the whole (count, link, duplicates, alt), estimate and estimateWords (the cost, or the price that is missing), link and passed."}},
                ("id", "channel", "rendering", "checks", "rules", "passed")), ("not_found", "invalid_input"),
         (Example({"delivery": "announcement-1#x#handle#g1", "text": "The tide tables are out."},
                  {"id": "announcement-1#x#handle#g1", "channel": "x", "version": 1, "saved": False,
@@ -970,9 +972,30 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
               "Posts may be added, removed and reordered and pictures attached, replaced or removed. The words are derived from the posts. An agent's save is a redraft laid over what a person pinned and is dropped when the Delivery has moved on.",
     ),
     Operation(
-        "announcements_schedule", ("schedule",), "Move a Delivery's release to a time a person names, and say which other posts of the account are closer than its post spacing.", "write",
+        "announcements_thread_start", ("start-thread",), "Write the X thread for a Story before it publishes: the Story's X Delivery as a draft, made by a person or by an agent for them, that goes out when the Story publishes.", "write",
+        obj({"story": text("The Story's lineage id."),
+             "posts": many({"type": "object"}, "The whole thread, in order, as for save-thread: text, kind (lead, illustration, summary or link) and picture. Leave it out to start with only the post that carries the Story's link, and write the posts before it."),
+             "agent": text("For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)).")},
+            ("story",)),
+        record({"id": text("The Delivery's id."), "announcement": text("The Story's one Announcement."), "version": whole(), "state": text("drafted."), "link": text("The Story's link, in the last post."),
+                "replaced": {"type": ["string", "null"], "description": "The single post this thread replaced, which can no longer send; null when there was none."},
+                "releaseAt": {"type": ["string", "null"]}, "words": text("What was done, in a sentence.")}, ("id", "announcement", "version", "state", "link")),
+        ("not_found", "constraint_conflict", "human_required", "service_unavailable"),
+        (Example({"story": "slow-water"},
+                 {"id": "announcement-1#x#handle#g1", "announcement": "announcement-1", "version": 1, "state": "drafted",
+                  "link": "https://machines.example/slow-water?utm_source=x&utm_medium=social&utm_campaign=announcement", "replaced": None, "releaseAt": "2026-12-09T14:00:00Z",
+                  "words": "The X thread for slow-water is a draft. Delivery id: announcement-1#x#handle#g1. It goes out when the Story publishes."}),),
+        group="announcements", positional=("story",), agent_rung="draft",
+        notes="A signed-in person, or an agent acting for them (give agent, its name: recorded as the person via cli (NAME)); with nobody signed in it is human_required. The agent writes the posts the person asks for; it does not decide whether they go out, which the publication's review does. The thread is the Story's X Delivery (drafted, made by the person) on the Story's one Announcement: "
+              "when the Story publishes, the announce agent finds it, drafts nothing for X, and releases it at its send time (set with schedule) under the publication's review, whatever the Story's rating. "
+              "An automatic single post that has not gone is replaced by it (superseded, so it can no longer send); a Story already announced on X is refused in words, with the post's address, because a thread would be a second announcement; "
+              "so is a Story whose X announcement was withdrawn, and a Story that already has a thread draft (edit it with show-thread and save-thread). Edit the draft, check it with preview-delivery and set its time with schedule.",
+    ),
+    Operation(
+        "announcements_schedule", ("schedule",), "Move a Delivery's release to a time, and say which other posts of the account are closer than its post spacing.", "write",
         obj({"delivery": text("The Delivery's id."), "at": text("When it goes out: an ISO time with its offset (2026-12-14T09:00-05:00, or Z), or 2026-12-14 09:00 with zone."),
-             "zone": text("The time zone a time with no offset is read in, such as America/New_York.")}, ("delivery", "at")),
+             "zone": text("The time zone a time with no offset is read in, such as America/New_York."),
+             "agent": text("For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)).")}, ("delivery", "at")),
         record({"id": text(), "releaseAt": text(), "lockAt": text(), "previousReleaseAt": {"type": ["string", "null"]}, "lockedVersion": {"type": ["integer", "null"]},
                 "spacing": {"type": "object", "description": "minutes: the account's post spacing (null for none); conflicts: each post of the account nearer than that, in words."},
                 "words": text("What was done, in a sentence, with the spacing conflicts.")}, ("id", "releaseAt", "lockAt", "spacing", "words")),
@@ -980,8 +1003,8 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         (Example({"delivery": "announcement-1#x#handle#g1", "at": "2026-12-14T09:00:00-05:00"},
                  {"id": "announcement-1#x#handle#g1", "releaseAt": "2026-12-14T14:00:00Z", "lockAt": "2026-12-14T13:55:00Z", "previousReleaseAt": "2026-12-12T14:00:00Z", "lockedVersion": None,
                   "spacing": {"minutes": 60, "conflicts": []}, "words": "announcement-1#x#handle#g1 will go out at 2026-12-14T14:00:00Z (it was 2026-12-12T14:00:00Z). It is at least 60 minutes from every other post of the account."}),),
-        group="announcements", positional=("delivery",), agent_rung=PERSON_ONLY,
-        notes="A person only; an agent is told human_required. Refused for a time that has passed, a time with no offset and no zone, and a Delivery that has gone, is going out or was stopped. Post spacing is reported, not refused: "
+        group="announcements", positional=("delivery",), agent_rung="draft",
+        notes="A signed-in person, or an agent acting for them (give agent, its name: recorded as the person via cli (NAME)); with nobody signed in it is human_required. Whether the Delivery then goes out is still the publication's review: soft at its lock time unless a person stops it, hard when a person releases it. Refused for a time that has passed, a time with no offset and no zone, and a Delivery that has gone, is going out or was stopped. Post spacing is reported, not refused: "
               "a post within the account's spacing of this one is named in words, and the spacing holds the later one back when it goes. The lock time keeps its distance from the release; a locked Delivery stays locked. "
               "A time without an offset is read in the zone you name (there is no publication zone to default to here).",
     ),

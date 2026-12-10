@@ -5,6 +5,7 @@ import pytest
 from moto import mock_aws
 
 from papyrus_content.projection.runtime import OUTPUT_PREFIX_ENV, SITE_BUCKET_ENV, store_name
+from papyrus_content.projection.history_paths import history_directory
 from papyrus_content.projection.writers import (
     LocalDirectoryWriter,
     OutputPrefixError,
@@ -67,6 +68,18 @@ def test_s3_writer_without_prefix_uses_the_key_as_given():
     writer.put_many([("a/index.html", b"a", None, None), ("sitemap.xml", b"s", None, None)])
     assert sorted(entry["Key"] for entry in s3.list_objects_v2(Bucket=BUCKET)["Contents"]) == ["a/index.html", "index.html", "sitemap.xml"]
     assert writer.head("index.html").version == 2
+
+
+@mock_aws
+def test_story_history_responses_are_mutable_non_cacheable_json():
+    s3 = boto3.client("s3", region_name="us-east-1")
+    s3.create_bucket(Bucket=BUCKET)
+    writer = S3PageWriter(BUCKET, s3, output_prefix="sites/alpha/")
+    key = history_directory("reader/", "a-story", "en") + "timeline-detailed.json"
+    writer.put(key, b'{"html":""}')
+    headers = s3.head_object(Bucket=BUCKET, Key="sites/alpha/" + key)
+    assert headers["ContentType"] == "application/json"
+    assert headers["CacheControl"] == "no-store"
 
 
 @mock_aws

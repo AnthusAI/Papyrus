@@ -9,7 +9,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# awscrt: the CloudFront KeyValueStore needs SigV4a, which botocore signs only with it.
+# awscrt was added for the CloudFront KeyValueStore (SigV4a); that redirect store is gone (PPY-461dbb) and nothing here needs awscrt now.
 # Pinned science stack: the versions of the 2026-10-22 workstation runs (torch is the CPU build on aarch64).
 COPY infra/knowledge-run/constraints.txt /tmp/constraints.txt
 # PyPI's aarch64 torch pulls the CUDA libraries (gigabytes, no GPU here), so torch comes from the CPU index first.

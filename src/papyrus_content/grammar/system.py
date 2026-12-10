@@ -21,6 +21,7 @@ GROUP = Group("system", "System & Navigation", "Deployments, costs and site sett
     "analysis": "Corpus analysis profiles, reindex runs and the entity graph.",
     "cyclotron": "Examples and promotion checks for the Cyclotron classifiers.",
     "account": "The AWS account definition: plan, apply and the stacks file.",
+    "newsroom": "Holding a newsroom for a move: refuse every write, then lift the hold.",
     # --- end operator and session groups ---
 }, cli_migrated=True)
 
@@ -69,6 +70,12 @@ OPERATOR_AND_SESSION_VERBS: tuple[Verb, ...] = (
     _wrapped("account", "write-stacks-file", "papyrus.account.cli:write_stacks_file_command", "Write infra/stacks.json, the deployer's config, from the definition.", CLI_ANY, "Operate", writes=False, before_site_checks=True),
     _wrapped("site", "set-google-secrets", "papyrus.operator.site_google_secrets:set_google_secrets_command", "Store a site's Google sign-in client id and secret.", CLI_ANY, "Operate", writes=True, before_site_checks=True),
     _wrapped("site", "check-google-secrets", "papyrus.operator.site_google_secrets:check_google_secrets_command", "Check a site's Google sign-in client id and secret.", CLI_ANY, "Inspect", writes=False, before_site_checks=True),
+    wrapped("system", "hold", "papyrus_content.newsroom_hold_commands:newsroom_hold_command", "Operate", "Hold a newsroom for a move, lift the hold, or say whether it is held.",
+            "Put a newsroom on hold (hold on), lift it (hold off) or report it (hold status). While it is held every write to the backend's tables and buckets is refused with a plain message "
+            "and reading and the public pages keep working; the console shows a banner. Works on any release, because the hold is a Deny statement set from outside the stack. "
+            "Runs on the command line only, with AWS credentials for the site's account (--profile, --expect-account); --outputs stack:NAME names the backend's root stack. Add --help for its flags.",
+            examples=("papyrus system newsroom hold status --outputs stack:amplify-example-main-branch --expect-account ACCOUNT",), sub_noun="newsroom", lane=CLI_ANY, writes=True, note="",
+            before_site_checks=True),
 )
 # --- end operator and session groups ---
 

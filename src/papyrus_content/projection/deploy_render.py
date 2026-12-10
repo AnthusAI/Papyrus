@@ -7,7 +7,7 @@ import os
 import time
 from dataclasses import dataclass, field, replace
 
-from .engine import ProjectionContext, ReconcileReport, project_all, reconcile, remove_superseded_pages
+from .engine import ProjectionContext, ReconcileReport, project_all, project_site_shell, reconcile, remove_superseded_pages
 from .model import ProjectionReport
 
 METRIC_NAMESPACE = "Papyrus/Projection"
@@ -35,7 +35,6 @@ class DeployRenderReport:
             + len(self.drift.removed_items)
             + len(self.drift.stale_listings)
             + len(self.drift.orphan_pages)
-            + self.drift.redirects_repaired
         )
 
     def to_dict(self) -> dict:
@@ -44,9 +43,6 @@ class DeployRenderReport:
             "written": len(self.render.written),
             "deleted": len(self.render.deleted) + len(self.superseded_removed),
             "supersededRemoved": len(self.superseded_removed),
-            "redirectsWritten": self.render.redirects_written,
-            "redirectStoreCount": self.render.redirect_store_count,
-            "legacySources": self.render.legacy_sources,
             "errors": [*self.render.errors, *self.drift.errors],
             "unrenderable": self.render.unrenderable[:LISTED_KEYS_LIMIT],
             "drift": {
@@ -57,8 +53,6 @@ class DeployRenderReport:
                 "staleListings": self.drift.stale_listings[:LISTED_KEYS_LIMIT],
                 "orphanPages": self.drift.orphan_pages[:LISTED_KEYS_LIMIT],
                 "orphanGroups": orphan_groups(self.drift.orphan_pages),
-                "redirectsToRepair": self.drift.redirects_repaired,
-                "redirectsUnexpected": self.drift.redirects_unexpected,
             },
         }
 
@@ -74,12 +68,24 @@ def orphan_groups(keys: list[str]) -> dict[str, int]:
 
 def deploy_render(context: ProjectionContext) -> DeployRenderReport:
     """Render everything, then run reconcile as a dry run: orphans and other drift are reported, never deleted, except the orphan pages the projector
-    proves nothing renders any more (the pages an edition wrote before its path segments were translated, once their replacement and redirect are in place,
+    proves nothing renders any more (the pages an edition wrote before its path segments were translated, once their replacement is in place,
     and the files of Reference list chunks that a list no longer has, in every language edition).
 
     A Story whose own content cannot be rendered does not fail the render: it is reported (``unrenderable``, and in the drift
     count the alarm watches) and the others are rendered. A failure of the platform (storage, the projector) still raises."""
     render = project_all(replace(context, tolerate_unrenderable=True))
+    drift = reconcile(context, dry_run=True)
+    removed = remove_superseded_pages(context, drift)
+    return DeployRenderReport(render=render, drift=drift, superseded_removed=removed)
+
+
+def deploy_render_shell(context: ProjectionContext) -> DeployRenderReport:
+    """The deploy render of the page-building function: the static files and the listing pages, then the same drift check as ``deploy_render``.
+
+    Rendering every item page as well took longer than the function may run on a large site (Machines on Machines, 2026-12-10: the render was
+    stopped at 900 seconds with nothing written and the lease held), so the function asks for the item-pages pass instead, which the build queue
+    does in parts. ``deploy_render`` (everything in one run) stays for a command-line run, which has no such limit."""
+    render = project_site_shell(replace(context, tolerate_unrenderable=True))
     drift = reconcile(context, dry_run=True)
     removed = remove_superseded_pages(context, drift)
     return DeployRenderReport(render=render, drift=drift, superseded_removed=removed)

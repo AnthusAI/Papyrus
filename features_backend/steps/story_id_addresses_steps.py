@@ -1,7 +1,7 @@
 """A Story addressed by a stable id (features_backend/site/story-id-addresses.feature).
 
 A synthetic site in a temporary directory: the in-memory fake CMS, the standard projector built from a written projection.json and interface strings,
-and a recording store that also notes every redirect it is given, so a scenario can say which came first. Nothing reaches AWS and no model runs."""
+and a recording store. Nothing reaches AWS and no model runs."""
 
 from __future__ import annotations
 
@@ -33,7 +33,6 @@ from papyrus_content import public_id_claims  # noqa: E402
 from papyrus_content.publishing import ItemFields, PublishError, project_item_to_published, publish_item, save_item  # noqa: E402
 from papyrus_content.story_public_id import PublicIdError  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402
-from incremental_site import FakeRedirectStore  # noqa: E402
 from projection_fixtures import RecordingWriter  # noqa: E402
 
 ORIGIN = "https://machines.example.test"
@@ -54,26 +53,12 @@ def public_id(lineage: str) -> str:
     return hashlib.sha256(lineage.encode("utf-8")).hexdigest()[:8]
 
 
-class OrderedRedirects(FakeRedirectStore):
-    """The redirect store, noting each redirect it is given in the order of the page store's own operations."""
-
-    def __init__(self, store: RecordingWriter) -> None:
-        super().__init__()
-        self._store = store
-
-    def put_all(self, redirects: dict[str, str]) -> None:
-        for source in redirects:
-            self._store.operations.append(("redirect", source))
-        super().put_all(redirects)
-
-
 class IdSite:
     def __init__(self, work: Path, address: str | None) -> None:
         self.work = work
         self.address = address
         self.client = FakeAuthoringClient()
         self.store = RecordingWriter(work / "site")
-        self.redirects = OrderedRedirects(self.store)
         self.extra_pages: list[dict] = []
         self.context: ProjectionContext | None = None
         self.guard: DeletionGuard | None = None
@@ -103,17 +88,17 @@ class IdSite:
         self.client.tables.setdefault("EditorialCheckSettings", {})["settings"] = {"id": "settings", "settings": json.dumps({"languages": LANGUAGES})}
         projector = StandardMarkusProjector.from_static_directory(static, environ={})
         self.context = ProjectionContext(
-            source=PublishedContentSource(self.client), projector=projector, writer=self.store, redirect_store=self.redirects, deletion_guard=self.guard
+            source=PublishedContentSource(self.client), projector=projector, writer=self.store, deletion_guard=self.guard
         )
 
-    def publish(self, item_id: str, *, lineage: str, slug: str, title: str, language: str = "en", group: str | None = None, aliases=(), pinned: str | None = None) -> None:
+    def publish(self, item_id: str, *, lineage: str, slug: str, title: str, language: str = "en", group: str | None = None, aliases=(), pinned: str | None = None, body: str | None = None) -> None:
         self.versions[lineage] = self.versions.get(lineage, 0) + 1
         metadata = {"frontMatterYaml": f"title: {json.dumps(title)}\ndate: '2026-11-01'\ndescription: {json.dumps(title)}\n"}
         if pinned:
             metadata["publicId"] = pinned
         item = {"id": item_id, "lineageId": lineage, "type": "article", "slug": slug, "section": None, "title": title, "status": "published", "aliases": list(aliases),
                 "language": language, "languageGroupId": group or lineage, "contentHash": f"{slug}-{language}-{self.versions[lineage]}",
-                "metadata": metadata, "bodyMarkus": f"{title}.\n"}
+                "metadata": metadata, "bodyMarkus": f"{title}.\n" if body is None else body}
         self.client.tables.setdefault("Item", {})[item_id] = item
         published, _media = project_item_to_published(item, [], published_at=NOW, version_published_at=NOW, version_published_by="t", version_number=self.versions[lineage])
         self.client.tables.setdefault("PublishedItem", {})[published["id"]] = published
@@ -246,7 +231,6 @@ def step_rename(context, slug, new_slug):
     site = _built(context)
     site.publish(f"{slug}-v1", lineage=slug, slug=new_slug, title=f"About {new_slug}")
     context.last_report = site.project(f"{slug}-v1")
-    context.redirects_before_edit = dict(site.redirects.mapping)
 
 
 @given("the site is deployed with a deletion guard")
@@ -457,6 +441,16 @@ def step_sitemap_lists(context, path):
     assert ORIGIN + path in locations, locations
 
 
+@then('the id site llms.txt links to "{path}"')
+def step_llms_links(context, path):
+    assert f"]({ORIGIN}{path})" in _site(context).text("llms.txt"), _site(context).text("llms.txt")
+
+
+@then('the id site RSS feed links to "{path}"')
+def step_rss_links(context, path):
+    assert f"<link>{ORIGIN}{path}</link>" in _site(context).text("feed.xml"), _site(context).text("feed.xml")
+
+
 @then('no id site sitemap lists "{path}"')
 def step_sitemap_omits(context, path):
     site = _site(context)
@@ -474,29 +468,42 @@ def step_does_not_link(context, key, path):
     assert f'href="{path}"' not in _site(context).text(key), path
 
 
-@then('the old address "{source}" is sent to "{target}"')
-def step_redirect(context, source, target):
-    assert _site(context).redirects.mapping.get(source) == target, (source, _site(context).redirects.mapping.get(source))
+def _candidate_keys(path: str) -> list[str]:
+    """The object keys the store could answer a request path with: the page itself, its directory index or its file."""
+    bare = path.strip("/")
+    if path.endswith("/"):
+        return [f"{bare}/index.html", f"{bare}/index.md"]
+    return [bare, f"{bare}.html", f"{bare}/index.html", f"{bare}/index.md"]
 
 
-@then('the redirect store has no entry for "{source}"')
-def step_no_redirect(context, source):
-    assert source not in _site(context).redirects.mapping, source
+@then('the old address "{path}" is not found')
+def step_old_not_found(context, path):
+    site = _site(context)
+    assert site.keys(), "the store is empty, so the check proves nothing"
+    found = [key for key in _candidate_keys(path) if site.exists(key)]
+    assert not found, f"{path} would be answered by {found}"
 
 
-@then("no old address needs more than one hop")
-def step_one_hop(context):
-    mapping = _site(context).redirects.mapping
-    chained = {source: target for source, target in mapping.items() if target in mapping}
-    assert not chained, chained
+@then('the new address "{path}" is served by the page "{key}"')
+def step_new_served(context, path, key):
+    site = _site(context)
+    assert site.exists(key), site.keys()
+    assert path.strip("/").split("/")[:2] == key.split("/")[:2], (path, key)
 
 
-@then('the redirect for "{source}" was put before the page "{key}" was deleted')
-def step_order(context, source, key):
-    operations = _site(context).store.operations
-    put = operations.index(("redirect", source))
-    deleted = operations.index(("delete", key))
-    assert put < deleted, (put, deleted)
+@then("no key other than pages and state was written")
+def step_only_pages_and_state(context):
+    from papyrus_content.projection.writers import STATE_PREFIX
+
+    site = _site(context)
+    written = {key for _kind, key in site.store.operations}
+    listed = {entry.key for entry in site.store.list("")}
+    assert written and listed, "the store saw no write, so the check proves nothing"
+    # a page is a file the site serves (html, markdown, xml, feed, json, css, text); everything else must be under the state prefix
+    served = (".html", ".md", ".xml", ".json", ".css", ".txt", ".js", ".png", ".svg", ".ico", ".webmanifest")
+    other = sorted(key for key in written | listed if not key.startswith(STATE_PREFIX) and not key.endswith(served))
+    assert not other, other
+    assert not [key for key in written | listed if "redirect" in key.lower()], sorted(written | listed)
 
 
 # ------------------------------------------------------------------ refusals and the report
@@ -537,20 +544,20 @@ def step_publish_refused(context, code):
     assert isinstance(context.refusal, PublishError) and context.refusal.code == code, repr(context.refusal)
 
 
-@then('the deploy render reports {count:d} legacy sources and a redirect store of {stored:d} entries')
-def step_report(context, count, stored):
+@then("the deploy render report has no redirect or legacy-source key")
+def step_report_keys(context):
     report = context.deploy.to_dict()
-    assert report["legacySources"] == count and report["redirectStoreCount"] == stored, report
-    assert report["redirectStoreCount"] == len(_site(context).redirects.mapping), (report, len(_site(context).redirects.mapping))
+    assert report, "the deploy render report is empty, so the check proves nothing"
+    found = [key for key in report if "redirect" in key.lower() or "legacy" in key.lower()]
+    assert not found, found
 
 
-@then("the edit wrote no redirect and deleted no page")
+@then("the edit wrote only pages and state and deleted no page")
 def step_edit_wrote_nothing(context):
-    site = _site(context)
     report = context.last_report
-    assert report.redirects_written == 0 and report.redirects_deleted == 0, (report.redirects_written, report.redirects_deleted)
     assert report.deleted == [], report.deleted
-    assert site.redirects.mapping == context.redirects_before_edit
+    assert report.written, "the edit wrote nothing, so the check proves nothing"
+    assert not [key for key in report.to_dict() if "redirect" in key.lower()], report.to_dict()
 
 
 @then('the stored state of "{item_id}" remembers no former page')
@@ -580,3 +587,437 @@ def step_same_as_unsaid(context):
     mine = {key: site.text(key) for key in site.keys()}
     theirs = {key: other.text(key) for key in other.keys()}
     assert mine == theirs and mine, sorted(set(mine) ^ set(theirs))
+
+
+# ------------------------------------------------------------------ every link to a Story names its current slug (features_backend/site/story-id-links.feature)
+
+
+def _published_row(context, slug: str) -> dict:
+    from papyrus_content.publishing import published_item_id_for
+
+    return _site(context).client.tables["PublishedItem"][published_item_id_for(slug)]
+
+
+def _body_with_link(path: str) -> str:
+    return f"Read [the sound]({path}) first.\n"
+
+
+@given('the English article "{slug}" is published with a body link to "{path}"')
+@when('the English article "{slug}" is published again with a body link to "{path}"')
+def step_english_with_link(context, slug, path):
+    site = _built(context)
+    site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}", body=_body_with_link(path))
+    context.last_report = site.project(f"{slug}-v1")
+
+
+@given('its Spanish edition of "{group}" is published with a body link to "{path}"')
+@when('its Spanish edition of "{group}" is published again with a body link to "{path}"')
+def step_spanish_with_link(context, group, path):
+    site = _built(context)
+    lineage = localization_lineage_id(group, "es-419")
+    site.publish(f"{lineage}-v1", lineage=lineage, slug="la-guia", title="Sobre la guia", language="es-419", group=group, body=_body_with_link(path))
+    site.project(f"{lineage}-v1")
+
+
+@then('the stored text of the article "{slug}" still has the link "{path}"')
+def step_text_unchanged(context, slug, path):
+    assert f"]({path})" in _site(context).client.tables["Item"][f"{slug}-v1"]["bodyMarkus"]
+    assert f"]({path})" in _published_row(context, slug)["bodyMarkus"]
+
+
+@then('the Concept page link of the article "{slug}" is "{path}"')
+def step_concept_link(context, slug, path):
+    from papyrus_content.knowledge_snapshot.commands import url_resolver
+    from papyrus_content.projection.source import summary_from_row
+
+    found = url_resolver(_site(context).context.projector)(summary_from_row(_published_row(context, slug)))
+    assert found == path, found
+
+
+@then('the reader feed names the article "{slug}" at "{path}"')
+def step_reader_feed(context, slug, path):
+    from papyrus_content.reader_steering.task import published_entries
+
+    site = _site(context)
+    found = [entry["url"] for entry in published_entries(site.client, site.context.projector) if entry["subject"] == slug]
+    assert found == [path], found
+
+
+@then('the home page thread anchor of the article "{slug}" is "{path}"')
+def step_thread_anchor(context, slug, path):
+    from papyrus_content.home_page.task import story_anchor_resolver
+
+    site = _site(context)
+    found = story_anchor_resolver(site.client, site.context.projector)(slug)
+    assert found is not None and found["url"] == path, found
+
+
+@then('the address reported for the article "{slug}" is "{url}"')
+def step_reported_address(context, slug, url):
+    from papyrus_content.projection.runtime import public_item_url
+
+    site = _site(context)
+    found = public_item_url({"PAPYRUS_SITE_PUBLIC_URL": ORIGIN}, list(context.last_report.item_paths), site.context.projector)
+    assert found == url, found
+
+
+# the newsletter roundup and the X announcement read the address from the site's sitemap, as the functions do
+
+
+def _sitemap_reader(context):
+    from urllib.parse import urlsplit
+
+    site = _site(context)
+
+    def read(url: str) -> str:
+        key = urlsplit(url).path.lstrip("/")
+        return site.text("sitemap-0.xml" if key == "sitemap.xml" and not site.exists(key) else key)   # an item's projection writes the sitemap of its pages, the index is written with the whole site
+
+    return read
+
+
+def _fresh_sitemap_cache() -> None:
+    from papyrus_content.announcements import public_paths
+
+    public_paths._cache.clear()
+
+
+@when("the roundup is drafted from the site's sitemap")
+def step_roundup(context):
+    from types import SimpleNamespace
+
+    from papyrus_content.newsletter.roundup import draft_body
+    from papyrus_content.newsletter.selection import Candidate, Selection
+
+    _fresh_sitemap_cache()
+    settings = SimpleNamespace(site_origin=ORIGIN, item_url_style="directory", floor_stars=None, sitemap_reader=_sitemap_reader(context))
+    rows = [_published_row(context, slug) for slug in ("the-sound",)]
+    selection = Selection(included={None: [Candidate(row, 0, 0.0, 0.0) for row in rows]}, left_out=[])
+    context.roundup = draft_body(settings, selection)
+
+
+@then('the roundup links the article "{slug}" to "{url}"')
+def step_roundup_links(context, slug, url):
+    assert f"]({url})" in context.roundup, context.roundup
+
+
+def _announce(context, slug: str, path: str) -> None:
+    from papyrus_content.announcements.post import tagged_link
+    from papyrus_content.announcements.records import ANNOUNCEMENT_KIND, ANNOUNCES
+
+    site = _site(context)
+    site.client.tables.setdefault("SemanticRelation", {})["announces-1"] = {
+        "id": "announces-1", "subjectStateKey": f"{ANNOUNCEMENT_KIND}#ann-1#current", "predicate": ANNOUNCES, "objectLineageId": slug}
+    context.locked_text = f"Listen to how it sounds: {tagged_link(ORIGIN + path)}"
+
+
+def _head_rows(context) -> None:
+    """Every Item row is the head version of its Story, as the announcement reads it."""
+    for row in _site(context).client.tables["Item"].values():
+        row.update({"versionState": "current", "versionNumber": 1, "stage": "published"})
+
+
+def _page_path_of(context, slug: str) -> str:
+    from papyrus_content.projection.source import summary_from_row
+
+    projector = _site(context).context.projector
+    return projector.canonical_path(projector.item_page_paths(summary_from_row(_published_row(context, slug)))[0])
+
+
+@given('the article "{slug}" is announced on X with the link to its page as it is now')
+def step_announced(context, slug):
+    _announce(context, slug, _page_path_of(context, slug))
+
+
+@given('the article "{slug}" is announced on X with a link to the page of "{other}"')
+def step_announced_other(context, slug, other):
+    _announce(context, slug, _page_path_of(context, other))
+
+
+class _Edge:
+    """The site as the edge serves it: any slug after an id is the page of that id; each request is noted."""
+
+    def __init__(self, site: IdSite) -> None:
+        self.site = site
+        self.requests: list[str] = []
+
+    def page(self, url: str, _origin: str, _limit: int):
+        from urllib.parse import urlsplit
+
+        from papyrus_content.announcements.link_guard import Resource
+        from papyrus_content.edge_routes import id_route
+
+        self.requests.append(url.split("?", 1)[0])
+        routed = id_route(urlsplit(url).path)
+        key = routed.lstrip("/") + "index.html"
+        if not self.site.exists(key):
+            return Resource(404, url, "text/html", b"")
+        return Resource(200, url, "text/html; charset=utf-8", self.site.text(key).encode("utf-8"))
+
+    def image(self, url: str, _origin: str, _limit: int):
+        from papyrus_content.announcements.link_guard import Resource
+
+        return Resource(200, url, "image/png", b"\x89PNG\r\n\x1a\n" + b"\0" * 32)
+
+
+@when("the link guard checks the locked X post")
+def step_guard_checks(context):
+    import time
+
+    from papyrus_content.announcements import public_paths
+    from papyrus_content.announcements.eligibility import load_story
+    from papyrus_content.announcements.link_guard import LinkGuardRejected, verify_delivery
+
+    site = _site(context)
+    _head_rows(context)
+    read = _sitemap_reader(context)
+    _fresh_sitemap_cache()
+    public_paths._cache[ORIGIN] = (time.monotonic(), public_paths.sitemap_paths(ORIGIN, read))
+    edge = _Edge(site)
+    context.edge, context.guard_refusal, context.verified = edge, None, None
+    try:
+        context.verified = verify_delivery(site.client, {"announcementId": "ann-1"}, context.locked_text, site_origin=ORIGIN, item_url_style="directory",
+                                           fetch_page=edge.page, fetch_image=edge.image, fetch_sitemap=read, story_loader=load_story)
+    except LinkGuardRejected as refusal:
+        context.guard_refusal = refusal
+
+
+@then("the link guard accepts the post")
+def step_guard_accepts(context):
+    assert context.guard_refusal is None, str(context.guard_refusal)
+    assert context.verified is not None
+
+
+@then('the link guard names the Story\'s canonical page "{url}"')
+def step_guard_canonical(context, url):
+    assert context.verified.canonical_url == url, context.verified.canonical_url
+
+
+@then('the link guard read the page at "{url}" and no other')
+def step_guard_read(context, url):
+    assert context.edge.requests == [url], context.edge.requests
+
+
+@then("the link guard refuses the post saying the URL is not the Story's canonical published URL")
+def step_guard_refuses(context):
+    assert context.guard_refusal is not None and "not the Story's canonical published URL" in str(context.guard_refusal), repr(context.guard_refusal)
+
+
+# an editor's page path
+
+
+def _refresh_service(context):
+    from papyrus_content.page_refresh.service import RefreshService
+
+    site = _built(context)
+    return RefreshService(distribution_id=None, context=lambda: site.context, emit_metric=False)
+
+
+@then('refreshing the path "{path}" purges the paths "{expected}"')
+def step_refresh_paths(context, path, expected):
+    result = _refresh_service(context).refresh_pages([path], dry_run=True)
+    assert result["invalidation"]["paths"] == [item.strip() for item in expected.split(",")], result["invalidation"]["paths"]
+
+
+@then('inspecting the path "{path}" finds the Story "{slug}"')
+def step_inspect_path(context, path, slug):
+    result = _refresh_service(context).inspect(path=path)
+    assert result["verdictCode"] != "not-published", result["verdict"]
+    assert result["target"]["storyLineageId"] == slug, result["target"]
+
+
+@then('the stored page of the path "{path}" is "{key}"')
+def step_key_for_path(context, path, key):
+    found = _site(context).context.projector.policy.key_for_path(path)
+    assert found == key, found
+
+# ------------------------------------------------------------------ editable slugs, feed identities and the no-growth proof
+# (features_backend/site/story-id-address-editable-slugs.feature)
+
+import io  # noqa: E402
+import os  # noqa: E402
+from contextlib import redirect_stdout  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from papyrus_content import story_commands  # noqa: E402
+from papyrus_content.edge_routes import EdgeFlags, route  # noqa: E402
+
+
+def _row(context, slug: str) -> dict:
+    return _site(context).client.tables["Item"][f"{slug}-v1"]
+
+
+def _remember_baseline(context) -> None:
+    site = _site(context)
+    context.operations_before = len(site.store.operations)
+
+
+@when('an editor saves the published article "{slug}" in the console with the slug "{new_slug}" and republishes it')
+def step_console_slug_change(context, slug, new_slug):
+    site = _site(context)
+    row = _row(context, slug)
+    _remember_baseline(context)
+
+    def save_and_republish():
+        fields = ItemFields(type="article", slug=new_slug, section=None, front_matter_yaml=row["metadata"]["frontMatterYaml"], body_markus=row["bodyMarkus"],
+                            aliases=list(row.get("aliases") or []), id=row["id"])
+        save_item(site.client, fields, actor="editor", now=NOW)   # what the console's save runs for a Story saved in place
+        publish_item(site.client, row["id"], actor="editor", now=NOW)
+        context.last_report = site.project(row["id"])
+
+    # The content-actions function finds the site's settings in PAPYRUS_SITE_STATIC_DIR, as the command line finds them in ./web.
+    with mock.patch.dict(os.environ, {"PAPYRUS_SITE_STATIC_DIR": str(site.work / "web")}):
+        _attempt(context, save_and_republish)
+
+
+@when('the slug tool changes the slug of the published article "{slug}" to "{new_slug}" without --force')
+def step_cli_slug_change(context, slug, new_slug):
+    site = _site(context)
+    row = _row(context, slug)
+    _remember_baseline(context)
+    context.projected_after_command = []
+
+    def trigger(task):
+        context.projected_after_command.append(task)
+        context.last_report = site.project(row["id"])
+        return {"ok": True, "ran": "projection", "via": "local"}
+
+    output = io.StringIO()
+
+    def run():
+        with redirect_stdout(output):
+            story_commands.stories_set_slug(["--story", row["lineageId"], "--slug", new_slug])
+
+    environment = {"PAPYRUS_SITE_STATIC_DIR": str(site.work / "web")}
+    with mock.patch.dict(os.environ, environment), \
+            mock.patch.object(story_commands, "create_authoring_client", lambda *args, **kwargs: (site.client, {})), \
+            mock.patch("papyrus_content.projection_trigger.projection_requested", lambda: True), \
+            mock.patch("papyrus_content.projection_trigger.trigger_projection", trigger), \
+            mock.patch("papyrus_content.projection_trigger.trigger_projection_as_user", lambda client, task: trigger(task)):
+        _attempt(context, run)
+    context.command_output = output.getvalue()
+
+
+@then("the save was not refused")
+def step_save_not_refused(context):
+    assert context.refusal is None, repr(context.refusal)
+
+
+@then("the save was refused as slug-locked")
+def step_save_slug_locked(context):
+    assert isinstance(context.refusal, PublishError) and context.refusal.code == "slug-locked", repr(context.refusal)
+
+
+@then("the command printed no refusal and the Story was republished and its page projected again")
+def step_command_ran(context):
+    assert context.refusal is None, repr(context.refusal)
+    assert "set-slug\tsaved" in context.command_output, context.command_output
+    assert context.projected_after_command, "the command did not ask for the page to be projected"
+
+
+@then("the command was refused saying it needs --force")
+def step_command_needs_force(context):
+    assert isinstance(context.refusal, ValueError) and "--force" in str(context.refusal), repr(context.refusal)
+
+
+@then('the Story "{slug}" has the slug "{new_slug}" and no alias')
+def step_has_slug_no_alias(context, slug, new_slug):
+    site = _site(context)
+    row = _row(context, slug)
+    published = next(iter(site.client.tables["PublishedItem"].values()))
+    assert row["slug"] == new_slug and not row.get("aliases"), (row["slug"], row.get("aliases"))
+    assert published["slug"] == new_slug and not published.get("aliases"), (published["slug"], published.get("aliases"))
+
+
+@then("the edit deleted no page")
+def step_edit_deleted_no_page(context):
+    site = _site(context)
+    assert getattr(context.last_report, "deleted", []) == [], context.last_report.deleted
+    assert not [op for op in site.store.operations[context.operations_before:] if op[0] == "delete"], site.store.operations[context.operations_before:]
+
+
+@then('the Story "{slug}" still has the slug "{old}"')
+def step_still_has_slug(context, slug, old):
+    assert _row(context, slug)["slug"] == old, _row(context, slug)["slug"]
+
+
+@then('the old slug\'s address "{path}" still serves "{served}"')
+def step_edge_serves_old_slug(context, path, served):
+    answer = route(path, rules=(), flags=EdgeFlags(story_address_id=True, directory_twins=True))
+    assert (answer.status, answer.uri) == (None, served), answer
+
+
+# ---- feeds
+
+def _guided(text: str) -> str:
+    return re.sub(r"ID-of-([a-z0-9-]+)", lambda found: public_id(found.group(1)), text)
+
+
+def _feed_entry(context, feed: str, title: str) -> str:
+    site = _site(context)
+    body = site.text("feed.xml" if feed == "RSS" else "atom.xml")
+    tag = "item" if feed == "RSS" else "entry"
+    entries = [part.split(f"</{tag}>")[0] for part in body.split(f"<{tag}>")[1:]]
+    found = [entry for entry in entries if f"<title>{title}</title>" in entry]
+    assert len(found) == 1, (title, [re.search(r"<title>(.*?)</title>", entry).group(1) for entry in entries])
+    return found[0]
+
+
+@then('the RSS feed names "{title}" with the identity "{identity}" as a permalink')
+def step_rss_permalink(context, title, identity):
+    entry = _feed_entry(context, "RSS", title)
+    assert f'<guid isPermaLink="true">{_guided(identity)}</guid>' in entry, entry
+
+
+@then('the RSS feed names "{title}" with the identity "{identity}" not as a permalink')
+def step_rss_not_permalink(context, title, identity):
+    entry = _feed_entry(context, "RSS", title)
+    assert f'<guid isPermaLink="false">{_guided(identity)}</guid>' in entry, entry
+
+
+@then('the Atom feed names "{title}" with the identity "{identity}"')
+def step_atom_identity(context, title, identity):
+    entry = _feed_entry(context, "Atom", title)
+    assert f"<id>{_guided(identity)}</id>" in entry, entry
+
+
+@when("the whole site is rendered again")
+def step_render_again(context):
+    context.deploy = deploy_render(_site(context).context)
+
+
+# ---- no growth: a slug edit deletes no page and adds no page
+
+@given("the whole site is rendered and its pages counted")
+def step_render_and_count(context):
+    site = _site(context)
+    deploy_render(site.context)
+    context.keys_before = site.keys()
+    context.operations_before_ten = len(site.store.operations)
+
+
+@when('the English article "{slug}" is published again with the slugs "{first}" to "{last}" one after another')
+def step_ten_edits(context, slug, first, last):
+    site = _site(context)
+    prefix, low = first.rsplit("-", 1)
+    high = int(last.rsplit("-", 1)[1])
+    context.edit_reports = []
+    for number in range(int(low), high + 1):
+        site.publish(f"{slug}-v1", lineage=slug, slug=f"{prefix}-{number}", title=f"About {prefix}-{number}")
+        context.edit_reports.append(site.project(f"{slug}-v1"))
+
+
+@then("the ten edits each projected the Story again")
+def step_ten_edits_projected(context):
+    assert len(context.edit_reports) == 10, len(context.edit_reports)
+
+
+@then("every one of the ten edits deleted no page")
+def step_ten_edits_deleted_nothing(context):
+    assert all(report.deleted == [] for report in context.edit_reports), [report.deleted for report in context.edit_reports]
+    assert not [op for op in _site(context).store.operations[context.operations_before_ten:] if op[0] == "delete"]
+
+
+@then("the site stores the same pages as before")
+def step_same_pages(context):
+    assert _site(context).keys() == context.keys_before, sorted(set(_site(context).keys()) ^ set(context.keys_before))

@@ -1,7 +1,8 @@
 Feature: A site can address its Stories by a stable id so that a slug is never part of where a page is stored
   A publication that sets urls.storyAddress to "id" serves each Story at /articles/<id>/<slug>/. The id is eight hex characters worked out from the
   Story's language group, so every version and every translation of a Story has the same one; the slug after it is decoration that names the Story for
-  readers and search engines. The page is stored once under the id, so an editor can change a slug at any time without a redirect or a deleted page.
+  readers and search engines. The page is stored once under the id, so an editor can change a slug at any time without a deleted page. Papyrus implements no redirect mechanism: a site that
+  switches to id addresses loses its old slug-shaped addresses, which answer not found.
   A site that does not opt in is served exactly as before.
 
   Scenario: Every version and every translation of a Story has the same id
@@ -12,7 +13,7 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     Then the id site stores the pages "articles/8100ac59/index.html" and "es/articles/8100ac59/index.html"
     And no stored page of the article "the-sound-now" has its slug in its key
 
-  Scenario: The canonical link, the sitemap and the language links name the current slug
+  Scenario: The canonical link, the sitemap, llms.txt, the feed and the language links name the current slug
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
     And the English article "the-sound" is published
     And its Spanish edition "el-sonido" is published
@@ -23,6 +24,8 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     And the id site page "articles/index.html" links to "/articles/8100ac59/the-sound-now/"
     And an id site sitemap lists "/articles/8100ac59/the-sound-now/"
     And no id site sitemap lists "/articles/the-sound-now/"
+    And the id site llms.txt links to "/articles/8100ac59/the-sound-now/index.md"
+    And the id site RSS feed links to "/articles/8100ac59/the-sound-now/"
 
   Scenario: A Story can pin its id
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
@@ -92,7 +95,7 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     And the id site page "articles/the-sound/index.html" is canonical to "/articles/the-sound/"
     And every stored page of the site is the same as for a site that names no address
 
-  Scenario: Switching a site to id addresses redirects every old address before its page goes
+  Scenario: Switching a site to id addresses deletes the old pages without any redirect
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
     And the English articles "story-01" to "story-12" are published
     And the English article "the-sound" is published with the alias "/old/the-sound/"
@@ -103,31 +106,30 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     Then the projection is not refused
     And the id site stores the page "articles/8100ac59/index.html"
     And the id site no longer stores the page "articles/the-sound/index.html"
-    And the old address "/articles/the-sound/" is sent to "/articles/8100ac59/the-sound/"
-    And the old address "/articles/the-sound" is sent to "/articles/8100ac59/the-sound/"
-    And the old address "/articles/the-sound/index.md" is sent to "/articles/8100ac59/index.md"
-    And the old address "/articles/the-sound.md" is sent to "/articles/8100ac59/index.md"
-    And the old address "/old/the-sound/" is sent to "/articles/8100ac59/the-sound/"
-    And the old address "/es/articles/el-sonido/" is sent to "/es/articles/8100ac59/el-sonido/"
-    And the old address "/es/articles/el-sonido/index.md" is sent to "/es/articles/8100ac59/index.md"
-    And the old address "/articles/the-other/" is sent to "/articles/ba3185c5/the-other-renamed/"
-    And no old address needs more than one hop
-    And the redirect for "/articles/the-sound/" was put before the page "articles/the-sound/index.html" was deleted
-    And the redirect for "/articles/the-sound/index.md" was put before the page "articles/the-sound/index.md" was deleted
+    And the id site no longer stores the page "articles/the-sound/index.md"
+    And the id site no longer stores the page "es/articles/el-sonido/index.html"
+    And the id site no longer stores the page "articles/the-other/index.html"
+    And the old address "/articles/the-sound/" is not found
+    And the old address "/articles/the-sound/index.md" is not found
+    And the old address "/old/the-sound/" is not found
+    And the old address "/es/articles/el-sonido/" is not found
+    And the old address "/articles/the-other/" is not found
+    And the new address "/articles/8100ac59/the-sound/" is served by the page "articles/8100ac59/index.html"
+    And no key other than pages and state was written
 
-  Scenario: The deploy render reports how many old addresses it redirects
+  Scenario: The deploy render reports no redirect counts
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
     And the English article "the-sound" is published
     And the English article "the-other" is published
     When the site now addresses its Stories by "id"
-    Then the deploy render reports 8 legacy sources and a redirect store of 8 entries
+    Then the deploy render report has no redirect or legacy-source key
 
-  Scenario: Editing a slug after the switch writes no redirect and deletes no page
+  Scenario: Editing a slug after the switch writes no other page and deletes no page
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
     And the English article "the-sound" is published
     And its Spanish edition "el-sonido" is published
     When the English article "the-sound" is published again with the slug "the-sound-now"
     And the English article "the-sound" is published again with the slug "the-sound-later"
-    Then the edit wrote no redirect and deleted no page
+    Then the edit wrote only pages and state and deleted no page
     And the stored state of "the-sound-v1" remembers no former page
     And the id site page "articles/8100ac59/index.html" is canonical to "/articles/8100ac59/the-sound-later/"

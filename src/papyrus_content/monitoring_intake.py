@@ -245,7 +245,7 @@ class ReferenceIntake:
         attachments = [] if identity_match else reference_attachment_records(source, reference, context)
         self.persist([run, *attachments, *extras])
         if _trusted_selection:
-            return {"createdAccepted": True}
+            return {"createdAccepted": True, "referenceId": reference["id"]}
         return {"referenceId": reference["id"], "referenceLineageId": reference["lineageId"],
                 "referenceVersion": reference.get("versionNumber") or 1,
                 "referenceReused": bool(matches), **({"identityMatched": True} if identity_match else {}),

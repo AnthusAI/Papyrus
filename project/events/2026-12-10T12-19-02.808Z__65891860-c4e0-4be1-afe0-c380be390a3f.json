@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "65891860-c4e0-4be1-afe0-c380be390a3f",
+  "issue_id": "PPY-a758118b-bb8c-4544-a692-4121c5fa2fb0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:19:02.808Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Newspaper fronts in the standard front end (move from MoM)",
+    "description": "Move the newspaper-front index layout Ryan approved 2026-12-10 from MoM (PR 488) into the standard front end: front_html emits papyrus-front main/rail/grid markup from the plan; default minimum card is a brief; side-column fitting CSS and papyrus-front.js ride with the page; listings.prominence.slots.<kind>.briefs and include briefs set the candidate counts (group 15, others 12). Follows the 8 design decisions on the epic. Branch feat/standard-newspaper-fronts.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+    "labels": []
+  }
+}

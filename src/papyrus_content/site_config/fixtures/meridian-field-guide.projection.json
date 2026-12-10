@@ -60,10 +60,10 @@
     ]
   },
   "redirects": {
-    "exact": {
-      "/old-glossary/": "/glossary/",
-      "/favicon.ico": "/assets/favicon.ico"
-    }
+    "patterns": [
+      { "pattern": "^/old-glossary/$", "to": "/glossary/" },
+      { "pattern": "^/favicon\\.ico$", "to": "/assets/favicon.ico" }
+    ]
   },
   "forms": {
     "suggest-edit": {

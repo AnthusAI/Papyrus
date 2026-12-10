@@ -235,11 +235,6 @@ def test_drafts_and_feed_false_are_handled_separately(flat):
     assert "algae" not in flat.text("feed.xml") and "algae" not in flat.text("atom.xml")
 
 
-def test_aliases_become_redirects_and_exact_rules_are_data(flat, sectioned):
-    assert flat.redirects.mapping == {"/old/lichen/": "/lichen.html"}
-    assert sectioned.redirects.mapping == {"/old-home/": "/"}
-
-
 # ------------------------------------------------------------------ head: goldens against the sites it was extracted from
 
 PILOBOL_OPEN_GRAPH = (
@@ -359,8 +354,8 @@ def test_a_guarded_site_says_noindex_disallow_and_names_its_own_origin():
 
 
 def test_production_robots_allows_and_names_the_sitemap(flat, sectioned):
-    assert flat.text("robots.txt") == "User-agent: *\nAllow: /\nSitemap: https://almanac.example.org/sitemap.xml\n"
-    assert sectioned.text("robots.txt") == "User-agent: *\nAllow: /\nSitemap: https://ledger.example.org/sitemap-index.xml\n"
+    assert flat.text("robots.txt") == "User-agent: *\nAllow: /\nDisallow: /_story-history/\nSitemap: https://almanac.example.org/sitemap.xml\n"
+    assert sectioned.text("robots.txt") == "User-agent: *\nAllow: /\nDisallow: /_story-history/\nSitemap: https://ledger.example.org/sitemap-index.xml\n"
     assert 'name="robots"' not in flat.text("orchids.html")
 
 

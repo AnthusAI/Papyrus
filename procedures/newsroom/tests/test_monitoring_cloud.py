@@ -258,10 +258,11 @@ def test_template_inventory(template):
             "Custom::DeadmanStart", "Custom::RouterConfig"}
 
 
-def test_template_runs_the_ttab_monitor_daily_and_routes_it_hourly(template):
+def test_template_runs_the_ttab_monitor_in_the_eastern_monitoring_windows(template):
     collect, route = template["TtabCollectSchedule"]["Properties"], template["TtabRouteSchedule"]["Properties"]
     assert collect["Target"]["Input"] == '{"monitorId":"ttab"}' and route["Target"]["Input"] == '{"monitorId":"ttab"}'
-    assert collect["ScheduleExpression"] == "rate(6 hours)" and route["ScheduleExpression"] == "cron(41 * * * ? *)"
+    assert collect["ScheduleExpression"] == "cron(0 3,15 * * ? *)" and route["ScheduleExpression"] == "cron(41 3,15 * * ? *)"
+    assert collect["ScheduleExpressionTimezone"] == route["ScheduleExpressionTimezone"] == "America/New_York"
     assert "DeadLetterConfig" in collect["Target"] and "DeadLetterConfig" in route["Target"]
 
 
@@ -271,7 +272,7 @@ def test_template_function_and_schedule(template):
     assert PARAMETERS["ReservedConcurrency"]["Default"] == 1 and function["Runtime"] == "python3.13"
     assert function["MemorySize"] == 256 and function["Timeout"] == 120
     schedule = template["CollectSchedule"]["Properties"]
-    assert schedule["ScheduleExpression"] == "rate(15 minutes)" and schedule["FlexibleTimeWindow"] == {"Mode": "OFF"}
+    assert schedule["ScheduleExpression"] == "cron(0 3,15 * * ? *)" and schedule["ScheduleExpressionTimezone"] == "America/New_York" and schedule["FlexibleTimeWindow"] == {"Mode": "OFF"}
     assert schedule["Target"]["RetryPolicy"]["MaximumRetryAttempts"] >= 1 and "DeadLetterConfig" in schedule["Target"]
     assert template["MonitoringTable"]["DeletionPolicy"] == "Retain"
     assert template["MonitoringTable"]["UpdateReplacePolicy"] == "Retain"

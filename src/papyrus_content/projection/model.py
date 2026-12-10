@@ -70,8 +70,6 @@ class ProjectionReport:
     item_paths: list[str] = field(default_factory=list)
     written: list[str] = field(default_factory=list)
     deleted: list[str] = field(default_factory=list)
-    redirects_written: int = 0
-    redirects_deleted: int = 0
     invalidated: list[str] = field(default_factory=list)
     unpurged: list[str] = field(default_factory=list)
     #: Targeted mode only: request paths not purged because the call was over ``maxInvalidationPaths``.
@@ -84,10 +82,8 @@ class ProjectionReport:
     unchanged: list[str] = field(default_factory=list)
     #: Items whose content could not be rendered (a deploy-time render only): ``{itemId, slug, error}``. Their pages are left as they are.
     unrenderable: list[dict] = field(default_factory=list)
-    #: A whole-site render only: how many redirects the redirect store holds when it ends, and how many of them this render wrote for a path a page left (a
-    #: Story that moved to its id address leaves its slug address, its Markdown twin and its aliases as legacy sources).
-    redirect_store_count: int = 0
-    legacy_sources: int = 0
+    #: An item-pages pass that stopped before the end (``project_item_pages`` with ``out_of_time``): the last item it rendered, where the next part resumes.
+    resume_after: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -99,8 +95,6 @@ class ProjectionReport:
             "written": len(self.written),
             "unchanged": len(self.unchanged),
             "deleted": len(self.deleted),
-            "redirectsWritten": self.redirects_written,
-            "redirectsDeleted": self.redirects_deleted,
             "invalidated": len(self.invalidated),
             "unpurged": len(self.unpurged),
             "invalidationCapped": len(self.invalidation_capped),
