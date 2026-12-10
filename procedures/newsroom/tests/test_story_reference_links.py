@@ -1,4 +1,4 @@
-"""`papyrus stories link-story --reference`: a story points a reader to an accepted Reference with the directional `see_also` edge."""
+"""`papyrus stories related link --reference`: a story points a reader to an accepted Reference with the directional `see_also` edge."""
 from __future__ import annotations
 
 import json

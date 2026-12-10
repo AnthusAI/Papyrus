@@ -263,12 +263,12 @@ def same_loaded(context):
 
 @when("an agent shows the site's design system")
 def show(context):
-    _run_grammar(context, ["figures", "show-design-system"])
+    _run_grammar(context, ["figures", "design", "show"])
 
 
 @when("an agent shows the site's design system as JSON")
 def show_json(context):
-    _run_grammar(context, ["figures", "show-design-system", "--json"])
+    _run_grammar(context, ["figures", "design", "show", "--json"])
 
 
 @then('the printed JSON has version {number:d}, the setting requireDarkFigures true and the figure role "{role}"')
@@ -470,7 +470,7 @@ def native_title(context, title):
 
 @when("an agent shows the site's design system with its guide")
 def show_with_guide(context):
-    _run_grammar(context, ["figures", "show-design-system", "--guide"])
+    _run_grammar(context, ["figures", "design", "show", "--guide"])
 
 
 @then('the folder "{pulled}" holds the files of "{original}" except the hidden file, with the same bytes')

@@ -1,4 +1,4 @@
-"""`papyrus stories suggest-links` and `papyrus knowledge concepts related` (the handler `knowledge_concept_related`): read only, two hops, rarity weighted, exclusions, closed agent tools."""
+"""`papyrus stories links suggest` and `papyrus knowledge related list` (the handler `knowledge_concept_related`): read only, two hops, rarity weighted, exclusions, closed agent tools."""
 from __future__ import annotations
 
 import contextlib
@@ -74,7 +74,7 @@ class SuggestTests(unittest.TestCase):
         everything = {item["id"] for kind in result["candidates"].values() for item in kind}
         self.assertTrue({"s0", "s3", "s5", "ref-3", "ref-4"}.isdisjoint(everything), everything)
         self.assertEqual(result["linkedStories"], 1)
-        self.assertIn("papyrus stories link-story s0 --to s1", articles[0]["command"])
+        self.assertIn("papyrus stories related link s0 --to s1", articles[0]["command"])
         self.assertEqual({item["id"] for item in result["candidates"]["references"]}, {"ref-1", "ref-2"})
         self.assertIn("--reference ref-1", result["candidates"]["references"][0]["command"])
 
@@ -117,12 +117,12 @@ class RelatedTests(unittest.TestCase):
 
 class CommandAndToolTests(unittest.TestCase):
     def run_command(self, *words):
-        """`papyrus stories suggest-links ...` through the grammar, on the signed-in lane, against the fake site."""
+        """`papyrus stories links suggest ...` through the grammar, on the signed-in lane, against the fake site."""
         from papyrus_content import grammar_cli
 
         out = io.StringIO()
         with mock.patch.dict("os.environ", {"PAPYRUS_GRAPHQL_AUTH": "user"}):
-            status = grammar_cli.run(["stories", "suggest-links", *words], client=site(), out=out, err=io.StringIO())
+            status = grammar_cli.run(["stories", "links", "suggest", *words], client=site(), out=out, err=io.StringIO())
         self.assertEqual(status, 0)
         return out.getvalue()
 
@@ -130,7 +130,7 @@ class CommandAndToolTests(unittest.TestCase):
         text = self.run_command("s0")
         self.assertIn("See also (articles)", text)
         self.assertIn("Related findings (references)", text)
-        self.assertIn("papyrus stories link-story s0 --to s1", text)
+        self.assertIn("papyrus stories related link s0 --to s1", text)
         data = json.loads(self.run_command("s0", "--json", "--kinds", "articles"))["result"]
         self.assertEqual(list(data["candidates"]), ["articles"])
         from papyrus_content.command_runner import Principal, StaffReads

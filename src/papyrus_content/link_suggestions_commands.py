@@ -1,4 +1,4 @@
-"""`papyrus stories suggest-links` and `stories suggest-associations` (read only; docs/story-reporting.md, "Suggesting related content")."""
+"""`papyrus stories links suggest` and `stories suggest-associations` (read only; docs/story-reporting.md, "Suggesting related content")."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def stories_suggest_associations(flags: list[str]) -> None:
 
     Read only; writes nothing, needs no embedding key. Builds one query from the item (title, summary, first ~300 words of the body) and finds the accepted concepts
     its text names (name, alias or #hashtag, whole words only; ranked by rarity and position), plus the concepts nearest by meaning when this shell has an embedding
-    key and a vector index (otherwise one line says it was name-only). Those concepts seed the `stories suggest-links` pass, so related articles, posts and
+    key and a vector index (otherwise one line says it was name-only). Those concepts seed the `stories links suggest` pass, so related articles, posts and
     References are ranked even for an untagged item. Every concept and candidate carries the exact command that links it."""
     from .association_suggestions import suggest_associations
 

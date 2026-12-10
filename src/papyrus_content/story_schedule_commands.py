@@ -1,4 +1,4 @@
-"""The columns of one schedule row, shared by ``papyrus stories list-scheduled`` and the text of the schedule on ``stories show`` (docs/scheduled-publishing.md)."""
+"""The columns of one schedule row, shared by ``papyrus stories scheduled list`` and the text of the schedule on ``stories show`` (docs/scheduled-publishing.md)."""
 
 from __future__ import annotations
 

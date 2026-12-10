@@ -226,6 +226,23 @@ def lists_guides(context):
     assert out.index("Workflow guides") < out.index("getting-started") < out.index("Older task recipes") < out.index("write-story")
 
 
+VERSIONS = {"versions": [{"id": "story-1-v1", "versionNumber": 1, "versionState": "draft"}]}
+
+
+@given('the hosted handler of "stories versions list" answers with one saved version')
+def versions_handler(context):
+    _world(context)
+    started = patch.object(command_runner.StaffReads, "story_versions_list", lambda self, principal, **arguments: dict(VERSIONS))
+    started.start()
+    context.add_cleanup(started.stop)
+
+
+@then("the CLI succeeds with the answer of the hosted handler")
+def succeeds_with_the_answer(context):
+    assert context.grammar_cli.status == 0, context.grammar_cli.err
+    assert json.loads(context.grammar_cli.out)["result"] == VERSIONS, context.grammar_cli.out
+
+
 @then('the CLI output is the envelope the papyrus tool returns for "{command}"')
 def same_envelope(context, command):
     staff = command_runner.StaffReads(Backend())

@@ -364,11 +364,11 @@ A generated story (a monitor story, a trend story, a synthesized idea) is always
 - Every Reference it cites is linked `based_on`. Because that link is how a Reference counts as covered, a Reference with an idea, an active story or a spiked idea is never drafted again, by any path.
 - A body that copies a cited Reference's captured text is refused before anything is written (the same copy guard as every story made from a Reference).
 - Filing the same idea again finds the Item that exists (its id comes from the Reference lineages it cites).
-- An editor accepts an idea by moving it forward and declines it by moving it to `spiked` with a reason (`papyrus stories move-stage`, or the Stories board); the reason is recorded on the Item's `stageMoves`. There is no accept or reject on a record for ideas.
+- An editor accepts an idea by moving it forward and declines it by moving it to `spiked` with a reason (`papyrus stories set-stage`, or the Stories board); the reason is recorded on the Item's `stageMoves`. There is no accept or reject on a record for ideas.
 - `papyrus ideas convert-old-proposals [--write]` is a one-time, per-site conversion of the open `story_draft` Proposals filed before ideas became Items into idea Items. It is a dry run unless `--write`, skips decided Proposals, ones whose References already have a story, and duplicates, and leaves the Proposals as they are. It needs an editor `papyrus login` session (an operator cannot read Proposals). The `Proposal` model stays for the Proposals queue (renames, merges, new concepts, reader-filed proposals) and reader steering.
 ### The editorial gate
 
-With `--store items` every idea is checked against the site's editorial policies (the same composed pack `papyrus guidelines run-editorial-checks` uses, rules lane and judgment lane) before it is filed.
+With `--store items` every idea is checked against the site's editorial policies (the same composed pack `papyrus guidelines checks run` uses, rules lane and judgment lane) before it is filed.
 
 - An **error-severity violation refuses the filing**: nothing is written, and the run's `invalid[]` records `editorial_check_failed` with the findings, as the citation check does.
 - Warnings and notes stay with the Item (`generated.check`: counts by severity, the findings, the lanes) and are stored as the Item's editorial check run. The batch review lists clean ideas first.

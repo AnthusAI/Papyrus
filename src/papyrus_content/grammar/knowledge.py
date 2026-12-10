@@ -10,7 +10,7 @@ GROUP = Group("knowledge", "Knowledge & Distribution", "Concepts, sections, doct
                # --- knowledge operator commands (legacy-routes slice) ---
                "runs": "The knowledge run: its cloud stages, results and undo.", "snapshot": "The public knowledge files of a site.",
                "corpus": "The site's published items as a corpus, and the knowledge index.", "ontology": "Ontology maintenance.",
-               "topics": "Topic and category steering.", "signals": "Signal and trend reports.", "wiki": "The public wiki pages."},
+               "topics": "Topic and category steering.", "signals": "Signal and trend reports.", "wiki": "The public wiki pages.", "related": "The Concepts near a Concept."},
               # --- end knowledge operator commands ---
               cli_migrated=True)
 
@@ -47,10 +47,10 @@ VERBS: tuple[Verb, ...] = (
          ('papyrus knowledge concepts search "city council"', "papyrus knowledge concepts search --list"), sub_noun="concepts", positionals=(QUERY,)),
     Verb("knowledge:concepts-show", "knowledge", "show", "Discover", "Read one Concept.",
          "Read a Concept by its id.", ("papyrus knowledge concepts show concept-42",), sub_noun="concepts", positionals=(RID,)),
-    Verb("knowledge:concepts-related", "knowledge", "related", "Discover", "Find the Concepts near one Concept.",
+    Verb("knowledge:related-list", "knowledge", "list", "Discover", "Find the Concepts near one Concept.",
          "List the Concepts near a Concept, with the reason: links an editor confirmed (with the explanation they wrote), aliases, and Concepts that appear together with it on Stories and References. "
          "The Concept is found exactly, by node key, #hashtag, name or alias; it is never created or matched loosely. --limit sets how many (default 15).",
-         ("papyrus knowledge concepts related city-council",), sub_noun="concepts", positionals=(CONCEPT,)),
+         ("papyrus knowledge related list city-council",), sub_noun="related", positionals=(CONCEPT,)),
     Verb("knowledge:concepts-adopt", "knowledge", "adopt", "Curate", "Adopt a proposed Concept.",
          f"Accept a proposed Concept and confirm the mentions found for it. The same as proposals approve concept:<node key>. {REVISION_HELP} {ACTOR_HELP} Name the Concept by node key, id or lineage id.",
          ("papyrus knowledge concepts adopt person--ada-lovelace --revision 2026-12-07T10:00:00Z",), sub_noun="concepts", positionals=(CONCEPT,), flags=REVISION_FLAG),
@@ -216,5 +216,5 @@ def _related(result: dict, arguments: dict) -> list[str]:
 TEXT_RENDERERS = {
     "knowledge proposals list": tolerant(lambda result, arguments: _rows(result, "proposals")),
     "knowledge relations list": tolerant(lambda result, arguments: _rows(result, "relations")),
-    "knowledge concepts related": _related,
+    "knowledge related list": _related,
 }

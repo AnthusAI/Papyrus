@@ -16,7 +16,7 @@ A folder can also be a design system in the *native* layout, the one a Claude de
 names the publication), ``tokens.json``, a ``figures.json`` holding the same keys as ``mapping.json`` (its tokens are ``tokens.json``), the
 brand book ``README.md`` with any further ``*.md`` sections, component guidelines ``components/NAME/README.md`` with their previews, the fonts and
 the examples. The brand book and the guidelines are the design system's *guide*: they are kept with it and an agent reads them before drawing
-(``papyrus figures show-design-system --guide``).
+(``papyrus figures design show --guide``).
 """
 from __future__ import annotations
 

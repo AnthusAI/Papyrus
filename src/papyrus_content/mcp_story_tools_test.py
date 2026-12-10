@@ -149,7 +149,7 @@ def test_versions_are_metadata_only_and_one_versions_text_is_read_on_demand():
     old = current(id="x-v1", versionNumber=1, versionState="superseded", bodyMarkus="Old body.", changeReason="first", versionCreatedBy="ana", versionCreatedAt="2026-12-01")
     site = Site(versions=[old, current()])
     staff = StaffReads(site)
-    listing = run_command(EDITOR, "stories list-versions", {"lineageId": "x"}, staff=staff)["versions"]
+    listing = run_command(EDITOR, "stories versions list", {"lineageId": "x"}, staff=staff)["versions"]
     assert [v["versionNumber"] for v in listing] == [3, 1]
     assert listing[1]["changeReason"] == "first" and listing[1]["revision"] and listing[1]["starRating"] == 3
     for version in listing:
@@ -163,7 +163,7 @@ def test_versions_are_metadata_only_and_one_versions_text_is_read_on_demand():
 
 def test_next_is_compact_runnable_here_and_knows_the_story_is_rated():
     staff = StaffReads(Site(versions=[current(stage="copywriting", status="draft")]))
-    procedure = run_command(EDITOR, "stories next-steps", {"lineageId": "x"}, staff=staff)["procedure"]
+    procedure = run_command(EDITOR, "stories procedure show", {"lineageId": "x"}, staff=staff)["procedure"]
     text = json.dumps(procedure)
     assert len(text) < 4000
     for unrunnable in ("papyrus ", ".agents/", "docs/", "SKILL.md", "--story"):
@@ -173,7 +173,7 @@ def test_next_is_compact_runnable_here_and_knows_the_story_is_rated():
     assert steps["draft"]["command"] == "stories save-revision" and steps["fact_check"]["command"] is None
     assert procedure["next"]["key"] == next(step["key"] for step in procedure["steps"] if step["state"] not in ("done", "skipped", "not_applicable"))
     assert "role" not in procedure["next"]
-    verbose = run_command(EDITOR, "stories next-steps", {"lineageId": "x", "verbose": True}, staff=staff)["procedure"]
+    verbose = run_command(EDITOR, "stories procedure show", {"lineageId": "x", "verbose": True}, staff=staff)["procedure"]
     assert verbose["steps"][0]["role"] and "papyrus " not in json.dumps(verbose)
 
 
@@ -181,10 +181,10 @@ def test_next_names_only_commands_the_site_runs():
     from .story_next_commands import suggestion_words
 
     staff = StaffReads(Site(versions=[current(stage="copywriting", status="draft", starRating=None, starRatedBy=None)]))
-    full = run_command(EDITOR, "stories next-steps", {"lineageId": "x"}, staff=staff)
+    full = run_command(EDITOR, "stories procedure show", {"lineageId": "x"}, staff=staff)
     assert full["suggest"] and any(line["command"].startswith("papyrus stories set-rating") for line in full["suggest"])
     staff.available_commands = frozenset(staff.available_commands - {"stories save-revision", "stories set-rating"})
-    trimmed = run_command(EDITOR, "stories next-steps", {"lineageId": "x"}, staff=staff)
+    trimmed = run_command(EDITOR, "stories procedure show", {"lineageId": "x"}, staff=staff)
     assert not [line for line in trimmed["suggest"] if " stories save-revision " in line["command"] or " stories set-rating " in line["command"]]
     assert {step["key"]: step["command"] for step in trimmed["procedure"]["steps"]}["draft"] is None
     assert {step["key"]: step["command"] for step in full["procedure"]["steps"]}["draft"] == "stories save-revision"
@@ -194,7 +194,7 @@ def test_next_names_only_commands_the_site_runs():
 
 
 def test_next_reports_an_unrated_story_as_not_rated():
-    steps = run_command(EDITOR, "stories next-steps", {"lineageId": "x"}, staff=StaffReads(Site(versions=[current(starRating=None, starRatedBy=None)])))["procedure"]["steps"]
+    steps = run_command(EDITOR, "stories procedure show", {"lineageId": "x"}, staff=StaffReads(Site(versions=[current(starRating=None, starRatedBy=None)])))["procedure"]["steps"]
     assert {step["key"]: step["state"] for step in steps}["rated"] == "not_done"
 
 
@@ -205,7 +205,7 @@ def test_tools_raise_distinct_errors_that_name_the_record_or_the_field():
     with pytest.raises(NotFound) as missing:
         run_command(EDITOR, "stories show", {"lineageId": "does-not-exist-123"}, staff=staff)
     assert missing.value.code == "not_found" and "'does-not-exist-123' was not found" in missing.value.message
-    for words in ("stories list-versions", "stories next-steps"):
+    for words in ("stories versions list", "stories procedure show"):
         with pytest.raises(NotFound):
             run_command(EDITOR, words, {"lineageId": "gone"}, staff=staff)
     with pytest.raises(InvalidArgument) as bad:

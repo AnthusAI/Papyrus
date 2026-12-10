@@ -185,7 +185,7 @@ The feed shows a Reference only if it has the keys, whatever its source. Every c
 
 | Source | Writer |
 | --- | --- |
-| `papyrus references add`, `papyrus references create-from-catalog`, assignment registration, email submission (`papyrus_newsroom/email_submissions.py`), Slack and console chat `Reference.create` (`papyrus_newsroom/newsroom.py`), named imports | `catalog.reference_record`, through `build_reference_catalog_registration_records` |
+| `papyrus references create`, `papyrus references create-from-catalog`, assignment registration, email submission (`papyrus_newsroom/email_submissions.py`), Slack and console chat `Reference.create` (`papyrus_newsroom/newsroom.py`), named imports | `catalog.reference_record`, through `build_reference_catalog_registration_records` |
 | Monitor delivery (`papyrus-monitoring-worker`) | `monitoring_intake.ReferenceIntake`, through `catalog.reference_record` |
 | Console and email hand-off Lambda (`intakePendingReferences`, `intakeEmailSubmissionReferences`) | `reference_intake.find_or_create_source_reference`, through `catalog.reference_record` |
 | Accession (next version, or a replacement lineage) | `accession.py` |

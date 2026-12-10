@@ -1,4 +1,4 @@
-"""The guideline file form and papyrus guidelines check-files (features_backend/guidelines/guidelines-files.feature). Files in a temporary folder; the network is closed."""
+"""The guideline file form and papyrus guidelines files check (features_backend/guidelines/guidelines-files.feature). Files in a temporary folder; the network is closed."""
 from __future__ import annotations
 
 import contextlib
@@ -132,7 +132,7 @@ def _check(context, *flags):
         raise AssertionError("the offline check opened a network connection")
 
     with patch.object(socket.socket, "connect", closed), patch("papyrus_content.graphql_authoring.create_authoring_client", side_effect=closed), contextlib.redirect_stdout(out):
-        context.status = grammar_cli.run(["guidelines", "check-files", str(_folder(context)), str(context.gl_target), *flags, "--json"], client=object(), out=out, err=io.StringIO())
+        context.status = grammar_cli.run(["guidelines", "files", "check", str(_folder(context)), str(context.gl_target), *flags, "--json"], client=object(), out=out, err=io.StringIO())
     context.answer = json.loads(out.getvalue())
     if context.answer["ok"]:   # the command's own answer: the checks' result, and whether an error guideline found something
         context.answer = {"ok": context.answer["result"]["ok"], "op": "guidelines_check", "result": context.answer["result"], "warnings": []}
@@ -236,7 +236,7 @@ def step_unchecked(context):
     assert "result" not in context.answer
 
 
-@when('an agent runs "papyrus guidelines check-files --help" with no site and no sign-in')
+@when('an agent runs "papyrus guidelines files check --help" with no site and no sign-in')
 def step_help(context):
     from papyrus import cli
 
@@ -246,7 +246,7 @@ def step_help(context):
     with patch.dict(os.environ, environment, clear=True), patch("papyrus_content.graphql_authoring.create_authoring_client", side_effect=lambda *a, **k: opened.append(1)), \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            context.status = cli.main(["guidelines", "check-files", "--help"])
+            context.status = cli.main(["guidelines", "files", "check", "--help"])
         except SystemExit as stop:
             context.status = int(stop.code or 0)
     context.help_output, context.opened = out.getvalue(), opened

@@ -5,7 +5,7 @@ Add a source, find a Reference, read what was captured, read its current version
 Add a source by its address. It is approved at once and never waits in the queue; the answer says it was added by hand. `--stars` (1 to 5) and `--section` are optional and are applied in the same command. The command returns as soon as the Reference is recorded; its text capture, preview and prediction continue on the site, and `references show` prints their progress:
 
 ```
-papyrus references add https://example.org/report --title "City budget report" --rationale "Primary source for the budget story" --stars 4 --section security
+papyrus references create https://example.org/report --title "City budget report" --rationale "Primary source for the budget story" --stars 4 --section security
 ```
 
 Search for candidates and open one:
@@ -13,7 +13,7 @@ Search for candidates and open one:
 ```
 papyrus references search "climate bill" --limit 10
 papyrus references show ref-123
-papyrus references read-text ref-123 --length 5000
+papyrus references text show ref-123 --length 5000
 ```
 
 `read-text` prints a slice of the captured text with its total length and the offset to read next (`--offset`). `show` prints the `--version-id` and `--revision` to quote. Run the decision with papyrus_write:
@@ -31,8 +31,8 @@ File an accepted Reference in a section, and tag it with a Concept that already 
 
 ```
 papyrus references set-section ref-123 --version-id v-9 --revision 2026-12-07T10:00:00Z --section security
-papyrus references link-concept ref-123 --concept "city council"
-papyrus references unlink-concept ref-123 --concept "city council" --note "Not about the council"
+papyrus references concepts link ref-123 --concept "city council"
+papyrus references concepts unlink ref-123 --concept "city council" --note "Not about the council"
 ```
 
 `link-concept` never creates a Concept: find one with `papyrus knowledge concepts search`. `unlink-concept` rejects the tag, so it records who removed it and why.
@@ -65,7 +65,7 @@ papyrus references list --status pending --limit 10
 - If a source reports `timed out`, run the identical command again.
 - Each Reference id looks like `reference-knowledge-corpus-ai-ml-research-url-<64 hex>-v1`. Within about five minutes the router captures the text and writes the summary and the prediction.
 - `--ingestion-rationale TEXT` supplies one rationale for every item that has none (an item's own `ingestion_rationale` wins). Every item still needs a `title`: `Every source needs a title and ingestion rationale.` is the error when either is missing.
-- Capture can fail quietly: a site that refuses the request (`blocked`, `http_4xx`) leaves no text and no summary, and a script-heavy page can be cut. Check with `papyrus references read-text ID` before you rely on a Reference.
+- Capture can fail quietly: a site that refuses the request (`blocked`, `http_4xx`) leaves no text and no summary, and a script-heavy page can be cut. Check with `papyrus references text show ID` before you rely on a Reference.
 - **SEC filings (sec.gov):** EDGAR refuses anonymous automated requests (`Your Request Originates from an Undeclared Automated Tool`). Its rule is a declared `User-Agent` that names the requester and a contact. Never invent an address and never put a real one in a file you commit. Ask the person for a contact, or use the one configured for the site. Prefer the SEC's structured endpoints for deal terms and financials: `https://data.sec.gov/submissions/CIK##########.json` (the filing list) and `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json` (reported values), sent with that declared `User-Agent`, over reading a 300,000-character 10-K page. A filing page captured by the router is cut at about 400 KB of HTML, before the notes to the financial statements.
 - Do **not** use `references prepare-catalog` signed in: it needs a local steering config and prints `Unknown --corpus-key: ai-ml-research`.
 
@@ -73,12 +73,12 @@ papyrus references list --status pending --limit 10
 **Lane:** both. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus references link-concept REFERENCE_ID --concept "License plate readers"
-papyrus references unlink-concept REFERENCE_ID --concept "License plate readers" --note "Not about it"
-papyrus stories link-concept LINEAGE --concept "License plate readers"
+papyrus references concepts link REFERENCE_ID --concept "License plate readers"
+papyrus references concepts unlink REFERENCE_ID --concept "License plate readers" --note "Not about it"
+papyrus stories concepts link LINEAGE --concept "License plate readers"
 ```
 
-Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one**. An unknown name lists the closest accepted concepts; a concept already tagged prints `exists` and writes nothing. A name that two concepts share (`prompt injection` is both `topic--prompt-injection` and `editor_concept--prompt-injection`) is refused: pass the node key. A concept with no public wiki page prints a `warning` line (the tag is kept; the page just shows no link until a page exists). Output row: `references link-concept REFERENCE NODEKEY NAME [no public page] dry run|write|exists`.
+Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one**. An unknown name lists the closest accepted concepts; a concept already tagged prints `exists` and writes nothing. A name that two concepts share (`prompt injection` is both `topic--prompt-injection` and `editor_concept--prompt-injection`) is refused: pass the node key. A concept with no public wiki page prints a `warning` line (the tag is kept; the page just shows no link until a page exists). Output row: `references concepts link REFERENCE NODEKEY NAME [no public page] dry run|write|exists`.
 
 ## Create a concept while linking the first Reference
 **Lane:** editor. **Writes:** yes; `--dry-run` previews.
@@ -93,7 +93,7 @@ This is the only way an editor makes a concept from the CLI (a command-line comm
 **Lane:** editor.
 
 ```sh
-papyrus references link-reference REFERENCE_A --to REFERENCE_B --predicate supports --note "Same case, second source"
+papyrus references related link REFERENCE_A --to REFERENCE_B --predicate supports --note "Same case, second source"
 ```
 
 Predicates: `related_to`, `cites`, `supports`, `contradicts`. There is no command to update or remove a link; running it again with the same predicate changes nothing (see "Not built yet").
@@ -120,10 +120,10 @@ papyrus knowledge concepts merge person--musk --into person--elon-musk --revisio
 **Lane:** both. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role cited --citation-key lemley2026
-papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role consulted --note "Read, not used"
-papyrus stories link-story LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"
-papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role consulted --note "Primary filing"
+papyrus stories references link LINEAGE --reference REFERENCE_ID --role cited --citation-key lemley2026
+papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "Read, not used"
+papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"
+papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "Primary filing"
 ```
 
 Roles: `consulted`, `cited`, `based_on`. `--citation-key KEY` stores the key on the link: `stories show` lists it beside the Reference, and the story-writing drafts cite the Reference by it. Give it when you link a Reference the body cites, using the key the body's citation uses; without it the link carries no key (`stories show` leaves the column empty) and the drafts make one from the Reference's lineage id. `stories create --reference ID` links `based_on` at creation. `link-story --reference` (see also) needs an **accepted** Reference: a pending one is refused and nothing is written. A link in either direction counts as the same link.

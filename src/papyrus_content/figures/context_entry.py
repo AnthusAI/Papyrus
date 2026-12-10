@@ -13,8 +13,8 @@ def design_system_entry(client, store: GuidelineStore | None = None) -> dict | N
         return None
     text = (
         f"This site has a design system for figures (diagrams, charts and illustrations): version {row.get('versionNumber')}, {row.get('contentHash')}. "
-        "Its tokens, fonts, role mapping, worked examples and any guide (brand book and component guidelines) are backend data. Read it with `papyrus figures show-design-system`, read its guide with `--guide` when it lists one, and look at its worked examples before drawing "
+        "Its tokens, fonts, role mapping, worked examples and any guide (brand book and component guidelines) are backend data. Read it with `papyrus figures design show`, read its guide with `--guide` when it lists one, and look at its worked examples before drawing "
         "(`papyrus figures download-design-system DIR`). `papyrus figures render FOLDER` draws with it by default and always writes a light and a dark picture; both are mandatory. "
-        "Follow the figures skill and the rules in `papyrus figures show-rules`. Never invent a brand."
+        "Follow the figures skill and the rules in `papyrus figures rules show`. Never invent a brand."
     )
     return {"text": text, "row": row}

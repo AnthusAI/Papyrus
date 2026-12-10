@@ -1,6 +1,6 @@
 """The site's design system as backend data, under ``papyrus figures``:
 
-    papyrus figures show-design-system [--version N]
+    papyrus figures design show [--version N]
     papyrus figures download-design-system DIR [--version N] [--force]
     papyrus figures publish-design-system DIR --reason TEXT [--author-label NAME] [--dry-run]
 
@@ -8,7 +8,7 @@
 site stores into a folder, and ``publish-design-system`` publishes a design system folder (the site repository's, at deploy) as the next version.
 A folder is ``mapping.json``, its tokens file, the fonts it names, ``examples/NAME/figure.svg`` + ``figure.json``, and an optional ``settings.json``
 (``{"requireDarkFigures": true}``); or a design system in the native layout (``design-system.json``, ``figures.json``, ``tokens.json``, the brand book ``README.md``,
-``components/NAME/README.md``, the fonts and the examples), whose brand book and guidelines are kept as its guide (``show-design-system --guide``). ``figures render`` uses the stored design system when it is given no ``--design-system`` folder.
+``components/NAME/README.md``, the fonts and the examples), whose brand book and guidelines are kept as its guide (``figures design show --guide``). ``figures render`` uses the stored design system when it is given no ``--design-system`` folder.
 """
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ from papyrus_content.options import normalize_string, parse_options, resolve_mut
 from . import records
 from .design_system import DesignSystemError, DirectorySource
 
-NONE_SAYS = ("figures\tshow-design-system\tnone\tThis site has no design system. Draw with `papyrus figures render FOLDER --neutral-default` and tell the person you did, or ask for one. "
+NONE_SAYS = ("figures\tdesign-show\tnone\tThis site has no design system. Draw with `papyrus figures render FOLDER --neutral-default` and tell the person you did, or ask for one. "
              "A site repository publishes one with `papyrus figures publish-design-system DIR --reason TEXT`.")
 NEXT = "`papyrus figures download-design-system DIR` writes these files to a folder; `papyrus figures render FOLDER` draws with this design system."
-GUIDE_NEXT = "Read the guide before you draw: `papyrus figures show-design-system --guide` prints the brand book and the component guidelines."
+GUIDE_NEXT = "Read the guide before you draw: `papyrus figures design show --guide` prints the brand book and the component guidelines."
 
 
 def _folder_and_flags(tokens: list[str], command: str) -> tuple[str, dict]:
@@ -68,20 +68,20 @@ def read_stored(opened, version: int | None):
 
 
 def show_lines(info: dict | None) -> list[str]:
-    """The lines ``figures show-design-system`` prints: one tab-separated line per fact, or that the site has none."""
+    """The lines ``figures design show`` prints: one tab-separated line per fact, or that the site has none."""
     if info is None:
         return [NONE_SAYS]
     return [
-        f"figures\tshow-design-system\t{info['publication'] or 'this site'}\tversion {info['version']}\t{info['itemId']}",
-        f"figures\tshow-design-system\tsaved\t{info['savedBy']}\t{info['savedAt']}\t{info['reason']}",
-        f"figures\tshow-design-system\tcontent hash\t{info['contentHash']}",
-        f"figures\tshow-design-system\tfigure roles\t{', '.join(info['figureRoles'])}",
-        f"figures\tshow-design-system\ttype roles\t{', '.join(info['typeRoles'])}",
-        f"figures\tshow-design-system\tfonts\t{', '.join(f'{name} ({entry['byteSize']} bytes)' for name, entry in info['fonts'].items()) or 'none (a generic font family)'}",
-        f"figures\tshow-design-system\texamples\t{', '.join(info['examples']) or 'none'}",
-        f"figures\tshow-design-system\tsettings\t{', '.join(f'{key} = {str(value).lower()}' for key, value in info['settings'].items()) or 'none set'}",
-        f"figures\tshow-design-system\tguide\t{', '.join(info.get('guide') or []) or 'none (a design system in the mapping layout has no guide)'}",
-        f"figures\tshow-design-system\tnext\t{NEXT if not info.get('guide') or info.get('guideText') else NEXT + ' ' + GUIDE_NEXT}",
+        f"figures\tdesign-show\t{info['publication'] or 'this site'}\tversion {info['version']}\t{info['itemId']}",
+        f"figures\tdesign-show\tsaved\t{info['savedBy']}\t{info['savedAt']}\t{info['reason']}",
+        f"figures\tdesign-show\tcontent hash\t{info['contentHash']}",
+        f"figures\tdesign-show\tfigure roles\t{', '.join(info['figureRoles'])}",
+        f"figures\tdesign-show\ttype roles\t{', '.join(info['typeRoles'])}",
+        f"figures\tdesign-show\tfonts\t{', '.join(f'{name} ({entry['byteSize']} bytes)' for name, entry in info['fonts'].items()) or 'none (a generic font family)'}",
+        f"figures\tdesign-show\texamples\t{', '.join(info['examples']) or 'none'}",
+        f"figures\tdesign-show\tsettings\t{', '.join(f'{key} = {str(value).lower()}' for key, value in info['settings'].items()) or 'none set'}",
+        f"figures\tdesign-show\tguide\t{', '.join(info.get('guide') or []) or 'none (a design system in the mapping layout has no guide)'}",
+        f"figures\tdesign-show\tnext\t{NEXT if not info.get('guide') or info.get('guideText') else NEXT + ' ' + GUIDE_NEXT}",
     ] + [line for name, text in (info.get("guideText") or {}).items() for line in (f"", f"===== {name} =====", *text.splitlines())]
 
 

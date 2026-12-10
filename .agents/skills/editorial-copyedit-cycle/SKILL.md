@@ -2,7 +2,7 @@
 name: editorial-copyedit-cycle
 description: >
   Copy-edit Papyrus articles against the site's editorial policies with Humanus:
-  `papyrus guidelines run-editorial-checks` (rule and judgment lanes), `papyrus guidelines suggest-rewrite`
+  `papyrus guidelines checks run` (rule and judgment lanes), `papyrus guidelines rewrites suggest`
   (rewrite options), a person's choice, then a new Papyrus version and, when
   authorized, a publish. Use when someone asks to check, lint, proofread or
   copy-edit a draft or recently published articles, to find AI-writing tells or
@@ -40,7 +40,7 @@ article editor.
 - **Load context and policies** before editing:
 
   ```bash
-  papyrus guidelines show-editorial-context --backend cloud --section SECTION_ID --format json
+  papyrus guidelines context show --backend cloud --section SECTION_ID --format json
   papyrus guidelines show-policy-pack --section SECTION_ID
   papyrus guidelines list-policies
   ```
@@ -81,7 +81,7 @@ article editor.
 2. **Check** (read-only):
 
    ```bash
-   papyrus guidelines run-editorial-checks --draft draft.md --section <section> > check.json
+   papyrus guidelines checks run --draft draft.md --section <section> > check.json
    ```
 
    The check runs everything a saved version gets, including the cross-story
@@ -123,8 +123,8 @@ article editor.
 4. **Suggest** for the findings worth fixing, or for any passage:
 
    ```bash
-   papyrus guidelines suggest-rewrite --draft draft.md --finding-id f-0123456789abcdef --note "shorter"
-   papyrus guidelines suggest-rewrite --draft draft.md --select "Exact passage from the draft."
+   papyrus guidelines rewrites suggest --draft draft.md --finding-id f-0123456789abcdef --note "shorter"
+   papyrus guidelines rewrites suggest --draft draft.md --select "Exact passage from the draft."
    ```
 
    The finding must come from the unchanged draft. A finding is rewritten as
@@ -169,7 +169,7 @@ article editor.
   `save-version` writes unless `--dry-run` is passed. Run the dry run first, then
   the real save. Every save checks the new version. If that check fails (for
   example an authorization error under IAM), the save still stands. Re-run
-  `papyrus guidelines check-version --item <lineage>-vN` from a signed-in session.
+  `papyrus guidelines versions check --item <lineage>-vN` from a signed-in session.
 - **Publish** only when a person authorized publishing these edits. Copy editing
   never publishes as a side effect:
 
@@ -181,7 +181,7 @@ article editor.
   the version has no media row for an image its body uses. Report it; do not
   hand-edit `MediaAsset` rows.
 - **Verify**: fetch the live page and look for an edited sentence. Check the
-  version list with `papyrus stories list-versions <lineage>`.
+  version list with `papyrus stories versions list <lineage>`.
 - **Roll back**: save the previous version's body as a new version and publish
   it.
 

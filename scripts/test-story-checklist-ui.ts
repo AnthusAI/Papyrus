@@ -180,7 +180,7 @@ const scenarios: Record<string, () => Promise<void>> = {
         assert.match(await step(page, "review_people").innerText(), /Findings: Reads clearly/);
         assert.equal(await step(page, "review_search").getAttribute("data-priority"), "Open");
         assert.match(await step(page, "research").innerText(), /Automatically, from the research packet/, "an automatic completion says where the proof came from");
-        assert.doesNotMatch(await panel(page).innerText(), /papyrus stories complete-step|Next:|\bevidence\b/, "no raw command and no jargon in the panel");
+        assert.doesNotMatch(await panel(page).innerText(), /papyrus stories steps complete|Next:|\bevidence\b/, "no raw command and no jargon in the panel");
         assert.equal(await cards.evaluateAll(nodes => nodes.every(node => /\b(Open|Done|Skipped|Not applicable)\b/i.test((node as HTMLElement).innerText))), true, "every state is a word as well as an icon");
         const icons = await cards.evaluateAll(nodes => nodes.map(node => getComputedStyle(node.querySelector(".issue-accent-priority")!, "::before").maskImage));
         assert.ok(icons.every(image => image.startsWith("url(")), "every state has a Lucide icon");

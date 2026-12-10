@@ -209,7 +209,7 @@ def unknown_site(context):
 @then("the result carries the commands the card may offer, in the site's words")
 def card_commands(context):
     offered = context.result["_meta"]["papyrus"]["availableCommands"]
-    assert {"stories show", "stories next-steps", "references approve", "references reject", "references set-rating", "reviews answer"} <= set(offered), offered
+    assert {"stories show", "stories procedure show", "references approve", "references reject", "references set-rating", "reviews answer"} <= set(offered), offered
 
 
 @then("a result that is not a Story or a Reference carries none")

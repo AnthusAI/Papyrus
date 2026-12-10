@@ -1,4 +1,4 @@
-"""Tagging a story or a Reference with a concept, rigidly: the shared resolver and wrapper behind ``stories link-concept``, ``references link-concept`` and the
+"""Tagging a story or a Reference with a concept, rigidly: the shared resolver and wrapper behind ``stories concepts link``, ``references concepts link`` and the
 ``papyrus_link_concepts`` agent tool, plus the audit behind ``check-links``.
 
 The edge is ``reference_links.link_item_concept`` / ``link_concept`` (docs/idea-context-packs.md section 2.2) with the one predicate ``CONCEPT_TAG_PREDICATE``

@@ -155,7 +155,7 @@ def _line(context, line):
 
 @then('the add is sent to the site with {stars:d} stars and the section "{section}"')
 def _parsed(context, stars, section):
-    assert context.parsed is not None and context.parsed.verb.route == "references:add", context.refusal
+    assert context.parsed is not None and context.parsed.verb.route == "references:create", context.refusal
     assert context.parsed.arguments["stars"] == stars and context.parsed.arguments["section"] == section and "rating" not in context.parsed.arguments, context.parsed.arguments
 
 
@@ -255,7 +255,7 @@ def _slice(context, offset, following):
 def _printed(context):
     from papyrus_content.grammar.references import TEXT_RENDERERS
 
-    lines = TEXT_RENDERERS["references read-text"](context.answer, {})
+    lines = TEXT_RENDERERS["references text show"](context.answer, {})
     assert lines[0].startswith("reference: ") and "next: --offset 6" in lines and lines[-2:] == ["---", "def"]
 
 

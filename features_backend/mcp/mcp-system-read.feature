@@ -7,7 +7,7 @@ Feature: Only the site's admin group reads the system through the papyrus tool
     Given a site with MCP and its builds configured
     And the person's sign-in carries the group "admin"
     And the build service reports a successful release job
-    When the person runs "system deployments status --limit 3" on the read tool
+    When the person runs "system deployments show --limit 3" on the read tool
     Then the answer lists the "cms" build with its job "7" as "SUCCEED"
     And the build service was asked for 3 jobs
 
@@ -15,7 +15,7 @@ Feature: Only the site's admin group reads the system through the papyrus tool
     Given a site with MCP and its builds configured
     And the site's cost ledger is configured
     And the person's sign-in carries the group "editor"
-    When the person runs "system costs summary" on the read tool
+    When the person runs "system costs show" on the read tool
     Then the answer is the error "forbidden" naming the site's admin group
     And nothing was read from the build service or the ledger
 
@@ -41,5 +41,5 @@ Feature: Only the site's admin group reads the system through the papyrus tool
     Given a site with MCP and its builds configured
     And the site serves the tenant "news"
     And the person's tenant sign-in for "elsewhere" carries the group "admin"
-    When the person runs "system deployments status" on the read tool
+    When the person runs "system deployments show" on the read tool
     Then the answer is the error "forbidden" naming the site's admin group

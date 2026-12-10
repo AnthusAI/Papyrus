@@ -66,7 +66,7 @@ relations (see docs/surfable-site.md); a hook that draws them is rendered again 
 
 ``page.related_references`` (item pages) is a tuple of the accepted References the Story points a reader to: "read this source too", a looser association
 than citing or consulting (those are the reporting trail and are not shown here). It is read from the Story's current ``see_also`` relations to a Reference
-(``papyrus stories link-story S --reference R``), newest linked first. Each is a plain mapping ``{referenceId, lineageId, title, url, host, image,
+(``papyrus stories related link S --reference R``), newest linked first. Each is a plain mapping ``{referenceId, lineageId, title, url, host, image,
 summary, medium, acceptedAt, note}``; ``image``, ``summary``, ``medium`` and ``note`` are ``None`` when there is none (``summary`` is the generated card
 summary, ``note`` the editor's or agent's note on the link), and the captured text is never included. Pending, recommended and rejected References are left
 out. It is empty on a wiki page, where the Story has none, and on a build that reads no relations. Adding, removing or retiring a link, or a Reference

@@ -219,7 +219,7 @@ def test_system_read_is_forbidden_for_an_editor_and_names_the_admin_group():
 
 def test_system_read_runs_for_an_admin_on_papyrus_only():
     staff = Recorder()
-    assert run(staff, "papyrus", command="system deployments status --limit 3") == {"ok": True, "result": {"handled": "system_deployments_status"}}
+    assert run(staff, "papyrus", command="system deployments show --limit 3") == {"ok": True, "result": {"handled": "system_deployments_status"}}
     assert staff.calls == [("system_deployments_status", {"limit": 3})]
     refused = run(staff, "papyrus_write", command="system config show")
     assert refused["error"]["code"] == "wrong_tool" and refused["error"]["message"] == "papyrus system config show reads. Run it with papyrus."
@@ -234,7 +234,7 @@ def test_system_group_is_hidden_from_an_editors_help():
     admin = Recorder()
     assert "  system " in run(admin, "papyrus", command="help")["result"]["text"]
     text = run(admin, "papyrus", command="system --help")["result"]["text"]
-    assert "deployments status" in text and "pages rerender" not in text   # the operator commands are never offered over the tools
+    assert "deployments show" in text and "pages rerender" not in text   # the operator commands are never offered over the tools
 
 
 def test_operator_verbs_are_cli_only():
@@ -253,7 +253,7 @@ def test_hosted_unavailable_verbs_are_unavailable():
     assert run(staff, "papyrus_write", command="images generate --use cover --brief x")["error"]["code"] == "unavailable"
     assert run(staff, "papyrus", command="figures render ./folder")["error"]["code"] == "unavailable"
     text = run(staff, "papyrus", command="images --help")["result"]["text"]
-    assert "show-candidate" in text and "generate" not in text and "apply" not in text
+    assert "candidates" in text and "generate" not in text and "apply" not in text
     assert "check" in run(staff, "papyrus", command="figures --help")["result"]["text"]
     assert "check-files" not in run(staff, "papyrus", command="guidelines --help")["result"]["text"]
     assert staff.calls == []
@@ -285,7 +285,7 @@ def test_meta_carries_the_runnable_card_commands_for_stories_show_and_references
         meta = {}
         assert call_tool(PRINCIPAL, "papyrus", {"command": command}, staff=staff, meta=meta)["ok"] is True
         assert meta == {"papyrus": {"availableCommands": list(CARD_COMMANDS)}}
-    for command in ("stories list-evidence s1", "stories list-versions s1", "help"):
+    for command in ("stories evidence list s1", "stories versions list s1", "help"):
         meta = {}
         call_tool(PRINCIPAL, "papyrus", {"command": command}, staff=staff, meta=meta)
         assert meta == {}, command
@@ -296,11 +296,11 @@ def test_meta_carries_the_runnable_card_commands_for_stories_show_and_references
 
 def test_the_card_commands_list_only_what_the_site_runs():
     staff = Recorder()
-    staff.available_commands = frozenset(staff.available_commands - {"references approve", "reviews answer", "stories list-evidence"})
+    staff.available_commands = frozenset(staff.available_commands - {"references approve", "reviews answer", "stories evidence list"})
     meta = {}
     call_tool(PRINCIPAL, "papyrus", {"command": "stories show s1"}, staff=staff, meta=meta)
     offered = meta["papyrus"]["availableCommands"]
-    assert "references approve" not in offered and "reviews answer" not in offered and "stories list-evidence" not in offered
+    assert "references approve" not in offered and "reviews answer" not in offered and "stories evidence list" not in offered
     assert {"stories show", "references reject", "stories set-rating"} <= set(offered)
 
 

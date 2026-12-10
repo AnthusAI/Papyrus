@@ -1,6 +1,6 @@
 """The Reference curation commands beyond decide and rate: read the captured text, add a source by its address, set a section, tag with a Concept, link to another Reference.
 
-These are the handlers of ``papyrus references read-text|add|clear-rating|set-section|link-concept|unlink-concept|link-reference``. They are composed into ``StaffReads``
+These are the handlers of ``papyrus references text show|add|clear-rating|set-section|link-concept|unlink-concept|link-reference``. They are composed into ``StaffReads``
 (``command_runner.py``) the way the Story writes are, and each runs through the signed-in editor's own session, so every decision is recorded as theirs. This
 module holds no tool table: the commands are registered in ``command_registry.py`` and reached through the grammar only.
 

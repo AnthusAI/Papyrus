@@ -11,32 +11,32 @@ from __future__ import annotations
 GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
     "getting-started": ("today", "sites list", "login", "whoami"),
     "curate-references": (
-        "references add", "references read-text", "references approve", "references reject", "references set-section", "references link-concept",
-        "references unlink-concept", "references link-reference", "references create-concept", "references make-catalog", "references create-from-catalog",
-        "stories link-reference", "stories link-story", "stories link-concept", "knowledge concepts link", "knowledge concepts create", "knowledge concepts merge",
+        "references create", "references text show", "references approve", "references reject", "references set-section", "references concepts link",
+        "references concepts unlink", "references related link", "references create-concept", "references make-catalog", "references create-from-catalog",
+        "stories references link", "stories related link", "stories concepts link", "knowledge concepts link", "knowledge concepts create", "knowledge concepts merge",
     ),
     "ratings": (
-        "stories set-rating", "stories clear-rating", "stories suggest-rating", "stories confirm-rating", "stories raise-rating-review",
+        "stories set-rating", "stories clear-rating", "stories rating suggest", "stories rating confirm", "stories raise-rating-review",
         "references set-rating", "references clear-rating",
     ),
     "check-a-draft": (
-        "guidelines check-draft", "guidelines run-editorial-checks", "guidelines suggest-rewrite", "guidelines check-version", "guidelines show", "guidelines resolve",
-        "guidelines diff", "guidelines list-versions", "guidelines save-version",
+        "guidelines drafts check", "guidelines checks run", "guidelines rewrites suggest", "guidelines versions check", "guidelines show", "guidelines resolve",
+        "guidelines versions diff", "guidelines versions list", "guidelines save-revision",
     ),
     "check-a-figure": (
-        "figures check", "figures render", "figures show-rules", "figures show-primitives", "figures show-directive", "figures localize", "figures save-variant",
-        "figures show-design-system", "figures download-design-system", "figures publish-design-system",
+        "figures check", "figures render", "figures rules show", "figures primitives show", "figures directive show", "figures variants create", "figures variants save-revision",
+        "figures design show", "figures download-design-system", "figures publish-design-system",
     ),
-    "revise-story": ("stories save-revision", "stories next-steps", "stories request-publish"),
+    "revise-story": ("stories save-revision", "stories procedure show", "stories request-publish"),
     "answer-reviews": ("reviews list", "reviews show", "reviews answer"),
     "make-a-cover-image": (
-        "images show-capabilities", "images preview-prompt", "images generate", "images list-candidates", "images show-candidate", "images select", "images apply",
-        "images discard",
+        "images capabilities show", "images prompt preview", "images generate", "images candidates list", "images candidates show", "images candidates select", "images apply",
+        "images candidates discard",
     ),
-    "inspect-the-system": ("system deployments status", "system costs summary", "system corpora status", "system config show"),
+    "inspect-the-system": ("system deployments show", "system costs show", "system corpora show", "system config show"),
     "curate-knowledge": (
         "knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts search",
-        "knowledge concepts related", "knowledge relations list", "knowledge sections list", "knowledge sections show", "knowledge sections create",
+        "knowledge related list", "knowledge relations list", "knowledge sections list", "knowledge sections show", "knowledge sections create",
     ),
 }
 

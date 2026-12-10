@@ -140,7 +140,7 @@ def design_system_with_ink(context, name, light, dark):
 
 @given('a design system folder "{name}" whose dark ink is almost the same color as its dark tile')
 def design_system_with_bad_dark(context, name):
-    _write_design_system(_work(context) / name, lambda _mapping, tokens: _set_token(tokens, "ink", None, "#171a1f"))
+    _write_design_system(_work(context) / name, lambda _mapping, tokens: _set_token(tokens, "ink", None, "#33383f"))
 
 
 @given('a design system folder "{name}" in which one color has no dark value')

@@ -4,7 +4,7 @@ Feature: A design system kept the way a Claude design system is kept is publishe
   figure roles to those tokens, `README.md` is the brand book, each `components/NAME/README.md` is a component's guidelines, and the fonts and worked examples
   sit beside them. That is how a Claude design system artifact keeps its files, so a design system made there can be dropped into a site's repository and
   published as it is. Papyrus keeps every text file of such a folder, and the brand book and guidelines become the design system's guide: an agent reads
-  them with `papyrus figures show-design-system --guide` before drawing.
+  them with `papyrus figures design show --guide` before drawing.
 
   The roles themselves are checked in both themes when any design system is loaded. A figure is an object on a page, so its ground must differ from the
   page colour (the `page` role). A figure never inverts a region: text is darker than the fill under it by day and lighter by night, so the focal mark is a
@@ -27,7 +27,7 @@ Feature: A design system kept the way a Claude design system is kept is publishe
     And the folder "native" has been pushed with the reason "Native layout"
     When an agent shows the site's design system
     Then the printed text contains "README.md, components/Node/README.md"
-    And the printed text contains "papyrus figures show-design-system --guide"
+    And the printed text contains "papyrus figures design show --guide"
     When an agent shows the site's design system with its guide
     Then the printed text contains "===== README.md ====="
     And the printed text contains "Neutral first; colour only where the idea is."

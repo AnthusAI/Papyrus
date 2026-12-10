@@ -19,29 +19,29 @@ REFERENCE_DECISIONS = verb_words("references approve", "references reject", "ref
 #: Rows with no tenant key: a tenant-scoped backend offers none of these unless it declares one publication, because only that declaration says the rows are the
 #: backend's own. The decisions also need the decision switch.
 TENANT_UNKEYED = (REFERENCE_READS | REFERENCE_DECISIONS
-                  | verb_words("knowledge concepts show", "knowledge concepts search", "stories list-evidence", "assignments list", "assignments show",
+                  | verb_words("knowledge concepts show", "knowledge concepts search", "stories evidence list", "assignments list", "assignments show",
                                "reviews list", "reviews show", "reviews answer"))
 #: Knowledge rows carry no tenant authorization.
 KNOWLEDGE_COMMANDS = verb_words("knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject",
-                                "knowledge concepts related", "knowledge concepts adopt", "knowledge sections list", "knowledge sections show",
+                                "knowledge related list", "knowledge concepts adopt", "knowledge sections list", "knowledge sections show",
                                 "knowledge sections create", "knowledge relations list")
 #: The Reference writes follow the decision switch.
-REFERENCE_WRITES = verb_words("references add", "references clear-rating", "references set-section", "references link-concept", "references unlink-concept",
-                              "references link-reference")
+REFERENCE_WRITES = verb_words("references create", "references clear-rating", "references set-section", "references concepts link", "references concepts unlink",
+                              "references related link")
 #: Merging Concepts moves rows the editor's session cannot: it is a command-line operator action.
 COMMAND_LINE_ONLY = verb_words("knowledge concepts merge")
 #: Served from the site's search document; offered only where the site has the document's bucket.
 DISCOVERY_COMMANDS = verb_words("stories list", "stories search", "references list", "references search")
 #: The pauses are read from S3 through the signed-in identity pool, and a Story's draft post needs the site's origin and a model key; neither is in the function.
-NOT_IN_THIS_FUNCTION = verb_words("procedures list-pauses", "announcements preview")
+NOT_IN_THIS_FUNCTION = verb_words("procedures pauses list", "announcements preview")
 #: References and Concepts carry no tenant key, so a tenant-scoped backend links and unlinks them only where it declares one publication.
-STORY_LINKS = verb_words("stories link-reference", "stories unlink-reference", "stories link-concept", "stories unlink-concept")
+STORY_LINKS = verb_words("stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink")
 #: A tenant backend never offers these (an Assignment has no tenant ownership key).
 TENANT_NEVER = verb_words("assignments create")
 #: Written by an editor's session only where the site turns the switch on.
 STORY_DRAFTS = verb_words("stories save-revision")
 STORY_PUBLISH_REQUESTS = verb_words("stories request-publish")
-READ_TEXT = verb_words("references read-text")
+READ_TEXT = verb_words("references text show")
 
 #: Every set this module names, for the test that each word is a grammar verb.
 ALL_SETS = (REFERENCE_READS, REFERENCE_DECISIONS, TENANT_UNKEYED, KNOWLEDGE_COMMANDS, REFERENCE_WRITES, COMMAND_LINE_ONLY, DISCOVERY_COMMANDS,

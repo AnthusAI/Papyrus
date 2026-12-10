@@ -286,7 +286,7 @@ An editor's token can read the concepts and links of a site and write none of th
 | `papyrus knowledge sections link-concept --section S --concept NAME --create [--display-name TEXT]` | `createEditorConcept(name, displayName)` |
 | `papyrus knowledge concepts rename\|edit-aliases\|describe\|accept-description\|set-page --key K --actor ai\|human ...` and `papyrus knowledge proposals approve\|reject` | `applyKnowledgeReview(patches)` |
 | `papyrus knowledge concepts link --key A --to B --note TEXT` | `createConceptLink` (the words are required) |
-| `papyrus references link-reference R --to R2 [--predicate P] [--note TEXT]` and `papyrus references create-concept R --concept NAME [--display-name TEXT] [--note TEXT]` | `createReferenceLink` |
+| `papyrus references related link R --to R2 [--predicate P] [--note TEXT]` and `papyrus references create-concept R --concept NAME [--display-name TEXT] [--note TEXT]` | `createReferenceLink` |
 
 All of them write unless `--dry-run`, and `--help` sends nothing. A review may change only a node's name, aliases, description, status and review marks, and a link's confirmation; it cannot change a kind, a key or another model. `knowledge concepts change-kind`, `add` and `merge` still need AWS credentials (`--auth iam`).
 

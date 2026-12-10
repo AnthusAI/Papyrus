@@ -11,7 +11,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
   never an invented brand. The checks and the rendering run on the machine that calls them and reach no site and no AWS account.
 
   Scenario: The rules say outright that light and dark are both mandatory
-    When an agent runs "papyrus figures show-rules --packaged"
+    When an agent runs "papyrus figures rules show --packaged"
     Then the command succeeded
     And the printed text starts with "# Figure rules"
     And the printed text contains "## 0. Light and dark are both mandatory"
@@ -20,7 +20,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
     And the printed text names no site, brand or font of any publication
 
   Scenario: The shape library is available to an agent that has no checkout
-    When an agent runs "papyrus figures show-primitives"
+    When an agent runs "papyrus figures primitives show"
     Then the command succeeded
     And the printed text contains "symbol id="
     And the printed text contains "arrow-head"
@@ -53,7 +53,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
     And "plain.figure.json" records that the figure holds 1 piece of text
 
   Scenario: The rules and the skill steer authors to pictures that need no translation and say that localizing is optional
-    When an agent runs "papyrus figures show-rules --packaged"
+    When an agent runs "papyrus figures rules show --packaged"
     Then the printed text contains "Pictures that need no translation"
     And the printed text contains "Prefer marks to words"
     And the printed text contains "Localizing is optional"
@@ -121,7 +121,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
 
   Scenario: The directive for the Story is printed from the figure's own description
     Given a figure folder "plain" holding a clean one-tile figure
-    When an agent runs the figures command "papyrus figures show-directive plain" in the working folder
+    When an agent runs the figures command "papyrus figures directive show plain" in the working folder
     Then the command succeeded
     And the printed text starts with "::image{"
     And the printed text contains "plain.png"
@@ -139,13 +139,13 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
 
   Scenario: A credit that only says a machine drew the figure is left off the directive
     Given a figure folder "plain" holding a clean one-tile figure whose credit says "Drafted by AI."
-    When an agent runs the figures command "papyrus figures show-directive plain" in the working folder
+    When an agent runs the figures command "papyrus figures directive show plain" in the working folder
     Then the command succeeded
     And the printed text does not contain "credit="
 
   Scenario: A real source credit stays on the directive
     Given a figure folder "plain" holding a clean one-tile figure whose credit says "Source: A Survey."
-    When an agent runs the figures command "papyrus figures show-directive plain" in the working folder
+    When an agent runs the figures command "papyrus figures directive show plain" in the working folder
     Then the command succeeded
     And the printed text contains "Source: A Survey."
 

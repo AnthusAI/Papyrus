@@ -32,5 +32,5 @@ Feature: images, figures, guidelines and system run on the papyrus grammar from 
 
   Scenario: The system group lists its reads and its operator commands
     When the person types "papyrus system --help"
-    Then the CLI output lists "deployments status" under the stage "Inspect" tagged read
+    Then the CLI output lists "deployments show" under the stage "Inspect" tagged read
     And the CLI output lists "pages project" under the stage "Operate"

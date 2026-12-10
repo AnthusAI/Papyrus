@@ -126,6 +126,9 @@ def _verbs_under(group: Group, sub: str, runnable: Callable[[Verb], bool]) -> li
 def group_usage(group: str, runnable: Callable[[Verb], bool] = _always, sub: str = "") -> str:
     entry = GROUPS_BY_NAME[group]
     if entry.sub_nouns and not sub:
+        direct = [verb.verb for verb in _verbs_under(entry, "", runnable)]
+        if direct:
+            return f"papyrus {group} <{'|'.join([*direct, *entry.sub_nouns])}>"
         return f"papyrus {group} <{'|'.join(entry.sub_nouns)}> <verb>"
     verbs = [verb.verb for verb in _verbs_under(entry, sub, runnable)]
     return f"papyrus {group}{' ' + sub if sub else ''} <{'|'.join(verbs)}>"
@@ -163,7 +166,7 @@ def _resolve(words: list[str], runnable: Callable[[Verb], bool], *, partial: boo
     if verb is None:
         names = [item.verb for item in candidates] or list(group.sub_nouns)
         if group.sub_nouns and not sub:
-            names = list(group.sub_nouns)
+            names = [*(item.verb for item in candidates), *group.sub_nouns]
         raise CommandLineError("unknown_command", f"Unknown command '{' '.join(words[:len(words) - len(rest) + 1])}'.{_suggest(word, names)}", group_usage(group.name, runnable, sub))
     if not runnable(verb):
         raise CommandLineError("unavailable", f"papyrus {verb.words} is not available on this site.", usage_line(verb))

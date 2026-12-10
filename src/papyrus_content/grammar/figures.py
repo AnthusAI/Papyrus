@@ -3,7 +3,7 @@ from . import tolerant
 from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Group, Positional, Verb
 
-GROUP = Group("figures", "Editorial & Visuals", "Charts and diagrams, in light and dark.", ("Check", "Render", "Design system"), cli_migrated=True)
+GROUP = Group("figures", "Editorial & Visuals", "Charts and diagrams, in light and dark.", ("Check", "Render", "Design system"), cli_migrated=True, sub_nouns={"rules": "The figure rules.", "primitives": "The shape library.", "directive": "The figure directive.", "variants": "A figure's language variants.", "design": "The site's stored design system."})
 
 FOLDER = Positional("folder", "folder")
 DESIGN = ("--design-system DIR draws with the design system in that folder; --neutral-default uses the unbranded default and you must say so in your note to the person; with neither, "
@@ -15,32 +15,32 @@ VERBS: tuple[Verb, ...] = (
          "Nothing is drawn: use figures render on a machine with a browser for the pictures. The answer lists problems, warnings, the ::image directive the Story needs and which rules applied. "
          "--neutral-default checks against the unbranded default design system when the site stores none.",
          ("papyrus figures check --metadata '{\"slug\":\"flow\",\"kind\":\"diagram\",\"alt\":\"A flow\",\"caption\":\"The flow\",\"layout\":\"wide\"}'",), body="body"),
-    Verb("figures:show-rules", "figures", "show-rules", "Check", "Print the figure rules for this site.",
-         "Print the figure rules: the site's own text when it saved figure rules (guidelines save-version --kind figure-rules), otherwise the general rules, where light and dark are both mandatory. "
-         "--packaged prints the general rules only.", ("papyrus figures show-rules", "papyrus figures show-rules --packaged"), local=True),
-    Verb("figures:show-primitives", "figures", "show-primitives", "Check", "Print the shape library every figure can use.",
-         "Print the shape library (glyphs, arrowhead, patterns) every figure can use.", ("papyrus figures show-primitives",), local=True),
+    Verb("figures:rules-show", "figures", "show", "Check", "Print the figure rules for this site.",
+         "Print the figure rules: the site's own text when it saved figure rules (guidelines save-revision --kind figure-rules), otherwise the general rules, where light and dark are both mandatory. "
+         "--packaged prints the general rules only.", ("papyrus figures rules show", "papyrus figures rules show --packaged"), local=True, sub_noun="rules"),
+    Verb("figures:primitives-show", "figures", "show", "Check", "Print the shape library every figure can use.",
+         "Print the shape library (glyphs, arrowhead, patterns) every figure can use.", ("papyrus figures primitives show",), local=True, sub_noun="primitives"),
     Verb("figures:render", "figures", "render", "Render", "Check figure folders and draw their light and dark pictures.",
          f"Check each figure folder (figure.svg and figure.json) and draw its light and dark pictures next to it. Needs Playwright and Chromium or Chrome on this machine, so it runs on the command line only. "
          f"--out writes to one other folder (one figure only); --check-only draws nothing. Exits 1 when any figure has a problem. {DESIGN} Folder names must not contain spaces.",
          ("papyrus figures render ./flow ./chart --neutral-default", "papyrus figures render ./flow --check-only"), positionals=(Positional("folders", "folders", variadic=True),), local=True),
-    Verb("figures:show-directive", "figures", "show-directive", "Render", "Print the ::image line for a figure's Story.",
+    Verb("figures:directive-show", "figures", "show", "Render", "Print the ::image line for a figure's Story.",
          "Print the ::image directive to put in the Story, from the figure folder's figure.json (slug, layout, alt and caption are required).",
-         ("papyrus figures show-directive ./flow",), positionals=(FOLDER,), local=True),
-    Verb("figures:localize", "figures", "localize", "Render", "Make a language variant of a figure (optional).",
+         ("papyrus figures directive show ./flow",), positionals=(FOLDER,), local=True, sub_noun="directive"),
+    Verb("figures:variants-create", "figures", "create", "Render", "Make a language variant of a figure (optional).",
          f"Translate only the figure's <text> content, alt text and caption into --language (the Story's glossary, register notes and Humanus checks advise and never block), draw light and dark "
          f"pictures with the usual checks and, with --save and --reason, store them as the translation's variant. --story names the Story. {DESIGN} Runs on the command line only.",
-         ("papyrus figures localize ./flow --story story-1 --language es-419 --neutral-default",), positionals=(FOLDER,), local=True),
-    Verb("figures:save-variant", "figures", "save-variant", "Render", "Save picture files as a figure's language variant.",
+         ("papyrus figures variants create ./flow --story story-1 --language es-419 --neutral-default",), positionals=(FOLDER,), local=True, sub_noun="variants"),
+    Verb("figures:variants-save-revision", "figures", "save-revision", "Render", "Save picture files as a figure's language variant.",
          "The manual path to a language variant of any picture, a raster included: --light (and --dark) become the translation's picture in place of --original, the stored path of the original picture. "
          "--reason is required; --dry-run shows what would be saved. Writes only the translation, never the original Story.",
-         ('papyrus figures save-variant --story story-1 --language es-419 --original flow.png --light flow-es.png --dark flow-es.dark.png --reason "Spanish labels"',), local=True),
+         ('papyrus figures variants save-revision --story story-1 --language es-419 --original flow.png --light flow-es.png --dark flow-es.dark.png --reason "Spanish labels"',), local=True, sub_noun="variants"),
     # --- operator and session groups (PPY-6326a5): the site's design system ---
-    Verb("figures:show-design-system", "figures", "show-design-system", "Design system", "Read the site's stored design system.",
+    Verb("figures:design-show", "figures", "show", "Design system", "Read the site's stored design system.",
          "Read the design system the site stores: its version, the roles it maps, fonts, worked examples, figure settings and the files of its guide, or that the site has none. Read it before you draw: "
          "figures check and figures render use it. --guide also prints the guide in full (the brand book and the component guidelines of a design system in the native layout); read it before drawing. "
          "--version reads one saved version (the default is the current one). A site with none stops you rather than invent a house style.",
-         ("papyrus figures show-design-system", "papyrus figures show-design-system --guide", "papyrus figures show-design-system --version 2")),
+         ("papyrus figures design show", "papyrus figures design show --guide", "papyrus figures design show --version 2"), sub_noun="design"),
     wrapped("figures", "download-design-system", "figures.design_system_cli:download_command", "Design system", "Write the stored design system into a folder.",
          "Write the stored design system into a folder, exactly as it was published: text verbatim, fonts as files and settings.json when set. DIR must be new or empty unless --force; "
          "the folder works as figures render --design-system DIR. --version picks one saved version. Command line only.",
@@ -102,5 +102,5 @@ def _design_system(result: dict, arguments: dict) -> list[str]:
     return show_lines(result["designSystem"])
 
 
-TEXT_RENDERERS = {"figures show-design-system": _design_system, "figures show-rules": _rules, "figures show-primitives": _rules, "figures show-directive": _directive, "figures render": _drawn, "figures check": _checked,
-                  "figures localize": _output, "figures save-variant": _output}
+TEXT_RENDERERS = {"figures design show": _design_system, "figures rules show": _rules, "figures primitives show": _rules, "figures directive show": _directive, "figures render": _drawn, "figures check": _checked,
+                  "figures variants create": _output, "figures variants save-revision": _output}

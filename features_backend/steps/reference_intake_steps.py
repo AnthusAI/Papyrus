@@ -450,7 +450,7 @@ def accepted_rated_filed(context, stars, title):
 def agent_vote(context):
     ref = _created_reference(context)
     assert ref['curationActorKind'] == 'agent' and ref['starRatedBy'] == 'agent:editor-sub', ref
-    assert ref['curationStatusUpdatedBy'] == 'user:editor-sub via references add', ref
+    assert ref['curationStatusUpdatedBy'] == 'user:editor-sub via references create', ref
 
 
 @then('the Reference was written once and never updated')

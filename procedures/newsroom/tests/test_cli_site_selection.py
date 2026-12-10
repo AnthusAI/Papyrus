@@ -224,7 +224,7 @@ def test_a_file_for_the_chosen_site_still_supplies_its_bucket_and_pool(monkeypat
 # --- the flag -----------------------------------------------------------------------------------
 
 def test_the_leading_site_flag_sets_the_site_and_is_removed(monkeypatch):
-    assert _consume_leading_flags(['--site', 'a.anth.us', 'guidelines', 'show-editorial-context']) == ['guidelines', 'show-editorial-context']
+    assert _consume_leading_flags(['--site', 'a.anth.us', "guidelines", "context", "show"]) == ["guidelines", "context", "show"]
     assert __import__('os').environ['PAPYRUS_SITE'] == 'a.anth.us'
     assert _consume_leading_flags(['--site=b.anth.us', 'references', 'list']) == ['references', 'list']
     assert __import__('os').environ['PAPYRUS_SITE'] == 'b.anth.us'

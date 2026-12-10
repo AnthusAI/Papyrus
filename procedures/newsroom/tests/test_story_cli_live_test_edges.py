@@ -1,5 +1,5 @@
 """Story CLI edges found in a live test: the Story's lineage id on `stories create`, `write` lines printed only after success,
-`stories link-reference` naming the signed-in person, and Messages listed by `stories show`."""
+`stories references link` naming the signed-in person, and Messages listed by `stories show`."""
 
 from __future__ import annotations
 

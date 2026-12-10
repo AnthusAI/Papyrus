@@ -51,7 +51,7 @@ RULE_POLICY_PREFIX = "guideline-"
 
 def rule_policy(rule: dict) -> dict:
     """The one check a rule file derives (``error`` or ``warn``): a phrase detector for its words to avoid, a pattern detector for each pattern. A rule that needs judgement
-    (prose only) derives a check with no detector: it is shown to the writer and the editor and finds nothing by itself. ``maxLength`` is for ``papyrus guidelines check-files``."""
+    (prose only) derives a check with no detector: it is shown to the writer and the editor and finds nothing by itself. ``maxLength`` is for ``papyrus guidelines files check``."""
     detectors: list[dict] = []
     if rule.get("avoid"):
         detectors.append({"id": "avoid", "lane": "rules", "kind": "phrase", "phrases": list(rule["avoid"])})

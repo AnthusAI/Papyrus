@@ -173,9 +173,9 @@ def guidelines_site(context, word):
                                    reason="Rules", expectedCurrentVersionId="none")
 
 
-@when('the agent checks the draft "{text}" with guidelines check-draft on papyrus')
+@when('the agent checks the draft "{text}" with guidelines drafts check on papyrus')
 def check_draft(context, text):
-    ask(context, "papyrus", "guidelines check-draft", body=text)
+    ask(context, "papyrus", "guidelines drafts check", body=text)
 
 
 @then('the answer has one error finding for "{word}"')

@@ -3,7 +3,7 @@ Feature: A guideline is a folder with a GUIDELINE.md that can be checked offline
   language, avoid, prefer, pattern and maxLength) and a prose body. The kind is one of writing, image and announcement; the scope is publication,
   section/<id> or channel/<name> (channel/x, channel/linkedin and channel/email are how a delivery's tailoring rules are written); the severity is error,
   warn or guidance. A set of guideline folders is valid or refused whole: a missing key, an unknown key, a nested value or a bad severity is named by
-  guideline and key, and nothing is checked against a refused set. papyrus guidelines check-files reads the folders and the files to check, decides every rule a
+  guideline and key, and nothing is checked against a refused set. papyrus guidelines files check reads the folders and the files to check, decides every rule a
   program can decide (a listed word, a pattern, a length) with no network and no model, and lists each rule that needs judgement as not checked offline. It
   never guesses and it never connects to a site. Its exit status is 1 only when a guideline with severity error finds something; warnings are reported and
   guidance is never checked. The writing guidelines are stored in the cloud as these same files (guidelines-cloud-files.feature).
@@ -113,7 +113,7 @@ Feature: A guideline is a folder with a GUIDELINE.md that can be checked offline
     Then the command refuses the guidelines, names "severity" and exits with status 1
     And nothing was checked
 
-  Scenario: papyrus guidelines check-files --help sends nothing
-    When an agent runs "papyrus guidelines check-files --help" with no site and no sign-in
+  Scenario: papyrus guidelines files check --help sends nothing
+    When an agent runs "papyrus guidelines files check --help" with no site and no sign-in
     Then the printed usage shows "--dir" and says it is read only
     And no connection to a site was opened

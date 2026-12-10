@@ -252,7 +252,7 @@ def put_languages(store: EditorialStore, languages: dict[str, Any], expected_upd
 
 
 class StaleLanguageSettings(ValueError):
-    """The language settings changed since the revision the caller read (``papyrus guidelines list-languages``). The tools function turns it into a stale revision."""
+    """The language settings changed since the revision the caller read (``papyrus guidelines languages list``). The tools function turns it into a stale revision."""
 
 
 class EditorialChecksDisabled(ValueError):
@@ -680,7 +680,7 @@ def check_draft(arguments: dict[str, Any], services: Services, *, story: str | N
     """Check draft text the way a saved version is checked: the Humanus lanes, then the cross-story boilerplate check.
 
     ``arguments`` are those of ``check_editorial``; ``story`` names the story the draft revises, so its own saved
-    versions are not counted as other stories. ``papyrus guidelines run-editorial-checks|suggest --draft`` use this.
+    versions are not counted as other stories. ``papyrus guidelines checks run|suggest --draft`` use this.
     """
     result = check_editorial(arguments, services)
     item = {"id": "draft", "bodyMarkus": arguments["body"]}

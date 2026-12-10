@@ -63,6 +63,6 @@ Feature: Sign-in, pods, system analysis, accounts and the design system run on t
 
   Scenario: An agent reads the design system through the papyrus tool
     Given a site that stores a design system at version 2
-    When the agent runs "figures show-design-system" on the papyrus tool
+    When the agent runs "figures design show" on the papyrus tool
     Then the tool answers with the design system at version 2
     And the command line prints the same design system as lines

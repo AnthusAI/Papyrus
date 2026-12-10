@@ -20,7 +20,7 @@ from .public_text import contains_private_shape
 
 REVIEWED_BY_KEY = "reviewedBy"
 
-#: The labels the recorders write for a person who gave no name: ``papyrus stories complete-step`` without ``--actor-label``, and the console without a username.
+#: The labels the recorders write for a person who gave no name: ``papyrus stories steps complete`` without ``--actor-label``, and the console without a username.
 #: They name a tool or a role, not the person, so they are never published as a reviewer.
 LABELS_RECORDED_WITHOUT_A_NAME = frozenset({"papyrus-cli", "editor"})
 

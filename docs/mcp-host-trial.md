@@ -55,7 +55,7 @@ Run this once on the MoM site after the release, in each of Antigravity, ChatGPT
 1. Refresh each host's tool list first (reconnect the server in Antigravity, refresh the connector in ChatGPT, start a new session in Claude); the server sends no list-changed notice and a stale call to a removed tool name is refused.
 2. `tools/list` for a staff identity shows exactly `papyrus` (with `readOnlyHint`) and `papyrus_write`. A reader identity shows exactly `reader_comment` and `reader_submit`, or nothing when the reader plugin is off.
 3. In each host run `help`, `stories show <id>`, `references show <id>`, one write on `papyrus_write` (`references set-rating` or `reviews answer`), a stale-revision retry, and a write sent to `papyrus`, which must come back as `wrong_tool`.
-4. `stories next-steps <id>`: every `command` and every `suggest` line runs as given, and none names a tool.
+4. `stories procedure show <id>`: every `command` and every `suggest` line runs as given, and none names a tool.
 5. With Apps on, in Claude and ChatGPT: the card renders for `stories show` and `references show`; Accept, Reject and Stars go through `papyrus_write` with `argv`; a refresh after a stale revision works. `help` or `stories list` renders no visible card, or only an empty frame of zero height. If a host draws a frame for every `papyrus` call and that is not acceptable, put it to the product owner (turn Apps off for that host, or reconsider one tool with one UI resource); do not add a named tool to work around it.
 6. Tenant behaviour is unchanged: on a tenant-scoped backend, `references --help` lists only what the switches allow.
 7. `system config show` (an admin) works and no longer reports the old unified-tools setting under `mcp`.

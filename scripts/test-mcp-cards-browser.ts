@@ -20,15 +20,15 @@ async function main() {
         const reply = (result: unknown) => frame.contentWindow!.postMessage({jsonrpc:'2.0',id:msg.id,result},'*');
         if (msg.method === 'ui/initialize') reply({protocolVersion:'2026-01-26',hostCapabilities:{},hostInfo:{name:'fixture',version:'1'}});
         if (msg.method === 'ui/notifications/initialized') {
-          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{ok:true,result:{reference:{id:'v1',lineageId:'r1',updatedAt:'3',title:'<img src=x onerror=alert(1)>',storyLineageId:'s1'}}},_meta:{papyrus:{availableCommands:['references approve','references reject','stories list-evidence','stories next-steps']}}}},'*');
+          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{ok:true,result:{reference:{id:'v1',lineageId:'r1',updatedAt:'3',title:'<img src=x onerror=alert(1)>',storyLineageId:'s1'}}},_meta:{papyrus:{availableCommands:['references approve','references reject','stories evidence list','stories procedure show']}}}},'*');
         }
         if (msg.method === 'tools/call') {
-          const tool = msg.params.name, argv = msg.params.arguments.argv, words = argv.slice(0, 2).join(' ');
-          if (tool === 'papyrus_write' && words === 'references approve') reply({isError:true,structuredContent:{ok:false,error:{code:'stale_revision',message:'Changed',usage:'papyrus references approve <id>'}}});
-          else if (tool === 'papyrus' && words === 'references show') reply({structuredContent:{ok:true,result:{reference:{id:'v2',lineageId:'r1',updatedAt:'4',title:'Refreshed'}}},_meta:{papyrus:{availableCommands:['references approve','references reject']}}});
-          else if (tool === 'papyrus' && words === 'stories show') reply({structuredContent:{ok:true,result:{story:{id:'s1v1',lineageId:'s1',title:'Story'}}},_meta:{papyrus:{availableCommands:['stories list-evidence','stories next-steps']}}});
-          else if (tool === 'papyrus' && words === 'stories list-evidence') reply({structuredContent:{ok:true,result:{evidence:[{referenceLineageId:'r1'}]}}});
-          else if (tool === 'papyrus' && words === 'stories next-steps') reply({structuredContent:{ok:true,result:{procedure:{stage:'draft'}}}});
+          const tool = msg.params.name, argv = msg.params.arguments.argv, words = argv.join(' ');
+          if (tool === 'papyrus_write' && words.startsWith('references approve')) reply({isError:true,structuredContent:{ok:false,error:{code:'stale_revision',message:'Changed',usage:'papyrus references approve <id>'}}});
+          else if (tool === 'papyrus' && words.startsWith('references show')) reply({structuredContent:{ok:true,result:{reference:{id:'v2',lineageId:'r1',updatedAt:'4',title:'Refreshed'}}},_meta:{papyrus:{availableCommands:['references approve','references reject']}}});
+          else if (tool === 'papyrus' && words.startsWith('stories show')) reply({structuredContent:{ok:true,result:{story:{id:'s1v1',lineageId:'s1',title:'Story'}}},_meta:{papyrus:{availableCommands:['stories evidence list','stories procedure show']}}});
+          else if (tool === 'papyrus' && words.startsWith('stories evidence list')) reply({structuredContent:{ok:true,result:{evidence:[{referenceLineageId:'r1'}]}}});
+          else if (tool === 'papyrus' && words.startsWith('stories procedure show')) reply({structuredContent:{ok:true,result:{procedure:{stage:'draft'}}}});
           else reply({isError:true,structuredContent:{ok:false,error:{code:'unexpected',message:'Unexpected call ' + tool + ' ' + words,usage:''}}});
         }
       });
@@ -93,16 +93,16 @@ async function main() {
           frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',updatedAt:'date-1',revision:'opaque-revision'}}},_meta:{papyrus:{availableCommands:['reviews list','reviews answer','stories set-rating']}}}},'*');
         }
         if (msg.method === 'tools/call') {
-          const tool = msg.params.name, argv = msg.params.arguments.argv, words = argv.slice(0, 2).join(' ');
+          const tool = msg.params.name, argv = msg.params.arguments.argv, words = argv.join(' ');
           const commands = {papyrus:{availableCommands:['reviews list','reviews answer','stories set-rating']}};
-          if (tool === 'papyrus_write' && words === 'stories set-rating') reply({structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',revision:'opaque-revision'}}}});
-          else if (tool === 'papyrus' && words === 'stories show') reply({structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',revision:'next-revision'}}},_meta:commands});
-          else if (tool === 'papyrus' && words === 'reviews list') reply({structuredContent:{ok:true,result:{reviews: [
+          if (tool === 'papyrus_write' && words.startsWith('stories set-rating')) reply({structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',revision:'opaque-revision'}}}});
+          else if (tool === 'papyrus' && words.startsWith('stories show')) reply({structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',revision:'next-revision'}}},_meta:commands});
+          else if (tool === 'papyrus' && words.startsWith('reviews list')) reply({structuredContent:{ok:true,result:{reviews: [
             {id:'review-1',state:'open',raisedBy:'editor',mode:'soft_review',updatedAt:revision,reason:'Check'},
             {id:'publish',state:'open',raisedBy:'publish-gate',mode:'hard_gate',updatedAt:'g1',reason:'Publish gate'},
             {id:'missing',state:'open',raisedBy:'editor',mode:'soft_review',reason:'Missing revision'},
           ]}}});
-          else if (tool === 'papyrus_write' && words === 'reviews answer') {
+          else if (tool === 'papyrus_write' && words.startsWith('reviews answer')) {
             if (++answers === 1) { revision = 'r2'; reply({isError:true,structuredContent:{ok:false,error:{code:'stale_revision',message:'Changed',usage:'papyrus reviews answer <id>'}}}); }
             else reply({structuredContent:{ok:true,result:{review:{id:'review-1',state:'answered'}}}});
           }

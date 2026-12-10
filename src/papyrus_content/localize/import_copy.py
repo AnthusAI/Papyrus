@@ -16,7 +16,7 @@ What is different from a machine translation, and nothing else:
 * **No model is called.** The checks are the translation run's own, minus the bilingual judge: the parity rules and the glossary (numbers, links,
   citations, code, directives, structure, house terms) against the English, block by block and for the whole body, and the language's own copy-edit
   policies. An error-severity faithfulness finding is printed and kept in the provenance and leaves the version's "checked against the original" step open, so
-  the version cannot be published until the writer fixes the copy and imports it again, or records the step as skipped with a reason (``papyrus stories complete-step``).
+  the version cannot be published until the writer fixes the copy and imports it again, or records the step as skipped with a reason (``papyrus stories steps complete``).
   There is no held state and no review request (PPY-ca4f1e). Other findings are advice and are printed.
 * **It must line up with the English.** The copy has the same blocks in the same order (the title, the dek, the front matter texts, then the body's blocks,
   separated by blank lines), each block of the same kind. Everything a translator never sees (``blocks.protect``: link targets, web addresses, citations,
@@ -24,7 +24,7 @@ What is different from a machine translation, and nothing else:
   Anything else is refused, saving nothing, with the position and what to change.
 
 The desired-state record (``desired_state.settled``) is written finished (``saved``) and names this source text, so
-``papyrus stories localize --all`` counts the language of the Story as up to date and does not run over it.
+``papyrus stories localizations create --all`` counts the language of the Story as up to date and does not run over it.
 """
 from __future__ import annotations
 
