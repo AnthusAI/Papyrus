@@ -4,8 +4,8 @@ Feature: Publishing purges the pages it wrote with a few paths, by default
   story purges the pages that publish wrote, each under both of its addresses
   and with its Markdown twin, and the story's own pages come before the index
   pages that list it. CloudFront bills a wildcard path as one path, so two or
-  more paths in one directory are purged as that directory's wildcard
-  (PPY-a5b91c): a wildcard covers every page it replaces, so no page is left
+  more paths in one directory are purged as that directory's wildcard:
+  a wildcard covers every page it replaces, so no page is left
   stale. The purge never becomes a purge of the whole site ("/*"), and paths in
   the site root are always listed exactly. The number of paths in one call is
   capped by the site's setting; to fit, wildcards widen to their parent
