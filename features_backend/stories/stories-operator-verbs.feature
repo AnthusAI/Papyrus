@@ -1,7 +1,6 @@
 Feature: The remaining stories commands run on the unified grammar
   The stories commands that were left on the old command line now have grammar names. Four became typed commands an agent can run over MCP: add-note, suggest-links,
-  list-scheduled and suggest-publish-time. The rest keep their old function and take the words after the command unchanged. Every old name answers with its new name
-  and runs nothing, and the retired restore command points at publish, because unpublish puts the version back to draft.
+  list-scheduled and suggest-publish-time. The rest keep their old function and take the words after the command unchanged.
 
   Scenario: A note from an agent is an agent note and a note from a person is a message
     Given a Story on a site that records notes
@@ -27,22 +26,6 @@ Feature: The remaining stories commands run on the unified grammar
     And the editor reads "stories suggest-publish-time" through papyrus
     Then the site was asked to list with the states "overdue" and "blocked" and to suggest a time
     And both commands are reads
-
-  Scenario Outline: A renamed word says where it went
-    When the person types "papyrus <old>"
-    Then the CLI fails with exit code 2
-    And the CLI error says "<message>"
-
-    Examples:
-      | old                                | message                                              |
-      | stories note story-1               | 'stories note' is now 'stories add-note'.            |
-      | stories agent-note --story story-1 | 'stories agent-note' is now 'stories add-note'.      |
-      | stories schedule-list              | 'stories schedule-list' is now 'stories list-scheduled'. |
-      | stories schedule-suggest           | 'stories schedule-suggest' is now 'stories suggest-publish-time'. |
-      | stories pull --story story-1       | 'stories pull' is now 'stories export-files'.        |
-      | stories lens-check --story story-1 | 'stories lens-check' is now 'stories check-lenses'.  |
-      | stories head-index --dry-run       | 'stories head-index' is now 'stories backfill-head-index'. |
-      | stories restore --story story-1    | 'stories restore' is now 'stories publish'.          |
 
   Scenario Outline: A command passes the words after it to the function it always ran
     Given the function "<target>" records the words it receives

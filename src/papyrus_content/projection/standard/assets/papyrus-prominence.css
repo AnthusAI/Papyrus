@@ -58,3 +58,25 @@
   .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card > img.markus-card-image,
   .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .markus-card > span > img.markus-card-image { grid-column: 1; grid-row: 1 / span 4; width: 100%; }
 }
+
+/* A block of References drawn as a newspaper front (reference_prominence.py; home_page_components.front_card). The lead and a feature are the Reference tile
+   with its summary, sized like a Story's; a minimum Reference is a brief like a Story's: a small square picture beside the host, the linked headline, the date
+   and the blurb. */
+.papyrus-slot[data-tier="lead"] .home-page-tile--lead .home-page-title { font-size: 1.75rem; line-height: 1.2; }
+.papyrus-slot[data-tier="feature"] .home-page-tile--feature .home-page-title { font-size: 1.375rem; line-height: 1.25; }
+.papyrus-slot[data-tier="lead"] .home-page-summary { margin: 0; font-size: 1.21875rem; line-height: 1.4; }
+.papyrus-slot[data-tier="feature"] .home-page-summary { margin: 0; font-size: 1.125rem; line-height: 1.4; }
+.home-page-brief { display: grid; grid-template-columns: 4rem minmax(0, 1fr); column-gap: 0.75rem; align-items: start; }
+.home-page-brief:not(:has(.home-page-brief-media)) { grid-template-columns: minmax(0, 1fr); }
+.home-page-brief-media { display: block; width: 4rem; }
+.home-page-brief-media .home-page-image { aspect-ratio: 1; border-radius: var(--papyrus-radius-md, 0.5rem); }
+.home-page-brief-text { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.home-page-brief .home-page-eyebrow, .home-page-brief .home-page-dates { margin: 0; font-size: 0.875rem; }
+@media (min-width: 56rem) {
+  .papyrus-slot[data-tier="lead"] .home-page-tile--lead .home-page-title { font-size: 2.25rem; line-height: 1.15; }
+  .papyrus-slot[data-tier="feature"] .home-page-tile--feature .home-page-title { font-size: 1.5rem; line-height: 1.2; }
+  .home-page-brief { grid-template-columns: 6rem minmax(0, 1fr); }
+  .home-page-brief-media { width: 6rem; }
+  .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .home-page-tile--feature { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .papyrus-front-main > .papyrus-slot[data-tier="feature"] > .home-page-tile--feature > .home-page-image { height: 100%; aspect-ratio: auto; min-height: 12rem; }
+}

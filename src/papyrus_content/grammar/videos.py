@@ -2,7 +2,7 @@
 
 Each command passes the words after it, unparsed, to the function it always ran; see docs/video-pipeline.md for the pipeline.
 """
-from ..command_registry import CLI_ANY, Former, Group
+from ..command_registry import CLI_ANY, Group
 from ._wrapped import wrapped
 
 GROUP = Group("videos", "Editorial & Visuals", "Render narrated videos from articles and attach them.", ("Render", "Attach"), cli_migrated=True)
@@ -21,4 +21,3 @@ VERBS = (
             "--article the-balance-of-power-is-shifting", lane=CLI_ANY, writes=True),
 )
 
-FORMER = (Former("videos seed", ("videos render-lead-stories",)),)

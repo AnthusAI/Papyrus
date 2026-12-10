@@ -1,0 +1,30 @@
+{
+  "id": "PPY-9f999222-199d-42f2-85a5-9edbd943c801",
+  "title": "Connect a site's MCP server from Claude, Codex and Antigravity; MCP OAuth routes on shared edges",
+  "description": "Docs (docs/mcp.md 'Connect a site's MCP server') and edge templates (infra/edge/s3-projection-cms.yaml, threat-intelligence.yaml) forwarding /.well-known/oauth-* and /mcp/* to the CMS, so sites whose console shares the public host (Threat Intelligence, Distinctive Mark) serve OAuth metadata and consent pages instead of S3 404s. Merged via #2407. Remaining: apply the edge change sets for papyrus-edge-threat-intelligence and papyrus-edge-distinctive-mark (Ryan types the change-set confirmation). Note: those live stacks lag the templates (redirect store, viewer functions, CORS policy), so a full-template change set carries more than the two MCP behaviors; review the change-set diff before applying. Then connect one client per site and record the result.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5881f0a1-59af-4d8d-b8ab-3b524314c134",
+      "author": "home",
+      "text": "Merged to develop via #2407 (252283dc5), not released. Open: edge change sets for TI and Distinctive Mark (Ryan confirms), then a live client connection per site.",
+      "created_at": "2026-12-10T16:46:39.120578Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T16:46:31.346902Z",
+  "updated_at": "2026-12-10T16:46:39.120968Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

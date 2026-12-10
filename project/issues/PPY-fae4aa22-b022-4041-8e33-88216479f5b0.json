@@ -1,0 +1,20 @@
+{
+  "id": "PPY-fae4aa22-b022-4041-8e33-88216479f5b0",
+  "title": "Core: prominence for References (page.prominent_references, include prominence)",
+  "description": "Papyrus core: reference_prominence.py, the references include's prominence attribute, page.prominent_references, data-key on stock tiles, digest window pool. Gherkin features_backend/site/reference-prominence.feature.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb61507d-3e04-4c28-8be9-27730b0cd129",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T16:46:59.141050Z",
+  "updated_at": "2026-12-10T17:21:04.669792Z",
+  "closed_at": "2026-12-10T17:21:04.669401Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

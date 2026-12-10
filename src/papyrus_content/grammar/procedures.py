@@ -4,7 +4,7 @@ The editorial verbs run on the hosted tools too; a verb that only a person may r
 ``human_required``. The Deploy verbs are command-line commands that pass the words after them, unparsed, to the function they always ran; ``--help`` on one prints the text here.
 """
 from ._wrapped import wrapped
-from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Group, Positional, Verb, RID
+from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb, RID
 
 GROUP = Group("procedures", "Automation", "Procedures, their runs and agents.", ("Discover", "Run & Steer", "Deploy"), cli_migrated=True)
 
@@ -109,15 +109,3 @@ VERBS += (
              "Usage: --run RUN_ID [--dry-run] [--json]. Clears its attention key; the run stays as history.", lane=CLI_ANY, writes=True),
 )
 
-FORMER = (
-    Former("agents pause", ("procedures pause",)), Former("agents resume", ("procedures resume",)), Former("agents pauses", ("procedures list-pauses",)),
-    Former("agents wake", ("procedures wake",)), Former("agents redirect", ("procedures redirect",)), Former("agents wake-overdue", ("procedures wake-overdue",)),
-    Former("agents writes", ("procedures show-run",)), Former("agents undo", ("procedures undo-run",)), Former("agents validate", ("procedures validate-definitions",)),
-    Former("agents apply", ("procedures apply-definitions",)), Former("agents schedules", ("procedures sync-schedules",)), Former("agents listeners", ("procedures write-listeners",)),
-    Former("agents set-rung", ("procedures set-rung",)), Former("agents set-budget", ("procedures set-budget",)), Former("agents evidence", ("procedures show-evidence",)),
-    Former("automations list", ("procedures list",)), Former("automations show", ("procedures show",)), Former("automations runs", ("procedures list-runs",)),
-    Former("automations run", ("procedures run",)), Former("automations create", ("procedures create-automation",)), Former("automations update", ("procedures update-automation",)),
-    Former("automations adopt", ("procedures adopt",)), Former("automations attention", ("procedures list-attention",)), Former("automations acknowledge", ("procedures acknowledge-run",)),
-    Former("procedures policy check-backend-node-scripts", ("procedures check-backend-node-scripts",)),
-    Former("procedures policy check-reference-action-contract", ("procedures check-reference-action-contract",)),
-)

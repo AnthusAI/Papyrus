@@ -4,7 +4,7 @@
 the words after it, unparsed, to the function it always ran. The editor commands need an editor or admin session (``papyrus login``); an operator with AWS credentials
 (``papyrus --auth iam``) can only file a proposal, move a draft to steering or decline it, and publish.
 """
-from ..command_registry import CLI_ANY, Former, Group
+from ..command_registry import CLI_ANY, Group
 from ._wrapped import wrapped
 
 GROUP = Group("readers", "Knowledge & Distribution", "Reader proposals, the votes on them and reader feedback.", ("Proposals", "Decide", "Votes", "Publish & Export"), cli_migrated=True)
@@ -44,15 +44,3 @@ VERBS = (
             "Usage: [--since ISO_TIME] [--out FILE]. Reader comments and the ratings they explain, as JSON Lines for the Cyclotron loop. It reads only.", "--since 2026-12-01T00:00:00Z --out feedback.jsonl", lane=CLI_ANY, writes=False),
 )
 
-FORMER = (
-    Former("proposals", (), "is gone. Its commands are papyrus readers file-proposal, list-proposals, show-proposal, move-proposal, approve-proposal, decline-proposal, "
-           "override-proposal, pin-proposal, unpin-proposal, hold-proposal, release-proposal, exclude-votes, restore-votes, list-vote-alerts and publish-proposals."),
-    Former("proposals create", ("readers file-proposal",)), Former("proposals list", ("readers list-proposals",)), Former("proposals show", ("readers show-proposal",)),
-    Former("proposals transition", ("readers move-proposal",)), Former("proposals approve", ("readers approve-proposal",)), Former("proposals decline", ("readers decline-proposal",)),
-    Former("proposals override", ("readers override-proposal",)), Former("proposals pin", ("readers pin-proposal",)), Former("proposals unpin", ("readers unpin-proposal",)),
-    Former("proposals hold", ("readers hold-proposal",)), Former("proposals release", ("readers release-proposal",)), Former("proposals exclude-votes", ("readers exclude-votes",)),
-    Former("proposals undo-exclusion", ("readers restore-votes",)), Former("proposals needs-a-look", ("readers list-vote-alerts",)),
-    Former("proposals publish", ("readers publish-proposals",)),
-    Former("reader", (), "is gone. Reader feedback is papyrus readers export-feedback; the proposal commands are under papyrus readers."),
-    Former("reader feedback", ("readers export-feedback",)),
-)

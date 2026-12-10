@@ -116,11 +116,6 @@ def old_command(context, line):
         context.refusal = error
 
 
-@then('the answer says it is now "{first}" and "{second}"')
-def now_words(context, first, second):
-    assert first in context.refusal.message + context.refusal.usage and second in context.refusal.usage, (context.refusal.message, context.refusal.usage)
-
-
 @when('the editor rates it {stars:d} stars with the agent label "{label}"')
 def rate(context, stars, label):
     revision = _revision(CURRENT)

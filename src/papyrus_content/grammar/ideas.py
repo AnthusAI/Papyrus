@@ -3,7 +3,7 @@
 Every command is a command-line command that passes the words after it, unparsed, to the function it always ran. Ideas are private Stories at the idea stage (or local
 files with ``--store json``); an editor accepts one by moving it forward and declines it by spiking it with a reason.
 """
-from ..command_registry import CLI_ANY, Former, Group
+from ..command_registry import CLI_ANY, Group
 from ._wrapped import wrapped
 
 GROUP = Group("ideas", "Automation", "Generate story ideas and export what editors decided.", ("Generate", "Review & Export"), cli_migrated=True)
@@ -35,8 +35,3 @@ VERBS = (
             "Takes the flags it always took; the idea pipeline guide (docs/idea-selection.md) lists them.", lane=CLI_ANY, writes=True),
 )
 
-FORMER = (
-    Former("ideas digest", ("ideas write-digest",)), Former("ideas synthesize", ("ideas generate-from-digest",)), Former("ideas trends", ("ideas generate-from-trends",)),
-    Former("ideas monitor-stories", ("ideas generate-from-monitors",)), Former("ideas migrate-proposals", ("ideas convert-old-proposals",)),
-    Former("ideas labels", ("ideas export-decisions",)), Former("ideas select", ("ideas choose-for-sections",)),
-)

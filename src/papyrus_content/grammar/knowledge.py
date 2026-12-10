@@ -1,6 +1,6 @@
 """The ``papyrus knowledge`` commands."""
 from ._text import tolerant
-from ..command_registry import CLI_ANY, Former, Group, Positional, Verb, OPERATOR_WRITE, RID, QUERY, PAGE_HELP
+from ..command_registry import CLI_ANY, Group, Positional, Verb, OPERATOR_WRITE, RID, QUERY, PAGE_HELP
 from ._wrapped import TAKES_ITS_FLAGS, wrapped
 
 GROUP = Group("knowledge", "Knowledge & Distribution", "Concepts, sections, doctrine and relations.", ("Discover", "Curate", "Structure", "Operate"),
@@ -188,48 +188,6 @@ VERBS += _rows((
     ("topics", "write-config", "Structure", _SNAPSHOT + "knowledge_topic_config", "Write the topic model configuration with its stop words.", False, True),
 ))
 # --- end knowledge operator commands ---
-
-FORMER = (
-    Former("knowledge entities list", ("knowledge proposals list", "knowledge concepts search")),
-    Former("knowledge entities accept", ("knowledge concepts adopt", "knowledge proposals approve")),
-    Former("knowledge entities reject", ("knowledge proposals reject",)),
-    Former("knowledge entities merge", ("knowledge concepts merge",)),
-    Former("knowledge clusters list", ("knowledge proposals list",)),
-    Former("knowledge clusters accept", ("knowledge proposals approve",)),
-    Former("knowledge clusters reject", ("knowledge proposals reject",)),
-    Former("knowledge relations accept", ("knowledge proposals approve",)),
-    Former("knowledge relations reject", ("knowledge proposals reject",)),
-    # --- remaining editorial groups (PPY-e509d3): the old sections group ---
-    Former("sections", (), "is gone. Its editing commands are papyrus knowledge sections and papyrus knowledge doctrine; its maintenance commands are papyrus system content and papyrus system messages."),
-    Former("sections import", ("knowledge sections import-from-file",)), Former("sections update", ("knowledge sections update",)),
-    Former("sections concepts", ("knowledge sections list-concepts", "knowledge sections link-concept", "knowledge sections unlink-concept")),
-    Former("sections labels", ("knowledge sections translate-labels",)), Former("sections import-doctrine", ("knowledge doctrine import-from-file",)),
-    Former("sections doctrine", ("knowledge doctrine update",)),
-    # --- end remaining editorial groups ---
-    # --- knowledge operator commands (legacy-routes slice) ---
-    # `knowledge runs`, `knowledge snapshot` and `knowledge signals` are sub-nouns now, so the old words answer with that sub-noun's own list of commands.
-    Former("knowledge cloud-run", ("knowledge runs run-cloud-stage",)), Former("knowledge run undo", ("knowledge runs undo",)),
-    Former("knowledge run restore", ("knowledge runs restore",)), Former("knowledge publish-run", ("knowledge runs publish",)),
-    Former("knowledge extract-entities", ("knowledge runs extract-concepts",)), Former("knowledge archive", ("knowledge snapshot archive",)),
-    Former("knowledge query", ("knowledge corpus query",)), Former("knowledge vector-index", ("knowledge corpus update-vector-index",)),
-    Former("knowledge signals concept-report", ("knowledge signals report-concepts",)), Former("knowledge signals trend-report", ("knowledge signals report-trends",)),
-    Former("knowledge clusters name", ("knowledge proposals name-cluster",)),
-    Former("knowledge entities rename", ("knowledge concepts rename",)), Former("knowledge entities alias", ("knowledge concepts edit-aliases",)),
-    Former("knowledge entities describe", ("knowledge concepts describe",)), Former("knowledge entities accept-description", ("knowledge concepts accept-description",)),
-    Former("knowledge entities page", ("knowledge concepts set-page",)), Former("knowledge entities link", ("knowledge concepts link",)),
-    Former("knowledge entities retype", ("knowledge concepts change-kind",)), Former("knowledge entities add", ("knowledge concepts create",)),
-    Former("knowledge entities duplicates", ("knowledge concepts list-duplicates",)), Former("knowledge entities registry", ("knowledge concepts write-registry",)),
-    Former("knowledge concepts import-types", ("knowledge concepts import-relation-types",)), Former("knowledge concepts backfill", ("knowledge concepts backfill-relations",)),
-    Former("knowledge concepts migrate-concept-tags", ("knowledge concepts migrate-tags",)), Former("knowledge concepts label-backfill", ("knowledge concepts backfill-labels",)),
-    Former("knowledge concepts labels", ("knowledge concepts list-labels",)), Former("knowledge concepts localize", ("knowledge concepts localize-labels",)),
-    Former("knowledge ontology preflight", ("knowledge ontology check-ready",)), Former("knowledge ontology status", ("knowledge ontology show-status",)),
-    Former("knowledge ontology dedupe", ("knowledge ontology remove-duplicates",)), Former("knowledge ontology doctor", ("knowledge ontology diagnose",)),
-    Former("knowledge topics draft-create", ("knowledge topics create-draft",)), Former("knowledge topics draft-add-topic", ("knowledge topics add-draft-topic",)),
-    Former("knowledge topics draft-update-topic", ("knowledge topics update-draft-topic",)), Former("knowledge topics draft-archive-topic", ("knowledge topics archive-draft-topic",)),
-    Former("knowledge topics draft-promote", ("knowledge topics promote-draft",)), Former("knowledge topics rebuild-roots-promote", ("knowledge topics promote-rebuilt-roots",)),
-    Former("knowledge topics sandbox-steering-config", ("knowledge topics write-sandbox-steering-config",)), Former("knowledge topic-config", ("knowledge topics write-config",)),
-    # --- end knowledge operator commands ---
-)
 
 
 def _rows(result: dict, key: str) -> list[str]:

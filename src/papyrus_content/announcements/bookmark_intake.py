@@ -13,6 +13,10 @@ from ..tenant_knowledge_keys import corpus_key_of
 from .bookmark_monitor import BookmarkBinding
 
 
+#: The vote's reason: the publication's own X account saved the post that links here, so a person chose it.
+SELECTED_HOW = {"x-bookmarks": "Bookmarked on X by the publication's account.", "x-likes": "Liked on X by the publication's account."}
+
+
 def deliver_bookmark_urls(client, binding: BookmarkBinding, urls, now: str) -> list[dict]:
     """Accept each saved destination into the publication's library; returns the References this batch created (an existing one is left alone)."""
     if not isinstance(urls, (list, tuple)) or len(urls) > 1000 or datetime.fromisoformat(now).tzinfo is None:
@@ -28,15 +32,16 @@ def deliver_bookmark_urls(client, binding: BookmarkBinding, urls, now: str) -> l
         item = SourceItem(hash_short([url]), url, url, url, None)
         provenance = {**destination.binding, "sourceId": item.source_id, "fingerprint": item.fingerprint,
                       "sourceItemUrl": url, "observedAt": now}
-        outcome = intake(item, provenance, _trusted_selection=True)
+        outcome = intake(item, provenance, _trusted_selection=True, selected_by=f"x:{binding.account_id}",
+                         selected_how=SELECTED_HOW[binding.source])
         if outcome["createdAccepted"]:
-            created.append({"referenceId": outcome["referenceId"], "sourceUri": url, "title": url})
+            created.append({"referenceId": outcome["referenceId"], "sourceUri": url, "title": url, "enrichOnly": True})
     return created
 
 
 def run_bookmark_intake(event, config, make_client, queue_predictions):
-    """``queue_predictions(endpoint, references)`` asks the router's prediction lane to enrich (capture, title, summary, preview) and predict each new
-    Reference, exactly as the other creation paths do (reference_prediction_queue.py). Without it a saved link kept its address as its title."""
+    """``queue_predictions(endpoint, references)`` asks the router's lane to enrich each new Reference (capture, title, summary, preview) with an
+    enrich-only request (reference_prediction_queue.py): a person chose it, so no Cyclotron prediction is asked for (Ryan, 2026-12-10)."""
     monitor_id = event.get("monitorId")
     raw = (json.loads(config) or {}).get(monitor_id)
     if not isinstance(raw, dict):

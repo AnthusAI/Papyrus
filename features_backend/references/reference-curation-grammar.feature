@@ -93,11 +93,3 @@ Feature: References on the papyrus grammar
     Then the change is refused as a stale revision and the rating stays
     When the editor clears its rating with the revision they read
     Then the Reference has no rating and is still accepted
-
-  Scenario: The old references commands point to the new words
-    When a person runs the old command "references text ref-1"
-    Then the command line says it is now "references read-text"
-    When a person runs the old command "references set-stars ref-1"
-    Then the command line says it is now "references set-rating"
-    When a person runs the old command "references concept-search city"
-    Then the command line says it is now "knowledge concepts search"

@@ -33,6 +33,41 @@ To apply it, deploy the app-shell stack, then release the site's backend: the ba
 
 Tenant-scoped sites (`PAPYRUS_TENANT_ID` set in `cms.environment`) get a narrower command list: the only Reference commands are `references show`, `references search` and `references list` (offered when the backend declares that it serves one publication) and `references approve`, `references reject` and `references set-rating` (offered when `referenceSingleTenant` is also true; see [Reference decisions](#reference-decisions)); assignments, reviews, evidence and Concept commands are not offered, and `stories request-publish` is not offered at all, because ReviewRequest has no tenant ownership key.
 
+## Connect a site's MCP server
+
+Each site has its own MCP server and its own connector; there is no shared connector across sites. The server is `<console origin>/api/mcp`, over Streamable HTTP, with OAuth (authorization code and PKCE). Papyrus has no dynamic client registration, so a client connects with a public client ID that the site lists in `cms.mcp.oauthClients`, and no client secret. The sites list these four:
+
+| Client | Client ID | Registered callback |
+| --- | --- | --- |
+| Google Antigravity | `antigravity` | `https://antigravity.google/oauth-callback` and `https://antigravity.google.com/oauth/callback` (remote agents) |
+| Claude (claude.ai, Claude Desktop, mobile) | `claude` | `https://claude.ai/api/mcp/auth_callback` |
+| Claude Code | `claude-code` | `http://localhost:8977/callback` |
+| Codex | `codex` | `http://127.0.0.1:8978/callback` |
+
+Replace `<site>` and the URL with the site's own:
+
+- **Antigravity**: add the server to `~/.gemini/config/mcp_config.json` (or a workspace's `.agents/mcp_config.json`), then sign in when Antigravity asks:
+
+  ```json
+  { "mcpServers": { "papyrus-<site>": { "serverUrl": "https://<console origin>/api/mcp", "oauth": { "clientId": "antigravity" } } } }
+  ```
+
+- **Claude** (claude.ai, Claude Desktop): Settings, Connectors, Add custom connector. Enter the name and the server URL; under Advanced settings set OAuth Client ID to `claude` and leave the secret empty. Then Connect.
+- **Claude Code**: `claude mcp add --transport http --client-id claude-code --callback-port 8977 papyrus-<site> https://<console origin>/api/mcp`, then `/mcp` to sign in. Leave the client secret empty if asked.
+- **Codex**: add to `~/.codex/config.toml`, then run `codex mcp login papyrus-<site>`:
+
+  ```toml
+  [mcp_servers.papyrus-<site>]
+  url = "https://<console origin>/api/mcp"
+
+  [mcp_servers.papyrus-<site>.oauth]
+  client_id = "codex"
+  callback_url = "http://127.0.0.1:8978/callback"
+  callback_port = 8978
+  ```
+
+Sign-in opens the site's consent page: sign in to the newsroom with Google, check the client and callback it names, and Allow. A staff identity then lists exactly `papyrus` and `papyrus_write`; run `help` on `papyrus` first. A client ID or callback the site does not list gets "Invalid authorization request". A site whose console shares the public host forwards `/.well-known/oauth-*` and `/mcp/*` to the CMS at its edge ([infra/edge](../infra/edge/README.md)).
+
 ## Configuration
 
 Set these site-specific values in the appropriate backend build and CMS runtime configuration:
@@ -111,7 +146,7 @@ Every answer is an envelope. Success is `{ok: true, result}`. Failure is `{ok: f
 - A command runs the same handler, with the same arguments, as on the CLI. A command is offered where the site's available commands include its words (`src/papyrus_content/hosted_commands.py`): tenant gating and the story and Reference switches apply, and help hides what the site does not offer. A hidden command answers `unavailable`. A new grammar command is offered by default; it is removed only by being named in a gating set, and a test checks that every word in those sets is a grammar verb.
 - `help`, `<group> --help` and `<group> <verb> --help` give three layers of help; `guide --list` and `guide <topic>` serve the workflow guides in `src/papyrus_content/data/guides`. Both work on either tool.
 - `--site` may name the site's host (`PAPYRUS_SITE_HOST`) or its id (`PAPYRUS_SITE_ID`); the deployment sets both. Any other value is refused with `unknown_site`.
-- A command's old name (`references decide`) is answered with a hint to the new one and is never run.
+- A word the grammar does not have, including a command's old name, is an unknown command like any other: the answer is the group's usage, built from the current commands.
 - Reader identities do not get these tools; they keep `reader_comment` and `reader_submit`. A staff call to any other name, including the old `<group>_<command>` tool names, is refused with `forbidden` and names the two tools.
 
 The companion skill, [`src/papyrus_content/data/skills/papyrus/SKILL.md`](../src/papyrus_content/data/skills/papyrus/SKILL.md), tells an agent how to use them.

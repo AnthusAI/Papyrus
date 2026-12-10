@@ -103,9 +103,9 @@ class HistoricalImages:
     def start_page(self):
         pass
 
-    def render(self, request: ImageRequest, *, depth: int) -> str:
+    def render(self, request: ImageRequest, *, depth: int, approval: str = "") -> str:
         if self.image_text is not None:
-            self.image_text.extend([request.alt, request.caption, request.credit])
+            self.image_text.extend([request.alt, request.caption, request.credit, approval])
         asset = self.version.media.get(request.src)
         if not asset or not asset.renderable():
             return f'<span class="spime-missing-image">{esc(self.unavailable)}</span>'
@@ -117,11 +117,11 @@ class HistoricalImages:
             picture = f'<picture><source media="(prefers-color-scheme: dark)" srcset="{esc(dark.url)}">{picture}</picture>'
         if request.bare:
             return picture
-        caption = " · ".join(esc(text) for text in (request.caption, request.credit) if text)
+        caption = " · ".join(esc(text) for text in (request.caption, request.credit, approval) if text)
         return f'<figure>{picture}' + (f'<figcaption>{caption}</figcaption>' if caption else "") + "</figure>"
 
 
-def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str, *, image_text=None) -> list[str]:
+def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str, *, image_text=None, approval_label: str = "Approved by {name}") -> list[str]:
     images = HistoricalImages(version, unavailable, image_text)
     def render_part(source):
         return render_fragment_text(source, convert=convert, images=images.pipeline, image_builder=images,
@@ -156,7 +156,14 @@ def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str,
     if version.deck:
         result.append(f"<p>{esc(version.deck)}</p>")
     if version.cover_src:
-        result.append(images.render(ImageRequest(src=version.cover_src, src_dark=version.cover_dark_src or None), depth=0))
+        from ...markus_renderer.content_markup import visible_credit
+        from ...story_illustration import _directive_for, normalize_path
+
+        cover_directive = _directive_for(version.body_markus, normalize_path(version.cover_src)) if not version.cover_credit else None
+        credit = version.cover_credit or visible_credit((cover_directive or {}).get("credit")) or ""
+        approval = approval_label.format(name=version.cover_approval) if version.cover_approval else ""
+        result.append(images.render(ImageRequest(src=version.cover_src, src_dark=version.cover_dark_src or None, credit=credit),
+                                    depth=0, approval=approval))
     result.extend(etree.tostring(node, encoding="unicode", method="html", with_tail=False) for node in root)
     return result
 
@@ -198,6 +205,10 @@ class SpimePresentation:
         return f'<span class="spime-updated">{esc(self.label("updated")).format(date=time)}</span>'
 
     def comparison(self, event: PublicEvent) -> str:
+        def comparison_blocks(version: SpimeVersion) -> list[str]:
+            approval_label = self.label("approval") if version.cover_approval else ""
+            return _snapshot_blocks(version, self.convert, self.label("unavailable"), approval_label=approval_label)
+
         if event.withheld:
             return f'<p>{esc(self.label("withheld"))}</p>'
         if event.related_link:
@@ -207,7 +218,7 @@ class SpimePresentation:
                 sides.append(f'<section class="spime-{side}"><h4>{esc(self.label(side))}</h4><dl><dt>{esc(self.label("relatedLink"))}</dt><dd>{esc(value)}</dd></dl></section>')
             return f'<div class="spime-comparison">{"".join(sides)}</div>'
         if event.kind == "revision_saved" and event.before is None and event.after is not None:
-            parts = "".join(_snapshot_blocks(event.after, self.convert, self.label("unavailable")))
+            parts = "".join(comparison_blocks(event.after))
             message = esc(self.label("unavailableVersion"))
             return (f'<div class="spime-comparison"><section class="spime-before"><h4>{esc(self.label("before"))}</h4>'
                     f'<p>{message}</p></section><section class="spime-after"><h4>{esc(self.label("after"))}</h4>{parts}</section></div>')
@@ -215,7 +226,7 @@ class SpimePresentation:
             if event.kind == "public_metadata_changed":
                 return f'<p>{esc(self.label("comparisonUnavailable"))}</p>'
             return f'<p>{esc(self.label("unavailableVersion"))}</p>' if event.kind in {"revision_published", "correction", "revision_saved"} else ""
-        sides = [_snapshot_blocks(version, self.convert, self.label("unavailable")) for version in (event.before, event.after)]
+        sides = [comparison_blocks(version) for version in (event.before, event.after)]
         for field in ("byline", "section", "tags"):
             previous, following = getattr(event.before, field), getattr(event.after, field)
             if previous is None or following is None or previous == following:

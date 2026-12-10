@@ -33,12 +33,6 @@ def runs(context, line):
         run_line(context, line)
 
 
-@then('the command is refused with "{message}" and the usage of {words}')
-def refused(context, message, words):
-    assert context.status == 2 and message in context.err, (context.status, context.err)
-    assert usage_line(BY_PATH[tuple(words.split())]) in context.err, context.err
-
-
 @then("no site call was made")
 def nothing_ran(context):
     assert context.ran == [] and context.out == ""

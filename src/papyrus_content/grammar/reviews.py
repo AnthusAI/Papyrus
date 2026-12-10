@@ -1,6 +1,6 @@
 """The ``papyrus reviews`` commands: requests for a person's judgment, and the answers (PPY-9ee137, PPY-50ce3b)."""
 from ._wrapped import wrapped
-from ..command_registry import CLI_ANY, OPERATOR_WRITE, Former, Group, Verb, RID, PAGE_HELP
+from ..command_registry import OPERATOR_WRITE, Group, Verb, RID, PAGE_HELP
 
 GROUP = Group("reviews", "Daily & Discovery", "Requests for a person's judgment, and the answers.", ("Discover", "Decide", "Raise & Route"), cli_migrated=True)
 
@@ -50,10 +50,3 @@ VERBS += (
              "Usage: --message-id ID [--note TEXT] [--author-label NAME] [--dry-run]. It needs operator credentials: the Message model is append-only for editors.", lane=OPERATOR_WRITE, writes=True),
 )
 
-FORMER = (
-    Former("reviews steering", ("reviews list-steering",)), Former("reviews applied", ("reviews mark-applied",)),
-    Former("reviews recipients", ("reviews show-recipients", "reviews set-recipients")), Former("reviews index-backfill", ("reviews backfill-state-index",)),
-    # --- remaining editorial groups (PPY-e509d3): the form submission commands of the old messages group ---
-    Former("messages list", ("reviews list-submissions",)), Former("messages handle", ("reviews mark-submission-handled",)),
-    # --- end remaining editorial groups ---
-)

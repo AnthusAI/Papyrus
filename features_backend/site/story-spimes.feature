@@ -46,6 +46,19 @@ Feature: A reader can inspect a story's public provenance
     Then both versions retain their night cover and the same day illustration
     And the collapsed update is labeled "Headline image updated"
 
+  Scenario: A headline image comparison shows its public credit and authorized approval
+    Given an existing article whose project cost was corrected after history rollout
+    And the published cover changes with public credit and approval
+    When its publisher projects the detailed history and updated date on the article
+    Then the cover comparison shows its public evidence without exposing newsroom approval
+
+  Scenario: Suppression removes the headline image and its public attribution
+    Given an existing article whose project cost was corrected after history rollout
+    And the published cover changes with public credit and approval
+    And the retained headline image has been withheld
+    When its publisher projects the detailed history and updated date on the article
+    Then the public history omits the withheld image credit and approval
+
   Scenario: A revision changes a body illustration
     Given an existing article whose project cost was corrected after history rollout
     When its publisher projects the detailed history and updated date on the article

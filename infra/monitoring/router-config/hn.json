@@ -10,7 +10,7 @@
   },
   "decisions": "cyclotron",
   "enabled": true,
-  "holdDecisions": true,
+  "holdDecisions": false,
   "mode": "live",
   "postSinceHours": 48,
   "publications": [

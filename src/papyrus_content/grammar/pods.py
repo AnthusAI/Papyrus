@@ -1,6 +1,6 @@
 """The ``papyrus pods`` commands (PPY-6326a5): a folder of Markdown notes as a pod. They run on the command line only and pass the words after the verb to the pod commands."""
 from ._wrapped import wrapped
-from ..command_registry import CLI_ANY, Former, Group, Verb
+from ..command_registry import CLI_ANY, Group, Verb
 
 GROUP = Group("pods", "Knowledge & Distribution", "A folder of Markdown notes as a pod: create, check and load.", ("Files", "Site"), cli_migrated=True)
 
@@ -30,8 +30,3 @@ VERBS: tuple[Verb, ...] = (
          "load_command", ("papyrus pods load ./notes --dry-run",), writes=True),
 )
 
-FORMER: tuple[Former, ...] = (
-    Former("pod", (), "is now papyrus pods; run papyrus pods --help."),
-    Former("pod init", ("pods create",)), Former("pod id", ("pods generate-ids",)), Former("pod check", ("pods check",)),
-    Former("pod build", ("pods build",)), Former("pod load", ("pods load",)),
-)

@@ -33,9 +33,9 @@ def test_group_help_lists_its_subcommands(group, form):
         assert name in text, (group, name)
 
 
-def test_the_editorial_group_is_gone_and_says_where_its_commands_went(capsys):
+def test_the_editorial_group_is_gone_and_is_an_unknown_group(capsys):
     assert cli.main(["editorial"]) == 2
-    assert "Its commands moved to papyrus guidelines" in capsys.readouterr().err
+    assert "Unsupported papyrus group: editorial" in capsys.readouterr().err
 
 
 def test_group_help_is_not_the_top_level_help():

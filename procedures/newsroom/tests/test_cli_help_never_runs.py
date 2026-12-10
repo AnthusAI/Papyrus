@@ -164,7 +164,7 @@ def test_a_group_lists_its_commands(forbidden_world):
 def test_the_grammar_groups_say_so_for_a_command_they_do_not_have(forbidden_world):
     for args in (["system", "content", "bogus", "-h"], ["ops", "nonsense", "--help"]):
         status, out, err = run(cli.main, args)
-        assert status == 2 and "Usage:" in err and ("Unknown command" in err or "is gone" in err), args
+        assert status == 2 and "Usage:" in err and ("Unknown command" in err or "Unsupported papyrus group" in err), args
     assert forbidden_world == []
 
 

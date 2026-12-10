@@ -1,0 +1,20 @@
+{
+  "id": "PPY-b93ace26-0b8c-4ee3-be97-09339711db49",
+  "title": "MoM: Findings and section Findings pages as newspaper fronts",
+  "description": "MoM web/hooks.py _findings_fronts from page.prominent_references; keep click-to-play video cards and the external-link Reference briefs. Draft PR; LAN preview first.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-fb61507d-3e04-4c28-8be9-27730b0cd129",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T16:46:59.830557Z",
+  "updated_at": "2026-12-10T16:47:06.417458Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

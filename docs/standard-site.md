@@ -574,6 +574,24 @@ A site that arranged the rows into a front in its own `page_finish` hook (Machin
 
 **Privacy.** The stars are read at projection time and appear in no output. HTML pages name layouts only (`papyrus-front-main`, `data-tier="feature"`); the Markdown twins, `llms.txt`, feeds, the sitemap and every public data file list the same Stories as before and carry no tier, rating or window (`features_backend/site/story-prominence-pages.feature`, `standard-story-star-ranking.feature`).
 
+### Reference prominence (the same newspaper front for References)
+
+References get the Stories' rule (epic PPY-fb6150, successor of PPY-3c4b68): ranking only sorts, and the editors' stars set how large a Reference is drawn and for how long. The pure rule is `src/papyrus_content/projection/standard/reference_prominence.py`; the scenarios are `features_backend/site/reference-prominence.feature`.
+
+| Reference | Slot | While |
+| --- | --- | --- |
+| accepted, 5 stars | lead | `age_days <= dwellDays["5"]` (21) |
+| accepted, 4 stars | feature | `age_days <= dwellDays["4"]` (7) |
+| every other (3 stars, unrated, 1 or 2 stars, and every pending Reference, whatever its stars) | brief | always |
+
+`age_days` counts from the Reference's `acceptedAt`, the moment it was accepted and so reached the public lists. A Reference's own date (`sourceDate`) is the source's, and most References have none: on Machines on Machines (2026-12-10) 9 of 448 five-star and 24 of 553 four-star References carried one, and none fell inside a window. A person's star on a pending Reference, or on one a machine accepted, accepts it as theirs, so `acceptedAt` is then the day a person vouched for it. The slots, windows and mode are the site's `listings.prominence`, with the Stories' block kinds (`home`, `group`, `sectionFront`, `listing`): one setting for both.
+
+**An include.** `::include{kind="references" select="recent" count="12" prominence="listing"}` draws the References the include selects as a newspaper front: the lead and the features in the main column, every other one as a brief (`<article class="home-page-brief" data-tier="minimum">`: a small picture, the host, the linked headline, the dates and the summary as a `papyrus-brief-blurb`) in the side column, in the include's order. `lead="N"` and `feature="N"` override the block kind's slots. The include selects exactly what it would without `prominence` (its `count`, the page ledger), so its Markdown twin and the page's data are unchanged; `count` is the number of brief candidates. A paged include, `card="row"`, an explainer and `counts` cannot ask for prominence. A site none of whose accepted References is rated, `mode: "position"` and `prominence="none"` draw the include as before; on a rated site a block with nothing in a window is a grid of briefs.
+
+**A hook.** `page.prominent_references(references, block="group", *, lead=None, feature=None, briefs=None)` takes Reference keys, source addresses (the link a stock tile carries, so a hook that redraws stock tiles can name them) or snapshot records, in the block's ranked order, and returns `Placement` records (as `page.prominent` does for Stories), whose `entry` is the Reference's public snapshot record; one the snapshot does not hold is left out and one named twice is placed once. Stock tiles are unchanged (no new attribute), so a site that does not use prominence is byte for byte what it was. When something is featured, `briefs` (else the block kind's `briefs`) caps the minimum References that follow; with nothing featured every Reference comes back as `minimum`. A page whose include asks for prominence, or whose hooks see the site, carries the in-window References it shows (key and tier) in its digest, so the day a window ends redraws it.
+
+**Privacy.** The front adds layout names only: no star value and no window is in its markup. (A Reference card shows its stars by the 2026-11-04 decision in `home-page-reference-stars.feature`, and `references.json` publishes `stars`; prominence adds nothing to that.)
+
 ### Images and citations
 
 Every site has `::image{...}` (responsive pictures from renditions), `[@key]` and `::citations` without declaring anything in
