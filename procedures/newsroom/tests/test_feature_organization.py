@@ -122,3 +122,59 @@ def test_every_feature_opens_by_saying_what_the_behaviour_is_for() -> None:
         if len(description.split()) < FEWEST_WORDS_IN_A_FEATURE_DESCRIPTION
     )
     assert features_with_a_thin_description == []
+
+
+CHAPTER_FILE_NAME = "README.md"
+LINE_THAT_NAMES_THE_DOCUMENTATION = re.compile(r"^Documentation: .*\]\((\.\./\.\./docs/[^)#]+)", re.MULTILINE)
+
+
+def features_a_chapter_links(chapter_path: Path) -> list[str]:
+    return re.findall(r"\]\(([a-z0-9-]+\.feature)\)", chapter_path.read_text(encoding="utf-8"))
+
+
+def test_every_product_area_has_a_chapter_that_lists_each_of_its_features_once() -> None:
+    problems = []
+    for area_name in sorted(product_area_directory_names()):
+        chapter_path = BACKEND_FEATURES_ROOT / area_name / CHAPTER_FILE_NAME
+        if not chapter_path.is_file():
+            problems.append(f"{area_name}: no {CHAPTER_FILE_NAME}")
+            continue
+        linked = features_a_chapter_links(chapter_path)
+        present = sorted(path.name for path in (BACKEND_FEATURES_ROOT / area_name).glob("*.feature"))
+        problems += [f"{area_name}: {name} is not in the chapter" for name in present if name not in linked]
+        problems += [f"{area_name}: the chapter links {name}, which does not exist" for name in linked if name not in present]
+        problems += [f"{area_name}: the chapter lists {name} more than once" for name in sorted(set(linked)) if linked.count(name) > 1]
+    assert problems == [], "Place every feature once in its area's reading order (features_backend/<area>/README.md)"
+
+
+def test_every_chapter_names_documentation_that_exists() -> None:
+    problems = []
+    for area_name in sorted(product_area_directory_names()):
+        chapter_path = BACKEND_FEATURES_ROOT / area_name / CHAPTER_FILE_NAME
+        if not chapter_path.is_file():
+            continue
+        chapter = chapter_path.read_text(encoding="utf-8")
+        if not LINE_THAT_NAMES_THE_DOCUMENTATION.search(chapter):
+            problems.append(f"{area_name}: no line beginning 'Documentation: ' that links a page under docs/")
+        for target in re.findall(r"\]\((\.\./[^)#]+)", chapter):
+            if not (chapter_path.parent / target).resolve().exists():
+                problems.append(f"{area_name}: {target} does not exist")
+    assert problems == []
+
+
+CONSOLE_FEATURES_ROOT = REPOSITORY_ROOT / "features"
+DIRECTORIES_OF_THE_CONSOLE_SUITE_THAT_HOLD_NO_FEATURES = {"step_definitions", "support", "fixtures", "node_modules"}
+
+
+def test_the_console_chapter_lists_each_console_feature_once() -> None:
+    chapter = (CONSOLE_FEATURES_ROOT / CHAPTER_FILE_NAME).read_text(encoding="utf-8")
+    linked = re.findall(r"\]\(((?:[a-z0-9-]+/)?[a-z0-9-]+\.feature)\)", chapter)
+    present = sorted(
+        str(path.relative_to(CONSOLE_FEATURES_ROOT))
+        for path in CONSOLE_FEATURES_ROOT.rglob("*.feature")
+        if not DIRECTORIES_OF_THE_CONSOLE_SUITE_THAT_HOLD_NO_FEATURES.intersection(path.parts)
+    )
+    problems = [f"{name} is not in features/README.md" for name in present if name not in linked]
+    problems += [f"features/README.md links {name}, which does not exist" for name in linked if name not in present]
+    problems += [f"features/README.md lists {name} more than once" for name in sorted(set(linked)) if linked.count(name) > 1]
+    assert problems == []
