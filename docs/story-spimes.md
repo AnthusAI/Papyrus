@@ -32,6 +32,8 @@ A site administrator selects one mode for every published story. Templates place
 
 For example, a story may have two saved drafts before first publication and a third saved after publication. Full mode shows the two drafts that led to publication. The third stays private until its version becomes public. A development entry shows the recorded time, attribution and the available content comparison. If an older version, image or actor was never captured or is no longer retained, the history indicates what is available. The existing correction and sensitive-material suppression workflow applies to development comparisons.
 
+Retained headline images can show their public credit in the comparison. For a recorded cover approval that may be published, place the approved public display name in `coverImage.publicApprovalLabel` on the story version. Use the same `coverImage.srcPath` as the headline image and retain the recorded `approvedBy` and `approvedAt` or `pickedBy` and `pickedAt`. The comparison uses the public label. The newsroom account and internal approval fields stay private.
+
 Use the site operator CLI after deploying a release that supports the setting. Apply the mode to already projected pages with the normal site-wide re-render and invalidation workflow. Use `--status` to check the re-render if it is still running. The page refresh guard reports the path count before a large invalidation.
 
 ```sh

@@ -72,6 +72,18 @@ def project(context, *, include, include_attributes='mode="summary"'):
                 "metadata": {"frontMatterYaml": f"cover: same-day.webp\ncoverDark: {side}-night.webp"}},
                 media={"same-day.webp": SpimeMedia("day", "/history/day.webp"),
                        f"{side}-night.webp": SpimeMedia(side, f"/history/{side}.webp")})
+    if getattr(context, "cover_with_evidence", False):
+        from papyrus_content.projection.spimes import published_spime_version
+        for number, side, record in (
+            (1, "old", {"srcPath": "old.webp", "credit": "Archive photographer", "approvedBy": "Private approver", "approvedAt": "2026-11-02"}),
+            (4, "new", {"srcPath": "new.webp", "credit": "City photographer", "approvedBy": "Private account",
+                        "approvedAt": "2026-12-09", "publicApprovalLabel": "A. Editor"}),
+        ):
+            path = f"{side}.webp"
+            versions[f"v{number}"] = published_spime_version({
+                "versionNumber": number, "headline": "Town project", "bodyMarkus": "The same text.",
+                "metadata": {"projection": {"frontMatter": {"cover": path, "coverImage": record}}},
+            }, media={path: SpimeMedia(side, f"/history/{path}")})
     if getattr(context, "cover_replaced_in_place", False):
         for number, side in ((1, "old"), (4, "new")):
             versions[f"v{number}"] = dataclasses.replace(
@@ -457,3 +469,31 @@ def image_uploader(context):
     assert "Headline image uploaded by Autonomous AI · Image desk · Cover artist" in detail.text_content()
     assert "Studio · Recorder · Editor" in detail.text_content()
     assert "private-principal" not in detail.text_content()
+
+
+@given("the published cover changes with public credit and approval")
+def cover_with_public_evidence(context):
+    context.cover_with_evidence = True
+
+
+@then("the cover comparison shows its public evidence without exposing newsroom approval")
+def cover_comparison_evidence(context):
+    detail, = context.spime_page.xpath('//details[@id="spime-correct-1"]')
+    captions = " ".join(node.text_content() for node in detail.xpath(".//figcaption"))
+    assert "Archive photographer" in captions and "City photographer" in captions
+    assert "Approved by A. Editor" in captions
+    assert "Private approver" not in captions and "Private account" not in captions
+    assert all(b"Private approver" not in content and b"Private account" not in content
+               for content in context.projected_spime.values())
+
+
+@given("the retained headline image has been withheld")
+def withhold_cover_evidence(context):
+    context.spime_rows.append({"kind": "suppression", "suppressedAssetIds": ["new"]})
+
+
+@then("the public history omits the withheld image credit and approval")
+def no_withheld_cover_evidence(context):
+    payloads = b"".join(context.projected_spime.values())
+    assert b"Historical material withheld." in payloads
+    assert b"City photographer" not in payloads and b"A. Editor" not in payloads

@@ -49,6 +49,8 @@ def public_fields(row):
     public_metadata = (view.title, view.deck, view.byline, view.section, view.tags, row.get("title"), row.get("dateline"),
                        row.get("slug"), row.get("shortSlug"), row.get("aliases"), row.get("language"), row.get("type"),
                        projected.get("pageTitle"), front_copy, categories, review.get("name"), review.get("at"))
+    if view.cover_credit or view.cover_approval:
+        public_metadata += (view.cover_credit, view.cover_approval)
     return content, public_metadata
 
 
