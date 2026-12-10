@@ -1,5 +1,7 @@
 # Releasing
 
+Specifications: [the platform chapter](../features_backend/platform/README.md) lists the features that prove what this page describes, in reading order.
+
 Papyrus publishes two packages in lockstep from GitHub Actions with Semantic Release:
 `@anthusai/papyrus` (npm) and `papyrus-newsroom` (PyPI). Both always carry the same
 release number. Publishing uses npm and PyPI trusted publishing (OIDC); there is no

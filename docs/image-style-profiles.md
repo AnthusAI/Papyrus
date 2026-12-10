@@ -1,5 +1,7 @@
 # Image style profiles
 
+Specifications: [the guidelines chapter](../features_backend/guidelines/README.md) lists the features that prove what this page describes, in reading order.
+
 A publication says how its pictures should look once, in one place that editors can read and change: its **visual style profile**. The profile is data in the publication's own backend, a third kind of doctrine next to the mission and the policy. Nothing about a publication's style is written in code. The build step that made this is PPY-6e05fd; the design is `project/wiki/image-toolchain.md` (sections 5 and 6). How the image operations work in general is in [images](images.md).
 
 ## Where it lives

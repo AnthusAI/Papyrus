@@ -1,11 +1,11 @@
 Feature: Roles made by a newsroom deploy carry the permissions boundary
-  An account bootstrapped with the narrowed CDK execution policy (infra/account/execution-policy.yaml, story PPY-5d24eb) allows iam:CreateRole only for
+  An account bootstrapped with the narrowed CDK execution policy (infra/account/execution-policy.yaml) allows iam:CreateRole only for
   a role that carries the policy's boundary managed policy, `<prefix>-boundary`. The Papyrus CDK apps therefore put it on every role they create in a
   dedicated newsroom: the app shell and the private chat stack from site.json `aws.permissionsBoundaryName`, and the Amplify backend from the build
   variable `PAPYRUS_PERMISSIONS_BOUNDARY_NAME`, which the app shell sets on the Amplify app from the same field. It is CDK's own permissions boundary
   aspect, so L1 roles, L2 roles, custom resource provider roles and the roles of nested stacks are all covered, with no per-role edit. The name is the
   policy's name, not its ARN: the ARN is built from the partition and account pseudo parameters, so no account id is in Git. Off by default: with no
-  name set nothing is added and every template is what it was. Story PPY-61e96f.
+  name set nothing is added and every template is what it was.
   Executable by scripts/test-permissions-boundary.ts (infra/amplify-app-shell/lib/permissions-boundary.test.ts for the app shell, the chat stack and
   site.json; a tree with every kind of role for the backend's aspect) and scripts/permissions-boundary-backend-synth.check.ts (the whole backend synthesized).
 

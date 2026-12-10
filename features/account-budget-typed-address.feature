@@ -1,7 +1,7 @@
 Feature: The budget alert address is typed at apply time
   The account budget stack (infra/account/stacks/budget.yaml) takes the alert address as a NoEcho parameter that the operator types at apply
   time into an environment variable, so no person has to make an SSM parameter by hand and the address is never in Git, on the board or
-  printed (story PPY-f412bb). A later apply keeps the stored value. These scenarios are checked by
+  printed. A later apply keeps the stored value. These scenarios are checked by
   procedures/newsroom/tests/test_account_budget_address.py.
 
   Scenario: The address is a NoEcho parameter

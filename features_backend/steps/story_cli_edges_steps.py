@@ -136,12 +136,6 @@ def _added_by(context, name):
     assert json.loads(relation["metadata"])["addedBy"] == name, relation
 
 
-@then("the story edge command answers that the Reference was linked")
-def _linked(context):
-    result = json.loads(context.ran.out)
-    assert result.get("outcome") == "linked", result
-
-
 @then("the command is refused because the flag is not one it takes")
 def _unknown_flag(context):
     assert context.ran.status == 2 and "author-label" in context.ran.err, context.ran.text

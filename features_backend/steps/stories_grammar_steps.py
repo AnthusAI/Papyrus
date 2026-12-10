@@ -108,14 +108,6 @@ def names_write(context):
     assert context.answer["error"]["code"] == "wrong_tool" and "papyrus_write" in context.answer["error"]["message"], context.answer
 
 
-@when('someone runs the old command "{line}"')
-def old_command(context, line):
-    try:
-        parse_command(tokenize(line))
-    except CommandLineError as error:
-        context.refusal = error
-
-
 @when('the editor rates it {stars:d} stars with the agent label "{label}"')
 def rate(context, stars, label):
     revision = _revision(CURRENT)

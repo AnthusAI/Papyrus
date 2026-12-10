@@ -1,6 +1,6 @@
 Feature: Apply an account from a local checkout
   A private deployment repository with no paid GitHub Actions minutes still defines its AWS account in Git and applies it with one repeatable
-  command (story PPY-f19db3, gap G5 of the DataParade account move). The operator signs in with an AWS SSO profile and runs
+  command. The operator signs in with an AWS SSO profile and runs
   `python infra/pipeline/stack_deploy.py local-apply` from a checkout of the deployment repository. The deployer is the same one the GitHub
   Actions mode uses: the same stack-state checks, the same Remove and Replace refusal, the same IMPORT rules. The only addition is a person
   who reads every change set and types its name back before it runs. The GitHub Actions mode is unchanged.

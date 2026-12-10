@@ -1,5 +1,7 @@
 # Announcements (X)
 
+Specifications: [the announcements chapter](../features_backend/announcements/README.md) lists the features that prove what this page describes, in reading order.
+
 Status: X is built on the Announcement and Delivery records (PPY-efd06c, slice 3 of epic PPY-a36492) and is **off everywhere**: the mode is Off by default, the deliver side refuses to send unless the mode is On, and the Caducus `x` channel is not deployed on any site. The first build of X (epic PPY-09ee86) wrote one row of its own for each Story and account; that row shape, its model `Announcement`, its account index and its round suffix are deleted. Owner setup guide: `docs/x-announcements-setup.md`. Design: [announcement records](announcement-records.md) and `docs/design/announcement-delivery-design.md`.
 
 A Story that qualifies is announced once on the publication's own X account, automatically. X is **one channel of the Story's Announcement**: the announce agent (woken by the Item change feed when a page goes live or a rating changes) asks whether the Story qualifies on X, and the Announcement is made together with its first Delivery, or the X Delivery is added to the Announcement that already exists. How much human review a Delivery gets is the announce rung of the agent policy ([review policy](announcement-records.md#review-policy-ppy-97c0f2)); the text itself passes the automatic checks or is not sent.

@@ -1,5 +1,7 @@
 # Sources and monitoring
 
+Specifications: [the monitoring chapter](../features_backend/monitoring/README.md) lists the features that prove what this page describes, in reading order.
+
 Sources are where candidate material comes from. Everything that arrives becomes a pending `Reference` in the publication's References queue. A pending Reference is a candidate, not a decision: an editor accepts or rejects it. How relevance is suggested is in [steering-and-relevance.md](steering-and-relevance.md).
 
 Status words used here: Live, Beta, Not built yet.

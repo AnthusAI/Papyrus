@@ -1,5 +1,7 @@
 # Reference curation pipeline
 
+Specifications: [the references chapter](../features_backend/references/README.md) lists the features that prove what this page describes, in reading order.
+
 This page maps what happens to a Reference between its arrival and an editor's decision, and describes
 **curation before review**: the stages Papyrus now runs on a monitored Reference *before* an editor is asked
 to rate it. Terms follow `docs/reference-processing-terminology.md`.

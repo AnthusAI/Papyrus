@@ -1,5 +1,7 @@
 # Operator CLI (dual backend)
 
+Specifications: [the cli chapter](../features_backend/cli/README.md) and [the pods chapter](../features_backend/pods/README.md) list the features that prove what this page describes, in reading order.
+
 > **Agents and anyone using the CLI for editing work:** start with `papyrus guide --list` and the [agent CLI guide](../src/papyrus_content/data/agent-cli-guide.md): task-first recipes with exact syntax and what each prints, the two lanes (signed-in editor and IAM operator) and which commands write by default (`papyrus guide getting-started`), and a troubleshooting table. `papyrus <group> <command> --help` prints each command's usage, lane and write behaviour from `src/papyrus/operator/command_usage.py`. This page is the reference for operators.
 
 One `papyrus` command against a local pod or the cloud newsroom. Executable spec: `features_backend/cli/operator-cli.feature`.

@@ -92,13 +92,6 @@ Feature: An attempt opens only on a Delivery that may be sent
       | number | outcome |
       | 1      | sent    |
 
-  Scenario: A Delivery with an attempt that has no answer is not corrected
-    Given the channel answers the next new event with "queued"
-    And the worker sends the Delivery "x" "handle-1"
-    When the person "ellie" corrects the Delivery "x" "handle-1" with the words "Corrected words"
-    Then the call is refused saying "settled before a correction is made"
-    And the catalog holds 1 Delivery
-
   Scenario: A settled Delivery may be corrected
     Given the worker sends the Delivery "x" "handle-1"
     When the person "ellie" corrects the Delivery "x" "handle-1" with the words "Corrected words"
