@@ -86,9 +86,15 @@ Feature: The X thread is written with the article, and a Story is never announce
     Then the thread is refused saying "already has a thread draft"
     And the Story has exactly one Announcement and one live X Delivery, a draft a person wrote
 
-  Scenario: An agent cannot write a thread
+  Scenario: An agent writes a thread for the person it acts for and it is recorded as their agent
     Given a 5-star Article that is not published yet
-    When an AI agent writes a thread for that Article
+    When an AI agent writes a thread for that Article on behalf of a person
+    Then the Story has exactly one Announcement and one live X Delivery, a draft a person wrote
+    And the thread was started by the person via their agent
+
+  Scenario: An agent with no person behind it cannot write a thread
+    Given a 5-star Article that is not published yet
+    When an AI agent with no signed-in person writes a thread for that Article
     Then the thread is refused as "human_required"
     And the Story has no X Delivery
 

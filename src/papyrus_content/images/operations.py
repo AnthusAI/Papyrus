@@ -972,9 +972,10 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
               "Posts may be added, removed and reordered and pictures attached, replaced or removed. The words are derived from the posts. An agent's save is a redraft laid over what a person pinned and is dropped when the Delivery has moved on.",
     ),
     Operation(
-        "announcements_thread_start", ("start-thread",), "Write the X thread for a Story before it publishes: the Story's X Delivery as a draft, made by a person, that goes out when the Story publishes.", "write",
+        "announcements_thread_start", ("start-thread",), "Write the X thread for a Story before it publishes: the Story's X Delivery as a draft, made by a person or by an agent for them, that goes out when the Story publishes.", "write",
         obj({"story": text("The Story's lineage id."),
-             "posts": many({"type": "object"}, "The whole thread, in order, as for save-thread: text, kind (lead, illustration, summary or link) and picture. Leave it out to start with only the post that carries the Story's link, and write the posts before it.")},
+             "posts": many({"type": "object"}, "The whole thread, in order, as for save-thread: text, kind (lead, illustration, summary or link) and picture. Leave it out to start with only the post that carries the Story's link, and write the posts before it."),
+             "agent": text("For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)).")},
             ("story",)),
         record({"id": text("The Delivery's id."), "announcement": text("The Story's one Announcement."), "version": whole(), "state": text("drafted."), "link": text("The Story's link, in the last post."),
                 "replaced": {"type": ["string", "null"], "description": "The single post this thread replaced, which can no longer send; null when there was none."},
@@ -983,17 +984,18 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         (Example({"story": "slow-water"},
                  {"id": "announcement-1#x#handle#g1", "announcement": "announcement-1", "version": 1, "state": "drafted",
                   "link": "https://machines.example/slow-water?utm_source=x&utm_medium=social&utm_campaign=announcement", "replaced": None, "releaseAt": "2026-12-09T14:00:00Z",
-                  "words": "The X thread for slow-water is a draft, announcement-1#x#handle#g1. It goes out when the Story publishes."}),),
-        group="announcements", positional=("story",), agent_rung=PERSON_ONLY,
-        notes="A person only; an agent is told human_required. A thread is a person's work and the machine never drafts one. The thread is the Story's X Delivery (drafted, made by the person) on the Story's one Announcement: "
+                  "words": "The X thread for slow-water is a draft. Delivery id: announcement-1#x#handle#g1. It goes out when the Story publishes."}),),
+        group="announcements", positional=("story",), agent_rung="draft",
+        notes="A signed-in person, or an agent acting for them (give agent, its name: recorded as the person via cli (NAME)); with nobody signed in it is human_required. The agent writes the posts the person asks for; it does not decide whether they go out, which the publication's review does. The thread is the Story's X Delivery (drafted, made by the person) on the Story's one Announcement: "
               "when the Story publishes, the announce agent finds it, drafts nothing for X, and releases it at its send time (set with schedule) under the publication's review, whatever the Story's rating. "
               "An automatic single post that has not gone is replaced by it (superseded, so it can no longer send); a Story already announced on X is refused in words, with the post's address, because a thread would be a second announcement; "
               "so is a Story whose X announcement was withdrawn, and a Story that already has a thread draft (edit it with show-thread and save-thread). Edit the draft, check it with preview-delivery and set its time with schedule.",
     ),
     Operation(
-        "announcements_schedule", ("schedule",), "Move a Delivery's release to a time a person names, and say which other posts of the account are closer than its post spacing.", "write",
+        "announcements_schedule", ("schedule",), "Move a Delivery's release to a time, and say which other posts of the account are closer than its post spacing.", "write",
         obj({"delivery": text("The Delivery's id."), "at": text("When it goes out: an ISO time with its offset (2026-12-14T09:00-05:00, or Z), or 2026-12-14 09:00 with zone."),
-             "zone": text("The time zone a time with no offset is read in, such as America/New_York.")}, ("delivery", "at")),
+             "zone": text("The time zone a time with no offset is read in, such as America/New_York."),
+             "agent": text("For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)).")}, ("delivery", "at")),
         record({"id": text(), "releaseAt": text(), "lockAt": text(), "previousReleaseAt": {"type": ["string", "null"]}, "lockedVersion": {"type": ["integer", "null"]},
                 "spacing": {"type": "object", "description": "minutes: the account's post spacing (null for none); conflicts: each post of the account nearer than that, in words."},
                 "words": text("What was done, in a sentence, with the spacing conflicts.")}, ("id", "releaseAt", "lockAt", "spacing", "words")),
@@ -1001,8 +1003,8 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         (Example({"delivery": "announcement-1#x#handle#g1", "at": "2026-12-14T09:00:00-05:00"},
                  {"id": "announcement-1#x#handle#g1", "releaseAt": "2026-12-14T14:00:00Z", "lockAt": "2026-12-14T13:55:00Z", "previousReleaseAt": "2026-12-12T14:00:00Z", "lockedVersion": None,
                   "spacing": {"minutes": 60, "conflicts": []}, "words": "announcement-1#x#handle#g1 will go out at 2026-12-14T14:00:00Z (it was 2026-12-12T14:00:00Z). It is at least 60 minutes from every other post of the account."}),),
-        group="announcements", positional=("delivery",), agent_rung=PERSON_ONLY,
-        notes="A person only; an agent is told human_required. Refused for a time that has passed, a time with no offset and no zone, and a Delivery that has gone, is going out or was stopped. Post spacing is reported, not refused: "
+        group="announcements", positional=("delivery",), agent_rung="draft",
+        notes="A signed-in person, or an agent acting for them (give agent, its name: recorded as the person via cli (NAME)); with nobody signed in it is human_required. Whether the Delivery then goes out is still the publication's review: soft at its lock time unless a person stops it, hard when a person releases it. Refused for a time that has passed, a time with no offset and no zone, and a Delivery that has gone, is going out or was stopped. Post spacing is reported, not refused: "
               "a post within the account's spacing of this one is named in words, and the spacing holds the later one back when it goes. The lock time keeps its distance from the release; a locked Delivery stays locked. "
               "A time without an offset is read in the zone you name (there is no publication zone to default to here).",
     ),

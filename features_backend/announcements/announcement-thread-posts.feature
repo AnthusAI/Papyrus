@@ -3,7 +3,7 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
   and the caption). The words of a version are derived from the posts, and each save is one new version of the whole thread, so the lock, the edit window, the approval and the version history
   are the ones of any Delivery. `papyrus announcements show-thread` prints the thread as a YAML document with the Article's illustrations to pick from, and `save-thread` saves the document back:
   posts can be added, removed and reordered, and pictures attached, replaced or removed. A save that breaks a rule is refused in plain words, every problem at once, and nothing is saved.
-  The preview shows each post numbered N/M with its weight, picture and checks, then the checks of the whole thread and what it would cost. A person, and only a person, schedules a Delivery
+  The preview shows each post numbered N/M with its weight, picture and checks, then the checks of the whole thread and what it would cost. A person, or an agent acting for the signed-in person, schedules a Delivery
   for a time, and is told which other posts of the account are closer than its post spacing. Nothing here reaches X.
 
   Background:
@@ -177,11 +177,20 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     Then the schedule is refused as "invalid_input" saying "add an offset"
     And the X Delivery's release time did not change
 
-  Scenario: An agent may not schedule
+  Scenario: An agent schedules for the person it acts for and it is recorded as their agent
+    When an AI agent schedules the X Delivery for "2026-12-14T14:00:00Z" on behalf of a person
+    Then the X Delivery's release time is 2026-12-14T14:00:00Z
+    And the schedule was made by the person via their agent
+
+  Scenario: An agent with no person behind it may not schedule
     Given the X Delivery's release time is noted
-    When an AI agent schedules the X Delivery for "2026-12-14T14:00:00Z"
-    Then the schedule is refused as "human_required" saying "needs a person"
+    When an AI agent with no signed-in person schedules the X Delivery for "2026-12-14T14:00:00Z"
+    Then the schedule is refused as "human_required" saying "signed-in person"
     And the X Delivery's release time did not change
+
+  Scenario: An agent may not change the announcement settings
+    When an AI agent updates the announcement settings
+    Then the settings change is refused as an agent's
 
   Scenario: A time that has passed is refused
     Given the X Delivery's release time is noted

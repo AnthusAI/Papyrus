@@ -4,6 +4,8 @@ The behaviour is features_backend/announcements/announcement-story-thread.featur
 """
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from papyrus_content.announcements import delivery_text, edit_handlers, story_thread, thread
@@ -89,9 +91,18 @@ def test_a_thread_given_with_its_posts_is_validated_and_saved_as_given(monkeypat
     assert [post.text for post in thread.posts_in(row, delivery_text.head_entry(row), world.deliveries.text(row))] == [post["text"] for post in posts]
 
 
-def test_an_agent_cannot_write_a_thread(monkeypatch):
+def test_an_agent_starts_a_thread_for_the_person_it_acts_for_and_it_is_recorded_as_their_agent(monkeypatch):
     world = World(monkeypatch)
-    answer = execute("announcements_thread_start", {"story": "live"}, AGENT, world.handlers)
+    answer = execute("announcements_thread_start", {"story": "live", "agent": "Claude"}, Caller(kind="agent", subject="ellie"), world.handlers)
+    assert answer["ok"], answer
+    row = world.deliveries.get(answer["result"]["id"])
+    assert row["state"] == "drafted"
+    assert "ellie via cli (Claude)" in json.dumps(row["history"]) and len(world.x_rows()) == 1
+
+
+def test_an_agent_with_no_person_behind_it_cannot_start_a_thread(monkeypatch):
+    world = World(monkeypatch)
+    answer = execute("announcements_thread_start", {"story": "live"}, Caller(kind="agent", subject=""), world.handlers)
     assert answer["ok"] is False and answer["error"]["code"] == "human_required" and world.x_rows() == []
 
 

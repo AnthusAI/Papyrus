@@ -32,6 +32,16 @@ def _by(caller: Caller) -> str:
     return caller.subject or "papyrus-cli"
 
 
+def _acting(caller: Caller, arguments: dict, refusal: str) -> str:
+    """Who an X thread's start or schedule is recorded as: the signed-in person, and for an agent acting for them ``{person} via cli ({agent})``, the way ``stories set-rating --agent`` records
+    a rating. Refused (``human_required``) when no person is signed in, so an agent that runs with no person behind it changes nothing."""
+    if not caller.subject:
+        raise ImageOperationError("human_required", refusal)
+    if caller.kind != "agent":
+        return caller.subject
+    return f"{caller.subject} via cli ({str(arguments.get('agent') or '').strip() or 'an agent'})"
+
+
 def _owner(caller: Caller) -> str:
     from .delivery_text import HUMAN, MACHINE
 
@@ -287,8 +297,8 @@ def _account_of(client: Any, account: Callable[[Any], str | None] | None = None)
 
 def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, *,
                  stories: Callable | None = None, account: Callable[[Any], str | None] | None = None, environ: Any = None) -> Outcome:
-    """A person writes the Story's X thread before the Story publishes (PPY-0459bb): the Story's X Delivery as a draft, made by the person, on the Story's one Announcement. With no ``posts`` it
-    starts empty (the one post that carries the Story's link, for the posts to be written before it); with ``posts`` they are saved as given, refused with every problem in words. A person only: a thread is a person's work.
+    """A person, or an agent acting for the signed-in person, writes the Story's X thread before the Story publishes (PPY-0459bb): the Story's X Delivery as a draft, made by the person (recorded as ``{person} via cli (agent)`` for an agent), on the Story's one Announcement. With no ``posts`` it
+    starts empty (the one post that carries the Story's link, for the posts to be written before it); with ``posts`` they are saved as given, refused with every problem in words. Review still decides whether it goes out.
 
     An automatic single post that has not gone is replaced by it, and a Story already announced on X, or whose announcement was stopped, is refused in words (``story_thread``). The link is the
     address the Story publishes at, on this site's origin."""
@@ -302,8 +312,7 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
     from .post import tagged_link
     from .records import RecordError
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "A thread is a person's work: writing one is refused to an agent.")
+    acting = _acting(caller, arguments, "A thread is started for a signed-in person: nobody is signed in, so nothing was saved.")
     lineage = str(arguments["story"])
     environment = os.environ if environ is None else environ
     try:
@@ -324,13 +333,13 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
         posts = None if arguments.get("posts") is None else thread.validate(thread.parse_posts(arguments["posts"], available), link=link, available=available)
         deliveries = Deliveries(client, files, timers)
         started = story_thread.start(Announcements(client, deliveries), StoryRef(lineage, story.item_id, story.version_number), link=link, posts=posts, account_id=str(account_id),
-                                     by=_by(caller), now=now, published=story.published)
+                                     by=acting, now=now, published=story.published)
     except RecordError as refused:
         raise _refused(refused) from refused
     row = started.row
     replaced = f"; it replaces the single post {started.replaced}, which can no longer send" if started.replaced else ""
     return Outcome({"id": row["id"], "announcement": row["announcementId"], "version": int(row["version"]), "state": row["state"], "link": link, "replaced": started.replaced,
-                    "releaseAt": row.get("releaseAt"), "words": f"The X thread for {lineage} is {'ready' if row['state'] == 'ready' else 'a draft'}, {row['id']}{replaced}. "
+                    "releaseAt": row.get("releaseAt"), "words": f"The X thread for {lineage} is {'ready' if row['state'] == 'ready' else 'a draft'}. Delivery id: {row['id']}{replaced}. "
                     + (f"It goes out at {row['releaseAt']}." if row["state"] == "ready" else "It goes out when the Story publishes.")}, _publication(client))
 
 
@@ -391,7 +400,7 @@ def _moment(at: str, zone: str | None) -> Any:
 
 def schedule(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, *,
              settings: Callable | None = None) -> Outcome:
-    """Move a Delivery's release to a time a person names (PPY-6e1170). A person's decision only; refused for a time that has passed and for a Delivery that has gone or is going out. The
+    """Move a Delivery's release to a time (PPY-6e1170), for the signed-in person or an agent acting for them; whether it then goes out is the publication's review. Refused for a time that has passed and for a Delivery that has gone or is going out. The
     post spacing of the account is read and a post within it of this one is named in words (the move is still made: the owner's spacing holds the later post back when it goes). The
     lock time keeps its distance from the release (an edit window's lead) and the Delivery's timer follows (``Deliveries.move_release``)."""
     from . import settings as announcement_settings
@@ -399,8 +408,7 @@ def schedule(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     from .delivery_versions import EDITABLE_STATES
     from .records import RecordError, now_iso, open_attempt_of, utc
 
-    if caller.kind != "person" or not caller.subject:
-        raise ImageOperationError("human_required", "When a Delivery goes out is a person's decision: scheduling is refused to an agent.")
+    acting = _acting(caller, arguments, "A Delivery is scheduled for a signed-in person: nobody is signed in, so nothing was scheduled.")
     deliveries = Deliveries(client, files, timers)
     row = _delivery(deliveries, arguments)
     moment = _moment(str(arguments.get("at") or ""), arguments.get("zone"))
@@ -417,7 +425,7 @@ def schedule(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySt
     minutes = announcement_settings.spacing_minutes(document, row["channel"], row["accountId"])
     conflicts = _spacing_conflicts(deliveries, row, release, minutes, current) if minutes else []
     try:
-        written = deliveries.move_release(row, release, by=caller.subject, now=current, keep_lead=True)
+        written = deliveries.move_release(row, release, by=acting, now=current, keep_lead=True)
     except RecordError as refused:
         raise _refused(refused) from refused
     words = f"{written['id']} will go out at {written['releaseAt']}" + (f" (it was {row['releaseAt']})" if row.get("releaseAt") else "") + "."
