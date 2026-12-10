@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "913d9534-a76d-4083-8bee-b49d29765ac6",
+  "issue_id": "PPY-f3165caf-e619-4f04-95be-b6178d64e0c6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:18:36.521Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "TI Kanbus board and agent docs aligned with MoM",
+    "description": "Own project/ board with prefix TI, CONTRIBUTING_AGENT.md, AGENTS.md update; features/ run in CI like MoM (behave).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "PPY-40a2460f-3789-4bbb-a5a3-3ea23f4e1dc2",
+  "title": "Test child",
+  "description": "x",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+  "labels": [
+    "threat-intelligence"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T12:18:23.624940Z",
+  "updated_at": "2026-12-10T12:18:23.624972Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "ti-assessment"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
