@@ -53,8 +53,19 @@ minutes ago. The rows are the `TRIGGER#` rows of the procedure and the `MANUAL#`
 a run started by hand counts against the limit too. The runner moves a row to `running` and writes its `runId` as soon as the run exists, and to
 `completed`, `failed` or `notRunnable` when it ends. A run whose outcome was never recorded (a crash)
 stops counting after its timeout plus the grace, so it cannot block the automation for ever.
+After its timeout, the grace and the wake queue's settling delivery (960 s more: the queue hides a message for the runner's whole length before
+it delivers it a second time to settle a run that died) such a run has no wake left, so it is closed, not only uncounted (PPY-c2763e): at the start
+of its next live run the router sends the runner one wake of the same key marked `settle: expired`, records `settleRequestedAt` on the row (and asks
+again only after another full window), and the runner records the run `failed`, outcome `unknown`, reason `expired`, through the normal record path,
+runs nothing, and writes the trigger row. A run that already has an outcome is left as it is and its outcome goes to the row. Spec:
+`features_backend/agents/run-expiry.feature`.
 
 How a deferred item is retried:
+
+* **When a slot frees.** When a run that started ends (it loaded its procedure, whatever came of it), or a dead run is closed as `expired`, the runner
+  starts the oldest deferred row of the same trigger through the same gate (the automation read by its id, the trigger and Run now rows counted),
+  claiming the row with a condition (still `deferred`) so the router's sweep and the runner never start it twice. One row per freed slot. A wake the
+  policy skipped or refused frees nothing: the next item would meet the same answer, so it waits for the router's sweep.
 
 * The row keeps the request the item was deferred with (the resolved input). At the start of every live router run,
   before it looks at new items, the router looks for `deferred` rows of each procedure trigger, oldest first. For each it

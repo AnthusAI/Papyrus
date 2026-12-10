@@ -1,4 +1,4 @@
-"""``publication.cache.invalidation: "targeted"`` (PPY-2745c1): a publish purges exactly the pages it wrote, never a wildcard, capped, and a deploy never purges."""
+"""``publication.cache.invalidation: "targeted"`` (PPY-2745c1, PPY-a5b91c): a publish purges the pages it wrote, with prefix wildcards but never ``/*``, capped, and a deploy never purges."""
 
 from __future__ import annotations
 
@@ -47,27 +47,32 @@ class TargetedInvalidatorTests(unittest.TestCase):
     def test_a_page_is_purged_in_both_url_forms_with_its_twin(self) -> None:
         client = RecordingCloudFront()
         purged = quiet(TargetedCloudFrontInvalidator("E", 25, client).invalidate, ["articles/a/index.html", "articles/a/index.md", "index.html"])
-        self.assertEqual(
-            set(purged),
-            {"/articles/a/index.html", "/articles/a/", "/articles/a/index.md", "/index.html", "/"},
-        )
+        self.assertEqual(purged, ["/articles/a/*", "/index.html", "/"])   # the page's forms share a directory; the root is listed exactly
         self.assertEqual(client.paths, purged)
 
-    def test_it_uses_the_same_path_code_as_the_default_invalidator(self) -> None:
+    def test_it_covers_every_path_of_the_same_path_code_as_the_default_invalidator(self) -> None:
         keys = ["articles/a/index.html", "articles/a/index.md", "articles/page/2/index.html"]
         client = RecordingCloudFront()
         quiet(TargetedCloudFrontInvalidator("E", 25, client).invalidate, keys)
-        self.assertEqual(client.paths, invalidation_paths_for(keys))
+        self.assertEqual(client.paths, ["/articles/a/*", "/articles/page/2/*"])
+        for path in invalidation_paths_for(keys):
+            self.assertTrue(any(path.startswith(entry[:-1]) for entry in client.paths), path)
 
-    def test_it_never_collapses_to_a_wildcard(self) -> None:
+    def test_many_pages_under_one_section_are_one_wildcard_never_the_whole_site(self) -> None:
         client = RecordingCloudFront()
-        keys = [f"articles/{number}.html" for number in range(400)]
+        purged = quiet(TargetedCloudFrontInvalidator("E", 25, client).invalidate, [f"articles/{number}.html" for number in range(400)])
+        self.assertEqual(client.paths, ["/articles/*"])
+        self.assertEqual(purged, ["/articles/*"])
+
+    def test_over_the_cap_only_when_root_paths_and_sections_alone_are_over_it(self) -> None:
+        client = RecordingCloudFront()
+        keys = [f"section-{number}/index.html" for number in range(40)]
         with self.assertRaises(InvalidationCapped) as raised:
             quiet(TargetedCloudFrontInvalidator("E", 25, client).invalidate, keys)
         self.assertNotIn("/*", client.paths)
         self.assertEqual(len(client.paths), 25)
         self.assertEqual(len(raised.exception.invalidated), 25)
-        self.assertEqual(len(raised.exception.skipped), 400 - 25)
+        self.assertEqual(len(raised.exception.skipped), 40 - 25)
 
     def test_the_default_invalidator_still_collapses(self) -> None:
         client = RecordingCloudFront()
@@ -83,8 +88,8 @@ class TargetedInvalidatorTests(unittest.TestCase):
         ), mock.patch("papyrus_content.projection.runtime.lease_from_environment"):  # no AWS client is built
             context = context_from_environment(FakeAuthoringClient(), environment, s3_client=object(), cloudfront_client=client)
         with self.assertRaises(InvalidationCapped):
-            quiet(context.invalidate, ["a/index.html", "b/index.html"])
-        self.assertEqual(len(client.paths), 3)
+            quiet(context.invalidate, ["a/index.html", "b/index.html", "c/index.html", "d/index.html"])
+        self.assertEqual(client.paths, ["/a/*", "/b/*", "/c/*"])
 
     def test_targeted_is_the_default_and_off_and_all_stay_selectable(self) -> None:
         self.assertTrue(targeted_invalidation({}))
@@ -104,9 +109,8 @@ class TargetedInvalidatorTests(unittest.TestCase):
             made[name] = (context.invalidate, client)
         self.assertIsNone(made["off"][0])
         keys = [f"articles/{number}.html" for number in range(400)]
-        with self.assertRaises(InvalidationCapped):
-            quiet(made["default"][0], keys)
-        self.assertEqual(len(made["default"][1].paths), 25)
+        quiet(made["default"][0], keys)
+        self.assertEqual(made["default"][1].paths, ["/articles/*"])
         quiet(made["all"][0], keys)
         self.assertEqual(made["all"][1].paths, ["/*"])
 
@@ -187,10 +191,10 @@ class PrioritisationTests(unittest.TestCase):
         from papyrus_content.projection.model import ProjectionReport
 
         client = RecordingCloudFront()
-        listings = [f"articles/page/{number}/index.html" for number in range(10)]
+        listings = [f"section-{number}/index.html" for number in range(10)]
         report = ProjectionReport(written=[*listings, "index.html", "articles/hello/index.html", "articles/hello/index.md"], item_paths=["articles/hello/index.html", "articles/hello/index.md"])
         quiet(_finish, mock.Mock(invalidate=TargetedCloudFrontInvalidator("E", 6, client).invalidate), report)
-        self.assertEqual(client.paths[:3], ["/articles/hello/index.html", "/articles/hello/", "/articles/hello/index.md"])
+        self.assertEqual(client.paths[0], "/articles/*")   # the story page, widened to its section to fit the cap, still first
         self.assertEqual(len(client.paths), 6)
         self.assertTrue(report.invalidation_capped)
         self.assertTrue(set(report.invalidation_capped).isdisjoint(client.paths))
@@ -213,7 +217,10 @@ class SinglePublishTests(unittest.TestCase):
         site.drafts["item-0"].body = "Only this changed.\n"
         site.publish("item-0")
         report = quiet(site.project_item, "item-0")
-        self.assertEqual(sorted(client.paths), sorted(invalidation_paths_for([key for key in [*report.written, *report.deleted] if not key.startswith("_papyrus/")])))
+        paths = invalidation_paths_for([key for key in [*report.written, *report.deleted] if not key.startswith("_papyrus/")])
+        for path in paths:
+            self.assertTrue(any(path == entry or (entry.endswith("*") and path.startswith(entry[:-1])) for entry in client.paths), path)
+        self.assertLessEqual(len(client.paths), len(paths))
         self.assertNotIn("/*", client.paths)
         self.assertTrue(client.paths)
         self.assertFalse(report.invalidation_capped)

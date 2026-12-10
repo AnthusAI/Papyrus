@@ -43,7 +43,6 @@ fs.writeFileSync(outputsPath, JSON.stringify(outputs, null, 2));
 const environment = {
   ...process.env,
   PAPYRUS_AMPLIFY_OUTPUTS: outputsPath,
-  PAPYRUS_MCP_OAUTH_CLIENTS: process.env.PAPYRUS_MCP_OAUTH_CLIENTS ?? JSON.stringify({ "mcp-dev": ["http://127.0.0.1:8976/callback", "http://localhost:8976/callback"] }),
   PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER: "/local/mcp-dev/consent-sealing-secret",
   PAPYRUS_SITE_ORIGIN: origin,
   // Every AWS call the routes make goes to the stand-ins, and no real credential is used.

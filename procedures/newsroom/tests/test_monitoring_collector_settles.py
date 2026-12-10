@@ -6,7 +6,7 @@ import pytest
 
 from papyrus_content import monitoring_router as mr
 from test_monitoring_router import (
-    LATE, PUBS, combined_setup, posted_three, routing_of, run_with, setup_router, go, table, table3)
+    LATE, PUBS, bell, combined_setup, posted_three, routing_of, run_with, setup_router, go, table, table3)
 
 RECONCILE = (409, {"code": "reconciliation_required"})
 REFUSED = (409, {"status": "failed", "code": "source_refused"})
@@ -221,6 +221,49 @@ def test_a_stuck_job_after_the_first_day_costs_four_questions_a_day(table):
         run_with(table, store, cyclotron, now=now, task="collect")
         now = max(now + 120, int(pointer_of(table, "cjob-0")["nextPollAt"]))
     assert lab_asks(cyclotron) == 9 + 4 + 4                        # nine in the first day, one every six hours after
+
+
+# --- a job that never finishes is given up ------------------------------------------------------------------
+
+GIVE_UP = 2000 + mr.DECISION_GIVE_UP_SECONDS   # the jobs of these tests were posted at 2000
+
+
+def stuck_three(table3):
+    """Three stories whose jobs the lab never finishes, last asked about one second before the give-up deadline (and so pushed out past it)."""
+    store, cyclotron = combined_setup(table3)
+    cyclotron.polls_needed = 10**9
+    run_with(table3, store, cyclotron, now=2000)
+    run_with(table3, store, cyclotron, now=GIVE_UP - 1, task="collect")
+    assert set(routing_of(table3).values()) == {"collected"}   # one second before the deadline they are still waiting
+    clear_calls(cyclotron)
+    return store, cyclotron
+
+
+def test_a_job_pending_past_its_give_up_deadline_ends_undecided_with_the_reason_and_is_not_asked_again(table3):
+    store, cyclotron = stuck_three(table3)
+    due = int(pointer_of(table3, "cjob-0")["nextPollAt"])
+    result = run_with(table3, store, cyclotron, now=due, task="collect")
+    assert lab_asks(cyclotron) == 0                               # given up without another question
+    assert result["counts"]["undecided"] == 3 and set(routing_of(table3).values()) == {"undecided"}
+    for n, job in ((101, "cjob-0"), (102, "cjob-1"), (103, "cjob-2")):
+        route = route_of(table3, n)
+        assert route["final"]["routing"] == "undecided" and job in route["final"]["reason"] and "3 days" in route["final"]["reason"]
+        assert route["combinedJob"]["jobId"] == job               # the job stays recorded for a late bell
+        assert "gsi1pk" not in pointer_of(table3, job) and pointer_of(table3, job)["routeSk"] == route["sk"]   # out of the due index, still there
+    for later in (due + 120, due + DAY, due + 20 * DAY):
+        assert run_with(table3, store, cyclotron, now=later, task="collect")["counts"]["examined"] == 0
+        assert run_with(table3, store, cyclotron, now=later, task="route")["counts"]["examined"] == 0
+    assert lab_asks(cyclotron) == 0
+
+
+def test_a_late_bell_still_delivers_a_job_that_was_given_up(table3):
+    store, cyclotron = stuck_three(table3)
+    run_with(table3, store, cyclotron, now=int(pointer_of(table3, "cjob-0")["nextPollAt"]), task="collect")
+    cyclotron.polls_needed = 0                                     # the lab finally finishes and rings
+    outcome = bell(table3, store, cyclotron, "cjob-0", now=GIVE_UP + 2 * DAY)
+    assert outcome["collected"]["hn"] == "checked"
+    assert routing_of(table3)["DISC#101#000001"] == "routed" and "final" not in route_of(table3, 101)
+    assert routing_of(table3)["DISC#102#000001"] == "undecided"   # only the rung job's story
 
 
 def test_jobs_pushed_out_by_a_check_are_not_asked_about_again_until_their_wait_is_over(table3):

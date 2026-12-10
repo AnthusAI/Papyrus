@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-type Row = { client: string; redirect: string; resource: string; challenge: string; host_state: string; csrf: string; secret: string; status: string; expires: number;
+type Row = { client: string; client_name: string; redirect: string; resource: string; challenge: string; host_state: string; csrf: string; secret: string; status: string; expires: number;
   principal: { kind: "staff" | "reader"; subject?: string; siteSubject?: string } | null; upstream_expiry?: number; upstreamCode?: string; provider?: { state: string; nonce: string; verifier: string } | null };
 const id = () => randomBytes(32).toString("base64url");
 const challengeOf = (verifier: string) => verifier.split("").reverse().join("");
@@ -21,10 +21,10 @@ export function fakeGrantService() {
     log.push(request);
     switch (request.operation) {
       case "pending_create": { const key = id(), secret = id();
-        rows.set(key, { client: String(request.client), redirect: String(request.redirect), resource: String(request.resource), challenge: String(request.challenge), host_state: String(request.host_state), csrf: id(), secret, status: "open", expires: clock.now + 600, principal: null });
+        rows.set(key, { client: String(request.client), client_name: String(request.client_name), redirect: String(request.redirect), resource: String(request.resource), challenge: String(request.challenge), host_state: String(request.host_state), csrf: id(), secret, status: "open", expires: clock.now + 600, principal: null });
         return { handle: `${key}.${secret}` }; }
       case "pending_read": { const found = lookup(request.handle); if (!found) return gone; const { row } = found;
-        return { client: row.client, redirect: row.redirect, resource: row.resource, host_state: row.host_state, csrf: row.csrf, status: row.status, expires: row.expires,
+        return { client: row.client, client_name: row.client_name, redirect: row.redirect, resource: row.resource, host_state: row.host_state, csrf: row.csrf, status: row.status, expires: row.expires,
           identity: row.principal ? { kind: row.principal.kind, subject: row.principal.subject ?? row.principal.siteSubject } : null }; }
       case "pending_provider_start": { const found = lookup(request.handle, ["open"]); if (!found) return gone;
         found.row.provider = { state: id(), nonce: id(), verifier: id() };
@@ -50,4 +50,10 @@ export function fakeGrantService() {
     }
   };
   return { invoke, log, clock, rows, operations: (name: string) => log.filter(entry => entry.operation === name) };
+}
+
+export const stubClientId = "https://client.test/app.json";
+/** A stand-in for the client metadata resolver in the older route checks: the named client IDs resolve to the given redirects. */
+export function stubClients(redirects: Record<string, string[]>) {
+  return { resolve: async (id: string) => Object.hasOwn(redirects, id) ? { id, name: "Test App", hostname: new URL(id).hostname, redirects: redirects[id] } : { refusal: "unknown client" } };
 }

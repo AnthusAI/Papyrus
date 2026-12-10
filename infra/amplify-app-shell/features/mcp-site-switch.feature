@@ -1,27 +1,22 @@
 Feature: A site turns on its MCP service with cms.mcp in site.json
   `cms.mcp` is the switch for a site's MCP service (docs/mcp.md), the way `cms.cliRemoteLogin` is for CLI remote login. When it is
   enabled the app shell sets PAPYRUS_ENABLE_MCP, PAPYRUS_MCP_INVOKER_ROLE_ARN (this app's own compute role, never typed by hand),
-  PAPYRUS_MCP_OAUTH_CLIENTS and the optional PAPYRUS_MCP_APPS and PAPYRUS_MCP_REFERENCE_SINGLE_TENANT on the production branch. The
+  and the optional PAPYRUS_MCP_APPS and PAPYRUS_MCP_REFERENCE_SINGLE_TENANT on the production branch. The
   site's backend build reads them from the branch environment. No account ID or role ARN is written in Git. A site without the
   block synthesizes exactly as before. Executable by scripts/test-mcp-site-switch.ts.
 
   Scenario: Enabled MCP sets the variables, with the invoker equal to the compute role
-    Given a site with a console origin and cms.mcp enabled with one OAuth client and one exact redirect
+    Given a site with a console origin and cms.mcp enabled 
     When the app shell template is synthesized
     Then the production branch has PAPYRUS_ENABLE_MCP "true"
     And PAPYRUS_MCP_INVOKER_ROLE_ARN is the compute role's ARN
-    And PAPYRUS_MCP_OAUTH_CLIENTS is the JSON of the configured clients
+    And no per-client list variable is set, because any client that publishes a client ID metadata document may connect
     And PAPYRUS_MCP_APPS and PAPYRUS_MCP_REFERENCE_SINGLE_TENANT are set only when their flags are true
 
-  Scenario: An invalid redirect is refused
-    Given cms.mcp has a redirect that is a wildcard, plain HTTP off loopback, or not a URL
+  Scenario: The per-client list is gone
+    Given cms.mcp carries an oauthClients list
     When the site config is validated
-    Then validation fails naming the redirect
-
-  Scenario: Empty client IDs and clients without redirects are refused
-    Given cms.mcp has an empty client ID or a client with no redirects
-    When the site config is validated
-    Then validation fails naming cms.mcp.oauthClients
+    Then validation fails naming cms.mcp
 
   Scenario: Enabling without a console origin is refused with a clear message
     Given cms.mcp is enabled on a site with no cms.consoleOrigin, cms.siteOrigin or cms.domainName

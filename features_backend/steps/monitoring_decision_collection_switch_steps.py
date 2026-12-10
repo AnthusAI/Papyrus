@@ -50,12 +50,12 @@ def step_collect(context):
     assert props["State"] == {"Ref": "DecisionCollectionState"}
 
 
-@then("the held monitors' 15-minute collect schedule's state is the DecisionCollectionState parameter")
+@then("every live monitor's 15-minute collect schedule's state is the DecisionCollectionState parameter")
 def step_held_collect(context):
     props = context.template["Resources"]["HeldRouterCollectSchedule"]["Properties"]
     assert props["ScheduleExpression"] == "rate(15 minutes)"
     event = json.loads(props["Target"]["Input"])
-    assert event == {"task": "collect", "heldMonitors": True}
+    assert event == {"task": "collect", "allMonitors": True}
     assert props["State"] == {"Ref": "DecisionCollectionState"}
 
 

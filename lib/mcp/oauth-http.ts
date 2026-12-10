@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
-import { safeMcpRedirect } from "./oauth-clients";
+import { redirectMatchesRegistration, safeMcpRedirect } from "./oauth-redirects";
+import { metadataUrlRefusal } from "./oauth-metadata-fetch";
+import type { ClientMetadataResolver } from "./oauth-client-metadata";
 import { logOAuthUnavailable } from "./oauth-log";
 import { describeDestination } from "./oauth-destinations";
 import type { McpOAuthRequest, McpPrincipal, PendingView } from "./oauth-runtime";
@@ -24,13 +26,14 @@ type Options = {
   readerHandoff?: ReaderHandoff;
   readerSignInAvailable?: boolean; readerSignIn?: (request: Request) => Promise<Response>;
   staffSignInPath?: string; staffProvider?: StaffProvider;
-  origin: string; clients: Record<string, string[]>;
+  origin: string; clients: Pick<ClientMetadataResolver, "resolve">;
   invoke: (request: Operation) => Promise<Record<string, unknown>>;
   identity: (request: Request, kind: "staff" | "reader") => Promise<Identity | null>;
 };
 const cookieName = "__Host-papyrus-mcp-consent";
 const pendingSeconds = 600;
 const handlePattern = /^[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/;
+const clientHost = (client: string) => { try { return new URL(client).hostname; } catch { return "an unknown host"; } };
 const noStore = { "Cache-Control": "no-store", "Pragma": "no-cache", "X-Content-Type-Options": "nosniff" };
 const json = (value: object, status = 200) => Response.json(value, { status, headers: noStore });
 const failure = (status: number, error: string, description?: string) => json(description ? { error, error_description: description } : { error }, status);
@@ -82,6 +85,7 @@ const page = (status: number, title: string, body: string, headers: Record<strin
   `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body><main><h1>${escapeHtml(title)}</h1>${body}</main></body></html>`,
   { status, headers: { ...noStore, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": baseCsp, "Referrer-Policy": "same-origin", ...headers } });
 const restart = "<p>Return to your client and start the connection again.</p>";
+const unverifiedClientPage = () => page(400, "This app could not be verified", `<p>This site could not verify the app that asked to connect, so nothing was sent to it.</p>${restart}`);
 const expiredPage = () => page(400, "Authorization expired", `<p>This connection request has expired or does not belong to this browser.</p>${restart}`, { "Set-Cookie": clearCookie });
 const unavailablePage = () => page(503, "Authorization unavailable", "<p>Try again later or contact the site administrator, then restart authorization from your client.</p>");
 const declinedPage = () => page(400, "Sign-in was not completed", '<p>Sign-in was cancelled or declined.</p><p><a href="/mcp/authorize">Try signing in again</a></p>');
@@ -91,7 +95,7 @@ export function oauthMetadata(origin: string, name: "resource" | "metadata") {
   const resource = `${origin}/api/mcp`;
   return name === "resource"
     ? json({ resource, authorization_servers: [origin], bearer_methods_supported: ["header"] })
-    : json({ issuer: origin, authorization_endpoint: `${origin}/api/mcp/oauth/authorize`, token_endpoint: `${origin}/api/mcp/oauth/token`, revocation_endpoint: `${origin}/api/mcp/oauth/revoke`, response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], token_endpoint_auth_methods_supported: ["none"], code_challenge_methods_supported: ["S256"], authorization_response_iss_parameter_supported: true });
+    : json({ issuer: origin, authorization_endpoint: `${origin}/api/mcp/oauth/authorize`, token_endpoint: `${origin}/api/mcp/oauth/token`, revocation_endpoint: `${origin}/api/mcp/oauth/revoke`, response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], token_endpoint_auth_methods_supported: ["none"], client_id_metadata_document_supported: true, code_challenge_methods_supported: ["S256"], authorization_response_iss_parameter_supported: true });
 }
 
 
@@ -104,7 +108,6 @@ const guarded = (handler: (request: Request) => Promise<Response>) => async (req
 export function createOAuthHttp(options: Options) {
   const { origin, clients, invoke, identity } = options;
   const resource = `${origin}/api/mcp`;
-  const registered = (client: string, redirect: string) => Object.hasOwn(clients, client) && safeMcpRedirect(redirect) && clients[client].includes(redirect);
   /** The pending request is the only source of client, redirect, challenge and state: nothing here is read from the browser. */
   const load = async (request: Request): Promise<{ handle: string; pending: PendingView } | { response: Response }> => {
     const handle = readCookie(request);
@@ -112,7 +115,7 @@ export function createOAuthHttp(options: Options) {
     let result: Record<string, unknown>;
     try { result = await invoke({ operation: "pending_read", handle }); } catch (error) { logOAuthUnavailable("pending_read", error); return { response: unavailablePage() }; }
     const pending = result as unknown as PendingView;
-    if (result.error || typeof pending.client !== "string" || pending.resource !== resource || !registered(pending.client, pending.redirect)) return { response: expiredPage() };
+    if (result.error || typeof pending.client !== "string" || pending.resource !== resource || typeof pending.client_name !== "string" || !safeMcpRedirect(pending.redirect)) return { response: expiredPage() };
     return { handle, pending };
   };
   const safely = async (kind: "staff" | "reader", request: Request): Promise<Identity | null> => {
@@ -154,9 +157,11 @@ export function createOAuthHttp(options: Options) {
       const invalid = () => page(400, "Invalid authorization request", "<p>The client sent a request this site cannot accept.</p>");
       if ([...params.keys()].some(key => params.getAll(key).length !== 1)) return invalid();
       const client = params.get("client_id") ?? "", redirect = params.get("redirect_uri") ?? "", challenge = params.get("code_challenge") ?? "", state = params.get("state") ?? "";
-      if (!registered(client, redirect) || params.get("resource") !== resource || params.get("response_type") !== "code" || params.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || state.length > 1024) return invalid();
+      const resolved = client ? await clients.resolve(client) : null;
+      if (!resolved || "refusal" in resolved || !redirectMatchesRegistration(resolved.redirects, redirect)) return unverifiedClientPage();
+      if (params.get("resource") !== resource || params.get("response_type") !== "code" || params.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || state.length > 1024) return invalid();
       let created: Record<string, unknown>;
-      try { created = await invoke({ operation: "pending_create", client, redirect, resource, challenge, host_state: state }); } catch (error) { logOAuthUnavailable("pending_create", error); return unavailablePage(); }
+      try { created = await invoke({ operation: "pending_create", client, redirect, resource, challenge, host_state: state, client_name: resolved.name }); } catch (error) { logOAuthUnavailable("pending_create", error); return unavailablePage(); }
       if (typeof created.handle !== "string" || !handlePattern.test(created.handle)) return unavailablePage();
       return new Response(null, { status: 303, headers: { ...noStore, Location: `${origin}/mcp/authorize`, "Set-Cookie": setCookie(created.handle) } });
     },
@@ -202,7 +207,7 @@ export function createOAuthHttp(options: Options) {
         const choice = available.length === 1
           ? `<p>Signed in as ${escapeHtml(available[0].label)}.</p><input type="hidden" name="identity" value="${available[0].kind}">`
           : `<fieldset><legend>Connect as</legend>${available.map(a => `<label><input type="radio" name="identity" value="${a.kind}" required> ${escapeHtml(a.label)}</label>`).join("")}</fieldset>`;
-        const html = `<!doctype html><html><head><meta charset="utf-8"><title>Authorize client</title></head><body><main><h1>Authorize client</h1><p>Allow <strong>${escapeHtml(pending.client)}</strong> to access this publication as you?</p><p>Publication: ${escapeHtml(origin)}</p><p>Return address: ${escapeHtml(destination.address)} (${escapeHtml(destination.label)}${destination.verified ? "" : ", not verified"})</p><form method="post"><input type="hidden" name="csrf" value="${escapeHtml(pending.csrf)}">${choice}<button name="decision" value="allow">Allow</button><button name="decision" value="deny" formnovalidate>Deny</button></form></main></body></html>`;
+        const html = `<!doctype html><html><head><meta charset="utf-8"><title>Authorize client</title></head><body><main><h1>Authorize client</h1><p>Allow <strong>${escapeHtml(pending.client_name)}</strong> to access this publication as you?</p><p>Client: ${escapeHtml(pending.client_name)} from ${escapeHtml(clientHost(pending.client))}, as the app describes itself</p>${destination.label === "An app on this computer" ? "<p>Warning: this app runs on this computer, not on a website. Allow it only if you started it.</p>" : ""}<p>Publication: ${escapeHtml(origin)}</p><p>Return address: ${escapeHtml(destination.address)} (${escapeHtml(destination.label)}${destination.verified ? "" : ", not verified"})</p><form method="post"><input type="hidden" name="csrf" value="${escapeHtml(pending.csrf)}">${choice}<button name="decision" value="allow">Allow</button><button name="decision" value="deny" formnovalidate>Deny</button></form></main></body></html>`;
         return new Response(html, { headers: { ...noStore, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": `default-src 'none'; form-action 'self' ${new URL(pending.redirect).origin}; frame-ancestors 'none'; base-uri 'none'`, "Referrer-Policy": "same-origin" } });
       }
       if (request.method !== "POST") return failure(405, "invalid_request");
@@ -250,7 +255,7 @@ export function createOAuthHttp(options: Options) {
       const authenticated = publicClient(p, request);
       if ("problem" in authenticated) return failure(400, "invalid_request", authenticated.problem);
       const client = authenticated.client, grant = p.get("grant_type");
-      if (!Object.hasOwn(clients, client)) return failure(400, "invalid_request", "Unknown client_id.");
+      if (metadataUrlRefusal(client)) return failure(401, "invalid_client", "client_id must be a client ID metadata document URL.");
       // RFC 8707: the resource indicator is sent with the authorization request and code exchange. A refresh grant is already bound to the
       // resource it was issued for, and standard clients do not resend it, so it is optional on refresh; a different resource is still refused.
       const tokenResource = p.get("resource");
@@ -260,21 +265,21 @@ export function createOAuthHttp(options: Options) {
         if (tokenResource === null) return failure(400, "invalid_request", `resource (${resource}) is required when exchanging a code.`);
         const redirect = p.get("redirect_uri") ?? "", verifier = p.get("code_verifier") ?? "", code = p.get("code") ?? "";
         if (!code) return failure(400, "invalid_request", "code is required.");
-        if (!registered(client, redirect)) return failure(400, "invalid_request", "redirect_uri is not registered for this client.");
+        if (!safeMcpRedirect(redirect)) return failure(400, "invalid_request", "redirect_uri is not acceptable.");
         if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return failure(400, "invalid_request", "code_verifier must be 43 to 128 unreserved characters.");
         operation = { operation: "exchange", code, client, redirect, resource, verifier };
       } else if (grant === "refresh_token") {
         if (!p.get("refresh_token")) return failure(400, "invalid_request", "refresh_token is required.");
         operation = { operation: "refresh", token: p.get("refresh_token")!, client, resource };
       } else return failure(400, "unsupported_grant_type", "Use authorization_code or refresh_token.");
-      try { const result = await invoke(operation); return json(result, result.error ? 400 : 200); } catch (error) { logOAuthUnavailable(operation.operation, error); return failure(503, "temporarily_unavailable"); }
+      try { const result = await invoke(operation); return json(result, result.error === "invalid_client" ? 401 : result.error ? 400 : 200); } catch (error) { logOAuthUnavailable(operation.operation, error); return failure(503, "temporarily_unavailable"); }
     },
     revoke: async (request: Request) => {
       const p = await form(request); if (!p) return failure(400, "invalid_request", "The body must be application/x-www-form-urlencoded.");
       const authenticated = publicClient(p, request);
       if ("problem" in authenticated) return failure(400, "invalid_request", authenticated.problem);
       const client = authenticated.client, token = p.get("token") ?? "";
-      if (!Object.hasOwn(clients, client)) return failure(400, "invalid_request", "Unknown client_id.");
+      if (metadataUrlRefusal(client)) return failure(401, "invalid_client", "client_id must be a client ID metadata document URL.");
       if (!token) return failure(400, "invalid_request", "token is required.");
       try { await invoke({ operation: "revoke", token, client }); return new Response(null, { status: 200, headers: noStore }); } catch (error) { logOAuthUnavailable("revoke", error); return failure(503, "temporarily_unavailable"); }
     },

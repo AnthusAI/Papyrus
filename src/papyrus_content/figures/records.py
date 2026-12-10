@@ -28,7 +28,7 @@ from typing import Any
 
 from papyrus_content.guidelines import GuidelineStore, Problem, digest as digest_of, slug_for
 
-from .design_system import DesignSystemError, DesignSystemSource, load_design_system
+from .design_system import NATIVE_FIGURES_FILE, NATIVE_TOKENS_FILE, DesignSystemError, DesignSystemSource, load_design_system
 
 KIND = "design-system"
 SCHEMA_VERSION = 1
@@ -39,6 +39,7 @@ SETTINGS = {
     "illustrationRequiredTypes": "the Story types whose checklist needs a stored cover before publishing (a list; articles when unset)",
     "publishRequiresRating": "opt in to requiring an editor's star rating (papyrus stories set-rating) before a Story publishes or republishes (off when unset)",
 }
+NATIVE_TEXT_SUFFIXES = (".md", ".json", ".css", ".html", ".svg", ".txt")   # the text files a native-layout design system keeps; other files are fonts or are left out
 LIST_SETTINGS = ("illustrationRequiredTypes",)   # the other settings are true or false
 TOP_LEVEL = ("schemaVersion", "publication", "files", "media", "settings")
 
@@ -84,8 +85,8 @@ def validate_design_system_document(document: Any, scope: str = "publication") -
             problems.append(Problem(f"files.{name}", message))
         elif not isinstance(text, str):
             problems.append(Problem(f"files.{name}", "must be the file's text"))
-    if MAPPING_FILE not in files:
-        problems.append(Problem(f"files.{MAPPING_FILE}", "is required"))
+    if MAPPING_FILE not in files and not (NATIVE_FIGURES_FILE in files and NATIVE_TOKENS_FILE in files):
+        problems.append(Problem(f"files.{MAPPING_FILE}", f"is required, unless the design system is in the native layout ({NATIVE_FIGURES_FILE} and {NATIVE_TOKENS_FILE})"))
     seen: dict[str, str] = {}
     for name, entry in media.items():
         message = _safe_path(name)
@@ -151,19 +152,27 @@ class BackendSource:
     def file_names(self) -> list[str]:
         return sorted([*self._files, *self._media])
 
+    def list_files(self) -> list[str]:
+        return self.file_names()
+
 
 # --- collecting a design system to push ------------------------------------------------------------------------------------------------------------
 
 def collect(source: DesignSystemSource, settings: dict | None = None) -> tuple[dict, dict[str, bytes]]:
     """The document and the font files for a design system from any source, after checking that it can be used to draw (roles, tokens, a dark value for every color).
 
-    Only what a design system is made of is collected: ``mapping.json``, the tokens file it names, the fonts it names and each example's ``figure.svg`` and ``figure.json``.
+    Only what a design system is made of is collected. In the mapping layout: ``mapping.json``, the tokens file it names, the fonts it names and each example's
+    ``figure.svg`` and ``figure.json``. In the native layout: every text file of the folder (the index, ``figures.json``, ``tokens.json``, the brand book, the component
+    guidelines and previews, the stylesheets, the examples) and the fonts ``figures.json`` names; ``settings.json`` goes into the document's settings, never its files.
     """
     design_system = load_design_system(source)   # raises DesignSystemError naming the first thing to fix
     mapping = design_system.mapping
-    files = {MAPPING_FILE: source.read_text(MAPPING_FILE)}
-    if "tokens" not in mapping:
-        files[mapping["tokens_file"]] = source.read_text(mapping["tokens_file"])
+    if design_system.layout == "native":
+        files = {name: source.read_text(name) for name in source.list_files() if name.endswith(NATIVE_TEXT_SUFFIXES) and name != SETTINGS_FILE}
+    else:
+        files = {MAPPING_FILE: source.read_text(MAPPING_FILE)}
+        if "tokens" not in mapping:
+            files[mapping["tokens_file"]] = source.read_text(mapping["tokens_file"])
     assets: dict[str, bytes] = {}
     for font in mapping.get("fonts", {}).values():
         if font.get("file"):

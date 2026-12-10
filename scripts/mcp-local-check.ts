@@ -31,17 +31,14 @@ async function main() {
   assert.equal(unauthenticated.status, 401);
   assert.match(String(unauthenticated.headers["www-authenticate"]), /resource_metadata=/);
 
-  // Starting a connection: the grant stand-in records the request and the browser is sent to the consent page with its cookie; with no newsroom
-  // sign-in on this machine the page asks to sign in (the Cognito hosted UI itself is not reachable from here).
+  // A client that is not a client ID metadata document URL is refused with the safe page: nothing is stored and the browser is never sent to the client.
+  // (A real client's document must be served from a public HTTPS host, which this machine cannot offer; scripts/test-mcp-oauth-clients.ts covers the full connection.)
   const params = new URLSearchParams({ response_type: "code", client_id: "mcp-dev", redirect_uri: "http://127.0.0.1:8976/callback", resource: endpoint,
     code_challenge_method: "S256", code_challenge: "A".repeat(43), state: "check" });
   const started = await send("GET", `${origin}/api/mcp/oauth/authorize?${params}`);
-  assert.equal(started.status, 303, started.body);
-  assert.equal(started.headers.location, `${origin}/mcp/authorize`);
-  const cookie = String(([] as string[]).concat(started.headers["set-cookie"] ?? [])[0] ?? "").split(";")[0];
-  assert.match(cookie, /^__Host-papyrus-mcp-consent=/);
-  const consent = await send("GET", `${origin}/mcp/authorize`, { Cookie: cookie });
-  assert.match(consent.body, /Sign in to continue/);
+  assert.equal(started.status, 400, started.body);
+  assert.equal(started.headers.location, undefined);
+  assert.match(started.body, /could not be verified/);
 
   // A connected agent's token, minted through the deployed grant code with memory in place of DynamoDB.
   const minted = await (await fetch(`${standIn}/dev/token`, { method: "POST" })).json() as { access_token: string };

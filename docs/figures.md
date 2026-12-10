@@ -6,12 +6,32 @@ A figure is a diagram, chart or editorial illustration for a Story, drawn as one
 
 | Belongs to Papyrus (the same for every site) | Belongs to a site (its *design system*) |
 | --- | --- |
-| The rules: `papyrus figures rules show` (`src/papyrus_content/data/figures/rules.md`, or the site's own, see below). They name roles, never colors or fonts. | `mapping.json`: the role names (`ground`, `inset`, `ink`, `focal` ...), type roles (`head`, `label` ...) and canvas sizes. |
+| The rules: `papyrus figures rules show` (`src/papyrus_content/data/figures/rules.md`, or the site's own, see below). They name roles, never colors or fonts. | `mapping.json` (or `figures.json` in the native layout): the role names (`page`, `ground`, `inset`, `ink`, `focal`, `focal-mark` ...), type roles (`head`, `label` ...) and canvas sizes. |
 | The shape library: `papyrus figures primitives show` (glyphs, arrowhead, hatch and dot patterns). | The tokens: every color has a light and a dark value; type styles. Inline in `mapping.json` (`"tokens"`) or in a file it names (`"tokens_file"`). |
 | The checks and the renderer (`src/papyrus_content/figures/`). | The font files it names, which are embedded in the picture. |
 | | Worked examples: `examples/NAME/figure.svg` and `figure.json`. |
+| | In the native layout, a guide: the brand book `README.md` and the component guidelines `components/NAME/README.md`. |
 
 A site with no design system uses `--neutral-default` (unbranded grays and the machine's own sans-serif, no logos) and says so, or asks for one. Nobody invents a brand.
+
+## Two layouts: mapping and native
+
+A design system folder is in one of two layouts. Both load into the same thing and draw the same way.
+
+- **Mapping layout**: `mapping.json` (roles, type roles, canvas, fonts, and the tokens inline or as `tokens_file`), the font files and `examples/`.
+- **Native layout**, the way a Claude design system artifact keeps its files: `design-system.json` (its `title` names the publication), `tokens.json` (the tokens, in the same list shape), `figures.json` (the same keys as `mapping.json`, but no tokens of its own: they are `tokens.json`), `README.md` (the brand book) and any further top-level `*.md` sections, `components/NAME/README.md` (each component's guidelines) and its `preview.html`, the stylesheets, `fonts/` and `examples/`. A design system made as a Claude design system is exported into the site's repository as it is, with a `figures.json` and `examples/` added.
+
+In the native layout every text file is published (`publish-design-system`) and read back (`download-design-system`) byte for byte, and the brand book and component guidelines are the design system's **guide**. `papyrus figures design show` lists the guide's files, and `--guide` prints them in full; an agent reads the guide before drawing. Where the guide and the figure rules differ, the rules win.
+
+## The role colors are checked
+
+When any design system is loaded, its role colors are checked in both themes, and one that fails cannot draw (and cannot be published):
+
+- **The figure stands out from the page.** `page` is the site's page colour. The figure's outermost fill, `ground`, must be at least 1.08:1 against it, so a figure always reads as an object on the page. `inset`, the panel inside, may match the page.
+- **No region is inverted.** By day each text role is darker than its fill (`ink` on `ground` and `inset`, `on-focal` on `focal`, `on-machine` on `machine-fill`, `on-human` on `human-fill`), by night lighter. The focal mark is a tinted highlight with a `focal-mark` outline, never a dark tile.
+- **No pure white or pure black** in any role.
+
+Colors written other than as `#rgb` or `#rrggbb` are not judged by these checks; the rendered contrast checks still measure them.
 
 ## Light and dark are both mandatory
 
@@ -86,13 +106,13 @@ papyrus figures variants save-revision --story STORY --language es-419 --origina
 
 ## The loading seam
 
-`papyrus_content.figures.design_system.DesignSystemSource` has three methods: `read_text(name)`, `read_bytes(name)` and `list_examples()`, all by a path relative to the design system's root. `DirectorySource` is the only source today (`--design-system DIR`). `DirectorySource` reads a folder (`--design-system DIR`); `BackendSource` (`papyrus_content.figures.records`) answers the same three methods from the stored document and fonts, fetching and checking a font only when it is asked for. `load_design_system(source)` validates whatever it returns (roles, tokens, a dark value for every color) and nothing else changes.
+`papyrus_content.figures.design_system.DesignSystemSource` has four methods: `read_text(name)`, `read_bytes(name)`, `list_examples()` and `list_files()`, all by a path relative to the design system's root. `DirectorySource` reads a folder (`--design-system DIR`, hidden files left out); `BackendSource` (`papyrus_content.figures.records`) answers the same four methods from the stored document and fonts, fetching and checking a font only when it is asked for. `load_design_system(source)` finds the layout from `list_files()`, validates whatever it returns (roles, tokens, a dark value for every color, the role-color checks) and nothing else changes.
 
 ## Not built yet
 
 - A language variant of a raster picture is a manual upload (`figures variant`); Papyrus does not detect words in pixels.
 - Hosted rendering for an agent with no browser (the next slice): it will take a figure's source and a site's stored design system and return both pictures and any problems.
-- Moving Machines on Machines onto this and removing its copies of the rules, primitives, mapping and renderer.
+- Removing Machines on Machines's own copies of the rules, primitives and renderer (its design system is in the native layout and published at each release).
 - The p.apyr.us documentation page.
 
 ## A site's own figure rules

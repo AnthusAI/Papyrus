@@ -10,9 +10,29 @@
   "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "980e7a4c-e832-4c7a-a264-5cd6edc9eacb",
+      "author": "home",
+      "text": "Status 2026-12-10 3:58 PM ET: assigned to an agent. Plan: find which version the procedure runner runs compared with MoM's backend (deployed on Papyrus 6.6.0 at 2:21 PM ET), and why StoryActorProvenanceInput is missing (schema not deployed, runner ahead of the site, or a field that should be optional). Fix properly, with no workaround, then re-drive the nine DLQ messages through the established redrive and confirm they process. Merges wait until release PR #2442 lands.",
+      "created_at": "2026-12-10T21:04:35.800453Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus PM session"
+      }
+    },
+    {
+      "id": "f666783a-e3c6-47da-ae3a-73aab3e4669f",
+      "author": "home",
+      "text": "Findings and decision (2026-12-10).\nCause: version skew, runner ahead of the site. Two errors in 14 days name the type, at 7:02 and 7:18 AM ET on 12-10, both completeModelAttachmentUpload against Distinctive Mark's 5.170 backend (StoryActorProvenanceInput exists from 5.176.0). The runner of that time declared the optional provenance arguments even when it sent none. #2383 (merged 7:30 AM, released in 6.2.0) declares them only when sent. The runner image is now v6.6.1 (ECR tag src-ec3f6cd97c7ae15b83efaa9c, deployed 2:27 PM ET) and MoM is on 6.6.0. The MoM, Distinctive, Shipped and Threat Intelligence schemas define the type. Spec: features_backend/references/attachment-upload-older-backends.feature.\n\nThe nine dead letters were mostly something else:\n- 8 in MoM's queue were Run now clicks of story-localize on 12-08 at 4:24 PM ET with empty input (ProcedureNotRunnable: missing required parameter 'story'). They would fail the same way on any redrive.\n- 1 in Distinctive's queue was the 7:02 AM failure, on a synthetic TTAB probe (ZZTEST v. ZZTEST, proceeding 10000000).\nDecision: discarded with Ryan's approval. The coordinator purged both wake dead-letter queues on 12-10.\n\nStill open: the Anth.us and Pilobolus backends predate 5.176 and have wake queues. Every star write (setItemStars, provenance required by the client) and every source-role write (always sends operationId) fails there. Dropping provenance would be a fallback, so the fix is to deploy those two sites (sequenced by the coordinator). DataParade, which also predates 5.176, goes to its own session.",
+      "created_at": "2026-12-10T21:44:45.744617Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T20:53:33.243379Z",
-  "updated_at": "2026-12-10T20:53:33.243408Z",
+  "updated_at": "2026-12-10T21:44:45.744841Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

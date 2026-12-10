@@ -5,7 +5,7 @@ import time
 
 import boto3
 
-from grants import Grants, InvalidGrant
+from grants import Grants, InvalidClient, InvalidGrant
 from staff_provider import StaffProvider, fetch_jwks
 from staff_upstream import CognitoDirectory, StaffUpstream
 from store import DynamoGrantStore
@@ -66,7 +66,7 @@ def handler(event, _context):
         "disconnect": ("kind", "subject", "grant"),
         "issue_staff": ("client", "redirect", "resource", "challenge", "transaction_id", "upstream_code", "upstream_verifier", "nonce"),
         "issue": ("client", "redirect", "resource", "challenge", "principal", "upstream_expiry", "transaction_id"),
-        "pending_create": ("client", "redirect", "resource", "challenge", "host_state"),
+        "pending_create": ("client", "redirect", "resource", "challenge", "host_state", "client_name"),
         "pending_read": ("handle",),
         "pending_provider_start": ("handle",),
         "pending_provider_complete": ("handle", "provider_state", "upstream_code"),
@@ -113,7 +113,8 @@ def handler(event, _context):
                     upstream_verifier=event["upstream_verifier"], nonce=event["nonce"])}
         if operation == "pending_create":
             return grants.pending_create(client=event["client"], redirect=event["redirect"], resource=event["resource"],
-                                         challenge=event["challenge"], host_state=event["host_state"])
+                                         challenge=event["challenge"], host_state=event["host_state"],
+                                         client_name=event["client_name"])
         if operation == "pending_read":
             return grants.pending_read(event["handle"])
         if operation == "pending_provider_start":
@@ -125,6 +126,8 @@ def handler(event, _context):
                                           upstream_expiry=event.get("upstream_expiry"))
         if operation == "pending_deny":
             return grants.pending_deny(event["handle"])
+    except InvalidClient:
+        return {"error": "invalid_client"}
     except InvalidGrant:
         return {"error": "invalid_request"} if operation in ("list", "disconnect") else {"error": "invalid_grant"}
     except ValueError as error:

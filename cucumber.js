@@ -22,6 +22,11 @@ module.exports = {
     require: ["features/step_definitions/mcp-oauth.steps.js"],
     format: ["summary"],
   },
+  mcpClientMetadata: {
+    paths: ["features/mcp/client-metadata.feature"],
+    require: ["features/step_definitions/mcp-client-metadata.steps.js"],
+    format: ["summary"],
+  },
   mcpConnections: {
     paths: ["features/mcp/connections.feature"],
     require: ["features/step_definitions/mcp-connections.steps.js"],

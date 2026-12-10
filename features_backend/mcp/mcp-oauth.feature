@@ -126,3 +126,8 @@ Feature: A person grants an MCP client access to one publication
     When the person approves the staff identity
     Then the code is exchanged only now and the grant carries the verified staff identity
     And the pending record no longer holds the code
+
+  Scenario: A grant answers only to the client it was issued to
+    Given a signed-in person authorizes a registered client for a publication
+    When another client presents the code, or later the refresh token
+    Then each is refused as the wrong client and the right client still succeeds

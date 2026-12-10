@@ -111,8 +111,10 @@ def test_a_site_writing_analysis_verb_needs_the_operator_lane_and_reading_does_n
     monkeypatch.setattr(grammar_cli, "_call_function", lambda verb, argv: seen.append(verb.words) or 0)
     status, _, err = run("system", "analysis", "run-profile", "--profile", "reference-entity-graph")
     assert status == 1 and "operator command" in err and "papyrus --auth iam system analysis run-profile" in err and seen == []
-    for word in ("create-reindex-assignment", "run-assignment", "publish-graph-snapshot", "import-graph-artifact"):
-        assert run("system", "analysis", word)[0] == 1
+    lines = {"create-reindex-assignment": ["--profile", "p"], "run-assignment": ["--assignment", "a"], "publish-graph-snapshot": ["--corpus-key", "c", "--snapshot", "e:s"],
+             "import-graph-artifact": ["--import-run", "r"]}
+    for word, flags in lines.items():
+        assert run("system", "analysis", word, *flags)[0] == 1
     assert run("system", "analysis", "list-profiles")[0] == 0 and run("system", "analysis", "preview-reindex", "--profile", "p")[0] == 0
     assert seen == ["system analysis list-profiles", "system analysis preview-reindex"]
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
@@ -134,7 +136,7 @@ def test_the_hosted_papyrus_tool_serves_figures_show_design_system(monkeypatch):
     stored = type("Stored", (), {})()
     monkeypatch.setattr(records, "open_records", lambda client=None: object())
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored if version != 9 else None)
-    monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
+    monkeypatch.setattr(design_system_cli, "describe_stored", lambda item, guide=False: DESIGN)
     staff = command_runner.StaffReads(client=object())
     result = command_runner.run_command(command_runner.Principal("staff", "ada", is_operator=False), "figures design show", {}, staff=staff)
     assert result["designSystem"] == DESIGN and "download-design-system" in result["next"]
@@ -148,7 +150,7 @@ def test_the_hosted_papyrus_tool_and_the_command_line_both_serve_the_design_syst
     stored = object()
     monkeypatch.setattr(records, "open_records", lambda client=None: object())
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored)
-    monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
+    monkeypatch.setattr(design_system_cli, "describe_stored", lambda item, guide=False: DESIGN)
     staff = command_runner.StaffReads(object())
     tool = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus", {"command": "figures design show"}, staff=staff)
     assert tool["ok"] is True and tool["result"]["designSystem"] == DESIGN
