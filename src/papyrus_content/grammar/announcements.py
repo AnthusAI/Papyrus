@@ -7,7 +7,7 @@ from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Former, Group, Positional, Verb
 
 GROUP = Group("announcements", "Knowledge & Distribution", "Social announcements.",
-              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True)
+              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements")
 
 S = Positional("story", "story")
 D = Positional("delivery", "delivery")
@@ -16,7 +16,12 @@ PERSON = " Only a person may do this; an agent is refused and should ask a perso
 PAGE = " --limit sets the size of a page; pass the next value of the last page to continue."
 
 
+THREAD_GUIDE = ("show-thread", "start-thread", "save-thread", "schedule")
+
+
 def _v(name: str, stage: str, summary: str, help_text: str, examples: tuple[str, ...], **options) -> Verb:
+    if name in THREAD_GUIDE:
+        options["guide"] = "x-threads"   # the whole hand-written thread flow, from the console or the command line, is one guide
     return Verb(f"announcements:{name}", "announcements", name, stage, summary, help_text, examples, **options)
 
 
