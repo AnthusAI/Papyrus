@@ -17,6 +17,7 @@ for entry in (REPO_ROOT / "src", Path(__file__).resolve().parent):
         sys.path.insert(0, str(entry))
 
 from papyrus_content.announcements import delivery_text, post, story_thread, thread  # noqa: E402
+from papyrus_content.images.handlers import Caller  # noqa: E402
 from papyrus_content.announcements.eligibility import load_story  # noqa: E402
 
 from announcements_steps import ORIGIN, runner, story, wake, x_row, x_rows  # noqa: E402,F401  (the same world as the announcement specs)
@@ -39,7 +40,7 @@ def write_for(context, caller=PERSON, **arguments):
                      else {"text": entry["text"], "kind": "illustration", "picture": pictures[entry["illustration"]].picture()})
     posts.append({"text": f"{answer['closing']}\n\n{link}", "kind": "link", "picture": None})
     context.thread_refusal = None
-    context.envelope = person_door(context, "announcements_thread_start", {"story": context.lineage, **({"posts": posts} if arguments.get("posts", True) else {})}, caller)
+    context.envelope = person_door(context, "announcements_thread_start", {"story": context.lineage, **({"posts": posts} if arguments.get("posts", True) else {}), **({"agent": arguments["agent"]} if arguments.get("agent") else {})}, caller)
     if not context.envelope["ok"]:
         context.thread_refusal = context.envelope["error"]
     else:
@@ -119,6 +120,17 @@ def _agent_writes(context):
     write_for(context, AGENT)
 
 
+@when("an AI agent writes a thread for that Article on behalf of a person")
+def _agent_writes_for_person(context):
+    write_for(context, Caller(kind="agent", subject="ellie"), agent="Claude")
+    assert context.envelope["ok"], context.envelope
+
+
+@when("an AI agent with no signed-in person writes a thread for that Article")
+def _agent_writes_alone(context):
+    write_for(context, Caller(kind="agent", subject=""))
+
+
 @when("a person starts the thread for that Article")
 def _person_starts(context):
     write_for(context, posts=False)
@@ -143,6 +155,12 @@ def _one_of_each(context, kind):
         assert row["draftedBy"] == "machine" and not thread.is_thread(row), row
     else:
         raise AssertionError(kind)
+
+
+@then("the thread was started by the person via their agent")
+def _started_via_agent(context):
+    row = context.deliveries.get(live_rows(context)[0]["id"])
+    assert "ellie via cli (Claude)" in str(row["history"]), row["history"]
 
 
 @then("the Story has no X Delivery")

@@ -4,7 +4,7 @@ A person can write a multi-post X thread for a Story by hand, before the Story p
 
 ## Who may do it
 
-Only a person can start a thread, schedule it, or change the announcement settings. An agent is refused as `human_required` for `start-thread`, `schedule` and `update-settings`; ask a person to run them. Reading (`show-thread`, `preview-delivery`) and saving a draft with `save-thread` are not person-only, and an agent's save is laid over what a person pinned.
+A person, or an agent acting for the signed-in person, can start a thread, edit it, save it, preview it and schedule it (`start-thread`, `show-thread`, `save-thread`, `preview-delivery`, `schedule`). Name the agent with `--agent NAME` on `start-thread` and `schedule`: the change is recorded as `{person} via cli (NAME)`. An agent with no signed-in person behind it is refused as `human_required`. Only a person changes the announcement settings (`update-settings`, with the prices, the budget and the review policy); an agent is refused. Review still governs release: under `soft` a scheduled thread goes at its lock time unless a person stops it, and under `hard` it waits for a person's release. An agent's save is laid over what a person pinned.
 
 ## In the console
 
@@ -38,6 +38,25 @@ papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America
 ```
 
 `start-thread` with no body creates only the post that carries the Story's link; give it a body of posts (`--body-file`) to save them in one step. A Story that already has a thread draft is edited with `show-thread` and `save-thread`, not started again.
+
+## A person and a writing agent together
+
+A person can hand the whole thread to a writing agent: it starts the thread, writes and saves the posts, previews them and schedules the time. The person keeps the settings and the release. The hand-off:
+
+1. The person asks for the thread ("Write the X thread for slow-water, to go at 9 on Monday").
+2. The agent, signed in as that person, starts the thread, reads, edits and saves it, then schedules it:
+
+```sh
+papyrus announcements start-thread slow-water --agent Claude
+papyrus announcements list-for-story slow-water
+papyrus announcements show-thread delivery-9
+papyrus announcements save-thread delivery-9 --replaces 1 --body-file thread.yaml
+papyrus announcements preview-delivery delivery-9
+papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America/New_York --agent Claude
+```
+
+   `list-for-story` prints one line for the Story's live X Delivery; its id is the `<delivery>` the other commands take. The agent keeps the Story's link in the last post only and uses only the Story's published illustrations (listed under `illustrations` in what `show-thread` prints). Both `start-thread` and `schedule` record the person as `{person} via cli (Claude)`.
+3. Whether the thread goes out is still the publication's review. Under `soft` it goes at its lock time unless a person stops it (`withdraw`) or edits it; under `hard` it waits for a person's release. The person can read the preview, change the time or stop it at any point. Changing the settings (prices, budget, review policy) stays with a person.
 
 ## The document
 

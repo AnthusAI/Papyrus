@@ -1726,12 +1726,14 @@ export type AnnouncementsThreadSaveResult = {
   blocks?: Record<string, unknown>[];
 };
 
-/** Write the X thread for a Story before it publishes: the Story's X Delivery as a draft, made by a person, that goes out when the Story publishes. */
+/** Write the X thread for a Story before it publishes: the Story's X Delivery as a draft, made by a person or by an agent for them, that goes out when the Story publishes. */
 export type AnnouncementsThreadStartInput = {
   /** The Story's lineage id. */
   story: string;
   /** The whole thread, in order, as for save-thread: text, kind (lead, illustration, summary or link) and picture. Leave it out to start with only the post that carries the Story's link, and write the posts before it. */
   posts?: Record<string, unknown>[];
+  /** For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)). */
+  agent?: string;
 };
 
 export type AnnouncementsThreadStartResult = {
@@ -1751,7 +1753,7 @@ export type AnnouncementsThreadStartResult = {
   words?: string;
 };
 
-/** Move a Delivery's release to a time a person names, and say which other posts of the account are closer than its post spacing. */
+/** Move a Delivery's release to a time, and say which other posts of the account are closer than its post spacing. */
 export type AnnouncementsScheduleInput = {
   /** The Delivery's id. */
   delivery: string;
@@ -1759,6 +1761,8 @@ export type AnnouncementsScheduleInput = {
   at: string;
   /** The time zone a time with no offset is read in, such as America/New_York. */
   zone?: string;
+  /** For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)). */
+  agent?: string;
 };
 
 export type AnnouncementsScheduleResult = {
@@ -2538,8 +2542,8 @@ export const IMAGE_OPERATIONS = {
   announcements_unlock: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements unlock" },
   announcements_thread_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements show-thread" },
   announcements_thread_save: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements save-thread" },
-  announcements_thread_start: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements start-thread" },
-  announcements_schedule: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements schedule" },
+  announcements_thread_start: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements start-thread" },
+  announcements_schedule: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements schedule" },
   announcements_example: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements record-example" },
   announcements_preferred: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements save-preferred-version" },
   announcements_correct: { effect: "write", agentAllowed: true, agentRung: "prepare", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements correct" },
