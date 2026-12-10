@@ -519,31 +519,60 @@ Ranking only sorts; the editors' star ratings set how prominently an index page 
 "listings": {"prominence": {
   "mode": "signals",
   "dwellDays": {"5": 21, "4": 7},
-  "slots": {"home": {"lead": 1, "feature": 2},
-            "group": {"lead": 1, "feature": 1, "streamRows": 1},
-            "sectionFront": {"lead": 1, "feature": 2, "streamRows": 3},
-            "listing": {"lead": 1, "feature": 2, "streamRows": 4}},
+  "slots": {"home": {"lead": 1, "feature": 2, "briefs": 12},
+            "group": {"lead": 1, "feature": 1, "streamRows": 1, "briefs": 15},
+            "sectionFront": {"lead": 1, "feature": 2, "streamRows": 3, "briefs": 12},
+            "listing": {"lead": 1, "feature": 2, "streamRows": 4, "briefs": 12}},
   "maxColumns": 3}}
 ```
 
-Every key is optional and a missing key takes the value shown. `mode: "position"` keeps the layout a site had before this setting (nothing is featured). `dwellDays`, the slot counts and `streamRows` are whole numbers of 0 or more; `dwellDays["5"]` must be at least `dwellDays["4"]`; `maxColumns` is 2 or 3; an unknown key, block kind or mode is refused, and the error names the key (`listings.prominence.dwellDays.5`). A site whose Stories are all unrated features nothing, so `choose_featured` returns the ranked list unchanged and the page is the one it always was. ### Where the projector uses it (PPY-3c4b68 tasks 5 to 9)
+`briefs` is how many minimum Stories a block of that kind sends to the side column of its newspaper front, best first (below). An include's `briefs="N"` overrides it; an include that sets `streamRows` keeps its rows cap instead, and an include may not give both.
+
+Every key is optional and a missing key takes the value shown. `mode: "position"` keeps the layout a site had before this setting (nothing is featured). `dwellDays`, the slot counts, `streamRows` and `briefs` are whole numbers of 0 or more; `dwellDays["5"]` must be at least `dwellDays["4"]`; `maxColumns` is 2 or 3; an unknown key, block kind or mode is refused, and the error names the key (`listings.prominence.dwellDays.5`). A site whose Stories are all unrated features nothing, so `choose_featured` returns the ranked list unchanged and the page is the one it always was. ### Where the projector uses it (PPY-3c4b68 tasks 5 to 9)
 
 | Page | Block kind | What it does |
 | --- | --- | --- |
-| A listing include with `prominence="..."`, and each group of a `sections="N"` include | the attribute | Features the selection's Stories in prominence rows; `lead`, `feature` and `streamRows` override the slots. See [home-page-groups.md](home-page-groups.md). |
+| A listing include with `prominence="..."`, and each group of a `sections="N"` include | the attribute | Features the selection's Stories in a newspaper front; `lead`, `feature`, `briefs` and `streamRows` override the slots. See [home-page-groups.md](home-page-groups.md). |
 | The flat home page | `home` | The lead and features of all listed Stories, then `homeCount` minus those in the stream. |
 | The home of sections (`homePage.layout: "sections"`) | `group` | Each section block features its own section's Stories; the block still shows `perSection` cards. |
-| A section's front page (`urls.sections.<name>.index`) | `sectionFront` | Rows replace the lead Story and the grid. |
-| A section's listing page, a collection (`sort: "date"`) and a tag | `listing` | Rows on page 1 only. |
+| A section's front page (`urls.sections.<name>.index`) | `sectionFront` | The front replaces the lead Story and the grid. |
+| A section's listing page, a collection (`sort: "date"`) and a tag | `listing` | The front on page 1 only. |
 | A hook that builds its own page | the argument | `page.prominent(entries, block=...)`. |
 
-Featured Stories are chosen from every Story of the block and removed from the stream before it is paged, so a Story is on one page of a listing, never two, and page 2 and later are the plain grid. On a paged block (`sectionFront`, `listing`) the page size decides how many stream cards page 1 holds (the cards the packer would trim to keep the grid even are drawn as a short last row, nothing is dropped) and `streamRows` does not apply; on `home` and `group` blocks `perSection`, `homeCount` and `per` set the size. A section with `sort: "order"` or `groupBy`, and a collection that is not date-sorted, are not planned. Where a page is drawn in rows the old featured slot (`listings.featuredCount`, `markus-featured`) and the section's `index.lead` give way to the lead and features the stars chose.
+Featured Stories are chosen from every Story of the block and removed from the stream before it is paged, so a Story is on one page of a listing, never two, and page 2 and later are the plain grid. On a paged block (`sectionFront`, `listing`) page 1 holds the page size or the block kind's `briefs`, whichever is smaller, and page 2 starts with the next Story, so none is skipped; `streamRows` does not apply; on `home` and `group` blocks `perSection`, `homeCount` and `per` set the size. A section with `sort: "order"` or `groupBy`, and a collection that is not date-sorted, are not planned. Where a page draws a front the old featured slot (`listings.featuredCount`, `markus-featured`) and the section's `index.lead` give way to the lead and features the stars chose.
 
-**A site with no ratings, `mode: "position"` or `prominence="none"` renders exactly as it did.** The page has no row markup, no tier, no layout rules and the same digest, so no page is rewritten when the feature is released. On a site whose Stories are rated, a listing or group include that asks for prominence is always drawn in the rows, even when no Story is inside its dwell window: then every Story is a minimum card, so a three-star Story is never drawn larger than the stars allow (`features_backend/site/story-prominence-pages.feature`). The layout rules are not in `markus-components.css` or `papyrus-section-fronts.css` (that would change the stylesheet version every page links); they are `assets/papyrus-prominence.css`, carried in a `<style data-papyrus="prominence">` element by the pages that draw rows.
+#### The newspaper front (Ryan, 2026-12-10)
+
+A block that features a Story is drawn as a newspaper front (`prominence_blocks.front_html`; `features_backend/site/standard-newspaper-fronts.feature`). The lead and the features go in a main column two thirds wide; every minimum Story is a brief (a small picture, the headline, the date and the blurb) in a side column beside it, in the ranked order. Nothing is set below the main column: small items under large ones read as part of them. Copy lengths vary, so the server does not decide how many briefs fit: it sends `briefs` candidates, the side column is exactly as tall as the main column (`contain: size`, stretched to the row, `flex-wrap: wrap`, `overflow: hidden`) and shows as many whole briefs as fit, hiding the rest whole. A brief's blurb shows three lines at most; a small script (`assets/papyrus-front.js`) shows a shown brief's blurb whole where every shown brief still fits, so the room left is filled with words, not space. A block with no lead and no feature on a rated site is a grid of briefs. On a phone everything is one column, featured cards first, and the side column shows its first six briefs. Blurbs are one colour at every size (19.5px on the lead, 18px on a feature, 16.5px on a brief), and no text is set below 14px.
+
+```html
+<div class="papyrus-rows papyrus-front" data-block="group">
+  <div class="papyrus-front-top">
+    <div class="papyrus-front-main"><div class="papyrus-slot" data-tier="lead">…</div><div class="papyrus-slot" data-tier="feature">…</div></div>
+    <div class="papyrus-front-rail"><div class="papyrus-slot" data-tier="minimum">…</div>…</div>
+  </div>
+</div>
+<!-- nothing featured -->
+<div class="papyrus-rows papyrus-front" data-block="group"><div class="papyrus-front-grid"><div class="papyrus-slot" data-tier="minimum">…</div>…</div></div>
+```
+
+The default card of a `minimum` slot is a brief: `<article class="markus-card markus-card--minimum markus-brief" data-tier="minimum">` holding `<span class="markus-brief-media">` (the picture, when the Story has one) and `<div class="markus-brief-text">` with the `markus-card-title` heading, a `markus-byline` with the date only, and the blurb `<p class="markus-card-summary papyrus-brief-blurb">`. A site's `card` hook that takes `tier` draws its own card for every slot, briefs included; to get the three-line clamp and the fill script on its own brief, it gives the blurb the class `papyrus-brief-blurb`. Theme the front with `--papyrus-rows-gap` and `--papyrus-front-panel` (the panel a feature sits on in the main column).
+
+**A site with no ratings, `mode: "position"` or `prominence="none"` renders exactly as it did.** On a site whose Stories are rated, a listing or group include that asks for prominence is always drawn in the front, even when no Story is inside its dwell window: then every Story is a minimum card, so a three-star Story is never drawn larger than the stars allow (`features_backend/site/story-prominence-pages.feature`).  The page has no front markup, no tier, no layout rules, no script and the same digest, so no page is rewritten when the feature is released. The layout rules are not in `markus-components.css` or `papyrus-section-fronts.css` (that would change the stylesheet version every page links); they are `assets/papyrus-prominence.css` and `assets/papyrus-front.js`, carried in a `<style data-papyrus="prominence">` and a `<script data-papyrus="prominence">` element, once, by the pages that draw a front. A hook that calls `page.prominent` still gets the plan's rows (`Placement`: tier, row pattern, row, slot, columns, mirrored).
+
+#### Moving a site that drew its own front
+
+A site that arranged the rows into a front in its own `page_finish` hook (Machines on Machines' `_newspaper_fronts`, MoM PR 488) keeps working on this release: core no longer emits `papyrus-row` rows, so the hook finds none to rearrange and leaves core's front as it is. To finish the move, on this release:
+
+1. Delete the site's own `_newspaper_fronts` and its helpers (`PROMINENCE_ROWS_START`, `_parse_prominence_rows`, `_front_columns`, `_front_slot`, `_newspaper_front`) and its call in `page_finish`.
+2. Rename the site's CSS selectors: `.mom-front` to `.papyrus-front`, `.mom-front-top` to `.papyrus-front-top`, `.mom-front-main` to `.papyrus-front-main`, `.mom-front-rail` to `.papyrus-front-rail`, and `.mom-front-more` (the grid of briefs) to `.papyrus-front-grid`. Keep only the site's own type and colour rules; core now carries the side column's fitting rules (`contain: size`, wrap, clip), the clamp and the feature panel.
+3. Delete the site's own `fillFrontRails` script, and give the blurb of the site's own brief the class `papyrus-brief-blurb` (for example `<span class="rh-brief-blurb papyrus-brief-blurb">`), so core's script fills it and core's clamp applies.
+4. Keep the `card` hook that takes `tier`: it still draws every card, its own brief for `minimum` included. Slots carry no `data-place` attribute; the column a slot is in says where it is.
+5. Move the candidate counts into settings: an include's `per` and `streamRows="4"` still work as before; `briefs="15"` (or `listings.prominence.slots.group.briefs`, 15 by default) says the same thing directly.
 
 **Re-rendering.** A page's digest carries the featured Stories (item ids, no stars) when it has any, next to its Stories in order. The `story-stars` task and the stale-listings pass compare digests, so a rating that moves a Story into or out of a slot rewrites the listing pages that show the Story even when the order did not move, and a dwell window that ends overnight is corrected by the next stale pass (a second pass rewrites nothing). Story pages are never rewritten for either. A page whose hook calls `page.prominent` is rendered again when the set of Stories inside a window (item id and tier) changes.
 
-**Privacy.** The stars are read at projection time and appear in no output. HTML pages name layouts only (`papyrus-row--lead`, `data-tier="feature"`); the Markdown twins, `llms.txt`, feeds, the sitemap and every public data file list the same Stories as before and carry no tier, rating or window (`features_backend/site/story-prominence-pages.feature`, `standard-story-star-ranking.feature`).
+**Privacy.** The stars are read at projection time and appear in no output. HTML pages name layouts only (`papyrus-front-main`, `data-tier="feature"`); the Markdown twins, `llms.txt`, feeds, the sitemap and every public data file list the same Stories as before and carry no tier, rating or window (`features_backend/site/story-prominence-pages.feature`, `standard-story-star-ranking.feature`).
 
 ### Images and citations
 

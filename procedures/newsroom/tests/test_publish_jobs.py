@@ -107,6 +107,70 @@ class PublishJobsTest(LockTableCase):
         self.assertEqual(self.jobs.announcement("story-1"), {"publishedItemId": "published-story-1"})
 
 
+class ItemPagesPassJobTest(LockTableCase):
+    """The item-pages follow-up is one pass over every item page, done in parts (PPY-664fac)."""
+
+    def running_pass(self) -> str:
+        job, _joined = self.jobs.request_pass("__item-pages__")
+        self.jobs.take("__item-pages__")
+        return self.jobs.start("__item-pages__", job["jobId"])
+
+    def test_a_pass_that_has_not_started_is_joined_like_any_queued_job(self) -> None:
+        first, joined = self.jobs.request_pass("__item-pages__")
+        self.assertFalse(joined)
+        again, joined = self.jobs.request_pass("__item-pages__")
+        self.assertTrue(joined)
+        self.assertEqual(again["jobId"], first["jobId"])
+        self.assertNotIn("rerun", self.jobs.status("__item-pages__"))
+
+    def test_a_part_out_of_time_goes_back_in_the_queue_with_where_it_stopped(self) -> None:
+        job_id = self.running_pass()
+        self.assertEqual(self.jobs.queued_items(), set())
+        self.assertTrue(self.jobs.pause("__item-pages__", job_id, "item-40"))
+        status = self.jobs.status("__item-pages__")
+        self.assertEqual((status["state"], status["resumeAfter"], status["jobId"]), (QUEUED, "item-40", job_id))
+        self.assertEqual(self.jobs.queued_items(), {"__item-pages__"})
+
+    def test_a_request_while_the_pass_runs_or_waits_part_way_marks_it_to_run_again_instead_of_restarting_it(self) -> None:
+        job_id = self.running_pass()
+        joined_running, joined = self.jobs.request_pass("__item-pages__")
+        self.assertTrue(joined)
+        self.assertEqual(joined_running["jobId"], job_id)
+        self.jobs.pause("__item-pages__", job_id, "item-40")
+        self.assertTrue(self.jobs.request_pass("__item-pages__")[1])
+        status = self.jobs.status("__item-pages__")
+        self.assertEqual((status["jobId"], status["resumeAfter"], status["rerun"]), (job_id, "item-40", True))   # the part already done is kept
+
+    def test_a_pass_that_ends_while_marked_is_not_done_but_runs_once_more_from_the_start(self) -> None:
+        job_id = self.running_pass()
+        self.jobs.request_pass("__item-pages__")
+        self.assertFalse(self.jobs.finish("__item-pages__", job_id, ok=True, outcome={"written": 3}, unless_rerun=True))
+        self.assertTrue(self.jobs.pause("__item-pages__", job_id, None))
+        status = self.jobs.status("__item-pages__")
+        self.assertEqual(status["state"], QUEUED)
+        self.assertNotIn("rerun", status)
+        self.assertNotIn("resumeAfter", status)
+        self.assertEqual(self.jobs.queued_items(), {"__item-pages__"})
+
+    def test_a_pass_that_ends_unmarked_is_done_and_forgets_where_it_was(self) -> None:
+        job_id = self.running_pass()
+        self.jobs.pause("__item-pages__", job_id, "item-40")
+        self.jobs.take("__item-pages__")
+        self.jobs.start("__item-pages__", job_id)
+        self.assertTrue(self.jobs.finish("__item-pages__", job_id, ok=True, outcome={"written": 3}, unless_rerun=True))
+        status = self.jobs.status("__item-pages__")
+        self.assertEqual(status["state"], DONE)
+        self.assertNotIn("resumeAfter", status)
+
+    def test_a_stale_pass_left_by_a_stopped_function_is_replaced_not_joined(self) -> None:
+        old = self.running_pass()
+        self.clock.now += STALE_SECONDS + 1
+        fresh, joined = self.jobs.request_pass("__item-pages__")
+        self.assertFalse(joined)
+        self.assertNotEqual(fresh["jobId"], old)
+        self.assertFalse(self.jobs.pause("__item-pages__", old, "item-9"))   # the stopped part can no longer write over the new job
+
+
 def published_story(client, item_id: str = "story-1", *, publish: bool = True) -> None:
     fields = ItemFields(type="page", slug=item_id, section=None, front_matter_yaml="title: A story\n", body_markus="Some text.\n", aliases=[], id=item_id)
     save_item(client, fields, actor="editor", now="2026-11-08T00:00:00Z")
@@ -286,6 +350,80 @@ class AsynchronousPublishTest(LockTableCase):
         handler.schedule_item_pages("story-1")
         handler.schedule_item_pages("story-2")
         self.assertEqual([task["task"] for task in self.scheduled], ["item-pages"])
+
+    # ------------------------------------------------------------------ the item-pages pass in parts (PPY-664fac)
+
+    def fake_item_pages(self, stop_at: str = "story-5"):
+        """``project_item_pages`` replaced: it records where each part started and stops at ``stop_at`` when it is out of time."""
+        self.item_page_parts: list[str | None] = []
+
+        def run(context, *, except_item_id=None, after=None, out_of_time=None, finish=True):
+            self.item_page_parts.append(after)
+            self.projected.append("__item-pages__")
+            report = ProjectionReport()
+            report.resume_after = stop_at if (out_of_time is not None and out_of_time()) else None
+            return report
+
+        patcher = mock.patch.object(handler, "project_item_pages", side_effect=run)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def invocation(self, seconds_left: float):
+        return SimpleNamespace(get_remaining_time_in_millis=lambda: seconds_left * 1000)
+
+    def test_the_drain_builds_queued_stories_before_the_item_pages_pass(self) -> None:
+        self.fake_item_pages()
+        published_story(self.client, "story-2")
+        handler.schedule_item_pages(None)   # queued first ...
+        self.queue("story-2")               # ... and a story after it
+        handler.handler({"projectionTask": {"task": "drain"}}, None)
+        self.assertEqual(self.projected, ["story-2", "__item-pages__"])
+
+    def test_an_item_pages_part_out_of_time_lets_go_and_the_next_part_goes_on_where_it_stopped(self) -> None:
+        self.fake_item_pages(stop_at="story-5")
+        handler.schedule_item_pages(None)
+        task = self.scheduled[0]
+        result = handler.handler({"projectionTask": task}, self.invocation(handler.DRAIN_RESERVE_SECONDS))   # no time left past the reserve
+        self.assertTrue(result["ok"])
+        self.assertEqual(self.lease.depth, 0, "the lease is let go normally, not left to expire")
+        status = self.jobs_status("__item-pages__")
+        self.assertEqual((status["state"], status["resumeAfter"]), (QUEUED, "story-5"))
+        self.assertEqual(self.scheduled[-1], {"task": "drain"})   # handed on to a fresh invocation
+        handler.handler({"projectionTask": self.scheduled[-1]}, self.invocation(900))
+        self.assertEqual(self.item_page_parts, [None, "story-5"])
+        self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
+
+    def test_a_change_during_the_pass_makes_it_run_once_more_from_the_start(self) -> None:
+        self.fake_item_pages(stop_at="story-5")
+        handler.schedule_item_pages(None)
+        handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(handler.DRAIN_RESERVE_SECONDS))
+        handler.schedule_item_pages("story-1")   # a publish while the pass waits part way: no second task, the pass is marked
+        self.assertEqual([task["task"] for task in self.scheduled], ["item-pages", "drain"])
+        handler.handler({"projectionTask": {"task": "drain"}}, self.invocation(900))   # finishes the pass, then queues it again from the start
+        self.assertEqual(self.jobs_status("__item-pages__")["state"], QUEUED)
+        self.assertNotIn("resumeAfter", self.jobs_status("__item-pages__"))
+        handler.handler({"projectionTask": {"task": "drain"}}, self.invocation(900))
+        self.assertEqual(self.item_page_parts, [None, "story-5", None])
+        self.assertEqual(self.jobs_status("__item-pages__")["state"], DONE)
+
+    def test_the_drain_starts_no_story_it_has_no_time_to_finish(self) -> None:
+        clock = SimpleNamespace(now=0.0)
+        fake_time = SimpleNamespace(monotonic=lambda: clock.now)
+
+        def slow_project(context, item_id, unpublished=False):
+            clock.now += 300   # a story build takes five minutes on this site
+            return self.project(context, item_id, unpublished)
+
+        for item_id in ("story-2", "story-3"):
+            published_story(self.client, item_id)
+        self.publish("story-1")
+        self.queue("story-2")
+        self.queue("story-3")
+        with mock.patch.object(handler, "time", fake_time), mock.patch.object(handler, "project", side_effect=slow_project):
+            handler.handler({"projectionTask": self.scheduled[0]}, self.invocation(900))
+        self.assertEqual(self.projected, ["story-1", "story-2"])   # at 600 s, 255 s were left of 855: too few for another 300 s build
+        self.assertEqual(self.jobs_status("story-3")["state"], QUEUED)
+        self.assertEqual(self.scheduled[-1], {"task": "drain"})
 
     def test_every_invocation_is_one_metered_run_named_after_what_it_does(self) -> None:
         self.assertEqual(handler.metered_caller({"fieldName": "publishItem"}), ("lambda:content-actions:publishItem", False))

@@ -82,6 +82,8 @@ class ProjectionReport:
     unchanged: list[str] = field(default_factory=list)
     #: Items whose content could not be rendered (a deploy-time render only): ``{itemId, slug, error}``. Their pages are left as they are.
     unrenderable: list[dict] = field(default_factory=list)
+    #: An item-pages pass that stopped before the end (``project_item_pages`` with ``out_of_time``): the last item it rendered, where the next part resumes.
+    resume_after: str | None = None
 
     @property
     def ok(self) -> bool:

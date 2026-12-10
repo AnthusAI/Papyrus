@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "cd93f4a6-8c00-4e98-ad29-3d6a626a283c",
+  "issue_id": "PPY-1c4e75c3-55b1-413d-bcf4-94502d303485",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:37:19.348Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Re-file the References backlog against the new sections",
+    "description": "Judging pass uses the new section list; no recollection needed (4125 of 5070 are in the TI knowledge corpus).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

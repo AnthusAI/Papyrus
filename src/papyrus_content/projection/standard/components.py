@@ -227,8 +227,10 @@ def card_image(entry: StandardEntry) -> str:
 
 
 def card(entry: StandardEntry, *, heading_level: int = 2, date_format: str = "", locale: str = "", tier: str | None = None) -> str:
-    """One card. ``tier`` (``lead``, ``feature`` or ``minimum``) is given only by a block that is laid out in prominence rows: the card then says how large it is drawn
-    (class ``markus-card--<tier>`` and ``data-tier``). Without it the markup is what it always was."""
+    """One card. ``tier`` (``lead``, ``feature`` or ``minimum``) is given only by a block drawn as a newspaper front: the card then says how large it is drawn
+    (class ``markus-card--<tier>`` and ``data-tier``), and a ``minimum`` card is a brief (:func:`brief`). Without it the markup is what it always was."""
+    if tier == "minimum":
+        return brief(entry, heading_level=heading_level, date_format=date_format, locale=locale)
     level = f"h{heading_level}"
     image = card_image(entry)
     href = entry.url or entry.link or "#"
@@ -240,6 +242,22 @@ def card(entry: StandardEntry, *, heading_level: int = 2, date_format: str = "",
         f"{image}"
         f'<{level} class="markus-card-title"><a href="{esc(href)}">{esc(entry.title)}</a></{level}>'
         f"{meta}{summary}</article>"
+    )
+
+
+def brief(entry: StandardEntry, *, heading_level: int = 2, date_format: str = "", locale: str = "") -> str:
+    """A minimum Story on a newspaper front: a small picture beside the headline, the date and the blurb, like the short items a newspaper sets beside its main
+    story, so the lead and the features stand out by size. The blurb (``papyrus-brief-blurb``) is the same colour as a featured card's and shows three lines at
+    most unless ``papyrus-front.js`` marks it whole where the side column has room."""
+    level = f"h{heading_level}"
+    image = card_image(entry)
+    media = f'<span class="markus-brief-media">{image}</span>' if image else ""
+    href = entry.url or entry.link or "#"
+    date = f'<p class="markus-byline">{time_tag(entry.date, date_format=date_format, locale=locale)}</p>' if entry.date else ""
+    blurb = f'<p class="markus-card-summary papyrus-brief-blurb">{esc(entry.summary_text)}</p>' if entry.summary_text else ""
+    return (
+        f'<article class="markus-card markus-card--minimum markus-brief" data-tier="minimum">{media}<div class="markus-brief-text">'
+        f'<{level} class="markus-card-title"><a href="{esc(href)}">{esc(entry.title)}</a></{level}>{date}{blurb}</div></article>'
     )
 
 
