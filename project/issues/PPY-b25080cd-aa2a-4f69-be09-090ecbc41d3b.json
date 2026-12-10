@@ -3,17 +3,25 @@
   "title": "13. Local visual review for Ryan on the LAN",
   "description": "python3 tools/preview_production.py --papyrus-src ~/Projects/Papyrus/src on 0.0.0.0:5492; give Ryan the LAN address (never localhost, never written in the repo). Home plus Security, Music, Law and Policy at phone, iPad and desktop widths; preview as_of on a few dates to show Stories entering and leaving featured slots. Tune only projection.json values; record decisions on the epic.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8c79b250-2820-4028-8959-c5a8c01e8577",
+      "author": "home",
+      "text": "Closed 2026-12-10: done by today's LAN reviews; Ryan is happy with the layouts for now. Refinements will be future issues.",
+      "created_at": "2026-12-10T15:32:00.481579Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:52:04.471304Z",
-  "updated_at": "2026-12-09T15:52:04.471336Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T15:32:00.609875Z",
+  "closed_at": "2026-12-10T15:32:00.609844Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

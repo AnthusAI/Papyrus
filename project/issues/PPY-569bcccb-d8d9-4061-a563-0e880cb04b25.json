@@ -3,7 +3,7 @@
   "title": "12. MoM layout measurement",
   "description": "Extend tools/measure_section_page.cjs and features/text-size.feature at 375, 820, 1280, 1440px: at most 3 across at 1280, no holes, anchors span correctly, image heights on the 4px rhythm, text floors met.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "MoM PR https://github.com/AnthusAI/Machines-on-Machines/pull/476. tools/measure_section_page.cjs now reports each prominence row (columns across, holes, anchor spans, picture heights on the rhythm); features/prominence.feature and features/text-size.feature run at 375, 820, 1280 and 1440px with Playwright: at most three across, no holes, anchors span, heights on the 4px rhythm (3px scaled), text floors met. Seven older scenarios fail identically on origin/develop (image-ratio home, language-chrome nav, reference-lists whole rows).",
       "created_at": "2026-12-09T17:36:58.443436Z",
       "comment_type": "default"
+    },
+    {
+      "id": "dd5ac4b7-b869-4bc2-9487-fe10f100cfea",
+      "author": "home",
+      "text": "Closed 2026-12-10 per Ryan (\"I'm happy with the layouts for the moment. Any new refinements will be future issues\"). Evidence: Papyrus #2343 (v5.182.0), #2345 (v6.0.0), #2379, #2386, #2390 (v6.0.0-next.4, in 6.x); MoM #476, #488, #490 merged 12-10; live on MoM: https://machines-on-machines.anth.us/ serves mom-front-rail. MoM PR #476 carries the layout measurement (tools/measure_section_page.cjs, prominence.feature, text-size.feature).",
+      "created_at": "2026-12-10T15:31:59.986190Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T15:52:04.262726Z",
-  "updated_at": "2026-12-09T17:36:58.443655Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T15:32:00.116624Z",
+  "closed_at": "2026-12-10T15:32:00.116593Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
