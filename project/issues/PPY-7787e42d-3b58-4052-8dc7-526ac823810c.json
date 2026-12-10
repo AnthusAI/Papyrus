@@ -1,0 +1,20 @@
+{
+  "id": "PPY-7787e42d-3b58-4052-8dc7-526ac823810c",
+  "title": "Shared procedure runner ahead of a site's backend: outcome writes fail and the run stays started",
+  "description": "**Finding (from the stuck TTAB run, 2026-12-10).** The shared procedure runner was updated to v6.1.2 at 7:00 AM ET while Distinctive's backend was still 5.170.0. The runner's run-body write sends `provenance` (`StoryActorProvenanceInput`) and `operationId` to `completeModelAttachmentUpload`; the 5.170 schema has neither, so every outcome write failed (`GraphQLRequestError: Unknown type StoryActorProvenanceInput`) and run `procedure-run-wake-4c2126f9be4be4c0be50df31bd66d3e0` stayed `started`. PPY-e713eb stated the rule (\"a site's backend and the shared procedure runner switch together\"); nothing enforces it.\n\n**Why it matters.** Every site is upgraded on its own schedule, and the runner is one stack for all of them, so the skew recurs on each release that adds a field the runner sends. The CLI already refuses what an older backend cannot do (\"A CLI newer than the site's backend refuses...\"); the runner has no such check, so it starts a run it cannot record.\n\n**Direction to decide (not built).** The runner reads the site's published version or capability (the site file or `siteConfig`) before it creates the run record and refuses a wake it cannot record, with a reason the trigger row shows; or the release holds the runner until every site that runs procedures is on the matching backend. Ryan picks; no fallback that drops fields for old backends.\n\n**Acceptance.** A wake for a site whose backend cannot accept the runner's writes is refused before any record is made, the trigger row says why, and the message is not lost.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T21:26:35.282900Z",
+  "updated_at": "2026-12-10T21:26:35.282932Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -126,16 +126,30 @@ def _with_illustrations(context, stars=5, story_type="article", body=BODY):
     wake(context)
 
 
+def site_sitemap(context):
+    """The site's sitemap as the thread operations fetch it: every published Story at its page (``context.site_pages``, by lineage, where a spec gives the site its own segments). The
+    process's cache of sitemaps is emptied so each spec reads its own site."""
+    from papyrus_content.announcements import public_paths
+
+    public_paths._cache.clear()
+    return context.backend.sitemap(getattr(context, "site_pages", None))
+
+
 def handlers(context):
     from papyrus_content.announcements import edit_handlers
 
     edit_handlers._publication = lambda client: "publication"   # the publication's key is read from the site's own record, which these specs do not build
     stories = lambda client, lineage: load_story(client, lineage, item_url_style="clean", site_origin="")   # noqa: E731
+    sitemap = site_sitemap(context)
     table = edit_handlers.signed_in_handlers(client_factory=lambda: context.backend, files=context.files, clock=lambda: context.now, stories=stories,
-                                             settings=lambda client: context.functions.read(), rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []})
+                                             settings=lambda client: context.functions.read(), rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []},
+                                             sitemap=sitemap)
+    environ = {"SITE_ORIGIN": getattr(context, "origin", ORIGIN), "ITEM_URL_STYLE": "clean"}
     table["announcements_thread_start"] = lambda arguments, caller: edit_handlers.thread_start(
         context.backend, arguments, caller, None, context.files, context.now, stories=stories, account=lambda client: context.functions.status()["accountId"],
-        environ={"SITE_ORIGIN": getattr(context, "origin", ORIGIN), "ITEM_URL_STYLE": "clean"})
+        environ=environ, sitemap=sitemap)
+    table["announcements_thread_save"] = lambda arguments, caller: edit_handlers.thread_save(context.backend, arguments, caller, None, context.files, context.now, stories=stories,
+                                                                                             environ=environ, sitemap=sitemap)   # the write door's own SITE_ORIGIN
     return table
 
 
@@ -379,7 +393,8 @@ def _preview(context, count, total):
     row = x_row_fresh(context)
     caller = Caller(kind="person", subject="ellie", is_admin=False)
     shown = edit_handlers.preview(context.backend, {"delivery": row["id"]}, caller, context.policy, context.files, now=context.now,
-                                  rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []}, settings=lambda client: context.functions.read()).result
+                                  rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []}, settings=lambda client: context.functions.read(),
+                                  sitemap=site_sitemap(context)).result
     assert shown["rendering"]["thread"] and len(shown["rendering"]["posts"]) == count, shown["rendering"]
     assert shown["thread"]["estimate"]["total"] == total and shown["thread"]["estimate"]["posts"] == count and len(shown["thread"]["posts"]) == count, shown["thread"]
     assert shown["passed"] is True, shown

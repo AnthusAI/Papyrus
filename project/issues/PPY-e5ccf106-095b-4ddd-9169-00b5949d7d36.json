@@ -1,0 +1,45 @@
+{
+  "id": "PPY-e5ccf106-095b-4ddd-9169-00b5949d7d36",
+  "title": "Distinctive has no tenant: TTAB ruling-analysis wakes refused with no_site_policy",
+  "description": "**What happens.** Distinctive Mark's automation `distinctive.ttab` (\"Analyze new TTAB rulings\", procedure `distinctive.ttab.ruling-analysis`, monitor `ttab`, router publication `distinctive`) produces no stories. Its wakes are refused by the shared procedure runner with `no_site_policy`.\n\n**Evidence (2026-12-10, UX acceptance test, read-only).**\n- Run `procedure-run-wake-74d699324fcd7a6b6966eb1e1c1b0be3` failed 2026-12-10 3:41:51 PM ET, 0 s, `outcomeReason: no_site_policy`, error \"the request names no site policy: tenantId and siteBucket are required, so no run starts without one\". Subject `reference-knowledge-corpus-distinctive-url-ref-d2e621d6683daecc-v1` (TTAB source `90647853-EXA_19`). Runner log line at 3:41:58 PM ET in `/aws/lambda/papyrus-procedure-runner` (`runStatus: notRunnable`).\n- `papyrus system config show` on the site: tenant \"\", tenancyMode \"dedicated\". Distinctive-web `infra/site.json` sets no `PAPYRUS_TENANT_ID` in `cms.environment`.\n- The stored router config `MONITOR#ttab / CONFIG#router` has the `distinctive` entry with `publicationId`, `site`, `appsyncEndpoint`, `openaiKeyParameter`, `procedureTriggers` and **no `tenantId` or `siteBucket`**. `procedure_runner.policy_for()` gives such a wake `UnlocatedPolicy`, which refuses (`src/papyrus_content/agent_policy/run_gate.py`). Run now (`automations.py`) refuses up front for the same reason.\n- `ttab` (and `web-distinctive`) have no file under `infra/monitoring/router-config/`, so neither is applied by the pipeline; the stored items predate router config in Git.\n- Behind that gate: all seven Automation rows on Distinctive have `responsibility` null (so `not_adopted`) and no `tenantId` (so `apply-definitions` cannot list them by index once the site has a tenant), and the tenant has no agent policy (`tenants/<tenant>/site/agents/...` is absent from the storage bucket `amplify-d2xke8ygmrzqpp-ma-papyrusmediabucket0dab24-1kewhj8wwmhp`), so `PolicyUnreadable` would follow.\n- Same root cause, other symptoms: `papyrus references list` says \"not available on this site\" (ranked search is wired only on a dedicated site with a tenant id, PPY-388a28); `papyrus procedures list` fails (automation-view times out after an unbounded Automation list: no tenant, so no `tenantId` index read).\n\n**Design reasoning (why this fix and not another).**\n- The agent policy is per tenant by design (PPY-c8175e): the runner reads `<siteBucket>/tenants/<tenantId>/site/agents/...`. A site with no tenant has nowhere to keep a policy, so the fix is to give Distinctive a tenant, not to let the runner start un-located wakes (that would be a fallback around the gate; the gate exists so nothing runs without a person's adoption and a rung).\n- The standard way a dedicated site gets a tenant is Machines on Machines' shape: `PAPYRUS_TENANT_ID`, `PAPYRUS_SITE_ID` and `PAPYRUS_SINGLE_PUBLICATION_BACKEND=true` in `cms.environment` (TI and Shipped have no tenant yet and run no procedures through the runner). The single-publication declaration is needed because References carry no tenant key: without it every Reference command is withheld on a tenant backend (`hosted_commands.py`).\n- Rows written before the tenant carry none. Before `PAPYRUS_TENANT_ID` ships: dry run `papyrus system content backfill-tenant-id --tenant distinctive` and `content adopt-tenant-data --tenant distinctive`, show that no published Story or Reference becomes refused or unreadable, then apply. Stamp first, env second, because the build's `apply-definitions` stops on unstamped Automation rows and tenant clients cannot see unstamped Items.\n- Router config goes through the pipeline: `infra/monitoring/router-config/ttab.json` with `tenantId` and `siteBucket` (the Amplify storage bucket the agent-policy function writes, `MEDIA_BUCKET` on `papyrusagentpolicy`; not the hosting site buckets). Nothing hand-written to the table.\n- Guardrail so this cannot recur silently: the router config validator refuses a publication entry with `procedureTriggers` and no `tenantId`/`siteBucket`.\n- Adopting and the rung are a person's decisions (admin who is a person; \"Ryan approves the rung; an engineer never picks it\", docs/releasing.md). Commands are prepared for Ryan, not run by an agent.\n\n**Acceptance.** A TTAB ruling runs through `distinctive.ttab.ruling-analysis` and produces a Story draft on Distinctive; `papyrus procedures list` and `papyrus references list` work on the site; no published Story or Reference became refused or unreadable (dry-run evidence recorded here before the env change).",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2706ac65-dfe9-4d96-a105-14d38bc1d138",
+      "author": "home",
+      "text": "Related, filed open today: PPY-a0bed2 (web-distinctive router config needs tenantId/siteBucket and Distinctive's Cyclotron run id published), PPY-688f89 (corpus catalog_not_readable), PPY-f9b31a (overdue email Delivery). Same site, same day. Dry runs on Distinctive (operator lane, read-only), 4:35 PM ET: backfill-tenant-id --tenant distinctive: 8,628 rows to stamp across 20 models (Automation 7, Reference 969, ReferenceAttachment 2,485, SemanticRelation 1,892, ModelAttachment 1,704, ProcedureRun 120 ...), 0 other tenant; AnnouncementDecision and Delivery already name distinctive. adopt-tenant-data --tenant distinctive: Item 416 adopt, PublishedItem 39 adopt, NewsroomSection 5 re-id (commentary, guides, rulings, trademark-data, wire -> distinctive#<key>), MediaAsset 0, 0 conflicts, 0 other tenant. Stamping writes tenantId on rows the live untenanted Lambdas also read (EditorialCheckSettings: the editorial-checks function refuses a context whose tenant differs from its own, PPY-49303f; Items: untenanted index reads use bare typeStatus), so the stamp is applied immediately before the Distinctive release that sets PAPYRUS_TENANT_ID, in a quiet window, not earlier.",
+      "created_at": "2026-12-10T21:27:01.788896Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "TTAB fix agent"
+      }
+    },
+    {
+      "id": "708c5221-aaf6-4b89-ba04-02bd3a0e7788",
+      "author": "home",
+      "text": "Read-only check of what adoption changes for public pages (DynamoDB reads of Distinctive's tables, 5:05 PM ET): 39 PublishedItems are status published (37 articles, 2 pages); every one's section is one of the 5 sections the adoption re-ids by the same key (rulings 13, wire 10, guides 9, commentary 5, none 2 for the pages), and a tenant client presents re-id'd sections by their bare key, so no Story loses its section; no two published rows share a type and slug, so tenantSlug stays unique; 0 conflicts and 0 other-tenant rows. Published pages are S3 objects and change only when re-projected; the release that sets the tenant re-projects as tenant distinctive, reading the adopted rows through the tenant indexes. References: stamping adds tenantId only; on a dedicated stack the tenant client does not filter Reference rows, and PAPYRUS_SINGLE_PUBLICATION_BACKEND=true keeps every Reference command offered. One gap found and filed (no effect here, all English, no multi-lineage language groups): adopt-tenant-data leaves languageGroupId bare. PRs: Papyrus #2446 (ttab router config + guardrail), Distinctive-web #69 (tenant env).",
+      "created_at": "2026-12-10T21:44:57.396343Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "TTAB fix agent"
+      }
+    }
+  ],
+  "created_at": "2026-12-10T21:26:25.890171Z",
+  "updated_at": "2026-12-10T21:44:57.396648Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

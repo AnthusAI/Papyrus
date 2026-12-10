@@ -56,7 +56,7 @@ def test_the_wrapped_verbs_answer_help_with_lane_and_writes_and_never_run(monkey
     assert len(verbs) >= 32
     for verb in verbs:
         status, out, err = run(*verb.path, "--help", enforce_root_guard=lambda args: (_ for _ in ()).throw(AssertionError("root guard")))
-        assert status == 0 and "Lane:" in out and "Writes:" in out and out.startswith("Usage: papyrus "), (verb.words, out, err)
+        assert status == 0 and "Lane:" in out and ("Writes:" in out or "Reads only" in out or "Changes the site" in out) and out.startswith("Usage: papyrus "), (verb.words, out, err)
 
 
 @pytest.mark.parametrize("name", SESSION)
@@ -111,8 +111,10 @@ def test_a_site_writing_analysis_verb_needs_the_operator_lane_and_reading_does_n
     monkeypatch.setattr(grammar_cli, "_call_function", lambda verb, argv: seen.append(verb.words) or 0)
     status, _, err = run("system", "analysis", "run-profile", "--profile", "reference-entity-graph")
     assert status == 1 and "operator command" in err and "papyrus --auth iam system analysis run-profile" in err and seen == []
-    for word in ("create-reindex-assignment", "run-assignment", "publish-graph-snapshot", "import-graph-artifact"):
-        assert run("system", "analysis", word)[0] == 1
+    lines = {"create-reindex-assignment": ["--profile", "p"], "run-assignment": ["--assignment", "a"], "publish-graph-snapshot": ["--corpus-key", "c", "--snapshot", "e:s"],
+             "import-graph-artifact": ["--import-run", "r"]}
+    for word, flags in lines.items():
+        assert run("system", "analysis", word, *flags)[0] == 1
     assert run("system", "analysis", "list-profiles")[0] == 0 and run("system", "analysis", "preview-reindex", "--profile", "p")[0] == 0
     assert seen == ["system analysis list-profiles", "system analysis preview-reindex"]
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
@@ -183,7 +185,7 @@ def test_a_wrapped_verb_that_fails_for_missing_arguments_prints_its_usage_with_t
     from papyrus.operator.help_dispatch import print_usage_for_error
 
     print_usage_for_error(["pods", "check"], ValueError("papyrus pods check requires POD, the folder of notes."))
-    assert "Usage: papyrus pods check POD" in capsys.readouterr().err
+    assert "Usage: papyrus pods check <pod>" in capsys.readouterr().err
 
 
 def test_every_wrapped_function_is_importable():

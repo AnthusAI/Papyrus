@@ -1,0 +1,45 @@
+{
+  "id": "PPY-c2763e7d-2008-49a2-9617-bd36412caaee",
+  "title": "TTAB run with no outcome since 7:02 AM ET: its record stays started and 17 deferred rulings wait",
+  "description": "**What happens.** Run `procedure-run-wake-4c2126f9be4be4c0be50df31bd66d3e0` (monitor `ttab`, TTAB source `10000000-ZZIDXPROBE987`, Reference `reference-knowledge-corpus-distinctive-url-ref-fd154fff03d2fc0b-v1`) started 2026-12-10 7:02:39 AM ET and never recorded an outcome: the ProcedureRun row is still `started`, `finishedAt` null; its trigger row `TRIGGER#distinctive#distinctive.ttab.ruling-analysis#10000000-ZZIDXPROBE987` is still `started` with no `runId`. 17 TTAB rulings delivered in the same router run are `deferred` (\"concurrency limit: 1 running, at most 1 at a time\"; `limits.maxConcurrent` 1).\n\n**How it ended (runner logs, `/aws/lambda/papyrus-procedure-runner`).** Not a timeout and not a redeploy: a crash, twice.\n- 7:02:36 AM ET first delivery: StartProcedureRun succeeded (record `started`), the gate refused the wake (`UnlocatedPolicy`, no tenant, exactly as at 3:41 PM), and `refuse_run` went to record the refusal. Writing the run body failed: `GraphQLRequestError: Unknown type StoryActorProvenanceInput; Unknown field argument provenance @ 'completeModelAttachmentUpload'; Unknown field argument operationId`. Duration 10.7 s.\n- The runner had been updated to v6.1.2 at 7:00:16 AM ET (stack event), two minutes before; Distinctive's backend was still Papyrus 5.170.0 (its 6.1.2 deploy ran 7:44 to 8:09 AM ET), whose `completeModelAttachmentUpload` takes no `provenance` or `operationId`. Shared runner ahead of the site backend: the skew PPY-e713eb warned about (\"a site's backend and the shared procedure runner switch together\").\n- 7:18:33 AM ET second delivery (queue visibility 960 s): `run_settle` found the record `started` with no outcome, the definition is not safe to repeat, so `record_unknown` wrote the interrupted body; the same mutation failed again. `maxReceiveCount` 2, so the message went to `papyrus-distinctive-agent-wakes-dead-letters.fifo` (1 message there now).\n\n**Partial writes.** No procedure code ran (the gate refused before anything was loaded), so no Story, Reference or relation was written by the run. What was written: the ProcedureRun row (`started`); the run-body object `newsroom/payloads/procedurerun/procedure-run-wake-4c2126f9.../run-body/run-body.json` was overwritten at 7:18:43 AM ET with the interrupted body (525 bytes) while its ModelAttachment row still names the original 394-byte body (sha256 ff1583...); the object and the row disagree until the run is closed through the normal path.\n\n**The puzzle (why 7:02 \"passed\" the gate and 3:41 PM did not).** It did not pass. Both wakes were refused by the same gate for the same reason. At 7:02 the refusal could not be recorded (backend schema older than the runner), so the record stayed `started`; at 3:41 PM the backend was 6.6.1 and the refusal was recorded as `failed / no_site_policy`. The router config did not change between them.\n\n**Why the deferred rulings wait.** The router's in-flight count (`automation_gate.in_flight_count`) already stops counting the stuck row after timeout plus grace (840 + 120 s), so the slot was free from 7:18 AM. But deferred rows are retried only at the start of a live router run, and `ttab` routes at 3:41 AM and 3:41 PM ET; with `maxConcurrent` 1 each router run starts one. The 3:41 PM run started `90647853-EXA_19` (refused, no_site_policy) and the rest stayed deferred. At that rate 17 rulings take over a week, and each start that finishes in seconds leaves the slot empty for 12 hours.\n\n**The probe source `10000000-ZZIDXPROBE987`.** It came from USPTO, not from Papyrus. The `ttab` collector read it from the TTAB Reading Room search API (`ttab-efoia-api/decision/search`) on 2026-11-26 9:58 PM ET (`DISC#10000000-ZZIDXPROBE987#000001`, revision 2 the next night): title \"ZZTEST v. ZZTEST: ZZTEST probe\", proceeding 10000000, document `ZZIDXPROBE987.pdf`, which answers 4xx (enrichment `capture_failed http_4xx`). Our source id is `<proceeding>-<document entry>` straight from the API record (`monitoring.parse_ttab_page`). Nothing in Papyrus writes that id; PPY-b00141 (indexed identity lookup) is unrelated (it changes how intake finds existing References, not what sources return). Delivery was retried 27 times while the router was off and delivered at 7:02 AM ET today, creating Reference `...fd154fff03d2fc0b-v1`, auto-accepted by rule.\n\n**Design reasoning.**\n- A run with no outcome after its time limit plus the queue's settling delivery is dead (the message is in the dead-letter queue or gone). The platform closes it as `failed`, outcome `unknown`, through the same record path as `run_settle`, so the run body and its attachment row agree again and the trigger row frees its slot. No hand edit of the record. `runs undo` refuses incomplete runs by design and is not the tool.\n- Deferred rows retry when a slot frees, not only on the twice-daily router run: when the runner records a monitor-trigger run's outcome it starts the oldest deferred row of that trigger through the same gate the router uses. Note: PPY-a200ec plans to replace `maxConcurrent`, the in-flight count and the deferred sweep with queue message groups; this fix reuses the router's own start path so a200ec deletes it together with the sweep.\n- Re-wake the deferred rulings only after the tenant fix (bug: no tenant) is live, or every one is refused `no_site_policy`. Drop the probe item.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0de84bf7-7652-4568-9f48-71e90e4e9321",
+      "author": "home",
+      "text": "Related, filed open today: PPY-7787e4 (runner ahead of a site backend: the root cause of this crash), PPY-789531 (trigger row names its run as soon as the record exists), PPY-ce13cb (recognise the source's test records). Not filed: draining in-flight runs across deploys; the logs show the deploys (7:44 AM to 3:06 PM ET) did not touch this run, which had already died twice by 7:18 AM. Conflict to note: PPY-a200ec plans to delete maxConcurrent, the in-flight count, the grace and the router's deferred sweep in favour of queue message groups. The deferred retry on a freed slot built here reuses the router's own start path, so a200ec deletes it with the sweep; nothing new is added that a200ec would have to unpick separately.",
+      "created_at": "2026-12-10T21:27:01.918538Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "TTAB fix agent"
+      }
+    },
+    {
+      "id": "f9dda5e6-65ba-4a0f-a582-8e1be7f76253",
+      "author": "home",
+      "text": "Diagnosis recorded in the description. Platform fix: Papyrus #2447 (expire runs with no outcome after timeout + grace + settling delivery through the runner's record path; a freed slot starts the next deferred row through the same gate). Spec features_backend/agents/run-expiry.feature.",
+      "created_at": "2026-12-10T21:44:57.524871Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "TTAB fix agent"
+      }
+    }
+  ],
+  "created_at": "2026-12-10T21:26:26.062800Z",
+  "updated_at": "2026-12-10T21:44:57.525088Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

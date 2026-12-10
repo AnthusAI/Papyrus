@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { mcpReaderSignInRequest, oauthRoute, renewableStaffProvider } from "../lib/mcp/oauth-site";
-import { safeMcpRedirect } from "../lib/mcp/oauth-clients";
+import { safeMcpRedirect } from "../lib/mcp/oauth-redirects";
 import { createOAuthHttp, type StaffProvider } from "../lib/mcp/oauth-http";
 import { describeDestination } from "../lib/mcp/oauth-destinations";
 import { cognitoStaffProvider } from "../lib/mcp/staff-provider";
 import { mcpResumePath } from "../lib/mcp/sign-in-resume";
-import { fakeGrantService } from "./mcp-oauth-fake-service";
+import { fakeGrantService, stubClients, stubClientId } from "./mcp-oauth-fake-service";
 import { verifiedSiteIdentity } from "../lib/mcp/identity";
 
 const origin = "https://example.test";
@@ -13,7 +13,7 @@ const resource = `${origin}/api/mcp`;
 const callback = "http://127.0.0.1:4444/callback";
 const readerIdentity = { principal: { kind: "reader" as const, siteSubject: `ss1_${"A".repeat(43)}` }, upstream_expiry: 2000000000, display: "signed-in reader" };
 const staffIdentity = (subject = "staff-subject") => ({ principal: { kind: "staff" as const, subject, accessToken: "server-token", idToken: "server-id-token" }, upstream_expiry: 2000000000, display: "editor@example.test" });
-const authorizeUrl = (extra: Record<string, string> = {}) => `${origin}/api/mcp/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: "client", redirect_uri: callback, resource, code_challenge_method: "S256", code_challenge: "A".repeat(43), state: "abc", ...extra })}`;
+const authorizeUrl = (extra: Record<string, string> = {}) => `${origin}/api/mcp/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: stubClientId, redirect_uri: callback, resource, code_challenge_method: "S256", code_challenge: "A".repeat(43), state: "abc", ...extra })}`;
 const post = (cookie: string, body: Record<string, string> | string, from = origin) => new Request(`${origin}/mcp/authorize`, { method: "POST", headers: { cookie, origin: from, "content-type": "application/x-www-form-urlencoded" }, body: typeof body === "string" ? body : new URLSearchParams(body) });
 const get = (cookie: string | null, path = "/mcp/authorize") => new Request(`${origin}${path}`, cookie ? { headers: { cookie } } : {});
 const csrfOf = async (response: Response) => (await response.text()).match(/name="csrf" value="([^"]+)"/)![1];
@@ -24,7 +24,7 @@ type Setup = { reader?: () => typeof readerIdentity | null; staff?: () => Return
 function site(setup: Setup = {}) {
   const service = fakeGrantService();
   const app = createOAuthHttp({
-    origin, clients: { client: [callback] }, invoke: service.invoke, staffProvider: setup.provider,
+    origin, clients: stubClients({ [stubClientId]: [callback] }), invoke: service.invoke, staffProvider: setup.provider,
     readerSignIn: setup.readerSignIn === false ? undefined : async () => new Response(null, { status: 303, headers: { Location: "https://hosted.example/oauth2/authorize" } }),
     identity: async (_request, kind) => (kind === "reader" ? setup.reader?.() : setup.staff?.()) ?? null,
   });
@@ -268,8 +268,8 @@ async function main() {
   assert.equal(describeDestination("cursor://anysphere.cursor-retrieval/oauth/user-x/callback").label, "Cursor");
   assert.equal(describeDestination("https://client.example/cb?code=1").address, "https://client.example/cb");
   {
-    const chat = createOAuthHttp({ origin, clients: { chat: ["https://claude.ai/other"] }, invoke: fakeGrantService().invoke, identity: async () => readerIdentity });
-    const cookie = cookieOf(await chat.authorize(new Request(authorizeUrl({ client_id: "chat", redirect_uri: "https://claude.ai/other" }))));
+    const chat = createOAuthHttp({ origin, clients: stubClients({ [stubClientId]: ["https://claude.ai/other"] }), invoke: fakeGrantService().invoke, identity: async () => readerIdentity });
+    const cookie = cookieOf(await chat.authorize(new Request(authorizeUrl({ client_id: stubClientId, redirect_uri: "https://claude.ai/other" }))));
     assert.match(await (await chat.consent(get(cookie))).text(), /Unverified destination, not verified/);
   }
 
@@ -277,38 +277,38 @@ async function main() {
   {
     const { app, service } = site();
     const form = (body: Record<string, string>) => new Request(`${origin}/api/mcp/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
-    const exchange = await app.token(form({ grant_type: "authorization_code", client_id: "client", redirect_uri: callback, resource, code: "code", code_verifier: "A".repeat(43) }));
+    const exchange = await app.token(form({ grant_type: "authorization_code", client_id: stubClientId, redirect_uri: callback, resource, code: "code", code_verifier: "A".repeat(43) }));
     assert.equal(exchange.status, 200); assert.equal(exchange.headers.get("cache-control"), "no-store"); assert.equal(service.log.at(-1)?.operation, "exchange");
-    const revoke = await app.revoke(new Request(`${origin}/api/mcp/oauth/revoke`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: "client", token: "token" }) }));
+    const revoke = await app.revoke(new Request(`${origin}/api/mcp/oauth/revoke`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: stubClientId, token: "token" }) }));
     assert.equal(revoke.status, 200); assert.equal(service.log.at(-1)?.operation, "revoke");
-    assert.equal((await app.token(form({ grant_type: "refresh_token", client_id: "client", resource, refresh_token: "r", client_secret: "x" }))).status, 400);
+    assert.equal((await app.token(form({ grant_type: "refresh_token", client_id: stubClientId, resource, refresh_token: "r", client_secret: "x" }))).status, 400);
 
     // Standard clients (golang.org/x/oauth2, used by Antigravity) do not resend the RFC 8707 resource on refresh: the grant is already bound to it.
-    const refreshed = await app.token(form({ grant_type: "refresh_token", client_id: "client", refresh_token: "r" }));
+    const refreshed = await app.token(form({ grant_type: "refresh_token", client_id: stubClientId, refresh_token: "r" }));
     assert.equal(refreshed.status, 200); assert.equal(service.log.at(-1)?.operation, "refresh"); assert.equal((service.log.at(-1) as { resource?: string }).resource, resource);
     // A different resource is still refused, and says why.
-    const wrong = await app.token(form({ grant_type: "refresh_token", client_id: "client", resource: "https://evil.test/api/mcp", refresh_token: "r" }));
+    const wrong = await app.token(form({ grant_type: "refresh_token", client_id: stubClientId, resource: "https://evil.test/api/mcp", refresh_token: "r" }));
     assert.equal(wrong.status, 400); const wrongBody = await wrong.json(); assert.equal(wrongBody.error, "invalid_request"); assert.match(wrongBody.error_description, /resource must be/);
     // The code exchange still requires the resource.
-    const noResource = await app.token(form({ grant_type: "authorization_code", client_id: "client", redirect_uri: callback, code: "code", code_verifier: "A".repeat(43) }));
+    const noResource = await app.token(form({ grant_type: "authorization_code", client_id: stubClientId, redirect_uri: callback, code: "code", code_verifier: "A".repeat(43) }));
     assert.equal(noResource.status, 400); assert.match((await noResource.json()).error_description, /resource/);
     // Public-client authentication styles: an empty client_secret, and HTTP Basic with an empty secret, are accepted.
-    assert.equal((await app.token(form({ grant_type: "refresh_token", client_id: "client", refresh_token: "r", client_secret: "" }))).status, 200);
+    assert.equal((await app.token(form({ grant_type: "refresh_token", client_id: stubClientId, refresh_token: "r", client_secret: "" }))).status, 200);
     const basic = (credentials: string, body: Record<string, string>) => new Request(`${origin}/api/mcp/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${Buffer.from(credentials).toString("base64")}` }, body: new URLSearchParams(body) });
-    assert.equal((await app.token(basic("client:", { grant_type: "refresh_token", refresh_token: "r" }))).status, 200);
+    assert.equal((await app.token(basic(`${encodeURIComponent(stubClientId)}:`, { grant_type: "refresh_token", refresh_token: "r" }))).status, 200);
     assert.equal(service.log.at(-1)?.operation, "refresh");
     // A non-empty Basic secret, a mismatched Basic client, or another scheme is refused.
-    assert.equal((await app.token(basic("client:secret", { grant_type: "refresh_token", refresh_token: "r" }))).status, 400);
-    assert.equal((await app.token(basic("other:", { grant_type: "refresh_token", client_id: "client", refresh_token: "r" }))).status, 400);
-    const bearer = new Request(`${origin}/api/mcp/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", authorization: "Bearer x" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: "client", refresh_token: "r" }) });
+    assert.equal((await app.token(basic(`${encodeURIComponent(stubClientId)}:secret`, { grant_type: "refresh_token", refresh_token: "r" }))).status, 400);
+    assert.equal((await app.token(basic("other:", { grant_type: "refresh_token", client_id: stubClientId, refresh_token: "r" }))).status, 400);
+    const bearer = new Request(`${origin}/api/mcp/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", authorization: "Bearer x" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: stubClientId, refresh_token: "r" }) });
     assert.equal((await app.token(bearer)).status, 400);
     // A missing refresh_token is described, not just refused.
-    assert.match((await (await app.token(form({ grant_type: "refresh_token", client_id: "client" }))).json()).error_description, /refresh_token is required/);
+    assert.match((await (await app.token(form({ grant_type: "refresh_token", client_id: stubClientId }))).json()).error_description, /refresh_token is required/);
   }
 
   // The route reports configuration outages without losing discovery.
   {
-    const dependencies = { config: () => ({ origin, functionArn: "test" }), clients: () => ({ client: ["https://client.test/cb"] }), service: async () => { throw new Error("secret unavailable"); } };
+    const dependencies = { config: () => ({ origin, functionArn: "test" }), service: async () => { throw new Error("secret unavailable"); } };
     let response = await oauthRoute("metadata", new Request(`${origin}/.well-known/oauth-authorization-server`), dependencies);
     const metadata = await response.json(); assert.equal(metadata.issuer, origin); assert.equal(metadata.authorization_response_iss_parameter_supported, true);
     response = await oauthRoute("resource", new Request(`${origin}/api/mcp/oauth/resource`), dependencies); assert.equal((await response.json()).resource, resource);

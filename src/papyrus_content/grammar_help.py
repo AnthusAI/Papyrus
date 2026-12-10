@@ -85,7 +85,7 @@ def _layer_3(verb: Verb, surface: str = "mcp") -> str:
     cli = surface == "cli"
     tool = "papyrus" if verb.access == "read" else "papyrus_write"
     schema = verb_schema(verb, cli)
-    if verb.cli_function:
+    if verb.cli_function and verb.options is None:
         return "\n".join([usage_line(verb), _cli_lane(verb), "", verb.help, "", "Flags: run with --help.", "", "Examples:", *(f"  {example}" for example in verb.examples), *_recipe(verb)])
     lines = [usage_line(verb, cli), _cli_lane(verb) if cli else f"[{verb.access}] Run with {tool}. Lane: {verb.lane}.", "", verb.help, "", "Arguments:"]
     for item in verb.positionals:

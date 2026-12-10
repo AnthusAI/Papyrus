@@ -5,7 +5,7 @@ import { siteReaderHandoff } from "../lib/mcp/oauth-site";
 import { acceptHandoffTicket, handoffReaderIdentity, handoffStartUrl, openHandoffRequest, pendingBinding, sealHandoffRequest, sealHandoffTicket, splitReaderConfig } from "../lib/mcp/reader-handoff";
 import { readerHandoffRoute } from "../lib/mcp/reader-handoff-site";
 import { PROSPECTUS_SESSION_COOKIE, sealProspectusCookie } from "../lib/prospectus-session";
-import { fakeGrantService } from "./mcp-oauth-fake-service";
+import { fakeGrantService, stubClients, stubClientId } from "./mcp-oauth-fake-service";
 
 const site = "https://site.example", consoleOrigin = "https://newsroom.example", resource = `${consoleOrigin}/api/mcp`;
 const secret = "s".repeat(48), callback = "http://127.0.0.1:4444/callback";
@@ -20,7 +20,7 @@ const sessionCookie = (siteSubject: string | null = subject, expiresAt = prospec
 const cookieOf = (response: Response) => response.headers.get("set-cookie")!.split(";")[0];
 const cookiesOf = (response: Response) => response.headers.getSetCookie();
 const location = (response: Response) => new URL(response.headers.get("location")!);
-const authorizeUrl = `${consoleOrigin}/api/mcp/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: "client", redirect_uri: callback, resource, code_challenge_method: "S256", code_challenge: "A".repeat(43), state: "abc" })}`;
+const authorizeUrl = `${consoleOrigin}/api/mcp/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: stubClientId, redirect_uri: callback, resource, code_challenge_method: "S256", code_challenge: "A".repeat(43), state: "abc" })}`;
 const get = (cookie: string | null, path: string, origin = consoleOrigin) => new Request(`${origin}${path}`, cookie ? { headers: { cookie } } : {});
 async function capture<T>(run: () => Promise<T>) {
   const lines: string[] = [], original = console.error;
@@ -33,7 +33,7 @@ function consoleApp() {
   const split = siteReaderHandoff(consoleOrigin, secret, env);
   assert.ok(split);
   const app = createOAuthHttp({
-    origin: consoleOrigin, clients: { client: [callback] }, invoke: service.invoke, readerHandoff: split.handoff, readerSignInAvailable: true,
+    origin: consoleOrigin, clients: stubClients({ [stubClientId]: [callback] }), invoke: service.invoke, readerHandoff: split.handoff, readerSignInAvailable: true,
     identity: async (request, kind) => (kind === "reader" ? handoffReaderIdentity(secret, split.config, request) : null),
   });
   const start = async () => cookieOf(await app.authorize(new Request(authorizeUrl)));
@@ -53,7 +53,7 @@ async function main() {
   assert.equal((await readerHandoffRoute(get(null, "/mcp/reader-handoff?request=x", site), { config: () => null, secret: async () => secret, env })).status, 404);
   {
     const service = fakeGrantService();
-    const app = createOAuthHttp({ origin: consoleOrigin, clients: { client: [callback] }, invoke: service.invoke, identity: async () => null, readerSignInAvailable: false });
+    const app = createOAuthHttp({ origin: consoleOrigin, clients: stubClients({ [stubClientId]: [callback] }), invoke: service.invoke, identity: async () => null, readerSignInAvailable: false });
     const cookie = cookieOf(await app.authorize(new Request(authorizeUrl)));
     assert.equal((await app.consent(get(cookie, "/mcp/authorize?handoff=anything"))).status, 404, "a site that has not opted in accepts no ticket");
     assert.match(await (await app.consent(get(cookie, "/mcp/authorize"))).text(), /Reader authorization is unavailable/);
@@ -197,7 +197,7 @@ async function main() {
   // A failure while building the public-site address is logged by step and answers the safe page.
   {
     const service = fakeGrantService();
-    const app = createOAuthHttp({ origin: consoleOrigin, clients: { client: [callback] }, invoke: service.invoke, identity: async () => null, readerSignInAvailable: true,
+    const app = createOAuthHttp({ origin: consoleOrigin, clients: stubClients({ [stubClientId]: [callback] }), invoke: service.invoke, identity: async () => null, readerSignInAvailable: true,
       readerHandoff: { start: () => { throw new Error("sealing failed"); }, accept: () => { throw new Error("open failed"); }, clearCookie: "x=; Max-Age=0" } });
     const cookie = cookieOf(await app.authorize(new Request(authorizeUrl)));
     const started = await capture(() => app.consent(get(cookie, "/mcp/authorize?sign_in=reader")));

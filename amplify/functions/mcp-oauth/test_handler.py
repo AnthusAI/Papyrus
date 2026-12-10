@@ -87,7 +87,7 @@ def test_pending_operations_are_validated_before_storage(monkeypatch):
     assert handler.handler({'operation': 'pending_approve', 'handle': handle}, None) == {'error': 'invalid_request'}
     assert handler.handler({'operation': 'pending_approve', 'handle': handle, 'kind': 'staff', 'upstream_expiry': True}, None) == {'error': 'invalid_request'}
     assert handler.handler({'operation': 'pending_provider_complete', 'handle': handle, 'provider_state': 's', 'upstream_code': 7}, None) == {'error': 'invalid_request'}
-    assert handler.handler({'operation': 'pending_create', 'client': 'c', 'redirect': 'r', 'resource': 'x', 'challenge': 'c', 'host_state': 's' * (handler.MAX_FIELD + 1)}, None) == {'error': 'invalid_request'}
+    assert handler.handler({'operation': 'pending_create', 'client': 'c', 'redirect': 'r', 'resource': 'x', 'challenge': 'c', 'host_state': 's' * (handler.MAX_FIELD + 1), 'client_name': 'App'}, None) == {'error': 'invalid_request'}
     store.get.assert_not_called()
     store.create.assert_not_called()
 
@@ -103,7 +103,7 @@ def test_pending_round_trip_through_the_handler(monkeypatch):
     store.replace.side_effect = lambda key, version, value: rows.__setitem__(key, value) or True
     monkeypatch.setattr(handler, 'DynamoGrantStore', lambda *args: store)
     created = handler.handler({'operation': 'pending_create', 'client': 'c', 'redirect': 'https://c.example/cb', 'resource': 'https://cms.example/api/mcp',
-                               'challenge': 'A' * 43, 'host_state': 'abc'}, None)
+                               'challenge': 'A' * 43, 'host_state': 'abc', 'client_name': 'App'}, None)
     read = handler.handler({'operation': 'pending_read', 'handle': created['handle']}, None)
     assert read['redirect'] == 'https://c.example/cb' and read['host_state'] == 'abc' and read['identity'] is None
     assert handler.handler({'operation': 'pending_read', 'handle': 'a' * 43 + '.' + 'b' * 43}, None) == {'error': 'invalid_grant'}
@@ -123,7 +123,7 @@ def test_grant_decisions_are_logged_as_json_lines_without_secrets(monkeypatch, c
     store.replace.side_effect = lambda key, version, value: rows.__setitem__(key, value) or True
     monkeypatch.setattr(handler, 'DynamoGrantStore', lambda *args: store)
     created = handler.handler({'operation': 'pending_create', 'client': 'c', 'redirect': 'https://c.example/cb', 'resource': 'https://cms.example/api/mcp',
-                               'challenge': 'A' * 43, 'host_state': 'abc'}, None)
+                               'challenge': 'A' * 43, 'host_state': 'abc', 'client_name': 'App'}, None)
     principal = {'kind': 'staff', 'subject': 'staff-subject', 'accessToken': 'secret-access-fixture', 'idToken': 'secret-id-fixture'}
     expiry = int(time.time()) + 3000
     issued = handler.handler({'operation': 'pending_approve', 'handle': created['handle'], 'kind': 'staff', 'principal': principal, 'upstream_expiry': expiry}, None)
@@ -159,3 +159,32 @@ def test_approving_a_renewable_staff_sign_in_reaches_the_staff_provider(monkeypa
     assert handler.handler({'operation': 'pending_approve', 'handle': 'a' * 43 + '.' + 'b' * 43, 'kind': 'staff'}, None) == {'code': 'issued'}
     assert seen['staff'] is upstream
     assert set(handler.STAFF_OPERATIONS) >= {'verify', 'refresh', 'revoke', 'issue_staff', 'pending_approve'}
+
+
+def test_a_client_other_than_the_grants_gets_invalid_client_for_code_and_refresh(monkeypatch):
+    for key, value in {'MCP_ORIGIN': 'https://cms.example', 'MCP_GRANT_TABLE': 'table', 'MCP_KMS_KEY': 'key'}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(handler.boto3, 'client', lambda service: Mock())
+    rows = {}
+    store = Mock()
+    store.create.side_effect = lambda key, value: rows.setdefault(key, value) is value
+    store.get.side_effect = lambda key: rows.get(key)
+    store.replace.side_effect = lambda key, version, value: rows.__setitem__(key, value) or True
+    store.rotate.side_effect = lambda key, version, value, spent: rows.__setitem__(key, value) or True
+    store.is_spent.return_value = False
+    monkeypatch.setattr(handler, 'DynamoGrantStore', lambda *args: store)
+    resource, redirect, client = 'https://cms.example/api/mcp', 'https://c.example/cb', 'https://c.example/client.json'
+    verifier = 'v' * 43
+    created = handler.handler({'operation': 'pending_create', 'client': client, 'redirect': redirect, 'resource': resource,
+                               'challenge': __import__('grants').pkce(verifier), 'host_state': 'abc', 'client_name': 'App'}, None)
+    principal = {'kind': 'staff', 'subject': 'staff-subject', 'accessToken': 'access-fixture', 'idToken': 'id-fixture'}
+    code = handler.handler({'operation': 'pending_approve', 'handle': created['handle'], 'kind': 'staff', 'principal': principal, 'upstream_expiry': int(time.time()) + 3000}, None)['code']
+    exchange = {'operation': 'exchange', 'code': code, 'redirect': redirect, 'resource': resource, 'verifier': verifier}
+    assert handler.handler(dict(exchange, client='https://other.example/client.json'), None) == {'error': 'invalid_client'}
+    assert handler.handler(dict(exchange, client='not-a-url'), None) == {'error': 'invalid_client'}
+    tokens = handler.handler(dict(exchange, client=client), None)
+    assert tokens['token_type'] == 'Bearer'
+    refresh = {'operation': 'refresh', 'token': tokens['refresh_token'], 'resource': resource}
+    assert handler.handler(dict(refresh, client='https://other.example/client.json'), None) == {'error': 'invalid_client'}
+    assert handler.handler(dict(refresh, client=client, token='a' * 43 + '.' + 'b' * 43), None) == {'error': 'invalid_grant'}
+    assert 'access_token' in handler.handler(dict(refresh, client=client), None)

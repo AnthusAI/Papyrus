@@ -42,6 +42,10 @@ class InvalidGrant(Exception):
     pass
 
 
+class InvalidClient(InvalidGrant):
+    """The presented client_id is not the one the grant was issued to; reported as invalid_client."""
+
+
 class GrantUnavailable(Exception):
     """Grant state could not be committed after concurrent changes."""
 
@@ -209,16 +213,16 @@ class Grants:
 
     # --- Pending authorization: the request survives sign-in, in one browser, for ten minutes -----------------------
 
-    def pending_create(self, *, client: str, redirect: str, resource: str, challenge: str, host_state: str) -> dict[str, str]:
+    def pending_create(self, *, client: str, redirect: str, resource: str, challenge: str, host_state: str, client_name: str) -> dict[str, str]:
         now = int(self.clock())
-        if (resource != self.origin + "/api/mcp" or not client or not redirect or len(host_state) > 1024
+        if (resource != self.origin + "/api/mcp" or not client or not redirect or len(host_state) > 1024 or not client_name or len(client_name) > 200
                 or not re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge)):
             self.audit("pending_create", "refused")
             raise InvalidGrant()
         key, secret = token(), token()
         # The browser holds `key.secret`; the record holds only a digest of the secret. The CSRF value, and later the provider
         # state, nonce and PKCE verifier, are independent random values and never derive from one another.
-        row = {"schema": SCHEMA, "version": 0, "kind": "pending", "status": "open", "client": client, "redirect": redirect,
+        row = {"schema": SCHEMA, "version": 0, "kind": "pending", "status": "open", "client": client, "client_name": client_name, "redirect": redirect,
                "resource": resource, "challenge": challenge, "host_state": host_state, "csrf": token(),
                "binding": digest(secret), "expires": now + PENDING_LIFETIME, "storage_expiry": now + PENDING_LIFETIME,
                "provider": None, "staff_upstream": None}
@@ -253,7 +257,7 @@ class Grants:
         _key, row = self._pending(handle, "pending_read")
         # A staff identity is only verified when approval redeems the escrowed code, so the page names it generically.
         identity = {"kind": "staff", "subject": "newsroom account"} if row.get("staff_upstream") else None
-        return {"client": row["client"], "redirect": row["redirect"], "resource": row["resource"], "host_state": row["host_state"],
+        return {"client": row["client"], "client_name": row["client_name"], "redirect": row["redirect"], "resource": row["resource"], "host_state": row["host_state"],
                 "csrf": row["csrf"], "status": row["status"], "identity": identity, "expires": row["expires"]}
 
     def pending_provider_start(self, handle: str) -> dict[str, str]:
@@ -324,7 +328,7 @@ class Grants:
         now = int(self.clock())
         try:
             valid = (row is not None and self.renewable(row) and row["state"] == "code" and now < row["code_expires"]
-                     and row["client"] == client and row["redirect"] == redirect and row["resource"] == resource == self.origin + "/api/mcp"
+                     and row["redirect"] == redirect and row["resource"] == resource == self.origin + "/api/mcp"
                      and re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verifier) is not None and hmac.compare_digest(row["code"], digest(secret))
                      and hmac.compare_digest(row["challenge"], pkce(verifier)))
         except (UnicodeError, ValueError):
@@ -332,6 +336,9 @@ class Grants:
         if not valid or row is None:
             self.audit("exchange", "refused", key)
             raise InvalidGrant()
+        if row["client"] != client:
+            self.audit("exchange", "refused", key)
+            raise InvalidClient()
         try:
             tokens = self._rotate(key, row, now)
         except InvalidGrant:
@@ -366,11 +373,15 @@ class Grants:
         for _ in range(4):
             row = self.store.get(key)
             now = int(self.clock())
-            if (not row or not self.renewable(row) or row["state"] != "active" or now >= row["expires"] or row["client"] != client
+            if (not row or not self.renewable(row) or row["state"] != "active" or now >= row["expires"]
                     or row["resource"] != resource or resource != self.origin + "/api/mcp"):
                 self.audit("refresh", "refused", key)
                 raise InvalidGrant()
-            if hmac.compare_digest(secret_hash, row["refresh"]):
+            current = hmac.compare_digest(secret_hash, row["refresh"])
+            if row["client"] != client:
+                self.audit("refresh", "refused", key)
+                raise (InvalidClient if current else InvalidGrant)()
+            if current:
                 if now - row.get("refreshed_at", -MIN_REFRESH_INTERVAL) < MIN_REFRESH_INTERVAL:
                     self.audit("refresh", "rate_limited", key)
                     raise RateLimited("Refresh too frequent")

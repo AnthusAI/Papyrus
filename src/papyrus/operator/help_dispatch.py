@@ -108,6 +108,15 @@ def _command_text(path: list[str]) -> str:
     if entry is not None:
         return entry.render()
 
+    from papyrus_content.command_registry import BY_PATH
+
+    verb = BY_PATH.get(tuple(path))
+    if verb is not None and verb.cli_function and verb.options is not None:
+        from papyrus_content.grammar_help import render_help
+        from papyrus_content.grammar_cli import cli_runnable
+
+        return "Usage: " + render_help(tuple(path), cli_runnable, surface="cli")
+
     lines = [f"Usage: papyrus {' '.join(path)} [options]"]
     if len(path) == 1 and _top_level_line(path[0]):
         lines.append(f"  {_top_level_line(path[0])}")

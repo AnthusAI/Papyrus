@@ -257,6 +257,8 @@ def _wrapped_help(verb: Verb) -> str:
     else the verb's help. It never runs the function."""
     from papyrus.operator.command_usage import usage_for_path
 
+    if verb.options is not None:
+        return "Usage: " + render_help(verb.path, cli_runnable, surface="cli")
     entry = usage_for_path(list(verb.path))
     return entry.render() if entry is not None else render_help(verb.path, cli_runnable, surface="cli")
 

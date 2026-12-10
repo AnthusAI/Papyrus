@@ -1,0 +1,25 @@
+{
+  "id": "PPY-e869b95a-b0fa-4f2e-8828-c80a2b095642",
+  "title": "Home-page snapshot survives a full re-read inside the Lambda (resumable), so a state-format bump never needs an operator run",
+  "description": "What happened (2026-12-10): Papyrus 6.6.0 (#2413) bumped home_page/incremental.py STATE_FORMAT 2 -> 3, which makes the next snapshot refuse the stored state and read the whole corpus once. On Machines on Machines (12,180 References) the site's content-actions Lambda (home-page-snapshot task) ran that full read and hit its 900 s limit (REPORT 2026-12-10T21:06:30Z Duration 900000 Status timeout); the next scheduled run took the projection lease and would time out again, so _data/home-page/references.json stayed at 16:52Z and /findings/ never got the change. Unblocked once by an operator seed run (papyrus --auth iam system pages write-home-page-snapshot from a workstation, 8 workers), which saves the state so later Lambda runs are incremental.\n\nWhy it matters: any change to what makes a Reference public or how it ranks bumps STATE_FORMAT; at this corpus size the Lambda can never absorb it, and the site silently stops updating its public lists while the lease churns.\n\nFix: make the full re-read resumable inside the Lambda: read the corpus in chunks (accepted partition, then the recommended partition) with a persisted cursor and partial standings in the state store (state_store.py, the projection lock table), renewing the lease per chunk, and continue in the next invocation (self-invoke or the existing debounce schedule) until the read is complete; only then write references.json and switch to the new format. Keep the old file served until then. Report progress in the log (rows read, cursor). No operator run should be needed for a STATE_FORMAT bump.\n\nAcceptance: a Gherkin scenario where a full re-read larger than one invocation's time budget completes across several invocations and writes one consistent snapshot; a test that a STATE_FORMAT bump on a corpus over the per-invocation budget never times out the task.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T21:14:16.836631Z",
+  "updated_at": "2026-12-10T21:14:16.837202Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "x-saved-monitor"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

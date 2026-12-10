@@ -1,0 +1,20 @@
+{
+  "id": "PPY-ce13cb62-2a26-4c92-ab5d-73b6d0bf003c",
+  "title": "TTAB monitor: recognise the source's own test records (ZZTEST probe) without guessing",
+  "description": "**Finding.** The `ttab` monitor collected a USPTO test record from the TTAB Reading Room search API on 2026-11-26 9:58 PM ET: title \"ZZTEST v. ZZTEST: ZZTEST probe\", proceeding 10000000, document `ZZIDXPROBE987.pdf` (source id `10000000-ZZIDXPROBE987`; `DISC#10000000-ZZIDXPROBE987#000001` and `#000002`). Its PDF answers 4xx (enrichment `capture_failed http_4xx`). It was delivered to Distinctive at 7:02 AM ET on 2026-12-10 as Reference `reference-knowledge-corpus-distinctive-url-ref-fd154fff03d2fc0b-v1` (auto-accepted by rule) and started the ruling analysis that got stuck (bug filed today). Nothing in Papyrus writes that id; it is the API's own record.\n\n**Question to decide.** How the collector recognises a source's own test records without guessing: a documented field in the API response, a rule in the monitor's config (data, not code; subject names stay out of code by the pilot-identifier guard), or a person rejecting the Reference. No pattern match on `ZZ` in code.\n\n**Done now (in the bug):** the probe's trigger row is closed by the platform's expiry and its Reference is rejected; this task is only the prevention.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T21:26:35.475809Z",
+  "updated_at": "2026-12-10T21:26:35.475841Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
