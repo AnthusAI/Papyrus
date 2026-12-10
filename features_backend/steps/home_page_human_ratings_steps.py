@@ -74,6 +74,18 @@ def editors_rated(context, ratings: str) -> None:
         rate(context, title, int(count))
 
 
+@given('a person chose "{title}", nobody rated it and the Cyclotron never predicted it')
+def person_chose_unpredicted(context, title: str) -> None:
+    entries = [entry for entry in context.client.fixture["references"] if entry["row"]["title"].startswith(title)]
+    assert len(entries) == 1, title
+    row = entries[0]["row"]
+    assert row["curationStatus"] == "accepted", row["curationStatus"]
+    row.update({"curationActorKind": "human", "starRating": None})
+    for name in ("predictedAcceptProbability", "predictionDecidedAt"):
+        row.pop(name, None)
+    entries[0]["relations"] = []   # no decision either
+
+
 @given("the home-page-snapshot task has run")
 def snapshot_has_run(context) -> None:
     run_snapshot(context)

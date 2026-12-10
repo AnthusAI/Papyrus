@@ -127,9 +127,15 @@ class ReferenceIntake:
                 "discoveryDetails": json.dumps(item.details, sort_keys=True) if item.details else None,
                 **({"discoveryRule": json.dumps({"system": "direct", "rule": decision.get("rule")}, sort_keys=True)} if direct else {})}
 
-    def __call__(self, item: SourceItem, provenance: dict, extra_records=None, *, reference_id=None, _trusted_selection=False) -> dict:
+    def __call__(self, item: SourceItem, provenance: dict, extra_records=None, *, reference_id=None, _trusted_selection=False,
+                 selected_by: str | None = None, selected_how: str | None = None) -> dict:
         """`extra_records(reference)` may return more records for the same persist batch (the router's lab
-        decision relation), so they land with the Reference or not at all."""
+        decision relation), so they land with the Reference or not at all.
+
+        A trusted selection is a Reference a person chose (saved on the publication's own X account): it is created accepted with a human vote
+        (`curationActorKind` human), recorded as `selected_by` with `selected_how` as its reason, and needs no relevance prediction."""
+        if _trusted_selection and not (selected_by and selected_how):
+            raise ValueError("A trusted selection names the person or account that chose it and how.")
         for key, value in self.monitor.binding.items():
             if provenance.get(key) != value:
                 raise ValueError("Discovery provenance does not match the verified Monitor binding")
@@ -189,11 +195,9 @@ class ReferenceIntake:
             # has no metadata column; the monitor and the source's details ride on the Reference itself.
             proposed.pop("metadata", None)
             if _trusted_selection:
-                from .reference_vote import RULE, RULE_ACTOR, vote_fields
+                from .reference_vote import HUMAN, vote_fields
 
-                proposed.update(curationStatusUpdatedBy=RULE_ACTOR,
-                                curationStatusReason="Accepted by the newsroom's editor-selection rule.",
-                                **vote_fields(RULE))
+                proposed.update(curationStatusUpdatedBy=selected_by, curationStatusReason=selected_how, **vote_fields(HUMAN))
             else:
                 proposed.update(self._discovery_fields(item, provenance))
             try:

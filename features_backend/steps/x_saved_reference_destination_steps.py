@@ -102,13 +102,21 @@ def rejected(context):
     assert not context.bookmark_client.references()
 
 
-@then("the new Reference is queued once for its enrichment and prediction")
+@then("the new Reference is queued once for its enrichment and never for a prediction")
 def queued_for_enrichment(context):
     ref, = context.bookmark_client.references()
     assert context.bookmark_queued == [(context.bookmark_client.endpoint, [
-        {"referenceId": ref["id"], "sourceUri": "https://example.net/source", "title": "https://example.net/source"}])]
+        {"referenceId": ref["id"], "sourceUri": "https://example.net/source", "title": "https://example.net/source", "enrichOnly": True}])]
 
 
-@then("nothing is queued for enrichment or prediction")
+@then("the new Reference records that a person chose it")
+def person_chose(context):
+    ref, = context.bookmark_client.references()
+    assert ref["curationActorKind"] == "human"
+    assert ref["curationStatusUpdatedBy"] == "x:123"
+    assert ref["curationStatusReason"] == "Bookmarked on X by the publication's account."
+
+
+@then("nothing is queued for enrichment")
 def nothing_queued(context):
     assert context.bookmark_queued == []
