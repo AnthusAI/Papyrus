@@ -3,7 +3,7 @@
   "title": "Load story history and each comparison on demand",
   "description": "As a reader, I want an article to load with its current text and public media so I can read immediately and open historical details when I need them.\n\n## Approach\nUse the existing projection to publish lean timeline metadata and separately loadable comparison responses. Scope requests to the site, language, story and eligible event. Load metadata when the panel opens, including when the template starts open. Fetch the chosen comparison and historical media only when its entry opens. Keep keyboard access, labels, newest-first order, a loading state and retry. Preserve the existing site policy, eligibility and suppression for both the menu and direct requests. Maintain existing story and correction behavior. Use keyed or projected reads with zero new secondary indexes as the target.\n\n```gherkin\nFeature: On-demand story history\n  Scenario: Read a Full-mode story before opening its history\n    Given a published story with many retained revisions and earlier illustrations\n    When a reader loads the article with its history collapsed\n    Then the initial document contains the current article and the history control\n    And the browser transfers zero timeline requests and zero historical comparison bytes\n    When the reader opens Story history with the keyboard\n    Then the timeline loads newest first\n    And each comparison starts collapsed\n    When the reader opens one comparison\n    Then only that comparison and its historical media may load\n\n  Scenario: A template starts Published revisions expanded\n    Given a site with Published revisions and the default expanded timeline\n    When a reader loads the article\n    Then dated public entries load immediately\n    And comparison contents transfer only when opened\n\n  Scenario: History is suppressed or disabled after it was cached\n    Given a previously eligible history response was served and cached\n    When an editor suppresses it or an administrator switches history off\n    Then refreshed indexes and direct requests honor the new policy\n    And stale cache entries lose access to the removed content through the existing suppression workflow\n```\n\nMeasure uncompressed HTML and transferred bytes before and after on Vibe Journalism. Check iPad and keyboard access, request counts, retry and existing English, Spanish and Simplified Chinese labels.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -46,11 +46,23 @@
         "model": "gpt-6.2-sol",
         "name": "Codex"
       }
+    },
+    {
+      "id": "54b73582-672a-48f5-9f29-a8c5a40bf510",
+      "author": "ryan",
+      "text": "Owner approved closeout. Lazy history and comparisons are on main via #2361 and #2397. Development acceptance covered request counts, retries and suppression. Public-site verification remains separate.",
+      "created_at": "2026-12-10T15:31:20.169833Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2-sol",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-09T18:10:30.747347Z",
-  "updated_at": "2026-12-10T14:29:43.956699Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T15:31:20.259039Z",
+  "closed_at": "2026-12-10T15:31:20.259021Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6.2 Sol",

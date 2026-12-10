@@ -3,7 +3,7 @@
   "title": "Keep malformed retained video markup from breaking a story spime",
   "description": "On the Machines on Machines Full mode rollout a retained Vimeo directive with a legacy two-segment URL raises VideoMarkupError while drawing a historical comparison and interrupts the archive refresh. Preserve current story rendering, valid comparisons and the public suppression contract. Cover the retained markup regression and verify a complete archive refresh after release.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -27,11 +27,23 @@
         "model": "GPT-6.2 Sol",
         "name": "Codex"
       }
+    },
+    {
+      "id": "45c98d7a-86a1-4ee3-9974-96d4f8ef8a94",
+      "author": "ryan",
+      "text": "The retained-video rendering fix landed on main via #2350. The guarded comparison path preserves story copy and skips invalid retained video markup. Focused spime tests passed, and the Full-mode archive regeneration completed.",
+      "created_at": "2026-12-10T15:31:20.847722Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2-sol",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-09T17:18:44.287855Z",
-  "updated_at": "2026-12-09T17:20:49.935477Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T15:31:20.941744Z",
+  "closed_at": "2026-12-10T15:31:20.941723Z",
   "agent": {
     "platform": "codex",
     "model": "GPT-6.2 Sol",
