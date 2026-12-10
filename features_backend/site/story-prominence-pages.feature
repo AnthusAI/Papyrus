@@ -6,8 +6,9 @@ Feature: Index pages draw the Stories that earned prominence larger, for as long
   with one card beside it, mirrored on every second feature row), every other Story is a minimum card in the existing ranking order, and nothing is shown twice.
   The rows are in reading order and the layout rules ride with the page that draws them (a page that draws no rows carries none).
 
-  A site where nothing is featured (no ratings, a prominence mode of "position", an include of prominence "none", no Story inside its window) is drawn exactly as it
-  was. The stars stay private: the pages name layouts only (lead, feature, minimum), and no data file, Markdown twin, llms.txt, feed or sitemap carries a tier, a
+  A site with no ratings, a prominence mode of "position" or an include of prominence "none" is drawn exactly as it was. On a site whose Stories are rated, a block
+  that asks for prominence is always drawn in the prominence rows, so a block with no Story inside its window shows every Story as a minimum card: a three-star
+  Story is never drawn larger than the stars allow (Ryan, 2026-12-10). The stars stay private: the pages name layouts only (lead, feature, minimum), and no data file, Markdown twin, llms.txt, feed or sitemap carries a tier, a
   star value or a dwell window.
 
   The Stories are seven essays (e1 published on the day of the projection, e7 six days earlier) and five notes (n1 today, n5 four days earlier).
@@ -56,6 +57,17 @@ Feature: Index pages draw the Stories that earned prominence larger, for as long
     When the prominence site is projected
     Then the page "latest/index.html" shows "e1" as feature
     And the page "latest/index.html" shows "e5" only as a minimum card
+
+  Scenario: On a rated site, a block with no Story inside its window shows every Story as a minimum card
+    Given a prominence site whose listings.prominence is
+      """
+      {"dwellDays": {"5": 3, "4": 1}}
+      """
+    And the prominence ratings "e7" 5 and "n5" 4
+    When the prominence site is projected
+    Then every Story on the page "groups/index.html" is a minimum card in prominence rows
+    And every Story on the page "latest/index.html" is a minimum card in prominence rows
+    And the page "plain/index.html" shows no prominence rows
 
   Scenario: A card hook that takes tier is told lead, feature or minimum
     Given a prominence site whose card hook takes tier
