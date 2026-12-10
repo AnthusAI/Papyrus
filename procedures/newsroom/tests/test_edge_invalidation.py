@@ -8,6 +8,7 @@ import unittest
 from papyrus_content.edge_invalidation import (
     MAXIMUM_ATTEMPTS,
     WholeSiteInvalidationRefused,
+    collapse_under_prefixes,
     invalidate_distribution,
 )
 
@@ -83,6 +84,44 @@ class EdgeInvalidationTests(unittest.TestCase):
         client = RecordingCloudFront()
         self.assertEqual(run([], client)[0], [])
         self.assertEqual(client.calls, [])
+
+
+class PrefixWildcardTests(unittest.TestCase):
+    """PPY-a5b91c: a publish's paths collapse under their prefixes, which CloudFront bills as one path each."""
+
+    PUBLISH = [  # a Machines on Machines publish of 2026-12-09: 18 exact paths
+        "/agents/articles/index.html", "/articles/explainable-journalism/index.md", "/es/", "/zh/", "/index.md",
+        "/articles/explainable-journalism/index.html", "/articles/index.html", "/agents/articles/index.md", "/articles/index.md", "/",
+        "/articles/explainable-journalism/", "/zh/index.md", "/articles/", "/zh/index.html", "/agents/articles/", "/index.html", "/es/index.html", "/es/index.md",
+    ]
+
+    def test_a_real_publish_of_eighteen_paths_becomes_seven(self) -> None:
+        listed, skipped = collapse_under_prefixes(self.PUBLISH, 25)
+        self.assertEqual(listed, ["/agents/articles/*", "/articles/*", "/es/*", "/zh/*", "/index.md", "/", "/index.html"])
+        self.assertEqual(skipped, [])
+
+    def test_every_path_is_covered(self) -> None:
+        for cap in (1, 3, 7, 25):
+            listed, skipped = collapse_under_prefixes(self.PUBLISH, cap)
+            purged = listed + skipped
+            for path in self.PUBLISH:
+                self.assertTrue(any(path == entry or (entry.endswith("*") and path.startswith(entry[:-1])) for entry in purged), (cap, path))
+
+    def test_a_lone_path_stays_exact(self) -> None:
+        self.assertEqual(collapse_under_prefixes(["/articles/a/index.html", "/videos/b/"], 25), (["/articles/a/index.html", "/videos/b/"], []))
+
+    def test_over_the_cap_the_deepest_paths_widen_first(self) -> None:
+        self.assertEqual(collapse_under_prefixes(["/a/b/c/x.html", "/a/b/y.html", "/top.txt"], 2), (["/a/b/*", "/top.txt"], []))
+
+    def test_the_whole_site_is_never_produced(self) -> None:
+        listed, skipped = collapse_under_prefixes(["/", "/index.html", "/index.md", "/robots.txt", "/a/x/", "/b/x/"], 2)
+        self.assertNotIn("/*", listed + skipped)
+        self.assertEqual(len(listed), 2)
+        self.assertEqual(listed + skipped, ["/", "/index.html", "/index.md", "/robots.txt", "/a/*", "/b/*"])
+
+    def test_a_caller_wildcard_is_refused(self) -> None:
+        with self.assertRaises(WholeSiteInvalidationRefused):
+            collapse_under_prefixes(["/articles/*"], 25)
 
 
 if __name__ == "__main__":
