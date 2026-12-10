@@ -1388,6 +1388,28 @@ The error reads: `Projection lease for <bucket> is held by <owner> (<purpose>) u
 
 Inspect: `aws dynamodb get-item --table-name papyrus-projection-locks --key '{"publication":{"S":"<bucket>"}}'`. Clear a stuck lease only after confirming the holder is gone: the same command with `delete-item`.
 
+### Holding a newsroom for a move
+
+Before a newsroom is moved to another account, put the old one on hold so nothing can change between the final copy and the cutover. A hold refuses every write and keeps reading and the public pages working. It is reversible and visible in the console.
+
+```bash
+papyrus system newsroom hold status --outputs stack:<backend root stack> --profile <profile> --expect-account <account>
+papyrus system newsroom hold on     --outputs stack:<backend root stack> --profile <profile> --expect-account <account>
+papyrus system newsroom hold off    --outputs stack:<backend root stack> --profile <profile> --expect-account <account>
+```
+
+- **How it works.** `on` puts one Deny statement, with the Sid `PapyrusNewsroomHold<UTC yyyymmddThhmmssZ>`, into the resource policy of every DynamoDB table and the policy of every bucket of the backend (denied: `PutItem`, `UpdateItem`, `DeleteItem`, `BatchWriteItem` and the PartiQL writes on a table; `PutObject`, `DeleteObject`, `DeleteObjectVersion`, `PutObjectTagging` in a bucket). Existing statements are kept as they were. The statements are the whole hold: there is no second flag, and `status` and the console banner read them. Policies are the one place every writer passes through (console, signed-in CLI, functions, the monitoring router, the procedure runner, uploads, inbound email), whatever release it runs, and the control-plane calls that edit a policy are not denied, so `off` always works.
+- **Finding the targets.** The command lists the tables and buckets in the root stack you name and in every stack nested in it, at run time, so it needs no list of names and works on any release. The projection lock table (`papyrus-projection-locks`) is shared by every site and lives outside the backend's stacks, so it is never held; a held site bucket stops the projection from writing anyway. Only the newsroom's content is held, chosen by name: every data-model table (`Custom::AmplifyDynamoDBTable`), the story activity and reference word index tables, the media bucket and the site bucket. Sign-in and session tables (CLI remote login, MCP grants, rate limits), the Amplify codegen and model-introspection buckets and deployment buckets are never held, so reading, signing in to the CLI and MCP all keep working. `status` prints the count of held tables and buckets, and `--json` lists their names.
+- **`on` is safe to repeat.** A second `on` changes nothing and keeps the first start time (the "since" in every message). If a hold reached only some targets, `status` says it is partial, names the targets that differ and says to run `on` again (to finish) or `off` (to lift).
+- **`on` refuses while a scheduled publish exists.** A publish that fires during the hold would fail into the dead letter queue and be lost, so the command names the one-off schedules (`papyrus-pub-<site>-...`) and stops without changing anything. Publish or reschedule those Stories first.
+- **`off`** removes only the statements whose Sid starts with `PapyrusNewsroomHold` and deletes a policy that has nothing else left.
+- **What people see.** On a release that includes the hold, a refused write reads "This newsroom is on hold for a move. Reading works; saving is refused until the hold is lifted." (the command line adds no credential advice, and the console shows the same words), and every console page shows a banner with the start time, asked for once when the page loads (the `newsroomHold` query reads the Item table's policy). **On a release that predates the hold (the old Papyrus 5.92 source), a refused write shows AWS's raw access-denied text and there is no banner.** That is deliberate: the hold needs no redeploy of the source, and the text is not worked around.
+- **A monitor delivery** (the Anthus-account router writes References over IAM) is refused like any other write; the router keeps the route, backs off up to six hours and delivers on a later run after the hold is lifted. It logs `{"delivery": "held"}` rather than an error.
+- **The copy checks it.** `papyrus system content copy-backend` prints the source's hold state in its header (`held since <time>`, or `not held: writes may land after this copy`; unknown when `--source-outputs` is not a stack) and `--json` carries it as `sourceHold`, so the final copy step can check it.
+- A redeploy of the backend's stack can rewrite a bucket policy that CloudFormation manages and so lift the hold on that bucket; `status` shows it as partial. Do not deploy the source during a hold.
+
+Spec: `features_backend/platform/newsroom-hold.feature`.
+
 ## Anti-patterns
 
 | Anti-pattern | Why it fails |

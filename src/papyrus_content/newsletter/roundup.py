@@ -15,11 +15,13 @@ from zoneinfo import ZoneInfo
 from papyrus_content.announcements import records
 from papyrus_content.announcements.deliveries import Plan
 from papyrus_content.announcements.link_reads import StoryRef
+from papyrus_content.announcements.public_paths import id_published_path
 from papyrus_content.item_front_matter import front_matter as _front_matter, item_path
 from papyrus_content.item_language import localization_original
 from papyrus_content.item_stars import effective_rating
 from papyrus_content.list_cadence.periods import read_history
 from papyrus_content.publishing import ItemFields, item_id_for, save_item
+from papyrus_content.story_public_id import PublicIdError, story_public_id
 
 from .confirmation import markus_text
 from .issue_records import join_words, ledger_token, period_key, split_words
@@ -127,26 +129,43 @@ def section_heading(section: str | None) -> str:
     return " ".join(word.capitalize() if word.islower() else word for word in words) or OTHER_SECTION
 
 
-def _item_line(settings: Any, row: Mapping[str, Any]) -> str:
+def story_path(settings: Any, row: Mapping[str, Any], tenant_id: str | None = None) -> str:
+    """The path of a Story's page. A site that addresses its Stories by id names each at ``/<base>/<id>/<slug>/`` with the slug it has now: the sitemap says
+    which page has the Story's public id. Every other site (and a Story the sitemap does not list) keeps the address rebuilt from section, slug and style."""
+    slug = str(row.get("slug") or "")
+    rebuilt = item_path(row.get("section") or None, slug, settings.item_url_style)
+    origin = str(getattr(settings, "site_origin", "") or "").strip()
+    if not origin:
+        return rebuilt
+    try:
+        public_id = story_public_id(row, tenant_id)
+    except PublicIdError:
+        return rebuilt
+    reader = getattr(settings, "sitemap_reader", None)
+    found = id_published_path(origin, slug, public_id, **({"fetch": reader} if reader is not None else {}))
+    return found or rebuilt
+
+
+def _item_line(settings: Any, row: Mapping[str, Any], tenant_id: str | None = None) -> str:
     front_matter = _front_matter(row)
     title = " ".join(str(row.get("title") or front_matter.get("title") or str(row.get("slug") or "")).split())
-    url = settings.site_origin.rstrip("/") + item_path(row.get("section") or None, str(row.get("slug") or ""), settings.item_url_style)
+    url = settings.site_origin.rstrip("/") + story_path(settings, row, tenant_id)
     dek = _dek(front_matter)
     return f"- [{markus_text(title)}]({url})" + (f": {markus_text(dek)}" if dek else "")
 
 
-def draft_body(settings: Any, selection: Selection) -> str:
+def draft_body(settings: Any, selection: Selection, tenant_id: str | None = None) -> str:
     """Markus: an intro placeholder line, then the selected items by section slot, in the shared quality order. What the rules left out follows under its own heading with
     the reason on each line, which the editor deletes before sending: a person sees what was refused and why, and a reader never gets it unless an editor moves it."""
     lines = [INTRO_PLACEHOLDER, ""]
     for section, slot in selection.included.items():
         lines += [f"## {markus_text(section_heading(section))}", ""]
-        lines += [_item_line(settings, candidate.row) for candidate in slot]
+        lines += [_item_line(settings, candidate.row, tenant_id) for candidate in slot]
         lines.append("")
     if selection.left_out:
         note = LEFT_OUT_NOTE + (FLOOR_NOTE.format(floor=settings.floor_stars) if settings.floor_stars is not None else "")
         lines += [f"## {LEFT_OUT_HEADING}", "", note, ""]
-        lines += [f"{_item_line(settings, left.candidate.row)} ({markus_text(left.reason)})" for left in selection.left_out]
+        lines += [f"{_item_line(settings, left.candidate.row, tenant_id)} ({markus_text(left.reason)})" for left in selection.left_out]
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
@@ -180,7 +199,7 @@ def assemble(service: IssueService, entry: Mapping[str, Any], *, manual: bool, a
     key = records.roundup_key(entry["id"], period)
     title = f"{entry['name']}: {date_range(since, now, zone)}"
     stories = [story_ref(service, candidate) for slot in selection.included.values() for candidate in slot]
-    plan = Plan(channel=records.EMAIL, account_id=service.account_id, approval=records.HARD, approval_policy=APPROVAL_POLICY, text=join_words(title, draft_body(settings, selection)),
+    plan = Plan(channel=records.EMAIL, account_id=service.account_id, approval=records.HARD, approval_policy=APPROVAL_POLICY, text=join_words(title, draft_body(settings, selection, getattr(service.content, "tenant_id", None))),
                 audience=(entry["id"],), drafted_by=actor, state=records.READY)
     stamp = iso(now)
     outcome = service.announcements.announce(dedupe_key=key, kind="roundup", stories=stories, plans=[plan], created_by=actor, trigger="manual" if manual else "schedule", release_at=stamp, now=stamp,

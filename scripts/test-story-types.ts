@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { editorTypeChoices, typeLabel } from "../lib/newsroom-articles";
 import { SYSTEM_ITEM_TYPES, UNTYPED_ITEM_TYPE, isStoryItemType } from "../lib/content-item-lifecycle";
-import { describeBase, siteStoryTypes, storyAddress, storyTypesFromProjection, typeForNewStory } from "../lib/site-story-types";
+import { describeBase, describeStoryPath, siteStoryTypes, storyAddress, storyTypesFromProjection, typeForNewStory } from "../lib/site-story-types";
 import { projectionTypesEnvironment, projectionTypesSlice } from "../packages/papyrus/src/with-papyrus.mjs";
 import path from "node:path";
 import os from "node:os";
@@ -40,6 +40,15 @@ assert.equal(storyAddress(routed, "case_study", null).kind, "none", "a type the 
 assert.match((storyAddress(routed, "case_study", null) as { reason: string }).reason, /no page for the type "case_study"/);
 assert.equal(storyAddress(storyTypesFromProjection({}), "article", null).kind, "route", "the article type is always projected");
 assert.equal(describeBase("posts"), "/posts/");
+
+// A site that addresses its Stories by id names each with its current slug; every other site is as it was.
+const byId = storyTypesFromProjection({ urls: { storyAddress: "id", types: { post: { base: "posts" } } } });
+assert.deepEqual(storyAddress(byId, "post", null), { kind: "route", base: "posts", via: "type", byId: true });
+assert.equal(describeStoryPath(storyAddress(byId, "post", null) as never, "the-sound-now"), "/posts/<id>/the-sound-now/");
+assert.equal(describeStoryPath(storyAddress(byId, "post", null) as never, ""), "/posts/<id>/<slug>/");
+assert.deepEqual(storyAddress(byId, "article", null), { kind: "route", base: "", via: "root" }, "a page of the root has no id address");
+assert.equal(describeStoryPath(storyAddress(routed, "post", null) as never, "the-sound"), "/posts/the-sound/");
+assert.deepEqual((projectionTypesSlice({ urls: { storyAddress: "id" } }) as { urls: { storyAddress: string } }).urls.storyAddress, "id");
 assert.equal(describeBase(""), "the site root");
 
 // What the editor offers: the site's types, the page, and the Item's own type when it is neither.

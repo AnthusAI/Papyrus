@@ -84,6 +84,7 @@ from .monitoring_feed import FEED_HOSTS
 from .monitoring_huggingface import hf_accepts, validate_rule
 from .monitoring_vectors import watermark_sort_key
 from .reference_suggest_once import queue_sender, queue_unchecked
+from .newsroom_hold import MONITOR_HOLD_NOTE, hold_refusal_message
 from .monitoring_stories import REAL_EXPLORER, lambda_judgment_key, lambda_openai_key, lambda_story_transport, plan_publication as plan_publication_stories, run_publication as draft_publication_stories, validate_monitor_stories
 
 CONTRACT_VERSION = "cyclotron-decision/v1"   # Cyclotron's neutral contract: bindings, callers and reviewers
@@ -2436,10 +2437,13 @@ class Router:
                     self.start_procedures(publication, disc, result)
             except Exception as error:
                 all_delivered = False
+                held = hold_refusal_message(str(error))
                 attempts = int(state.get("attempts", 0)) + 1
-                state.update(attempts=attempts, lastError=short(error), lastAttemptAt=_iso(self.now))
+                state.update(attempts=attempts, lastError=held or short(error), lastAttemptAt=_iso(self.now))
                 route["nextAttemptAt"] = int(self.now + min(300 * 2 ** (attempts - 1), 6 * 3600))
                 self.counts["deliveryFailed"] += 1
+                if held:   # nothing to fix here: the route is kept and the delivery is tried again after the hold is lifted
+                    print(json.dumps({"delivery": "held", "publicationId": pub_id, "sourceId": disc.get("sourceId"), "message": f"{held} {MONITOR_HOLD_NOTE}"}))
             self.save(route)   # per publication, so a later crash keeps earlier progress
         return all_delivered
 

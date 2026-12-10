@@ -27,7 +27,7 @@ from ..edge_invalidation import FREE_PATHS_PER_MONTH, USD_PER_PATH_AFTER_FREE, i
 from .budget import DRY_RUN_ABOVE, Budget
 from ..projection.model import SiteIndex
 from ..publishing import published_item_id_for
-from .paths import InvalidPagePath, expand_site_paths, forms_of_path, keys_under, normalize_prefixes, paths_for_page_keys
+from .paths import InvalidPagePath, expand_site_paths, forms_of_path, keys_under, names_story_slug, normalize_prefixes, paths_for_page_keys
 
 STATE_PREFIX = "_state/"
 RERENDER_SCOPES = ("story", "indexes", "all")
@@ -86,10 +86,20 @@ class RefreshService:
         if not paths:
             raise RefreshError("invalid_input", "Name at least one page path to refresh.")
         try:
-            expanded = expand_site_paths(paths)
+            expanded = expand_site_paths(paths, id_addresses=self._by_id_for(paths))
         except InvalidPagePath as error:
             raise RefreshError("invalid_input", str(error)) from error
         return self._finish("site_refresh_pages", {"paths": list(paths)}, expanded, dry_run=dry_run, confirm=confirm, force_paths=force_paths)
+
+    def _by_id_for(self, paths: Sequence[str]) -> bool:
+        """Whether the paths are to be read as Stories at their id address: only when one has that shape and the site addresses its Stories by id (the projector
+        says; it is not loaded for any other path)."""
+        if not any(names_story_slug(path) for path in paths):
+            return False
+        try:
+            return bool(getattr(self._projection().projector, "id_addresses", False))
+        except RefreshError:   # a lane that cannot read the site cannot say, so the paths are read as they are written
+            return False
 
     def refresh_story(self, lineage: str, *, dry_run: bool = False, confirm: bool = False, force_paths: int | None = None) -> dict[str, Any]:
         context = self._projection()
@@ -204,7 +214,7 @@ class RefreshService:
         site = context.source.site_index()
         projector = context.projector
         if path:
-            wanted = set(forms_of_path(path))
+            wanted = set(forms_of_path(path, id_addresses=self._by_id_for([path])))
             summary = next((item for item in site.items if wanted & set(paths_for_page_keys(projector.item_page_paths(item), url_style_of(projector)))), None)
             if summary is None:
                 return self._not_published(path, None)

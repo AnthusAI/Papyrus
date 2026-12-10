@@ -809,6 +809,10 @@
       "backend:defaults",
       "backend:features"
     ],
+    "dynamodb:GetResourcePolicy": [
+      "backend:defaults",
+      "backend:features"
+    ],
     "dynamodb:GetShardIterator": [
       "backend:defaults",
       "backend:features"

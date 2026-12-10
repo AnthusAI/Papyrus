@@ -105,7 +105,7 @@ export function typeForNewStory(types: SiteStoryTypes = siteStoryTypes()): strin
 }
 
 export type StoryAddress =
-  | { kind: "route"; base: string; via: "type" | "section" | "root" }
+  | { kind: "route"; base: string; via: "type" | "section" | "root"; byId?: true }
   | { kind: "none"; reason: string };
 
 /**
@@ -114,6 +114,11 @@ export type StoryAddress =
  * projected at all; a Story whose section the site does not declare, or whose type the projection does not build, has no public page.
  */
 export function storyAddress(types: SiteStoryTypes, type: string, section: string | null | undefined): StoryAddress {
+  const found = routedAddress(types, type, section);
+  return found.kind === "route" && types.addressedById && found.base ? { ...found, byId: true } : found;
+}
+
+function routedAddress(types: SiteStoryTypes, type: string, section: string | null | undefined): StoryAddress {
   const topic = (section ?? "").trim();
   if (topic && topic in types.sectionBases) return { kind: "route", base: types.sectionBases[topic], via: "section" };
   if (type in types.typeBases) return { kind: "route", base: types.typeBases[type], via: "type" };
@@ -127,4 +132,14 @@ export function storyAddress(types: SiteStoryTypes, type: string, section: strin
 /** `/articles/` for a base of `articles`; `the site root` for "". */
 export function describeBase(base: string): string {
   return base ? `/${base}/` : "the site root";
+}
+
+/**
+ * Where a Story is named on the public site: `/articles/<slug>/` on a site that addresses its Stories by slug, `/articles/<id>/<slug>/` on one that addresses them
+ * by id (the id is worked out on the server and never changes; the slug is the one the Story has now, so it is what an editor reads and changes).
+ */
+export function describeStoryPath(address: Extract<StoryAddress, { kind: "route" }>, slug: string): string {
+  const name = slug.trim() || "<slug>";
+  const prefix = address.base ? `/${address.base}/` : "/";
+  return address.byId ? `${prefix}<id>/${name}/` : `${prefix}${name}/`;
 }

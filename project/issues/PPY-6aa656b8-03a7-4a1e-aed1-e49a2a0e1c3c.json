@@ -19,10 +19,17 @@
       "text": "In progress on branch worktree-agent-a8adf951f2da7eaa8; PR to follow (feat: slugs are always editable on id-address sites; stable feed ids).",
       "created_at": "2026-12-09T19:10:15.671551Z",
       "comment_type": "default"
+    },
+    {
+      "id": "60f55edc-a373-4ab3-bcee-357c44f15d3b",
+      "author": "home",
+      "text": "merged to develop via #2363, not released",
+      "created_at": "2026-12-09T23:34:10.913816Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:17:07.025636Z",
-  "updated_at": "2026-12-09T19:10:15.672668Z",
+  "updated_at": "2026-12-09T23:34:10.914134Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

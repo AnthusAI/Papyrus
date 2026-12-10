@@ -6,7 +6,7 @@
     "modelCases": 512,
     "indexCases": 233,
     "subscriptionCases": 9,
-    "operationCases": 150,
+    "operationCases": 151,
     "functionCases": 82,
     "surfaceCases": 9
   },
@@ -6868,6 +6868,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:newsroomHold",
+      "kind": "operation",
+      "subject": "newsroomHold",
+      "operation": "call-scope",
+      "probe": "alpha calls newsroomHold",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:opportunitiesRunHistory",
       "kind": "operation",
       "subject": "opportunitiesRunHistory",
@@ -9267,6 +9275,11 @@
       "code": "open-operation",
       "subject": "getReaderSettings",
       "note": "callable by private callers, so the handler must scope by the caller's tenant itself"
+    },
+    {
+      "code": "open-operation",
+      "subject": "newsroomHold",
+      "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
     },
     {
       "code": "open-operation",

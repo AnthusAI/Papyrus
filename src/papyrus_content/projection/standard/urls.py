@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ...story_public_path import id_path
 from ...url_paths import decoded_path, encoded_path
 from ..writers import request_paths_for_key
 from .config import SectionConfig, StandardSettings
@@ -82,8 +83,13 @@ class UrlPolicy:
         return request_paths_for_key(key)[0]
 
     def key_for_path(self, path: str) -> str:
-        """The object key a canonical path is stored under (the inverse of ``url_for_key``): the NFC text of a percent-encoded path."""
+        """The object key a canonical path is stored under (the inverse of ``url_for_key``): the NFC text of a percent-encoded path. With ``urls.storyAddress:
+        "id"`` the path that names a Story (``/<base>/<id>/<slug>/``, whichever slug) is stored under its id (``<base>/<id>/index.html``)."""
         path = decoded_path(path)
+        if self.settings.story_address == "id":
+            stored = id_path(path)
+            if stored is not None and stored.rstrip("/") != path.rstrip("/"):
+                path = stored
         if path.endswith("/"):
             return path.lstrip("/") + "index.html"
         key = path.lstrip("/")

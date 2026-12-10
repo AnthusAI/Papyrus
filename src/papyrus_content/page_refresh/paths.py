@@ -40,14 +40,33 @@ def clean_site_path(raw: str) -> str:
     return path
 
 
-def forms_of_path(raw: str) -> list[str]:
+def story_key_path(raw: str) -> str:
+    """The path an id-addressed Story is stored and cached under, from any path that names it: ``/<base>/<id>/<slug>/`` (an old slug or the current one,
+    with ``index.html``, ``index.md`` or ``<slug>.md`` too) is ``/<base>/<id>/`` (``/<base>/<id>/index.md`` for the Markdown twin), the rewrite the edge makes
+    (``edge_routes.id_route``). Any other path is returned as it is. Only for a site that addresses its Stories by id: on any other a path that looks like this
+    is an ordinary page."""
+    from ..edge_routes import id_route
+
+    path = clean_site_path(raw)
+    return id_route(path)
+
+
+def names_story_slug(raw: str) -> bool:
+    """Whether a path has the shape of a Story named with a slug (``/<base>/<id>/<slug>/``), so that it differs from the path it is stored under."""
+    try:
+        return story_key_path(raw) != clean_site_path(raw)
+    except InvalidPagePath:
+        return False
+
+
+def forms_of_path(raw: str, *, id_addresses: bool = False) -> list[str]:
     """Every request path one page the editor named is cached under, canonical form first.
 
     ``/`` and ``/dir/`` and ``/dir/index.html`` and ``/dir/index.md`` are the same page: slash form, ``index.html`` form and Markdown twin.
     ``/x.html`` is also ``/x`` (clean URLs) and ``/x.md``. ``/x.md`` is the twin of ``/x.html``. A bare ``/x`` is a clean page or a directory page
     without its slash, so both are covered.
     """
-    path = clean_site_path(raw)
+    path = story_key_path(raw) if id_addresses else clean_site_path(raw)
     if path.endswith("/"):
         return _directory_forms(path)
     for name in ("index.html", "index.md"):
@@ -62,11 +81,12 @@ def forms_of_path(raw: str) -> list[str]:
     return [path, f"{path}.html", f"{path}.md", *_directory_forms(path + "/")]
 
 
-def expand_site_paths(paths: Iterable[str]) -> list[str]:
-    """The exact paths to invalidate for the pages named: every form of every page, without duplicates, in the order given."""
+def expand_site_paths(paths: Iterable[str], *, id_addresses: bool = False) -> list[str]:
+    """The exact paths to invalidate for the pages named: every form of every page, without duplicates, in the order given. On a site that addresses its
+    Stories by id a path that names one with a slug is the Story's id page (``story_key_path``)."""
     expanded: list[str] = []
     for raw in paths:
-        expanded.extend(forms_of_path(raw))
+        expanded.extend(forms_of_path(raw, id_addresses=id_addresses))
     return list(dict.fromkeys(expanded))
 
 

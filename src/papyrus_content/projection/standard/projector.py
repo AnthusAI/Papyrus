@@ -42,6 +42,7 @@ from ...renditions import PrefixedRenditionStore, RenditionCatalog
 from ...item_language import translation_kind
 from ...story_from_reference import url_key
 from ...story_public_id import ID_SEGMENT_KEY_SHAPE, check_unique, public_id_of
+from ...story_public_path import id_path
 from ..model import ItemSummary, ProjectedItem, SiteIndex
 from ..site_relations import EMPTY as EMPTY_RELATIONS, SiteRelations
 from ..plugins import plugin_static_files
@@ -118,6 +119,8 @@ def _stream_cap(attributes: dict) -> int | None:
     return int(attributes["streamRows"]) if "streamRows" in attributes else None
 
 
+#: A link in a Story's body to a path of the site (``<a href="/articles/<id>/<slug>/?x#y">``): the path, then the query and fragment with the closing quote.
+STORY_LINK = re.compile(r'(<a\b[^>]*?\shref=")(/[^"?#]*)((?:[?#][^"]*)?")')
 ARTICLE_OPEN_PATTERN = re.compile(r'^\s*<article class="markus-document"[^>]*>')
 COMPONENTS_CSS_PATH = "css/markus-components.css"
 
@@ -478,6 +481,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             empty_bases={base: tuple(tags) for base, tags in empty.items()},
             listing_paths=paths,
             roots={tag: edition.policy.root for tag, edition in editions.items()},
+            by_id=self.standard.story_address == "id",
         )
         self._view_cache = (site.items, view)
         return view
@@ -1106,6 +1110,51 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def _named_addresses(self) -> dict[str, str]:
         return {}
 
+    _story_links_cache: tuple[object, object, dict[str, dict[str, str]]] | None = None
+
+    def _story_links(self, site: SiteIndex) -> dict[str, dict[str, str]]:
+        """What a link in a Story's body is resolved with, once per version of the site: ``{id path: {language: current path}}`` for every Story
+        (``/<base>/<id>/`` in the primary language and in each translation), by the id path every slug of a Story is routed by."""
+        cache = self._story_links_cache
+        if cache is not None and cache[0] is site.items and cache[1] is self._view:
+            return cache[2]
+        addresses: dict[str, dict[str, str]] = {}
+        view = self._view
+        if view is not None and view.multilingual:
+            for members in view.groups.values():
+                urls = {tag: url for tag in view.public if (member := members.get(tag)) is not None and (url := view.item_url(tag, member))}
+                for url in urls.values():
+                    if (reduced := id_path(url)) is not None:
+                        addresses[reduced] = urls
+        language = self.standard.identity.language
+        for entry in self._entries(site):   # this edition's own pages: a Story that has no language group, and a site that serves one language
+            if entry.key and entry.url and entry.section is not None and is_id_addressed(entry.summary, entry.section, self.standard):
+                if (reduced := id_path(entry.url)) is not None:
+                    addresses.setdefault(reduced, {language: entry.url})
+        self._story_links_cache = (site.items, view, addresses)
+        return addresses
+
+    def _with_current_story_links(self, fragment: str, site: SiteIndex) -> str:
+        """Each link in a Story's body to a Story at its id address (``/<base>/<id>/<slug>/``, any slug) is made to name that Story's current slug, in this
+        page's language when the Story has been translated into it (else the original's page). Only the id is read: no redirect is looked up and a link
+        of any other shape stays as written. The body's text is never edited: only the page rendered from it changes."""
+        if 'href="/' not in fragment:
+            return fragment
+        addresses = self._story_links(site)
+        language = self.standard.identity.language
+        primary = self._view.primary if self._view is not None else language
+
+        def current(match: re.Match[str]) -> str:
+            path = match.group(2)
+            reduced = None if path.startswith("//") else id_path(path)
+            urls = addresses.get(reduced) if reduced is not None else None
+            if not urls:
+                return match.group(0)
+            target = urls.get(language) or urls.get(primary) or next(iter(urls.values()))
+            return f"{match.group(1)}{target}{match.group(3)}" if target != path else match.group(0)
+
+        return STORY_LINK.sub(current, fragment)
+
     def _feed_guids(self, selection) -> dict[str, tuple[str, bool]] | None:
         """The identity of each feed entry on a site that addresses its Stories by id: its id address without the slug, not a permalink, so a slug edit never
         changes it. ``None`` on any other site, whose identity is the entry's URL."""
@@ -1254,6 +1303,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if self.standard.identity.lede_field:
             fragment = with_lede(fragment, summary.front_matter.get(self.standard.identity.lede_field))
         fragment = with_date_format(fragment, self.standard.identity.date_format, self.standard.identity.date_locale)
+        if self.id_addresses:
+            fragment = self._with_current_story_links(fragment, site)
         entries = tuple(self._entries(site)) if self._depends_on_entries() else ()
         if self._is_home_source(summary):
             title = entry_title(summary) if summary.front_matter.get("title") else (summary.page_title or summary.title or self.standard.identity.name)

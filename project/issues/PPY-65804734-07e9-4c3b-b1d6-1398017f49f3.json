@@ -19,10 +19,17 @@
       "text": "In progress, same PR. Guard exemption for moved keys (id sites only), twin-to-twin and bare .md sources, one-hop collapse, redirectStoreCount and legacySources in the deploy-render report.",
       "created_at": "2026-12-09T18:36:34.372657Z",
       "comment_type": "default"
+    },
+    {
+      "id": "4fe57de3-d87d-4bd8-988b-cb76083a54b1",
+      "author": "home",
+      "text": "merged to develop via #2367 (fix!: remove the redirect store), not released",
+      "created_at": "2026-12-09T23:33:56.391062Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:17:06.418196Z",
-  "updated_at": "2026-12-09T21:00:47.389631Z",
+  "updated_at": "2026-12-09T23:33:56.391319Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

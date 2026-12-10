@@ -344,6 +344,8 @@ _ENTRIES.update(dict([
      "[--site PATH] [--profile NAME] [--account ID] [--region NAME] [--app-id ID] [--branch NAME] [--client-id ID] [--secret-stdin]  (--site is the site repository's infra/site.json, not a Papyrus site)", "aws-profile", "writes"),
   _e("system site check-google-secrets", "Report whether both Google secrets exist, their fingerprints, and whether the deployed Cognito Google provider uses the same client id. Shows no values.",
      "[--site PATH] [--profile NAME] [--account ID] [--region NAME] [--app-id ID] [--branch NAME]  (--site is the site repository's infra/site.json, not a Papyrus site)", "aws-profile", "reads"),
+  _e("system newsroom hold", "Put a newsroom on hold for a move (on), lift the hold (off) or say whether it is held (status). While held, every write to the backend's tables and buckets is refused with a plain message; reading and the public pages work.",
+     "<on|off|status> --outputs stack:NAME [--profile NAME] [--expect-account ID] [--region NAME] [--json]  (on is refused while a scheduled publish exists)", "aws-profile", "writes"),
   # ---- system analysis (corpus analysis profiles, reindex runs and the entity graph) ----------------------------------------------
   _e("system analysis list-profiles", "List the corpus analysis profiles: key, scope, default mode, corpus and title.", "[--profiles FILE] [--json]", "both", "reads"),
   _e("system analysis validate-profiles", "Check that the analysis profiles file is valid and say how many profiles it holds.", "[--profiles FILE]", "both", "reads"),
