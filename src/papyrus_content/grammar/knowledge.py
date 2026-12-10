@@ -159,7 +159,7 @@ def _rows(rows: tuple[tuple, ...]) -> tuple[Verb, ...]:
     return tuple(verbs)
 
 
-_ACTOR_HELP = "--actor says who decided: ai or human (there is no default); --actor-name names the person or the agent."
+_ACTOR_HELP = "Give --actor ai|human (an AI agent, or a person; there is no default) and --actor-name for the name."
 _HELP: dict[str, str] = {
     "concepts import-relation-types": "Import the relation-type vocabulary. It writes at once: it has NO --dry-run.",
     "concepts backfill-relations": "Backfill the relations between Concepts. It writes unless --dry-run is given.",
