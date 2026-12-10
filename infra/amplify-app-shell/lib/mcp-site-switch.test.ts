@@ -8,6 +8,7 @@ import { App } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { AmplifyAppShellStack } from "./amplify-app-shell";
 import { parseSiteConfig } from "./site-config";
+import { MCP_REQUIRED_VARIABLES, assertMcpRequirements, missingMcpRequirements } from "./mcp-requirements";
 
 const repo = path.resolve(__dirname, "../../..");
 const env = { account: "111122223333", region: "us-east-1" };
@@ -123,4 +124,72 @@ test("MCP is never set on the staging branch and no account ID is written by the
   for (const branch of resources(template, "AWS::Amplify::Branch").filter((b) => b.Properties.BranchName !== "main")) {
     assert.ok(!branch.Properties.EnvironmentVariables.some((v: any) => MCP_KEYS.includes(v.Name)));
   }
+});
+
+const SEALING = "ProspectusSessionSealingParameter";
+const sealingParameters = (template: any) => Object.entries<any>(template.Resources)
+  .filter(([, resource]) => resource.Type === "Custom::SecureStringParameter" && String(resource.Properties.ParameterName).endsWith("/prospectus-session-sealing"));
+const computeRoleStatements = (template: any) => {
+  const roleKey = Object.keys(template.Resources).find((key) => key.startsWith("AmplifyComputeRole") && template.Resources[key].Type === "AWS::IAM::Role");
+  return resources(template, "AWS::IAM::Policy")
+    .filter((policy) => policy.Properties.Roles.some((role: any) => role.Ref === roleKey))
+    .flatMap((policy) => policy.Properties.PolicyDocument.Statement);
+};
+
+test("MCP creates its consent sealing secret without Prospectus reader accounts", () => {
+  const template = synth(site((c) => {
+    delete c.cms.prospectusAccountsApiStageArn;
+    delete c.cms.readerRetirementPoll;
+    c.cms.mcp = { enabled: true, oauthClients: CLIENTS };
+  }));
+  const parameters = sealingParameters(template);
+  assert.equal(parameters.length, 1, "one generated sealing parameter");
+  const [logicalId, parameter] = parameters[0];
+  assert.ok(logicalId.startsWith(SEALING), "the same logical id a Prospectus site has, so no site ever gets a second secret");
+  assert.equal(parameter.Properties.ParameterName, "/papyrus/machines-on-machines/prospectus-session-sealing");
+  assert.equal(parameter.DeletionPolicy, "Retain");
+  const production = branchVariables(template, "main");
+  assert.equal(production.PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER, "/papyrus/machines-on-machines/prospectus-session-sealing");
+  assert.equal("PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT" in production, false, "no reader accounts endpoint");
+  assert.equal("PAPYRUS_PROSPECTUS_SITE_PRODUCT" in production, false, "no Prospectus site product");
+  const statements = computeRoleStatements(template);
+  const reads = statements.filter((statement: any) => statement.Sid === "ReadProspectusSessionSealingSecret");
+  assert.equal(reads.length, 1, "the compute role reads the parameter");
+  assert.equal(reads[0].Action, "ssm:GetParameter");
+  assert.match(JSON.stringify(reads[0].Resource), /parameter\/papyrus\/machines-on-machines\/prospectus-session-sealing/);
+  assert.equal(statements.some((statement: any) => statement.Action === "execute-api:Invoke"), false, "no Prospectus accounts API grant");
+});
+
+test("a site with Prospectus reader accounts keeps its one sealing secret unchanged", () => {
+  const prospectusOnly = synth(site((c) => delete c.cms.mcp));
+  const both = synth(withMcp({ enabled: true, oauthClients: CLIENTS }));
+  for (const template of [prospectusOnly, both]) assert.equal(sealingParameters(template).length, 1);
+  assert.deepEqual(sealingParameters(both), sealingParameters(prospectusOnly), "the same logical id, name and description");
+  const prospectusNames = (template: any) => resources(template, "AWS::Amplify::Branch").find((b) => b.Properties.BranchName === "main")
+    .Properties.EnvironmentVariables.map((v: any) => v.Name).filter((name: string) => name.startsWith("PAPYRUS_PROSPECTUS_"));
+  assert.deepEqual(prospectusNames(both), ["PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT", "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_SITE_PRODUCT"]);
+  assert.deepEqual(prospectusNames(both), prospectusNames(prospectusOnly));
+});
+
+test("synthesis refuses MCP without what it needs", () => {
+  const complete = {
+    PAPYRUS_ENABLE_MCP: "true",
+    PAPYRUS_MCP_INVOKER_ROLE_ARN: "arn:aws:iam::111122223333:role/compute",
+    PAPYRUS_MCP_OAUTH_CLIENTS: JSON.stringify(CLIENTS),
+    PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER: "/papyrus/site/prospectus-session-sealing",
+    PAPYRUS_SITE_ORIGIN: "https://site.example",
+  };
+  assert.deepEqual(missingMcpRequirements(complete), []);
+  assert.doesNotThrow(() => assertMcpRequirements("site", true, complete));
+  assert.doesNotThrow(() => assertMcpRequirements("site", false, {}), "MCP off needs nothing");
+  for (const name of MCP_REQUIRED_VARIABLES) {
+    const { [name]: _dropped, ...rest } = complete;
+    assert.deepEqual(missingMcpRequirements(rest), [name]);
+    assert.throws(() => assertMcpRequirements("site", true, rest), new RegExp(`site: cms\\.mcp\\.enabled is true but the production branch would lack ${name}`));
+  }
+  assert.deepEqual(missingMcpRequirements({ ...complete, PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER: "  " }), ["PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER"], "blank counts as missing");
+  const { PAPYRUS_SITE_ORIGIN: _origin, ...noOrigin } = complete;
+  assert.deepEqual(missingMcpRequirements(noOrigin), ["PAPYRUS_CONSOLE_ORIGIN or PAPYRUS_SITE_ORIGIN"]);
+  assert.deepEqual(missingMcpRequirements({ ...noOrigin, PAPYRUS_CONSOLE_ORIGIN: "https://console.example" }), []);
+  assert.throws(() => assertMcpRequirements("site", true, {}), /PAPYRUS_ENABLE_MCP, PAPYRUS_MCP_INVOKER_ROLE_ARN, PAPYRUS_MCP_OAUTH_CLIENTS, PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER, PAPYRUS_CONSOLE_ORIGIN or PAPYRUS_SITE_ORIGIN/);
 });

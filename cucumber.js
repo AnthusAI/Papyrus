@@ -32,6 +32,11 @@ module.exports = {
     require: ["features/step_definitions/mcp-split-reader.steps.js"],
     format: ["summary"],
   },
+  mcpConsentSecret: {
+    paths: ["features/mcp/consent-secret.feature"],
+    require: ["features/step_definitions/mcp-consent-secret.steps.js"],
+    format: ["summary"],
+  },
   mcpOAuthDiagnostics: {
     paths: ["features/mcp/oauth-diagnostics.feature"],
     require: ["features/step_definitions/mcp-oauth-diagnostics.steps.js"],
