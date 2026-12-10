@@ -30,6 +30,16 @@ Feature: Human ratings shape what the public home page features, and an accepted
     When the home-page-snapshot task runs
     Then the "confident" grid on "by-confidence/index.html" lists "Accepted three, contact", "Accepted two", "Accepted one", "Accepted four", "Accepted seven", "Accepted five", "Accepted six", "Accepted eight"
 
+  Scenario: A Reference a person chose ranks as three stars until someone rates it, when the Cyclotron never predicted it
+    A person choosing a Reference (an editor accepting it, or the publication's own X account saving it) is the signal a prediction would only guess at,
+    so such a Reference is not asked for a prediction and is not ranked below every machine-found one for want of one (Ryan, 2026-12-10). Until someone rates
+    it, it ranks with the default rating, three stars (Ryan, 2026-11-13); its record still shows no stars.
+    Given editors rated these References: "Accepted one" 5
+    And a person chose "Accepted six", nobody rated it and the Cyclotron never predicted it
+    When the home-page-snapshot task runs
+    Then the "confident" grid on "by-confidence/index.html" lists "Accepted one", "Accepted six", "Accepted eight", "Accepted two", "Accepted four", "Accepted seven", "Accepted five", "Accepted three, contact"
+    And the record titled "Accepted six" has no stars
+
   Scenario: Equal ratings go to the newest arrival
     Given editors rated these References: "Accepted two" 3, "Accepted four" 3, "Accepted seven" 3
     When the home-page-snapshot task runs

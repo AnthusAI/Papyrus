@@ -37,6 +37,9 @@ if TYPE_CHECKING:
 
 STATUS_ACCEPTED = "accepted"
 STATUS_RECOMMENDED = "recommended"
+#: The rating a Reference a person chose ranks with until someone rates it, when the Cyclotron has no prediction for it either (Ryan, 2026-12-10: a person
+#: approving it is the signal a prediction would only guess at; "our default rating is three stars", 2026-11-13). It orders the page and is never published.
+PERSON_CHOSEN_STARS = 3
 PREVIEW_ROLE = "preview"
 KEY_LENGTH = 12
 CONFIDENCE_DECIMALS = 2
@@ -347,6 +350,15 @@ class PublicEntry:
     standing: Standing
 
 
+def ranking_stars(row: Mapping[str, Any], confidence: float | None) -> int | None:
+    """The stars a Reference ranks by: an editor's rating, else the default three stars for one a person chose (accepted, ``curationActorKind`` human) that the
+    Cyclotron never scored (no ``confidence``), so it is not ranked below every machine-found item for want of a guess; else none."""
+    stars = valid_stars(row.get("starRating"))
+    if stars is None and row.get("curationStatus") == STATUS_ACCEPTED and row.get("curationActorKind") == "human" and confidence is None:
+        return PERSON_CHOSEN_STARS
+    return stars
+
+
 def entry_of(
     row: Mapping[str, Any],
     decision: Mapping[str, Any] | None,
@@ -358,7 +370,7 @@ def entry_of(
     record = public_reference(row, decision, preview, section_labels, settings)
     standing = Standing(
         id=str(row["id"]),
-        stars=valid_stars(row.get("starRating")),
+        stars=ranking_stars(row, live_probability(row, decision)),
         confidence=decimal(live_probability(row, decision)),
         arrived=row.get("feedArrivalAt") or row.get("createdAt"),
         section=row.get("curationSectionId") or None,
