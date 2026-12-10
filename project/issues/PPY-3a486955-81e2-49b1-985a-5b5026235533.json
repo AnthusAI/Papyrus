@@ -3,7 +3,7 @@
   "title": "11. MoM: Articles and Posts pages, editions and tag listings",
   "description": "Replace _story_tier, _stories_rows and STORIES_SHOWN with page.prominent; switch _edition_home and _edition_section; map post tiers to cover, brief and line cards. Gherkin: section order unchanged; a section's slot sizes come from its own Stories, not its rank.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "MoM PR https://github.com/AnthusAI/Machines-on-Machines/pull/476. _story_tier, _stories_rows and STORIES_SHOWN replaced by page.prominent (block group, two stream rows) on the Articles and Posts pages; _edition_home, _edition_section and tag/collection listing pages switched; posts map to cover, brief and line. Section order unchanged; a section's slots come from its own Stories (unit test and prominence.feature). References keep their own rank tiers. Halftone dropped on Articles and Posts; card ad omitted on listing pages that have a lead or feature.",
       "created_at": "2026-12-09T17:36:58.317416Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0f7859e6-aa5e-47e5-aed9-1f47a69b96d0",
+      "author": "home",
+      "text": "Closed 2026-12-10 per Ryan (\"I'm happy with the layouts for the moment. Any new refinements will be future issues\"). Evidence: Papyrus #2343 (v5.182.0), #2345 (v6.0.0), #2379, #2386, #2390 (v6.0.0-next.4, in 6.x); MoM #476, #488, #490 merged 12-10; live on MoM: https://machines-on-machines.anth.us/ serves mom-front-rail. MoM PR #476 carries this task's work.",
+      "created_at": "2026-12-10T15:31:59.720316Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T15:52:04.075348Z",
-  "updated_at": "2026-12-09T17:36:58.317718Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T15:31:59.861586Z",
+  "closed_at": "2026-12-10T15:31:59.861547Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

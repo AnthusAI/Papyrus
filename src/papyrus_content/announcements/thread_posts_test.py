@@ -36,6 +36,7 @@ BODY = """## One
 PRICES = {"createPost": "0.015", "createPostWithUrl": "0.2", "mediaUpload": "0.005", "asOf": "2026-12-08"}
 PERSON = Caller(kind="person", subject="ellie", is_admin=False)
 AGENT = Caller(kind="agent", subject="announce")
+AGENT_WITHOUT_PERSON = Caller(kind="agent", subject="")
 
 
 def picture(name: str, alt: str, dark: str | None = None, caption: str = "") -> dict:
@@ -442,9 +443,16 @@ def test_a_local_time_is_read_in_the_zone_named_and_with_no_zone_it_is_refused(w
     assert not unclear["ok"] and unclear["error"]["code"] == "invalid_input" and "offset" in unclear["error"]["message"]
 
 
-def test_an_agent_may_not_schedule(world):
+def test_an_agent_schedules_for_the_person_it_acts_for_and_it_is_recorded_as_their_agent(world):
     delivery = world.thread()
-    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-14T14:00:00Z"}, AGENT)
+    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-14T14:00:00Z", "agent": "Claude"}, Caller(kind="agent", subject="ellie"))
+    assert answer["ok"] and answer["result"]["releaseAt"] == "2026-12-14T14:00:00Z"
+    assert "ellie via cli (Claude)" in str(world.row(delivery)["history"])
+
+
+def test_an_agent_with_no_person_behind_it_may_not_schedule(world):
+    delivery = world.thread()
+    answer = world.run("announcements_schedule", {"delivery": delivery, "at": "2026-12-14T14:00:00Z"}, AGENT_WITHOUT_PERSON)
     assert not answer["ok"] and answer["error"]["code"] == "human_required"
     assert world.row(delivery)["releaseAt"] == LATER
 

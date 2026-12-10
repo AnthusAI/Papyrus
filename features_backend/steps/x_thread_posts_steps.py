@@ -418,6 +418,31 @@ def _agent_schedule(context, at):
     context.scheduled = door(context, "announcements_schedule", {"at": at}, AGENT)
 
 
+@when("an AI agent schedules the X Delivery for \"{at:Q}\" on behalf of a person")
+def _agent_schedule_for_person(context, at):
+    context.scheduled = door(context, "announcements_schedule", {"at": at, "agent": "Claude"}, Caller(kind="agent", subject="ellie"))
+
+
+@when("an AI agent with no signed-in person schedules the X Delivery for \"{at:Q}\"")
+def _agent_schedule_alone(context, at):
+    context.scheduled = door(context, "announcements_schedule", {"at": at}, Caller(kind="agent", subject=""))
+
+
+@when("an AI agent updates the announcement settings")
+def _agent_settings(context):
+    context.settings_change = execute("announcements_settings_set", {"mode": "on"}, Caller(kind="agent", subject="ellie"), handlers(context))
+
+
+@then("the settings change is refused as an agent's")
+def _settings_refused(context):
+    assert not context.settings_change["ok"] and context.settings_change["error"]["code"] == "blocked" and "needs a person" in context.settings_change["error"]["message"], context.settings_change
+
+
+@then("the schedule was made by the person via their agent")
+def _scheduled_via_agent(context):
+    assert "ellie via cli (Claude)" in str(x_row_fresh(context)["history"]), x_row_fresh(context)["history"]
+
+
 @then("the X Delivery's release time is {when}")
 def _release(context, when):
     assert context.scheduled["ok"], context.scheduled

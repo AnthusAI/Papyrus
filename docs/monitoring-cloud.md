@@ -178,10 +178,11 @@ block, so a find is decided for every publication in one combined `POST /machine
 Distinctive Mark has no Cyclotron yet, so its router config is `decisions: "hold"` with no `cyclotron` block (validation accepts
 that): items are collected and enriched, never decided, and its candidates are its own group. See [Hold settles what was already
 posted](#hold-settles-what-was-already-posted) for a held monitor that does carry a block. When Cyclotron bootstraps
-Distinctive's own run, re-seed its router config with `decisions: "cyclotron"` and the cyclotron block. Every web router config
-sets `holdDecisions: true` and `mode: "live"`: enrichment runs, no decide request is posted, and the receipt says
-`stoppedBy: decisions_held`. Release by putting each monitor's router config under Git (`infra/monitoring/router-config/web-<id>.json`, [router config in Git](#router-config-in-git)) with `holdDecisions` set to `false` (all six
-shared monitors), and releasing. Cyclotron items from a web monitor carry `values.source: "web-search"`; the Cyclotron must accept that source.
+Distinctive's own run, re-seed its router config with `decisions: "cyclotron"` and the cyclotron block. (Stale as of 2026-12-10: the stored
+`web-distinctive` config already carries a `cyclotron` block naming Distinctive's own run, with `decisions: "hold"`.) Every web router config
+is `mode: "live"` and held: enrichment runs, no decide request is posted, and the receipt says
+`stoppedBy: decisions_held`. The six shared monitors' router configs are now in Git (`infra/monitoring/router-config/web-<id>.json`, [router config in Git](#router-config-in-git)); as stored on 2026-12-10 they say
+`decisions: "hold"` with `holdDecisions: false` and a `cyclotron` block (settle only), and `postSinceHours: 48`. Release by setting `decisions` to `"cyclotron"` in each file and releasing. Cyclotron items from a web monitor carry `values.source: "web-search"`; the Cyclotron must accept that source.
 
 **Queries (drafting).** One query per enabled newsroom section plus one for the site (see [search monitors](search-monitors.md#queries-per-section)).
 `papyrus monitors draft-web-queries --publication <id>` (or `--all`) reads each enabled section (mission, policy, guidance, kill criteria)
@@ -855,14 +856,15 @@ A monitor's router config (the `CONFIG#router` item of `MONITOR#<monitorId>`) is
 so a changed file is a changed zip key), with its own role that can only `GetItem` and `PutItem` on the table. Merging the change to `main` is the deploy, like any
 stack change (`.github/workflows/stack-deploy.yml`), so the deploy role gets no table access. (The one pipeline-roles change it needed is the pipeline service role's permission to start the applier's function, `RunTheCustomResources` in `infra/pipeline/papyrus-stack-pipeline.yaml`, like the other custom resources.)
 
-- **What a file says.** The shape under [Config shape](#config-shape): `mode`, `enabled`, `holdDecisions`, `decisions`, `cyclotron`, and the `publications` list. Each publication
+- **What a file says.** The shape under [Config shape](#config-shape): `mode`, `enabled`, `holdDecisions`, `decisions`, `postSinceHours`, `cyclotron`, and the `publications` list. Each publication
   entry carries `publicationId`, `site`, `appsyncEndpoint`, `monitorStories` (vector index and bucket, copied from the site's `amplify_outputs.json`), and for anything that
   starts a procedure on the site's runner: `openaiKeyParameter` (the SSM SecureString `/amplify/shared/<amplifyAppId>/OPENAI_API_KEY`, a name, never a key) and optional `procedureTriggers`.
   **A site's automations (Run now, translate on publish, Stage Bots) need its entry on the `hn` router to have `openaiKeyParameter`**: they refuse to start without it.
 - **No ids in files; references instead.** This repository is public, so a file holds no account id, endpoint host or Cyclotron id. It holds references the applier resolves at deploy time, and a reference that does not resolve fails the deploy: `${AccountId}` and `${CyclotronInvokerRoleArn}` (stack values); `${AppSyncEndpoint:<Site>}` (the endpoint of the AppSync API the stack's `<Site>ApiId` parameter names, read with `appsync:GetGraphqlApi`); `${Ssm:/papyrus/monitoring/...}` (a String parameter). The Cyclotron's own API endpoint, account id and standing run id are held by the Cyclotron, so they come from three SSM String parameters, `/papyrus/monitoring/cyclotron/endpoint`, `/papyrus/monitoring/cyclotron/account-id` and `/papyrus/monitoring/cyclotron/run-id`, which exist before the release that first applies the files. A new run or binding changes the parameter (and `bindingRevision` in the file).
 - **Change one.** Edit the file, open a pull request (tests run every file through the router's own validator, so a config the router would refuse never merges; the stack dry run lists the change), merge. The release
   writes the item. A release that changes no file writes nothing: the apply is idempotent, and it replaces an item whole, so a field taken out of the file is taken out of the table.
-- **Add a monitor, or bring an existing one under Git.** Add its file (for an existing monitor, its stored item without `pk` and `sk`; `aws dynamodb get-item` on `MONITOR#<id>` / `CONFIG#router` shows it). A monitor with no file is never touched, and removing a file or the stack deletes nothing. Today only `hn` has a file; the other monitors' stored items stay as they are until their files are added.
+- **Add a monitor, or bring an existing one under Git.** Add its file (for an existing monitor, its stored item without `pk` and `sk`; `aws dynamodb get-item` on `MONITOR#<id>` / `CONFIG#router` shows it). A monitor with no file is never touched, and removing a file or the stack deletes nothing. Files exist for `hn`, `papers-arxiv-ai`, `papers-arxiv-security`, `papers-huggingface` and the six shared web monitors (`web-anth-us`, `web-p-apyr-us`, `web-threat-intelligence`, `web-data-parade`, `web-pilobol-us`, `web-shipped`); each reproduces the stored item as it was on 2026-12-10 plus `postSinceHours`. The applier reads every `*.json` in the directory (no list to add to; `monitors.txt` is the doorbell's roster, not a list of files). `web-distinctive` has no file yet: its `cyclotron.runId` is Distinctive's own run, which has no `/papyrus/monitoring/` SSM parameter to reference, and a file cannot hold the id. Other monitors' stored items stay as they are until their files are added.
+- **Lifting a hold** is an edit to the file: for a `decisions: "hold"` monitor set `decisions` to `"cyclotron"` (and `holdDecisions` to `false` where the file has it; `papers-arxiv-ai` also needs `mode` set to `"live"`); for `hn` set `holdDecisions` to `false`. With `postSinceHours` set, only recent items are posted.
 - **A bad file fails the deploy** before anything is written (the stack update rolls back; the message names the file). The custom resource's function is `papyrus-monitoring-RouterConfigApplierFunction-*`; its log group is `/aws/lambda/` plus that name.
 - **Emergency off**: set `enabled` to `false` in the file and release, or `ScheduleState=DISABLED` on the stack for the schedules.
 - `seed_router_config.py` is retired; there is no second way to write these items. `seed_web_monitors.py` still creates a web monitor's router config if none is stored (it never replaces one); once the monitor has a file, the file owns the item.
@@ -878,6 +880,7 @@ stack change (`.github/workflows/stack-deploy.yml`), so the deploy role gets no 
                    "autoAccept": {"enabled": true, "precision": 0.9, "latencyQuantile": 0.9},
                    "monitorStories": {"enabled": true, "store": "items", "singleItem": true,
                                       "contextPacks": {"enabled": true, "signals": ["conversation", "acceptance"]}}}],
+ "postSinceHours": 48,
  "cyclotron": {"endpoint": "https://<id>.execute-api.<region>.amazonaws.com", "accountId": "...", "runId": "...",
                "bindingRevision": "1", "roleArn": "arn:aws:iam::<account>:role/<machine invoker>", "pollSeconds": 45}}
 ```
@@ -895,6 +898,17 @@ by a data edit. A publication that is not in `publications` is never called.
 per-publication `decide` POST. Enrichment still runs so items are ready, stored jobs are still polled, and the feedback pass
 (editor votes) still runs, including `{"task":"feedback"}`. The receipt records `stoppedBy: "decisions_held"`. `enabled: false`
 still means do nothing at all.
+
+`postSinceHours` (optional positive whole number of hours; absent means no bound): the router posts decisions for, and sends
+prediction requests of, only items observed within the last N hours. It is a lower bound on the `routing` index's sort key
+(`gsi1pk = :p AND gsi1sk >= :since`, where `since` is now minus N hours in the sort key's ISO format), applied to the `collected` and
+`dry-run-validated` partitions in the route sweep and to the prediction lane (`reference-predictions`) in the `email-references` task, so
+older rows are never read. They are not deleted and not made final: they keep their place, and lowering the bound or removing it brings them
+back. The `decided` partition (References still to deliver for items already decided; delivering posts nothing to the Cyclotron), an
+editor's imported email candidates (`email-references` lane), the polling of jobs already posted (the `job-polls` index and the doorbell)
+and feedback are never bounded. A `direct` config refuses it (it posts nothing to the Cyclotron). Every file in
+`infra/monitoring/router-config/` with a `cyclotron` block sets `"postSinceHours": 48`, so lifting a hold does not post a backlog
+(Hacker News held about 13,000 old items and 852 old prediction requests). Spec: `features_backend/monitoring/monitoring-router-post-since.feature`.
 
 Editor feedback is sent under the publication's *current* `cyclotron.bindingRevision`, never the revision stored
 when the item was decided (the lab refuses a stale one with 409 "publication binding changed"; the router logs the

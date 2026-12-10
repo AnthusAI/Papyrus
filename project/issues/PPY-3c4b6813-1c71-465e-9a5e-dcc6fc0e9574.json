@@ -3,7 +3,7 @@
   "title": "Redesign index pages to weight and size Stories by their signals",
   "description": "## Goal\nRefine how the standard Papyrus front end weights and displays Stories on index pages, now that most sections have realistic data: a mix of star ratings (quality) across many timestamps.\n\n## Problem\nRanking already uses both stars and recency. But how large an item is featured is decided mostly by how many items are available. That made sense with little content and is obsolete now.\n\n## Direction\n- Higher-rated items display larger; smaller items fill the margins around them.\n- Refine the algorithm (rank and size from signals) and the layouts together.\n- The work lands in the standard Papyrus front end, not in Machines On Machines specifically. MoM is the test site in development.\n- These layouts become the standard index layout, reused by the Concept pages epic.\n\n## Process\n- Develop against a local development server with MoM data. No iterative production deploys.\n- One Papyrus release and one MoM deployment at the end.\n- Gherkin specs for the ranking and sizing behaviour.",
   "type": "epic",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -38,11 +38,18 @@
       "text": "Design decisions and the reasoning behind them (Ryan, 2026-12-10, reviewed on the local LAN preview; approved \"This looks fantastic… approved, ship it\"):\n1. Newspaper front, not a grid. Ryan's example: a newspaper front page, with small items decorating the side of the main feature. Lead and features go in a main column two thirds wide; minimum Stories are briefs (small picture, headline, date, blurb) in a side column beside it.\n2. Briefs only ever go to the side, never below the larger cards. Ryan: small items under large ones are confusing, because it takes work to tell which blurb goes with which image. Do not reintroduce leftover rows under the main column.\n3. The browser decides how many briefs fit, not the server. Ryan: copy length varies unpredictably, so the server sends about a dozen candidates (home: up to 15), best first. The side column is exactly the main column's height (CSS contain:size + flex-wrap + overflow hidden) and shows only whole briefs. Rejected: server-side height estimates (they left gaps) and moving the feature into the side column (it hid content).\n4. Blurbs on briefs: Ryan wanted them back even if fewer briefs fit. They are clamped to 3 lines; mom.js shows a blurb whole where room is left (fills gaps with words, not space).\n5. Uniform text: blurbs are the same colour at every size (no muted grey for briefs) and larger (lead 19.5px, feature 18px, brief 16.5px rendered). The headline scale is lead > feature > brief.\n6. A feature in the main column sits on a panel so its picture and words read as one card (house rule: fills and space, not lines).\n7. On a rated site, a block with nothing inside a display window is drawn as minimum cards (briefs), never the old large-card grid: a 3★ is never drawn large. Papyrus core change: AnthusAI/Papyrus#2379. Sites with no ratings are unchanged.\n8. Process: layout changes are reviewed on a local LAN preview before any release (an hour-long deploy is not a design loop). The local --out render must load ratings (bug filed as a chip: local projections skip the star store).\nShipping: Papyrus #2379 (release #2380), MoM #488.",
       "created_at": "2026-12-10T11:42:04.350260Z",
       "comment_type": "default"
+    },
+    {
+      "id": "bf672b42-f26f-4126-bbe2-4e19b8dcff14",
+      "author": "home",
+      "text": "Closed 2026-12-10 per Ryan (\"I'm happy with the layouts for the moment. Any new refinements will be future issues\"). Evidence: Papyrus #2343 (v5.182.0), #2345 (v6.0.0), #2379, #2386, #2390 (v6.0.0-next.4, in 6.x); MoM #476, #488, #490 merged 12-10; live on MoM: https://machines-on-machines.anth.us/ serves mom-front-rail. All child tasks closed. Refinements will be filed as new issues.",
+      "created_at": "2026-12-10T15:32:00.973915Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T12:43:50.383177Z",
-  "updated_at": "2026-12-10T11:42:04.350788Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T15:32:01.095215Z",
+  "closed_at": "2026-12-10T15:32:01.095182Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

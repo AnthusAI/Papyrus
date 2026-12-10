@@ -46,7 +46,7 @@ While a Delivery is a draft, anyone may read and edit its words: `list-versions`
 
 ## Scheduling and spacing
 
-Each Delivery has a release time. A person moves it with `schedule` (an ISO time with its offset, or a local time with `--zone`); the lock keeps its distance from the release. A past time is refused.
+Each Delivery has a release time. A person, or an agent acting for them, moves it with `schedule` (an ISO time with its offset, or a local time with `--zone`); the lock keeps its distance from the release. A past time is refused.
 
 ```
 papyrus announcements list-scheduled --limit 10
@@ -92,4 +92,4 @@ papyrus announcements record-manual-post delivery-9 --url https://x.com/example/
 
 ## Who may do what
 
-Only a person may: change the settings (`update-settings`, `set-budget`), turn announcements on, set the review (`set-review`, `set-delivery-review`), `resume`, `retry`, `unlock`, `schedule`, `start-thread`, `change-pinned-block`, `record-example`, `save-preferred-version` and `record-manual-post`. An agent that tries one is refused as `human_required` and should ask a person. Saving the X app's keys needs a person who is an admin. An agent may withdraw a Delivery only when every Story it announces was retired. Whether an agent may release a Delivery depends on the review: only under `none`. Connecting the X account is a browser step (`papyrus announcements show-connect-link` prints the page), and the CLI never takes a token or secret.
+Only a person may: change the settings (`update-settings`, `set-budget`), turn announcements on, set the review (`set-review`, `set-delivery-review`), `resume`, `retry`, `unlock`, `change-pinned-block`, `record-example`, `save-preferred-version` and `record-manual-post`. An agent that tries one is refused as `human_required` and should ask a person. `schedule` and `start-thread` are not on that list: an agent acting for the signed-in person may run them (`--agent NAME` records `{person} via cli (NAME)`), and review still decides whether the Delivery goes out. Saving the X app's keys needs a person who is an admin. An agent may withdraw a Delivery only when every Story it announces was retired. Whether an agent may release a Delivery depends on the review: only under `none`. Connecting the X account is a browser step (`papyrus announcements show-connect-link` prints the page), and the CLI never takes a token or secret.

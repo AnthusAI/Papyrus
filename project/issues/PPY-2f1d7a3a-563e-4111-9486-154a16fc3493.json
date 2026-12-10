@@ -3,7 +3,7 @@
   "title": "URL 5. One story_public_path for every caller",
   "description": "home_page, reader_steering, knowledge_snapshot, newsletter, announcements (match by id; link_guard accepts same-id URL), publish_stages, page_refresh/inspect normalisation, newsroom live address. Gherkin: after a slug change these links name the current slug and the guard accepts. (PPY-461dbb)",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -33,11 +33,18 @@
       "text": "merged to develop via #2364, not released",
       "created_at": "2026-12-09T23:53:09.113501Z",
       "comment_type": "default"
+    },
+    {
+      "id": "a9367432-b977-4ca6-857f-d6d80c06a45c",
+      "author": "home",
+      "text": "Closed: built and released in v6.0.0-next.2 and so v6.0.0 (Papyrus #2364, merge 9e601ebf48; first tag containing it is v6.0.0-next.2); live verification happens at the MoM switch (PPY-461dbb).",
+      "created_at": "2026-12-10T15:32:01.762223Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:17:06.631621Z",
-  "updated_at": "2026-12-09T23:53:09.113911Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T15:32:01.884933Z",
+  "closed_at": "2026-12-10T15:32:01.884903Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
