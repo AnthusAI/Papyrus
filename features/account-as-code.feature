@@ -1,7 +1,7 @@
 Feature: A customer's account is one checked-in definition, and a re-run changes nothing
   Ryan (2026-12-01): "We cannot expect any customer to manually do all this setup. It needs to be encoded and repeatable." A deployment repository holds
   `infra/account.yaml`: the execution policies and boundary, the account roles, the CDK bootstrap with its parameters, the budget, CloudTrail, SES,
-  and the order between them (epic PPY-0758a1, story PPY-29a172, plan docs/plans/account-operator-experience.md). `papyrus system account plan` and `apply`
+  and the order between them (plan docs/plans/account-operator-experience.md). `papyrus system account plan` and `apply`
   read the live account against it and report "no changes" or the drift. They use read calls only (describe, get-template and the discovery lists):
   no change set is created and nothing is asked. `papyrus system account write-stacks-file` writes the deployer's config, `infra/stacks.json`, from the same
   definition, so nobody edits that file. Values are written in the definition, derived from another stack's output, discovered from the account by

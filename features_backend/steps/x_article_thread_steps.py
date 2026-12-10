@@ -262,11 +262,6 @@ def _no_clear_answer(context, count):
     context.thread_run = {"stop_after": count, "ambiguous": True}
 
 
-@given("X accepts the rest")
-def _accepts_rest(context):
-    context.thread_run = {}
-
-
 @when("X accepts the rest")
 def _accepts_rest_when(context):
     context.thread_run = {}
@@ -319,11 +314,6 @@ def _publish_article(context):
 @given("a 5-star Article with three illustrations is published")
 def _publish_article_given(context):
     _with_illustrations(context)
-
-
-@when("a 5-star Article whose last picture has no alt text is published")
-def _publish_no_alt(context):
-    _with_illustrations(context, body=BODY.replace('alt="Three layers" ', ""))
 
 
 @when("a person retries the X Delivery")

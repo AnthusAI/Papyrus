@@ -8,7 +8,11 @@ BACKEND_FEATURES_ROOT = REPOSITORY_ROOT / "features_backend"
 READING_GUIDE_PATH = BACKEND_FEATURES_ROOT / "README.md"
 DIRECTORIES_THAT_ARE_NOT_PRODUCT_AREAS = {"steps", "fixtures", "__pycache__"}
 LOWER_CASE_HYPHENATED_FEATURE_FILE_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*\.feature$")
-TICKET_ID_OR_SLICE_NUMBER = re.compile(r"PPY-[0-9a-f]{6}|\bslice [A-Z]\d")
+TICKET_ID_OR_SLICE_NUMBER = re.compile(
+    r"PPY-[0-9a-f]{6}|\bslice [A-Z]\d|(?<![\w.&])#\d{2,5}\b|[A-Za-z]#\d{2,5}\b|\bPR \d+\b"
+)
+DIRECTORIES_THAT_HOLD_FEATURE_FILES = ("features_backend", "features", "infra", "amplify")
+DIRECTORIES_THAT_ARE_NOT_OURS = {"node_modules", "cdk.out", ".amplify"}
 LINE_THAT_ENDS_A_FEATURE_DESCRIPTION = re.compile(r"\s*(@|#|Scenario|Background|Rule|Example)")
 FEWEST_WORDS_IN_A_FEATURE_TITLE = 4
 FEWEST_WORDS_IN_A_FEATURE_DESCRIPTION = 20
@@ -108,8 +112,10 @@ def test_every_feature_title_is_a_sentence_and_not_a_bare_topic() -> None:
 
 def test_no_feature_cites_a_ticket_id_or_slice_number() -> None:
     features_that_cite_a_ticket = sorted(
-        str(feature_path.relative_to(BACKEND_FEATURES_ROOT))
-        for feature_path in BACKEND_FEATURES_ROOT.rglob("*.feature")
+        str(feature_path.relative_to(REPOSITORY_ROOT))
+        for directory_name in DIRECTORIES_THAT_HOLD_FEATURE_FILES
+        for feature_path in (REPOSITORY_ROOT / directory_name).rglob("*.feature")
+        if not DIRECTORIES_THAT_ARE_NOT_OURS.intersection(feature_path.parts)
         if TICKET_ID_OR_SLICE_NUMBER.search(feature_path.read_text(encoding="utf-8"))
     )
     assert features_that_cite_a_ticket == [], "Describe what is true now; tickets belong on the board"

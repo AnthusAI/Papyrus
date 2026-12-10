@@ -350,11 +350,6 @@ def nothing_written(context):
     assert context.writes == [], context.writes
 
 
-@then("no rating of 5 was written")
-def no_five_written(context):
-    assert all(entry["stars"] in (3, 4) for entry in context.writes), context.writes
-
-
 @then('the person\'s rating of "{lineage}" is still {stars:d} stars')
 def person_rating_stands(context, lineage, stars):
     assert context.store[lineage] == {"starRating": stars, "starRatedBy": ADMIN_NAME}, context.store[lineage]

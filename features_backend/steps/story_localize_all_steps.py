@@ -1332,11 +1332,6 @@ def step_refused_backwards(context):
     assert context.refusal and "--updated-since" in context.refusal and "must be earlier than --updated-before" in context.refusal, context.refusal
 
 
-@then("it is refused saying the range narrows --all")
-def step_refused_single(context):
-    assert context.refusal and "narrow --all" in context.refusal, context.refusal
-
-
 @then("the output says no published Story was updated since {date} and there is nothing to translate")
 def step_empty_range(context, date):
     line = next(row for row in context.output_lines if "No published Story was updated" in row)

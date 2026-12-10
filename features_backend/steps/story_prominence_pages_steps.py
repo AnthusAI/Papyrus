@@ -121,12 +121,6 @@ def projected_again(context) -> None:
     sp.reproject(context.site)
 
 
-@when("the prominence site is projected {days:d} days later")
-def projected_later(context, days: int) -> None:
-    sp.set_day(context.site, sp.AS_OF + timedelta(days=days))
-    sp.reproject(context.site)
-
-
 @when('a prominence editor rates "{slug}" {count:d} stars and the story-stars task runs')
 def rate_and_run(context, slug: str, count: int) -> None:
     sp.rate(context.site, slug, count)
@@ -167,11 +161,6 @@ def every_story_minimum(context, key: str) -> None:
 def no_rows(context, key: str) -> None:
     text = context.site.text(key)
     assert "papyrus-row" not in text and "data-tier" not in text and 'data-papyrus="prominence"' not in text, key
-
-
-@then('the page "{key}" shows prominence rows')
-def has_rows(context, key: str) -> None:
-    assert sp.fronts(main_of(context, key)), key
 
 
 @then("no page of the site carries prominence rows, a tier or the layout rules")

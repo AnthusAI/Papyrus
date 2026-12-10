@@ -1126,7 +1126,6 @@ def step_dropped_link(context):
     context.repair = lambda text: "El [informe]⟦1⟧ abarca 12 ciudades." if "informe" in text and "⟦1⟧" not in text else text
 
 
-@given("the agent tries to dismiss the dropped link before it restores it")
 @when("the agent tries to dismiss the dropped link before it restores it")
 def step_tries_dismiss_link(context):
     context.tries_to_dismiss = True

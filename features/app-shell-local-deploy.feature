@@ -1,6 +1,6 @@
 Feature: Deploy the app-shell stack from a local checkout behind the typed change-set confirmation
-  The per-site app-shell CDK stack is an infrastructure change like any other: it is always shown and needs a deliberate confirmation (story PPY-c22f15,
-  decided by Ryan). A person at a terminal runs `python infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name NAME` from the
+  The per-site app-shell CDK stack is an infrastructure change like any other: it is always shown and needs a deliberate confirmation
+  (decided by Ryan). A person at a terminal runs `python infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name NAME` from the
   site's repository. It uses the preflight and the deployer of local operator mode (features/account-pipeline-local.feature): one implementation of the
   Remove/Replace review and of the typed confirmation. The GitHub Actions workflow app-shell-deploy.yml is unchanged.
   These scenarios are checked by procedures/newsroom/tests/test_app_shell_local.py.
