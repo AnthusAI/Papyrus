@@ -81,6 +81,14 @@ async function main() {
   assert.equal(expected.cache, "no-store");
   assert.deepEqual(await get(root, "/.well-known/oauth-protected-resource"), expected);
   assert.deepEqual(await get(inserted, "/.well-known/oauth-protected-resource/api/mcp"), expected);
+
+  // a site with the newsroom at the root (middleware rewrites other paths under /newsroom) still serves the MCP routes at the root
+  const { isStaticOrApiPath } = await import("../lib/staging-gated-path");
+  for (const pathname of ["/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/mcp",
+    "/mcp/authorize", "/mcp/sign-in", "/mcp/callback", "/mcp/connections", "/mcp/reader-handoff"]) {
+    assert.equal(isStaticOrApiPath(pathname), true, `${pathname} must not be rewritten under /newsroom`);
+  }
+  for (const pathname of ["/mcp", "/mcpx", "/.well-known/other"]) assert.equal(isStaticOrApiPath(pathname), false, `${pathname} stays a newsroom path`);
   console.log("MCP OAuth diagnostics and discovery checks passed");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

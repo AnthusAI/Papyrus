@@ -9,6 +9,10 @@ function isStaticOrApiPath(pathname: string): boolean {
     || pathname === "/cli/callback"
     || pathname === "/cli/enroll"
     || pathname === "/cli/challenge"
+    // MCP OAuth discovery and the consent, sign-in, callback and connections pages (docs/mcp-oauth.md): app/.well-known and app/mcp,
+    // served at the site root, never under /newsroom. Without this a site with the newsroom at the root rewrites them to a 404.
+    || pathname.startsWith("/.well-known/oauth-")
+    || pathname.startsWith("/mcp/")
     || pathname === "/favicon.ico"
     || pathname.startsWith("/icon")
     || /\.[a-zA-Z0-9]+$/.test(pathname)
