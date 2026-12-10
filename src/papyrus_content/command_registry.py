@@ -330,6 +330,11 @@ class Verb:
     cloud_with: tuple[str, ...] = ()
     # The workflow guide that teaches the whole flow this command is a step of, printed as a "Recipe:" line at the end of the command's help (``papyrus guide NAME``).
     guide: str = ""
+    # A wrapped (cli_function) verb states the flags its function takes: flag spelling (no dashes) -> a JSON-schema rule ({"type": "string" | "integer" | "number" | "boolean",
+    # "enum": [...], "repeatable": True}); a positional is named here too (see ``positionals``) and ``required`` lists the ones that must be given. The grammar checks the
+    # line against it (an unknown flag, a missing required one or a bad value answers with the usage line and runs nothing) and then hands the words to the function unchanged.
+    # None: the verb is not typed yet (its help says "Flags: run with --help"); {} is a verb that takes no flag.
+    options: dict[str, Any] | None = None
 
     def runs_locally(self, argv) -> bool:
         """True when this run touches nothing but local files: a local verb, or ``local_with`` given without any of ``cloud_with``."""
@@ -364,6 +369,10 @@ class Verb:
         """Every flag the verb accepts, spelled without dashes, mapped to the tool argument it fills: the schema's arguments minus the positionals and fixed
         values, plus each positional's label (``--id``)."""
         positional = {item.name for item in self.positionals}
+        if self.cli_function:
+            result = {name: name for name in (self.options or {}) if name not in positional}
+            result.update({item.label: item.name for item in self.positionals})
+            return result
         result = {self.flag_name(name): name for name in self.command.schema_for(False)["properties"] if name not in positional and name not in self.fixed}
         result.update({item.label: item.name for item in self.positionals})
         if cli:

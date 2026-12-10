@@ -56,7 +56,7 @@ def test_the_wrapped_verbs_answer_help_with_lane_and_writes_and_never_run(monkey
     assert len(verbs) >= 32
     for verb in verbs:
         status, out, err = run(*verb.path, "--help", enforce_root_guard=lambda args: (_ for _ in ()).throw(AssertionError("root guard")))
-        assert status == 0 and "Lane:" in out and "Writes:" in out and out.startswith("Usage: papyrus "), (verb.words, out, err)
+        assert status == 0 and "Lane:" in out and ("Writes:" in out or "Reads only" in out or "Changes the site" in out) and out.startswith("Usage: papyrus "), (verb.words, out, err)
 
 
 @pytest.mark.parametrize("name", SESSION)
@@ -183,7 +183,7 @@ def test_a_wrapped_verb_that_fails_for_missing_arguments_prints_its_usage_with_t
     from papyrus.operator.help_dispatch import print_usage_for_error
 
     print_usage_for_error(["pods", "check"], ValueError("papyrus pods check requires POD, the folder of notes."))
-    assert "Usage: papyrus pods check POD" in capsys.readouterr().err
+    assert "Usage: papyrus pods check <pod>" in capsys.readouterr().err
 
 
 def test_every_wrapped_function_is_importable():

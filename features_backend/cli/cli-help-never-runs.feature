@@ -20,6 +20,13 @@ Feature: Asking any command for help never runs it
     And the output starts with "Usage: papyrus system content list-published"
     And nothing was touched
 
+  Scenario: An operator command with a flag it does not take answers with its usage line and runs nothing
+    Given a world where touching a backend client, the network or a file fails the test
+    When the operator runs "papyrus pods load ./notes --bogus"
+    Then the exit code is 2
+    And the error says "Unknown flag '--bogus'." and shows the usage line "papyrus pods load <pod> [--dry-run] [--tenant VALUE]"
+    And nothing was touched
+
   Scenario: A nested group lists its commands
     Given a world where touching a backend client, the network or a file fails the test
     When the operator runs "papyrus system pages --help"

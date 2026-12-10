@@ -777,11 +777,11 @@ A folder of Markdown notes as a pod: create, check and load.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus pods create [FLAGS...]` | Start a level 1 pod in a folder. | cli | CLI only |
-| `papyrus pods generate-ids [FLAGS...]` | Print new permanent ids for notes. | cli | CLI only |
-| `papyrus pods check [FLAGS...]` | Report a pod's level and every problem. | cli | CLI only |
-| `papyrus pods build [FLAGS...]` | Refuses a pod that names a site; nothing is built. | cli | CLI only |
-| `papyrus pods load [FLAGS...]` | Load a pod's notes into a site as private newsroom data. | cli | CLI only |
+| `papyrus pods create <pod> --id-base VALUE [--namespace VALUE]` | Start a level 1 pod in a folder. | cli | CLI only |
+| `papyrus pods generate-ids <pod> [<n>]` | Print new permanent ids for notes. | cli | CLI only |
+| `papyrus pods check <pod>` | Report a pod's level and every problem. | cli | CLI only |
+| `papyrus pods build <pod>` | Refuses a pod that names a site; nothing is built. | cli | CLI only |
+| `papyrus pods load <pod> [--dry-run] [--tenant VALUE]` | Load a pod's notes into a site as private newsroom data. | cli | CLI only |
 <!-- /generated:commands:pods -->
 
 ### images
