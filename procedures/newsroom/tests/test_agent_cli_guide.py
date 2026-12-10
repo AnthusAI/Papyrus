@@ -82,7 +82,7 @@ def usage_text(path: list[str]) -> str:
 
     if path == ["guide"]:
         return GUIDE_USAGE
-    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH and not BY_PATH[tuple(path)].cli_function:
+    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH and (not BY_PATH[tuple(path)].cli_function or BY_PATH[tuple(path)].options is not None):
         return usage_line(BY_PATH[tuple(path)], True)
     entry = usage_for_path(path)
     return entry.render() if entry is not None else ""
@@ -231,20 +231,19 @@ def run_main(args: list[str]) -> tuple[int, str, str]:
     return status, out.getvalue(), err.getvalue()
 
 
-@pytest.mark.parametrize("args", [["references", "create-from-catalog"], ["references", "make-catalog"]])
-def test_a_bare_command_prints_usage_with_the_error(args, monkeypatch):
+@pytest.mark.parametrize("args, missing", [(["references", "create-from-catalog"], "--catalog"), (["references", "make-catalog"], "--input")])
+def test_a_bare_command_prints_usage_with_the_error(args, missing, monkeypatch):
     monkeypatch.delenv("PAPYRUS_SITE", raising=False)
     status, out, err = run_main(args)
     assert status != 0
     assert err.count(f"Usage: papyrus {' '.join(args)}") == 1, err
-    assert "Lane:" in err and "Writes:" in err
-    assert re.search(r"requires|required|is required", err.split("Recipe:")[-1]), err
+    assert f"Missing {missing}." in err, err
 
 
 def test_a_command_missing_one_flag_prints_usage_with_the_error(monkeypatch, tmp_path):
     status, out, err = run_main(["references", "make-catalog", "--input", str(tmp_path / "sources.txt")])
     assert status != 0
-    assert "Usage: papyrus references make-catalog" in err and "requires --output" in err
+    assert "Usage: papyrus references make-catalog" in err and "Missing --output." in err
 
 
 def test_papyrus_guide_lists_and_prints_tasks():

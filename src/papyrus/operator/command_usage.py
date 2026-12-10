@@ -68,28 +68,6 @@ def _e(path: str, summary: str, usage: str, lane: str, writes: str, guide: str =
 
 
 _ENTRIES = dict([
-  # ---- references: find -------------------------------------------------------------------------------------------
-  _e("references add-to-local-pod", "Register a Reference in the local pod only (a developer's Kanbus pod; it does not touch a site).",
-     "[--url URL] [--title TEXT] [--status pending] [--why TEXT] [--story ID] [--corpus-key KEY] [--id ID] [--backend local|cloud]", "both", "writes", ""),
-  # ---- references: file from URLs ---------------------------------------------------------------------------------
-  _e("references make-catalog", "Turn a text file of URLs into a catalog.json (local file only; nothing is sent to a site).",
-     "--input SOURCES_FILE --output CATALOG.json", "both", "local", "curate-references"),
-  _e("references prepare-catalog", "Add steering-config defaults to a catalog. Needs a local steering config: do not use it signed in.",
-     "--catalog CATALOG.json --output PREPARED.json --corpus-key KEY [--config STEERING.yml]", "operator", "local", "curate-references"),
-  _e("references create-from-catalog", "File the catalog's sources as pending References. Safe to re-run: the id comes from the URL.",
-     "--catalog CATALOG.json [--corpus-key PUBLICATION_KEY] [--status pending] [--ingestion-rationale TEXT] [--config STEERING.yml] [--dry-run]  "
-     "(signed in, every item holds only source_uri, item_id, title, media_type, ingestion_rationale; set PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300)", "both", _DRY, "curate-references"),
-  _e("references create-from-catalog-split", "Operator: split a catalog into research and news corpora, then register each.",
-     "--catalog CATALOG.json [--config STEERING.yml] [--research-corpus-key KEY] [--news-corpus-key KEY] [--dry-run]", "operator", _DRY, ""),
-  # ---- references: the signed-in workers that read a connection the platforms answer (legacy-routes slice) ---------
-  _e("references capture-transcripts", "Read the transcripts of videos that have no captured content and save them, as the signed-in editor (no AWS credentials). Run it on a non-cloud connection: YouTube refuses cloud addresses.",
-     "[--site SITE] [--corpus-key KEY[,KEY...]] [--status pending|accepted|rejected|all[,...]] [--limit N] [--pace SECONDS] [--dry-run]", "editor", _DRY),
-  _e("references repair-titles", "Give References whose title is a web address the page's real title, as the signed-in editor (no AWS credentials). Previews by default.",
-     "[--site SITE] [--corpus-key KEY[,KEY...]] [--status pending|accepted|rejected|all[,...]] [--limit N] [--pace SECONDS] [--fetch] [--write]  (--write records titles already stored with the Reference; --fetch, with --write, reads the pages of the rest)",
-     "editor", "write-flag"),
-  _e("references capture-thumbnails", "Give each video Reference its own thumbnail, copied into the site's media storage and recorded on the Reference, as the signed-in editor (no AWS credentials). Previews by default; run it on a connection the video platforms answer.",
-     "[--site SITE] [--corpus-key KEY[,KEY...]] [--status pending|accepted|rejected|all[,...]] [--limit N] [--pace SECONDS] [--bucket BUCKET] [--identity-pool-id ID] [--write]", "editor", "write-flag"),
-  _e("references audit-relevance", "Audit the Cyclotron's relevance predictions against the decisions people made. Reads every Reference.", "[--json]", "both", "reads"),
   # ---- guidelines: the editorial policies (the old `editorial` commands) -------------------------------------------
   _e("guidelines show-policy-pack", "Print the site's effective policy pack for a desk.", "[--section KEY] [--language TAG] [--output FILE]", "both", "reads"),
   _e("guidelines import-style-profile", "Add a style profile's controls to the site as editorial policies.", "--profile STYLE-PROFILE.yml [--replace]", "both", "writes"),
@@ -100,23 +78,6 @@ _ENTRIES = dict([
   _e("guidelines export-policies", "Write the site's publication policies as a policy-pack-v1 file.", "--file PACK [--language TAG] [--pack-id ID] [--pack-version V] [--publication KEY]", "both", "reads"),
   _e("guidelines apply-copy-edits", "Apply a policy's mechanical fixes to a Story version as a new version, attach rewrite options for the rest, and raise a review.",
      "--story LINEAGE [--version ID] [--no-suggest] [--dry-run] [--json]", "both", _DRY),
-  # ---- references: tag and link -----------------------------------------------------------------------------------
-  _e("references create-concept", "Make a concept and tag a Reference with it (the only way an editor makes a concept).",
-     "REF --concept NAME [--display-name TEXT] [--note TEXT] [--dry-run]  (a concept is tagged with tagged_with; to tag with a concept that exists use `references concepts link`, "
-     "to link two References use `references related link`)", "editor", _DRY, "curate-references"),
-  _e("references list-link-problems", "List Reference concept tags that are not the official shape (legacy related_to, no public page).",
-     "(--reference ID|LINEAGE | --corpus-id ID) [--json]", "both", "reads", "checks"),
-  _e("references assign-sections-automatically", "Give each accepted Reference with no section (and no person's clear) the section the site cyclotron is sure of, by the threshold learned from the approved Section proof.",
-     "[--config STEERING.yml] [--doctrine DOCTRINE.yml] [--all] [--worker NAME] [--dry-run] [--json]  (--doctrine is required unless --dry-run)", "both", _DRY, ""),
-  _e("references promote-to-article", "Promote a Reference into a section.", "REFERENCE --section SECTION [--actor-label NAME] [--dry-run]", "operator", _DRY, ""),
-  _e("references suggest-links", "Suggest related References and concepts from the vector index, written as `suggested` links.",
-     "--corpus-id ID --reference-id ID [--dry-run]  (needs PAPYRUS_S3_VECTOR_INDEX_ARN: fails signed in; editors use `stories links suggest` and `knowledge related list`)",
-     "operator", _DRY, "find"),
-  _e("references accept-automatically", "Run the router's automatic acceptance against one site.", "--site KEY [--corpus-key KEY] [--positive-label LABEL] [--precision P] [--latency-quantile Q] [--dry-run]", "operator", _DRY, ""),
-  _e("references accept-linked", "Accept every pending Reference that is already linked to a Story, a concept or another Reference (the rule new links follow on their own).",
-     "--corpus-key KEY[,KEY...] [--agent YOUR_NAME] [--dry-run] [--json]", "both", _DRY, ""),
-  _e("references queue-predictions", "Queue a Cyclotron prediction for every pending Reference that has none.", "(--site KEY | --corpus-key KEY[,KEY...]) [--dry-run]", "operator", _DRY, ""),
-  _e("references list-predictions", "List Cyclotron predictions for a corpus's References.", "--corpus-key KEY [--status STATUS] [--limit N] [--category-set ID] [--config STEERING.yml]", "operator", "reads", ""),
   # ---- stories ----------------------------------------------------------------------------------------------------
   _e("stories export-files", "Write a Story's stored body and front matter to two files, exactly what `stories save-revision` takes back. Read only.",
      "--story LINEAGE --body-file FILE --front-matter-file FILE [--version N] [--json]", "both", "reads", "write-story"),

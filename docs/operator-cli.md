@@ -345,82 +345,82 @@ Sources the newsroom has collected, to accept or reject.
 | `papyrus references concepts link <id> --concept VALUE [--note VALUE]` | Tag a Reference with an accepted Concept. | editorial | MCP and CLI |
 | `papyrus references concepts unlink <id> --concept VALUE [--note VALUE]` | Remove a Concept tag from a Reference. | editorial | MCP and CLI |
 | `papyrus references related link <id> --to VALUE [--predicate related_to|cites|supports|contradicts] [--note VALUE]` | Link a Reference to another Reference. | editorial | MCP and CLI |
-| `papyrus references create-concept [FLAGS...]` | Make a Concept and tag a Reference with it. | cli | CLI only |
-| `papyrus references add-to-local-pod [FLAGS...]` | Register a Reference in the local pod; no site is touched. | cli | CLI only |
-| `papyrus references make-catalog [FLAGS...]` | Turn a text file of URLs into a catalog file. | cli | CLI only |
-| `papyrus references prepare-catalog [FLAGS...]` | Add steering-config defaults to a catalog. | operator | CLI only |
-| `papyrus references create-from-catalog [FLAGS...]` | File a catalog's sources as pending References. | cli | CLI only |
-| `papyrus references create-from-catalog-split [FLAGS...]` | Split a catalog into research and news corpora and file each. | operator | CLI only |
-| `papyrus references capture-transcripts [FLAGS...]` | Capture the transcripts of video References. | cli | CLI only |
-| `papyrus references capture-thumbnails [FLAGS...]` | Capture thumbnails for References that have none. | cli | CLI only |
-| `papyrus references discover-cited-sources [FLAGS...]` | Find the sources that accepted References cite. | operator | CLI only |
-| `papyrus references fetch-source-documents [FLAGS...]` | Fetch the documents behind References, ready to extract text. | operator | CLI only |
-| `papyrus references fetch-queued-pdf-sources [FLAGS...]` | Fetch the queued PDF sources, ready to extract text. | operator | CLI only |
-| `papyrus references resolve-citation-stubs [FLAGS...]` | Turn citation stubs into full References. | operator | CLI only |
-| `papyrus references retire-citation-stubs [FLAGS...]` | Retire the citation stubs that were resolved or are junk. | operator | CLI only |
-| `papyrus references extract-text [FLAGS...]` | Extract the text of References from their fetched documents. | operator | CLI only |
-| `papyrus references extract-queued-pdf-text [FLAGS...]` | Extract the text of the queued PDF sources. | operator | CLI only |
-| `papyrus references extract-text-now [FLAGS...]` | Extract the text of one Reference now. | operator | CLI only |
-| `papyrus references attach-extracted-text [FLAGS...]` | Attach extracted text to its References. | operator | CLI only |
-| `papyrus references filter-extracted-text [FLAGS...]` | Filter boilerplate out of extracted text. | operator | CLI only |
-| `papyrus references generate-metadata-from-text [FLAGS...]` | Fill in a Reference's metadata from its extracted text. | operator | CLI only |
-| `papyrus references recount-citations [FLAGS...]` | Recount how often each Reference is cited. | operator | CLI only |
-| `papyrus references merge-duplicate-identifiers [FLAGS...]` | Merge Reference identifiers that name the same work. | operator | CLI only |
-| `papyrus references show-process-status [FLAGS...]` | Show how far the source-processing pipeline has got. | operator | CLI only |
-| `papyrus references create-accession-assignments [FLAGS...]` | Create the assignments that accession sources. | operator | CLI only |
-| `papyrus references run-accession-now [FLAGS...]` | Accession sources now, without waiting for an assignment. | operator | CLI only |
-| `papyrus references backfill-doi-now [FLAGS...]` | Look up missing DOIs now. | operator | CLI only |
-| `papyrus references backfill-identifiers-now [FLAGS...]` | Look up missing identifiers now. | operator | CLI only |
-| `papyrus references create-doi-backfill-assignment [FLAGS...]` | Create the assignment that looks up missing DOIs. | operator | CLI only |
-| `papyrus references execute-doi-backfill [FLAGS...]` | Run a DOI backfill assignment. | operator | CLI only |
-| `papyrus references create-identifier-backfill-assignment [FLAGS...]` | Create the assignment that looks up identifiers. | operator | CLI only |
-| `papyrus references execute-identifier-backfill [FLAGS...]` | Run an identifier backfill assignment. | operator | CLI only |
-| `papyrus references repair-titles [FLAGS...]` | Repair References whose title is a placeholder. | cli | CLI only |
-| `papyrus references resolve-subtitles [FLAGS...]` | Split each Reference's title from its subtitle. | operator | CLI only |
-| `papyrus references show-summary [FLAGS...]` | Show the stored summaries of References. | operator | CLI only |
-| `papyrus references refresh-summary [FLAGS...]` | Write a new summary for one Reference. | operator | CLI only |
-| `papyrus references summarize-corpus [FLAGS...]` | Write summaries for every Reference that has none. | operator | CLI only |
-| `papyrus references delete-legacy-summaries [FLAGS...]` | Delete summaries written in the old format. | operator | CLI only |
-| `papyrus references enrich-images [FLAGS...]` | Find an image for each Reference that has none. | operator | CLI only |
-| `papyrus references queue-enrichment [FLAGS...]` | Queue image enrichment for References that need it. | operator | CLI only |
-| `papyrus references accept-linked [FLAGS...]` | Accept every pending Reference already linked to a Story or Concept. | cli | CLI only |
-| `papyrus references promote-to-article [FLAGS...]` | Save a draft article from a monitor record's Reference. | operator | CLI only |
-| `papyrus references suggest-links [FLAGS...]` | Suggest related References and Concepts from the vector index. | operator | CLI only |
-| `papyrus references accept-automatically [FLAGS...]` | Run the router's automatic acceptance against one site. | operator | CLI only |
-| `papyrus references assign-sections-automatically [FLAGS...]` | Give accepted References the section the site is sure of. | cli | CLI only |
-| `papyrus references curate [FLAGS...]` | Curate a corpus's References with the site's rules. | operator | CLI only |
-| `papyrus references curate-recent [FLAGS...]` | Curate the References that arrived recently. | operator | CLI only |
-| `papyrus references curate-quality [FLAGS...]` | Check the quality of curation decisions. | operator | CLI only |
-| `papyrus references review-curation [FLAGS...]` | Review how curation decided a set of References. | operator | CLI only |
-| `papyrus references review-classification [FLAGS...]` | Review how References were classified. | operator | CLI only |
-| `papyrus references decide-relevance [FLAGS...]` | Decide each pending Reference's relevance. | operator | CLI only |
-| `papyrus references decide-site-sections [FLAGS...]` | Decide each accepted Reference's section. | operator | CLI only |
-| `papyrus references queue-predictions [FLAGS...]` | Queue a Cyclotron prediction for each pending Reference. | operator | CLI only |
-| `papyrus references list-predictions [FLAGS...]` | List the Cyclotron's predictions for a corpus. | operator | CLI only |
-| `papyrus references audit-relevance [FLAGS...]` | Audit the relevance decisions against people's decisions. | cli | CLI only |
-| `papyrus references retire-junk-suggestions [FLAGS...]` | Retire suggested links that are junk. | operator | CLI only |
-| `papyrus references export-analysis-manifest [FLAGS...]` | Export the manifest an analysis run reads. | operator | CLI only |
-| `papyrus references export-scope-training [FLAGS...]` | Export the training set for the scope classifier. | operator | CLI only |
-| `papyrus references export-relevance-recording [FLAGS...]` | Export a recording of relevance decisions. | operator | CLI only |
-| `papyrus references freeze-priming-held-out [FLAGS...]` | Freeze the held-out set for a priming proof. | operator | CLI only |
-| `papyrus references freeze-priming-cross-validation [FLAGS...]` | Freeze the folds for a cross-validated priming proof. | operator | CLI only |
-| `papyrus references prove-priming [FLAGS...]` | Prove priming helps on the held-out set. | operator | CLI only |
-| `papyrus references prove-priming-cross-validated [FLAGS...]` | Prove priming helps across the frozen folds. | operator | CLI only |
-| `papyrus references prove-site-sections [FLAGS...]` | Prove the section classifier against people's decisions. | operator | CLI only |
-| `papyrus references list-duplicates [FLAGS...]` | List References that duplicate each other. | operator | CLI only |
-| `papyrus references list-link-problems [FLAGS...]` | List Concept tags that are not the official shape. | cli | CLI only |
-| `papyrus references add-label [FLAGS...]` | Give a Reference an authoritative label. | operator | CLI only |
-| `papyrus references remove-label [FLAGS...]` | Remove an authoritative label from a Reference. | operator | CLI only |
-| `papyrus references list-labels [FLAGS...]` | List the authoritative labels of References. | operator | CLI only |
-| `papyrus references backfill-corpus-storage-paths [FLAGS...]` | Fill in each Reference's storage path in its corpus. | operator | CLI only |
-| `papyrus references backfill-feed-keys [FLAGS...]` | Fill in the feed key of each Reference. | operator | CLI only |
-| `papyrus references backfill-medium [FLAGS...]` | Fill in the medium of each Reference. | operator | CLI only |
-| `papyrus references backfill-monitor-deliveries [FLAGS...]` | Copy each delivery's monitor and details onto its Reference. | operator | CLI only |
-| `papyrus references backfill-public-fields [FLAGS...]` | Fill in the public fields of each Reference. | operator | CLI only |
-| `papyrus references backfill-publication-dates [FLAGS...]` | Fill in each Reference's publication date. | operator | CLI only |
-| `papyrus references backfill-reviewed-feed-key [FLAGS...]` | Fill in the reviewed feed key of each Reference. | operator | CLI only |
-| `papyrus references backfill-vote-details [FLAGS...]` | Copy each Reference's vote details to its record. | operator | CLI only |
-| `papyrus references backfill-word-index [FLAGS...]` | Rebuild the word index of each Reference. | operator | CLI only |
+| `papyrus references create-concept <REF> --concept VALUE [--display-name VALUE] [--predicate VALUE] [--note VALUE] [--dry-run]` | Make a Concept and tag a Reference with it. | cli | CLI only |
+| `papyrus references add-to-local-pod --url VALUE --title VALUE [--status VALUE] [--why VALUE] [--story VALUE] [--corpus-key VALUE] [--id VALUE] [--backend VALUE]` | Register a Reference in the local pod; no site is touched. | cli | CLI only |
+| `papyrus references make-catalog --input VALUE --output VALUE` | Turn a text file of URLs into a catalog file. | cli | CLI only |
+| `papyrus references prepare-catalog --catalog VALUE --output VALUE --corpus-key VALUE [--config VALUE]` | Add steering-config defaults to a catalog. | operator | CLI only |
+| `papyrus references create-from-catalog --catalog VALUE [--config VALUE] [--status VALUE] [--reason-code VALUE] [--ingestion-rationale VALUE] [--note VALUE] [--actor VALUE] [--classifier VALUE] [--skip-existing VALUE] [--title-subtitle-enrichment VALUE] [--dry-run] [--corpus-key VALUE]` | File a catalog's sources as pending References. | cli | CLI only |
+| `papyrus references create-from-catalog-split --catalog VALUE [--config VALUE] [--status VALUE] [--reason-code VALUE] [--ingestion-rationale VALUE] [--note VALUE] [--actor VALUE] [--classifier VALUE] [--skip-existing VALUE] [--title-subtitle-enrichment VALUE] [--dry-run] [--corpus-key VALUE] [--research-corpus-key VALUE] [--news-corpus-key VALUE]` | Split a catalog into research and news corpora and file each. | operator | CLI only |
+| `papyrus references capture-transcripts [--site VALUE] [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--dry-run]` | Capture the transcripts of video References. | cli | CLI only |
+| `papyrus references capture-thumbnails [--site VALUE] [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--bucket VALUE] [--identity-pool-id VALUE] [--write]` | Capture thumbnails for References that have none. | cli | CLI only |
+| `papyrus references discover-cited-sources [--config VALUE] [--anchor-corpus-key VALUE] [--corpus-key VALUE] [--query VALUE] [--run-id VALUE] [--from-year N] [--to-year N] [--anchor-limit N] [--feed-limit N] [--output VALUE]` | Find the sources that accepted References cite. | operator | CLI only |
+| `papyrus references fetch-source-documents [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--actor VALUE] [--max-count N] [--force] [--bucket VALUE] [--pdf-only]` | Fetch the documents behind References, ready to extract text. | operator | CLI only |
+| `papyrus references fetch-queued-pdf-sources [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--actor VALUE] [--max-count N] [--force] [--bucket VALUE] [--pdf-only]` | Fetch the queued PDF sources, ready to extract text. | operator | CLI only |
+| `papyrus references resolve-citation-stubs [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--max-count N] [--force] [--promote-external-id]` | Turn citation stubs into full References. | operator | CLI only |
+| `papyrus references retire-citation-stubs --corpus-key VALUE [--dry-run]` | Retire the citation stubs that were resolved or are junk. | operator | CLI only |
+| `papyrus references extract-text [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--actor VALUE] [--max-count N] [--force] [--bucket VALUE] [--model VALUE] [--pdf-only] [--grobid-url VALUE]` | Extract the text of References from their fetched documents. | operator | CLI only |
+| `papyrus references extract-queued-pdf-text [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--actor VALUE] [--max-count N] [--force] [--bucket VALUE] [--model VALUE] [--pdf-only] [--grobid-url VALUE]` | Extract the text of the queued PDF sources. | operator | CLI only |
+| `papyrus references extract-text-now --corpus-key VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--claim-ttl-seconds N] [--config VALUE] [--run-id VALUE] [--stage VALUE] [--configuration VALUE] [--force] [--max-workers N] [--biblicus-workdir VALUE]` | Extract the text of one Reference now. | operator | CLI only |
+| `papyrus references attach-extracted-text --corpus-key VALUE [--config VALUE] [--actor VALUE] [--max-count N] [--limit N] [--dry-run]` | Attach extracted text to its References. | operator | CLI only |
+| `papyrus references filter-extracted-text [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--actor VALUE] [--max-count N] [--force VALUE] [--bucket VALUE] [--model VALUE] [--metadata-from-text VALUE] [--metadata-model VALUE]` | Filter boilerplate out of extracted text. | operator | CLI only |
+| `papyrus references generate-metadata-from-text [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--max-count N] [--model VALUE] [--bucket VALUE]` | Fill in a Reference's metadata from its extracted text. | operator | CLI only |
+| `papyrus references recount-citations [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N]` | Recount how often each Reference is cited. | operator | CLI only |
+| `papyrus references merge-duplicate-identifiers [--config VALUE] [--corpus-key VALUE] [--reference VALUE] [--external-item-id VALUE] [--status all|pending|accepted|rejected|archived] [--dry-run] [--limit N] [--force]` | Merge Reference identifiers that name the same work. | operator | CLI only |
+| `papyrus references show-process-status --corpus-key VALUE [--config VALUE] [--status all|pending|accepted|rejected|archived] [--limit N]` | Show how far the source-processing pipeline has got. | operator | CLI only |
+| `papyrus references create-accession-assignments --corpus-key VALUE [--config VALUE] [--status pending|accepted|rejected|archived] [--actor VALUE] [--dry-run]` | Create the assignments that accession sources. | operator | CLI only |
+| `papyrus references run-accession-now --reference VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--claim-ttl-seconds N] [--config VALUE] [--corpus-key VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--download-uri VALUE] [--sync-s3] [--sync-s3-apply] [--json]` | Accession sources now, without waiting for an assignment. | operator | CLI only |
+| `papyrus references backfill-doi-now --corpus-key VALUE [--config VALUE] [--types VALUE] [--run-id VALUE] [--use-llm] [--only-missing VALUE] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--persist-sidecars VALUE] [--progress-every N] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--claim-ttl-seconds N] [--only-missing-doi VALUE]` | Look up missing DOIs now. | operator | CLI only |
+| `papyrus references backfill-identifiers-now --corpus-key VALUE [--config VALUE] [--types VALUE] [--run-id VALUE] [--use-llm] [--only-missing VALUE] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--persist-sidecars VALUE] [--progress-every N] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--claim-ttl-seconds N]` | Look up missing identifiers now. | operator | CLI only |
+| `papyrus references create-doi-backfill-assignment --corpus-key VALUE [--config VALUE] [--types VALUE] [--run-id VALUE] [--use-llm] [--only-missing VALUE] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--persist-sidecars VALUE] [--progress-every N] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--actor VALUE] [--only-missing-doi VALUE] [--dry-run]` | Create the assignment that looks up missing DOIs. | operator | CLI only |
+| `papyrus references execute-doi-backfill --assignment VALUE [--run-id VALUE] [--max-count N] [--scan-limit N] [--llm-model VALUE] [--only-missing-doi VALUE]` | Run a DOI backfill assignment. | operator | CLI only |
+| `papyrus references create-identifier-backfill-assignment --corpus-key VALUE [--config VALUE] [--types VALUE] [--run-id VALUE] [--use-llm] [--only-missing VALUE] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--persist-sidecars VALUE] [--progress-every N] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--actor VALUE] [--dry-run]` | Create the assignment that looks up identifiers. | operator | CLI only |
+| `papyrus references execute-identifier-backfill --assignment VALUE [--run-id VALUE] [--max-count N] [--scan-limit N] [--llm-model VALUE]` | Run an identifier backfill assignment. | operator | CLI only |
+| `papyrus references repair-titles [--site VALUE] [--corpus-key VALUE] [--status VALUE] [--limit N] [--pace N] [--fetch] [--write]` | Repair References whose title is a placeholder. | cli | CLI only |
+| `papyrus references resolve-subtitles <resolve|batch|enrich-catalog> [--reference VALUE] [--corpus-key VALUE] [--status VALUE] [--max-count N] [--model VALUE] [--web-search VALUE] [--only-missing VALUE] [--scan-limit N] [--source-text VALUE] [--source-text-file VALUE] [--dry-run] [--refresh] [--summary VALUE] [--summary-max-tokens N] [--refresh-summary] [--persist-local-metadata VALUE] [--vector-sync VALUE] [--catalog VALUE] [--output VALUE]` | Split each Reference's title from its subtitle. | operator | CLI only |
+| `papyrus references show-summary --reference VALUE [--max-tokens N]` | Show the stored summaries of References. | operator | CLI only |
+| `papyrus references refresh-summary --reference VALUE [--max-tokens N] [--summary-text VALUE] [--source-text VALUE] [--source-text-file VALUE] [--model VALUE] [--dry-run] [--refresh]` | Write a new summary for one Reference. | operator | CLI only |
+| `papyrus references summarize-corpus --corpus-key VALUE [--budgets VALUE] [--only-missing VALUE] [--max-count N] [--max-parallel N] [--scan-limit N] [--model VALUE] [--dry-run] [--refresh]` | Write summaries for every Reference that has none. | operator | CLI only |
+| `papyrus references delete-legacy-summaries --reference VALUE [--dry-run]` | Delete summaries written in the old format. | operator | CLI only |
+| `papyrus references enrich-images [--corpus VALUE] [--limit N] [--refresh] [--dry-run]` | Find an image for each Reference that has none. | operator | CLI only |
+| `papyrus references queue-enrichment [--site VALUE] [--corpus-key VALUE] [--dry-run]` | Queue image enrichment for References that need it. | operator | CLI only |
+| `papyrus references accept-linked --corpus-key VALUE [--agent VALUE] [--dry-run] [--json]` | Accept every pending Reference already linked to a Story or Concept. | cli | CLI only |
+| `papyrus references promote-to-article [<reference>] --section VALUE [--actor-label VALUE] [--dry-run]` | Save a draft article from a monitor record's Reference. | operator | CLI only |
+| `papyrus references suggest-links --corpus-id VALUE --reference-id VALUE [--dry-run]` | Suggest related References and Concepts from the vector index. | operator | CLI only |
+| `papyrus references accept-automatically --site VALUE [--corpus-key VALUE] [--positive-label VALUE] [--precision N] [--latency-quantile N] [--dry-run]` | Run the router's automatic acceptance against one site. | operator | CLI only |
+| `papyrus references assign-sections-automatically [--config VALUE] [--doctrine VALUE] [--all] [--worker VALUE] [--dry-run] [--json]` | Give accepted References the section the site is sure of. | cli | CLI only |
+| `papyrus references curate --corpus VALUE [--status pending|accepted|rejected|archived|all] [--limit N] [--force] [--dry-run] [--start-grobid] [--grobid-url VALUE] [--json]` | Curate a corpus's References with the site's rules. | operator | CLI only |
+| `papyrus references curate-recent --corpus-key VALUE [--reference VALUE] [--since-hours N] [--since VALUE] [--all] [--max-count N] [--scan-limit N] [--max-parallel N] [--model VALUE] [--summary-max-tokens N] [--refresh-summary] [--actor-label VALUE] [--resume VALUE] [--dry-run] [--pick-only] [--json]` | Curate the References that arrived recently. | operator | CLI only |
+| `papyrus references curate-quality <set|assess|assess-batch|get|list> [--reference VALUE] [--rating N] [--min-rating N] [--note VALUE] [--actor-label VALUE] [--dry-run] [--refresh] [--persist-local-metadata VALUE] [--model VALUE] [--source-text VALUE] [--source-text-file VALUE] [--corpus-key VALUE] [--max-count N] [--status VALUE] [--only-missing VALUE] [--scan-limit N] [--limit N]` | Check the quality of curation decisions. | operator | CLI only |
+| `papyrus references review-curation --action VALUE [--reference VALUE] [--reference-id VALUE] [--note VALUE] [--reason-code VALUE] [--reason-code VALUE] [--actor VALUE] [--section VALUE] [--section-id VALUE]` | Review how curation decided a set of References. | operator | CLI only |
+| `papyrus references review-classification --action VALUE [--relation VALUE] [--relation-id VALUE] [--note VALUE]` | Review how References were classified. | operator | CLI only |
+| `papyrus references decide-relevance [--config VALUE] [--doctrine VALUE] [--max-count N] [--worker VALUE] [--apply] [--json] [--sample N] [--seed VALUE] [--sample-include-housekeeping] [--sample-list VALUE] [--sample-manifest VALUE]` | Decide each pending Reference's relevance. | operator | CLI only |
+| `papyrus references decide-site-sections [--config VALUE] [--doctrine VALUE] [--sections-file VALUE] [--tenant VALUE] [--max-count N] [--worker VALUE] [--apply] [--json]` | Decide each accepted Reference's section. | operator | CLI only |
+| `papyrus references queue-predictions [--site VALUE] [--corpus-key VALUE] [--dry-run]` | Queue a Cyclotron prediction for each pending Reference. | operator | CLI only |
+| `papyrus references list-predictions [--corpus-key VALUE] [--status VALUE] [--limit N] [--category-set VALUE] [--config VALUE]` | List the Cyclotron's predictions for a corpus. | operator | CLI only |
+| `papyrus references audit-relevance [--json]` | Audit the relevance decisions against people's decisions. | cli | CLI only |
+| `papyrus references retire-junk-suggestions [--execute]` | Retire suggested links that are junk. | operator | CLI only |
+| `papyrus references export-analysis-manifest --output VALUE --corpus-key VALUE [--config VALUE]` | Export the manifest an analysis run reads. | operator | CLI only |
+| `papyrus references export-scope-training --output VALUE --corpus-key VALUE [--config VALUE]` | Export the training set for the scope classifier. | operator | CLI only |
+| `papyrus references export-relevance-recording --output VALUE [--config VALUE] [--doctrine VALUE] [--store VALUE] [--no-explanations] [--optimizer-price VALUE] [--optimizer-price-source VALUE]` | Export a recording of relevance decisions. | operator | CLI only |
+| `papyrus references freeze-priming-held-out --proof-id VALUE --output VALUE [--size N] [--config VALUE] [--doctrine VALUE]` | Freeze the held-out set for a priming proof. | operator | CLI only |
+| `papyrus references freeze-priming-cross-validation --proof-id VALUE --output VALUE [--folds N] [--config VALUE] [--doctrine VALUE]` | Freeze the folds for a cross-validated priming proof. | operator | CLI only |
+| `papyrus references prove-priming --held-out VALUE --teach-from reviews|catalog|both --output VALUE [--catalog VALUE] [--list-id VALUE] [--classifiers VALUE] [--schedule VALUE] [--config VALUE] [--doctrine VALUE]` | Prove priming helps on the held-out set. | operator | CLI only |
+| `papyrus references prove-priming-cross-validated --folds-file VALUE --output VALUE [--schedule VALUE] [--config VALUE] [--doctrine VALUE]` | Prove priming helps across the frozen folds. | operator | CLI only |
+| `papyrus references prove-site-sections --proof-id VALUE [--output VALUE] [--folds N] [--apply] [--config VALUE] [--sections-file VALUE] [--tenant VALUE]` | Prove the section classifier against people's decisions. | operator | CLI only |
+| `papyrus references list-duplicates [--format text|json] [--groups] [--skip-text-hashes]` | List References that duplicate each other. | operator | CLI only |
+| `papyrus references list-link-problems [--reference VALUE] [--corpus-id VALUE] [--legacy-only] [--json]` | List Concept tags that are not the official shape. | cli | CLI only |
+| `papyrus references add-label --reference VALUE --category VALUE --category-set VALUE --note VALUE [--actor VALUE] [--dry-run]` | Give a Reference an authoritative label. | operator | CLI only |
+| `papyrus references remove-label [--relation VALUE] [--relation-id VALUE] [--dry-run]` | Remove an authoritative label from a Reference. | operator | CLI only |
+| `papyrus references list-labels [--reference VALUE] [--category VALUE] [--category-set VALUE] [--limit N]` | List the authoritative labels of References. | operator | CLI only |
+| `papyrus references backfill-corpus-storage-paths [--reference VALUE] [--config VALUE] [--corpus-key VALUE] [--mirror-s3] [--dry-run]` | Fill in each Reference's storage path in its corpus. | operator | CLI only |
+| `papyrus references backfill-feed-keys [--site VALUE] [--corpus-key VALUE] [--all-corpora] [--positive-label VALUE] [--dry-run]` | Fill in the feed key of each Reference. | operator | CLI only |
+| `papyrus references backfill-medium [--site VALUE] [--corpus-key VALUE] [--all-corpora] [--write] [--dry-run]` | Fill in the medium of each Reference. | operator | CLI only |
+| `papyrus references backfill-monitor-deliveries [--dry-run]` | Copy each delivery's monitor and details onto its Reference. | operator | CLI only |
+| `papyrus references backfill-public-fields [--site VALUE] [--corpus-key VALUE] [--all-corpora] [--write] [--dry-run]` | Fill in the public fields of each Reference. | operator | CLI only |
+| `papyrus references backfill-publication-dates [--corpus-id VALUE] [--corpus VALUE] [--parallel N] [--dry-run] [--json]` | Fill in each Reference's publication date. | operator | CLI only |
+| `papyrus references backfill-reviewed-feed-key [--dry-run]` | Fill in the reviewed feed key of each Reference. | operator | CLI only |
+| `papyrus references backfill-vote-details [--human-authors VALUE] [--dry-run]` | Copy each Reference's vote details to its record. | operator | CLI only |
+| `papyrus references backfill-word-index [--site VALUE] [--corpus-key VALUE] [--all-corpora] [--write] [--dry-run] [--word-table VALUE] [--outputs VALUE]` | Rebuild the word index of each Reference. | operator | CLI only |
 | `papyrus references list [--status pending|accepted|rejected] [--section VALUE] [--min-stars N] [--min-prediction N] [--since VALUE] [--sort quality|recent|stars|prediction] [--limit N] [--next-token VALUE]` | List References best first. | editorial | MCP and CLI |
 | `papyrus references search <query...> [--status pending|accepted|rejected] [--section VALUE] [--min-stars N] [--min-prediction N] [--since VALUE] [--sort quality|recent|stars|prediction] [--limit N] [--next-token VALUE]` | Find References by the words in any text field, best first. | editorial | MCP and CLI |
 <!-- /generated:commands:references -->
