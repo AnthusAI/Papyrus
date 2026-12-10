@@ -1,0 +1,31 @@
+{
+  "id": "PPY-27f8fbd5-b3f4-4fac-9535-e1830af1db35",
+  "title": "Every site lists and searches Stories and References over MCP; discovery no longer depends on the agents feeds",
+  "description": "## Problem (Ryan, 2026-12-10)\nIn a Claude session on a site's MCP connector, \"What stories are there now?\" and \"Were there recent references filed today?\" could not be answered. The connector offered no way to list Stories or References, only to open one by id.\n\n## Cause\n`amplify/site-backend.ts` wires the per-site search document, which `stories list`, `stories search`, `references list` and `references search` read, only when `itemStreamArn` exists. That happens only when `feedsRun` is true: the agents feature flag is on, tenancy is dedicated, there is a tenant id, and this is not the bootstrap deploy. `hosted_commands.py` then drops the four DISCOVERY_COMMANDS wherever `PAPYRUS_SEARCH_DOCUMENT_BUCKET` is unset. Production on 2026-12-10: Machines on Machines has the bucket; Distinctive Mark, Shipped and Threat Intelligence do not, so on those three sites an editor can't list or search anything.\n\n## Design decisions and the reasoning behind them\n1. **Discovery is a core editor read, not part of the always-on agents.** Every site gets the search document and the four commands, whatever its agents flag or tenancy. The coupling came from reusing the agents' Item stream. It hides the most basic question an editor asks.\n2. **Enable the Item stream for the search document itself.** It's on whenever the search document is wired, not only when feeds run. Keep the existing two-readers-per-stream rule (amplify/agents/stream-readers.ts). On a site without feeds the search document is the only reader. The bootstrap deploy can still leave it out if resource limits require it, but the next deploy must add it, and nothing else gates it.\n3. **A site with no tenant id serves one publication by construction** (as hosted_commands already says), so the document works with an empty tenant id. Verify search_document and its handler accept that.\n4. **No silent removal for a missing bucket.** If a site is mid-deploy without the document, the command answers \"unavailable: the search document isn't built yet\" (the existing envelope) instead of vanishing from the grammar. A command that disappears leaves the agent guessing, which is what happened in Ryan's session.\n\n## Acceptance\n- In the synthesized backend for a site with agents off and no tenant id (Shipped-like) and for a site with agents on (MoM-like), the tools function has PAPYRUS_SEARCH_DOCUMENT_BUCKET and read access to search/v1/, and the search-document consumer and its Item stream mapping exist (CDK assertion tests).\n- hosted_commands no longer removes the four discovery commands for a missing bucket. Running one without the document gives the unavailable error. Gherkin through call_unified_tool.\n- `papyrus system search-document rebuild` works on a site with no tenant id (test).\n- The release notes list the per-site effect: DM, Shipped and TI gain an Item stream and the consumer, and the document is built by the existing post-deploy ensure step. Also list any resource-budget impact on the bootstrap stage.\n- After release: on each of the four production sites, `stories list` and `references list --since today` answer through MCP (live check, recorded on this issue).",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "79d3ba0c-ffd7-4b1d-b9c7-7c4b6f0aa040",
+      "author": "home",
+      "text": "Ryan's session got 'papyrus stories list is not available on this site' and no list verb in help: the hosted_commands removal for a missing search bucket, not a role or setting. Decision 4 makes that error say why instead of hiding the verb.",
+      "created_at": "2026-12-10T20:48:47.725548Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T20:48:35.325114Z",
+  "updated_at": "2026-12-10T20:48:47.725746Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
