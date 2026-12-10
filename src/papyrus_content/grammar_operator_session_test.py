@@ -136,7 +136,7 @@ def test_the_hosted_papyrus_tool_serves_figures_show_design_system(monkeypatch):
     stored = type("Stored", (), {})()
     monkeypatch.setattr(records, "open_records", lambda client=None: object())
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored if version != 9 else None)
-    monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
+    monkeypatch.setattr(design_system_cli, "describe_stored", lambda item, guide=False: DESIGN)
     staff = command_runner.StaffReads(client=object())
     result = command_runner.run_command(command_runner.Principal("staff", "ada", is_operator=False), "figures design show", {}, staff=staff)
     assert result["designSystem"] == DESIGN and "download-design-system" in result["next"]
@@ -150,7 +150,7 @@ def test_the_hosted_papyrus_tool_and_the_command_line_both_serve_the_design_syst
     stored = object()
     monkeypatch.setattr(records, "open_records", lambda client=None: object())
     monkeypatch.setattr(design_system_cli, "read_stored", lambda opened, version: stored)
-    monkeypatch.setattr(design_system_cli, "describe_stored", lambda item: DESIGN)
+    monkeypatch.setattr(design_system_cli, "describe_stored", lambda item, guide=False: DESIGN)
     staff = command_runner.StaffReads(object())
     tool = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus", {"command": "figures design show"}, staff=staff)
     assert tool["ok"] is True and tool["result"]["designSystem"] == DESIGN

@@ -824,7 +824,7 @@ Charts and diagrams, in light and dark.
 | `papyrus figures directive show <folder>` | Print the ::image line for a figure's Story. | editorial | CLI only |
 | `papyrus figures variants create <folder> --story VALUE --language VALUE [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only] [--save] [--reason VALUE] [--original VALUE] [--author-label VALUE] [--dry-run]` | Make a language variant of a figure (optional). | editorial | CLI only |
 | `papyrus figures variants save-revision --story VALUE --language VALUE --original VALUE --light VALUE --reason VALUE [--dark VALUE] [--alt VALUE] [--caption VALUE] [--author-label VALUE] [--dry-run]` | Save picture files as a figure's language variant. | editorial | CLI only |
-| `papyrus figures design show [--version N]` | Read the site's stored design system. | editorial | MCP and CLI |
+| `papyrus figures design show [--version N] [--guide]` | Read the site's stored design system. | editorial | MCP and CLI |
 | `papyrus figures download-design-system [FLAGS...]` | Write the stored design system into a folder. | cli | CLI only |
 | `papyrus figures publish-design-system [FLAGS...]` | Publish a design system folder as the site's next version. | cli | CLI only |
 <!-- /generated:commands:figures -->

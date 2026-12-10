@@ -76,7 +76,7 @@ def test_a_directory_design_system_loads_and_lists_its_examples(tmp_path):
     assert design_system.role_colors("light")["ink"] == "#111111"
 
 
-def test_a_design_system_can_come_from_any_source_with_the_three_methods():
+def test_a_design_system_can_come_from_any_source_with_the_four_methods():
     class InMemory:
         description = "in memory"
 
@@ -91,6 +91,9 @@ def test_a_design_system_can_come_from_any_source_with_the_three_methods():
 
         def list_examples(self):
             return []
+
+        def list_files(self):
+            return sorted(self.files)
 
     design_system = load_design_system(InMemory())
     assert design_system.canvas["diagram_width"] == 680 and design_system.source.description == "in memory"

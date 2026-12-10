@@ -7,7 +7,8 @@
 ``show-design-system`` is a typed read that also runs on the hosted tool (``staff_visuals.figure_show_design_system``); ``download-design-system`` reads what the signed-in
 site stores into a folder, and ``publish-design-system`` publishes a design system folder (the site repository's, at deploy) as the next version.
 A folder is ``mapping.json``, its tokens file, the fonts it names, ``examples/NAME/figure.svg`` + ``figure.json``, and an optional ``settings.json``
-(``{"requireDarkFigures": true}``). ``figures render`` uses the stored design system when it is given no ``--design-system`` folder.
+(``{"requireDarkFigures": true}``); or a design system in the native layout (``design-system.json``, ``figures.json``, ``tokens.json``, the brand book ``README.md``,
+``components/NAME/README.md``, the fonts and the examples), whose brand book and guidelines are kept as its guide (``figures design show --guide``). ``figures render`` uses the stored design system when it is given no ``--design-system`` folder.
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ from .design_system import DesignSystemError, DirectorySource
 NONE_SAYS = ("figures\tdesign-show\tnone\tThis site has no design system. Draw with `papyrus figures render FOLDER --neutral-default` and tell the person you did, or ask for one. "
              "A site repository publishes one with `papyrus figures publish-design-system DIR --reason TEXT`.")
 NEXT = "`papyrus figures download-design-system DIR` writes these files to a folder; `papyrus figures render FOLDER` draws with this design system."
+GUIDE_NEXT = "Read the guide before you draw: `papyrus figures design show --guide` prints the brand book and the component guidelines."
 
 
 def _folder_and_flags(tokens: list[str], command: str) -> tuple[str, dict]:
@@ -41,15 +43,19 @@ def _version(options: dict) -> int | None:
         raise ValueError("--version must be a version number.") from error
 
 
-def describe_stored(stored: "records.StoredDesignSystem") -> dict:
-    mapping = json.loads(stored.document["files"][records.MAPPING_FILE])
+def describe_stored(stored: "records.StoredDesignSystem", guide: bool = False) -> dict:
+    from .design_system import guide_order, is_guide_file, read_layout
+
+    layout, mapping, names = read_layout(stored.source)
+    guide_files = sorted((name for name in names if layout == "native" and is_guide_file(name)), key=guide_order)
     row = stored.row
     return {
         "publication": stored.document.get("publication"), "version": stored.version, "itemId": stored.reference["itemId"], "contentHash": stored.reference["contentHash"],
         "savedBy": row.get("versionCreatedBy"), "savedAt": row.get("versionCreatedAt"), "reason": row.get("changeReason"),
         "figureRoles": sorted(mapping.get("figure_roles", {})), "typeRoles": sorted(mapping.get("type_roles", {})), "canvas": mapping.get("canvas", {}),
         "files": sorted(stored.document["files"]), "fonts": stored.document.get("media") or {},
-        "examples": stored.source.list_examples(), "settings": stored.settings,
+        "examples": stored.source.list_examples(), "settings": stored.settings, "layout": layout, "guide": guide_files,
+        **({"guideText": {name: stored.source.read_text(name) for name in guide_files}} if guide else {}),
     }
 
 
@@ -74,8 +80,9 @@ def show_lines(info: dict | None) -> list[str]:
         f"figures\tdesign-show\tfonts\t{', '.join(f'{name} ({entry['byteSize']} bytes)' for name, entry in info['fonts'].items()) or 'none (a generic font family)'}",
         f"figures\tdesign-show\texamples\t{', '.join(info['examples']) or 'none'}",
         f"figures\tdesign-show\tsettings\t{', '.join(f'{key} = {str(value).lower()}' for key, value in info['settings'].items()) or 'none set'}",
-        f"figures\tdesign-show\tnext\t{NEXT}",
-    ]
+        f"figures\tdesign-show\tguide\t{', '.join(info.get('guide') or []) or 'none (a design system in the mapping layout has no guide)'}",
+        f"figures\tdesign-show\tnext\t{NEXT if not info.get('guide') or info.get('guideText') else NEXT + ' ' + GUIDE_NEXT}",
+    ] + [line for name, text in (info.get("guideText") or {}).items() for line in (f"", f"===== {name} =====", *text.splitlines())]
 
 
 def design_system_pull(tokens: list[str], opened=None) -> int:
