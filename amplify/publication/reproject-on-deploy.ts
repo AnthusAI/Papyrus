@@ -147,7 +147,7 @@ export function addReprojectOnDeploy(
     comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
     treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     alarmDescription:
-      "The last post-deploy render found drift between the published content and the site store (stale pages, orphan pages or redirects). Nothing was deleted; run papyrus system pages project --reconcile to repair.",
+      "The last post-deploy render found drift between the published content and the site store (stale pages or orphan pages). Nothing was deleted; run papyrus system pages project --reconcile to repair.",
   });
   const render = new CustomResource(stack, "ReprojectOnDeploy", {
     serviceToken: provider.serviceToken,

@@ -20,6 +20,7 @@ from . import link_reads, public_paths, thread
 from .eligibility import StoryFacts, load_story
 from .post import LINK, tagged_link
 from ..share_image_check import sniff_format
+from ..story_public_path import same_story_address
 
 PAGE_LIMIT = 1_000_000
 IMAGE_LIMIT = 2_000_000
@@ -183,7 +184,8 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
     if not slug:
         raise LinkGuardRejected("the published Story has no slug to resolve in the publication sitemap")
     rebuilt = str(story.path or "")
-    canonical_path = public_paths.canonical_published_path(origin, slug, rebuilt, fetch=fetch_sitemap or read_sitemap)
+    public_id = str(getattr(story, "public_id", "") or "")
+    canonical_path = public_paths.canonical_published_path(origin, slug, rebuilt, fetch=fetch_sitemap or read_sitemap, public_id=public_id)
     if not canonical_path:
         raise LinkGuardRejected("the Story's canonical published URL could not be resolved uniquely from the site's sitemap")
     canonical_url = origin + canonical_path
@@ -193,10 +195,15 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
     if len(site_links) != 1:
         raise LinkGuardRejected(f"the post contains {len(site_links)} links to this publication; exactly one canonical Story link is required")
     submitted_url = site_links[0]
-    if submitted_url != expected_post_url or found[-1] != submitted_url:
+    # On a site that addresses Stories by id the slug after the id is decoration, and the locked words may hold an earlier slug of the same Story: the link
+    # still reaches the page (the edge routes by id), so it is accepted, and the page that is checked is the one at the Story's current address.
+    submitted_path = urllib.parse.urlsplit(submitted_url).path
+    same_story = (submitted_url != expected_post_url and bool(public_id) and same_story_address(submitted_path, canonical_path, public_id)
+                  and submitted_url == tagged_link(origin + submitted_path))
+    if (submitted_url != expected_post_url and not same_story) or found[-1] != submitted_url:
         raise LinkGuardRejected(f"the post URL is not the Story's canonical published URL ({canonical_url})")
 
-    page = fetch_page(submitted_url, origin, PAGE_LIMIT)
+    page = fetch_page(expected_post_url if same_story else submitted_url, origin, PAGE_LIMIT)
     if page.status != 200:
         raise LinkGuardRejected(f"the Story URL answered with HTTP {page.status}; nothing was sent")
     if not page.content_type.lower().split(";", 1)[0].strip().startswith("text/html"):
@@ -221,8 +228,10 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
     image_format = sniff_format(image.body)
     if image.status != 200 or not content_type.startswith("image/") or image_format not in ("jpeg", "png"):
         raise LinkGuardRejected(f"the Story's share image is not a verified JPEG or PNG (HTTP {image.status}, {content_type or 'unknown type'})")
-    plan = thread.plan_of(row)
-    media = verify_illustrations(tags, [post["media"] for post in plan["posts"] if post.get("media")], page.final_url, origin, fetch_image) if plan else ()
+    media = ()
+    if thread.is_thread(row):
+        pictures = [{"src": post.picture["source"], "alt": post.picture["alt"]} for post in thread.posts_of(row, text) if post.picture]
+        media = verify_illustrations(tags, pictures, page.final_url, origin, fetch_image)
     return VerifiedShare(canonical_url=canonical_url, image={
         "url": image_url,
         "sha256": hashlib.sha256(image.body).hexdigest(),

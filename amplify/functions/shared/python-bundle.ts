@@ -64,7 +64,8 @@ export type PythonBundleOptions = {
   siteFiles?: SiteBundleFile[];
 };
 
-export type SiteBundleFile = { from: string; to: string };
+/** A site file copied into the asset (`from`), or a file the backend generates at synth (`content`, written as it is). */
+export type SiteBundleFile = { from: string; to: string } | { content: string; to: string };
 
 function isBytecodeArtifact(sourcePath: string): boolean {
   return sourcePath.split(path.sep).includes("__pycache__") || sourcePath.endsWith(".pyc");
@@ -72,9 +73,14 @@ function isBytecodeArtifact(sourcePath: string): boolean {
 
 export function copySiteFiles(outputDir: string, siteFiles: SiteBundleFile[] | undefined): void {
   for (const siteFile of siteFiles ?? []) {
+    const destinationPath = path.join(outputDir, siteFile.to);
+    if ("content" in siteFile) {
+      fs.mkdirSync(path.dirname(destinationPath), { recursive: true });
+      fs.writeFileSync(destinationPath, siteFile.content);
+      continue;
+    }
     const sourcePath = path.resolve(process.cwd(), siteFile.from);
     if (!fs.existsSync(sourcePath)) throw new Error(`Site file to bundle does not exist: ${siteFile.from}`);
-    const destinationPath = path.join(outputDir, siteFile.to);
     fs.mkdirSync(path.dirname(destinationPath), { recursive: true });
     fs.cpSync(sourcePath, destinationPath, { recursive: true, filter: (candidate) => !isBytecodeArtifact(candidate) });
   }
@@ -89,8 +95,12 @@ function listFilesRecursively(root: string): string[] {
 export function siteFilesContentHash(siteFiles: SiteBundleFile[] | undefined): string {
   const hash = createHash("sha256");
   for (const siteFile of siteFiles ?? []) {
-    const sourcePath = path.resolve(process.cwd(), siteFile.from);
     hash.update(`${siteFile.to}\0`);
+    if ("content" in siteFile) {
+      hash.update(siteFile.content);
+      continue;
+    }
+    const sourcePath = path.resolve(process.cwd(), siteFile.from);
     if (!fs.existsSync(sourcePath)) continue;
     for (const filePath of listFilesRecursively(sourcePath)) {
       hash.update(`${path.relative(sourcePath, filePath)}\0`);

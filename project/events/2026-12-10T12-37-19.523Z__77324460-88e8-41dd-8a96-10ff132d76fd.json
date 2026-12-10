@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "77324460-88e8-41dd-8a96-10ff132d76fd",
+  "issue_id": "PPY-9396b703-2607-4a03-b356-c94203fe7857",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:37:19.523Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Add focus-fit monitors: CISA KEV and advisories, vendor advisories, NVD/CVE, security research feeds",
+    "description": "Handled with the monitors work; stays off until Always-on. Sources: CISA KEV, CISA advisories, Microsoft/AWS/Google/Cisco/Fortinet/Palo Alto advisories, NVD/CVE, arXiv security and research blogs.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

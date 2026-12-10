@@ -43,68 +43,37 @@ def put(site: Site, item_id: str, slug: str, item_type: str) -> None:
     site.project_item(item_id)
 
 
-def retire(site: Site, story: str, target: str) -> None:
-    apply_retire(site.client, plan_retire(site.client, story, target), actor="tester")
+def retire(site: Site, story: str) -> None:
+    apply_retire(site.client, plan_retire(site.client, story), actor="tester")
     site.project_item(story)
 
 
-def test_an_article_and_a_post_redirect_to_the_article_with_their_markdown_twins(tmp_path: Path) -> None:
+def test_a_retired_article_and_post_are_gone_with_their_markdown_twins_and_nothing_replaces_them(tmp_path: Path) -> None:
     site = standard_site(tmp_path)
     put(site, "a", "face-match", "article")
     put(site, "p", "detroit", "post")
     put(site, "y", "computer-picked", "article")
-    retire(site, "a", "y")
-    retire(site, "p", "y")
-    redirects = site.redirects.mapping
-    assert redirects["/articles/face-match/"] == "/articles/computer-picked/"
-    assert redirects["/articles/face-match"] == "/articles/computer-picked/"
-    assert redirects["/posts/detroit/"] == "/articles/computer-picked/"
-    assert redirects["/articles/face-match/index.md"] == "/articles/computer-picked/index.md"
-    assert redirects["/posts/detroit/index.md"] == "/articles/computer-picked/index.md"
+    retire(site, "a")
+    retire(site, "p")
     stored = {entry.key for entry in site.store.list() if not entry.key.startswith("_")}
     assert not any("face-match" in key or "detroit" in key for key in stored), sorted(stored)
+    assert "articles/computer-picked/index.html" in stored
     for key in ("sitemap.xml", "feed.xml", "atom.xml", "llms.txt", "articles/index.html"):
         text = (site.work / "incremental" / key).read_text()
         assert "face-match" not in text and "detroit" not in text, key
+    assert not hasattr(site, "redirects")
     assert not reconcile(site.context, dry_run=True).drift
 
 
-def planned_redirects(site: Site, story: str, target: str) -> dict[str, str]:
-    """The redirects ``stories retire`` answers with: the projection's own computation over the site's projector."""
-    from papyrus_content.story_retire import public_redirects
-
-    return dict(public_redirects(plan_retire(site.client, story, target), site.projector))
-
-
-def test_the_planned_redirects_name_the_public_addresses_not_the_markdown_source_paths(tmp_path: Path) -> None:
-    site = standard_site(tmp_path)
-    put(site, "a", "face-match", "article")
-    put(site, "y", "computer-picked", "article")
-    shown = planned_redirects(site, "a", "y")
-    assert shown["/articles/face-match/"] == "/articles/computer-picked/"
-    assert shown["/articles/face-match/index.md"] == "/articles/computer-picked/index.md"
-    assert not any("face-match.md" in source for source in shown), shown
-
-
-def test_the_redirects_a_retire_answers_with_are_the_redirects_the_projection_writes(tmp_path: Path) -> None:
-    site = standard_site(tmp_path)
-    put(site, "a", "face-match", "article")
-    put(site, "y", "computer-picked", "article")
-    printed = planned_redirects(site, "a", "y")
-    retire(site, "a", "y")
-    assert printed == site.redirects.mapping
-
-
-def test_planning_a_retire_lists_no_site_items_beyond_the_target(tmp_path: Path, monkeypatch) -> None:
+def test_planning_a_retire_lists_no_site_items(tmp_path: Path, monkeypatch) -> None:
     from papyrus_content.projection import source
 
     site = standard_site(tmp_path)
     put(site, "a", "face-match", "article")
-    put(site, "y", "computer-picked", "article")
     put(site, "z", "unrelated", "article")
 
     def forbidden(*args, **kwargs):
         raise AssertionError("planning the retire listed the whole site")
 
     monkeypatch.setattr(source.PublishedContentSource, "site_index", forbidden)
-    assert planned_redirects(site, "a", "y")["/articles/face-match/"] == "/articles/computer-picked/"
+    assert not plan_retire(site.client, "a").unchanged

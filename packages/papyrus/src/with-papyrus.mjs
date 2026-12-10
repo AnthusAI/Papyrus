@@ -108,6 +108,7 @@ export function projectionTypesSlice(projection) {
   return {
     storyTypes: projection.storyTypes,
     urls: {
+      ...(urls.storyAddress === "id" ? { storyAddress: "id" } : {}),
       types: groups(urls.types, (entry) => ({ ...(entry.base === undefined ? {} : { base: entry.base }) })),
       sections: groups(urls.sections, (entry) => ({ ...(entry.base === undefined ? {} : { base: entry.base }), ...(entry.aliases === undefined ? {} : { aliases: entry.aliases }) })),
     },

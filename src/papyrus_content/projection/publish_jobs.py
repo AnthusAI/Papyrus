@@ -17,6 +17,10 @@ The records live in the projection lock table (hash key ``publication``), which 
 A request for an item whose job is still ``queued`` joins it (that job reads the data when it starts, so it builds the newest version), and so
 does a request for the version a ``running`` job is already building. Anything else starts a new job. A job not touched for
 ``STALE_SECONDS`` (longer than any function may run) is treated as gone.
+
+The item-pages follow-up renders every item page, which on a large site takes longer than a function may run. It is done in parts: a part
+that runs out of time puts its job back in the queue with ``resumeAfter`` (the last item it rendered), and the next part goes on from there.
+A request that arrives while the pass is going sets ``rerun``, and the pass then runs once more from the start (``request_pass``, ``pause``).
 """
 
 from __future__ import annotations
@@ -33,6 +37,8 @@ QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
 STALE_SECONDS = 15 * 60
 RECORD_LIFETIME_SECONDS = 24 * 60 * 60
 CONDITION_FAILED = "ConditionalCheckFailedException"
+RESUME_AFTER = "resumeAfter"   # a pass done in parts: the last item its previous part rendered
+RERUN = "rerun"                # a pass asked for again while it was going: run it once more from the start when it ends
 OUTCOME_PATH_LIMIT = 200
 
 
@@ -120,6 +126,53 @@ class PublishJobs:
         current = self.status(item_id)
         return (current or {"itemId": item_id, "state": QUEUED}), True
 
+    def request_pass(self, item_id: str) -> tuple[dict, bool]:
+        """``(job, joined)`` for a whole-site pass done in parts (the item-pages follow-up): a pass that has not started is joined, as ``request`` does;
+        a pass that is running or stopped part way is joined too and marked to run once more from the start when it ends, so a change that arrives
+        mid-pass is covered without throwing away the part already done. Restarting instead would never finish on a site that publishes more often
+        than a pass takes."""
+        for _attempt in range(3):
+            current = self.status(item_id)
+            in_progress = current is not None and not current.get("stale") and (
+                current.get("state") == RUNNING or (current.get("state") == QUEUED and current.get(RESUME_AFTER))
+            )
+            if not in_progress:
+                return self.request(item_id, None)
+            try:
+                self.table.update_item(
+                    Key={"publication": self.job_key(item_id)}, UpdateExpression="SET #rerun = :yes", ConditionExpression="jobId = :job",
+                    ExpressionAttributeNames={"#rerun": RERUN}, ExpressionAttributeValues={":yes": True, ":job": current["jobId"]},
+                )
+            except Exception as error:  # noqa: BLE001
+                if _is_condition_failure(error):
+                    continue   # the pass ended or was replaced meanwhile: look again
+                raise
+            return {**current, RERUN: True}, True
+        return self.request(item_id, None)
+
+    def pause(self, item_id: str, job_id: str, resume_after: str | None) -> bool:
+        """Put a pass that ran out of time back in the queue, to go on after ``resume_after``; with ``None``, to run again from the start (a pass
+        that ended while marked to run once more). Returns False, and changes nothing, when a newer job for the item replaced this one."""
+        if resume_after:
+            update = "SET #state = :queued, #resume = :resume, updatedAt = :now"
+            values: dict[str, Any] = {":queued": QUEUED, ":resume": resume_after, ":now": self._number(self.clock()), ":job": job_id}
+            names = {"#state": "state", "#resume": RESUME_AFTER}
+        else:
+            update = "SET #state = :queued, updatedAt = :now REMOVE #resume, #rerun"
+            values = {":queued": QUEUED, ":now": self._number(self.clock()), ":job": job_id}
+            names = {"#state": "state", "#resume": RESUME_AFTER, "#rerun": RERUN}
+        try:
+            self.table.update_item(
+                Key={"publication": self.job_key(item_id)}, UpdateExpression=update, ConditionExpression="jobId = :job",
+                ExpressionAttributeNames=names, ExpressionAttributeValues=values,
+            )
+        except Exception as error:  # noqa: BLE001
+            if _is_condition_failure(error):
+                return False
+            raise
+        self.enqueue(item_id)
+        return True
+
     def enqueue(self, item_id: str) -> None:
         self.table.update_item(
             Key={"publication": self.queue_key}, UpdateExpression="ADD #items :item",
@@ -145,8 +198,9 @@ class PublishJobs:
         )
         return job_id
 
-    def finish(self, item_id: str, job_id: str, *, ok: bool, outcome: Mapping[str, Any]) -> None:
-        """Record how the build ended, unless a newer job for the item started meanwhile (then that one reports)."""
+    def finish(self, item_id: str, job_id: str, *, ok: bool, outcome: Mapping[str, Any], unless_rerun: bool = False) -> bool:
+        """Record how the build ended, unless a newer job for the item started meanwhile (then that one reports). ``unless_rerun`` (a pass that
+        reached its end) also leaves the job alone when it was asked for again while it ran (``request_pass``). Returns whether it was recorded."""
         now = self.clock()
         kept = dict(outcome)
         for key in ("paths", "itemPaths"):
@@ -155,14 +209,16 @@ class PublishJobs:
         try:
             self.table.update_item(
                 Key={"publication": self.job_key(item_id)},
-                UpdateExpression="SET #state = :state, finishedAt = :now, updatedAt = :now, outcome = :outcome",
-                ConditionExpression="jobId = :job",
-                ExpressionAttributeNames={"#state": "state"},
+                UpdateExpression="SET #state = :state, finishedAt = :now, updatedAt = :now, outcome = :outcome REMOVE #resume, #rerun",
+                ConditionExpression="jobId = :job AND attribute_not_exists(#rerun)" if unless_rerun else "jobId = :job",
+                ExpressionAttributeNames={"#state": "state", "#resume": RESUME_AFTER, "#rerun": RERUN},
                 ExpressionAttributeValues={":state": DONE if ok else FAILED, ":now": self._number(now), ":outcome": self._numbers(kept), ":job": job_id},
             )
         except Exception as error:  # noqa: BLE001
             if not _is_condition_failure(error):
                 raise
+            return False
+        return True
 
     def announcement(self, item_id: str) -> dict | None:
         """The newsletter mark of the item's job (see :meth:`request`), or None."""

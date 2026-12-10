@@ -3,7 +3,7 @@
   "title": "M1: The new account is code, applied from a local checkout",
   "description": "As the engineer, I want DataParade main account defined in Git and applied by one local operator command that shows and requires reading every change set, so that every resource there comes from code with no GitHub Actions minutes and no hand-made resource.\n\nRevised 2026-11-30 (Ryan: private repo, no paid Actions minutes, CI local). Plan section 3. Prefix dataparade-news; config in AnthusAI/DataParade-newsroom infra/stacks.json; no account id in Git (PAPYRUS_AWS_ACCOUNT_ID in the shell); budget alert address in an SSM parameter; new sending identity news.dataparade.io; the dataparade.io zone is referenced, never imported. Needs gaps PPY-f19db3 (local mode) and PPY-5d24eb (narrowed bootstrap policy) and the local CI story PPY-9f3e36. Precedent: Humorus infra/README.md.\n\nFeature: The new account is changed only from code\n  Scenario: Plan changes nothing\n    Given the site repository has infra/stacks.json and a clean up-to-date checkout\n    When the operator runs the plan command\n    Then the change sets are created and printed and no resource is changed\n  Scenario: Apply requires reading the change set\n    Given a reviewed change to infra/stacks.json is merged to main locally\n    When the operator runs apply\n    Then each change set is shown and executes only after the operator types its name back\n    And a Remove or Replace not listed in allowed-changes.json stops the run\n  Scenario: The bootstrap is narrowed\n    Given the account is bootstrapped with the Papyrus execution policy\n    Then a deploy cannot change a resource that is not a Papyrus newsroom resource\n  Scenario: No identifier is in Git\n    When the repository is scanned by LeftBlock\n    Then it holds no account id, resource id or email address\nDependencies:\n  blocked-by: PPY-815ed70e-5626-4c89-b451-2fc069806633\n  blocked-by: PPY-5d24eb30-cfc0-421f-8061-7ec325cb8ee2\n  blocked-by: PPY-f19db383-344a-4971-9182-0cf103571896",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -97,11 +97,18 @@
         "model": "claude-opus-5-5",
         "name": "claude"
       }
+    },
+    {
+      "id": "ce3a0c7d-171f-4585-b028-df31b7fc9433",
+      "author": "home",
+      "text": "2026-12-10 closed with evidence. Plan changes nothing: stack_deploy plan --local reported 0 added/removed/modified on all stacks (2026-12-02 read). Apply requires reading: every change since then (execution policy v4-v7, site stacks) went through change sets typed back by the operator. Narrowed bootstrap: CDKToolkit uses the Papyrus execution policy (M3f PPY-5d24eb, closed). No identifier in Git: npm run ci (LeftBlock and secret scan) passes on main 71de459 and the receipt is published.",
+      "created_at": "2026-12-10T08:42:39.248078Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T18:17:10.046111Z",
-  "updated_at": "2026-12-02T13:39:53.364Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T08:42:39.636876Z",
+  "closed_at": "2026-12-10T08:42:39.636725Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",

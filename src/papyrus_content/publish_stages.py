@@ -81,13 +81,19 @@ def public_urls_for(projection: dict[str, Any], environment: Any = None) -> list
         return []
     base = (environment.get(PUBLIC_URL_ENV) or "").strip().rstrip("/")
     url = str(projection.get("url") or "")
+    key = item_paths[0]
+    named = bool(url) and key.endswith("/index.html") and url.endswith("/") and not url.endswith("/" + key) and not url.endswith("/" + key[: -len("index.html")])
     if not base and url:
-        key = item_paths[0]
-        tail = "/" if key == "index.html" else "/" + key
-        base = url[: -len(tail)] if url.endswith(tail) else ""
+        if named:   # a Story addressed by id: the url names it with its slug (``<origin>/articles/<id>/<slug>/``), so the origin is what comes before the key's directory
+            directory = "/" + key[: -len("index.html")]
+            base = url[: url.rfind(directory)] if directory in url else ""
+        else:
+            tail = "/" if key == "index.html" else "/" + key
+            base = url[: -len(tail)] if url.endswith(tail) else ""
     if not base:
         return []
-    return [base + path for path in paths_for_page_keys(item_paths) if not path.endswith(".md")]
+    found = [base + path for path in paths_for_page_keys(item_paths) if not path.endswith(".md")]
+    return [url, *found] if named and url.startswith(base) else found
 
 
 def verified_stage(

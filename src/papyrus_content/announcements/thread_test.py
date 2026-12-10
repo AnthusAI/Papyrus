@@ -1,5 +1,6 @@
 """Illustrated X threads for Articles (PPY-3a265b): the pure parts. The behaviour is features_backend/announcements/announcement-article-threads.feature."""
 import hashlib
+from types import SimpleNamespace
 
 import pytest
 
@@ -60,114 +61,30 @@ def test_the_thread_is_the_posts_between_separator_lines_and_a_post_is_never_spl
 POINTS = ["A system can keep a secret.", "Information flows along channels.", "Layers matter here."]
 
 
-def supports(claim, cited, info=None):
-    return {"verdict": "supported", "quotes": [next(iter(cited.values())).split("\n")[0]], "explanation": "", "attribution_lost": False, "claim_is_only_about_source_limits": False}
-
-
-def answer(order=(0, 1, 2), summaries=(), closing="The full essay:"):
-    entries = [{"illustration": number, "text": POINTS[number] if number < len(POINTS) else "Layers matter here."} for number in order]
-    for position, text in summaries:
-        entries.insert(position, {"illustration": -1, "text": text})
-    return {"lead": "A system can keep a secret from itself.", "entries": entries, "closing": closing}
-
-
-def draft(llm_answer, *, rule_lane=None, prices=PRICES, judge=None):
-    judge = judge or supports
-    return thread.draft_thread(story(), LINK, guidelines="Voice.", llm=lambda system, user, schema: llm_answer, judge=judge, rule_lane=rule_lane, prices=prices)
-
-
-def test_an_article_with_three_illustrations_is_a_lead_three_pictures_and_one_link_last():
-    drafted = draft(answer())
-    assert [post.kind for post in drafted.posts] == [thread.LEAD, thread.ILLUSTRATION, thread.ILLUSTRATION, thread.ILLUSTRATION, thread.LINK_POST]
-    assert [post.media["src"] for post in drafted.posts if post.media] == ["assets/a/one.png", "assets/a/two.png", "assets/a/three.png"]
-    assert all(post.media["alt"] for post in drafted.posts if post.media)
-    assert drafted.posts[-1].text == f"The full essay:\n\n{LINK}"
-    assert sum(post.text.count("http") for post in drafted.posts) == 1 and "http" not in drafted.posts[0].text
-    assert drafted.passed, drafted.failures
-    assert drafted.text.count(thread.SEPARATOR) == 4
-
-
-def test_text_only_summaries_are_where_the_model_puts_them_and_there_is_no_fixed_count():
-    drafted = draft(answer(summaries=[(1, "Information flows along channels.")]))
-    assert [post.kind for post in drafted.posts] == [thread.LEAD, thread.ILLUSTRATION, thread.SUMMARY, thread.ILLUSTRATION, thread.ILLUSTRATION, thread.LINK_POST]
-    assert drafted.passed
-    assert thread.posts_of({"id": "d", "checks": drafted.checks}, drafted.text)[2].kind == thread.SUMMARY
-    assert draft({"lead": "Idea.", "entries": [], "closing": "More:"}, prices=PRICES).posts[0].kind == thread.LEAD   # the model may leave a picture out; the structure check says so
-
-
-@pytest.mark.parametrize("order,problem", [((0, 1), "leaves out illustration 2"), ((0, 1, 1, 2), "more than once"), ((2, 1, 0), "different order"), ((0, 1, 2, 7), "illustration 7")])
-def test_a_thread_that_drops_repeats_reorders_or_invents_an_illustration_fails_its_structure(order, problem):
-    drafted = draft(answer(order=order))
-    structure = next(check for check in drafted.checks if check["name"] == "structure")
-    assert not structure["passed"] and any(problem in text for text in structure["problems"]) and not drafted.passed
-
-
-def test_every_post_is_held_to_xs_limit_by_itself():
-    long = answer()
-    long["entries"][1]["text"] = "secret " * 60
-    drafted = draft(long)
-    length = next(check for check in drafted.checks if check["name"] == "length")
-    assert not length["passed"] and length["problems"][0].startswith("Post 3 is too long for X by")
-    assert drafted.redrafts == 1   # the one retry for a length failure
-
-
-def test_links_mentions_and_hashtags_are_only_the_one_link_at_the_end():
-    bad = answer()
-    bad["entries"][0]["text"] = "Read https://other.example now #secrets @someone"
-    markup = next(check for check in draft(bad).checks if check["name"] == "markup")
-    assert not markup["passed"]
-    assert any("Post 2 has a link" in problem for problem in markup["problems"])
-    assert any("#secrets" in problem for problem in markup["problems"]) and any("@someone" in problem for problem in markup["problems"])
-    ending = answer()
-    ending["closing"] = f"Here {LINK} and"
-    assert not next(check for check in draft(ending).checks if check["name"] == "markup")["passed"]
-
-
-def test_a_claim_the_article_does_not_make_fails_the_facts_check():
-    def judge(claim, cited, info=None):
-        return {**supports(claim, cited), "verdict": "not_supported" if "channels" in claim else "supported"}
-
-    facts = next(check for check in draft(answer(), judge=judge).checks if check["name"] == "facts")
-    assert not facts["passed"] and any("channels" in problem for problem in facts["problems"])
-
-
-def test_a_picture_with_no_alt_text_fails_and_so_does_a_thread_that_cannot_be_priced():
-    body = BODY.replace('alt="Three layers" ', "")
-    drafted = thread.draft_thread(story(body), LINK, guidelines="Voice.", llm=lambda *_: answer(), judge=supports, prices=PRICES)
-    assert any("has no alt text" in problem for check in drafted.checks if check["name"] == "media" for problem in check["problems"])
-    priced = next(check for check in draft(answer(), prices={**PRICES, "mediaUpload": None}).checks if check["name"] == "cost")
-    assert not priced["passed"] and "mediaUpload" in priced["problems"][0]
+def written(order=(0, 1, 2)):
+    """A thread a person wrote: a lead, a post for each picture in the order given, and the link post last."""
+    pictures = thread.illustrations(BODY)
+    posts = [thread.Post(thread.LEAD, "A system can keep a secret from itself."), *(thread.Post(thread.ILLUSTRATION, POINTS[number], pictures[number].picture()) for number in order),
+             thread.Post(thread.LINK_POST, f"The full essay:\n\n{LINK}")]
+    return SimpleNamespace(posts=posts, text=thread.words_of(posts), checks=[])
 
 
 def test_the_estimate_prices_every_post_the_link_post_and_each_upload():
-    posts = draft(answer()).posts
+    posts = written().posts
     estimated = thread.estimate(posts, PRICES)
     assert estimated["posts"] == 5 and estimated["uploads"] == 3 and estimated["total"] == "0.275"   # 4 x 0.015 + 0.2 + 3 x 0.005
     assert thread.estimate(posts[3:], PRICES)["total"] == "0.220"   # what is left of the thread after a confirmed prefix: one upload, one post, the link post
     assert thread.estimate(posts, {**PRICES, "mediaUpload": None})["missing"] == ["mediaUpload"]
 
 
-def test_a_post_is_never_a_thread_and_the_setting_is_off_by_default():
-    assert not thread.enabled({"articleThreads": False}, story()) and not thread.enabled({}, story())
-    assert thread.enabled({"articleThreads": True}, story()) and not thread.enabled({"articleThreads": True}, story(kind="post"))
-
-
-def test_turning_threads_on_with_announcements_on_needs_the_installed_caducus_and_the_upload_scope():
-    on = {"articleThreads": True, "mode": "on"}
-    assert thread.setting_refusal(on, ["media.write"], False)[0] == "thread_unsupported"
-    assert thread.setting_refusal(on, ["tweet.write"], True)[0] == "media_scope_needed"
-    assert thread.setting_refusal(on, ["media.write"], True) is None   # a connection made before X renamed the scope
-    assert thread.setting_refusal(on, ["media"], True) is None
-    assert thread.setting_refusal({"articleThreads": True, "mode": "dry_run"}, [], False) is None   # a dry run sends nothing
-    assert thread.setting_refusal({"articleThreads": False, "mode": "on"}, [], False) is None
-
-
 def row_for(drafted, **extra):
-    return {"id": "d1", "channel": "x", "accountId": "mom", "checks": drafted.checks, **extra}
+    """The Delivery of a drafted thread: its one version records each post's kind and picture beside the words (PPY-6e1170)."""
+    entry = {"number": 1, "file": "v1", "posts": thread.structure_of(drafted.posts)}
+    return {"id": "d1", "channel": "x", "accountId": "mom", "version": 1, "versions": [entry], "checks": drafted.checks, **extra}
 
 
-def test_the_words_must_match_the_plan_or_nothing_is_sent():
-    drafted = draft(answer())
+def test_the_words_must_match_the_record_of_the_thread_or_nothing_is_sent():
+    drafted = written()
     row = row_for(drafted)
     assert [post.kind for post in thread.posts_of(row, drafted.text)][-1] == thread.LINK_POST
     with pytest.raises(thread.ThreadMismatch, match="5"):
@@ -186,7 +103,7 @@ def test_the_confirmed_prefix_is_what_the_earlier_attempts_posted_in_order():
 
 
 def test_the_channel_hands_over_the_whole_thread_with_verified_pictures_and_the_prefix():
-    drafted = draft(answer())
+    drafted = written()
     x = FakeX()
     channel = XChannel(x)
     media = [{"url": f"https://machines.example/p{i}.png", "sha256": "ab" * 32, "contentType": "image/png", "size": 10} for i in range(3)]
@@ -201,7 +118,7 @@ def test_the_channel_hands_over_the_whole_thread_with_verified_pictures_and_the_
 
 
 def test_the_channel_reads_a_thread_as_posts_confirmed_or_as_ambiguous_and_never_as_sent_when_partial():
-    drafted = draft(answer())
+    drafted = written()
     x = FakeX()
     channel = XChannel(x)
     media = [{"url": "u", "sha256": "ab" * 32, "contentType": "image/png", "size": 1}] * 3
@@ -222,7 +139,7 @@ def test_the_channel_reads_a_thread_as_posts_confirmed_or_as_ambiguous_and_never
 
 
 def test_a_thread_is_shown_post_by_post_with_each_weight_against_the_limit():
-    drafted = draft(answer())
+    drafted = written()
     shown = channel_preview.render("x", drafted.text)
     assert shown["thread"] and len(shown["posts"]) == 5 and shown["over"] == 0 and shown["card"] == LINK
     over = channel_preview.render("x", thread.join_posts(["a " * 200, "End https://machines.example/a"]))

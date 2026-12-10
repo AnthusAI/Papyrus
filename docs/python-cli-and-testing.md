@@ -142,12 +142,11 @@ poetry run papyrus assignments run-copywriting --assignment <copywriting-assignm
 poetry run papyrus assignments copywriting-output --run-id <story-cycle-run-id> --json
 poetry run papyrus references curate-recent --corpus-key <key> --since-hours 48 --max-count 25 --dry-run --json
 poetry run papyrus references curate-recent --corpus-key <key> --since-hours 48 --max-count 25 --json
-poetry run papyrus references register-catalog --config corpora/papyrus-steering.yml --corpus-key <key> --catalog <metadata/catalog.json> --status pending --ingestion-rationale "<summary, research focus, editorial mission fit>"
+poetry run papyrus references create-from-catalog --config corpora/papyrus-steering.yml --corpus-key <key> --catalog <metadata/catalog.json> --status pending --ingestion-rationale "<summary, research focus, editorial mission fit>"
 poetry run papyrus references export-analysis-manifest --config corpora/papyrus-steering.yml --corpus-key <key> --output accepted-reference-manifest.json
 poetry run papyrus references export-scope-training --config corpora/papyrus-steering.yml --corpus-key <key> --output reference-scope-training.json
 poetry run papyrus knowledge topics export-category-set --category-set <id> --output accepted-category-set.json
 poetry run papyrus knowledge topics import-projection --config corpora/papyrus-steering.yml --target-corpus-key <key> --authority-corpus-key <key> --bundle projection-results.json
-poetry run papyrus system content delete all --yes
 ```
 
 `references curate-recent` is assignment-only for re-curation operations. A real
@@ -157,7 +156,7 @@ every stage for each picked Reference without saving and queues nothing.
 `--dry-run --pick-only` lists the References a real run would queue and tries
 nothing.
 
-`references register-catalog` is the canonical bridge from corpus accession
+`references create-from-catalog` (and, for a whole catalog in batches, `system corpora register-catalog-in-batches`) is the canonical bridge from corpus accession
 files into Papyrus workflow state. In default apply mode, it creates a
 `KnowledgeImportRun`, sanitized `KnowledgeRawPayload`, `Reference` and
 `ReferenceAttachment` records, workflow
@@ -221,9 +220,7 @@ longer has a committed `content/articles` Markdown store, so do not cite
 `content sync edition current` as the production publishing path unless a
 current source payload exists and has been validated.
 
-`content delete all --yes` removes CMS records through the same IAM authoring
-credentials. Use it only for an explicitly requested
-reset. Do not use it for production content refreshes.
+There is no command that deletes all CMS records; production content refreshes are targeted upserts after a reviewed diff.
 
 For local cloud work, use an AWS profile, for example:
 

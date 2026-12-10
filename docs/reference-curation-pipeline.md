@@ -51,7 +51,7 @@ vote of each Reference from its `reference_curation` Message.
 
 An editor can give any Reference one to five stars beside Accept and Reject, on every surface that decides a Reference (feed card, list, detail, Needs me,
 Accepted automatically). The rating lives on the Reference in `starRating`, `starRatedAt` and `starRatedBy`, so it travels with every read of the row: the
-feed, the Python readers and the idea pipeline need no extra query. It is **separate from the vote record**, with one rule (Ryan, 2026-12-06): rating a Reference approves it, server-side in the same mutation, through the ordinary accept path. A star on a pending, rejected or archived Reference accepts it; a person's star on an acceptance no person made (the router's `auto:` ones, an agent's) confirms it as theirs and keeps its Section; a person's own acceptance is never overwritten, and clearing a rating never changes the status. The rating itself needs no reason, it
+feed, the Python readers and the idea pipeline need no extra query. It is **separate from the vote record**, with one rule (Ryan, 2026-12-06): rating a Reference approves it, server-side in the same mutation, through the ordinary accept path. A star on a pending, rejected or archived Reference accepts it (an agent's star on the hosted tools never overrides a rejection a person made: the rating is saved and the Reference stays rejected, Ryan, 2026-12-09); a person's star on an acceptance no person made (the router's `auto:` ones, an agent's) confirms it as theirs and keeps its Section; a person's own acceptance is never overwritten, and clearing a rating never changes the status. The rating itself needs no reason, it
 can be set before or after a vote, and the newest rating wins (a tap on the same star clears it, which clears who and when too). It is **not relevance**: stars
 are editorial interest, and nothing sends them to the Cyclotron as a label (`reference_vote.vote_fields` carries none; `reference_vote.latest_vote` ignores
 them). The writer is the `setReferenceStars` mutation (`amplify/functions/category-action`, editor groups, like `reviewReferenceCuration`; an agent in a signed-in CLI session rates as that person with `papyrus references set-rating <id> --version-id V --revision R --stars 1-5` (or `clear-rating`), noted `<person> via cli (<agent>)` (the delegation relay, `recordDelegatedStars`, is no longer reachable from the CLI; it filed `<person> via <agent> (delegation <id>)`), [story reporting](story-reporting.md#an-agent-on-the-signed-in-cli-no-aws-login)); Python reads with
@@ -257,7 +257,7 @@ collector discovers (title, URL)
 ## 2b. A Reference created by hand is enriched before it is predicted (PPY-d683da, PPY-47e246)
 
 Until 2026-11-06 only a monitor's items and the References an editor selected from an email ran the stages above. A Reference created through
-`papyrus references create-from-catalog` (signed in, or with AWS credentials), the Newsroom's Add dialog, chat, `papyrus references import` or a research
+`papyrus references create-from-catalog` (signed in, or with AWS credentials), `papyrus references add`, the Newsroom's Add dialog, chat or a research
 packet got a prediction request and nothing else: no captured text, no summary, no picture of its own, and nothing caught up later. Ten Machines on Machines
 References had to be captured by hand for that reason. Now the request that asks for the prediction also asks for the enrichment (`predictFor.enrich`, one
 row, keyed by `prediction_source_id`, so a retried creation adds nothing), and the router's five minute `email-references` task runs the existing stages first.
@@ -477,7 +477,7 @@ Not a video, on purpose: `music.youtube.com`, a Twitch channel page (live or not
 
 | Source | How |
 | --- | --- |
-| `papyrus references import`, assignment registration, email submission, Slack and console chat `Reference.create`, named imports | `catalog.reference_record` sets `medium`, `playlistUrl`, `evidenceLevel` and the key |
+| `papyrus references add`, `papyrus references create-from-catalog`, assignment registration, email submission, Slack and console chat `Reference.create`, named imports | `catalog.reference_record` sets `medium`, `playlistUrl`, `evidenceLevel` and the key |
 | Monitor delivery (`ReferenceIntake`) and the console and email hand-off Lambda (`find_or_create_source_reference`) | through `catalog.reference_record` |
 | GROBID citation stubs | `medium_fields` (a citation has a DOI, not an address, so it is empty in practice) |
 | Accession (next version, replacement lineage), a new version of a Reference | the stored fields are carried and the key is recomputed (`feed_keys`) |

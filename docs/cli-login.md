@@ -7,10 +7,11 @@ Editorial requests use the same Cognito user-pool authorization as the newsroom;
 AppSync remains responsible for validating the token and enforcing permissions.
 This does not grant an operator role or require personal AWS SSO.
 
-This implementation is reviewable code, not activated provider configuration.
 The existing Prospectus server client has 60-minute access/ID/refresh validity
 and discards refresh tokens. Do not silently reuse it for an unattended CLI
-session or extend browser sessions as part of setup.
+session or extend browser sessions as part of setup: the CLI signs in on the
+site's own client, which [Which client](#which-client) describes and
+`papyrus login --print-client SITE` shows.
 
 ## Install the CLI so `papyrus` is on your PATH
 
@@ -46,7 +47,7 @@ Sign-in, renewal, locking and storage come from the shared
 [`cli-login`](https://pypi.org/project/cli-login/) library (pinned to an exact
 version). Papyrus keeps only what is its own: reading a site's
 `/.well-known/papyrus-cli.json`, the registry of signed-in sites, picking the session
-that owns a GraphQL endpoint, and the `login`, `logout`, `whoami` and `auth status`
+that owns a GraphQL endpoint, and the `login`, `logout` and `whoami`
 commands.
 
 | Platform | Where the session is kept |
@@ -468,8 +469,8 @@ papyrus logout
 
 Only `login` opens a system browser. The callback has a bounded timeout, checks
 state/path and never logs its authorization code. `whoami` renews through the
-provider without an AWS credential probe. `auth status` inspects local metadata
-and does not prove current remote grants or that an opaque refresh token remains
+provider without an AWS credential probe. `whoami --no-renew` prints the locally stored
+metadata and does not prove current remote grants or that an opaque refresh token remains
 valid. A protected API request must still succeed under server authorization.
 The CLI never fabricates a human editorial label from a signed-in identity;
 agent authorship/approval attribution remains the caller's explicit content

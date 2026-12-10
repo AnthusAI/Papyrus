@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from datetime import datetime
 from typing import Any
 
@@ -13,7 +14,7 @@ from papyrus_content.markus_renderer.body_features import install_body_features
 from papyrus_content.markus_renderer.derive import derive_body
 from papyrus_content.projection.deploy_render import deploy_render, drift_metric_line, skipped_metric_line
 from papyrus_content.projection.lease import ProjectionLeaseHeld
-from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED, RUNNING, publish_jobs_from_environment
+from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED, RESUME_AFTER, RUNNING, publish_jobs_from_environment
 from papyrus_content.projection.engine import project, project_all, project_item_pages
 from papyrus_content.page_refresh.operations import BY_NAME as PAGE_REFRESH_OPERATIONS, run_operation as run_page_refresh, validate as validate_page_refresh
 from papyrus_content.page_refresh.budget import DRY_RUN_ABOVE, budget_from_environment
@@ -270,7 +271,7 @@ def project_item_action(client, item_id: str, *, unpublished: bool, published_it
     response = {"projected": report.ok, "paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "invalidation": invalidation_outcome(context, report)}
     if not unpublished:
         response["live"] = report.ok
-        url = public_item_url(os.environ, report.item_paths)
+        url = public_item_url(os.environ, report.item_paths, context.projector)
         if url:
             response["url"] = url
         if report.ok and not report.item_paths:
@@ -302,7 +303,7 @@ def schedule_item_pages(except_item_id: str | None) -> None:
     """Schedule the follow-up that renders every item page again, unless one is already queued: that run reads the site when it starts, so it covers this change too."""
     jobs = publish_jobs_from_environment()
     if jobs is not None:
-        job, joined = jobs.request(ITEM_PAGES_JOB, None)
+        job, joined = jobs.request_pass(ITEM_PAGES_JOB)
         if joined:
             return
         schedule_projection_task({"task": "item-pages", "exceptItemId": except_item_id, "jobId": job["jobId"]}, "follow-up")
@@ -535,8 +536,6 @@ def run_projection_task(task: dict, lambda_context=None) -> dict:
 
 def _deadline_of(lambda_context) -> float:
     """The time (``time.monotonic``) by which draining must stop, from the invocation's remaining time; an hour when there is none (a test)."""
-    import time
-
     remaining = getattr(lambda_context, "get_remaining_time_in_millis", None)
     seconds = remaining() / 1000.0 if callable(remaining) else 3600.0
     return time.monotonic() + seconds - DRAIN_RESERVE_SECONDS
@@ -560,7 +559,7 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
         schedule_item_pages(item_id)
     if jobs is not None and job_id:
         outcome = {"paths": [*report.written, *report.deleted], "itemPaths": list(report.item_paths), "unchanged": len(report.unchanged), "invalidation": invalidation_outcome(context, report)}
-        url = public_item_url(os.environ, report.item_paths)
+        url = public_item_url(os.environ, report.item_paths, context.projector)
         if url:
             outcome["url"] = url
         if not report.ok:
@@ -569,42 +568,68 @@ def build_item_job(client, context, jobs, item_id: str, job_id: str | None, *, u
     return report
 
 
-def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_id: str | None):
+def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_id: str | None, *, deadline: float | None = None):
+    """Render every item page again, in parts: on a large site the whole pass takes longer than the function may run, and a function stopped by its
+    timeout never lets go of the lease, so every publish behind it waits for the lease to expire. So the part stops at ``deadline`` (``time.monotonic``),
+    puts the job back in the queue to go on where it stopped, and lets go normally; whoever holds the lease next goes on with it."""
     request_meter.add_units(1)
+    resume_after = None
     if jobs is not None:
+        resume_after = (jobs.status(ITEM_PAGES_JOB) or {}).get(RESUME_AFTER)
         jobs.take(ITEM_PAGES_JOB)
         job_id = jobs.start(ITEM_PAGES_JOB, job_id)
+    out_of_time = None if deadline is None else (lambda: time.monotonic() >= deadline)
     try:
-        report = project_item_pages(context, except_item_id=except_item_id)
+        report = project_item_pages(context, except_item_id=except_item_id, after=resume_after, out_of_time=out_of_time)
     except Exception as error:
         if jobs is not None:
             jobs.finish(ITEM_PAGES_JOB, job_id, ok=False, outcome={"error": f"{type(error).__name__}: {error}"[:1000]})
         raise
     if jobs is not None:
-        jobs.finish(ITEM_PAGES_JOB, job_id, ok=report.ok, outcome={"written": len(report.written), **({"error": "; ".join(report.errors)} if not report.ok else {})})
+        outcome = {"written": len(report.written), **({"error": "; ".join(report.errors)} if not report.ok else {})}
+        if not report.ok:
+            jobs.finish(ITEM_PAGES_JOB, job_id, ok=False, outcome=outcome)
+        elif report.resume_after:   # out of time: the next part goes on after the last item rendered
+            jobs.pause(ITEM_PAGES_JOB, job_id, report.resume_after)
+            print(json.dumps({"event": "papyrus_item_pages_part", "resumeAfter": report.resume_after, "written": len(report.written)}))
+        elif not jobs.finish(ITEM_PAGES_JOB, job_id, ok=True, outcome=outcome, unless_rerun=True):
+            # Asked for again while it ran (or replaced by a newer job, which then changes nothing here): run once more from the start.
+            if jobs.pause(ITEM_PAGES_JOB, job_id, None):
+                print(json.dumps({"event": "papyrus_item_pages_rerun", "written": len(report.written)}))
     return report
 
 
-def drain_queue(client, context, jobs, deadline: float, *, done: set[str]) -> list[str]:
-    """While this invocation holds the lease, build what is queued (publishes that found the site busy), until the deadline. Returns what it built."""
-    import time
+def drain_order(item_id: str) -> tuple[bool, str]:
+    """Stories first, the item-pages pass last: a publish never waits behind a pass over the whole site."""
+    return (item_id == ITEM_PAGES_JOB, item_id)
 
+
+def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longest: float = 0.0) -> list[str]:
+    """While this invocation holds the lease, build what is queued (publishes that found the site busy), until the deadline. Returns what it built.
+
+    A story is started only while the time left is more than the longest build this invocation has seen (``longest`` is the one the caller ran),
+    so no build is cut off by the function's timeout with the lease still held; what is left is handed on (``after_release``). The item-pages
+    pass stops at the deadline by itself."""
     if jobs is None:
         return []
     built: list[str] = []
     while time.monotonic() < deadline:
-        waiting = sorted(jobs.queued_items() - done)
+        waiting = sorted(jobs.queued_items() - done, key=drain_order)
         if not waiting:
             break
         item_id = waiting[0]
+        if item_id != ITEM_PAGES_JOB and time.monotonic() + longest >= deadline:
+            break
         done.add(item_id)
         fresh = projection_context(client)
         fresh.lease = context.lease   # the hold this invocation already has (nested holds share it)
+        started = time.monotonic()
         try:
             if item_id == ITEM_PAGES_JOB:
-                build_item_pages_job(client, bulk_projection_context_from(fresh), jobs, None, None)
+                build_item_pages_job(client, bulk_projection_context_from(fresh), jobs, None, None, deadline=deadline)
             else:
                 build_item_job(client, fresh, jobs, item_id, None)
+                longest = max(longest, time.monotonic() - started)
             built.append(item_id)
         except ProjectionLeaseHeld:
             raise
@@ -663,13 +688,16 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
     try:
         with context.leased():
             done: set[str] = set()
+            longest = 0.0
             if kind == "item-pages":
-                report = build_item_pages_job(client, context, jobs, job_id, task.get("exceptItemId"))
+                report = build_item_pages_job(client, context, jobs, job_id, task.get("exceptItemId"), deadline=deadline)
                 done.add(ITEM_PAGES_JOB)
             elif kind == "item":
+                started = time.monotonic()
                 report = build_item_job(client, context, jobs, item_id, job_id, unpublished=bool(task.get("unpublished")), published=task.get(PUBLISHED_TASK_KEY))
+                longest = time.monotonic() - started
                 done.add(item_id)
-            built = drain_queue(client, context, jobs, deadline, done=done)
+            built = drain_queue(client, context, jobs, deadline, done=done, longest=longest)
     except ProjectionLeaseHeld:
         if jobs is not None and item_id:
             jobs.enqueue(item_id)   # whoever holds the lease builds it before letting go; this task's retry is the backstop
@@ -945,7 +973,7 @@ def start_projection_job(client, item_id: str, *, version: int | None, published
 
         item_paths = list(context.projector.item_page_paths(summary_from_row(row)))
     answer: dict = {"projected": None, "scheduled": True, "itemPaths": item_paths, "live": False}
-    url = public_item_url(os.environ, item_paths)
+    url = public_item_url(os.environ, item_paths, context.projector)
     if url:
         answer["url"] = url
     task = {"task": "item", "itemId": item_id, "unpublished": unpublished}
@@ -1007,7 +1035,7 @@ def publish_item_action(arguments: dict, actor: str, approved_by: str | None = N
         **(count_first_publication(client, candidate, arguments["id"]) if result.changed else {}),
     }
     if result.changed and live is not None and live.get("type") and live.get("type") != candidate.get("type"):
-        # The type decides the address (urls.types), so the live page moves; the projection leaves a redirect from the old address.
+        # The type decides the address (urls.types), so the live page moves; the old address stops working (no redirect).
         response["typeChangedFrom"] = live["type"]
     if result.changed:
         response.update(site_triggers_for(client, arguments["id"]))
@@ -1394,6 +1422,9 @@ def _handle_field(event):
             raise PermissionError("An editor of this publication is required.")
         args = event["arguments"]
         return story_activity_page(tenant.tenant_id, args["lineageId"], limit=args.get("limit"), cursor=args.get("cursor"))
+    if field == "newsroomHold":
+        from papyrus_content.newsroom_hold_aws import read_hold_answer
+        return read_hold_answer(os.environ.get("PAPYRUS_ITEM_TABLE_ARN", ""))
     arguments = {key: value for key, value in parse_input(event["arguments"]["input"]).items() if key != "tenantId"}   # the tenant is never taken from the body (an IAM caller's is in the context)
     actor = actor_from_event(event)
     try:

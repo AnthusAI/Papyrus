@@ -1,0 +1,22 @@
+{
+  "id": "PPY-2574f819-22d9-4720-b7b7-bbcc75c1d6fa",
+  "title": "Drop redirects.exact from sites before they move to Papyrus 6.x",
+  "description": "Papyrus 6.0 (PR #2367, Ryan: no redirect mechanism) rejects projection.json redirects.exact and knowledgeRun.redirectsKvsArn. Sites still carrying redirects.exact (2026-12-09): Shipped-web (web/projection.json ~285), Threat-Intelligence (~99), DataParade-newsroom (~19), Distinctive-web (branch claude/funny-lamport-v9w917 ~116). When each site bumps to 6.x, remove the key in the same PR; those old addresses stop working, by design. MoM is already clean. No replacement redirects.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T23:54:07.984705Z",
+  "updated_at": "2026-12-09T23:54:07.984741Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,34 @@
+{
+  "id": "PPY-65889a9a-72f1-4040-bc18-04379d09e089",
+  "title": "URL 3b. Id route in the viewer-request function (no Lambda@Edge)",
+  "description": "Ryan 2026-12-10: keep the existing viewer function and make it correct; no Lambda@Edge (epic PPY-8b3eb5 decision 10). With urls.storyAddress \"id\", amplify/publication/redirect-and-index.js rewrites /<base>/<id>/<slug>/ and its index.html, index.md and <slug>.md forms to the id's page before the pattern rules and index document. Rewrite only, no redirect, no lookup. Python twin src/papyrus_content/edge_routes.py; golden cases are all viewer cases (scripts/test-redirect-and-index-function.mjs, edge_routes_test.py). Gherkin features_backend/site/edge-id-routes.feature. Also: the current-slug purge, llms.txt and View as Markdown naming the current slug, docs 'How it works and why'. PR #2394.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "244b18f1-b27b-409d-b913-7c34152b6a08",
+      "author": "home",
+      "text": "Built the Lambda@Edge origin-request version first (never merged); the MoM change set id-route-origin-request was created 8:35 AM Eastern and deleted unexecuted after Ryan's 12-10 decision. Now PR #2394 puts the id route in the viewer function: compiled size 5,501 bytes with MoM's settings (limit 10 KB), about 2 microseconds a request locally (budget 1 ms). Papyrus-web PR #80 updates p.apyr.us/story-addresses.html.",
+      "created_at": "2026-12-10T13:51:18.362120Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T21:01:03.646829Z",
+  "updated_at": "2026-12-10T13:51:29.623136Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

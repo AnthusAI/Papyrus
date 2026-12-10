@@ -87,7 +87,7 @@ conditions (tests green, assignment complete, max iterations).
 | Goal | Use |
 |------|-----|
 | Quick internal briefing from accepted KB only | `knowledge-query` CLI or `research_mode=internal_brief` |
-| One-shot research packet with optional web | `researcher.tac` or `assignments research-intake-now` |
+| One-shot research packet with optional web | `researcher.tac` or `assignments process-research-now` |
 | Orient in KB, follow URIs, then discover external sources | `research_explorer.tac` (bounded ReAct-style) |
 | Iterate query-pack ranking/rendering logic | `knowledge-query` with `--execution local`; see knowledge-query skill |
 | Long-running “same prompt until done” automation | External Ralph-style host loop (not in repo) |

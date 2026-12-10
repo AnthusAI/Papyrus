@@ -6,11 +6,15 @@ unpublished, loses feed eligibility (``feed: false``, a section with ``feed:
 false``) or is a draft leaves the selection, and the next projection removes it
 from both files (the feed's input digest is the selection itself). Feed
 identities are the permanent URLs, so an item that comes back keeps its id.
+
+On a site whose Stories are addressed by id (``urls.storyAddress: "id"``) an identity is the Story's id address without the slug, which is not a permalink
+(the slug changes and the identity does not).
 """
 
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Mapping
 from xml.sax.saxutils import escape, quoteattr
 
 from ...authors import absolute_author_url
@@ -69,15 +73,27 @@ def _latest(selection: list[StandardEntry]) -> str:
     return max((entry.updated or entry.date for entry in selection), default="")
 
 
-def rss_bytes(selection: list[StandardEntry], settings: StandardSettings, environment: SiteEnvironment) -> bytes:
+#: ``{page key: (identity path, whether it is a permalink)}`` for the entries of an id-addressed site; ``None`` on a site whose identities are the entry's own URL.
+FeedGuids = Mapping[str, tuple[str, bool]]
+
+
+def _guid(environment: SiteEnvironment, entry: StandardEntry, guids: FeedGuids | None) -> tuple[str, bool]:
+    if guids is None or entry.key not in guids:
+        return _link(environment, entry.url), True
+    path, permalink = guids[entry.key]
+    return _link(environment, path), permalink
+
+
+def rss_bytes(selection: list[StandardEntry], settings: StandardSettings, environment: SiteEnvironment, guids: FeedGuids | None = None) -> bytes:
     identity = settings.identity
     items = []
     for entry in selection:
         link = escape(_link(environment, entry.url))
+        guid, permalink = _guid(environment, entry, guids)
         parts = [
             f"<title>{escape(entry.title)}</title>",
             f"<link>{link}</link>",
-            f'<guid isPermaLink="true">{link}</guid>',
+            f'<guid isPermaLink="{"true" if permalink else "false"}">{escape(guid)}</guid>',
             f"<description>{escape(_noticed_summary(entry.summary_text, settings))}</description>",
         ]
         if entry.date and rfc822(entry.date):
@@ -106,7 +122,7 @@ def rss_bytes(selection: list[StandardEntry], settings: StandardSettings, enviro
     ).encode("utf-8")
 
 
-def atom_bytes(selection: list[StandardEntry], settings: StandardSettings, environment: SiteEnvironment) -> bytes:
+def atom_bytes(selection: list[StandardEntry], settings: StandardSettings, environment: SiteEnvironment, guids: FeedGuids | None = None) -> bytes:
     identity = settings.identity
     updated = rfc3339(_latest(selection)) or "1970-01-01T00:00:00Z"
     author_name = identity.author or identity.publisher or identity.name
@@ -127,7 +143,7 @@ def atom_bytes(selection: list[StandardEntry], settings: StandardSettings, envir
         link = _link(environment, entry.url)
         parts = [
             f"<title>{escape(entry.title)}</title>",
-            f"<id>{escape(link)}</id>",
+            f"<id>{escape(_guid(environment, entry, guids)[0])}</id>",
             f'<link rel="alternate" type="text/html" href={quoteattr(link)}/>',
             f"<updated>{rfc3339(entry.updated or entry.date) or updated}</updated>",
         ]
@@ -146,10 +162,10 @@ def atom_bytes(selection: list[StandardEntry], settings: StandardSettings, envir
     ).encode("utf-8")
 
 
-def feed_files(selection, settings: StandardSettings, environment: SiteEnvironment) -> dict[str, bytes]:
+def feed_files(selection, settings: StandardSettings, environment: SiteEnvironment, guids: FeedGuids | None = None) -> dict[str, bytes]:
     files = {}
     if "rss" in settings.feeds.formats:
-        files[_root(settings) + settings.feeds.rss_path] = rss_bytes(selection, settings, environment)
+        files[_root(settings) + settings.feeds.rss_path] = rss_bytes(selection, settings, environment, guids)
     if "atom" in settings.feeds.formats:
-        files[_root(settings) + settings.feeds.atom_path] = atom_bytes(selection, settings, environment)
+        files[_root(settings) + settings.feeds.atom_path] = atom_bytes(selection, settings, environment, guids)
     return files

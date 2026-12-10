@@ -2,7 +2,7 @@
 
 /**
  * The newsroom's front end for the announcements write door: `announcementsWrite`, which takes a person's decision about one Delivery. The draft editor saves the next version of
- * a Delivery's words through it (`announcements_draft`). The door takes who is asking from the signed-in session and writes with the service's own role, because the person's own
+ * a Delivery's words through it (`announcements_draft`, or `announcements_thread_save` for a thread) and a person moves its send time (`announcements_schedule`). The door takes who is asking from the signed-in session and writes with the service's own role, because the person's own
  * credential may not write Delivery records; the browser only says which operation and its input. A request id names each save, so a retried request is the same save.
  */
 import { generateClient } from "aws-amplify/data";
@@ -11,11 +11,12 @@ import { callImageOperation, type ImageEnvelope, type ImageOperations } from "./
 
 const GRAPHQL_WRITE = `mutation AnnouncementsWrite($op: String!, $input: AWSJSON, $requestId: ID!) { announcementsWrite(op: $op, input: $input, requestId: $requestId) }`;
 
-/** What the draft editor asks of the write door: one operation. The demo answers it from memory. */
-export type AnnouncementsWriteDoor = (op: "announcements_draft", input: ImageOperations["announcements_draft"]["input"]) => Promise<ImageEnvelope<ImageOperations["announcements_draft"]["result"]>>;
+/** What the draft editor asks of the write door: a words-only save, the start of a Story's thread before it publishes, a whole-thread save, and a person's move of the send time. The demo answers it from memory. */
+export type EditorWriteOperation = "announcements_draft" | "announcements_thread_start" | "announcements_thread_save" | "announcements_schedule";
+export type AnnouncementsWriteDoor = <Name extends EditorWriteOperation>(op: Name, input: ImageOperations[Name]["input"]) => Promise<ImageEnvelope<ImageOperations[Name]["result"]>>;
 
-/** Everything the write door takes from the newsroom: the draft editor's save, and Today's Stop (`announcements_withdraw`, which only stops what has not gone). */
-type WriteOperation = "announcements_draft" | "announcements_withdraw";
+/** Everything the write door takes from the newsroom: the draft editor's saves and schedule, and Today's Stop (`announcements_withdraw`, which only stops what has not gone). */
+type WriteOperation = EditorWriteOperation | "announcements_withdraw";
 type AnyWriteDoor = <Name extends WriteOperation>(op: Name, input: ImageOperations[Name]["input"]) => Promise<ImageEnvelope<ImageOperations[Name]["result"]>>;
 
 const writeDoor: AnyWriteDoor = (op, input) => callImageOperation(op, input, async ({ op: name, input: body }) => {

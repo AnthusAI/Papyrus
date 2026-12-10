@@ -31,24 +31,6 @@ from procedures.newsroom.tests.projection_fixtures import (  # noqa: E402
 )
 
 
-class FakeRedirectStore:
-    def __init__(self) -> None:
-        self.mapping: dict[str, str] = {}
-
-    def put_all(self, redirects: dict[str, str]) -> None:
-        self.mapping.update(redirects)
-
-    def delete_all(self, sources: list[str]) -> None:
-        for source in sources:
-            self.mapping.pop(source, None)
-
-    def list_all(self) -> dict[str, str]:
-        return dict(self.mapping)
-
-    def get(self, source: str) -> str | None:
-        return self.mapping.get(source)
-
-
 class FailingRenderProjector:
     def __init__(self, inner) -> None:
         self._inner = inner
@@ -68,7 +50,6 @@ def prepare_site(context, *, with_home_page: bool = True) -> None:
     context.static_directory = static_directory_for(context.content_root, context.work.root)
     context.projector = fixture_projector(context.static_directory)
     context.projection, context.writer = local_context(context.client, context.projector, context.work.root / "projected")
-    context.redirect_store = None
     context.error = None
 
 
@@ -95,14 +76,6 @@ def site_published_without_home(context) -> None:
 @given("the projection fixture site is published and projected")
 def site_published_and_projected(context) -> None:
     site_published(context)
-    project_all(context.projection)
-
-
-@given("the projection fixture site is published and projected with a redirect store")
-def site_published_and_projected_with_redirects(context) -> None:
-    site_published(context)
-    context.redirect_store = FakeRedirectStore()
-    context.projection.redirect_store = context.redirect_store
     project_all(context.projection)
 
 
@@ -248,11 +221,16 @@ def nothing_written(context) -> None:
     assert context.writer.operations == []
 
 
-@then('the redirect store maps "{source}" to "{target}"')
-def redirect_maps(context, source: str, target: str) -> None:
-    assert context.redirect_store.mapping.get(source) == target, context.redirect_store.mapping
+@then('nothing is written at the alias "{alias}"')
+def nothing_written_at_alias(context, alias: str) -> None:
+    written = [key for kind, key in context.writer.operations if kind == "put"]
+    assert written, "the projection wrote nothing at all, so the check proves nothing"
+    at_alias = [key for key in written if key.strip("/").startswith(alias.strip("/"))]
+    assert not at_alias, at_alias
+    assert not (context.work.root / "projected" / alias.strip("/")).exists()
 
 
-@then('the redirect store no longer maps "{source}"')
-def redirect_gone(context, source: str) -> None:
-    assert source not in context.redirect_store.mapping, context.redirect_store.mapping
+@then('nothing exists at the alias "{alias}"')
+def nothing_at_alias(context, alias: str) -> None:
+    base = context.work.root / "projected"
+    assert not any(path.relative_to(base).as_posix().startswith(alias.strip("/")) for path in base.rglob("*")), alias

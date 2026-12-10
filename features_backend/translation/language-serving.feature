@@ -89,10 +89,10 @@ Feature: Each language of a Story is served at its own address, and each page na
     When its Chinese translation is published with the slug "가" written in decomposed jamo
     Then the Chinese page's object key holds the composed "가" and no decomposed character
 
-  Scenario: Renaming a Chinese translation redirects its old address, in the encoded form a browser requests
+  Scenario: Renaming a Chinese translation moves its page; the old address is gone and nothing redirects
     Given its Chinese translation with the slug "能泄露你住在哪里的声音" is published
     When the Chinese translation is renamed to "你住在哪里"
-    Then the redirect store sends the encoded old address to the encoded new address
+    Then the Chinese page is at the new address and the old address has no page
     And the English page's hreflang names the new Chinese address
 
   Scenario: A site page knows where each link goes in its own language

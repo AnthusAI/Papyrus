@@ -51,7 +51,6 @@ SHAPES = {
             "urls": {"style": "directory", "sections": {"articles": {"base": "a"}, "notes": {"feed": False}}},
             "listings": {"pageSize": 2},
             "sitemap": {"style": "index"},
-            "redirects": {"exact": {"/legacy/": "/"}},
         },
         ("articles", "notes"),
         None,
@@ -82,7 +81,7 @@ class StandardIncrementalEqualsFullTests(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as temporary:
                 site = Site(projector_factory(raw, hooks), Path(temporary))
-                before_pages, _ = site.full()
+                before_pages = site.full()
                 for step in range(steps):
                     site.touched.clear()
                     site.reports.clear()
@@ -90,14 +89,10 @@ class StandardIncrementalEqualsFullTests(unittest.TestCase):
                     site.project_item(item_id)
                     context = f"shape={shape} seed={seed} step={step} op={name} item={item_id}"
                     self.assertTrue(all(report.ok for report in site.reports), context)
-                    incremental_pages, incremental_redirects = site.incremental()
-                    full_pages, _full_redirects = site.full()
+                    incremental_pages = site.incremental()
+                    full_pages = site.full()
                     self.assertEqual(incremental_pages, full_pages, context)
-                    if len(sections) > 1:
-                        # With one slug space, a slug that two items hold in turn can leave a moved-slug redirect pointing at either
-                        # holder. That is engine behaviour shared with the bare projector (seed 1 of the generic site fails the
-                        # same way with one section), so the redirect-equality check runs on the sectioned shapes only.
-                        self.assertEqual(incremental_redirects, site.full_with_remembered_moves(), context)
+                    self.assertEqual(incremental_pages, site.full_with_remembered_state(), context)
                     touched = set(site.touched)
                     changed = {key for key in set(before_pages) | set(full_pages) if before_pages.get(key) != full_pages.get(key)}
                     self.assertLessEqual(changed, touched, f"{context}: pages changed but were not written")

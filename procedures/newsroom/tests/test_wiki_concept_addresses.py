@@ -76,7 +76,7 @@ def test_an_older_page_for_the_concept_with_the_kind_in_its_address_is_reported_
     assert {"containment", "editor-concept-containment"} <= set(pages(client))
     assert pages(client)["editor-concept-containment"]["bodyMarkus"] == "# Containment\n"
     assert "an older page for this concept sits at editor-concept-containment" in out
-    assert "add its old address to the new page's aliases" in out
+    assert "Papyrus keeps no redirect" in out
 
 
 def test_a_description_a_person_accepted_is_used_and_one_nobody_accepted_is_not(client, capsys):

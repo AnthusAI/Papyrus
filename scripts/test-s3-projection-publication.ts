@@ -72,14 +72,12 @@ for (const staticDir of ["../static", "/abs/static", "a/../../static"]) {
 const settingsInput = {
   bucketName: "site-bucket",
   bucketArn: "arn:aws:s3:::site-bucket",
-  keyValueStoreArn: "arn:aws:cloudfront::123456789012:key-value-store/kvs-1",
   deadLetterQueueUrl: "https://sqs.us-east-1.amazonaws.com/123456789012/dlq",
   deadLetterQueueArn: "arn:aws:sqs:us-east-1:123456789012:dlq",
 };
 assert.deepEqual(s3ProjectionEnvironment(settingsInput), {
   PAPYRUS_PUBLICATION_KIND: "s3-projection",
   PAPYRUS_SITE_BUCKET: "site-bucket",
-  PAPYRUS_REDIRECTS_KVS_ARN: settingsInput.keyValueStoreArn,
   PAPYRUS_PROJECTION_DLQ_URL: settingsInput.deadLetterQueueUrl,
 });
 const cachedEnvironment = s3ProjectionEnvironment({
@@ -89,9 +87,9 @@ const cachedEnvironment = s3ProjectionEnvironment({
 });
 assert.equal(cachedEnvironment.PAPYRUS_HTML_S_MAXAGE_SECONDS, "120");
 assert.equal(cachedEnvironment.PAPYRUS_EDGE_INVALIDATION, "off");
-assert.equal(cachedEnvironment.PAPYRUS_HTML_LIVE_PREFIXES, undefined, "no live prefixes unless the site sets them");
 const liveEnvironment = s3ProjectionEnvironment({ ...settingsInput, cache: { livePrefixes: ["conversations/", "tools/conversations/"], liveSMaxAgeSeconds: 3 } });
-assert.equal(liveEnvironment.PAPYRUS_HTML_LIVE_PREFIXES, "conversations/,tools/conversations/");
+// The list travels in the content-actions bundle (papyrus_settings.json), not the environment (amplify/lambda-environment-budget.ts).
+assert.equal(liveEnvironment.PAPYRUS_HTML_LIVE_PREFIXES, undefined, "live prefixes are never an environment variable");
 assert.equal(liveEnvironment.PAPYRUS_HTML_LIVE_S_MAXAGE_SECONDS, "3");
 assert.equal(s3ProjectionEnvironment({ ...settingsInput, cache: { livePrefixes: ["conversations/"] } }).PAPYRUS_HTML_LIVE_S_MAXAGE_SECONDS, undefined, "the Python side owns the default");
 // "off" stops a Save purging, but an editor's explicit page refresh (PPY-105508) still needs the permission.
@@ -117,8 +115,7 @@ assert.deepEqual(
     PAPYRUS_PUBLICATION_KIND: "s3-projection",
     PAPYRUS_SITE_BUCKET: "site-bucket",
     PAPYRUS_EDGE_DISTRIBUTION_ID: "E3UMOOJRMY7FK7",
-    PAPYRUS_REDIRECTS_KVS_ARN: settingsInput.keyValueStoreArn,
-    PAPYRUS_PROJECTION_DLQ_URL: settingsInput.deadLetterQueueUrl,
+      PAPYRUS_PROJECTION_DLQ_URL: settingsInput.deadLetterQueueUrl,
     PAPYRUS_SITE_PROJECTOR: "site_projector",
     PAPYRUS_SITE_STATIC_DIR: "/var/task/site_static",
   },
@@ -136,17 +133,6 @@ assert.deepEqual(statementsWithDistribution, [
   { actions: ["s3:PutObject", "s3:DeleteObject", "s3:GetObject"], resources: ["arn:aws:s3:::site-bucket/*"] },
   { actions: ["s3:ListBucket"], resources: ["arn:aws:s3:::site-bucket"] },
   { actions: ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"], resources: [edgeArn] },
-  {
-    actions: [
-      "cloudfront-keyvaluestore:DescribeKeyValueStore",
-      "cloudfront-keyvaluestore:GetKey",
-      "cloudfront-keyvaluestore:PutKey",
-      "cloudfront-keyvaluestore:DeleteKey",
-      "cloudfront-keyvaluestore:UpdateKeys",
-      "cloudfront-keyvaluestore:ListKeys",
-    ],
-    resources: [settingsInput.keyValueStoreArn],
-  },
   { actions: ["sqs:SendMessage"], resources: [settingsInput.deadLetterQueueArn] },
 ]);
 
@@ -237,11 +223,12 @@ function assertSiteBucketIsPrivateAndVersioned(template: Template) {
 
 function assertSharedParts(template: Template) {
   assertSiteBucketIsPrivateAndVersioned(template);
-  template.resourceCountIs("AWS::CloudFront::KeyValueStore", 1);
+  // No redirect store: no KeyValueStore resource, no association, and a function source that never touches one.
+  template.resourceCountIs("AWS::CloudFront::KeyValueStore", 0);
   template.hasResourceProperties("AWS::CloudFront::Function", {
-    FunctionConfig: { Runtime: "cloudfront-js-2.0", KeyValueStoreAssociations: [Match.objectLike({ KeyValueStoreARN: Match.anyValue() })] },
+    FunctionConfig: { Runtime: "cloudfront-js-2.0", KeyValueStoreAssociations: Match.absent() },
     AutoPublish: true,
-    FunctionCode: Match.stringLikeRegexp("cf\\.kvs\\(\\)"),
+    FunctionCode: Match.not(Match.stringLikeRegexp("kvs|KeyValueStore|cloudfront")),
   });
   template.hasResourceProperties("AWS::SQS::Queue", { SqsManagedSseEnabled: true, MessageRetentionPeriod: 14 * 24 * 60 * 60 });
 }
@@ -270,9 +257,9 @@ function oacStatements(template: Template) {
   const rendered = JSON.stringify(publication.policyStatements.map((statement) => stack.resolve(statement.toStatementJson())));
   assert.ok(rendered.includes("cloudfront:CreateInvalidation"));
   assert.ok(rendered.includes(edgeArn));
-  assert.ok(rendered.includes("cloudfront-keyvaluestore:UpdateKeys"));
+  assert.ok(!rendered.includes("keyvaluestore"));
   assert.ok(rendered.includes("sqs:SendMessage"));
-  assert.equal(publication.policyStatements.length, 5);
+  assert.equal(publication.policyStatements.length, 4);
   template.resourceCountIs("AWS::CloudWatch::Alarm", 1);
   template.hasResourceProperties("AWS::CloudWatch::Alarm", {
     Namespace: "Papyrus/Edge",

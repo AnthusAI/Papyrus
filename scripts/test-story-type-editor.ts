@@ -179,6 +179,31 @@ const scenarios: Record<string, () => Promise<void>> = {
     } finally { await browser.close(); }
   },
 
+  /** On a site that addresses its Stories by slug a published Story's slug is locked. */
+  async slug_locked_on_a_slug_site() {
+    const { browser, page, errors } = await setup(PUBLISHED_ID);
+    try {
+      assert.equal(await page.locator("[data-newsroom-article-slug-locked]").count(), 1, "the slug field is marked locked");
+      assert.equal(await page.locator("[data-newsroom-article-slug]").isDisabled(), true, "and cannot be typed in");
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
+
+  /** On a site that addresses its Stories by id the slug is decoration after the id: a published Story's slug is editable and saving it is not refused. */
+  async slug_editable_on_an_id_site() {
+    const { browser, page, errors } = await setup(PUBLISHED_ID, 1280, { ...SITE, urls: { ...SITE.urls, storyAddress: "id" } });
+    try {
+      assert.equal(await page.locator("[data-newsroom-article-slug-locked]").count(), 0, "no lock on the slug field");
+      const slug = page.locator("[data-newsroom-article-slug]");
+      assert.equal(await slug.isDisabled(), false, "a published Story's slug can be typed in");
+      await slug.fill("a-better-slug");
+      await page.locator("[data-newsroom-article-save]").click();
+      await page.getByText(/Saved as version/).waitFor();
+      assert.equal(await page.getByText(/slug cannot change/i).count(), 0, "no refusal");
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  },
+
   /** On a phone the buttons are large targets and nothing scrolls sideways. */
   async phone() {
     const { browser, page, errors } = await setup(DRAFT_ID, 375);

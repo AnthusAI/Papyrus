@@ -37,10 +37,17 @@
       "text": "Lead7 pass 2026-11-19: PR #1714 builds the buildable items (status post count and suggestion, blocked list, retry, account connect, retire withdraws). Not built, need a live deploy or the TypeScript toolchain: console Withdraw button and blocked list, X's own usage count beside ours, the live guard call path, schedule suggest. Open question for Ryan is on PPY-bf9d26. No X account was connected and nothing was sent.",
       "created_at": "2026-11-19T10:21:55.198132Z",
       "comment_type": "default"
+    },
+    {
+      "id": "17a5c018-8e04-4798-bce6-6b2282e08e1b",
+      "author": "home",
+      "text": "## Design decisions: X threads are written by a person (Ryan, 2026-12-09)\nRead before changing announcements.\n1. A multi-post X thread is a person's work. The editor writes it alongside the article: once the article draft is agreed, an 'X announcement' step on the same Story holds the posts (text, kind, pictures from the article's illustrations, alt text) and the send time. It is stored with the Story before publication.\n2. No duplicates: one Announcement per Story per channel. On publish, an existing hand-written thread IS the X Delivery, sent at the editor's time; the system drafts nothing for X.\n3. If the editor wrote none, the automation does the simple thing that already works: a single-post announcement summarising the article (rules unchanged: Articles at 5 stars).\n4. Automatic thread drafting (articleThreads) is off. A future automation may draft threads, but today threads are manual.\n5. A hand-written thread goes out when its Story publishes, whatever the rating: writing it is the editor's decision to announce; the star rule governs only the automatic single posts.\n6. The editor controls it end to end: preview the whole thread, edit post by post, schedule, and approval before anything posts.",
+      "created_at": "2026-12-09T21:34:23.021358Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T18:41:38.078215Z",
-  "updated_at": "2026-12-07T23:48:18.087854Z",
+  "updated_at": "2026-12-09T21:34:23.021840Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -36,6 +36,8 @@ class ItemSummary:
     #: A translation's kind from its version's ``metadata.localization.translation`` (``machine`` or ``imported``). The page's translation notice says an AI
     #: translated a machine translation and nothing of who wrote an imported one; None for a Story of its own.
     translation_kind: str | None = None
+    #: ``metadata.publicId``: the 8 hex characters a person pinned as the Story's public id (``story_public_id.py``); None when the id is computed.
+    public_id_override: str | None = None
 
 
 @dataclass(frozen=True)
@@ -68,8 +70,6 @@ class ProjectionReport:
     item_paths: list[str] = field(default_factory=list)
     written: list[str] = field(default_factory=list)
     deleted: list[str] = field(default_factory=list)
-    redirects_written: int = 0
-    redirects_deleted: int = 0
     invalidated: list[str] = field(default_factory=list)
     unpurged: list[str] = field(default_factory=list)
     #: Targeted mode only: request paths not purged because the call was over ``maxInvalidationPaths``.
@@ -82,6 +82,8 @@ class ProjectionReport:
     unchanged: list[str] = field(default_factory=list)
     #: Items whose content could not be rendered (a deploy-time render only): ``{itemId, slug, error}``. Their pages are left as they are.
     unrenderable: list[dict] = field(default_factory=list)
+    #: An item-pages pass that stopped before the end (``project_item_pages`` with ``out_of_time``): the last item it rendered, where the next part resumes.
+    resume_after: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -93,8 +95,6 @@ class ProjectionReport:
             "written": len(self.written),
             "unchanged": len(self.unchanged),
             "deleted": len(self.deleted),
-            "redirectsWritten": self.redirects_written,
-            "redirectsDeleted": self.redirects_deleted,
             "invalidated": len(self.invalidated),
             "unpurged": len(self.unpurged),
             "invalidationCapped": len(self.invalidation_capped),

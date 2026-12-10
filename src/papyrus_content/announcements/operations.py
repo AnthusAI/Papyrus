@@ -13,7 +13,7 @@ from papyrus_content import console_links
 
 from . import blocked_drafts
 from . import budget as budget_module
-from . import link_reads, thread
+from . import link_reads
 from .channel import reported
 from .deliveries import Deliveries
 from .drafting import DraftRefused, draft_announcement
@@ -74,7 +74,7 @@ def proposed_settings(services: Services, changes: Mapping[str, Any]) -> dict[st
     proposed = dict(document)
     if any(name in changes for name in ("rules", "addRules", "changeRules", "removeRules")):
         proposed["rules"] = edited_rules(document["rules"], changes)
-    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireReviewedSource", "requireNativeImage", "articleThreads"):
+    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireReviewedSource", "requireNativeImage"):
         if name in changes:
             proposed[name] = changes[name]
     if "spacing" in changes:
@@ -106,20 +106,10 @@ def _check_native_image_connection(services: Services, proposed: Mapping[str, An
         raise AnnouncementError("media_scope_needed", "Reconnect the connected X account and grant it permission to upload media before requiring native cover images. No post was sent.")
 
 
-def _check_thread_connection(services: Services, proposed: Mapping[str, Any]) -> None:
-    """Do not turn illustrated threads on, with announcements On, until the Caducus that sends (the backend's, as its X status reports it) can post one and the existing OAuth grant
-    includes upload scope. The caller's own install is never asked: it is not the sender."""
-    connection = services.control.connection()
-    refusal = thread.setting_refusal(proposed, connection.get("scopes") or (), reported(connection, "articleThreads"))
-    if refusal:
-        raise AnnouncementError(*refusal)
-
-
 def check_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
     """The settings the changes would make, every rule checked and each rule's ``effectiveFrom`` set as a save would set it; nothing is written (``settings check``, ``settings set --dry-run``)."""
     proposed = proposed_settings(services, changes)
     _check_native_image_connection(services, proposed)
-    _check_thread_connection(services, proposed)
     return services.control.settings.checked(proposed, services.control.connection().get("connection") or NOT_CONNECTED)
 
 
@@ -128,7 +118,6 @@ def update_settings(services: Services, changes: Mapping[str, Any], *, by: str) 
     sentence. Deliveries that waited on a guard are put back when the change lifts it (a bigger budget, a connected account, a billing cycle day)."""
     proposed = proposed_settings(services, changes)
     _check_native_image_connection(services, proposed)
-    _check_thread_connection(services, proposed)
     services.control.settings.save(proposed, services.control.connection().get("connection") or NOT_CONNECTED)
     return {"settings": services.control.settings.read(), "released": _release(services, by)}
 
@@ -151,20 +140,15 @@ def preview(services: Services, lineage_id: str) -> dict[str, Any]:
     link = tagged_link(services.x.site_origin().rstrip("/") + story.path)
     learned = services.x.learned() if services.x.learned is not None else None
     try:
-        if thread.enabled(settings, story):
-            draft = thread.draft_thread(story, link, guidelines=services.x.guidelines_for(story), llm=services.x.llm, judge=services.x.judge, rule_lane=services.x.rule_lane,
-                                        model=services.x.model, prices=settings["prices"])
-        else:
-            draft = draft_announcement(story, link, guidelines=services.x.guidelines_for(story), llm=services.x.llm, judge=services.x.judge, rule_lane=services.x.rule_lane,
-                                       model=services.x.model, learned=learned.prompt if learned else "",
-                                       hashtags=services.x.hashtags(story.lineage_id) if services.x.hashtags else None, activity=services.x.activity,
-                                       previous=services.x.said(story) if services.x.said else None)
+        draft = draft_announcement(story, link, guidelines=services.x.guidelines_for(story), llm=services.x.llm, judge=services.x.judge, rule_lane=services.x.rule_lane,
+                                   model=services.x.model, learned=learned.prompt if learned else "",
+                                   hashtags=services.x.hashtags(story.lineage_id) if services.x.hashtags else None, activity=services.x.activity,
+                                   previous=services.x.said(story) if services.x.said else None)
     except DraftRefused as refused:
         return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": "", "post": "", "link": link, "weight": 0, "checks": [], "passed": False,
                 "failures": [str(refused)], "sent": False}
     return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": draft.text, "post": draft.post, "link": link,
-            "weight": draft.weight, "checks": draft.checks, "passed": draft.passed, "failures": draft.failures, "sent": False, "hashtags": draft.hashtags,
-            **({"thread": [{"kind": post.kind, "text": post.text, "media": post.media} for post in draft.posts]} if isinstance(draft, thread.ThreadDraft) else {})}
+            "weight": draft.weight, "checks": draft.checks, "passed": draft.passed, "failures": draft.failures, "sent": False, "hashtags": draft.hashtags}
 
 
 #: The window the budget suggestion reads: the site's own pace over the last two months (the design's "last two months").

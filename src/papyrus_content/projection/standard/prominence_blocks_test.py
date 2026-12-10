@@ -9,7 +9,10 @@ import pytest
 
 from papyrus_content.projection.standard import includes
 from papyrus_content.projection.standard.config import standard_settings_from_mapping
-from papyrus_content.projection.standard.prominence_blocks import CSS_PATH, Placed, build_rows, place, placements, rows_html, slots_with, style_html, tiers_of
+from papyrus_content.projection.standard import components
+from papyrus_content.projection.standard.prominence_blocks import (
+    CSS_PATH, SCRIPT_PATH, Placed, brief_cap, build_rows, front_html, place, placements, slots_with, style_html, tiers_of,
+)
 from papyrus_content.projection.standard.prominence_config import ProminenceSettings, prominence_settings_from_mapping
 
 AS_OF = date(2026, 12, 9)
@@ -112,13 +115,71 @@ def test_a_capped_block_shows_only_the_cards_its_rows_hold():
     assert placed.stream_rows == 1
 
 
+def _front(placed, block="home"):
+    return front_html(placed.rows, lambda entry, tier, index, count: f'<article data-index="{index}" data-count="{count}">{entry.slug}</article>', block=block)
+
+
+def _column(html: str, name: str) -> list[str]:
+    body = html.split(f'<div class="{name}">', 1)[1]
+    for stop in ('<div class="papyrus-front-rail">', "</div></div></div>"):
+        body = body.split(stop, 1)[0]
+    return re.findall(r"<article[^>]*>([^<]+)</article>", body)
+
+
 def test_the_markup_names_layouts_and_never_a_rating():
-    placed = place(ranked(8), "home", stars_of(s5=5, s2=4), SETTINGS, AS_OF)
-    html = rows_html(placed.rows, lambda entry, tier, index, count: f'<article data-index="{index}" data-count="{count}">{entry.slug}</article>', block="home")
-    assert html.startswith('<div class="papyrus-rows" data-block="home">')
-    assert re.findall(r'data-tier="([a-z]+)"', html) == ["lead", "minimum", "minimum", "feature", "minimum", "minimum", "minimum", "minimum"]
+    html = _front(place(ranked(8), "home", stars_of(s5=5, s2=4), SETTINGS, AS_OF))
+    assert html.startswith('<div class="papyrus-rows papyrus-front" data-block="home"><div class="papyrus-front-top"><div class="papyrus-front-main">')
+    assert re.findall(r'data-tier="([a-z]+)"', html) == ["lead", "feature", "minimum", "minimum", "minimum", "minimum", "minimum", "minimum"]
     assert not re.search(r"star|dwell|rating", html)
     assert re.findall(r'data-index="(\d+)"', html) == [str(number) for number in range(8)], "the markup lists the cards in reading order"
+    assert set(re.findall(r'data-count="(\d+)"', html)) == {"8"}
+
+
+def test_a_front_puts_the_lead_and_features_in_the_main_column_and_every_minimum_story_beside_it_in_the_ranked_order():
+    html = _front(place(ranked(8), "listing", stars_of(s5=5, s2=4), SETTINGS, AS_OF))
+    assert _column(html, "papyrus-front-main") == ["s5", "s2"]
+    assert _column(html, "papyrus-front-rail") == ["s1", "s3", "s4", "s6", "s7", "s8"]
+    assert "papyrus-front-grid" not in html and "papyrus-row " not in html, "nothing is set below the main column"
+
+
+def test_a_block_with_nothing_featured_is_a_grid_of_briefs():
+    plan = build_rows([], [], ranked(3))
+    html = front_html(plan, lambda entry, tier, index, count: f"<article>{entry.slug}</article>", block="group")
+    assert '<div class="papyrus-front-grid">' in html and "papyrus-front-main" not in html and "papyrus-front-rail" not in html
+    assert re.findall(r'data-tier="([a-z]+)"><article>([^<]+)', html) == [("minimum", "s1"), ("minimum", "s2"), ("minimum", "s3")]
+
+
+def test_a_block_kind_sends_its_briefs_setting_and_an_include_overrides_it():
+    assert [brief_cap(SETTINGS, kind) for kind in ("home", "group", "sectionFront", "listing")] == [12, 15, 8, 8]
+    assert brief_cap(SETTINGS, "group", briefs=4) == 4
+    assert brief_cap(SETTINGS, "group", stream_rows=2) is None, "an include that caps by rows keeps its rows cap"
+    tuned = prominence_settings_from_mapping({"slots": {"group": {"briefs": 6}}})
+    assert brief_cap(tuned, "group") == 6 and tuned.slots_for("group").stream_rows == 1
+
+
+def test_a_front_sends_at_most_its_briefs_best_first_and_the_featured_stories_too():
+    placed = place(ranked(30), "group", stars_of(s20=5), SETTINGS, AS_OF, briefs=15)
+    assert slugs(placed.lead) == ["s20"] and len(placed.stream) == 15
+    assert slugs(placed.stream) == [f"s{number}" for number in range(1, 16)]
+    assert len(placed.entries) == 16
+
+
+def test_the_briefs_setting_is_checked():
+    with pytest.raises(ValueError, match="listings.prominence.slots.group.briefs"):
+        prominence_settings_from_mapping({"slots": {"group": {"briefs": -1}}})
+
+
+def test_the_default_minimum_card_is_a_brief_with_its_picture_headline_date_and_blurb():
+    entry = SimpleNamespace(
+        title="Brief story", url="/essays/brief-story/", link=None, image="/img/a.jpg", image_dark=None, date="2026-12-01",
+        summary_text="One sentence about it.", author_details=(),
+    )
+    brief = components.card(entry, tier="minimum")
+    assert brief.startswith('<article class="markus-card markus-card--minimum markus-brief" data-tier="minimum">')
+    assert '<span class="markus-brief-media"><img class="markus-card-image" src="/img/a.jpg"' in brief
+    assert '<h2 class="markus-card-title"><a href="/essays/brief-story/">Brief story</a></h2>' in brief
+    assert "<time" in brief and '<p class="markus-card-summary papyrus-brief-blurb">One sentence about it.</p>' in brief
+    assert "markus-brief" not in components.card(entry, tier="lead") and "markus-brief" not in components.card(entry)
 
 
 def test_placements_say_the_tier_the_row_pattern_and_the_slot():
@@ -131,11 +192,37 @@ def test_placements_say_the_tier_the_row_pattern_and_the_slot():
     assert {each.pattern for each in found} <= {"lead", "feature", "solo", "stream"}
 
 
-def test_the_layout_rules_cover_the_lead_the_feature_two_columns_and_one_column():
+def _rule(css: str, selector: str) -> str:
+    found = re.findall(re.escape(selector) + r"\s*\{([^}]*)\}", css)
+    assert found, selector
+    return " ".join(found)
+
+
+def test_the_side_column_fits_whole_briefs_to_the_main_columns_height():
     css = CSS_PATH.read_text(encoding="utf-8")
-    assert "grid-column: 1 / span 2; grid-row: 1 / span 2" in css, "the lead spans two columns and two rows"
-    assert "papyrus-row--mirrored" in css and "@media (max-width: 64rem)" in css and "@media (max-width: 40rem)" in css
-    assert style_html().startswith('<style data-papyrus="prominence">') and style_html().endswith("</style>")
+    assert "align-items: stretch" in _rule(css, ".papyrus-front-top")
+    rail = _rule(css, ".papyrus-front-rail")
+    assert "contain: size" in rail and "flex-wrap: wrap" in rail and "overflow: hidden" in rail
+    assert "width: 100%" in _rule(css, ".papyrus-front-rail > .papyrus-slot")
+    assert "line-clamp: 3" in _rule(css, ".papyrus-brief-blurb") and "line-clamp: none" in _rule(css, ".papyrus-brief-blurb[data-whole]")
+    assert "color" not in _rule(css, ".papyrus-brief-blurb").replace("line-clamp", ""), "a brief's blurb is the same colour as a featured card's"
+    assert "background" in _rule(css, ".papyrus-front-main > .papyrus-slot[data-tier=\"feature\"] > .markus-card"), "a feature sits on a panel"
+
+
+def test_no_text_on_a_front_is_set_below_fourteen_pixels():
+    css = CSS_PATH.read_text(encoding="utf-8")
+    sizes = [float(value) for value in re.findall(r"font-size:\s*([\d.]+)rem", css)]
+    assert sizes and min(sizes) * 16 >= 14, sizes
+    assert not re.search(r"font-size:\s*[\d.]+px", css)
+    assert _rule(css, ".papyrus-brief-blurb").count("1.03125rem") == 1, "a brief's blurb is 16.5px"
+
+
+def test_the_layout_rules_and_the_side_column_script_ride_together():
+    html = style_html()
+    assert html.startswith('<style data-papyrus="prominence">') and '</style><script data-papyrus="prominence">' in html and html.endswith("</script>")
+    script = SCRIPT_PATH.read_text(encoding="utf-8")
+    assert ".papyrus-front-rail" in script and ".papyrus-brief-blurb" in script and "</script" not in script
+    assert 'setAttribute("data-whole"' in script and 'removeAttribute("data-whole")' in script and "ResizeObserver" in script
 
 
 def test_tiers_are_none_for_a_block_with_nothing_featured():
@@ -149,6 +236,9 @@ def test_tiers_are_none_for_a_block_with_nothing_featured():
     ('lead="1"', "go with prominence"),
     ('prominence="none" feature="1"', 'need a prominence block kind'),
     ('prominence="listing" streamRows="x"', "streamRows must be a whole number"),
+    ('prominence="group" briefs="x"', "briefs must be a whole number"),
+    ('prominence="group" briefs="4" streamRows="2"', "briefs and streamRows both cap"),
+    ('briefs="4"', "go with prominence"),
 ])
 def test_an_include_that_cannot_draw_its_prominence_is_refused(attributes, message):
     from papyrus_content.projection.standard.blocks import includes_in

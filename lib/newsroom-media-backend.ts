@@ -3,6 +3,8 @@ import { getUrl, uploadData } from "aws-amplify/storage";
 import type { Schema } from "../amplify/data/resource";
 import { isLocalPreviewEnabled } from "./local-preview";
 import { createLocalPreviewMediaAssets } from "./local-preview-seed";
+import { explainFailedWrite } from "./newsroom-hold";
+import { fetchNewsroomHold } from "./newsroom-hold-client";
 import type { MediaAssetFields, MediaAssetRecord, NewsroomMediaBackend } from "./newsroom-media";
 
 type MediaListPage = {
@@ -88,7 +90,11 @@ export function createMediaBackend(client: () => MediaDataClient, storage: Media
 
 const amplifyStorage: MediaStorageApi = {
   async upload({ path, data, contentType }) {
-    await uploadData({ path, data, options: { contentType } }).result;
+    try {
+      await uploadData({ path, data, options: { contentType } }).result;
+    } catch (error) {
+      throw await explainFailedWrite(error, fetchNewsroomHold);
+    }
   },
   async signedUrl(path) {
     const { url } = await getUrl({ path });

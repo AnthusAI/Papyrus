@@ -131,24 +131,12 @@ def based_page_says(context, key: str, text: str) -> None:
     assert text in body, body[:4000]
 
 
-@then('the based site redirects "{source}" to "{target}"')
-def based_redirect(context, source: str, target: str) -> None:
-    assert context.site.redirects.mapping.get(source) == target, context.site.redirects.mapping
-
-
-@when('the redirect store maps "{source}" to "{target}" from an earlier layout')
-def stale_redirect(context, source: str, target: str) -> None:
-    context.site.redirects.mapping[source] = target
-
-
-@when("everything on the based site is projected again")
-def project_based_site_again(context) -> None:
-    context.site.report = project_all(context.site.context)
-
-
-@then('the based site does not redirect "{source}"')
-def based_no_redirect(context, source: str) -> None:
-    assert source not in context.site.redirects.mapping, context.site.redirects.mapping
+@then('the based site has no page at "{path}"')
+def based_no_page_at(context, path: str) -> None:
+    prefix = path.strip("/")
+    found = [key for key in context.site.tree if key.startswith(prefix)]
+    assert not found, found
+    assert context.site.tree, "the based site is empty, so the check proves nothing"
 
 
 @when('the settings of a site with base path "{base}" are read')

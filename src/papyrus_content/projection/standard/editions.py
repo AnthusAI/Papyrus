@@ -24,6 +24,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from ...item_language import is_localization_of
+from ...story_public_path import id_path
 from ...url_paths import encoded_path
 from ..model import ItemSummary
 from .config import NavLink, StandardSettings
@@ -70,6 +71,9 @@ class LanguageView:
     roots: Mapping[str, str] = field(default_factory=dict)
     #: ``{site-relative listing base: (tag, ...)}``: the editions whose listing at that base has no Story yet (the page exists, with a notice)
     empty_bases: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    #: Whether the site addresses its Stories by id (``urls.storyAddress: "id"``): the link map then also answers for the id path of a Story (``/<base>/<id>/``),
+    #: so a link that carries an earlier slug of a Story finds its page in every language.
+    by_id: bool = False
 
     @property
     def multilingual(self) -> bool:
@@ -130,6 +134,8 @@ class LanguageView:
             if len(urls) > 1:
                 for url in urls.values():
                     found[url] = urls
+                    if self.by_id and (reduced := id_path(url)) is not None:
+                        found[reduced] = urls
         for base in self.listing_bases:
             urls = {alternate.tag: alternate.url for alternate in self.listing_alternates(base)}
             for url in urls.values():
@@ -242,7 +248,7 @@ def edition_settings(standard: StandardSettings, tag: str, prefix: str, strings:
     home_page = dataclasses.replace(standard.home_page, forum=None) if pages and standard.home_page is not None else None   # the pages' References and threads; no thread pages of its own
     hrefs = edition_nav_hrefs(standard)
     moved = {f"/{section.base}/": f"/{translate_path(edition_base(standard, section), segments)}/" for section in standard.sections if section.base}
-    #: ``(the address the edition used before its segments were translated, the address now)`` for each section: the edge redirects the first to the second.
+    #: ``(the address the edition used before its segments were translated, the address now)`` for each section: the page at the first is removed once the second is written; nothing redirects.
     moved_paths = tuple((english, now) for section in standard.sections if section.base
                         for english, now in [(edition_base(standard, section), translate_path(edition_base(standard, section), segments))] if english != now) + tuple(
         (original.path, custom.path) for original in standard.pages for custom in pages if original.id == custom.id and original.path != custom.path)
@@ -275,7 +281,6 @@ def edition_settings(standard: StandardSettings, tag: str, prefix: str, strings:
         footer_family=None,
         footer_text=localized(standard.footer_text, strings, "footer.text"),
         home_link_label=strings["home.label"],
-        exact_redirects=(),
         pattern_redirects=(),
         sitemap_extra=(),
         listings=dataclasses.replace(standard.listings, tags=False, page_suffix=strings["listing.pageSuffix"]),

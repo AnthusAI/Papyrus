@@ -35,7 +35,7 @@ def item_state_key(item_id: str) -> str:
 
 
 def summary_to_json(summary: ItemSummary) -> dict:
-    return {
+    found = {
         "itemId": summary.item_id,
         "type": summary.type,
         "section": summary.section,
@@ -51,6 +51,9 @@ def summary_to_json(summary: ItemSummary) -> dict:
         "languageGroupId": summary.language_group_id,
         "translationKind": summary.translation_kind,
     }
+    if summary.public_id_override:   # written only when set, so the state of a Story without one is as it always was
+        found["publicId"] = summary.public_id_override
+    return found
 
 
 def summary_from_json(raw: dict) -> ItemSummary:
@@ -71,6 +74,7 @@ def summary_from_json(raw: dict) -> ItemSummary:
         language=raw.get("language"),
         language_group_id=raw.get("languageGroupId"),
         translation_kind=raw.get("translationKind"),
+        public_id_override=raw.get("publicId"),
     )
 
 

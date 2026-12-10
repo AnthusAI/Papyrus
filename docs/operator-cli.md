@@ -1,6 +1,6 @@
 # Operator CLI (dual backend)
 
-> **Agents and anyone using the CLI for editing work:** start with the [agent CLI guide](../src/papyrus_content/data/agent-cli-guide.md) (or run `papyrus guide`): task-first recipes with exact syntax and what each prints, the two lanes (signed-in editor and IAM operator), which commands write by default, and a troubleshooting table. `papyrus <group> <command> --help` prints each command's usage, lane and write behaviour from `src/papyrus/operator/command_usage.py`. This page is the reference for operators.
+> **Agents and anyone using the CLI for editing work:** start with `papyrus guide --list` and the [agent CLI guide](../src/papyrus_content/data/agent-cli-guide.md): task-first recipes with exact syntax and what each prints, the two lanes (signed-in editor and IAM operator) and which commands write by default (`papyrus guide getting-started`), and a troubleshooting table. `papyrus <group> <command> --help` prints each command's usage, lane and write behaviour from `src/papyrus/operator/command_usage.py`. This page is the reference for operators.
 
 One `papyrus` command against a local pod or the cloud newsroom. Executable spec: `features_backend/cli/operator-cli.feature`.
 
@@ -484,7 +484,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories refresh-page <id> [--confirm]` | Make a Story's page show its latest text now. | editorial | MCP and CLI |
 | `papyrus stories move-stage <id> --version-id VALUE --revision VALUE --stage VALUE [--reason VALUE]` | Move a Story to another board stage. | editorial | MCP and CLI |
 | `papyrus stories spike <id> --version-id VALUE --revision VALUE --reason VALUE` | Spike a Story that is not published. | editorial | MCP and CLI |
-| `papyrus stories retire <id> --version-id VALUE --revision VALUE --redirect-to VALUE [--reason VALUE] [--dry-run]` | Take a published Story down and redirect its address to another Story. | editorial | MCP and CLI |
+| `papyrus stories retire <id> --version-id VALUE --revision VALUE [--reason VALUE] [--dry-run]` | Take a published Story down and move it to the retired stage. | editorial | MCP and CLI |
 | `papyrus stories delete <id> --version-id VALUE --revision VALUE --reason VALUE` | Delete a Story that is not published, with all its records. | editorial | MCP and CLI |
 | `papyrus stories add-note <id> --body TEXT [--summary VALUE] [--kind note|research_packet|reporting_context_packet|draft_note|editor_note] [--reference VALUE] [--version N] [--agent VALUE] [--author-label VALUE] [--dry-run]` | Add a note to a Story, as an agent's note or a person's. | editorial | MCP and CLI |
 | `papyrus stories suggest-links <id> [--kinds VALUE] [--limit N] [--min-score N] [--include-linked]` | Rank related articles, posts and References for a Story. | editorial | MCP and CLI |
@@ -741,6 +741,10 @@ Social announcements.
 | `papyrus announcements choose-candidate <delivery> <candidate> --replaces N` | Choose one candidate as the Delivery's words. | editorial | MCP and CLI |
 | `papyrus announcements change-pinned-block <delivery> --replaces N --block N [--text VALUE] [--unpin]` | Change or unpin a block a person pinned. | editorial | MCP and CLI |
 | `papyrus announcements unlock <delivery> [--lock-at VALUE] [--release-at VALUE]` | Unlock a Delivery so it can be edited again. | editorial | MCP and CLI |
+| `papyrus announcements show-thread <delivery> [--version N]` | Show a thread Delivery as the posts to edit. | editorial | MCP and CLI |
+| `papyrus announcements start-thread <story> [--changes VALUE]` | Write the X thread for a Story before it publishes. | editorial | MCP and CLI |
+| `papyrus announcements save-thread <delivery> --replaces N [--version N] [--changes VALUE]` | Save the whole thread as the Delivery's next version. | editorial | MCP and CLI |
+| `papyrus announcements schedule <delivery> --at VALUE [--zone VALUE]` | Move a Delivery's release to a time. | editorial | MCP and CLI |
 | `papyrus announcements record-example <delivery> [--scope this_one|channel|kind|publication] [--reason VALUE]` | Say how far a person's edit should teach later drafts. | editorial | MCP and CLI |
 | `papyrus announcements save-preferred-version <delivery> --replaces N --text VALUE [--scope this_one|channel|kind|publication] [--reason VALUE]` | Save how a sent Delivery should have read. | editorial | MCP and CLI |
 | `papyrus announcements release <delivery>` | Release a Delivery now. | editorial | MCP and CLI |
@@ -753,8 +757,8 @@ Social announcements.
 | `papyrus announcements show-budget` | Show the mode, the pause, the cycle's spend and the connected account. | editorial | MCP and CLI |
 | `papyrus announcements set-budget --amount VALUE [--billing-cycle-day N]` | Set the announcement budget. | editorial | MCP and CLI |
 | `papyrus announcements show-settings` | Show the announcement settings. | editorial | MCP and CLI |
-| `papyrus announcements update-settings [--mode off|dry_run|on] [--require-reviewed-source] [--article-threads] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Change the announcement settings. | editorial | MCP and CLI |
-| `papyrus announcements check-settings [--mode off|dry_run|on] [--require-reviewed-source] [--article-threads] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
+| `papyrus announcements update-settings [--mode off|dry_run|on] [--require-reviewed-source] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Change the announcement settings. | editorial | MCP and CLI |
+| `papyrus announcements check-settings [--mode off|dry_run|on] [--require-reviewed-source] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
 | `papyrus announcements show-review [--channel VALUE] [--kind VALUE] [--list VALUE]` | Show the announcement review policy. | editorial | MCP and CLI |
 | `papyrus announcements set-review --approval none|soft|hard|inherit --reason VALUE [--channel VALUE] [--kind VALUE] [--list VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Set the announcement review. | editorial | MCP and CLI |
 | `papyrus announcements set-delivery-review <delivery> --approval none|soft|hard [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Change the review of one Delivery that has not gone. | editorial | MCP and CLI |
@@ -959,6 +963,7 @@ Deployments, costs and site settings.
 | `papyrus system account write-stacks-file [FLAGS...]` | Write infra/stacks.json, the deployer's config, from the definition. | cli | CLI only |
 | `papyrus system site set-google-secrets [FLAGS...]` | Store a site's Google sign-in client id and secret. | cli | CLI only |
 | `papyrus system site check-google-secrets [FLAGS...]` | Check a site's Google sign-in client id and secret. | cli | CLI only |
+| `papyrus system newsroom hold [FLAGS...]` | Hold a newsroom for a move, lift the hold, or say whether it is held. | cli | CLI only |
 | `papyrus system deployments status [--limit N]` | Show the recent build and deploy jobs. | system read (site admins) | CLI only |
 | `papyrus system costs summary [--period day|week|month] [--responsibility VALUE]` | Show what the site's AI work has cost this day, week and month. | system read (site admins) | CLI only |
 | `papyrus system corpora status [--corpus-key VALUE]` | Show each corpus, its catalog file and whether it matches the records. | system read (site admins) | MCP and CLI |
@@ -995,6 +1000,7 @@ Deployments, costs and site settings.
 | `papyrus system search-document rebuild [FLAGS...]` | Build the search document from the Stories and References that exist. | operator | CLI only |
 | `papyrus system content recount-newsroom-summary [FLAGS...]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [FLAGS...]` | Write the feed keys on records that predate them. | cli | CLI only |
+| `papyrus system content backfill-public-id-claims [FLAGS...]` | Claim the public id of every published Story. | cli | CLI only |
 | `papyrus system content backfill-operational-indexes [FLAGS...]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |
 | `papyrus system content prune-attachments [FLAGS...]` | Remove stored payloads whose owner record is gone. | cli | CLI only |
 | `papyrus system messages repair-status [FLAGS...]` | Give Messages that have no status the active status. | cli | CLI only |

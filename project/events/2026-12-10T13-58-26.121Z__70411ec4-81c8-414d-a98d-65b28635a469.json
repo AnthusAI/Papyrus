@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "70411ec4-81c8-414d-a98d-65b28635a469",
+  "issue_id": "PPY-b844af04-122e-4d23-af7f-453f4681a142",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T13:58:26.121Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "TI edge: drop the redirect key-value store and its function code through the edge stack",
+    "description": "Papyrus 6.1.2 writes no redirect store: the content-actions Lambda has no PAPYRUS_REDIRECTS_KVS_ARN and the package has no reference to it. Only TI's CloudFront function (papyrus-edge-threat-intelligence-site-viewer-request, from infra/edge/threat-intelligence.yaml) still reads the KVS (cbee416b, parameter RedirectsKeyValueStoreArn). So the store and the lookup in the function can be removed through the edge stack template, not by hand. 2026-12-10: Ryan accepted that old links 404, but a bulk delete of the remaining 72 keys (/articles/ and /posts/ entries) was blocked by a safety check; they still return 301 and need deleting by a person or by the stack change. Already removed: /settings, /settings/, /icon.png, /icon-light.png.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ]
+  }
+}

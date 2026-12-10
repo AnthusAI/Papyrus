@@ -1,4 +1,4 @@
-"""Invalidation and KeyValueStore cost: one wildcard per large run, small runs stay exact, redirect writes are diffed and batched."""
+"""Invalidation cost: one wildcard per large run, small runs stay exact."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ from papyrus_content.edge_invalidation import (
     invalidate_distribution,
     invalidate_revalidated_paths,
 )
-from papyrus_content.projection.engine import ProjectionContext, project_all, project_item_pages
-from papyrus_content.projection.writers import KEY_VALUE_STORE_BATCH_SIZE, CloudFrontInvalidator, KeyValueStoreRedirects
-from procedures.newsroom.tests.incremental_site import FakeRedirectStore, Site, add_item
+from papyrus_content.projection.engine import project_all, project_item_pages
+from papyrus_content.projection.writers import CloudFrontInvalidator
+from procedures.newsroom.tests.incremental_site import Site, add_item
 
 
 class RecordingCloudFront:
@@ -104,57 +104,6 @@ class RunTests(unittest.TestCase):
         self.assertEqual(len(client.calls), 1)
         self.assertLessEqual(len(client.calls[0]), WILDCARD_THRESHOLD)
         self.assertNotIn("/*", client.calls[0])
-
-
-class CountingStore(FakeRedirectStore):
-    def __init__(self) -> None:
-        super().__init__()
-        self.puts: list[dict[str, str]] = []
-
-    def put_all(self, redirects: dict[str, str]) -> None:
-        self.puts.append(dict(redirects))
-        super().put_all(redirects)
-
-
-class RedirectWriteTests(unittest.TestCase):
-    def test_a_full_render_skips_unchanged_redirects(self) -> None:
-        work = tempfile.TemporaryDirectory()
-        self.addCleanup(work.cleanup)
-        site = Site("feed", Path(work.name))
-        add_item(site, "item-0", "seed-0")
-        site.drafts["item-0"].aliases = ["/old/one", "/old/two"]
-        site.publish("item-0")
-        store = CountingStore()
-        context = ProjectionContext(
-            source=site.context.source, projector=site.projector, writer=site.store, redirect_store=store
-        )
-        project_all(context)
-        self.assertTrue(store.mapping)
-        self.assertEqual(len(store.puts), 1)
-        project_all(context)
-        self.assertEqual(len(store.puts), 1)
-        store.mapping["/old/one"] = "/stale"
-        project_all(context)
-        self.assertEqual(store.puts[-1], {"/old/one": site.projector.redirects(context.source.site_index())["/old/one"]})
-
-
-class FakeKvsClient:
-    def __init__(self) -> None:
-        self.updates: list[dict] = []
-
-    def describe_key_value_store(self, **_arguments) -> dict:
-        return {"ETag": "tag"}
-
-    def update_keys(self, **arguments) -> None:
-        self.updates.append(arguments)
-
-
-class KeyValueStoreBatchTests(unittest.TestCase):
-    def test_puts_are_sent_fifty_per_call(self) -> None:
-        client = FakeKvsClient()
-        store = KeyValueStoreRedirects("arn", client)
-        store.put_all({f"/s/{number}": f"/t/{number}" for number in range(120)})
-        self.assertEqual([len(call["Puts"]) for call in client.updates], [KEY_VALUE_STORE_BATCH_SIZE, 50, 20])
 
 
 if __name__ == "__main__":

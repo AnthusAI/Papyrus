@@ -285,7 +285,8 @@ def papyrus_find_or_register_source(url: str, title: str, corpus: str, author_la
 def papyrus_set_story_slug(story: str, slug: str, author_label: str) -> dict:
     """Give a story's draft its page address (for example in-re-wemby-corporation for the caption
     In re Wemby Corporation): lowercase letters, digits and single hyphens. New stories start with a
-    placeholder slug. Refuses a published story: an editor changes a live address."""
+    placeholder slug. Refuses a published story on a site that addresses its Stories by slug: an editor changes a live address there. On a site that addresses its
+    Stories by id (urls.storyAddress "id") the slug is only decoration after the id, so a published story's slug changes, the story is republished and no redirect is written."""
 
     import contextlib
     import io

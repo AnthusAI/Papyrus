@@ -24,7 +24,7 @@ One line per page. Read [../README.md](../README.md) for what the repository is 
 ## Features at a glance
 
 - [agent-readable-sites.md](agent-readable-sites.md): Markdown twins, llms.txt, Accept negotiation, page actions, feeds, sitemap and robots on Markus sites.
-- [steering-and-relevance.md](steering-and-relevance.md): doctrine, include and exclude decisions, the relevance Cyclotron (Beta), category steering, and what is not built.
+- [steering-and-relevance.md](steering-and-relevance.md): doctrine, include and exclude decisions, the relevance Cyclotron (Beta), category steering, and collaborative steering and reader accounts (built; closed in production).
 - [sources-and-monitoring.md](sources-and-monitoring.md): the Hacker News Monitor (Beta), email, Slack, research dispatch, source-site enrichers.
 - [editor-agents.md](editor-agents.md): editor, reporter, copywriter and researcher procedures, editorial checks, story versions.
 - [knowledge-base.md](knowledge-base.md): concepts wiki, taxonomy, graph, context packs, the trending report (Beta), Biblicus.
@@ -48,6 +48,7 @@ One line per page. Read [../README.md](../README.md) for what the repository is 
 - [code-map.md](code-map.md): where the main files live.
 - [how-a-publish-flows.md](how-a-publish-flows.md): what happens when an editor saves or publishes, and what to do when it looks wrong.
 - [multi-tenancy.md](multi-tenancy.md): several publications on one backend, with `--tenant`.
+- [story-public-ids.md](story-public-ids.md): Story addresses: `urls.storyAddress: "id"`, the `/<type>/<id>/<slug>/` shape, the slug rules, no redirects, and the claim of each public id with its release order and backfill.
 - [plans/multi-tenant-architecture.md](plans/multi-tenant-architecture.md): design for many sites on one shared Papyrus (additive groundwork merged, isolation not built yet), with real tenant isolation (PPY-25ffa3).
 - [shared-stack.md](shared-stack.md): the shared production and staging stacks inside the Papyrus production account (key, boundary, deny, concurrency, alarms, budget), what the pipeline creates and what to say go to first (PPY-daf673).
 - [content-item-lifecycle.md](content-item-lifecycle.md): one content item and one lifecycle, with a configurable name (default Story).
@@ -148,6 +149,74 @@ One line per page. Read [../README.md](../README.md) for what the repository is 
 - [reference-feed-indexes.md](reference-feed-indexes.md): the two indexes the newsroom References page pages through, the keys every writer keeps, and the backfill.
 - [reference-search.md](reference-search.md): the References page search box: `searchReferences`, the in-memory word index, the meaning search, the merge, and `papyrus references search`.
 - [local-dev-431-troubleshooting.md](local-dev-431-troubleshooting.md): `HTTP 431` from oversized localhost cookies.
+
+## Announcements, notifications and scheduling
+
+- [announcements.md](announcements.md): announcing Stories on the publication's X account: the rules, the review, the budget and the pause; `papyrus guide announcements` is the whole picture.
+- [announcement-records.md](announcement-records.md): the Announcement and Delivery records, their indexes and relations, the edit window, text versions, pinned blocks, candidates and threads.
+- [announcement-learning.md](announcement-learning.md): how a person's edit to an announcement teaches later ones, and never silently.
+- [x-announcements-setup.md](x-announcements-setup.md): connecting the X account and setting the rules, for the publication's owner.
+- [scheduled-publishing.md](scheduled-publishing.md): pinning a version of a Story to a time; the states, the time zone rules and the commands.
+- [follow-up-timers.md](follow-up-timers.md): a record that waits names the time it waits for, and a timer puts one wake on the site's queue.
+- [notifications.md](notifications.md): the `notifications` plugin: subscriptions, cadence, preferences and the mail of each published story.
+- [operator-alerts.md](operator-alerts.md): CloudWatch alarms as triage-ready email.
+- [region-aware-consent.md](region-aware-consent.md): showing the cookie notice only to visitors who need it.
+
+## Ratings, ranking and the home page
+
+- [quality-floor.md](quality-floor.md): three stars is the minimum for anything on a public page or in a notification, and the `quality.floorStars` setting.
+- [quality-ranking.md](quality-ranking.md): the time-bucketed quality ranking every list of Stories and References uses.
+- [search-document.md](search-document.md): the search document behind `stories list|search` and `references list|search`.
+- [home-page.md](home-page.md): the public data files of the home page.
+- [home-page-groups.md](home-page-groups.md): the include options for grouped home pages and prominence rows.
+- [surfable-site.md](surfable-site.md): the relations a Story page is built from, to keep readers on the site.
+- [story-variations.md](story-variations.md): the ways a new item can connect to what the newsroom knows.
+- [story-spimes.md](story-spimes.md): a Story's public version history, corrections and Updated date.
+- [authored-editions.md](authored-editions.md): independently authored Story editions (`stories import-edition`), apart from faithful translation.
+- [multilingual-labels.md](multilingual-labels.md): names in several languages for Concepts and sections.
+- [link-exploration.md](link-exploration.md): turning any address into its canonical destination.
+- [four-lens-review.md](four-lens-review.md): the four lenses a Story is read through before it publishes.
+
+## Reference curation and knowledge, more
+
+- [reference-curation-pipeline.md](reference-curation-pipeline.md): what happens to a Reference between its arrival and an editor's decision, and the rules for ratings and votes.
+- [concept-tag-migration-runbook.md](concept-tag-migration-runbook.md): moving concept tags from `related_to` to `tagged_with`.
+- [idea-context-packs.md](idea-context-packs.md): the context-pack idea pipeline: themes, links, concepts and two dates.
+- [knowledge-runs-rollout.md](knowledge-runs-rollout.md): a daily knowledge run on every site, by configuration.
+- [lifecycles.md](lifecycles.md): the lifecycle of each record type as a file agents load.
+- [agent-handoffs.md](agent-handoffs.md): an Assignment is the request between agents.
+- [opportunities-pilot.md](opportunities-pilot.md): the on-demand Opportunities pilot: public X conversations an editor could add a sourced point to.
+- [opportunities-x-saved-monitors.md](opportunities-x-saved-monitors.md): the X Bookmarks and X Likes monitors.
+- [search-monitors.md](search-monitors.md): design of the web search monitors.
+- [guidelines-files-cutover.md](guidelines-files-cutover.md): cutting a site over to writing guidelines stored as files.
+
+## Hosting, accounts and operations, more
+
+- [account-pipeline.md](account-pipeline.md): a deployment's AWS account defined in Git and applied by a pipeline.
+- [amplify-cost-check.md](amplify-cost-check.md): what Amplify cost and which apps built, in one read-only command.
+- [spend-ledger.md](spend-ledger.md): the one spend counter for every scope and budget cycle.
+- [cost-accounting.md](cost-accounting.md): how Papyrus takes part in Prospectus's cost accounting.
+- [tenant-key-inventory.md](tenant-key-inventory.md): every model's tenant key, generated from the deployed schema.
+- [release-5-130-plan.md](release-5-130-plan.md): the review plan for the 5.130.0 engine release (a dated record).
+- [alexa.md](alexa.md): the `alexa` plugin and its custom skill.
+
+## MCP and chat, more
+
+- [mcp-oauth.md](mcp-oauth.md): hosting MCP authorization.
+- [mcp-host-trial.md](mcp-host-trial.md): the plan for trying a ChatGPT MCP host.
+- [mcp-publish-requests.md](mcp-publish-requests.md): `stories request-publish` and the publish gate.
+- [newsroom-private-chat-authorization.md](newsroom-private-chat-authorization.md): who may use a publication's private chat.
+- [shared-chat-trust-contract.md](shared-chat-trust-contract.md): the trust contract of a future site-hosted shared chat API.
+- [chatticus-chat-implementation-status.md](chatticus-chat-implementation-status.md): where the shared chat implementation stands.
+
+## Plans, designs and records
+
+Dated design notes, plans and run records. They say what was proposed or done at the time and are not read as the current rules; the topic pages above are. The command test skips them.
+
+- Designs: [design/always-on-agents-architecture.md](design/always-on-agents-architecture.md), [design/announcement-delivery-design.md](design/announcement-delivery-design.md).
+- Plans: [plans/account-operator-experience.md](plans/account-operator-experience.md), [plans/console-loading-audit.md](plans/console-loading-audit.md), [plans/dataparade-newsroom-account-move.md](plans/dataparade-newsroom-account-move.md), [plans/edition-authored-pages.md](plans/edition-authored-pages.md), [plans/guidelines-as-data.md](plans/guidelines-as-data.md), [plans/multilingual-publishing.md](plans/multilingual-publishing.md), [plans/opportunities-inbox.md](plans/opportunities-inbox.md), [plans/public-audiences.md](plans/public-audiences.md), [plans/public-blocks-from-indexes.md](plans/public-blocks-from-indexes.md), [plans/remove-fallbacks-audit.md](plans/remove-fallbacks-audit.md), [plans/remove-fallbacks-migrations.md](plans/remove-fallbacks-migrations.md), [plans/revision-history-and-published-dates.md](plans/revision-history-and-published-dates.md), [plans/scheduled-publishing-and-announcements.md](plans/scheduled-publishing-and-announcements.md), [plans/shared-publication-front-end.md](plans/shared-publication-front-end.md), [plans/story-spimes.md](plans/story-spimes.md), [plans/tenant-claims-spike-1.md](plans/tenant-claims-spike-1.md), [plans/tenant-claims-spike-2-findings.md](plans/tenant-claims-spike-2-findings.md).
+- Migrations and repairs: [migrations/copy-backend.md](migrations/copy-backend.md), [migrations/p-apyr-us.md](migrations/p-apyr-us.md), [migrations/pilobol-us.md](migrations/pilobol-us.md), [hosting/pilobolus-newsroom-repair.md](hosting/pilobolus-newsroom-repair.md).
+- Hand-off and results: [handoffs/2026-10-27-private-newsroom-chat.md](handoffs/2026-10-27-private-newsroom-chat.md), [score-combination/results.md](score-combination/results.md), [examples/image-profiles/README.md](examples/image-profiles/README.md).
 
 ## Archive
 

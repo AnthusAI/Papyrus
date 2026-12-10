@@ -3,7 +3,7 @@
   "title": "Throwaway test: Amplify domain association and certificate under dataparade.io",
   "description": "Before the real hosts: via the pipeline, create the console domain association and the public distribution alias on a throwaway prefix to prove the zone is writable from the account, the association leaves the apex untouched (the landing CloudFront keeps dataparade.io), and nothing hangs in PENDING_VERIFICATION (Humorus and p.apyr.us lessons in docs/site-hosting.md, Cross-account domains). Remove the throwaway through the pipeline.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "m2"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "4ab3aea4-6475-42a6-9761-0cd4fa26cd06",
+      "author": "home",
+      "text": "2026-12-10 closed: overtaken by the real hosts, which proved every point. The console domain association newsroom.dataparade.io and the public alias articles.dataparade.io were created by the pipeline from code, the apex stayed on the landing distribution (dataparade.io home answers 200 from it), and nothing is pending. No throwaway prefix was needed.",
+      "created_at": "2026-12-10T08:42:40.502424Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-30T18:17:49.585111Z",
-  "updated_at": "2026-11-30T18:17:49.585152Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T08:42:40.623680Z",
+  "closed_at": "2026-12-10T08:42:40.623648Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",

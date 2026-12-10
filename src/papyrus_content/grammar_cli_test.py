@@ -107,12 +107,12 @@ def test_the_body_argument_is_worded_for_a_shell_on_the_cli_and_for_the_tool_on_
 
 def test_guide_lists_new_topics_and_older_tasks_and_prints_either():
     status, out, _ = run("guide")
-    assert status == 0 and "Workflow guides" in out and "getting-started" in out and "Older task recipes" in out and "file-reference" in out
+    assert status == 0 and "Workflow guides" in out and "getting-started" in out and "Older task recipes" in out and "write-story" in out
     assert run("guide", "--list")[1] == out
     assert run("guide", "getting-started")[1].startswith("# ")
-    assert run("guide", "tag-and-link")[1].startswith("## Tag and link")
+    assert run("guide", "find")[1].startswith("## Find things")
     status, _, err = run("guide", "no-such-task")
-    assert status == 2 and "No guide named 'no-such-task'" in err and "file-reference" in err
+    assert status == 2 and "No guide named 'no-such-task'" in err and "write-story" in err
 
 
 def test_guide_topic_names_do_not_collide():

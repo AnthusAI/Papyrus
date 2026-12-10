@@ -48,7 +48,7 @@ def view(document: Mapping[str, Any], connection: Mapping[str, Any]) -> dict[str
     pause = document.get("pause") or {}
     return {
         "mode": document.get("mode", OFF), "rules": rule_list(document), "requireReviewedSource": bool(document.get("requireReviewedSource")),
-        "requireNativeImage": bool(document.get("requireNativeImage")), "articleThreads": document.get("articleThreads") is True,
+        "requireNativeImage": bool(document.get("requireNativeImage")),
         "accountId": connection.get("accountId"), "accountHandle": connection.get("handle"), "connected": connection.get("connection") == CONNECTED,
         "connectionStatus": connection.get("connection"), "budget": document.get("budget"), "billingCycleDay": document.get("billingCycleDay"),
         "prices": document.get("prices") or {}, "labelConfirmed": bool(document.get("labelConfirmed")),

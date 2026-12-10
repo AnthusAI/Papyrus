@@ -212,6 +212,14 @@ class FakeAuthoringClient(MemoryRunBodies):
             raise ValueError(f"{model_name} {payload['id']} already exists")
         self._table(model_name)[payload["id"]] = copy.deepcopy(payload)
 
+    def create_record_if_absent(self, model_name: str, payload: dict[str, Any]) -> bool:
+        """As the real client: the create is one conditional write, and False when the id exists."""
+        self.calls.append(("create-if-absent", model_name, payload["id"]))
+        if payload["id"] in self._table(model_name):
+            return False
+        self._table(model_name)[payload["id"]] = copy.deepcopy(payload)
+        return True
+
     def update_record(self, model_name: str, payload: dict[str, Any]) -> None:
         self.calls.append(("update", model_name, payload["id"]))
         self.updates.append((model_name, payload))

@@ -41,7 +41,7 @@ VERBS: tuple[Verb, ...] = (
          positionals=(ID,), flags=VER_FLAGS, body="body", lane=OPERATOR_WRITE),
     Verb("stories:update", "stories", "update", "Write & Edit", "Change a Story's title, blurb, slug, section or type.",
          f"Save a new version that changes only the fields given (at least one): --title, --subtitle and --blurb go in the front matter; --slug is lowercase words joined by hyphens and must be free in the section; --section is an id, slug or name; --type is the Story type. "
-         f"A published Story gets a new draft: its address moves only when that draft is published. {STALE}",
+         f"A published Story gets a new draft: its address moves only when that draft is published. On a site that addresses its Stories by id a new slug never moves the address: the id stays, only the slug after it changes, and the old slug keeps working. {STALE}",
          ('papyrus stories update story-1 --version-id v-3 --revision \'["2026-12-07T10:00:00Z",null]\' --slug school-board-budget',), positionals=(ID,), flags=REV_FLAGS),
     Verb("stories:set-rating", "stories", "set-rating", "Write & Edit", "Rate a Story from 1 to 5 stars.",
          f"Set a Story's star rating, recorded as the person you are signed in as. --dry-run checks the version and revision and says what would change without writing. --agent NAME records which agent made the rating ({{person}} via cli (NAME)). {STALE} A rating is removed with stories clear-rating.",
@@ -113,9 +113,9 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:spike", "stories", "spike", "Publish & Lifecycle", "Spike a Story that is not published.",
          f"Move a Story that is not published to the spiked stage, with the reason recorded. A published Story is refused: unpublish it first. {STALE}",
          ("papyrus stories spike story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --reason \"Not enough sources\"",), positionals=(ID,), flags=REV_FLAGS),
-    Verb("stories:retire", "stories", "retire", "Publish & Lifecycle", "Take a published Story down and redirect its address to another Story.",
-         f"Unpublish the Story, move it to the retired stage and redirect every address it was served at (301) to the published Story --redirect-to. The target must be published and not itself retired. Announcements about the Story are withdrawn; every version stays. {STALE}",
-         ("papyrus stories retire story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --redirect-to story-2 --reason \"Merged into story-2\"",), positionals=(ID,), flags=REV_FLAGS),
+    Verb("stories:retire", "stories", "retire", "Publish & Lifecycle", "Take a published Story down and move it to the retired stage.",
+         f"Unpublish the Story and move it to the retired stage. Its address then answers not found: Papyrus keeps no redirect. Announcements about the Story are withdrawn; every version stays. {STALE}",
+         ("papyrus stories retire story-1 --version-id v-3 --revision '[\"2026-12-07T10:00:00Z\",null]' --reason \"Merged into story-2\"",), positionals=(ID,), flags=REV_FLAGS),
     Verb("stories:delete", "stories", "delete", "Publish & Lifecycle", "Delete a Story that is not published, with all its records.",
          f"Delete a Story for good. It is refused while the Story is published (unpublish it first), while it has translations, and without --reason. Before anything is removed, who deleted it, why and which versions are written to a record the site keeps. "
          f"Then every version, checklist step, picture row, attachment, relation, translation request and schedule of the Story is deleted, its pages are projected away and its search entry is removed. {STALE}",

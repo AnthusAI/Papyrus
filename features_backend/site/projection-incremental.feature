@@ -36,11 +36,12 @@ Feature: Incremental projection of a single edit
     And the site store wrote "sitemap.xml" before deleting "articles/bravo.html"
     And a fresh projection of everything finds nothing to change
 
-  Scenario: A renamed article leaves a redirect from its old address
+  Scenario: A renamed article's old page is deleted and nothing redirects from it
     Given the feed article "bravo" is unpublished and projected
     When the feed article "bravo" is republished as "bravo-renamed" and projected
-    Then the site redirect store maps "/articles/bravo.html" to "/articles/bravo-renamed.html"
+    Then the page "articles/bravo-renamed.html" mentions "bravo"
     And the page "articles/bravo.html" no longer exists
+    And the incremental site store holds no redirect entry
     And a fresh projection of everything finds nothing to change
 
   Scenario: Two concurrent publishes of different articles both appear on the home page and the archive

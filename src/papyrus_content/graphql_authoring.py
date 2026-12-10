@@ -17,7 +17,7 @@ from .item_language import with_item_language
 from .env import graphql_endpoint, graphql_timeout_seconds, site_tenant_id
 from .guest_auth import refuse_guest_auth
 from .graphql_http import CREDENTIAL_REJECTION_STATUS_CODES, graphql_request_headers
-from .operator_errors import GraphQLRequestError, GraphQLTimeoutError, credential_recovery_guidance
+from .operator_errors import GraphQLRequestError, GraphQLTimeoutError, credential_recovery_guidance, hold_refusal_text
 from .tenancy import (
     TENANT_FIELD,
     TENANT_ID_ENVIRONMENT_VARIABLE,
@@ -209,6 +209,7 @@ PUBLISHED_MEDIA_ASSET_FIELDS = (
     "id sourceMediaAssetId tenantId publishedItemId sourceItemId itemLineageId type role sortKey storagePath externalUrl alt "
     "caption credit width height aspectRatio focalX focalY minHeight preferredHeight maxHeight crop wrapsText metadata"
 )
+PUBLIC_ID_CLAIM_FIELDS = "id tenantId publicId languageGroupId itemLineageId claimedAt"
 ITEM_TAG_FIELDS = "id itemId tagId itemType itemStatus tagSlug publishedAt"
 TAG_FIELDS = "id slug label type description"
 SEMANTIC_NODE_FIELDS = (
@@ -267,6 +268,7 @@ LIST_DEFINITIONS: dict[str, dict[str, str]] = {
     "PublishedItemSummary": {"field": "listPublishedItems", "fields": PUBLISHED_ITEM_SUMMARY_FIELDS},
     "MediaAsset": {"field": "listMediaAssets", "fields": MEDIA_ASSET_FIELDS},
     "PublishedMediaAsset": {"field": "listPublishedMediaAssets", "fields": PUBLISHED_MEDIA_ASSET_FIELDS},
+    "PublicIdClaim": {"field": "listPublicIdClaims", "fields": PUBLIC_ID_CLAIM_FIELDS},
     "ItemTag": {"field": "listItemTags", "fields": ITEM_TAG_FIELDS},
     "Tag": {"field": "listTags", "fields": TAG_FIELDS},
     "SemanticNode": {"field": "listSemanticNodes", "fields": SEMANTIC_NODE_FIELDS},
@@ -416,11 +418,12 @@ query PapyrusSchemaCheck($type: String!) {
 }
 """
 
-COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION = f"""
+# The optional `provenance` and `operationId` arguments (backends from 2026-12-08, #2273) are declared only when sent: a site
+# backend older than that has no StoryActorProvenanceInput type, and a document that merely declares it fails validation there.
+COMPLETE_MODEL_ATTACHMENT_UPLOAD_OPTIONAL = {"provenance": "StoryActorProvenanceInput", "operationId": "String"}
+COMPLETE_MODEL_ATTACHMENT_UPLOAD_TEMPLATE = """
 mutation CompleteModelAttachmentUpload(
-  $provenance: StoryActorProvenanceInput
-  $operationId: String
-  $uploadId: String!
+{declarations}  $uploadId: String!
   $ownerKind: String!
   $ownerId: ID!
   $ownerLineageId: ID
@@ -436,9 +439,7 @@ mutation CompleteModelAttachmentUpload(
   $status: String
 ) {{
   completeModelAttachmentUpload(
-    provenance: $provenance
-    operationId: $operationId
-    uploadId: $uploadId
+{arguments}    uploadId: $uploadId
     ownerKind: $ownerKind
     ownerId: $ownerId
     ownerLineageId: $ownerLineageId
@@ -457,6 +458,17 @@ mutation CompleteModelAttachmentUpload(
   }}
 }}
 """
+
+
+def complete_model_attachment_upload_mutation(sent: Any) -> str:
+    """The completeModelAttachmentUpload document declaring only the optional arguments in `sent`."""
+    names = [name for name in COMPLETE_MODEL_ATTACHMENT_UPLOAD_OPTIONAL if name in sent]
+    return COMPLETE_MODEL_ATTACHMENT_UPLOAD_TEMPLATE.format(
+        declarations="".join(f"  ${name}: {COMPLETE_MODEL_ATTACHMENT_UPLOAD_OPTIONAL[name]}\n" for name in names),
+        arguments="".join(f"    {name}: ${name}\n" for name in names))
+
+
+COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION = complete_model_attachment_upload_mutation(COMPLETE_MODEL_ATTACHMENT_UPLOAD_OPTIONAL)
 
 CREATE_MODEL_ATTACHMENT_DOWNLOAD_MUTATION = """
 mutation CreateModelAttachmentDownload($attachmentId: ID!) {
@@ -1008,7 +1020,9 @@ class PapyrusGraphQLAuthoringClient:
                 response_body = response.read().decode("utf-8", errors="replace")
                 if response.status >= 400:
                     message = f"GraphQL request failed: {response.status} {response.reason}: {response_body}"
-                    if response.status in CREDENTIAL_REJECTION_STATUS_CODES:
+                    if hold_refusal_text(response_body):
+                        message = hold_refusal_text(response_body)
+                    elif response.status in CREDENTIAL_REJECTION_STATUS_CODES:
                         message = f"{message}\n{credential_recovery_guidance()}"
                     raise GraphQLRequestError(message, status_code=response.status)
                 body = json.loads(response_body)
@@ -1038,7 +1052,7 @@ class PapyrusGraphQLAuthoringClient:
         errors = body.get("errors") or []
         if errors:
             messages = "; ".join(str(entry.get("message") or entry) for entry in errors)
-            raise GraphQLRequestError(f"GraphQL request failed: {messages}")
+            raise GraphQLRequestError(hold_refusal_text(messages) or f"GraphQL request failed: {messages}")
         data = body.get("data")
         if not isinstance(data, dict):
             raise GraphQLRequestError("GraphQL response did not include data.")
@@ -1574,6 +1588,20 @@ class PapyrusGraphQLAuthoringClient:
         prepared = self._prepared_payload(model_name, input_payload)
         self.graphql(MUTATIONS[model_name]["create"], {"input": prepared})
 
+    def create_record_if_absent(self, model_name: str, input_payload: dict[str, Any]) -> bool:
+        """Create a row only when no row has its id, in one conditional write (the create mutation fails its condition when the id exists). False when the id
+        was already taken, so another writer got there first; any other failure raises."""
+        if model_name not in MUTATIONS:
+            raise ValueError(f"Unsupported model for create: {model_name}")
+        prepared = self._prepared_payload(model_name, input_payload)
+        try:
+            self.graphql(MUTATIONS[model_name]["create"], {"input": prepared})
+        except Exception as error:   # noqa: BLE001 - only a failed condition is an answer; anything else is the caller's to see
+            if _CONDITION_FAILED.search(str(error)):
+                return False
+            raise
+        return True
+
     def upsert(self, model_name: str, input_payload: dict[str, Any]) -> str:
         prepared = self._prepared_payload(model_name, input_payload)
         current = self.get_record(model_name, prepared["id"])
@@ -1656,7 +1684,7 @@ class PapyrusGraphQLAuthoringClient:
     def complete_model_attachment_upload(self, upload_id: str, attachment: dict[str, Any]) -> dict[str, Any]:
         variables = {"uploadId": upload_id, **model_attachment_upload_variables(attachment),
                      **{key: attachment[key] for key in ("provenance", "operationId") if attachment.get(key)}}
-        result = self.graphql(COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION, variables)
+        result = self.graphql(complete_model_attachment_upload_mutation(variables), variables)
         return result.get("completeModelAttachmentUpload") or {}
 
     def create_model_attachment_download(self, attachment_id: str) -> dict[str, Any]:

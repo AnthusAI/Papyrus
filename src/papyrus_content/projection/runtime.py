@@ -13,6 +13,7 @@ from .engine import ProjectionContext
 from .lease import lease_from_environment
 from .plugins import plugin_names_from_environment
 from .projector import MarkusSiteProjector, SiteProjector
+from ..bundled_settings import bundled_settings
 from ..renditions import S3RenditionStore
 from .source import PublishedContentSource
 from .story_stars import star_store_from_environment
@@ -21,7 +22,6 @@ from .writers import (
     DEFAULT_LIVE_S_MAXAGE_SECONDS,
     FALLBACK_HTML_S_MAXAGE_SECONDS,
     CloudFrontInvalidator,
-    KeyValueStoreRedirects,
     S3PageWriter,
     normalize_output_prefix,
     TargetedCloudFrontInvalidator,
@@ -32,12 +32,9 @@ PUBLICATION_KIND_ENV = "PAPYRUS_PUBLICATION_KIND"
 SITE_BUCKET_ENV = "PAPYRUS_SITE_BUCKET"
 OUTPUT_PREFIX_ENV = "PAPYRUS_SITE_OUTPUT_PREFIX"   # unset or empty: the site owns its bucket (every dedicated site); set: a shared bucket, this site's folder
 EDGE_DISTRIBUTION_ENV = "PAPYRUS_EDGE_DISTRIBUTION_ID"
-REDIRECTS_KVS_ENV = "PAPYRUS_REDIRECTS_KVS_ARN"
 DEAD_LETTER_QUEUE_ENV = "PAPYRUS_PROJECTION_DLQ_URL"
 HTML_S_MAXAGE_ENV = "PAPYRUS_HTML_S_MAXAGE_SECONDS"
-LIVE_PREFIXES_ENV = "PAPYRUS_HTML_LIVE_PREFIXES"   # comma-separated site-key prefixes; the backend refuses a prefix that holds a comma
 LIVE_S_MAXAGE_ENV = "PAPYRUS_HTML_LIVE_S_MAXAGE_SECONDS"
-LIVE_PREFIX_SEPARATOR = ","
 EDGE_INVALIDATION_ENV = "PAPYRUS_EDGE_INVALIDATION"
 EDGE_INVALIDATION_OFF = "off"
 EDGE_INVALIDATION_TARGETED = "targeted"
@@ -163,9 +160,12 @@ def html_s_maxage_seconds(environment: Mapping[str, str]) -> int:
     return DEFAULT_HTML_S_MAXAGE_SECONDS if invalidation_enabled(environment) else FALLBACK_HTML_S_MAXAGE_SECONDS
 
 
-def live_prefixes(environment: Mapping[str, str]) -> tuple[str, ...]:
-    configured = environment.get(LIVE_PREFIXES_ENV) or ""
-    return tuple(prefix.strip() for prefix in configured.split(LIVE_PREFIX_SEPARATOR) if prefix.strip())
+def live_prefixes(settings: Mapping[str, Any] | None = None) -> tuple[str, ...]:
+    """The site-key prefixes of live pages (`publication.cache.livePrefixes`), from the settings bundled with the function (a list there,
+    not an environment variable: Lambda caps a function's whole environment at 4 KB)."""
+    document = bundled_settings() if settings is None else settings
+    configured = (document.get("publication") or {}).get("livePrefixes") or ()
+    return tuple(prefix.strip() for prefix in configured if isinstance(prefix, str) and prefix.strip())
 
 
 def live_s_maxage_seconds(environment: Mapping[str, str]) -> int:
@@ -179,7 +179,6 @@ def context_from_environment(
     *,
     s3_client: Any = None,
     cloudfront_client: Any = None,
-    kvs_client: Any = None,
     force_invalidation: bool = False,
 ) -> ProjectionContext:
     """The projection of ``client``'s tenant (a tenant client carries it). ``force_invalidation`` keeps the edge invalidator even when the site's ``cache.invalidation`` is ``off``: an explicit refresh purges what it wrote."""
@@ -188,7 +187,6 @@ def context_from_environment(
     if not bucket:
         raise ValueError(f"{SITE_BUCKET_ENV} is not set; this site has no s3-projection publication.")
     distribution_id = (environment.get(EDGE_DISTRIBUTION_ENV) or "").strip()
-    kvs_arn = (environment.get(REDIRECTS_KVS_ENV) or "").strip()
     if distribution_id and targeted_invalidation(environment):
         invalidator = TargetedCloudFrontInvalidator(distribution_id, budget_from_environment(environment).path_cap, cloudfront_client)
     elif distribution_id and (force_invalidation or invalidation_enabled(environment)):
@@ -202,17 +200,20 @@ def context_from_environment(
         source=source,
         projector=load_projector(environment),
         writer=S3PageWriter(
-            bucket, s3_client, html_s_maxage_seconds(environment), output_prefix, live_prefixes(environment), live_s_maxage_seconds(environment)
+            bucket, s3_client, html_s_maxage_seconds(environment), output_prefix, live_prefixes(), live_s_maxage_seconds(environment)
         ),
         invalidate=invalidator.invalidate if invalidator else None,
-        redirect_store=KeyValueStoreRedirects(kvs_arn, kvs_client) if kvs_arn else None,
         lease=lease_from_environment(environment, store_name(environment), tenant_id=client.tenant_id),   # the call's own tenant, never the environment's
     )
 
 
-def public_item_url(environ: Mapping[str, str], item_paths: list[str]) -> str | None:
+def public_item_url(environ: Mapping[str, str], item_paths: list[str], projector: Any = None) -> str | None:
+    """The public address of a Story's page. On a site that addresses its Stories by id (the ``projector`` says so) it names the Story with the slug it has
+    now (``/articles/<id>/<slug>/``); on every other site it is the page key, as always."""
     base = (environ.get(PUBLIC_URL_ENV) or "").strip().rstrip("/")
     if not base or not item_paths:
         return None
     path = item_paths[0]
+    if projector is not None and getattr(projector, "id_addresses", False) and path.endswith(".html"):
+        return base + projector.canonical_path(path)
     return f"{base}/" if path == "index.html" else f"{base}/{path}"

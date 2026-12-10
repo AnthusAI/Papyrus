@@ -26,7 +26,7 @@ Accepted topics are a versioned tree: a `CategorySet` with parent and child `Cat
 - `SemanticRelation` rows are explicit, versioned relations between them, with relation types seeded as `SemanticRelationType` records.
 - Graph artifacts are imported and published with the `papyrus system analysis` commands (`src/papyrus_content/analysis_graph.py`).
 - **Automated writers never change a concept that exists.** A knowledge run, a graph import or any other machine gets or creates the concept: a missing one is created (create-only), an existing one is left alone, and the associations are written to it either way. A person's edits to a name, description or aliases survive every run. Matching is by kind and a case and white-space insensitive name or alias, and a rejected concept is never revived or linked. The only machine update of an existing concept is a partial update of the numbers derived from the graph (`authorityScore`, `authorityRank`, `acceptedReferenceMentionCount`, `distinctSourceKindCount`, `relationCount`) and the extractor's page answer (`pageAnswer`; an editor's own decision lives in `changeReason` and wins, see [page answer](knowledge-snapshot.md#page-answer)). Three exceptions: a `generated` concept becomes `accepted` when a published Story's front matter names it or when a monitor record names it (never from `rejected`), and the front-matter path records the acceptance mark on a concept it created. The rule lives in `src/papyrus_content/semantic_node_writes.py` and a test fails when another module writes a concept without create-only. Specified in `features_backend/knowledge/knowledge-run-concepts.feature`.
-- Ontology enrichment (`src/papyrus_content/ontology_enrichment.py`) is run with the `papyrus ontology` commands: `preflight`, `rank`, `status`, `explain`, `profile`, `associate`, `dedupe`, `recompute-authority` and `doctor`.
+- Ontology enrichment (`src/papyrus_content/ontology_enrichment.py`) is run with the `papyrus knowledge ontology` commands: `check-ready`, `show-status`, `remove-duplicates`, `diagnose`, `rank`, `explain`, `profile`, `associate` and `recompute-authority`.
 
 ## Context packs for agents (Live)
 
@@ -42,12 +42,12 @@ A report ranks concepts by popularity, by trend over a time window, or by PageRa
 
 ```bash
 # Trending concepts over the last 30 days. Prints the report and writes nothing.
-papyrus signals concept-report --corpus-key <corpus key> --report-type trending --json
+papyrus knowledge signals report-concepts --corpus-key <corpus key> --report-type trending --json
 ```
 
 The command only prints. It has no `--apply`: Messages come only from people, so a report is never saved as a Message. `papyrus knowledge signals report-trends` behaves the same way.
 
-Options: `--report-type all|popularity|trending|pagerank` (default `all`), `--trend-window-days` (default 30), `--limit` (default 25), `--node-kinds` (default `entity`), `--max-nodes-per-reference`, `--run-id` and `--input` (a fixture file). The report creates no article and no edition item. The command is in `src/papyrus_newsroom/cli.py` and is reached through `papyrus signals`.
+Options: `--report-type all|popularity|trending|pagerank` (default `all`), `--trend-window-days` (default 30), `--limit` (default 25), `--node-kinds` (default `entity`), `--max-nodes-per-reference`, `--run-id` and `--input` (a fixture file). The report creates no article and no edition item. The command is in `src/papyrus_newsroom/cli.py` and is reached through `papyrus knowledge signals`.
 
 ## Knowledge snapshot (Beta)
 

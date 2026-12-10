@@ -18,6 +18,7 @@ import { ALARM_MINIMUM_SENDS, BOUNCE_RATE_THRESHOLD, COMPLAINT_RATE_THRESHOLD } 
 import { postalAddressParameterArns } from "../newsletter/sending";
 import type { PapyrusPlugin, PluginManifest, PluginWiringContext } from "../types";
 import { resolveNotificationsConfig, type NotificationsConfig } from "./config";
+import { CADUCUS_REQUIREMENT } from "../../functions/shared/caducus-requirement";
 import { siteApiEnvironment } from "../../site-api-access";
 import { X_ENDPOINTS, announcementsParameterPrefix } from "../../functions/announcements/wire";
 import { ANNOUNCEMENTS_TIMEOUT_SECONDS } from "../../functions/announcements/resource";
@@ -36,8 +37,8 @@ export const HANDLERS = {
   sesEvents: "papyrus_content.notifications.handler.ses_events",
   pause: "papyrus_content.notifications.handler.pause",
 } as const;
-/** Caducus is pinned exactly, beside `papyrus_content`: a package change is a Caducus release, then a Papyrus release. */
-export const CADUCUS_REQUIREMENT = "caducus[notify]==0.7.0";
+/** Caducus is pinned exactly, beside `papyrus_content`; the pin is shared with the announcements function, which reports the sender's capabilities. */
+export { CADUCUS_REQUIREMENT };
 export const NOTIFICATIONS_REQUIREMENTS = [CADUCUS_REQUIREMENT, "PyYAML>=6.0.2,<7", "citeproc-py>=0.8.2,<1", "anthus-markus==0.7.0", "Pillow>=11.3,<12"];
 /** Relative to `amplify/functions/`, which is where the shared bundler looks for a function's `handler.py`. */
 const FUNCTION_DIRECTORY = "../plugins/notifications/function";

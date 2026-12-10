@@ -25,7 +25,8 @@ source) says where generated blocks go::
               largest) on the wrapper; groups always have them. ``heading="true"`` and ``more`` add a header to each group. See docs/home-page-groups.md.
               ``prominence="home|group|sectionFront|listing"`` lays the listing (or each group) out in the standard prominence rows (``prominence.py``): the
               in-dwell five-star Story is the lead, in-dwell four-star Stories are features, every other Story a minimum card, each shown once; the block kind picks the
-              slots of ``listings.prominence`` and ``lead``, ``feature`` and ``streamRows`` override them. The ranking only sorts the plain cards. ``prominence="none"``
+              slots of ``listings.prominence`` and ``lead``, ``feature`` and ``briefs`` (how many briefs the side column of its newspaper front is sent; or
+              ``streamRows``, a cap in rows of three after the cards beside the lead and the features) override them. The ranking only sorts the plain cards. ``prominence="none"``
               (and no attribute) is the plain list, and so is a block where no Story is featured. It goes with the default grid (no ``tag``, not ``layout="bare"``) and
               with groups; a hook that builds its own markup calls ``page.prominent`` instead. A card hook that takes ``tier`` is told ``lead``, ``feature`` or ``minimum``.
 ``showcase``  the logo wall of the ``showcase`` settings.
@@ -53,7 +54,7 @@ from . import home_page_blocks, knowledge_blocks
 from .config import STORY_BUCKETS, StandardSettings
 from .entries import StandardEntry, sorted_by
 from .page_ledger import PageLedger
-from .prominence_blocks import Placed, place, tiers_of
+from .prominence_blocks import Placed, brief_cap, place, tiers_of
 from .prominence_config import BLOCK_KINDS
 from .select import Selection, selection_from_mapping
 from .story_order import rank_entries
@@ -61,7 +62,7 @@ from .story_order import rank_entries
 KINDS = ("listing", "showcase", "form", "block", "references", "threads")
 LISTING_ATTRIBUTES = {
     "kind", "collection", "sections", "tags", "allTags", "notTags", "types", "notTypes", "sort", "ties", "bucket", "count", "skip", "card", "layout", "tag", "class",
-    "type", "section", "per", "fallback", "unique", "counts", "heading", "more", "prominence", "lead", "feature", "streamRows",
+    "type", "section", "per", "fallback", "unique", "counts", "heading", "more", "prominence", "lead", "feature", "streamRows", "briefs",
 }
 STORY_LEDGER_PREFIX = "story:"
 WRAPPER_TAGS = ("ul", "ol", "div", "section")
@@ -171,7 +172,7 @@ def prominence_kind(attributes: Mapping) -> str | None:
 
 
 def _check_prominence(attributes: Mapping, source: str) -> None:
-    given = [name for name in ("lead", "feature", "streamRows") if name in attributes]
+    given = [name for name in ("lead", "feature", "streamRows", "briefs") if name in attributes]
     if "prominence" not in attributes:
         if given:
             raise ValueError(f"{source}: ::include listing {', '.join(given)} go with prominence (one of {', '.join((*BLOCK_KINDS, 'none'))})")
@@ -186,6 +187,8 @@ def _check_prominence(attributes: Mapping, source: str) -> None:
         raise ValueError(f"{source}: ::include listing prominence draws its own rows, so it takes the default grid (no tag, not layout=\"bare\"); a hook that builds its own markup calls page.prominent")
     for name in given:
         _number(attributes, name, source)
+    if "briefs" in attributes and "streamRows" in attributes:
+        raise ValueError(f"{source}: ::include listing briefs and streamRows both cap the side column; give one")
 
 
 def _names(value: str) -> list[str]:
@@ -272,9 +275,11 @@ def _placed(chosen: list[StandardEntry], attributes: Mapping, settings: Standard
     if kind is None:
         return Placed(entries=tuple(chosen if limit is None else chosen[:limit]))
     cap = _number(attributes, "streamRows", "::include")
+    prominence = settings.listings.prominence
     return place(
-        chosen, kind, stars, settings.listings.prominence, as_of, limit=limit,
+        chosen, kind, stars, prominence, as_of, limit=limit,
         lead=_number(attributes, "lead", "::include"), feature=_number(attributes, "feature", "::include"), stream_rows=cap, capped=cap is not None,
+        briefs=brief_cap(prominence, kind, _number(attributes, "briefs", "::include"), cap),
     )
 
 

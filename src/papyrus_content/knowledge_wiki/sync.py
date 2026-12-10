@@ -191,7 +191,7 @@ def entity_specs(data: KnowledgeData, lineages: Mapping[str, list[dict[str, Any]
         if legacy and legacy != key and legacy in lineage_for_key:
             spec = replace(spec, notes=(*spec.notes, (
                 f"{key}: an older page for this concept sits at {slug(legacy)} (kind in its address). The new page is written beside it. "
-                f"If the old page was ever published, add its old address to the new page's aliases so readers are sent on, then retire it."
+                f"If the old page was ever published, retire it; its old address stops working, Papyrus keeps no redirect."
             )))
         specs.append(spec)
     return specs

@@ -33,6 +33,7 @@ from ..projection.runtime import load_projector
 from ..projection.writers import LocalDirectoryWriter, request_paths_for_key
 from ..reader_steering.snapshot import encoded
 from ..reader_steering.task import snapshot_key
+from ..story_public_path import story_public_path
 from ..categories_steering import semantic_state_key
 from ..records import apply_record_changes, build_record_change_from_current
 from .actors import Actor, actor_from_options, clean_name
@@ -163,13 +164,8 @@ def _no_url(_summary) -> None:
 
 def url_resolver(projector: Any):
     """The canonical request path of an item's page, as the site's projector places it."""
-    policy = getattr(projector, "policy", None)
-
     def resolve(summary) -> str | None:
-        keys = projector.item_page_paths(summary)
-        if not keys:
-            return None
-        return policy.url_for_key(keys[0]) if policy is not None else request_paths_for_key(keys[0])[0]
+        return story_public_path(projector, summary, fallback=lambda key: request_paths_for_key(key)[0])
 
     return resolve
 
@@ -678,7 +674,7 @@ def knowledge_snapshot(flags: list[str]) -> None:
     if options.get("reproject"):
         report = project_all(context)
         payload = report.to_dict()
-        print(f"Projected: {payload['written']} written, {payload['deleted']} deleted, {payload['redirectsWritten']} redirects, {payload['invalidated']} invalidation paths")
+        print(f"Projected: {payload['written']} written, {payload['deleted']} deleted, {payload['invalidated']} invalidation paths")
         for error in report.errors:
             print(f"error: {error}")
         if not report.ok:

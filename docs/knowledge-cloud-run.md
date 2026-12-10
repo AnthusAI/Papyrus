@@ -159,7 +159,7 @@ For each unreviewed entity (`generated`), each new cluster and each proposed rel
 - **A held run writes nothing, and is resumable.** The stage prints the plan, writes `runs/<week>/wiki-sync-preview.json` (the decision and the whole plan) and returns `status: held` in the ledger; no `wiki sync --apply` or `wiki publish` runs, and `projection` skips the execution (so no snapshot with links to pages that do not exist goes live). The earlier stages' results stay in the run state, so the stage can be started again, and the next scheduled run starts over and goes through once a plan like it was accepted. A rejected plan stays held and asks nobody again; a different plan replaces an older open request (the older one is withdrawn). If the request cannot be raised, the stage fails, so the failure alarm reaches a person.
 - **History** is `history/wiki-sync.json` in the run state: every evaluated run with its series and its fate (`written`, `held`, `approved`, `rejected`). Only written and accepted runs teach the comparison.
 
-What it does not cover: `publish-run` writes semantic nodes, relations and cluster proposals, which are not Items and are not public; they are bounded by the vocabulary and the AI review and are undone with `knowledge entities` commands. `trend-drafts` and `monitor-stories` file a handful of ideas at the Idea stage (private, bounded by their own limits) and raise their own review requests.
+What it does not cover: `publish-run` writes semantic nodes, relations and cluster proposals, which are not Items and are not public; they are bounded by the vocabulary and the AI review and are undone with `papyrus knowledge runs undo`. `trend-drafts` and `monitor-stories` file a handful of ideas at the Idea stage (private, bounded by their own limits) and raise their own review requests.
 
 ## Which run wrote an Item, and undoing a run
 
@@ -273,7 +273,6 @@ The minimum block (`infra/site.json`, next to `aws.accountId` and `aws.region`; 
 "knowledgeRun": {
   "siteBucket": "<S3 bucket the site is projected to>",
   "edgeDistributionId": "<CloudFront distribution id of the site>",
-  "redirectsKvsArn": "<ARN of the site's redirects KeyValueStore>",
   "appSyncApiId": "<AppSync API id of the CMS backend>",
   "amplifyAppId": "<CMS Amplify app id>",
   "contentActionsFunction": "<the content-actions Lambda's name>"
@@ -302,7 +301,7 @@ Shipped, October 2026, 4 vCPU and 16 GB ARM64 for every stage, image `papyrus-ne
 
 | Execution | Result | Time |
 | --- | --- | --- |
-| `manual-20261022T211018` | Nine stages passed. `projection` failed all three attempts: botocore needs `awscrt` to sign the CloudFront KeyValueStore call (SigV4a), at the first line of the projection, before any write. The failure alarm fired and published to SNS. Fixed by adding `awscrt` to the image. | 75 min (a backlog: the first AI review judged 719 entities, 35 calls, 80 accepted and 577 rejected) |
+| `manual-20261022T211018` | Nine stages passed. `projection` failed all three attempts: botocore needed `awscrt` to sign the CloudFront KeyValueStore call (SigV4a; the redirect store has since been removed, PPY-461dbb), at the first line of the projection, before any write. The failure alarm fired and published to SNS. Fixed by adding `awscrt` to the image. | 75 min (a backlog: the first AI review judged 719 entities, 35 calls, 80 accepted and 577 rejected) |
 | `manual-20261023T041010` | Succeeded: 10 stages. Projection wrote 1,224 files and deleted 0. | 46 min |
 | `test-fail-20261023T045833` (`failStage` `ai-review`) | Failed at `ai-review` after three attempts, stopped before `snapshot`; alarm fired. Site byte-identical before and after (all 2,110 keys, the `newsletter/` and `_plugins/` listings with sizes and ETags, the knowledge index and archive). | 24 min |
 | `da6adaf1-...` (started by the weekly schedule at a test time, then the cron was set back) | Succeeded: 10 stages, nobody involved. Projection wrote 1,224 files and deleted 0. | 42 min |
@@ -311,7 +310,7 @@ Stage times of the second run (state entered to next state, including about 1.5 
 
 What the first runs taught:
 
-- `awscrt` is needed for the redirect store, so it is in the image.
+- `awscrt` is in the image because the removed redirect store needed it (SigV4a); nothing in the run needs it now.
 - A week that has an archive entry already (the one-off run made it) keeps that entry: the archive stage skips and says so in the ledger, `archive: kept-existing (run <id>)`. A corrupt entry, or one for another week, fails the stage.
 - The Amplify job list is ordered by job id, which is not the order deploys finish in, so the deployed commit is the `SUCCEED` job with the latest `endTime`.
 - CloudWatch refuses an alarm that looks back more than 7 days, hence the watchdog Lambda for the missed-week alarm (it needs the `stepfunctions` boto3 client; `states` is only the IAM prefix).

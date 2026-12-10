@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "3e82d7d4-200b-4d64-a5d0-86e098e90837",
+  "issue_id": "PPY-703c39dc-f41d-43c9-b4dd-b7946a85c7b6",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-10T12:37:19.650Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "f33f9441-b1eb-4b86-9567-10e9ccce9ecb",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

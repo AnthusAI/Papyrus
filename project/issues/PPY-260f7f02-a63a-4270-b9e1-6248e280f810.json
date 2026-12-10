@@ -3,7 +3,7 @@
   "title": "6. Section pages and home of sections use the planner; core CSS",
   "description": "_section_index_builder and home_sections_html use plan_rows; tier styles in core CSS; collection and tag pages planned on page 1 only. Gherkin: page 2 is a plain grid; the sectioned-fronts no-ratings fixture is byte for byte unchanged.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,25 @@
       "text": "home: PR 2345 on AnthusAI/Papyrus: section fronts, home, section listing, collection and tag page 1 use the planner; page 2+ plain grid; tier rules in assets/papyrus-prominence.css (inline, so no-ratings sites and fixtures are byte for byte unchanged). Left in_progress until merged.",
       "created_at": "2026-12-09T16:26:49.119819Z",
       "comment_type": "default"
+    },
+    {
+      "id": "665690e1-e6fd-4e71-a25b-f92ec7434995",
+      "author": "home",
+      "text": "Merged in #2345 and released in Papyrus 5.182.0, live on MoM since 2026-12-09 2:22 PM Eastern (job 213). MoM's pages adopt it in MoM #476 (tasks 10-12).",
+      "created_at": "2026-12-09T22:36:48.349096Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "dd146896-0c20-491a-a423-7e1dd5dfa241",
+      "author": "home",
+      "text": "Correction 2026-12-09: closed in error. #2345 merged to develop at 11:28 AM but Papyrus 5.182.0 was cut from the release merged at 10:36 AM, so this is NOT released yet (git tag --contains shows no tag). It ships in the next Papyrus release, with MoM #476.",
+      "created_at": "2026-12-09T22:53:15.735902Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T15:52:03.180218Z",
-  "updated_at": "2026-12-09T16:26:49.120094Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T22:53:15.736113Z",
+  "closed_at": "2026-12-09T22:36:48.472735Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

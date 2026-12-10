@@ -3,7 +3,7 @@
   "title": "M1b: Local CI and the merge receipt for the private site repo",
   "description": "As the maintainer of a private repository with no paid Actions minutes, I want one local command and a pre-push hook that run every check, and a receipt on the exact commit that the Amplify build requires, so that nothing unchecked reaches production and no GitHub minutes are used.\n\nPlan section 3. npm run ci runs npm test, leftblock ci (LeftBlock and secret scan) and kbs validate (board validation). leftblock ci posts commit status leftblock/ci on the exact commit through the GitHub API; the Amplify production build (ci.gate leftblock-receipt in infra/site.json, status token in SSM SecureString) stops before npm ci unless it is success. Merge locally, never with the GitHub merge button. Papyrus mechanism: docs/site-hosting.md, Private sites: the LeftBlock receipt gate.\n\nFeature: Only checked commits build\n  Scenario: The local run passes\n    Given a clean checkout up to date with origin\n    When the operator runs npm run ci\n    Then tests, the LeftBlock and secret scan and board validation all pass\n    And the commit gets status leftblock/ci success\n  Scenario: A push without the run is stopped\n    Given the pre-push hook is installed\n    When the operator pushes a branch that has not passed npm run ci\n    Then the push is refused with the command to run\n  Scenario: An unchecked commit does not build\n    Given a commit on main with no leftblock/ci success status\n    When Amplify starts the build\n    Then the build exits before npm ci with a message naming the commit\n  Scenario: The old app also refuses\n    Given the old Amplify app tracks the same branch\n    When it builds a commit\n    Then it stops at the owning-app guard and deploys nothing",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,10 +17,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "578cba70-765d-4b10-afb6-bb8028424129",
+      "author": "home",
+      "text": "2026-12-10 closed with evidence. Design changed during M2: the receipt is an SSM parameter /papyrus/dataparade-news/ci-receipts/<sha> written by leftblock ci (no GitHub token), not a commit status. Local run: npm run ci passes on main (32e664a, 71de459). Pre-push: .githooks/pre-push (installed by npm run hooks:install) refuses a push with no local receipt and prints the command. Unchecked commit: Amplify job 15 on empty commit 71de459 stopped at 'No LeftBlock CI receipt' before npm ci. Old app: d35q7zv4zad2we job 62 stopped at the owning-app guard. Details on M2 PPY-1f63e8.",
+      "created_at": "2026-12-10T08:42:39.760727Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-30T18:23:13.071668Z",
-  "updated_at": "2026-11-30T19:45:27.967019Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T08:42:39.882474Z",
+  "closed_at": "2026-12-10T08:42:39.882444Z",
   "agent": {
     "platform": "claude-code",
     "model": "claude-opus-5-5",

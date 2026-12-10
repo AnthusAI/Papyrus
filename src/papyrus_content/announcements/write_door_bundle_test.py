@@ -130,7 +130,7 @@ for model, rows in state["records"].items():
     backend.records.setdefault(model, {}).update(rows)
 files = MemoryDeliveryFiles(backend)
 files.texts.update(state["texts"])
-handlers = review_handlers.door_write_handlers(backend, files, None, {"SITE_ORIGIN": "https://machines.example"})
+handlers = review_handlers.door_write_handlers(backend, files, None, {"SITE_ORIGIN": "https://machines.example"}, settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}}, account=lambda client: "mom")
 caller = Caller(kind=state["caller"], subject="ada@example.test")
 answers = {}
 for operation in review_handlers.DOOR_WRITE_OPERATIONS:
@@ -189,7 +189,12 @@ def seeded_door_state() -> dict:
 
     ids = {name: delivery(name, "gone" if name == "withdraw" else "live", approval="soft" if name in ("review", "unlock") else "hard", mode="manual" if name == "manual" else "automatic",
                                           channel="email" if name == "correct_email" else "x")
-           for name in ("withdraw", "release", "review", "retry", "draft", "candidate", "pinned", "unlock", "manual", "correct", "correct_email")}
+           for name in ("withdraw", "release", "review", "retry", "draft", "candidate", "pinned", "unlock", "manual", "correct", "correct_email", "schedule")}
+    from papyrus_content.announcements import thread
+    link = "https://machines.example/live?utm_source=x&utm_medium=social&utm_campaign=announcement"
+    drafted = [thread.Post(thread.LEAD, "First words."), thread.Post(thread.LINK_POST, f"Second words.\n\n{link}")]
+    plan = Plan(channel="x", account_id="thread", approval="hard", approval_policy="test", text=thread.words_of(drafted), lock_at=later, posts=thread.structure_of(drafted))
+    ids["thread"] = announcements.announce(dedupe_key="thread", kind="story", stories=[StoryRef("live", "live-v1", 1)], plans=[plan], created_by="announce", trigger="test", release_at=later, now=now).deliveries[0]["id"]
     deliveries.finish(deliveries.get(ids["retry"]), FAILED, by="worker", note="failed", now=now)
     for name in ("correct", "correct_email"):
         deliveries.finish(deliveries.get(ids[name]), SENT, by="worker", note="sent", now=now)
@@ -205,6 +210,10 @@ def seeded_door_state() -> dict:
         "announcements_candidate_choose": [{"delivery": ids["candidate"], "candidate": candidate["id"], "replaces": 1}],
         "announcements_pinned_change": [{"delivery": ids["pinned"], "replaces": 2, "block": 1, "text": "Changed again."}],
         "announcements_unlock": [{"delivery": ids["unlock"], "lockAt": "2099-01-01T00:00:00Z", "releaseAt": "2099-01-01T00:10:00Z"}],
+        "announcements_thread_save": [{"delivery": ids["thread"], "replaces": 1, "posts": [{"text": "A new first post.", "kind": "lead", "picture": None},
+                                                                                         {"text": f"Second words.\n\n{link}", "kind": "link", "picture": None}]}],
+        "announcements_schedule": [{"delivery": ids["schedule"], "at": "2099-01-01T00:00:00Z"}],
+        "announcements_thread_start": [{"story": "live"}],
         "announcements_record_manual": [{"delivery": ids["manual"], "url": "https://x.com/mom/status/1"}],
         # An X post's facts are checked with the model (the judge); another channel's words are written as given, with the relation between the two Deliveries.
         "announcements_correct": [{"delivery": ids["correct"], "text": "Corrected first words."}, {"delivery": ids["correct_email"], "text": "Corrected first words."}],

@@ -58,6 +58,7 @@ export const OPTIONAL_MODEL_GROUPS = {
   tenancy: ["Tenant", "TenantMembership", "TenantSelection", "TenantDomain", "SiteDocument", "SiteDocumentVersion"],
   localization: ["LocalizationRequest"],
   announcements: ["AnnouncementDecision", "Delivery"],
+  publicIds: ["PublicIdClaim"],
 } as const;
 
 /**
@@ -1000,6 +1001,13 @@ const definitions = {
     .arguments({ lineageId: a.id().required(), limit: a.integer(), cursor: a.string() })
     .returns(a.json())
     .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .handler(functionHandler("contentActions", contentActions)),
+
+  // The newsroom write hold (docs/site-hosting.md#holding-a-newsroom-for-a-move): whether it is on and since when, read from the Item table's policy. The console shows a banner from it.
+  newsroomHold: a
+    .query()
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups), allow.authenticated("identityPool")])
     .handler(functionHandler("contentActions", contentActions)),
 
   storyCommand: a
@@ -2862,6 +2870,23 @@ const definitions = {
     ])
     .authorization((allow) => [
       allow.guest().to(["read"]),
+      allow.groups(contentWriteGroups),
+    ]),
+
+  // One row per public id of a published Story (id = <tenant>#<public id>, or the bare public id on a dedicated stack): the id's owner is the Story's language
+  // group. Publish creates the row with a conditional write, so two Stories cannot hold one public id (docs/story-id-addresses.md). Catalog only: no text.
+  PublicIdClaim: modelWithoutSubscriptions({
+      id: a.id().required(),
+      tenantId: a.string(),
+      publicId: a.string().required(),
+      languageGroupId: a.string().required(),
+      itemLineageId: a.id(),
+      claimedAt: a.datetime(),
+    })
+    .secondaryIndexes((index) => [
+      index("tenantId").sortKeys(["id"]).queryField("listPublicIdClaimsByTenant"),
+    ])
+    .authorization((allow) => [
       allow.groups(contentWriteGroups),
     ]),
 

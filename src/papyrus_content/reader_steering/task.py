@@ -17,6 +17,7 @@ from typing import Any
 
 from ..projection.source import summary_from_row
 from ..publishing import published_item_id_for
+from ..story_public_path import story_public_path
 from .retirement import (
     DisabledRetirementPoll,
     HttpRetirementPoll,
@@ -25,6 +26,7 @@ from .retirement import (
     RetirementReport,
     run_retirement_poll,
 )
+from ..bundled_settings import plugin_settings
 from .extraction import ExtractionReport, ExtractionSetup, extraction_from_environment, run_extraction
 from .proposals import FROZEN_STATES, VoteCounts, build_proposal_files
 from .review import ReviewReport, review_comments, review_submissions
@@ -46,7 +48,7 @@ from .snapshot import (
     votes_key,
 )
 
-SETTINGS_ENV = "PAPYRUS_READER_SNAPSHOT_SETTINGS"
+PLUGIN_NAME = "reader-steering"   # its snapshot settings are bundled with the function (papyrus_content/bundled_settings.py), not in its environment
 PROFILE_TABLE_ENV = "PAPYRUS_READER_PROFILE_TABLE"
 VOTE_TABLE_ENV = "PAPYRUS_READER_VOTE_TABLE"
 HANDLE_TABLE_ENV = "PAPYRUS_READER_HANDLE_TABLE"
@@ -97,11 +99,12 @@ class ReaderSnapshotReport:
         }
 
 
-def snapshot_settings_from_environment(environment: Mapping[str, str]) -> SnapshotSettings:
-    raw = (environment.get(SETTINGS_ENV) or "").strip()
-    if not raw:
-        raise ReaderSnapshotNotEnabled(f"{SETTINGS_ENV} is not set; this site does not enable the reader-steering plugin.")
-    return settings_from_mapping(json.loads(raw))
+def snapshot_settings(settings: Mapping[str, Any] | None = None) -> SnapshotSettings:
+    """The snapshot settings: the given mapping, else the ones the site backend bundled with the function."""
+    mapping = settings if settings is not None else plugin_settings(PLUGIN_NAME)
+    if mapping is None:
+        raise ReaderSnapshotNotEnabled(f"The function was bundled without {PLUGIN_NAME} settings; this site does not enable the reader-steering plugin.")
+    return settings_from_mapping(mapping)
 
 
 def retirement_poll_from_environment(environment: Mapping[str, str], ssm_client: Any = None) -> RetirementPoll:
@@ -152,14 +155,13 @@ def published_entries(client: Any, projector: Any) -> list[dict]:
     ``subject`` is the lineage id, the key votes use. The URL is the one the projector places the page at; an item without a page
     (a link-only section) is left out. Nothing here is private: every field is already on the public page.
     """
-    policy = getattr(projector, "policy", None)
     entries: list[dict] = []
     for row in client.list_published_item_summaries():
         if row.get("status") != "published":
             continue
         summary = summary_from_row(row)
-        keys = projector.item_page_paths(summary)
-        if not keys:
+        path = story_public_path(projector, summary)
+        if path is None:
             continue
         title = str(summary.front_matter.get("title") or summary.page_title or summary.title or summary.slug).strip()
         published_at = row.get("publishedAt")
@@ -167,7 +169,7 @@ def published_entries(client: Any, projector: Any) -> list[dict]:
             {
                 "subject": row.get("itemLineageId") or summary.item_id,
                 "title": title,
-                "url": policy.url_for_key(keys[0]) if policy is not None else "/" + keys[0],
+                "url": path,
                 "section": summary.section,
                 "date": published_at[:10] if published_at else None,
                 "publishedAt": published_at,
@@ -301,9 +303,10 @@ def run_reader_snapshot(
     review_signals: Callable[..., list[dict]] | None = None,
     comment_signals: Callable[[str], list[dict]] | None = None,
     extraction: ExtractionSetup | None = None,
+    settings_mapping: Mapping[str, Any] | None = None,
 ) -> ReaderSnapshotReport:
     environment = os.environ if environment is None else environment
-    settings = snapshot_settings_from_environment(environment)
+    settings = snapshot_settings(settings_mapping)
     if resource is None:
         import boto3
 
