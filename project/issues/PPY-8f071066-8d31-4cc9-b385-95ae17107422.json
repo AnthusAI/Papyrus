@@ -13,9 +13,17 @@
     "ti-like-mom"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b9fc3d1d-72dc-49c9-b73e-5fa601ab90de",
+      "author": "home",
+      "text": "2026-12-10: release 6.1.2 plus workflows and no-redirect change deployed (Amplify jobs 112, 113 succeeded). Edge KVS still held stale redirects; removed /settings, /settings/, /icon.png, /icon-light.png (now 404). 72 legacy /articles/ and /posts/ redirects remain in the edge key-value store, pending Ryan under the no-redirect rule. Section change is draft PR AnthusAI/Threat-Intelligence#139, waiting for LAN preview.",
+      "created_at": "2026-12-10T13:57:52.514214Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T12:18:09.257182Z",
-  "updated_at": "2026-12-10T13:36:34.668177Z",
+  "updated_at": "2026-12-10T13:57:52.514468Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
