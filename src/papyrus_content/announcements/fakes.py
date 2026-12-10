@@ -34,6 +34,19 @@ class StoryFixtures:
         if published:
             self.published[f"published-{lineage}"] = {**row, "id": f"published-{lineage}", "sourceItemId": row["id"]}
 
+    def sitemap(self, pages: Mapping[str, str] | None = None) -> Any:
+        """The site's sitemap as ``public_paths.sitemap_paths`` fetches it: every published Story's page, at ``pages[lineage]`` when given (``/articles/<slug>/`` on a site whose projection
+        puts a type under its own segment), else at ``/<slug>``. Read when it is fetched, so a Story published later is listed then."""
+        from urllib.parse import urlsplit
+
+        def fetch(url: str) -> str:
+            parts = urlsplit(url)
+            origin = f"{parts.scheme}://{parts.netloc}"
+            rows = [row for row in self.published.values() if row.get("lineageId")]
+            paths = [(pages or {}).get(row["lineageId"]) or f"/{row.get('slug') or row['lineageId']}" for row in rows]
+            return "<urlset>" + "".join(f"<url><loc>{origin}{path}</loc></url>" for path in paths) + "</urlset>"
+        return fetch
+
     def rate(self, lineage: str, stars: int | None, by: str | None = None, at: str | None = STORY_AT) -> None:
         self.items[f"{lineage}-v1"]["starRating"] = stars
         self.items[f"{lineage}-v1"]["starRatedAt"] = at if stars else None

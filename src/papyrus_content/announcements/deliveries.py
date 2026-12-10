@@ -157,6 +157,7 @@ class Plan:
     lock_at: str | None = None
     release_at: str | None = None   # this channel's own release time (its edit window), else the Announcement's
     posts: Sequence[Mapping[str, Any]] = ()   # a thread: each post's kind and picture (``thread.structure_of``); the words are the posts' words joined (``thread.words_of``)
+    owner: str | None = None   # whose the first words are (``delivery_text.HUMAN`` pinned, ``MACHINE`` not); None reads it from ``drafted_by``. A thread an agent or the seed wrote is not a person's pin
 
 
 class DueTimers(Protocol):
@@ -287,7 +288,7 @@ class Deliveries:
     @staticmethod
     def first_version(number: int, name: str, described: Mapping[str, str], plan: Plan, *, by: str, at: str) -> dict[str, Any]:
         """The log line of a Delivery's first words: a machine draft is the machine's, unpinned; a person's own words are the person's and pinned."""
-        owner = delivery_text.MACHINE if plan.drafted_by == "machine" else delivery_text.HUMAN
+        owner = plan.owner or (delivery_text.MACHINE if plan.drafted_by == "machine" else delivery_text.HUMAN)
         texts = delivery_text.split_blocks(plan.text)
         flags = [delivery_text.MACHINE_FLAGS if owner == delivery_text.MACHINE else delivery_text.HUMAN_FLAGS] * len(texts)
         return delivery_text.version_entry(number, name, described, image_key=plan.image_key, by=by, owner=owner, at=at, replaces=None, texts=texts, flags=flags,

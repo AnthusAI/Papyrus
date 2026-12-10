@@ -745,7 +745,7 @@ Social announcements.
 | `papyrus announcements unlock <delivery> [--lock-at VALUE] [--release-at VALUE]` | Unlock a Delivery so it can be edited again. | editorial | MCP and CLI |
 | `papyrus announcements threads show <delivery> [--version N]` | Show a thread Delivery as the posts to edit. | editorial | MCP and CLI |
 | `papyrus announcements threads create <story> [--agent VALUE] [--changes VALUE]` | Write the X thread for a Story before it publishes. | editorial | MCP and CLI |
-| `papyrus announcements threads save-revision <delivery> --replaces N [--version N] [--changes VALUE]` | Save the whole thread as the Delivery's next version. | editorial | MCP and CLI |
+| `papyrus announcements threads save-revision <delivery> --replaces N [--version N] [--agent VALUE] [--changes VALUE]` | Save the whole thread as the Delivery's next version. | editorial | MCP and CLI |
 | `papyrus announcements schedule <delivery> --at VALUE [--zone VALUE] [--agent VALUE]` | Move a Delivery's release to a time. | editorial | MCP and CLI |
 | `papyrus announcements examples create <delivery> [--scope this_one|channel|kind|publication] [--reason VALUE]` | Say how far a person's edit should teach later drafts. | editorial | MCP and CLI |
 | `papyrus announcements set-preferred-version <delivery> --replaces N --text VALUE [--scope this_one|channel|kind|publication] [--reason VALUE]` | Save how a sent Delivery should have read. | editorial | MCP and CLI |

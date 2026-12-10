@@ -1708,6 +1708,8 @@ export type AnnouncementsThreadSaveInput = {
   link?: string | null;
   /** Ignored: the pictures show-thread offers. */
   illustrations?: Record<string, unknown>[];
+  /** For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)). */
+  agent?: string;
 };
 
 export type AnnouncementsThreadSaveResult = {

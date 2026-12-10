@@ -77,7 +77,7 @@ VERBS: tuple[Verb, ...] = (
     _v("threads save-revision", "Edit Deliveries", "Save the whole thread as the Delivery's next version.",
        "Save the thread as the Delivery's next version: the body (--body-file F, or - for standard input) is the YAML or JSON document show-thread prints, whose posts are saved; --replaces is the version you read. "
        "It is refused, with every problem in words and nothing saved, unless the Story's link is once in the last post and nowhere else, every picture is one of the Story's published illustrations with alt text "
-       "and used once, every post fits X's weight and there are at least two posts. Posts may be added, removed and reordered, and pictures attached, replaced or removed. An agent's save is a redraft over what a person pinned.",
+       "and used once, every post fits X's weight and there are at least two posts. Posts may be added, removed and reordered, and pictures attached, replaced or removed. The link is the Story's published canonical address (link in show-thread). An agent acting for the signed-in person (--agent NAME records it as {person} via cli (NAME)) replaces what an agent or threads create wrote and keeps what a person pinned; the thread as it would be saved is the one checked.",
        ("papyrus announcements threads save-revision delivery-9 --replaces 3",), positionals=(D,), body="changes"),
     _v("schedule", "Edit Deliveries", "Move a Delivery's release to a time.",
        "Move a Delivery's release (and its lock, which keeps its distance) to --at: an ISO time with its offset, or a local time such as \"2026-12-14 09:00\" with --zone America/New_York. Refused for a past time, a time with no "

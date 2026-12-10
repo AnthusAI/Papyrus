@@ -20,6 +20,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Mapping, Sequence
 
 from . import delivery_text, thread
+from .delivery_text import HUMAN, MACHINE
 from .decisions import Announcements
 from .deliveries import Deliveries, Plan
 from .link_reads import StoryRef
@@ -86,9 +87,12 @@ def skeleton(link: str) -> list[thread.Post]:
 
 
 def start(announcements: Announcements, story_ref: StoryRef, *, link: str, posts: Sequence[thread.Post] | None, account_id: str, by: str, now: str | None = None,
-          published: bool = False) -> Started:
+          published: bool = False, owner: str = HUMAN) -> Started:
     """Make the Story's X thread draft, replacing an automatic single post that has not gone, and refusing when one went. ``posts`` are checked (``thread.validate``) by the caller; None
     makes the empty ``skeleton``.
+
+    ``owner`` is whose the posts are: a person's (``human``) are theirs and pinned, an agent's (``machine``) are not, so the agent's own later save replaces them. The skeleton is nobody's
+    words, only the Story's link, and is never pinned whoever started the thread (PPY-002ba6): pinned, it would stay first however the thread is rewritten.
 
     A thread that replaces a single post takes that post's review, release and lock times (the publication's review as it was configured when the Story published), and, when the Story is
     already ``published`` and the posts are given, is ready at once: no later wake of the announce agent is needed to send it."""
@@ -96,7 +100,7 @@ def start(announcements: Announcements, story_ref: StoryRef, *, link: str, posts
     deliveries: Deliveries = announcements.deliveries
     chosen = list(posts) if posts is not None else skeleton(link)
     plan = Plan(channel=CHANNEL, account_id=account_id, approval=HARD, approval_policy=AWAITING_POLICY, text=thread.words_of(chosen), drafted_by=HAND_WRITTEN, state=DRAFTED,
-                posts=thread.structure_of(chosen))
+                posts=thread.structure_of(chosen), owner=MACHINE if posts is None else owner)
     for _ in range(2):   # a draft that the announce agent wrote between the read and the write is found on the second pass and replaced
         existing = x_delivery(announcements, story_ref.lineage_id)
         if existing is not None:

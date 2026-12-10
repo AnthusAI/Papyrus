@@ -4,7 +4,7 @@ A person can write a multi-post X thread for a Story by hand, before the Story p
 
 ## Who may do it
 
-A person, or an agent acting for the signed-in person, can start a thread, edit it, save it, preview it and schedule it (`start-thread`, `show-thread`, `save-thread`, `preview-delivery`, `schedule`). Name the agent with `--agent NAME` on `start-thread` and `schedule`: the change is recorded as `{person} via cli (NAME)`. An agent with no signed-in person behind it is refused as `human_required`. Only a person changes the announcement settings (`update-settings`, with the prices, the budget and the review policy); an agent is refused. Review still governs release: under `soft` a scheduled thread goes at its lock time unless a person stops it, and under `hard` it waits for a person's release. An agent's save is laid over what a person pinned.
+A person, or an agent acting for the signed-in person, can start a thread, edit it, save it, preview it and schedule it (`start-thread`, `show-thread`, `save-thread`, `preview-delivery`, `schedule`). Name the agent with `--agent NAME` on `start-thread`, `save-thread` and `schedule`: the change is recorded as `{person} via cli (NAME)`. An agent with no signed-in person behind it is refused as `human_required`. Only a person changes the announcement settings (`update-settings`, with the prices, the budget and the review policy); an agent is refused. Review still governs release: under `soft` a scheduled thread goes at its lock time unless a person stops it, and under `hard` it waits for a person's release. An agent's save replaces what an agent or `start-thread` wrote (the link post `start-thread` begins with is nobody's pin) and keeps what a person pinned word for word; the thread as it would be saved is the one checked.
 
 ## In the console
 
@@ -49,12 +49,12 @@ A person can hand the whole thread to a writing agent: it starts the thread, wri
 ```sh
 papyrus announcements threads create slow-water --agent Claude
 papyrus announcements threads show delivery-9
-papyrus announcements threads save-revision delivery-9 --replaces 1 --body-file thread.yaml
+papyrus announcements threads save-revision delivery-9 --replaces 1 --body-file thread.yaml --agent Claude
 papyrus announcements deliveries preview delivery-9
 papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America/New_York --agent Claude
 ```
 
-   `start-thread` prints the new Delivery's id ("Delivery id: ...", and `id` in the result): it is the `<delivery>` the other commands take. `list-for-story` prints the same id later. A Story has one announcement, so `start-thread` is refused for a Story already announced on X or whose announcement was withdrawn; edit the thread it already has instead. The agent keeps the Story's link in the last post only and uses only the Story's published illustrations (listed under `illustrations` in what `show-thread` prints). Both `start-thread` and `schedule` record the person as `{person} via cli (Claude)`.
+   `start-thread` prints the new Delivery's id ("Delivery id: ...", and `id` in the result): it is the `<delivery>` the other commands take. `list-for-story` prints the same id later. A Story has one announcement, so `start-thread` is refused for a Story already announced on X or whose announcement was withdrawn; edit the thread it already has instead. The agent writes every post, the lead first, and puts the Story's link (`link` in what `show-thread` prints: the Story's published canonical address, the one its page names as canonical) in the last post only; it may replace the link post the thread started with. It uses only the Story's illustrations (listed under `illustrations`: the cover first, then each figure, a light and a dark version as one). `start-thread`, `save-thread` and `schedule` record the person as `{person} via cli (Claude)`. A thread draft whose Story is already published is ready once a save meets every rule; it waits for its review.
 3. Whether the thread goes out is still the publication's review. Under `soft` it goes at its lock time unless a person stops it (`withdraw`) or edits it; under `hard` it waits for a person's release. The person can read the preview, change the time or stop it at any point. Changing the settings (prices, budget, review policy) stays with a person.
 
 ## The document
@@ -92,11 +92,11 @@ illustrations:
 It is refused, with every problem in words and nothing saved, unless:
 
 - there are at least two posts;
-- the Story's link appears once, in the last post only;
+- the Story's link appears once, in the last post only, and is the Story's published canonical address (`link` in what `show-thread` prints; a thread that carries another address is corrected by saving this one);
 - every picture is one of the Story's published illustrations (a light and a dark version are one illustration), has alt text (at most 1000 characters) and is used once;
 - every post fits X's weight limit (280).
 
-Posts may be added, removed and reordered, and pictures attached, replaced or removed.
+Posts may be added, removed and reordered, and pictures attached, replaced or removed. The thread checked is the one that would be saved, after a person's pinned posts are kept, so an agent's save that a pinned post would break is refused, naming the post. A save against a version that is no longer the newest is refused as `stale_version`: read the thread again.
 
 ## One announcement for each Story
 

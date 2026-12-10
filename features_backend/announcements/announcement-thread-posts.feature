@@ -129,9 +129,9 @@ Feature: An X thread is a list of posts that a person or an agent reads, edits, 
     When an AI agent saves the thread with a reworded lead
     Then the agent's save changes nothing and the person's lead stays
 
-  Scenario: An agent's save is a draft over a person's newer version and is dropped
+  Scenario: An agent's save over a version a person has since replaced is refused as stale, so the agent reads again, and the person's version stays
     When an AI agent saves the thread over a version a person has since replaced
-    Then the agent's save is dropped and the person's version stays
+    Then the agent's save is refused as stale and the person's version stays
 
   Scenario: The preview numbers the posts and shows the weights, pictures, checks and the estimated cost
     When a person previews the X Delivery

@@ -113,6 +113,7 @@ class _PageTags(html.parser.HTMLParser):
         super().__init__(convert_charrefs=True)
         self.canonical: str | None = None
         self.image: str | None = None
+        self.image_alt: str = ""   # the share image's description (og:image:alt): a thread's post may carry the Story's own picture, which the page shows as its share image
         self.pictures: list[dict[str, str]] = []   # every <img> of the page: its address, its alt text and whether it is the dark one of a light and dark pair
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -125,6 +126,8 @@ class _PageTags(html.parser.HTMLParser):
             key = (values.get("property") or values.get("name") or "").lower()
             if key in ("og:image", "og:image:secure_url", "twitter:image", "twitter:image:src") and not self.image:
                 self.image = values.get("content") or None
+            if key in ("og:image:alt", "twitter:image:alt") and not self.image_alt:
+                self.image_alt = " ".join((values.get("content") or "").split())
 
 
 def _clean_page_url(url: str, origin: str) -> str | None:
@@ -143,6 +146,8 @@ def verify_illustrations(page_tags: "_PageTags", planned: list[Mapping[str, Any]
     for media in planned:
         alt = " ".join(str(media.get("alt") or "").split())
         shown = next((picture for picture in page_tags.pictures if picture["alt"] == alt and not picture["dark"]), None)
+        if shown is None and alt and page_tags.image and alt == page_tags.image_alt:
+            shown = {"src": page_tags.image}   # the Story's own picture (its cover): the page shows it as its share image, described by og:image:alt
         if shown is None:
             raise LinkGuardRejected(f"the Story page does not show the illustration {media.get('src')}, so it cannot be attached to the thread")
         url = urllib.parse.urljoin(page_url, shown["src"])
