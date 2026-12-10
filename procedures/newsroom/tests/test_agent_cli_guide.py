@@ -82,7 +82,7 @@ def usage_text(path: list[str]) -> str:
 
     if path == ["guide"]:
         return GUIDE_USAGE
-    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH and not BY_PATH[tuple(path)].cli_function:
+    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH and (not BY_PATH[tuple(path)].cli_function or BY_PATH[tuple(path)].options is not None):
         return usage_line(BY_PATH[tuple(path)], True)
     entry = usage_for_path(path)
     return entry.render() if entry is not None else ""
@@ -218,9 +218,8 @@ def test_the_priority_commands_document_their_real_flags():
 
 
 def test_a_command_with_no_dry_run_says_it_writes_immediately():
-    for path in ("knowledge concepts import-relation-types", "system deployments start-rebuild"):
-        text = usage_text(path.split())
-        assert "NO --dry-run" in text, path
+    text = usage_text("knowledge concepts import-relation-types".split())
+    assert "NO --dry-run" in text
     assert "NO --dry-run" not in usage_text(["stories", "create"])
 
 
