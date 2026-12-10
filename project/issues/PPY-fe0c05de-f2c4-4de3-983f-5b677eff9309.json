@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c545fde3-8727-4e3e-9ea4-075b111743a1",
+      "author": "home",
+      "text": "Merged to develop: PR #2392 (branch fix/lambda-env-budget, merge d9ecfdf39), 2026-12-10 8:53 AM ET, all checks green (ts, python, consumer-site-build, smoke). Verification: each site's real config synthesized on 6.1.2 and on this change (no bundling): content-actions estimated Shipped 4310->3287, MoM 3508->3230, TI 2778->2344, Distinctive 2641->2207; no other function over 2,600. Full papyrus-infra backend-synth of Shipped/TI/Distinctive on 6.1.2 matched the harness. features_backend/platform/lambda-environment-budget.feature 4/4 locally. Release: in develop->main PR #2395.",
+      "created_at": "2026-12-10T13:54:14.643101Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T13:34:31.007943Z",
-  "updated_at": "2026-12-10T13:34:38.300602Z",
+  "updated_at": "2026-12-10T13:54:14.643377Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
