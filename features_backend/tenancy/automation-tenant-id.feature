@@ -73,6 +73,14 @@ Feature: Every automation carries its site's tenant, and rows written without on
     And the stored assignment "a-1" still has the status "open"
     And each stamped row's other fields are as they were
 
+  Scenario: A model that leaves updatedAt implicit is stamped without naming it, and the report says so
+    Only a model that declares updatedAt in the data schema accepts it in an update; the API refuses the field on the others, and their
+    resolver gives every write its own time. The backfill does not send what would be refused, and names the models whose time moved.
+    Given the site holds the procedure run "run-1" written without a tenant and last updated at "2026-11-01T09:00:00.000Z"
+    When the backfill runs for the tenant "machines-on-machines" with --apply
+    Then the site refused no write
+    And the backfill report names ProcedureRun as a model whose last-updated time it could not keep
+
   Scenario: After the backfill the deploy finds the agent's automation and creates nothing
     Given the site holds the automation "rate" written without a tenant
     When the backfill runs for the tenant "machines-on-machines" with --apply

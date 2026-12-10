@@ -35,6 +35,14 @@ LIST_FIELDS = {definition["field"]: model for model, definition in LIST_DEFINITI
 RESOLVER_NOW = "2026-12-10T23:00:00.000Z"
 
 
+def declares_updated_at() -> set[str]:
+    """The models whose update input has updatedAt: those that declare it in the data schema."""
+    import re
+    from papyrus_content.tenant_field_backfill_test import schema_models
+
+    return {name for name, body in schema_models() if re.search(r"^\s+updatedAt: a\.", body, re.M)}
+
+
 class SiteApi(InMemoryGraphQLBackend):
     """The in-memory API with the whole-table list queries the backfill reads, and every request kept. Its updates follow Amplify's update
     resolver: an input that does not name `updatedAt` gets the time of the write, and an input that sets one part of a composite index sort key
@@ -59,6 +67,9 @@ class SiteApi(InMemoryGraphQLBackend):
         if not update or not isinstance(variables.get("input"), dict):
             return variables
         given = {**variables["input"]}
+        if "updatedAt" in given and update.group(1) not in declares_updated_at():
+            self.refused.append(update.group(1))
+            raise RuntimeError(f"The variables input contains a field that is not defined for input object type 'Update{update.group(1)}Input'")
         given.setdefault("updatedAt", RESOLVER_NOW)
         partners = composite_sort_keys_with_updated_at().get(update.group(1), ())
         missing = [name for name in partners if name not in given]
@@ -349,3 +360,13 @@ def assignment_status(context, assignment_id, status):
 @then("the site refused no write")
 def nothing_refused(context):
     assert context.api.refused == [], context.api.refused
+
+
+@given('the site holds the procedure run "{run_id}" written without a tenant and last updated at "{stamp}"')
+def run_without_tenant(context, run_id, stamp):
+    context.api.tables.setdefault("ProcedureRun", {})[run_id] = {"id": run_id, "runStatus": "completed", "updatedAt": stamp}
+
+
+@then('the backfill report names {model} as a model whose last-updated time it could not keep')
+def timestamp_not_kept(context, model):
+    assert context.plan.to_dict()["timestampNotKept"] == [model], context.plan.to_dict()["timestampNotKept"]

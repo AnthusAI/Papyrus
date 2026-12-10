@@ -144,3 +144,5 @@ def test_an_adoption_write_sends_the_rows_own_last_updated_time():
     payload = adoption_payload("Item", "alpha", {"id": "item-1", "typeStatus": "article#published", "updatedAt": "2026-10-21T01:10:55.647Z"})
     assert payload["updatedAt"] == "2026-10-21T01:10:55.647Z" and payload["tenantId"] == "alpha"
     assert "updatedAt" not in adoption_payload("Item", "alpha", {"id": "item-2", "typeStatus": "page#draft"})
+    # PublishedItem leaves updatedAt implicit, so its update input has no such field and the API would refuse the write.
+    assert "updatedAt" not in adoption_payload("PublishedItem", "alpha", {"id": "p-1", "typeStatus": "article#published", "updatedAt": "2026-10-21T01:10:55.647Z"})

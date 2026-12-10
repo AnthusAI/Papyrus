@@ -6,7 +6,7 @@ import pytest
 from papyrus_content.graphql_authoring import LIST_DEFINITIONS, MUTATIONS
 from papyrus_content.tenancy import TENANT_FIELD_MODELS
 from papyrus_content.tenant_field_backfill import (
-    COMPOSITE_SORT_KEY_PARTNERS, apply_tenant_id_backfill, kept_fields, plan_model, plan_tenant_id_backfill, reachable_models, unreachable_models)
+    COMPOSITE_SORT_KEY_PARTNERS, UPDATED_AT_IN_UPDATE_INPUT, apply_tenant_id_backfill, kept_fields, plan_model, plan_tenant_id_backfill, reachable_models, unreachable_models)
 
 
 class Owners:
@@ -46,6 +46,11 @@ def test_apply_writes_the_tenant_and_sends_the_rows_own_timestamp_back():
         ("Assignment", {"id": "a1", "status": "open", "updatedAt": "2026-10-21T01:10:55Z", "tenantId": "alpha"}),
         ("Automation", {"id": "rate", "updatedAt": "2026-11-01T00:00:00Z", "tenantId": "alpha"}),
         ("Message", {"id": "m1", "tenantId": "alpha"})]   # a row with no timestamp sends none
+    implicit = Owners({"ProcedureRun": [{"id": "r1", "updatedAt": "2026-11-01T00:00:00Z"}]})
+    plan = plan_tenant_id_backfill(implicit, "alpha", ["ProcedureRun"])
+    apply_tenant_id_backfill(implicit, plan)
+    assert implicit.writes == [("ProcedureRun", {"id": "r1", "tenantId": "alpha"})]   # its update input has no updatedAt: the API would refuse it
+    assert plan.to_dict()["timestampNotKept"] == ["ProcedureRun"]
 
 
 def test_a_model_the_command_cannot_reach_is_refused_by_name():
@@ -56,6 +61,30 @@ def test_a_model_the_command_cannot_reach_is_refused_by_name():
 def test_the_tenant_id_is_validated():
     with pytest.raises(Exception, match="Tenant id"):
         plan_tenant_id_backfill(Owners({}), "Not A Tenant")
+
+
+def schema_models():
+    """(model name, model body) for every model of every data schema in the repository."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    for path in [root / "amplify" / "data" / "resource.ts", *sorted((root / "amplify").glob("plugins/*/**/*.ts")), *sorted((root / "amplify").glob("functions/**/resource.ts"))]:
+        text = path.read_text()
+        for model in re.finditer(r"^\s{2,4}([A-Z][A-Za-z]+): a\s*\n?\s*\.model\(", text, re.M):
+            body = text[model.end():]
+            nxt = re.search(r"^\s{2,4}[A-Z][A-Za-z]+: a\s*\n?\s*\.(model|customType|enum)\(", body, re.M)
+            yield model.group(1), body[:nxt.start()] if nxt else body
+
+
+def test_the_models_whose_update_input_accepts_updated_at_are_the_ones_that_declare_it():
+    import re
+    from papyrus_content.tenant_adoption import ADOPTION_MODEL_ORDER
+
+    written = set(reachable_models()) | set(ADOPTION_MODEL_ORDER)
+    declared = {name for name, body in schema_models() if name in written and re.search(r"^\s+updatedAt: a\.", body, re.M)}
+    assert UPDATED_AT_IN_UPDATE_INPUT == declared
+    assert set(COMPOSITE_SORT_KEY_PARTNERS) <= UPDATED_AT_IN_UPDATE_INPUT
 
 
 def composite_sort_keys_with_updated_at() -> dict[str, tuple[str, ...]]:
@@ -87,4 +116,5 @@ def test_every_composite_sort_key_holding_updated_at_is_in_the_map():
 
 def test_every_stamp_keeps_the_timestamp_and_its_key_partners():
     assert kept_fields("Message") == ("updatedAt",)
+    assert kept_fields("ProcedureRun") == ()
     assert kept_fields("Assignment") == ("updatedAt", "status")
