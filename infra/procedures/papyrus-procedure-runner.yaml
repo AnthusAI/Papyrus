@@ -192,7 +192,7 @@ Resources:
       Code:
         ImageUri: !Ref ImageUri
       Architectures: [arm64]
-      MemorySize: 3008
+      MemorySize: 1024   # peak 302 MB over 2,513 runs (2026-11-19 to 12-10); runs wait on model calls, not CPU (PPY-47d8ed)
       Timeout: 900
       EphemeralStorage:
         Size: 2048
