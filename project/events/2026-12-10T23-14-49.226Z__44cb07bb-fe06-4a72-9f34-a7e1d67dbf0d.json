@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "44cb07bb-fe06-4a72-9f34-a7e1d67dbf0d",
+  "issue_id": "PPY-b1edf1d0-3cbb-4cc4-badb-02d3b6a64782",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T23:14:49.226Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "backfill-tenant-id rewrites updatedAt on every row it stamps and fails on Assignment's composite key",
+    "description": "**What happened (2026-12-10, stamping Distinctive Mark for PPY-e5ccf1).** `papyrus --auth iam --site distinctive-mark.com system content backfill-tenant-id --tenant distinctive --apply` stopped on Assignment: 'When updating any part of the composite sort key for @index assignmentsByAssigneeKeyAndStatusAndUpdatedAt, you must provide all fields for the key. Missing key: status'. Every row it did stamp got a new updatedAt (verified: all 7 Automation rows and the stamped References read updatedAt 2026-12-10T23:xx UTC, unstamped References keep their 12-06 dates). The run was stopped at about 6:15 PM ET.\n\n**Cause.** tenant_field_backfill sends {id, tenantId}. Amplify's update resolver sets updatedAt to the time of the write unless the input names it, and refuses an update that sets one part of a composite sort key (Assignment status#updatedAt) without the others. The module's docstring promised updatedAt stays as it was; nothing tested it against the resolver's behaviour.\n\n**Design reasoning for the fix.** Stamping must change tenantId and nothing else. The sweep reads each row's updatedAt and the other fields of every composite sort key holding updatedAt, and each write sends them back unchanged, so the timestamp and every index position stay. The composite partners are a map (COMPOSITE_SORT_KEY_PARTNERS) held against every schema by a test, not hand-guessed, so a new composite key fails the test. No fallback: a write the resolver refuses still stops the run.\n\n**Acceptance.** Gherkin: the stamp leaves updatedAt unchanged; an Assignment row is stamped without a refusal; the map equals the schema's composite keys. Then: damage report and recovery plan for the rows already rewritten on Distinctive (point-in-time recovery), the remaining models stamped with the fixed tool after the release.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
+    "labels": []
+  }
+}

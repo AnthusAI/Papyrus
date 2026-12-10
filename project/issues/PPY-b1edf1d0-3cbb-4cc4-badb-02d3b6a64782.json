@@ -1,0 +1,33 @@
+{
+  "id": "PPY-b1edf1d0-3cbb-4cc4-badb-02d3b6a64782",
+  "title": "backfill-tenant-id rewrites updatedAt on every row it stamps and fails on Assignment's composite key",
+  "description": "**What happened (2026-12-10, stamping Distinctive Mark for PPY-e5ccf1).** `papyrus --auth iam --site distinctive-mark.com system content backfill-tenant-id --tenant distinctive --apply` stopped on Assignment: 'When updating any part of the composite sort key for @index assignmentsByAssigneeKeyAndStatusAndUpdatedAt, you must provide all fields for the key. Missing key: status'. Every row it did stamp got a new updatedAt (verified: all 7 Automation rows and the stamped References read updatedAt 2026-12-10T23:xx UTC, unstamped References keep their 12-06 dates). The run was stopped at about 6:15 PM ET.\n\n**Cause.** tenant_field_backfill sends {id, tenantId}. Amplify's update resolver sets updatedAt to the time of the write unless the input names it, and refuses an update that sets one part of a composite sort key (Assignment status#updatedAt) without the others. The module's docstring promised updatedAt stays as it was; nothing tested it against the resolver's behaviour.\n\n**Design reasoning for the fix.** Stamping must change tenantId and nothing else. The sweep reads each row's updatedAt and the other fields of every composite sort key holding updatedAt, and each write sends them back unchanged, so the timestamp and every index position stay. The composite partners are a map (COMPOSITE_SORT_KEY_PARTNERS) held against every schema by a test, not hand-guessed, so a new composite key fails the test. No fallback: a write the resolver refuses still stops the run.\n\n**Acceptance.** Gherkin: the stamp leaves updatedAt unchanged; an Assignment row is stamped without a refusal; the map equals the schema's composite keys. Then: damage report and recovery plan for the rows already rewritten on Distinctive (point-in-time recovery), the remaining models stamped with the fixed tool after the release.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2fe08e90-7cbe-48e7-9edf-121b580f82bb",
+      "author": "home",
+      "text": "2026-12-10 evening. (1) adopt-tenant-data has the same defect: its writes did not name updatedAt, so adopting Distinctive rewrote updatedAt on 416 Items and 39 PublishedItems (5:57 to 6:00 PM ET). Fixed in the same PR #2451 (adoption_payload sends the row's own updatedAt; unit test plus a step in tenant-scoping.feature). (2) Damage on Distinctive, counted from the tables: 4,465 rows rewritten (adopt 455; backfill 4,010: AssignmentEvent 15, Automation 7, EditorialCheckSettings 1, KnowledgeCorpus 1, KnowledgeImportRun 968, KnowledgeRawPayload 3, Message 330, MessageThread 38, ModelAttachment 1,704, ProcedureDefinition 22, ProcedureRun 120, ProcedureVersion 35, PublicIdClaim 13, Reference 753). No reader-visible effect found: the projector, sitemap lastmod, feeds, home page and spimes do not read row updatedAt; editorial lists sorted by updatedAt are reordered. (3) Recovery source: every affected table has a stream with NEW_AND_OLD_IMAGES; the old values of all 4,465 rows were read (read-only) and saved to ~/Projects/backups/distinctive-updatedat-20261210/<Model>.json before the 24 h retention ends. PITR is also enabled (earliest 2026-12-06) as a second source; no restore is needed. (4) Write-back dry run (read-only, 6:40 PM ET): 4,465 would be restored, 0 edited since the stamp, 0 deleted, 0 missing an old value. Not applied; waiting for Ryan's go-ahead. The write-back would be a conditional AppSync update per row (updatedAt eq the stamped value).",
+      "created_at": "2026-12-10T23:24:17.709263Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "TTAB fix agent"
+      }
+    }
+  ],
+  "created_at": "2026-12-10T23:14:49.226943Z",
+  "updated_at": "2026-12-10T23:24:18.152604Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
