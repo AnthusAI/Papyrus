@@ -384,3 +384,103 @@ def entry_cost(context):
 @then("the site's design system was not read")
 def site_not_read(context):
     assert context.site_reads == 0, context.site_reads
+
+
+# --- the native layout and the role colours (design-system-native-layout.feature) ------------------------------------------------------------------------------
+
+def _write_native_folder(folder: Path, title: str) -> None:
+    _write_folder(folder)
+    mapping = json.loads((folder / "mapping.json").read_text())
+    mapping.pop("tokens_file")
+    mapping.pop("publication")
+    (folder / "mapping.json").unlink()
+    (folder / "figures.json").write_text(json.dumps(mapping, indent=2))
+    (folder / "design-system.json").write_text(json.dumps({"v": 3, "layout": "files", "title": title}))
+    (folder / "README.md").write_text("Neutral first; colour only where the idea is.\n")
+    (folder / "components" / "Node").mkdir(parents=True)
+    (folder / "components" / "Node" / "README.md").write_text("# Node\nA box for a thing.\n")
+    (folder / "components" / "Node" / "preview.html").write_text("<!-- @dsCard group=\"Primitives\" -->\n<div></div>\n")
+    (folder / ".DS_Store").write_text("left out")
+
+
+def _change_folder(folder: Path, mutate) -> None:
+    mapping = json.loads((folder / "mapping.json").read_text())
+    tokens = json.loads((folder / "tokens.json").read_text())
+    mutate(mapping, tokens)
+    (folder / "mapping.json").write_text(json.dumps(mapping, indent=2))
+    (folder / "tokens.json").write_text(json.dumps(tokens, indent=2))
+
+
+def _set_color(tokens: dict, name: str, theme: str, value: str) -> None:
+    for token in tokens["color"]["tokens"]:
+        if token["name"] == name:
+            token["value"][theme] = value
+
+
+@given('a design system folder "{name}" in the native layout titled "{title}", with a brand book and one component\'s guidelines')
+def native_folder(context, name, title):
+    _write_native_folder(_work(context) / name, title)
+
+
+@given('the figures.json of "{name}" names the tokens file "{tokens_file}"')
+def native_names_tokens(context, name, tokens_file):
+    path = _work(context) / name / "figures.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "tokens_file": tokens_file}))
+
+
+@given('a design system folder "{name}" whose dark ground is the dark page colour')
+def flat_folder(context, name):
+    folder = _work(context) / name
+    _write_folder(folder)
+    _change_folder(folder, lambda _mapping, tokens: _set_color(tokens, "panel", "dark", "#0d0f12"))
+
+
+@given('a design system folder "{name}" whose focal mark is a dark tile with light text')
+def inverted_folder(context, name):
+    folder = _work(context) / name
+    _write_folder(folder)
+    _change_folder(folder, lambda mapping, _tokens: mapping["figure_roles"].update({"focal": "ink", "on-focal": "paper"}))
+
+
+@given('a design system folder "{name}" whose inset is pure white by day')
+def stark_folder(context, name):
+    folder = _work(context) / name
+    _write_folder(folder)
+    _change_folder(folder, lambda _mapping, tokens: _set_color(tokens, "card", "light", "#ffffff"))
+
+
+@then("the stored design system holds design-system.json, figures.json, tokens.json, README.md, the component's README.md and preview, and the worked example")
+def native_files(context):
+    stored = context.ds_store.read()
+    assert set(stored.document["files"]) == {"design-system.json", "figures.json", "tokens.json", "README.md", "components/Node/README.md",
+                                             "components/Node/preview.html", "examples/one/figure.svg", "examples/one/figure.json"}, sorted(stored.document["files"])
+
+
+@then("the stored design system holds the two fonts and leaves out the hidden file")
+def native_fonts(context):
+    stored = context.ds_store.read()
+    assert set(stored.document["media"]) == {"fonts/Display.ttf", "fonts/Text.ttf"}, stored.document["media"]
+    assert ".DS_Store" not in stored.source.file_names()
+
+
+@then('the stored design system is named "{title}"')
+def native_title(context, title):
+    assert context.ds_store.read().document["publication"] == title
+
+
+@when("an agent shows the site's design system with its guide")
+def show_with_guide(context):
+    _run_grammar(context, ["figures", "show-design-system", "--guide"])
+
+
+@then('the folder "{pulled}" holds the files of "{original}" except the hidden file, with the same bytes')
+def pulled_native(context, pulled, original):
+    original_files = _tree(_work(context) / original)
+    original_files.pop(".DS_Store")
+    assert _tree(_work(context) / pulled) == original_files
+
+
+@then('loading the folder "{pulled}" gives a native design system with the same guide as "{original}"')
+def pulled_native_guide(context, pulled, original):
+    again, first = load_design_system(DirectorySource(_work(context) / pulled)), load_design_system(DirectorySource(_work(context) / original))
+    assert again.layout == first.layout == "native" and again.guide == first.guide and again.name == first.name

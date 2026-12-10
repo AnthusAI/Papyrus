@@ -37,9 +37,10 @@ VERBS: tuple[Verb, ...] = (
          ('papyrus figures save-variant --story story-1 --language es-419 --original flow.png --light flow-es.png --dark flow-es.dark.png --reason "Spanish labels"',), local=True),
     # --- operator and session groups (PPY-6326a5): the site's design system ---
     Verb("figures:show-design-system", "figures", "show-design-system", "Design system", "Read the site's stored design system.",
-         "Read the design system the site stores: its version, the roles it maps, fonts, worked examples and figure settings, or that the site has none. Read it before you draw: "
-         "figures check and figures render use it. --version reads one saved version (the default is the current one). A site with none stops you rather than invent a house style.",
-         ("papyrus figures show-design-system", "papyrus figures show-design-system --version 2")),
+         "Read the design system the site stores: its version, the roles it maps, fonts, worked examples, figure settings and the files of its guide, or that the site has none. Read it before you draw: "
+         "figures check and figures render use it. --guide also prints the guide in full (the brand book and the component guidelines of a design system in the native layout); read it before drawing. "
+         "--version reads one saved version (the default is the current one). A site with none stops you rather than invent a house style.",
+         ("papyrus figures show-design-system", "papyrus figures show-design-system --guide", "papyrus figures show-design-system --version 2")),
     wrapped("figures", "download-design-system", "figures.design_system_cli:download_command", "Design system", "Write the stored design system into a folder.",
          "Write the stored design system into a folder, exactly as it was published: text verbatim, fonts as files and settings.json when set. DIR must be new or empty unless --force; "
          "the folder works as figures render --design-system DIR. --version picks one saved version. Command line only.",
@@ -48,6 +49,7 @@ VERBS: tuple[Verb, ...] = (
     wrapped("figures", "publish-design-system", "figures.design_system_cli:publish_command", "Design system", "Publish a design system folder as the site's next version.",
          "Publish a design system folder as the site's next design system version; a site repository does this at deploy. The folder holds mapping.json, its tokens file, the fonts it names, "
          "examples/NAME/figure.svg and figure.json, and an optional settings.json (for example one that requires dark figures); a folder with no settings.json keeps the site's settings. "
+         "A folder in the native layout (design-system.json, figures.json, tokens.json, README.md and components/NAME/README.md, the fonts and examples, as a Claude design system is kept) is published with its guide. "
          "It is checked first and an unchanged folder makes no version. --reason is required; --dry-run shows what would be saved; --author-label names the author on the operator lane. "
          "Signed in, the author is the person. Command line only.",
          examples=('papyrus figures publish-design-system ./design-system --reason "New display font" --dry-run',),

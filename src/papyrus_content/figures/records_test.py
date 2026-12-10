@@ -316,8 +316,11 @@ def test_push_needs_a_folder_and_a_reason(tmp_path):
         run_command(design_system_cli.design_system_push, ["--reason", "x"], store)
     with pytest.raises(ValueError, match="--reason is required"):
         run_command(design_system_cli.design_system_push, [str(write_folder(tmp_path / "ds"))], store)
-    with pytest.raises(ValueError, match="cannot read mapping.json"):
+    with pytest.raises(ValueError, match="there is no such folder"):
         run_command(design_system_cli.design_system_push, [str(tmp_path / "empty"), "--reason", "x"], store)
+    (tmp_path / "bare").mkdir()
+    with pytest.raises(ValueError, match="needs mapping.json, or figures.json with tokens.json"):
+        run_command(design_system_cli.design_system_push, [str(tmp_path / "bare"), "--reason", "x"], store)
 
 
 def run_show(store, backend, *arguments):
@@ -394,3 +397,99 @@ def test_the_group_is_routed_by_the_cli(tmp_path):
             patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(backend, {})), contextlib.redirect_stdout(out):
         assert cli.main(["figures", "show-design-system"]) == 0
     assert "This site has no design system" in out.getvalue()
+
+
+# --- the native layout: a design system kept the way a Claude design system is (design-system.json, figures.json, tokens.json, a guide) -----------------------
+
+def write_native_folder(folder: Path, *, title: str = "Native Test", mutate=None) -> Path:
+    """The same design system as ``write_folder``, in the native layout, with a brand book, a further section and one component's guidelines and preview."""
+    write_folder(folder, mutate=mutate)
+    mapping = json.loads((folder / "mapping.json").read_text())
+    mapping.pop("tokens_file")
+    mapping.pop("publication")
+    (folder / "mapping.json").unlink()
+    (folder / "figures.json").write_text(json.dumps(mapping, indent=2))
+    (folder / "design-system.json").write_text(json.dumps({"v": 3, "layout": "files", "title": title}))
+    (folder / "README.md").write_text("Neutral first; colour only where the idea is.\n")
+    (folder / "voice.md").write_text("# Voice\nSentence case.\n")
+    (folder / "components" / "Node").mkdir(parents=True)
+    (folder / "components" / "Node" / "README.md").write_text("# Node\nA box for a thing.\n")
+    (folder / "components" / "Node" / "preview.html").write_text("<!-- @dsCard group=\"Primitives\" -->\n<div></div>\n")
+    (folder / ".hidden").write_text("left out")
+    return folder
+
+
+def test_a_native_folder_loads_with_its_title_tokens_and_guide(tmp_path):
+    design_system = load_design_system(DirectorySource(write_native_folder(tmp_path / "ds")))
+    assert design_system.layout == "native"
+    assert design_system.name == "Native Test"
+    assert design_system.mapping["tokens_file"] == "tokens.json"
+    assert list(design_system.guide) == ["README.md", "voice.md", "components/Node/README.md"]
+    assert design_system.guide["components/Node/README.md"].startswith("# Node")
+
+
+def test_a_native_figures_file_may_not_name_its_own_tokens(tmp_path):
+    folder = write_native_folder(tmp_path / "ds")
+    mapping = json.loads((folder / "figures.json").read_text())
+    (folder / "figures.json").write_text(json.dumps({**mapping, "tokens_file": "other.json"}))
+    with pytest.raises(DesignSystemError, match="takes its tokens from tokens.json"):
+        load_design_system(DirectorySource(folder))
+
+
+def test_a_native_push_keeps_every_text_file_and_the_fonts_and_reads_back_the_same(tmp_path):
+    backend, store = make()
+    folder = write_native_folder(tmp_path / "ds")
+    push(store, folder)
+    stored = store.read()
+    assert {"design-system.json", "figures.json", "tokens.json", "README.md", "voice.md", "components/Node/README.md", "components/Node/preview.html",
+            "examples/one/figure.svg", "examples/one/figure.json"} == set(stored.document["files"])
+    assert set(stored.document["media"]) == {"fonts/Display.ttf", "fonts/Text.ttf"}
+    assert stored.document["publication"] == "Native Test"
+    again = load_design_system(stored.source)
+    assert again.layout == "native" and list(again.guide) == ["README.md", "voice.md", "components/Node/README.md"]
+    assert validate_design_system_document(stored.document) == []
+
+
+def test_show_lists_the_guide_and_prints_it_with_guide(tmp_path):
+    backend, store = make()
+    push(store, write_native_folder(tmp_path / "ds"))
+    info = design_system_cli.describe_stored(store.read())
+    lines = design_system_cli.show_lines(info)
+    assert any(line.endswith("guide\tREADME.md, voice.md, components/Node/README.md") for line in lines)
+    assert any("show-design-system --guide" in line for line in lines)
+    full = design_system_cli.show_lines(design_system_cli.describe_stored(store.read(), guide=True))
+    assert "===== components/Node/README.md =====" in full and "A box for a thing." in full
+
+
+def test_a_mapping_layout_design_system_says_it_has_no_guide(tmp_path):
+    backend, store = make()
+    push(store, write_folder(tmp_path / "ds"))
+    lines = design_system_cli.show_lines(design_system_cli.describe_stored(store.read()))
+    assert any("guide\tnone (a design system in the mapping layout has no guide)" in line for line in lines)
+
+
+def _set_color(name: str, light: str | None = None, dark: str | None = None):
+    def mutate(_mapping, tokens):
+        for token in tokens["color"]["tokens"]:
+            if token["name"] == name:
+                token["value"] = {"light": light or token["value"]["light"], "dark": dark or token["value"]["dark"]}
+    return mutate
+
+
+def test_a_ground_that_matches_the_page_is_refused_so_figures_stand_out(tmp_path):
+    folder = write_folder(tmp_path / "ds", mutate=_set_color("panel", dark="#0d0f12"))
+    with pytest.raises(DesignSystemError, match=r"dark: the figure's ground \(#0d0f12\) is 1\.00:1 against the page"):
+        load_design_system(DirectorySource(folder))
+
+
+def test_an_inverted_focal_tile_is_refused(tmp_path):
+    def invert(mapping, _tokens):
+        mapping["figure_roles"].update({"focal": "ink", "on-focal": "paper"})
+    with pytest.raises(DesignSystemError, match=r"light: on-focal \(#f7f7f7\) is lighter than focal \(#111111\); a figure never inverts a region"):
+        load_design_system(DirectorySource(write_folder(tmp_path / "ds", mutate=invert)))
+
+
+def test_pure_white_or_black_is_refused(tmp_path):
+    folder = write_folder(tmp_path / "ds", mutate=_set_color("card", light="#FFFFFF"))
+    with pytest.raises(DesignSystemError, match=r"light: figure role inset is pure white \(#FFFFFF\)"):
+        load_design_system(DirectorySource(folder))

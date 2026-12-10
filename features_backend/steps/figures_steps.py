@@ -166,6 +166,9 @@ def in_memory_source(context):
         def list_examples(self):
             return []
 
+        def list_files(self):
+            return ["mapping.json"]
+
     context.design_source = InMemory()
 
 

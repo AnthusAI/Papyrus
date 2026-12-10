@@ -21,7 +21,7 @@ COMMANDS: tuple[RegisteredCommand, ...] = (
     _command("show-primitives", "figure_show_primitives"),
     # --- operator and session groups (PPY-6326a5): the design system under figures ---
     _command("show-design-system", "figure_show_design_system", {},
-             {"version": {"type": "integer", "minimum": 1}}),
+             {"version": {"type": "integer", "minimum": 1}, "guide": BOOL}),
     # --- end operator and session groups ---
     _command("render", "figure_render", {"folders": STRING}, {**DESIGN, "out": STRING, "checkOnly": BOOL}),
     _command("show-directive", "figure_show_directive", {"folder": STRING}),

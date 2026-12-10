@@ -91,7 +91,7 @@ def stores_design_system(context, number):
     info = {**DESIGN, "version": number}
     _patch(context, records, "open_records", lambda client=None: object())
     _patch(context, design_system_cli, "read_stored", lambda opened, version: object())
-    _patch(context, design_system_cli, "describe_stored", lambda stored: info)
+    _patch(context, design_system_cli, "describe_stored", lambda stored, guide=False: info)
     context.design_info = info
 
 

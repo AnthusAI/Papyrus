@@ -1,6 +1,6 @@
 # Figure rules
 
-These rules say how a Papyrus publication draws diagrams, charts and editorial illustrations. They name **roles**, never colors or fonts. Every Papyrus site supplies the values in its own *design system* (a `mapping.json` of roles, the site's color and type tokens, its font files and its worked examples); these rules are the same for all of them and name no brand. Sizes are for a 680px canvas unless the design system says otherwise.
+These rules say how a Papyrus publication draws diagrams, charts and editorial illustrations. They name **roles**, never colors or fonts. Every Papyrus site supplies the values in its own *design system* (the roles mapped to the site's color and type tokens, its font files, its worked examples and, in the native layout, a guide: the brand book and component guidelines); these rules are the same for all of them and name no brand. Sizes are for a 680px canvas unless the design system says otherwise.
 
 The reader is an educated person with no background in the subject, possibly in their 80s, on a phone, in light or dark mode, and possibly colorblind.
 
@@ -16,7 +16,7 @@ The reader is an educated person with no background in the subject, possibly in 
 
 ## Which design system
 
-Draw only with the design system of the site you are working on. Read its roles, canvas sizes, fonts and worked examples before you draw. If the site has no design system, say so: either use the neutral unbranded default, naming it as such in your note to the person (`--neutral-default`), or ask. **Never invent a brand**: no made-up colors, fonts or logos for a site that has not given you any.
+Draw only with the design system of the site you are working on. Read its roles, canvas sizes, fonts and worked examples before you draw, and its guide when it has one (`papyrus figures show-design-system --guide`): the guide says what each of the site's colors means and how its figures are composed. Where the guide and these rules differ, these rules win. If the site has no design system, say so: either use the neutral unbranded default, naming it as such in your note to the person (`--neutral-default`), or ask. **Never invent a brand**: no made-up colors, fonts or logos for a site that has not given you any.
 
 ## 1. Decide whether to draw
 
@@ -59,7 +59,7 @@ Shapes and lines have fixed meanings. Don't use them for anything else, and don'
 | Page with a cut corner | Files or private data | `<use href="#file">` |
 | Disc | The outside world, the internet | `<use href="#globe">` |
 | Row of identical tiles | Many alike | Repeat the tile |
-| Inverted tile | The one thing to look at | See section 5 |
+| Highlighted tile | The one thing to look at | See section 5 |
 | Bar with a break | A wall and its gap | `<rect height="16">` either side of a break of at least 64px |
 | Ring | Look closely here | `<circle fill="none" stroke-width="6">`; it never crosses a letter |
 | Numeral | Order of steps | `t-numeral` |
@@ -76,7 +76,9 @@ Connectors are straight and run horizontally or vertically. Only chart series ma
 
 ## 4. Lines and containers
 
+- **A figure stands out from the page.** Its outermost fill, `{ground}`, is a frame that differs from the site's page colour (`{page}`): darker by day, lighter by night. The tool refuses a design system whose ground is too close to its page. `{inset}`, the panel inside the frame, may match the page. Never draw a figure straight onto the page colour.
 - **Containers separate by fill.** Never outline a tile, draw a divider, or use a gridline. Layer `{ground}`, then `{inset}`, then tiles.
+- **Contrast is a budget.** Most of a figure sits at middling contrast; only the one thing the reader must take away gets the strongest. No role is pure white or pure black (the tool refuses one), and text is never louder than it needs to be to pass the contrast check.
 - **Lines exist only where they carry meaning**: a flow, a time rail, an axis, a wall, a data series, a ring.
 - **Minimum weight is 4px** (2px on a phone). Connectors and rails are 6px, chart series 8px, fixed-value series 12px, walls 16px.
 - Lines use `{ink}` or `{ink-muted}` at full strength. There's no opacity anywhere.
@@ -84,11 +86,13 @@ Connectors are straight and run horizontally or vertically. Only chart series ma
 
 ## 5. The focal mark
 
-The focal mark is an **inverted tile**: `{focal}` fill with `{on-focal}` for everything on it, plus `data-focal="true"`. It works by lightness, so it survives colorblindness and needs no extra hue. Each figure has **at most one**. If two things seem focal, the figure has no point yet, or it's two figures.
+The focal mark is a **highlighted tile**: `{focal}` fill (a tint, like a highlighter) with `{on-focal}` for every word on it, outlined or joined by `{focal-mark}` lines, plus `data-focal="true"`. The path that leads to it may be drawn in `{focal-mark}` at the connector weight. Each figure has **at most one**. If two things seem focal, the figure has no point yet, or it's two figures.
 
-In a chart, the focal mark is the label tile of the series the figure is about. In an illustration, it is the single subject in `{focal}`, with `data-focal="true"` on its group.
+**Never invert a region.** By day every word is darker than the fill under it, by night lighter: no dark tile with light text in a light picture, no light tile with dark text in a dark one. The tool refuses a design system whose `{on-focal}`, `{on-machine}`, `{on-human}` or `{ink}` would invert its fill. A highlight is told apart by its tint and its `{focal-mark}` outline together, so it survives colorblindness; never by hue alone.
 
-No other hue is ever added. `{brand}` belongs to the publication's own furniture, so it never appears in a diagram or chart.
+In a chart, the focal mark is the label tile of the series the figure is about, and that series is drawn in `{focal-mark}`. In an illustration, it is the single subject in `{focal}`, with `data-focal="true"` on its group.
+
+No other hue is ever added beyond the site's roles. `{brand}` belongs to the publication's own furniture, so it never appears in a diagram or chart.
 
 ## 6. Who made what
 
@@ -102,6 +106,7 @@ No other hue is ever added. `{brand}` belongs to the publication's own furniture
 - Machine and human tints are nearly the same lightness, so **the tint alone says nothing**. Each tinted tile also carries the `#machine` or `#person` glyph, or a word that says who.
 - If people and machines share a figure and the labels don't make clear who acted, add a key.
 - Illustrations are exempt: their tints are paint, not provenance (section 11).
+- A site's design system may define further category roles in the same pattern (a fill, an `on-` text role and a `-mark` role), for example for learned models or for sensitive data. Its guide says what each means. Use one only when its meaning is part of the point, at most two category tints in one figure, and never as the only cue.
 
 ## 7. Telling series apart
 
@@ -184,7 +189,7 @@ An illustration is for a place or a moment, not an explanation. It shares its la
 - **View**: flat side elevation. No perspective, no ground shadow, no gradient, no texture, no outlines.
 - **Shapes**: rectangles with corners of at least 12px, discs and simple curves. People are silhouettes with no faces; use the person glyph's proportions.
 - **One large disc** cropped by the canvas edge, when the composition has room for one.
-- **Palette**: `{ground}`, `{inset}`, `{machine-fill}`, `{human-fill}`, `{brand}`, and `{focal}` with `{on-focal}` on the subject only. No more than six. Here the fills are paint and say nothing about provenance. Don't put machine or human glyphs in an illustration.
+- **Palette**: `{ground}`, `{inset}`, `{machine-fill}`, `{human-fill}`, `{brand}`, and `{focal}` with `{on-focal}` and `{focal-mark}` on the subject only. No more than six. Here the fills are paint and say nothing about provenance. Don't put machine or human glyphs in an illustration.
 - **Subject**: exactly one in `{focal}`, in the lower third.
 - **Words**: only what a real sign would say, in `t-head`, plus the stamp if invented.
 - It never depicts a real person, a real place or a real brand. No generated imagery unless an editor asks for it.
@@ -211,6 +216,6 @@ An illustration is for a place or a moment, not an explanation. It shares its la
 2. `surrounding_text` holds the same information as the picture.
 3. The tool reports `ok` with no problems, in light and in dark. Read its notes.
 4. View both pictures, light and dark, at 343px wide. Can you read every word in each? Do they make sense with color removed?
-5. One focal mark or none. Could the words be marks, or move into the caption? If words stay, are they few, short and separate `<text>` lines (a variant for another language is then one command)?
+5. One focal mark or none, highlighted and never inverted. Does the frame stand out from the page in both pictures? Could the words be marks, or move into the caption? If words stay, are they few, short and separate `<text>` lines (a variant for another language is then one command)?
 6. Forecast, or invented and could pass for data? Stamped. Invented but framed by the story, with no data on it? Labelled `framed`, and the story's note and caption say so.
 7. Save it. No person's approval is needed unless the site opted in to recording one.

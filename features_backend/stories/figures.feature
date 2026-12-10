@@ -113,7 +113,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
     Then the command failed
     And the printed error contains "no dark value; light and dark are both mandatory"
 
-  Scenario: A design system can be loaded from any source that answers the same three questions
+  Scenario: A design system can be loaded from any source that answers the same four questions
     Given a design system source that keeps its files in memory
     When the design system is loaded through the seam
     Then it has the neutral canvas and its source is "in memory"

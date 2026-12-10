@@ -11,7 +11,8 @@ from .design_system import DesignSystem, DesignSystemError, design_system_proble
 _COLORS = {
     "paper": ("#f7f7f7", "#0d0f12"),
     "panel": ("#e9ecef", "#1d2127"),
-    "card": ("#ffffff", "#15181d"),
+    "card": ("#fbfbfb", "#15181d"),
+    "focal": ("#ececec", "#2a2f36"),
     "ink": ("#111111", "#f1f1f1"),
     "ink-muted": ("#4a4f57", "#aab0b8"),
     "machine": ("#d5dae0", "#2b313a"),
@@ -22,7 +23,7 @@ _COLORS = {
     "on-human-accent": ("#333333", "#d6d6d6"),
     "figure-hatch": ("#c4c9d0", "#2a2f36"),
     "brand": ("#3a4048", "#cfd3d9"),
-    "on-brand": ("#ffffff", "#0d0f12"),
+    "on-brand": ("#fbfbfb", "#0d0f12"),
 }
 _TYPE_STYLES = (
     ("figure-numeral", "56px", 800), ("figure-head", "36px", 700), ("figure-statement", "30px", 800),
@@ -34,7 +35,7 @@ MAPPING = {
     "canvas": {"diagram_width": 680, "illustration_width": 960, "illustration_height": 540, "phone_width": 343, "max_height": 1100, "margin": 24, "phone_text_min": 13, "phone_line_min": 2, "export_scale": 2},
     "fonts": {"display": {"family": "sans-serif", "weight": "700"}, "text": {"family": "sans-serif", "weight": "400 800"}},
     "figure_roles": {
-        "ground": "panel", "inset": "card", "ink": "ink", "ink-muted": "ink-muted", "focal": "ink", "on-focal": "paper",
+        "page": "paper", "ground": "panel", "inset": "card", "ink": "ink", "ink-muted": "ink-muted", "focal": "focal", "on-focal": "ink", "focal-mark": "ink",
         "machine-fill": "machine", "on-machine": "on-machine", "machine-mark": "machine-text",
         "human-fill": "human", "on-human": "on-human", "human-mark": "on-human-accent",
         "hatch": "figure-hatch", "brand": "brand", "on-brand": "on-brand",
