@@ -14,8 +14,7 @@ A site on the app shell turns MCP on in the `cms` block of its `site.json`, the 
 "cms": {
   "consoleOrigin": "https://newsroom.example.test",
   "mcp": {
-    "enabled": true,
-    "oauthClients": { "<client-id>": ["<exact redirect URI>"] }
+    "enabled": true
   }
 }
 ```
@@ -24,10 +23,9 @@ Optional `"apps": true` sets `PAPYRUS_MCP_APPS` and `"referenceSingleTenant": tr
 
 - `PAPYRUS_ENABLE_MCP=true`
 - `PAPYRUS_MCP_INVOKER_ROLE_ARN`: this app's own compute role, resolved by the stack, exactly like the CLI invoker. Nobody types an ARN or an account ID, and none is stored in Git.
-- `PAPYRUS_MCP_OAUTH_CLIENTS`: the JSON of `oauthClients`.
 - `PAPYRUS_MCP_APPS` and `PAPYRUS_MCP_REFERENCE_SINGLE_TENANT`, only when their flags are true.
 
-These keys are managed by the template, so they cannot also be set in `cms.environment`. Validation refuses: an empty client ID, a client with no redirect, a redirect that is not an exact HTTPS URL (or HTTP on `127.0.0.1`, `[::1]` or `localhost`), any wildcard, credentials or fragment in a redirect, and `enabled: true` with no console origin. MCP is served from `<console origin>/api/mcp`, so the site must set `cms.consoleOrigin` (a console on its own host, which also needs `cms.siteOrigin`), or, when the console is served from the site host, `cms.siteOrigin` or `cms.domainName`. The consent sealing secret (`PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER`, the generated SecureString `/papyrus/<site>/prospectus-session-sealing`) is created by the stack whenever MCP is on, with or without Prospectus reader accounts (`cms.prospectusAccountsApiStageArn`); a site with both keeps the one secret it has. Staff MCP sign-in never depends on reader accounts: without them the consent page offers staff sign-in only. `papyrus-infra synth` refuses `enabled: true` when the production branch would lack the enable flag, the invoker role, the OAuth clients, the sealing secret or a console origin, and the backend build refuses MCP without the sealing secret, so a site whose app shell predates this must redeploy it (a reviewed change set) before its next release.
+These keys are managed by the template, so they cannot also be set in `cms.environment`. There is no list of clients to configure: validation refuses a leftover `oauthClients` key (the list was removed; any client that supports client ID metadata documents connects), and `enabled: true` with no console origin. MCP is served from `<console origin>/api/mcp`, so the site must set `cms.consoleOrigin` (a console on its own host, which also needs `cms.siteOrigin`), or, when the console is served from the site host, `cms.siteOrigin` or `cms.domainName`. The consent sealing secret (`PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER`, the generated SecureString `/papyrus/<site>/prospectus-session-sealing`) is created by the stack whenever MCP is on, with or without Prospectus reader accounts (`cms.prospectusAccountsApiStageArn`); a site with both keeps the one secret it has. Staff MCP sign-in never depends on reader accounts: without them the consent page offers staff sign-in only. `papyrus-infra synth` refuses `enabled: true` when the production branch would lack the enable flag, the invoker role, the sealing secret or a console origin, and the backend build refuses MCP without the sealing secret, so a site whose app shell predates this must redeploy it (a reviewed change set) before its next release.
 
 To apply it, deploy the app-shell stack, then release the site's backend: the backend build reads `PAPYRUS_ENABLE_MCP`, the invoker ARN and the console origin from the branch environment, and the CMS runtime receives the same `PAPYRUS_*` variables from the build. A site without the block, or with `enabled: false`, is unchanged.
 
@@ -35,38 +33,13 @@ Tenant-scoped sites (`PAPYRUS_TENANT_ID` set in `cms.environment`) get a narrowe
 
 ## Connect a site's MCP server
 
-Each site has its own MCP server and its own connector; there is no shared connector across sites. The server is `<console origin>/api/mcp`, over Streamable HTTP, with OAuth (authorization code and PKCE). Papyrus has no dynamic client registration, so a client connects with a public client ID that the site lists in `cms.mcp.oauthClients`, and no client secret. The sites list these four:
+Each site has its own MCP server and its own connector; there is no shared connector across sites. The server is `<console origin>/api/mcp`, over Streamable HTTP, with OAuth (authorization code and PKCE).
 
-| Client | Client ID | Registered callback |
-| --- | --- | --- |
-| Google Antigravity | `antigravity` | `https://antigravity.google/oauth-callback` and `https://antigravity.google.com/oauth/callback` (remote agents) |
-| Claude (claude.ai, Claude Desktop, mobile) | `claude` | `https://claude.ai/api/mcp/auth_callback` |
-| Claude Code | `claude-code` | `http://localhost:8977/callback` |
-| Codex | `codex` | `http://127.0.0.1:8978/callback` |
+**Any standard client: paste the server URL.** There are no client IDs to copy and nothing to register. A client that supports client ID metadata documents (CIMD, the registration method in MCP authorization 2026-07-28) identifies itself with an HTTPS URL it hosts, and the site reads its name and callbacks from there. In the client, add a remote MCP server (a custom connector in Claude, `claude mcp add --transport http papyrus-<site> https://<console origin>/api/mcp` in Claude Code, `url = "https://<console origin>/api/mcp"` in Codex, `serverUrl` in Antigravity) and sign in when it asks. Do not enter a client ID or secret. Papyrus has no dynamic client registration either, so a client that supports neither a metadata URL nor a pre-registered ID of its own cannot connect; ask its maker for CIMD support.
 
-Replace `<site>` and the URL with the site's own:
+Sign-in opens the site's consent page. It shows the app's name and the host its metadata document came from (the app describes itself, and the page says it is not verified), the callback address, and a warning when the callback is an app on your computer. Sign in to the newsroom with Google, check those, and Allow. A staff identity then lists exactly `papyrus` and `papyrus_write`; run `help` on `papyrus` first. A client the site cannot verify (no reachable document, a document that does not match, a callback it does not list) gets "This app could not be verified" and nothing is sent to it. The details are in [MCP OAuth](mcp-oauth.md#client-id-metadata-documents). A site whose console shares the public host forwards `/.well-known/oauth-*` and `/mcp/*` to the CMS at its edge ([infra/edge](../infra/edge/README.md)).
 
-- **Antigravity**: add the server to `~/.gemini/config/mcp_config.json` (or a workspace's `.agents/mcp_config.json`), then sign in when Antigravity asks:
-
-  ```json
-  { "mcpServers": { "papyrus-<site>": { "serverUrl": "https://<console origin>/api/mcp", "oauth": { "clientId": "antigravity" } } } }
-  ```
-
-- **Claude** (claude.ai, Claude Desktop): Settings, Connectors, Add custom connector. Enter the name and the server URL; under Advanced settings set OAuth Client ID to `claude` and leave the secret empty. Then Connect.
-- **Claude Code**: `claude mcp add --transport http --client-id claude-code --callback-port 8977 papyrus-<site> https://<console origin>/api/mcp`, then `/mcp` to sign in. Leave the client secret empty if asked.
-- **Codex**: add to `~/.codex/config.toml`, then run `codex mcp login papyrus-<site>`:
-
-  ```toml
-  [mcp_servers.papyrus-<site>]
-  url = "https://<console origin>/api/mcp"
-
-  [mcp_servers.papyrus-<site>.oauth]
-  client_id = "codex"
-  callback_url = "http://127.0.0.1:8978/callback"
-  callback_port = 8978
-  ```
-
-Sign-in opens the site's consent page: sign in to the newsroom with Google, check the client and callback it names, and Allow. A staff identity then lists exactly `papyrus` and `papyrus_write`; run `help` on `papyrus` first. A client ID or callback the site does not list gets "Invalid authorization request". A site whose console shares the public host forwards `/.well-known/oauth-*` and `/mcp/*` to the CMS at its edge ([infra/edge](../infra/edge/README.md)).
+**Existing connections** made under the earlier fixed client IDs (`claude`, `claude-code`, `codex`, `antigravity`) cannot refresh after this release. Remove the connector and add it again once; do not enter the old client ID.
 
 ## Configuration
 
@@ -75,7 +48,6 @@ Set these site-specific values in the appropriate backend build and CMS runtime 
 - `PAPYRUS_CONSOLE_ORIGIN`: the exact HTTPS origin serving the CMS and `/api/mcp`, without a path or trailing slash. `PAPYRUS_SITE_ORIGIN` is the fallback when the console origin is not set. The origin is configured, never inferred from an incoming Host header.
 - `PAPYRUS_SITE_ORIGIN`: the exact HTTPS public site origin. When reader steering is enabled, its host identifies the publication sent to reader actions. A missing or invalid public origin leaves reader tools unavailable. This origin can differ from the console origin.
 - `PAPYRUS_MCP_INVOKER_ROLE_ARN`: the IAM role ARN of this site's CMS compute role. Only that role is granted permission to invoke the private grant and tools functions. The tools function can invoke the reader-actions function only when the reader-steering plugin and a public origin are configured.
-- `PAPYRUS_MCP_OAUTH_CLIENTS`: a JSON object mapping registered public client IDs to arrays of exact redirect URIs, for example `{"client-id":["https://client.example/callback"]}`. Set it in the CMS runtime as well as any build environment that exports runtime variables. Unconfigured or invalid clients leave MCP unavailable. Client secrets and dynamic registration are not supported.
 - `PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER`: the SSM SecureString parameter containing the site's sealing secret (the app shell creates it whenever MCP or Prospectus reader accounts are on); the runtime must be able to read it. Never put the value in configuration files or a repository.
 - Optional `PAPYRUS_MCP_APPS=true` exposes the one Papyrus card resource (`ui://papyrus/card`, attached to `papyrus`). It defaults to false; ordinary text and structured tool results remain available.
 - Optional `PAPYRUS_MCP_ALLOWED_ORIGINS` is a comma-separated list of exact HTTPS browser origins, for example `https://client.example,https://another.example`. There are no browser origins by default; wildcards, paths and HTTP are rejected. Native clients without an Origin header do not need this list.
@@ -85,7 +57,7 @@ The site backend provisions the conditional Story draft mutation and its transac
 
 The protected resource is `<console-origin>/api/mcp`. Its challenge points to `/api/mcp/oauth/resource`. Authorization server metadata is at `/.well-known/oauth-authorization-server`, the browser consent page is at `/mcp/authorize` (with `/mcp/callback` for the opt-in renewable staff provider and `/mcp/sign-in` for same-tab newsroom sign-in), and the authorization, token and revocation endpoints are under `/api/mcp/oauth/`. A CMS behind an edge distribution must forward all these routes and preserve authorization headers and OAuth query parameters. See [MCP OAuth](mcp-oauth.md).
 
-OAuth clients use authorization code with PKCE S256 and registered redirects. Access tokens last at most 15 minutes. Refresh stops at the upstream browser session expiry, when the user must authorize again. Staff use Google/Cognito. Readers use a valid Prospectus site subject. They can authorize when the CMS and public site share the same canonical origin, or, on a site that opts in with `cms.mcp.splitReader`, when the console is on its own origin (see below). Reader writes follow the existing Reader Steering production switch and policy.
+OAuth clients use authorization code with PKCE S256 and the redirects their metadata document lists. Access tokens last at most 15 minutes. Refresh stops at the upstream browser session expiry, when the user must authorize again. Staff use Google/Cognito. Readers use a valid Prospectus site subject. They can authorize when the CMS and public site share the same canonical origin, or, on a site that opts in with `cms.mcp.splitReader`, when the console is on its own origin (see below). Reader writes follow the existing Reader Steering production switch and policy.
 
 For a reproducible, not-yet-run ChatGPT host trial and registered public-client manifest example, see [MCP host trial](mcp-host-trial.md).
 
@@ -105,7 +77,7 @@ Do not turn it on for a production site as part of the review of the client itse
 
 ## Verification and limits
 
-Run `npm run test:mcp-integration` locally for seeded staff and reader protocol, access, disabled-state, App and infrastructure checks. Run the other MCP transport, OAuth and domain checks in CI; these use fakes and make no AWS calls. To check a configured site after its normal release, use a registered client to discover the protected resource, complete consent, list tools and read a permitted record. Verify an unauthenticated call is challenged and a reader cannot call a staff tool. Do not include bearer tokens or private identity claims in logs or reports.
+Run `npm run test:mcp-integration` locally for seeded staff and reader protocol, access, disabled-state, App and infrastructure checks. Run the other MCP transport, OAuth and domain checks in CI; these use fakes and make no AWS calls. To check a configured site after its normal release, use a client to discover the protected resource, complete consent, list tools and read a permitted record. Verify an unauthenticated call is challenged and a reader cannot call a staff tool. Do not include bearer tokens or private identity claims in logs or reports.
 
 ## Story commands
 
@@ -247,9 +219,9 @@ npm run mcp:dev         # starts it and leaves it running; edit lib/mcp/*, app/a
 npx tsx scripts/mcp-local-check.ts   # the same check against the running server
 ```
 
-The check (`scripts/mcp-local-check.ts`) fetches both discovery documents, shows that a call with no token is sent to sign in, starts an authorization (the grant stand-in records it and the consent page asks to sign in), then mints an agent's access token without a browser (`POST http://127.0.0.1:4599/dev/token`, a real grant issued and exchanged through the deployed `Grants` code) and runs `initialize`, `tools/list` (exactly `papyrus` and `papyrus_write`) and `papyrus help` over the real `/api/mcp` route. Python edits are picked up when `mcp:dev` is restarted (Next reloads on its own); the stand-ins forget every connection when they stop.
+The check (`scripts/mcp-local-check.ts`) fetches both discovery documents, shows that a call with no token is sent to sign in, shows that an authorization from a client that is not a metadata URL is refused with the safe page, then mints an agent's access token without a browser (`POST http://127.0.0.1:4599/dev/token`, a real grant issued and exchanged through the deployed `Grants` code) and runs `initialize`, `tools/list` (exactly `papyrus` and `papyrus_write`) and `papyrus help` over the real `/api/mcp` route. Python edits are picked up when `mcp:dev` is restarted (Next reloads on its own); the stand-ins forget every connection when they stop.
 
-Ports are `PAPYRUS_MCP_DEV_PORT` (3001) and `PAPYRUS_MCP_DEV_STANDIN_PORT` (4599). `PAPYRUS_MCP_OAUTH_CLIENTS` defaults to a `mcp-dev` client with `http://127.0.0.1:8976/callback`.
+Ports are `PAPYRUS_MCP_DEV_PORT` (3001) and `PAPYRUS_MCP_DEV_STANDIN_PORT` (4599). The local server cannot fetch a client's metadata document (it must be a public HTTPS host), so the check shows that an authorization from a client that is not a metadata URL is refused with the safe page; scripts/test-mcp-oauth-clients.ts covers a full connection with a local test server.
 
 ### Against a real site's data
 

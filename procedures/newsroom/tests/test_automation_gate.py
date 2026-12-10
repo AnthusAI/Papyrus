@@ -42,7 +42,7 @@ class SiteClient:
 
 def sweep(table, client, *, now=NOW + 60, started=None):
     started = [] if started is None else started
-    result = run_router(RouterStore(table), "ttab", now=now, cyclotron=None, deliver=Delivery(), appsync=lambda endpoint: client,
+    result = run_router(RouterStore(table), "ttab", now=now, cyclotron=None, deliver=Delivery(), appsync=lambda endpoint, tenant=None: client,
                         start_procedure=started.append, context_receipt=lambda c, p: {"contextHash": "h", "reason": None})
     return result, started
 
@@ -96,7 +96,7 @@ def test_a_failure_while_counting_runs_starts_as_before():
         raise RuntimeError("Query denied")
     store.query_prefix = broken
     started = []
-    result = run_router(store, "ttab", now=NOW + 60, cyclotron=None, deliver=Delivery(), appsync=lambda e: SiteClient([automation()]),
+    result = run_router(store, "ttab", now=NOW + 60, cyclotron=None, deliver=Delivery(), appsync=lambda e, tenant=None: SiteClient([automation()]),
                         start_procedure=started.append, context_receipt=lambda c, p: {"contextHash": "h", "reason": None})
     assert result["counts"]["proceduresStarted"] == 2 and all("timeoutSeconds" not in request for request in started)
 
@@ -120,7 +120,7 @@ def test_a_skipped_item_is_not_started_later_by_the_same_trigger():
     sweep(table, SiteClient([automation(enabled=False)]))
     router = Router(RouterStore(table), __import__("papyrus_content.monitoring_router", fromlist=["x"]).validate_router_config(
         table.items[("MONITOR#ttab", "CONFIG#router")]), monitor_id="ttab", now=NOW + 120, run_id="again", cyclotron=None,
-        appsync=lambda e: SiteClient([automation(enabled=True)]), start_procedure=lambda request: None)
+        appsync=lambda e, tenant=None: SiteClient([automation(enabled=True)]), start_procedure=lambda request: None)
     from papyrus_content.monitoring_cloud import DynamoStore
     disc = DynamoStore._clean(table.by_prefix("DISC#97752244-EXA_26#")[0])
     router.start_procedures(router.publications["distinctive"], disc, {"referenceId": "reference-again"})
@@ -152,7 +152,7 @@ def test_the_record_is_read_once_per_publication_and_not_when_the_reference_alre
     class ReusingDelivery(Delivery):
         def __call__(self, *args):
             return {**super().__call__(*args), "referenceReused": True}
-    run_router(RouterStore(triggered_table()), "ttab", now=NOW + 60, cyclotron=None, deliver=ReusingDelivery(), appsync=lambda e: reused,
+    run_router(RouterStore(triggered_table()), "ttab", now=NOW + 60, cyclotron=None, deliver=ReusingDelivery(), appsync=lambda e, tenant=None: reused,
                start_procedure=lambda request: None, context_receipt=lambda c, p: {"contextHash": "h", "reason": None})
     assert reused.reads == 0
 
@@ -173,7 +173,8 @@ def three_decisions():
     table = TriggerTable()
     table.items.update(scratch.items)
     table.put_item(direct_router_config(publications=[{"publicationId": "distinctive", "site": "distinctive-mark.com", "appsyncEndpoint": ENDPOINT,
-                                                       "openaiKeyParameter": KEY_PARAMETER, "procedureTriggers": [TRIGGER]}]))
+                                                       "openaiKeyParameter": KEY_PARAMETER, "procedureTriggers": [TRIGGER],
+                                                       "tenantId": "distinctive", "siteBucket": "distinctive-storage-bucket"}]))
     return table
 
 
@@ -253,7 +254,7 @@ def test_a_failing_retry_is_recorded_and_never_fails_the_sweep():
 
     def unavailable(request):
         raise RuntimeError("lambda throttled")
-    result = run_router(RouterStore(table), "ttab", now=NOW + 240, cyclotron=None, deliver=Delivery(), appsync=lambda e: site,
+    result = run_router(RouterStore(table), "ttab", now=NOW + 240, cyclotron=None, deliver=Delivery(), appsync=lambda e, tenant=None: site,
                         start_procedure=unavailable, context_receipt=lambda c, p: {"contextHash": "h", "reason": None})
     assert result["status"] in ("complete", "partial") and result["counts"]["procedureStartFailed"] >= 1
     assert "startFailed" in statuses(table)
@@ -392,3 +393,67 @@ def test_the_price_table_ships_inside_the_package():
     import importlib.resources
     text = importlib.resources.files("papyrus_content").joinpath("data", "model_prices.json").read_text()
     assert "gpt-6-luna" in json.loads(text)["models"]
+
+
+# --- runs with no outcome, and the next deferred item (PPY-c2763e) ---------------------------------------------------------------------
+
+
+def in_flight_row(status="started", began=NOW, timeout=840, **extra):
+    from datetime import datetime, timezone
+    stamp = datetime.fromtimestamp(began, timezone.utc).isoformat().replace("+00:00", "Z")
+    return {"status": status, "startedAt": stamp, "automationId": "distinctive.ttab", "procedureKey": PROCEDURE,
+            "referenceId": "reference-distinctive-1", "request": {"timeoutSeconds": timeout, "wakeKey": "stored-and-ignored"}, **extra}
+
+
+def test_the_settling_delivery_is_the_runners_whole_length_as_overdue_reads_it():
+    from papyrus_content import overdue
+    assert gate.SETTLING_DELIVERY_SECONDS == overdue.RUNNER_TIMEOUT_SECONDS + overdue.RECORDING_MARGIN_SECONDS
+
+
+@pytest.mark.parametrize("status, age, timeout, expected", [
+    ("started", 840 + 120 + 960, 840, True),
+    ("started", 840 + 120 + 959, 840, False),
+    ("running", 300 + 120 + 960, 300, True),
+    ("starting", 5000, 840, True),
+    ("completed", 99999, 840, False),
+    ("deferred", 99999, 840, False),
+    ("failed", 99999, 840, False),
+])
+def test_a_run_expires_after_its_timeout_the_grace_and_the_settling_delivery(status, age, timeout, expected):
+    assert gate.expired(in_flight_row(status, began=NOW, timeout=timeout), now=NOW + age) is expected
+
+
+def test_a_timeout_above_the_runners_limit_or_missing_uses_the_limit():
+    assert gate.expiry_seconds(in_flight_row(timeout=5000)) == 840 + 120 + 960
+    assert gate.expiry_seconds({"status": "started"}) == 840 + 120 + 960
+
+
+def test_the_settle_request_is_the_rows_own_request_with_its_key_built_again():
+    from decimal import Decimal
+    row = in_flight_row()
+    row["request"]["timeoutSeconds"] = Decimal("840")   # as DynamoDB returns it
+    request = gate.settle_request(row)
+    assert request["settle"] == "expired" and request["timeoutSeconds"] == 840 and isinstance(request["timeoutSeconds"], int)
+    assert request["wakeKey"] == gate.wake_key_of(row) != "stored-and-ignored"
+    json.dumps(request)
+
+
+def test_the_retry_request_carries_the_automations_timeout_and_never_a_settle():
+    row = in_flight_row("deferred")
+    row["request"]["settle"] = "expired"
+    request = gate.retry_request(row, gate.Gate("start", None, "distinctive.ttab", 300))
+    assert "settle" not in request and request["timeoutSeconds"] == 300 and request["trigger"]["automationId"] == "distinctive.ttab"
+
+
+def test_the_oldest_deferred_row_with_a_request_comes_first():
+    rows = [{**in_flight_row("deferred"), "createdAt": "2026-12-10T12:02:19Z", "sk": "b"},
+            {**in_flight_row("deferred"), "createdAt": "2026-12-10T12:02:18Z", "sk": "a"},
+            {"status": "deferred", "createdAt": "2026-12-10T12:00:00Z", "sk": "no-request"},
+            {**in_flight_row("started"), "createdAt": "2026-12-10T11:00:00Z", "sk": "started"}]
+    assert [row["sk"] for row in gate.oldest_deferred(rows)] == ["a", "b"]
+
+
+def test_an_automation_read_by_id_is_the_gates_view_of_it():
+    assert gate.automation_of(None) is None
+    view = gate.automation_of(automation(limits={"maxConcurrent": 1, "timeoutSeconds": 840}, enabled=False))
+    assert view == {"id": "distinctive.ttab", "enabled": False, "limits": {"maxConcurrent": 1, "timeoutSeconds": 840}}

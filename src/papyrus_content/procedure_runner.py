@@ -90,7 +90,18 @@ def validate_request(request: dict) -> dict:
             "input": dict(request.get("input") or {}), "publicationId": str(request.get("publicationId") or ""),
             "tenantId": tenant_id or None, "siteBucket": site_bucket or None, "siteOrigin": site_origin or None,
             "actorLabel": str(request.get("actorLabel") or "Papyrus procedure runner"),
-            "trigger": request.get("trigger") if isinstance(request.get("trigger"), dict) else None}
+            "trigger": request.get("trigger") if isinstance(request.get("trigger"), dict) else None,
+            **({"settle": run_settle.EXPIRED} if settle_of(request) else {})}
+
+
+def settle_of(request: dict) -> bool:
+    """True for a wake that asks only to close its run (automation_gate.settle_request). Any other `settle` value is not a wake this runner knows."""
+    settle = request.get("settle")
+    if settle is None:
+        return False
+    if settle != run_settle.EXPIRED:
+        raise ProcedureNotRunnable(f"settle must be {run_settle.EXPIRED!r}")
+    return True
 
 
 def load_published_procedure(client, procedure_key: str, version_id: str | None = None) -> dict[str, Any]:
@@ -336,6 +347,8 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
     request = validate_request(request)
     started = start_run_record(client, request)   # the record exists, `started`, before any procedure is loaded
     run_id = started["runId"]
+    if request.get("settle") == run_settle.EXPIRED:   # a wake that only closes a run with no outcome (the router asks; run_settle.settle_expired)
+        return run_settle.settle_expired(client, run_id, request, now=now)
     attempt = 1
     waiting = False   # this wake waited for the budget cycle and has come again (spend_stop.py, PPY-9376f8)
     if started["duplicate"]:   # this wake already has its run: nothing more happens for it, unless the queue says the first attempt died or it waited
@@ -550,6 +563,61 @@ def record_trigger_outcome(table, trigger: dict | None, result: dict) -> None:
                                                  ":o": result["outcome"], ":w": result.get("outcomeReason")})
 
 
+def frees_a_slot(result: dict) -> bool:
+    """A run that started has ended (it loaded its procedure, whatever came of it), or a dead run was closed (`expired`). A wake the policy skipped or
+    refused, a duplicate, or a run waiting for its budget frees nothing: the next deferred item would meet the same answer."""
+    return bool(result.get("expired") or result.get("versionId"))
+
+
+def start_next_deferred(table, client, trigger: dict | None, *, send: Callable[[dict], None], now: float | None = None) -> dict | None:
+    """A slot of this monitor trigger's automation is free: start its oldest deferred item through the router's own gate (automation_gate.decide over
+    the trigger and Run now rows), instead of leaving it for the router's next scheduled pass (PPY-c2763e). One item per freed slot. The row is claimed
+    with a condition (still `deferred`), so the router's sweep and this never start it twice. Never raises: the run's outcome is already recorded."""
+    from . import automation_gate as ag
+
+    try:
+        if table is None or not isinstance(trigger, dict) or trigger.get("kind") != "monitor":
+            return None
+        monitor_id, sort_key = str(trigger.get("monitorId") or ""), str(trigger.get("sk") or "")
+        if not monitor_id or trigger.get("pk") != f"MONITOR#{monitor_id}" or not sort_key.startswith("TRIGGER#"):
+            return None
+        prefix = sort_key[:sort_key.rfind("#") + 1]   # TRIGGER#<publication>#<procedure>#
+        automation_id = trigger.get("automationId")
+        automation = ag.automation_of(client.get_record("Automation", automation_id)) if automation_id else None
+        rows = ag.query_prefix(table, monitor_id, prefix) + (ag.query_prefix(table, monitor_id, ag.manual_prefix(automation_id)) if automation_id else [])
+        waiting = ag.oldest_deferred(rows)
+        if not waiting:
+            return None
+        gate = ag.decide(automation, rows, now=time.time() if now is None else now)
+        if gate.action != "start":
+            return None   # still full, or the automation was disabled: the router's sweep settles those rows
+        row = waiting[0]
+        request = ag.retry_request(row, gate)   # numbers made plain: the wake is JSON and its timeout a whole number
+        stamp = utc_now()
+        try:
+            table.update_item(Key={"pk": row["pk"], "sk": row["sk"]}, ConditionExpression="#s = :deferred",
+                              UpdateExpression="SET #s = :starting, retriedAt = :t REMOVE reason", ExpressionAttributeNames={"#s": "status"},
+                              ExpressionAttributeValues={":deferred": ag.STATUS_DEFERRED, ":starting": "starting", ":t": stamp})
+        except Exception as error:   # someone else claimed it first (the router's sweep): nothing to do
+            if "ConditionalCheckFailed" in type(error).__name__ or "ConditionalCheckFailed" in str(error):
+                return None
+            raise
+        try:
+            send(request)
+        except Exception as error:
+            table.update_item(Key={"pk": row["pk"], "sk": row["sk"]}, UpdateExpression="SET #s = :failed, #e = :e",
+                              ExpressionAttributeNames={"#s": "status", "#e": "error"},
+                              ExpressionAttributeValues={":failed": "startFailed", ":e": f"{type(error).__name__}: {error}"[:500]})
+            return None
+        table.update_item(Key={"pk": row["pk"], "sk": row["sk"]}, UpdateExpression="SET #s = :started, startedAt = :t, #r = :r",
+                          ExpressionAttributeNames={"#s": "status", "#r": "request"},
+                          ExpressionAttributeValues={":started": "started", ":t": stamp, ":r": request})
+        return {"started": row["sk"], "wakeKey": request["wakeKey"]}
+    except Exception as error:
+        print(f"the next deferred item could not be started: {type(error).__name__}: {error}")
+        return None
+
+
 @request_meter.metered_handler("procedure-runner")
 def handler(event, context):
     """Lambda entry point: the consumer of the site's wake queue (docs/procedure-runner.md), one message at a time. The message stays on the
@@ -598,6 +666,8 @@ def handler(event, context):
         return result   # the first delivery of this wake already recorded its trigger row and ran what follows a run
     record_trigger_outcome(table, trigger, result)
     record_spend(table, client, result)   # after the trigger row, so a ledger error never leaves a finished run's row looking unfinished
+    if frees_a_slot(result):
+        start_next_deferred(table, client, trigger, send=agent_wakes.wake_sender())
     if result.get("skipped") or result.get("settled") or result.get("waiting") or result.get("released"):
         return result   # the policy started nothing, or the run was settled unknown: no run happened: no story is advanced and no stage trigger fires for a run that did not happen
     if table is not None and isinstance(trigger, dict) and trigger.get("event") == "story.stage_entered":

@@ -39,6 +39,8 @@ Procedure {""")
 KEY_PARAMETER = "/amplify/shared/app123/OPENAI_API_KEY"
 TRIGGER = {"procedureKey": "distinctive.ttab.ruling-analysis",
            "input": {"proceeding": "{sourceIdPrefix}", "opinion_url": "{documentUrl}"}}
+#: Where the site's agent policy is: a publication that starts procedures must name both (the runner refuses a wake without them).
+SITE_POLICY = {"tenantId": "distinctive", "siteBucket": "distinctive-storage-bucket"}
 
 
 # --- monitor triggers --------------------------------------------------------------------------------
@@ -55,19 +57,19 @@ def triggered_table(**publication):
     table = TriggerTable()
     table.items.update(collected_table().items)
     distinctive = {"publicationId": "distinctive", "site": "distinctive-mark.com", "appsyncEndpoint": ENDPOINT,
-                   "openaiKeyParameter": KEY_PARAMETER, "procedureTriggers": [TRIGGER], **publication}
+                   "openaiKeyParameter": KEY_PARAMETER, "procedureTriggers": [TRIGGER], **SITE_POLICY, **publication}
     table.put_item(direct_router_config(publications=[distinctive]))
     return table
 
 
 def route(table, delivery, started, now=NOW + 60):
     return run_router(RouterStore(table), "ttab", now=now, cyclotron=None, deliver=delivery,
-                      appsync=lambda endpoint: object(), start_procedure=started.append,
+                      appsync=lambda endpoint, tenant=None: object(), start_procedure=started.append,
                       context_receipt=lambda client, publication: {"contextHash": "h", "reason": None})
 
 
 def test_triggers_need_a_key_parameter_and_only_known_placeholders():
-    base = {"publicationId": "distinctive", "site": "d.example", "appsyncEndpoint": ENDPOINT, "procedureTriggers": [TRIGGER]}
+    base = {"publicationId": "distinctive", "site": "d.example", "appsyncEndpoint": ENDPOINT, "procedureTriggers": [TRIGGER], **SITE_POLICY}
     with pytest.raises(ValueError, match="openaiKeyParameter"):
         validate_router_config(direct_router_config(publications=[base]))
     bad = {**base, "openaiKeyParameter": KEY_PARAMETER,
@@ -78,12 +80,24 @@ def test_triggers_need_a_key_parameter_and_only_known_placeholders():
     assert good["publications"][0]["procedureTriggers"] == [TRIGGER]
 
 
+@pytest.mark.parametrize("missing", ["tenantId", "siteBucket"])
+def test_triggers_need_the_site_policy_location_or_the_config_is_refused(missing):
+    """The runner refuses a wake that does not say where the site's agent policy is (no_site_policy), so a trigger without it is refused up front."""
+    entry = {"publicationId": "distinctive", "site": "d.example", "appsyncEndpoint": ENDPOINT, "procedureTriggers": [TRIGGER],
+             "openaiKeyParameter": KEY_PARAMETER, **SITE_POLICY}
+    entry.pop(missing)
+    with pytest.raises(ValueError, match=f"no {missing}.*no_site_policy"):
+        validate_router_config(direct_router_config(publications=[entry]))
+    without_triggers = {key: value for key, value in entry.items() if key != "procedureTriggers"}
+    assert validate_router_config(direct_router_config(publications=[without_triggers]))["publications"][0]["procedureTriggers"] == []
+
+
 def test_a_new_reference_starts_its_procedure_once_with_mapped_input():
     table, delivery, started = triggered_table(), Delivery(), []
 
     first = route(table, delivery, started)
     router = Router(RouterStore(table), validate_router_config(table.items[("MONITOR#ttab", "CONFIG#router")]),
-                    monitor_id="ttab", now=NOW + 120, run_id="run-2", cyclotron=None, appsync=lambda e: object(),
+                    monitor_id="ttab", now=NOW + 120, run_id="run-2", cyclotron=None, appsync=lambda e, tenant=None: object(),
                     start_procedure=started.append)
     disc = DynamoStore._clean(table.by_prefix("DISC#97752244-EXA_26#")[0])
     router.start_procedures(router.publications["distinctive"], disc, {"referenceId": "reference-again"})
@@ -118,7 +132,7 @@ def test_a_failed_start_is_recorded_and_never_fails_the_delivery():
         raise RuntimeError("lambda throttled")
 
     result = run_router(RouterStore(table), "ttab", now=NOW + 60, cyclotron=None, deliver=delivery,
-                        appsync=lambda endpoint: object(), start_procedure=unavailable,
+                        appsync=lambda endpoint, tenant=None: object(), start_procedure=unavailable,
                         context_receipt=lambda client, publication: {"contextHash": "h", "reason": None})
 
     assert result["counts"]["delivered"] == 2 and result["counts"]["procedureStartFailed"] == 2

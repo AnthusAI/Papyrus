@@ -578,7 +578,8 @@ def test_the_procedure_runs_the_tool_through_tactus():
 def test_a_router_trigger_for_the_procedure_validates():
     from papyrus_content.monitoring_router import validate_procedure_triggers
 
-    triggers = validate_procedure_triggers("anth-us", {"openaiKeyParameter": "/amplify/shared/x/OPENAI_API_KEY", "procedureTriggers": [
+    triggers = validate_procedure_triggers("anth-us", {"openaiKeyParameter": "/amplify/shared/x/OPENAI_API_KEY", "tenantId": "anth-us",
+                                                       "siteBucket": "anth-us-storage-bucket", "procedureTriggers": [
         {"procedureKey": "papyrus.reference.curate", "input": {"reference_id": "{referenceId}"}}]})
     assert triggers[0]["procedureKey"] == "papyrus.reference.curate"
 

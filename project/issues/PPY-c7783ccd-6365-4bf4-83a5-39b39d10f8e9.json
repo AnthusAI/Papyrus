@@ -12,9 +12,17 @@
     "mcp"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "4e8a7169-5967-48dc-879a-c07b76cbbbd1",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2441 (branch feat/PPY-c7783c-cimd-dcr). CIMD only per Ryan's scope change: no DCR, no registration rows, no TTL, no table change. Fetcher: lib/mcp/oauth-metadata-fetch.ts; a mismatched client_id answers invalid_client in the grant service; PAPYRUS_MCP_OAUTH_CLIENTS and cms.mcp.oauthClients removed. Existing connections reconnect once.",
+      "created_at": "2026-12-10T20:36:19.890642Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T20:21:38.007181Z",
-  "updated_at": "2026-12-10T20:25:00.225712Z",
+  "updated_at": "2026-12-10T20:36:19.890842Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

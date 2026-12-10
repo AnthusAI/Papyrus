@@ -9,7 +9,7 @@ from test_staff_renewal import HOST, RESOURCE, START, World
 
 
 def pending(w):
-    created = w.grants.pending_create(**HOST, resource=RESOURCE, challenge=g.pkce(w.verifier), host_state="host-state")
+    created = w.grants.pending_create(**HOST, resource=RESOURCE, challenge=g.pkce(w.verifier), host_state="host-state", client_name="App")
     handle = created["handle"]
     started = w.grants.pending_provider_start(handle)
     w.cognito.nonce = started["nonce"]

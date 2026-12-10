@@ -297,7 +297,7 @@ def project_item_action(client, item_id: str, *, unpublished: bool, published_it
         response["edgePurged"] = False
         schedule_unpurged_invalidation(report.unpurged)
     if report.invalidation_capped:
-        # targeted mode, over publication.cache.maxInvalidationPaths: the first paths were purged, the rest are named and not retried (never a wildcard)
+        # targeted mode, over publication.cache.maxInvalidationPaths: the first paths were purged, the rest are named and not retried (never `/*`)
         response["edgePurged"] = False
         response["invalidationCapped"] = report.invalidation_capped
     if report.follow_up_item_pages:
@@ -325,7 +325,7 @@ def schedule_item_pages(except_item_id: str | None) -> None:
 
 def invalidation_outcome(context, report) -> dict:
     """What the edge purge of this projection did, as its own outcome (PPY-2745c1): ``ok``, ``skipped`` (the site's setting or no distribution),
-    ``failed`` (retried by the function) or ``capped`` (targeted mode over its cap; the rest is named, never a wildcard)."""
+    ``failed`` (retried by the function) or ``capped`` (targeted mode over its cap; the rest is named, never `/*`)."""
     if context.invalidate is None:
         return {"status": "skipped", "reason": "this site does not invalidate on publish (publication.cache.invalidation is off, or it has no CloudFront distribution)", "paths": []}
     if report.unpurged:

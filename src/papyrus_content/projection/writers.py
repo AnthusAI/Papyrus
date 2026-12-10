@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
-from ..edge_invalidation import InvalidationCapped, invalidate_distribution, invalidate_exact_paths
+from ..edge_invalidation import InvalidationCapped, invalidate_distribution, invalidate_under_prefixes
 from ..page_refresh.paths import paths_for_page_keys
 from ..url_paths import decoded_path, encoded_path  # noqa: F401 - re-exported: the page writer's paths
 from .history_paths import is_history_payload
@@ -321,9 +321,11 @@ class CloudFrontInvalidator:
 
 
 class TargetedCloudFrontInvalidator:
-    """``cache.invalidation: "targeted"``: purge exactly the pages a publish wrote, in both URL forms, and never collapse to ``/*``.
+    """``cache.invalidation: "targeted"``: purge the pages a publish wrote, in both URL forms, with prefix wildcards where they are cheaper, never ``/*``.
 
-    More than ``cap`` paths (``publication.cache.maxInvalidationPaths``) purge the first ``cap`` and raise ``InvalidationCapped`` naming the rest.
+    One call lists at most ``cap`` paths (``publication.cache.maxInvalidationPaths``), widening wildcards up to the first level to fit
+    (``edge_invalidation.collapse_under_prefixes``). Only a publish whose root pages and first-level sections alone are over the cap raises
+    ``InvalidationCapped`` naming the rest.
     """
 
     def __init__(self, distribution_id: str, cap: int, cloudfront_client: Any = None) -> None:
@@ -332,10 +334,7 @@ class TargetedCloudFrontInvalidator:
         self._cloudfront = cloudfront_client
 
     def invalidate(self, keys: list[str], named: Any = None) -> list[str]:
-        paths = invalidation_paths_for(keys, named=named)
-        listed, skipped = paths[: self._cap], paths[self._cap :]
-        if listed:
-            invalidate_exact_paths(self._distribution_id, listed, self._cloudfront)
+        listed, skipped = invalidate_under_prefixes(self._distribution_id, invalidation_paths_for(keys, named=named), self._cap, self._cloudfront)
         if skipped:
             raise InvalidationCapped(listed, skipped, self._cap)
         return listed

@@ -167,3 +167,48 @@ def step_role(context):
 @then("the hand seed script no longer exists")
 def step_gone(context):
     assert not (t.ROOT / "infra" / "monitoring" / "seed_router_config.py").exists()
+
+
+@then("every publication with a procedure trigger names a tenant id and a site bucket")
+def step_triggers_located(context):
+    triggered = [(monitor, p) for monitor, config in context.configs.items() for p in config.get("publications") or [] if p.get("procedureTriggers")]
+    assert triggered, "no file starts a procedure"
+    for monitor, publication in triggered:
+        assert publication.get("tenantId") and publication.get("siteBucket"), (monitor, publication["publicationId"])
+
+
+@then("the ttab monitor's Distinctive publication starts its ruling analysis as tenant distinctive with the site's storage bucket")
+def step_ttab_located(context):
+    from papyrus_content.monitoring_router import validate_router_config
+
+    stored = MonitoringReader(context.table_).router_config("ttab")
+    publication = next(p for p in validate_router_config(stored)["publications"] if p["publicationId"] == "distinctive")
+    assert [t["procedureKey"] for t in publication["procedureTriggers"]] == ["distinctive.ttab.ruling-analysis"]
+    assert publication["tenantId"] == "distinctive"
+    assert "papyrusmediabucket" in publication["siteBucket"] and "sitebucket" not in publication["siteBucket"]
+
+
+@given("a router publication with a procedure trigger and a model key parameter but no {missing}")
+def step_unlocated_publication(context, missing):
+    context.missing = missing
+    publication = {"publicationId": "distinctive", "site": "distinctive.example", "appsyncEndpoint": "https://x.appsync-api.us-east-1.amazonaws.com/graphql",
+                   "openaiKeyParameter": "/amplify/shared/app/OPENAI_API_KEY", "tenantId": "distinctive", "siteBucket": "distinctive-site-bucket",
+                   "procedureTriggers": [{"procedureKey": "distinctive.ttab.ruling-analysis", "input": {"opinion_url": "{documentUrl}"}}]}
+    publication.pop(missing)
+    context.router_config = {"mode": "live", "decisions": "direct", "publications": [publication]}
+
+
+@when("the router checks its config")
+def step_router_checks(context):
+    from papyrus_content.monitoring_router import validate_router_config
+
+    try:
+        validate_router_config(context.router_config)
+        context.refusal = None
+    except ValueError as error:
+        context.refusal = str(error)
+
+
+@then("the config is refused, naming the {missing} and the runner's no_site_policy refusal")
+def step_refused_unlocated(context, missing):
+    assert context.refusal and missing in context.refusal and "no_site_policy" in context.refusal, context.refusal

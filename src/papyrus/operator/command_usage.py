@@ -68,28 +68,6 @@ def _e(path: str, summary: str, usage: str, lane: str, writes: str, guide: str =
 
 
 _ENTRIES = dict([
-  # ---- references: find -------------------------------------------------------------------------------------------
-  _e("references add-to-local-pod", "Register a Reference in the local pod only (a developer's Kanbus pod; it does not touch a site).",
-     "[--url URL] [--title TEXT] [--status pending] [--why TEXT] [--story ID] [--corpus-key KEY] [--id ID] [--backend local|cloud]", "both", "writes", ""),
-  # ---- references: file from URLs ---------------------------------------------------------------------------------
-  _e("references make-catalog", "Turn a text file of URLs into a catalog.json (local file only; nothing is sent to a site).",
-     "--input SOURCES_FILE --output CATALOG.json", "both", "local", "curate-references"),
-  _e("references prepare-catalog", "Add steering-config defaults to a catalog. Needs a local steering config: do not use it signed in.",
-     "--catalog CATALOG.json --output PREPARED.json --corpus-key KEY [--config STEERING.yml]", "operator", "local", "curate-references"),
-  _e("references create-from-catalog", "File the catalog's sources as pending References. Safe to re-run: the id comes from the URL.",
-     "--catalog CATALOG.json [--corpus-key PUBLICATION_KEY] [--status pending] [--ingestion-rationale TEXT] [--config STEERING.yml] [--dry-run]  "
-     "(signed in, every item holds only source_uri, item_id, title, media_type, ingestion_rationale; set PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300)", "both", _DRY, "curate-references"),
-  _e("references create-from-catalog-split", "Operator: split a catalog into research and news corpora, then register each.",
-     "--catalog CATALOG.json [--config STEERING.yml] [--research-corpus-key KEY] [--news-corpus-key KEY] [--dry-run]", "operator", _DRY, ""),
-  # ---- references: the signed-in workers that read a connection the platforms answer (legacy-routes slice) ---------
-  _e("references capture-transcripts", "Read the transcripts of videos that have no captured content and save them, as the signed-in editor (no AWS credentials). Run it on a non-cloud connection: YouTube refuses cloud addresses.",
-     "[--site SITE] [--corpus-key KEY[,KEY...]] [--status pending|accepted|rejected|all[,...]] [--limit N] [--pace SECONDS] [--dry-run]", "editor", _DRY),
-  _e("references repair-titles", "Give References whose title is a web address the page's real title, as the signed-in editor (no AWS credentials). Previews by default.",
-     "[--site SITE] [--corpus-key KEY[,KEY...]] [--status pending|accepted|rejected|all[,...]] [--limit N] [--pace SECONDS] [--fetch] [--write]  (--write records titles already stored with the Reference; --fetch, with --write, reads the pages of the rest)",
-     "editor", "write-flag"),
-  _e("references capture-thumbnails", "Give each video Reference its own thumbnail, copied into the site's media storage and recorded on the Reference, as the signed-in editor (no AWS credentials). Previews by default; run it on a connection the video platforms answer.",
-     "[--site SITE] [--corpus-key KEY[,KEY...]] [--status pending|accepted|rejected|all[,...]] [--limit N] [--pace SECONDS] [--bucket BUCKET] [--identity-pool-id ID] [--write]", "editor", "write-flag"),
-  _e("references audit-relevance", "Audit the Cyclotron's relevance predictions against the decisions people made. Reads every Reference.", "[--json]", "both", "reads"),
   # ---- guidelines: the editorial policies (the old `editorial` commands) -------------------------------------------
   _e("guidelines show-policy-pack", "Print the site's effective policy pack for a desk.", "[--section KEY] [--language TAG] [--output FILE]", "both", "reads"),
   _e("guidelines import-style-profile", "Add a style profile's controls to the site as editorial policies.", "--profile STYLE-PROFILE.yml [--replace]", "both", "writes"),
@@ -100,23 +78,6 @@ _ENTRIES = dict([
   _e("guidelines export-policies", "Write the site's publication policies as a policy-pack-v1 file.", "--file PACK [--language TAG] [--pack-id ID] [--pack-version V] [--publication KEY]", "both", "reads"),
   _e("guidelines apply-copy-edits", "Apply a policy's mechanical fixes to a Story version as a new version, attach rewrite options for the rest, and raise a review.",
      "--story LINEAGE [--version ID] [--no-suggest] [--dry-run] [--json]", "both", _DRY),
-  # ---- references: tag and link -----------------------------------------------------------------------------------
-  _e("references create-concept", "Make a concept and tag a Reference with it (the only way an editor makes a concept).",
-     "REF --concept NAME [--display-name TEXT] [--note TEXT] [--dry-run]  (a concept is tagged with tagged_with; to tag with a concept that exists use `references concepts link`, "
-     "to link two References use `references related link`)", "editor", _DRY, "curate-references"),
-  _e("references list-link-problems", "List Reference concept tags that are not the official shape (legacy related_to, no public page).",
-     "(--reference ID|LINEAGE | --corpus-id ID) [--json]", "both", "reads", "checks"),
-  _e("references assign-sections-automatically", "Give each accepted Reference with no section (and no person's clear) the section the site cyclotron is sure of, by the threshold learned from the approved Section proof.",
-     "[--config STEERING.yml] [--doctrine DOCTRINE.yml] [--all] [--worker NAME] [--dry-run] [--json]  (--doctrine is required unless --dry-run)", "both", _DRY, ""),
-  _e("references promote-to-article", "Promote a Reference into a section.", "REFERENCE --section SECTION [--actor-label NAME] [--dry-run]", "operator", _DRY, ""),
-  _e("references suggest-links", "Suggest related References and concepts from the vector index, written as `suggested` links.",
-     "--corpus-id ID --reference-id ID [--dry-run]  (needs PAPYRUS_S3_VECTOR_INDEX_ARN: fails signed in; editors use `stories links suggest` and `knowledge related list`)",
-     "operator", _DRY, "find"),
-  _e("references accept-automatically", "Run the router's automatic acceptance against one site.", "--site KEY [--corpus-key KEY] [--positive-label LABEL] [--precision P] [--latency-quantile Q] [--dry-run]", "operator", _DRY, ""),
-  _e("references accept-linked", "Accept every pending Reference that is already linked to a Story, a concept or another Reference (the rule new links follow on their own).",
-     "--corpus-key KEY[,KEY...] [--agent YOUR_NAME] [--dry-run] [--json]", "both", _DRY, ""),
-  _e("references queue-predictions", "Queue a Cyclotron prediction for every pending Reference that has none.", "(--site KEY | --corpus-key KEY[,KEY...]) [--dry-run]", "operator", _DRY, ""),
-  _e("references list-predictions", "List Cyclotron predictions for a corpus's References.", "--corpus-key KEY [--status STATUS] [--limit N] [--category-set ID] [--config STEERING.yml]", "operator", "reads", ""),
   # ---- stories ----------------------------------------------------------------------------------------------------
   _e("stories export-files", "Write a Story's stored body and front matter to two files, exactly what `stories save-revision` takes back. Read only.",
      "--story LINEAGE --body-file FILE --front-matter-file FILE [--version N] [--json]", "both", "reads", "write-story"),
@@ -186,23 +147,11 @@ _ENTRIES = dict([
      "[--site HOST] [--max-tokens N] [--depth N] [--top-k N] [--include-kind KIND ...] [--exclude-kind KIND ...] [--execution auto|remote|local]",
      "both", "reads", "find"),
   # ---- ops content ------------------------------------------------------------------------------------------------
-  _e("system pages update-live", "Re-project one Story, purge exactly its pages and the index pages that list it, check the live page.",
-     "--story LINEAGE [--run] [--force-paths N] [--verify-seconds N] [--dry-run] [--json]  (without --run a wide purge stays a dry run)", "operator", _DRY, "publish"),
-  _e("system pages rerender", "Rebuild pages from the deployed hooks, then purge what was written (--no-invalidate: do not purge).",
-     "(--story LINEAGE | --indexes | --all) [--no-invalidate] [--status] [--dry-run] [--json]  (the job is followed to the end: exit 0 done, 1 failed, 5 still running or outcome not known, neither a failure; --status asks once where the job stands)", "operator", _DRY, "publish"),
-  _e("system pages inspect", "Read only unless --fix: the record, the stored page and what the edge serves, with one verdict.",
-     "(--path PATH | --story LINEAGE) [--fix] [--run] [--force-paths N] [--json]", "operator", "reads", "publish"),
-  _e("system config check-access", "Check GraphQL reachability and the AWS identity (operator lane).", "", "operator", "reads", ""),
-  _e("system content list-published", "List published articles.", "articles", "operator", "reads", ""),
-  _e("system config start-spime-history", "Record when this site starts showing detailed story history. Repeating the command returns the original instant.", "", "operator", "writes", ""),
-  _e("system config set-publish-approval", "Show or set the site's publish approval setting.", "show | set --approval required|not_required [--dry-run] [--json]", "operator", _DRY, ""),
-  _e("system deployments start-rebuild", "Trigger an Amplify rebuild of the reader or staging site.", "(--reader | --staging) [--app-id ID] [--branch B]", "operator", "writes", ""),
   # ---- concepts / corpora -----------------------------------------------------------------------------------
   _e("knowledge concepts migrate-tags", "Operator: move legacy related_to concept tags to tagged_with. Dry run by default.", "[--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]", "operator", "unknown", ""),
   _e("knowledge concepts backfill-labels", "Operator: give every concept its language and its name rows (the names it is found by). Run once after the release that adds them; the stream consumer keeps them true afterwards. Dry run by default.", "[--limit N] [--apply] [--json]", "operator", "apply", ""),
   _e("knowledge concepts localize-labels", "Name one concept in other languages: the glossary, the house model and the bilingual judge make its label; a clean one is current, a held one raises a review request.", "(--concept NAME|#HASHTAG|NODEKEY --language TAG [--language TAG ...] | --needed [--language TAG ...] [--sweep] [--ceiling-usd N]) [--dry-run] [--json]", "operator", "dry-run", ""),
   _e("knowledge concepts list-labels", "Show every name of one concept in every language: role, text, origin, state.", "--concept NAME|#HASHTAG|NODEKEY [--json]", "both", "reads", ""),
-  _e("system corpora check-local", "Show a corpus's local and cloud state.", "--corpus-key KEY [--config STEERING.yml] [--force] [--json]", "operator", "reads", ""),
   # ---- items ------------------------------------------------------------------------------------------------------
   # ---- editorial --------------------------------------------------------------------------------------------------
   _e("guidelines check-unchecked-drafts", "Check every unpublished draft version not yet checked.", "[--limit N] [--dry-run]", "operator", _DRY, ""),
@@ -214,24 +163,6 @@ _ENTRIES = dict([
 _ENTRIES.update(dict([
   # ---- ideas (the full text is `ideas.commands.USAGE`) ------------------------------------------------------------
   # ---- ops content: the rest (the text is in `papyrus_content.cli.print_usage`) ---------------------------------------
-  _e("system pages project", "Project the site's pages from the content store (all pages, listings, item pages, one item, or reconcile).",
-     "(--all | --listings | --item-pages | --reconcile [--dry-run] [--only SITE_RELATIVE_PREFIX] [--amplify-outputs PATH] | --item ITEM_ID [--unpublished] | --unpublished-items FILE) "
-     "[--from-dir CONTENT_DIR] [--out DIR] [--static-dir DIR] [--knowledge-dir DIR] [--allow-deletions] [--bucket B] [--json]  (--dry-run exists only with --reconcile)",
-     "operator", "writes", "publish"),
-  _e("system pages create-renditions", "Create image renditions (sizes) for stored pictures. Signed in with no --function-name it needs no AWS login.",
-     "(--backfill | --source SRC_PATH) [--dry-run] [--media-bucket B] [--function-name F] [--workers N] [--json]", "operator", _DRY, ""),
-  _e("system content export-published", "Export published items as Markus files.", "--out DIR [--tenant ID] [--drafts] [--clean] [--allow-empty] [--bucket B] [--auth guest] [--json]", "operator", "local", ""),
-  _e("system deployments upload-preview", "Upload a built preview folder to the preview bucket.", "--dir DIR [--bucket B] [--prefix preview/] [--json]", "operator", "writes", ""),
-  _e("system content derive-markus", "Derive the Markus intermediate form of a Markdown file.", "(--file article.md | --stdin) [--emit-ir]", "operator", "reads", ""),
-  _e("system content import-markus", "Import Markus files as items.",
-     "--content-dir DIR [--article-dirs a,b] [--draft-dirs drafts=articles] [--aliases-file F] [--image-source-dir D] [--bucket B] [--tenant ID] [--no-publish] [--force] [--dry-run] [--rebuild-app-id ID] [--json]",
-     "operator", _DRY, ""),
-  _e("system content convert-bodies", "Convert stored bodies to the current format.", "[--models Item,PublishedItem] [--dry-run | --apply] [--json]  (a dry run unless --apply)", "operator", "unknown", ""),
-  _e("system content adopt-tenant-data", "Adopt pre-tenant rows into a tenant; a dry run unless --apply.", "--tenant ID [--apply] [--json]", "operator", "unknown", ""),
-  _e("system content backfill-tenant-id", "Stamp tenantId on rows written without one; a dry run unless --apply.", "--tenant ID [--models A,B] [--apply] [--json]", "operator", "unknown", ""),
-  _e("system content convert-guideline-files", "One-time: convert this site's writing guidelines from one JSON document each to guideline files. A dry run that reports every lineage unless --apply; an admin who is a person applies it.",
-     "[--apply] [--section KEY]... [--language TAG]...", "operator", "apply", ""),
-  _e("system config check-schema", "Check that a GraphQL type has the named fields.", "[--type NAME] [--fields a,b]", "operator", "reads", ""),
 ]))
 
 # ---- the remaining editorial groups (PPY-e509d3): ideas, editions, videos, readers, section and doctrine editing, maintenance and the rating review ------------------------------------
@@ -295,22 +226,6 @@ _ENTRIES.update(dict([
      "(--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]  (needs a model key and the operator lane)", "operator", _DRY, ""),
   _e("knowledge doctrine import-from-file", "One-time import of the publication's mission and policy: creates what is absent and never touches what exists.", "--config FILE", "both", "writes", ""),
   _e("knowledge doctrine update", "Set the publication's mission or policy from a Markdown file.", "--kind mission|policy --file MD [--dry-run]", "both", _DRY, ""),
-  _e("system content recount-newsroom-summary", "Recount the newsroom summary record from the records the site holds.", "[--dry-run] [--json]", "both", _DRY, ""),
-  _e("system content backfill-feed-fields", "Write the feed keys on records that predate them; a write needs the operator lane.", "[--dry-run] [--json]", "both", _DRY, ""),
-  _e("system content backfill-operational-indexes", "Write the operational index keys on Assignments and import runs; a write needs the operator lane.", "[--dry-run] [--json]", "both", _DRY, ""),
-  _e("system content prune-attachments", "Remove stored payloads whose owner record is gone.", "[--bucket B] [--prefix newsroom/payloads/] [--dry-run] [--json]", "both", _DRY, ""),
-  _e("system messages repair-status", "Give Messages that have no status the active status.", "[--status active] [--max-scan N] [--dry-run] [--json]", "both", _DRY, ""),
-  _e("system messages export-legacy-comments", "Export the legacy knowledge comments to a file.", "--output FILE", "both", "reads", ""),
-  _e("system messages import-legacy-comments", "Import legacy knowledge comments as Messages.", "--input FILE [--dry-run]", "both", _DRY, ""),
-  _e("system messages scrub-inline-content", "Remove inline content from Messages whose body is stored.", "[--message-id ID] [--message-kind KIND] [--max-scan N] [--dry-run]", "both", _DRY, ""),
-  _e("system messages backfill-bodies", "Store the body of Messages that keep it inline.", "[--message-id ID] [--message-kind KIND] [--max-scan N] [--dry-run]", "both", _DRY, ""),
-  _e("system messages backfill-note-bodies", "Store the body of note Messages that keep it inline.", "[--message-id ID] [--assignment-id ID] [--tavily-only true|false] [--dry-run]", "both", _DRY, ""),
-  _e("system messages convert-insights-to-notes", "Convert legacy insight Messages and relations to notes.", "[--dry-run]", "both", _DRY, ""),
-  _e("system pages write-home-page-snapshot", "Write the home page's data file of accepted and recommended References when it changed.",
-     "[--site KEY] [--site-bucket B | --out DIR] [--static-dir DIR] [--auth user|iam] [--amplify-outputs FILE] [--dry-run] [--json]", "both", _DRY, ""),
-  _e("system corpora register-catalog-in-batches", "Register a catalog's References in batches.", "--corpus-key KEY [--config FILE] [--dry-run]  (and the other flags it always took)", "both", _DRY, ""),
-  _e("system corpora enrich-references-in-batches", "Run the post-ingestion enrichment over a corpus in batches.", "--corpus-key KEY [--dry-run]  (and the other flags it always took)", "both", _DRY, ""),
-  _e("system site create-publication", "Create the backend's canonical publication (corpus) if it has none.", "--key KEY --name NAME", "both", "writes", ""),
 ]))
 # --- operator and session groups (PPY-6326a5): the session commands, pods, system analysis, cyclotron, account and site, and the design system under figures ---
 _PLAN = ("--profile KEY [--config STEERING.yml] [--corpus-key KEY] [--mode MODE] [--category-set ID] [--category-key KEY] [--full-corpus] [--override key=value ...] "
@@ -329,46 +244,9 @@ _ENTRIES.update(dict([
      "[--story LINEAGE|SLUG [--version N|VERSION_ID]] [--reference REFERENCE_ID|LINEAGE] [--concept NAME|NODEKEY] [--assignment ID] [--review ID] [--console-url URL] [--json]", "both", "reads", "write-story"),
   # ---- pods (a folder of Markdown notes; src/papyrus/pod/) ---------------------------------------------------------------
   # ---- system account (infra/account.yaml; src/papyrus/account/, infra/pipeline/account_definition.py) ------------------------------
-  _e("system account plan", "Read the live AWS account against the account definition (infra/account.yaml) and say, for every stack, 'no changes' or the field and kind of drift (template, parameter, discovery). Read calls only: describe, get-template and the discovery lists.",
-     "[--definition PATH] [--check]", "account", "reads"),
-  _e("system account apply", "Plan the account as `system account plan` does, and say 'nothing to do' when every stack has no changes. This version applies nothing: when there are changes it lists them and exits 4. Read calls only.",
-     "[--definition PATH]", "account", "reads"),
-  _e("system account write-stacks-file", "Write infra/stacks.json, the deployer's config for the stacks the CloudFormation service role applies, from the account definition; --check compares without writing and exits 4 when the file is stale. No AWS call.",
-     "[--definition PATH] [--check]", "account", "local"),
   # ---- system site: the Google sign-in secrets of a site repository (src/papyrus/operator/site_google_secrets.py) ----------------
-  _e("system site set-google-secrets", "Store the Google client id and secret as the CMS app's Amplify secrets (SSM SecureString). Never prints a value.",
-     "[--site PATH] [--profile NAME] [--account ID] [--region NAME] [--app-id ID] [--branch NAME] [--client-id ID] [--secret-stdin]  (--site is the site repository's infra/site.json, not a Papyrus site)", "aws-profile", "writes"),
-  _e("system site check-google-secrets", "Report whether both Google secrets exist, their fingerprints, and whether the deployed Cognito Google provider uses the same client id. Shows no values.",
-     "[--site PATH] [--profile NAME] [--account ID] [--region NAME] [--app-id ID] [--branch NAME]  (--site is the site repository's infra/site.json, not a Papyrus site)", "aws-profile", "reads"),
-  _e("system newsroom hold", "Put a newsroom on hold for a move (on), lift the hold (off) or say whether it is held (status). While held, every write to the backend's tables and buckets is refused with a plain message; reading and the public pages work.",
-     "<on|off|status> --outputs stack:NAME [--profile NAME] [--expect-account ID] [--region NAME] [--json]  (on is refused while a scheduled publish exists)", "aws-profile", "writes"),
   # ---- system analysis (corpus analysis profiles, reindex runs and the entity graph) ----------------------------------------------
-  _e("system analysis list-profiles", "List the corpus analysis profiles: key, scope, default mode, corpus and title.", "[--profiles FILE] [--json]", "both", "reads"),
-  _e("system analysis validate-profiles", "Check that the analysis profiles file is valid and say how many profiles it holds.", "[--profiles FILE]", "both", "reads"),
-  _e("system analysis preview-reindex", "Show what a reindex of a corpus would run: the profile, the corpus, the effective parameters and the steps. Writes nothing to the site; --output writes the plan to a local file.",
-     _PLAN + " [--output FILE]", "both", "local"),
-  _e("system analysis check-entity-graph-run", "Check that an entity graph run has what it needs (the profile, the extraction snapshot, the corpus on this machine) and list what blocks it. Writes nothing.",
-     "[--profile reference-entity-graph] [--config STEERING.yml] [--corpus-key KEY] [--override key=value ...] [--biblicus-workdir DIR] [--json]", "both", "reads"),
-  _e("system analysis list-graph-artifacts", "List the imported graph artifacts of a corpus, newest first.", "[--corpus-key KEY] [--config STEERING.yml] [--json]", "both", "reads"),
-  _e("system analysis check-entity-graph", "Check the entity graph against the accepted References: which are missing from it and which import runs they came from.",
-     "[--corpus-key KEY] [--config STEERING.yml] [--json]", "both", "reads"),
-  _e("system analysis create-reindex-assignment", "Create the Assignment that runs a reindex of a corpus. Writes unless --dry-run.",
-     _PLAN + " [--section ID] [--actor NAME] [--output FILE] [--dry-run]", "operator", _DRY),
-  _e("system analysis run-profile", "Run one analysis profile now: plan it, create its Assignment and execute it (the corpus is synced from storage first when the local catalog is missing or stale; "
-     "--skip-sync-from-cloud or --sync-from-cloud overrides).", "--profile KEY [--config STEERING.yml] [--corpus-key KEY] [--override key=value ...] [--category-set ID] [--section ID] [--actor NAME] "
-     "[--skip-sync-from-cloud | --sync-from-cloud]", "operator", "writes"),
-  _e("system analysis run-assignment", "Run an analysis Assignment that was created earlier.", "--assignment ID [--run-id ID]", "operator", "writes"),
-  _e("system analysis publish-graph-snapshot", "Publish an extraction snapshot as a graph artifact. A dry run previews it.",
-     "--corpus-key KEY --snapshot EXTRACTOR:SNAPSHOT_ID [--item-id ID ...] [--max-items N] [--json] [--dry-run]", "operator", _DRY),
-  _e("system analysis import-graph-artifact", "Import a graph artifact into the site's Concepts and relations. A dry run previews it.",
-     "--import-run ID [--include-changes] [--chunk-size N] [--max-parallel N] [--fast-apply] [--resume] [--json] [--dry-run]", "operator", _DRY),
   # ---- system cyclotron (examples and promotion checks for the Cyclotron classifiers) ----------------------------------------------
-  _e("system cyclotron export-priming", "Export a publication's editor labels as JSON Lines for a Cyclotron's priming import. Read only.",
-     "--publication ID --corpus-key KEY [--include-unlabeled] [--out FILE]", "both", "reads"),
-  _e("system cyclotron export-examples", "Export the decisions people made as labeled examples for a learning classifier. Read only.",
-     "--classifier reference-link-fit|idea-pack-fit --corpus-id ID [--split train|held-out|all] [--held-out-share 0.3] [--out FILE]", "both", "reads"),
-  _e("system cyclotron evaluate-promotion", "Compare a trained classifier version's held-out probabilities with the statistical promotion rule.",
-     "--classifier reference-link-fit|idea-pack-fit --corpus-id ID --predictions FILE --store DIR [--held-out-share 0.3]", "both", "reads"),
   # ---- figures: the site's design system (tokens, fonts, mapping and worked examples, kept in the backend) -------------------------
   _e("figures design show", "Show the design system the site stores: its version, roles, fonts, worked examples and figure settings (or that it has none). Also on the hosted papyrus tool.",
      "[--version N] [--json]", "both", "reads", "check-a-figure"),

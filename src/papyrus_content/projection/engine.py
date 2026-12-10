@@ -341,7 +341,7 @@ def _finish(context: ProjectionContext, report: ProjectionReport) -> ProjectionR
     if context.invalidate is not None and touched:
         try:
             report.invalidated = context.invalidate(touched)
-        except InvalidationCapped as capped:  # targeted mode: purged up to the cap, never a wildcard; reported, not retried
+        except InvalidationCapped as capped:  # targeted mode: purged up to the cap, never `/*`; reported, not retried
             report.invalidated = capped.invalidated
             report.invalidation_capped = capped.skipped
         except Exception as error:  # noqa: BLE001 - the pages are written and live at the origin; the purge is retried
