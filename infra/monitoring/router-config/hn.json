@@ -12,6 +12,7 @@
   "enabled": true,
   "holdDecisions": true,
   "mode": "live",
+  "postSinceHours": 48,
   "publications": [
     {
       "appsyncEndpoint": "${AppSyncEndpoint:AnthUs}",

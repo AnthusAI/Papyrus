@@ -331,6 +331,9 @@ def validate_router_config(raw: dict) -> dict:
     if decisions not in DECISIONS:
         raise ValueError("router decisions must be cyclotron, direct or hold")
     publications = validate_router_publications(raw)
+    post_since = validate_post_since_hours(raw.get("postSinceHours"))
+    if decisions == "direct" and post_since:
+        raise ValueError("router postSinceHours applies only to decisions: cyclotron or hold (direct posts nothing to the Cyclotron)")
     if decisions != "direct" and raw.get("rule") is not None:
         raise ValueError("router rule applies only to decisions: direct")
     if decisions == "direct":
@@ -346,11 +349,22 @@ def validate_router_config(raw: dict) -> dict:
         return {"mode": mode, "enabled": raw.get("enabled", True) is not False, "holdDecisions": True,
                 "decisions": decisions, "feedback": False, "publications": publications,
                 "cyclotron": validate_cyclotron_block(raw["cyclotron"], mode) if raw.get("cyclotron") is not None else None,
-                "rule": None, **account_scope}
+                "rule": None, **post_since, **account_scope}
     return {"mode": mode, "enabled": raw.get("enabled", True) is not False,
             "holdDecisions": raw.get("holdDecisions") is True,
             "decisions": decisions, "feedback": True,   # always: editors' votes on Cyclotron-decided stories are sent in live mode
-            "publications": publications, "cyclotron": validate_cyclotron_block(raw.get("cyclotron") or {}, mode), **account_scope}
+            "publications": publications, "cyclotron": validate_cyclotron_block(raw.get("cyclotron") or {}, mode), **post_since, **account_scope}
+
+
+def validate_post_since_hours(value) -> dict:
+    """`postSinceHours`: optional. When set (a positive whole number of hours), the router posts decisions for, and sends predictions of, only items
+    observed within that many hours; older items keep their place untouched (not deleted, not made final). Absent means no bound. Returns the
+    field for the validated config, or nothing."""
+    if value is None:
+        return {}
+    if isinstance(value, bool) or not isinstance(value, (int, Decimal)) or value != int(value) or int(value) < 1:
+        raise ValueError("router postSinceHours must be a positive whole number of hours")
+    return {"postSinceHours": int(value)}
 
 
 def validate_cyclotron_block(cyclotron: dict, mode: str) -> dict:
@@ -1136,12 +1150,15 @@ class RouterStore(DynamoStore):
                 return rows
             start = {"ExclusiveStartKey": result["LastEvaluatedKey"]}
 
-    def query_partition(self, partition: str) -> list[dict]:
-        """Every row of the partition, oldest first, from the sparse `routing` GSI (all pages)."""
+    def query_partition(self, partition: str, since: str | None = None) -> list[dict]:
+        """Every row of the partition, oldest first, from the sparse `routing` GSI (all pages). With `since` (an ISO time in the sort key's
+        format) only the rows whose sort key is at or after it: a range read, so older rows are never read at all."""
         rows, start = [], {}
+        condition, values = ("gsi1pk = :p", {":p": partition}) if since is None else (
+            "gsi1pk = :p AND gsi1sk >= :since", {":p": partition, ":since": since})
         while True:
-            result = self.table.query(IndexName="routing", KeyConditionExpression="gsi1pk = :p",
-                                      ExpressionAttributeValues={":p": partition}, ScanIndexForward=True, **start)
+            result = self.table.query(IndexName="routing", KeyConditionExpression=condition,
+                                      ExpressionAttributeValues=values, ScanIndexForward=True, **start)
             rows.extend(self._clean(item) for item in result.get("Items", []))
             if not result.get("LastEvaluatedKey"):
                 return rows
@@ -1659,15 +1676,22 @@ class Router:
 
     # candidates -----------------------------------------------------------------------------------
 
+    def post_since(self) -> str | None:
+        """The oldest observation time the router posts for (`postSinceHours`), in the `routing` sort key's ISO format, or None for no bound."""
+        hours = self.config.get("postSinceHours")
+        return _iso(int(self.now - hours * 3600)) if hours else None
+
     def candidates(self) -> list[dict]:
         mode = self.config["mode"]
+        since = self.post_since()
 
-        def part(name):
-            return self.store.query_partition(gsi_partition(self.monitor_id, name))
+        def part(name, bounded=True):
+            return self.store.query_partition(gsi_partition(self.monitor_id, name), **({"since": since} if bounded and since else {}))
 
         if mode == "dry-run":
             return part(PARTITION_COLLECTED)
-        decided = [d for d in part(PARTITION_DECIDED)
+        # The decided partition is never bounded: its items were decided already and only deliver References (no Cyclotron post).
+        decided = [d for d in part(PARTITION_DECIDED, bounded=False)
                    if (self.get_route(d).get("nextAttemptAt") or 0) <= self.now]
         fresh = sorted((d for d in part(PARTITION_COLLECTED) + part(PARTITION_DRY_RUN)
                         if (self.get_route(d).get("nextAttemptAt") or 0) <= self.now), key=lambda d: d["gsi1sk"])
@@ -1684,8 +1708,9 @@ class Router:
                 raise ValueError("Provide 1 to 20 exact selected source ids")
             candidates = [self.store.get_any(self.monitor_id, f"DISC#{source}#000001") for source in dict.fromkeys(source_ids)]
         else:
+            since = self.post_since()   # postSinceHours bounds the prediction requests; an editor's email import is never bounded
             candidates = (self.store.query_partition(gsi_partition(self.monitor_id, "email-references"))
-                          + self.store.query_partition(gsi_partition(self.monitor_id, PREDICTION_LANE)))
+                          + self.store.query_partition(gsi_partition(self.monitor_id, PREDICTION_LANE), **({"since": since} if since else {})))
         errors: list = []
         request_meter.add_units(len(candidates))
         for index, disc in enumerate(candidates):

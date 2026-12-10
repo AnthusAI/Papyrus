@@ -136,9 +136,10 @@ class FakeTable:
                 start = int(_.get("ExclusiveStartKey") or 0)
                 return {"Items": rows[start:start + page], **({"LastEvaluatedKey": start + page} if start + page < len(rows) else {})}
             return {"Items": rows}
-        assert IndexName == "routing" and KeyConditionExpression in ("gsi1pk = :p", "gsi1pk = :p AND gsi1sk <= :t")
+        assert IndexName == "routing" and KeyConditionExpression in ("gsi1pk = :p", "gsi1pk = :p AND gsi1sk <= :t", "gsi1pk = :p AND gsi1sk >= :since")
         rows = sorted((v for v in self.items.values() if v.get("gsi1pk") == ExpressionAttributeValues[":p"]
-                       and (":t" not in ExpressionAttributeValues or v["gsi1sk"] <= ExpressionAttributeValues[":t"])),
+                       and (":t" not in ExpressionAttributeValues or v["gsi1sk"] <= ExpressionAttributeValues[":t"])
+                       and (":since" not in ExpressionAttributeValues or v["gsi1sk"] >= ExpressionAttributeValues[":since"])),
                       key=lambda v: v["gsi1sk"], reverse=not ScanIndexForward)
         self.index_reads = getattr(self, "index_reads", 0) + 1
         page = getattr(self, "page_size", None)
