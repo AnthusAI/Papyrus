@@ -1237,12 +1237,13 @@ class PapyrusGraphQLAuthoringClient:
                 if not next_token:
                     return rows
 
-    def list_row_owners(self, model_name: str, *, page_size: int = SUMMARY_PAGE_SIZE) -> list[dict[str, Any]]:
-        """``id`` and ``tenantId`` of EVERY row of ``model_name``, whatever its tenant: the whole-table read the tenantId backfill makes once
-        (``tenant_field_backfill``), so call it inside a named sweep. Only the two fields travel, so a page is small even for a large table."""
+    def list_row_owners(self, model_name: str, *, page_size: int = SUMMARY_PAGE_SIZE, extra_fields: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+        """``id`` and ``tenantId`` of EVERY row of ``model_name``, whatever its tenant, plus ``extra_fields`` (the backfill reads ``updatedAt`` and
+        its composite key partners, to send them back unchanged): the whole-table read the tenantId backfill makes once (``tenant_field_backfill``),
+        so call it inside a named sweep. Only those few fields travel, so a page is small even for a large table."""
         request_meter.note_unbounded_list(model_name)
         field = LIST_DEFINITIONS[model_name]["field"]
-        query = _list_query(field, f"id {TENANT_FIELD}")
+        query = _list_query(field, " ".join(dict.fromkeys(("id", TENANT_FIELD, *extra_fields))))
         owners: list[dict[str, Any]] = []
         next_token = None
         while True:
