@@ -77,7 +77,7 @@ Connectors are straight and run horizontally or vertically. Only chart series ma
 ## 4. Lines and containers
 
 - **A figure stands out from the page.** Its outermost fill, `{ground}`, is a frame that differs from the site's page colour (`{page}`): darker by day, lighter by night. The tool refuses a design system whose ground is too close to its page. `{inset}`, the panel inside the frame, may match the page. Never draw a figure straight onto the page colour.
-- **Containers separate by fill.** Never outline a tile, draw a divider, or use a gridline. Layer `{ground}`, then `{inset}`, then tiles.
+- **Containers separate by fill.** Never outline a tile (the focal mark's `{focal-mark}` outline is the one exception), draw a divider, or use a gridline. Layer `{ground}`, then `{inset}`, then tiles.
 - **Contrast is a budget.** Most of a figure sits at middling contrast; only the one thing the reader must take away gets the strongest. No role is pure white or pure black (the tool refuses one), and text is never louder than it needs to be to pass the contrast check.
 - **Lines exist only where they carry meaning**: a flow, a time rail, an axis, a wall, a data series, a ring.
 - **Minimum weight is 4px** (2px on a phone). Connectors and rails are 6px, chart series 8px, fixed-value series 12px, walls 16px.
@@ -86,7 +86,7 @@ Connectors are straight and run horizontally or vertically. Only chart series ma
 
 ## 5. The focal mark
 
-The focal mark is a **highlighted tile**: `{focal}` fill (a tint, like a highlighter) with `{on-focal}` for every word on it, outlined or joined by `{focal-mark}` lines, plus `data-focal="true"`. The path that leads to it may be drawn in `{focal-mark}` at the connector weight. Each figure has **at most one**. If two things seem focal, the figure has no point yet, or it's two figures.
+The focal mark is a **highlighted tile**: `{focal}` fill (a tint, like a highlighter) with `{on-focal}` for every word on it, plus `data-focal="true"`. It may carry a `{focal-mark}` outline at the connector weight. The path that leads to it may be drawn in `{focal-mark}` at the connector weight. Each figure has **at most one**. If two things seem focal, the figure has no point yet, or it's two figures.
 
 **Never invert a region.** By day every word is darker than the fill under it, by night lighter: no dark tile with light text in a light picture, no light tile with dark text in a dark one. The tool refuses a design system whose `{on-focal}`, `{on-machine}`, `{on-human}` or `{ink}` would invert its fill. A highlight is told apart by its tint and its `{focal-mark}` outline together, so it survives colorblindness; never by hue alone.
 

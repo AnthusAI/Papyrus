@@ -10,9 +10,17 @@
   "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b8e6f5f9-23c8-439c-84e8-eafd1a88d695",
+      "author": "unknown",
+      "text": "Branch feature/PPY-44a044-design-system-native-layout, PR https://github.com/AnthusAI/Papyrus/pull/2436 (to develop). Verified: pytest figures 103 passed; pytest -k figure/design/grammar/registry/guide/editorial_context/staff/command/docs 2096 passed; behave design-system-native-layout (7 new), design-system-records, stories/figures, mcp-visual-commands, cli-operator-session-grammar all pass; full behave failures identical to origin/develop in this sandbox. Site side: AnthusAI/Machines-on-Machines#498 (draft, waits for this release and a pin bump). Not merged, not released.",
+      "created_at": "2026-12-10T20:04:51.338004Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:47:18.461053Z",
-  "updated_at": "2026-12-10T19:47:23.098414Z",
+  "updated_at": "2026-12-10T20:04:51.347964Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
