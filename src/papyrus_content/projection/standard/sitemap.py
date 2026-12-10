@@ -62,16 +62,20 @@ def robots_text(style: str, environment: SiteEnvironment, extra: tuple[str, ...]
         return "\n".join([*lines, *extra]) + "\n" + sitemap_line
     exclusion = f"Disallow: {history_path}"
     has_rules = True
+
+    def close_group() -> None:
+        end = len(lines)
+        while end > 0 and not lines[end - 1].strip():
+            end -= 1
+        lines.insert(end, exclusion)
+
     for line in extra:
         directive = line.partition("#")[0].partition(":")[0].strip().lower()
         if directive == "user-agent" and has_rules:
-            end = len(lines)
-            while end > 0 and not lines[end - 1].strip():
-                end -= 1
-            lines.insert(end, exclusion)
+            close_group()
             has_rules = False
         elif directive in ("allow", "disallow"):
             has_rules = True
         lines.append(line)
-    lines.append(exclusion)
+    close_group()
     return "\n".join(lines) + "\n" + sitemap_line

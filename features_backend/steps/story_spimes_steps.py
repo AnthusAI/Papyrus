@@ -149,6 +149,17 @@ def history_crawl_policy(context):
 
     robots = robots_text("single", SiteEnvironment(True, None), ("", "User-agent: Googlebot", "Allow: /"), history_path="/news/_story-history/")
     assert "User-agent: Googlebot\nAllow: /\nDisallow: /news/_story-history/" in robots
+    grouped = robots_text(
+        "single", SiteEnvironment(True, "https://example.org"),
+        ("", "User-agent: Googlebot", "Allow: /", "", "User-agent: Google-Extended", "Allow: /", ""),
+        history_path="/_story-history/",
+    )
+    assert grouped == (
+        "User-agent: *\nAllow: /\nDisallow: /_story-history/\n"
+        "\nUser-agent: Googlebot\nAllow: /\nDisallow: /_story-history/\n"
+        "\nUser-agent: Google-Extended\nAllow: /\nDisallow: /_story-history/\n"
+        "\nSitemap: https://example.org/sitemap.xml\n"
+    ), grouped
 
 
 @when("its publisher projects the detailed history and updated date on the article")
