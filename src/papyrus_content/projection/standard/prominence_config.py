@@ -9,11 +9,17 @@ is a minimum card, always. The rule is in ``prominence.py``; this module is the 
     "listings": {"prominence": {
         "mode": "signals",                      # or "position": the layout a site had before this setting (no slot is prominent)
         "dwellDays": {"5": 21, "4": 7},         # whole days a rated Story stays featured, from its publish date
-        "slots": {"home": {"lead": 1, "feature": 2},
-                  "group": {"lead": 1, "feature": 1, "streamRows": 1},
-                  "sectionFront": {"lead": 1, "feature": 2, "streamRows": 3},
-                  "listing": {"lead": 1, "feature": 2, "streamRows": 4}},
+        "slots": {"home": {"lead": 1, "feature": 2, "briefs": 12},
+                  "group": {"lead": 1, "feature": 1, "streamRows": 1, "briefs": 15},
+                  "sectionFront": {"lead": 1, "feature": 2, "streamRows": 3, "briefs": 8},
+                  "listing": {"lead": 1, "feature": 2, "streamRows": 4, "briefs": 8}},
         "maxColumns": 3}}
+
+A block that features a Story is drawn as a newspaper front (``prominence_blocks.front_html``): the lead and the features in a main column, the minimum Stories
+as briefs in a side column beside it. ``briefs`` is how many brief candidates a block of that kind sends, best first: copy lengths vary, so the server does not
+decide how many fit; the browser shows as many whole briefs as fit beside the main column and hides the rest whole (Ryan, 2026-12-10). An include's own
+``briefs`` overrides it, and an include that sets ``streamRows`` keeps its rows cap instead (``streamRows`` rows of ``maxColumns``, after the cards beside the
+lead and the features).
 
 Every key is optional and a missing key takes the value above; a key written is checked and an error names it. The stars themselves stay private: nothing here
 reads or prints them.
@@ -28,7 +34,7 @@ SIGNALS = "signals"
 POSITION = "position"
 MODES = (SIGNALS, POSITION)
 BLOCK_KINDS = ("home", "group", "sectionFront", "listing")
-SLOT_KEYS = ("lead", "feature", "streamRows")
+SLOT_KEYS = ("lead", "feature", "streamRows", "briefs")
 DWELL_STARS = (5, 4)
 MAX_COLUMNS = 3
 MIN_COLUMNS = 2
@@ -36,18 +42,20 @@ MIN_COLUMNS = 2
 
 @dataclass(frozen=True)
 class BlockSlots:
-    """The slots of one kind of block: how many lead and feature slots, and how many rows of plain cards follow (None: as many as the block has)."""
+    """The slots of one kind of block: how many lead and feature slots, how many rows of plain cards follow when an include caps it by rows (None: as many as
+    the block has), and how many briefs (minimum Stories) a newspaper front sends to its side column (None: every one the block selects)."""
 
     lead: int = 1
     feature: int = 2
     stream_rows: int | None = None
+    briefs: int | None = None
 
 
 DEFAULT_SLOTS = {
-    "home": BlockSlots(1, 2, None),
-    "group": BlockSlots(1, 1, 1),
-    "sectionFront": BlockSlots(1, 2, 3),
-    "listing": BlockSlots(1, 2, 4),
+    "home": BlockSlots(1, 2, None, 12),
+    "group": BlockSlots(1, 1, 1, 15),
+    "sectionFront": BlockSlots(1, 2, 3, 8),
+    "listing": BlockSlots(1, 2, 4, 8),
 }
 
 
@@ -121,6 +129,7 @@ def prominence_settings_from_mapping(value: object) -> ProminenceSettings:
             lead=_whole(block["lead"], f"{where}.lead") if "lead" in block else base.lead,
             feature=_whole(block["feature"], f"{where}.feature") if "feature" in block else base.feature,
             stream_rows=_whole(block["streamRows"], f"{where}.streamRows") if block.get("streamRows") is not None else base.stream_rows,
+            briefs=_whole(block["briefs"], f"{where}.briefs") if block.get("briefs") is not None else base.briefs,
         )
 
     columns = _whole(raw["maxColumns"], "listings.prominence.maxColumns") if "maxColumns" in raw else defaults.max_columns

@@ -45,10 +45,17 @@
       "text": "2026-12-10 built and released: Papyrus v6.1.0 (PR 2373, merge 8c315ec2a; release PR 2374). Command papyrus system newsroom hold on|off|status (the ops group no longer exists). Review found and fixed before merge: Amplify model tables are Custom::AmplifyDynamoDBTable, so the first version held none of them; selection is now positive (model tables, story activity, reference word index, media and site buckets) and never holds sign-in, rate-limit or deployment resources. Live proof on the old DataParade backend (51 tables, 2 buckets): before, a conditional probe UpdateItem on Item reached ConditionalCheckFailed; after hold on (4:37 AM ET) the same probe on Item and Reference was AccessDenied 'with an explicit deny in a resource-based policy', an S3 PutObject to the media bucket was AccessDenied and nothing was created, GetItem still worked, and dataparade.anth.us/articles/ and /articles/_data/latest.json answered 200. hold off: the probe reached ConditionalCheckFailed again, both bucket policies equal their saved copies, the Item table has no policy left. off printed a false partial hold (policy reads lag writes); fixed in PR 2375 (report what was written). The old backend is held again since 4:41 AM ET as the M5 freeze; rollback starts with hold off. Still to see live: the console banner and plain message on a deployed console (needs a site on v6.1.0), and copy-backend's hold line against a held source.",
       "created_at": "2026-12-10T09:42:44.105686Z",
       "comment_type": "default"
+    },
+    {
+      "id": "159d0150-0074-4fd9-ab3b-b9714f931ce4",
+      "author": "home",
+      "text": "2026-12-10 7:30 AM ET correction: the live proof and the 4:41 AM hold in the comment above ran on the wrong stack. Stack amplify-ds6yswxui41yi-main-branch-23e5d23a59 is the p.apyr.us newsroom (app p-apyr-us-cms), not old DataParade (app dataparade-cms, stack amplify-d35q7zv4zad2we-main-branch-4842ec3eaa). p.apyr.us refused writes from 4:41 to about 7:15 AM ET. Lifted with hold off; both p.apyr.us bucket policies match their saved pre-hold copies byte for byte. Old DataParade (52 tables, 2 buckets) is now held since 7:17 AM ET. The command behaved correctly on both stacks; the error was the stack name I passed. Lesson for the runbook: check the stack's Amplify app name before hold on. Still open here: banner and plain refusal seen on a deployed console, and copy-backend's hold line.",
+      "created_at": "2026-12-10T12:22:24.298468Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-30T18:17:10.385910Z",
-  "updated_at": "2026-12-10T09:42:44.105942Z",
+  "updated_at": "2026-12-10T12:22:24.298733Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",

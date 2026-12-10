@@ -8,7 +8,9 @@ front, the home page and a site's own ``page.prominent(...)`` hook all make the 
   ``entries`` is the ranked list cut to the limit, nothing else, and the caller renders the block exactly as it did before prominence.
 * :func:`build_rows` packs a lead, a feature and a stream into rows. A block that is not capped (``stream_rows`` None) places every stream card: the cards the
   packer trims to keep the grid even come last as short rows, so nothing the block selected is dropped.
-* :func:`rows_html` draws the rows. The markup names layouts only (``papyrus-row--lead``, ``data-tier="feature"``); it carries no star value and no dwell.
+* :func:`front_html` draws a block as a newspaper front: the lead and the features in a main column, the minimum Stories as briefs in a side column beside it
+  (a grid of briefs when nothing is featured). The markup names layouts only (``papyrus-front-main``, ``data-tier="feature"``); it carries no star value and no
+  dwell. The rows stay the plan a hook reads through ``page.prominent`` (:class:`Placement`).
 
 The tier names (``lead``, ``feature``, ``minimum``) are layout names: they say how large a card is drawn, never what rating earned it.
 """
@@ -25,16 +27,21 @@ from .prominence import MINIMUM, Row, RowPlan, choose_featured, plan_rows
 from .prominence_config import BlockSlots, ProminenceSettings
 
 CSS_PATH = Path(__file__).parent / "assets" / "papyrus-prominence.css"
+SCRIPT_PATH = Path(__file__).parent / "assets" / "papyrus-front.js"
 ROW_PATTERNS = ("lead", "feature", "solo", "stream")
 _STYLE: str | None = None
 
 
 def style_html() -> str:
-    """The tier layout rules as one ``<style>`` element. A page that draws prominence rows carries it (once); a page that does not carries nothing, so a site
-    with no ratings has exactly the stylesheets and markup it had before."""
+    """The newspaper front's layout rules as one ``<style>`` element and the small script that fills its side column as one ``<script>``. The layout rules ride
+    with the page that draws them: a page that draws a front carries both (once); a page that does not carries nothing, so a site with no ratings has exactly
+    the stylesheets, scripts and markup it had before. The layout works with no script; the script only shows a brief's blurb whole where room is left."""
     global _STYLE
     if _STYLE is None:
-        _STYLE = '<style data-papyrus="prominence">' + CSS_PATH.read_text(encoding="utf-8").strip() + "</style>"
+        _STYLE = (
+            '<style data-papyrus="prominence">' + CSS_PATH.read_text(encoding="utf-8").strip() + "</style>"
+            '<script data-papyrus="prominence">' + SCRIPT_PATH.read_text(encoding="utf-8").strip() + "</script>"
+        )
     return _STYLE
 
 
@@ -95,7 +102,9 @@ def slots_with(settings: ProminenceSettings, kind: str, lead: int | None = None,
         return settings
     base = settings.slots_for(kind)
     slots = dict(settings.slots)
-    slots[kind] = BlockSlots(lead=base.lead if lead is None else lead, feature=base.feature if feature is None else feature, stream_rows=base.stream_rows)
+    slots[kind] = BlockSlots(
+        lead=base.lead if lead is None else lead, feature=base.feature if feature is None else feature, stream_rows=base.stream_rows, briefs=base.briefs,
+    )
     return dataclasses.replace(settings, slots=slots)
 
 
@@ -111,11 +120,13 @@ def place(
     feature: int | None = None,
     stream_rows: int | None = None,
     capped: bool = False,
+    briefs: int | None = None,
 ) -> Placed:
     """The Stories a block shows, and which of them are featured.
 
     ``ranked`` is the block's selection in the existing ranking order and ``limit`` how many cards the block may show (``count``, ``per``; None for all).
-    ``capped`` takes the stream-row cap (``stream_rows``, else the block kind's ``streamRows``); an uncapped block places every card.
+    ``capped`` takes the stream-row cap (``stream_rows``, else the block kind's ``streamRows``); an uncapped block places every card. ``briefs`` (an uncapped
+    block only) is how many minimum Stories a block that features a Story sends to its newspaper front's side column, best first (:func:`brief_cap`).
     Featured Stories come from the whole selection, so a five-star Story the ranking put past ``limit`` is still shown, and they count toward ``limit``: the
     block never shows more cards than it was asked for (lead first, then features, are trimmed when ``limit`` is smaller than the slots).
 
@@ -138,6 +149,8 @@ def place(
     waiting = [entry for entry in chosen if id(entry) not in featured]
     if limit is not None:
         waiting = waiting[:max(0, limit - len(featured))]
+    if briefs is not None and not capped:
+        waiting = waiting[:max(0, briefs)]
     cap = (stream_rows if stream_rows is not None else prominence.slots_for(kind).stream_rows) if capped else None
     plan = build_rows(lead_taken, feature_taken, waiting, stream_rows=cap, max_columns=prominence.max_columns)
     shown = {id(entry) for entry in plan.entries}
@@ -145,6 +158,14 @@ def place(
         entries=tuple(entry for entry in chosen if id(entry) in shown), lead=tuple(lead_taken), feature=tuple(feature_taken),
         stream_rows=cap, max_columns=prominence.max_columns,
     )
+
+
+def brief_cap(settings: ProminenceSettings, kind: str, briefs: int | None = None, stream_rows: int | None = None) -> int | None:
+    """How many briefs a block of ``kind`` sends to its side column: an include's own ``briefs``, else, unless the include caps its stream by rows
+    (``streamRows``), the block kind's ``listings.prominence.slots.<kind>.briefs``. None: every Story the block selects."""
+    if briefs is not None:
+        return briefs
+    return None if stream_rows is not None else settings.slots_for(kind).briefs
 
 
 # --- placements for a hook that draws its own page ------------------------------------------------------------------------------------------------------
@@ -189,21 +210,36 @@ def placements(plan: RowPlan) -> tuple[Placement, ...]:
 #: ``render(entry, tier, index, count) -> str``: one card. ``index`` is its place in the block's reading order and ``count`` how many cards the block holds.
 RenderTier = Callable[[object, str, int, int], str]
 
+FRONT_CLASS = "papyrus-front"          # with ``papyrus-rows``: the wrapper of a block drawn as a newspaper front
+FRONT_TOP_CLASS = "papyrus-front-top"   # the main column and the side column, side by side from a tablet up
+FRONT_MAIN_CLASS = "papyrus-front-main"  # the lead and the features, two thirds wide
+FRONT_RAIL_CLASS = "papyrus-front-rail"  # the briefs, best first: as tall as the main column, showing as many whole briefs as fit
+FRONT_GRID_CLASS = "papyrus-front-grid"  # a block with nothing featured: a grid of briefs
 
-def rows_html(plan: RowPlan, render: RenderTier, *, block: str) -> str:
-    """The rows of a plan as markup: a ``papyrus-rows`` wrapper holding one ``papyrus-row`` per row and one ``papyrus-slot`` per card, in reading order, so a
-    screen reader and the Markdown twin read the same sequence the layout draws. ``block`` is the block kind (a layout name); the CSS (``papyrus-prominence.css``)
-    does the placing: a lead spans two columns and two rows with the stacked cards beside it, a feature spans two with its card beside it (mirrored on every
-    second feature row), a solo card spans the row."""
-    count = len(plan.entries)
-    index = 0
-    rows = []
-    for row in plan.rows:
-        classes = f"papyrus-row papyrus-row--{row.kind}" + (" papyrus-row--mirrored" if row.mirrored else "")
-        cards = []
-        for slot, entry in enumerate(row.entries):
-            tier = tier_in_row(row, slot)
-            cards.append(f'<div class="papyrus-slot" data-tier="{tier}">{render(entry, tier, index, count)}</div>')
-            index += 1
-        rows.append(f'<div class="{classes}" data-columns="{row.columns}">' + "".join(cards) + "</div>")
-    return f'<div class="papyrus-rows" data-block="{block}">' + "\n".join(rows) + "</div>"
+
+def _slot(tier: str, card: str) -> str:
+    return f'<div class="papyrus-slot" data-tier="{tier}">{card}</div>'
+
+
+def front_html(plan: RowPlan, render: RenderTier, *, block: str) -> str:
+    """A block drawn as a newspaper front (Ryan, 2026-12-10). The stars chose the sizes; this arranges them: the lead and the features in a main column two
+    thirds wide, every minimum Story as a brief in a side column beside it, in the ranked order, and nothing below the main column (small items under large ones
+    read as part of them). Copy lengths vary, so the server does not decide how many briefs fit: the side column is exactly as tall as the main column and
+    shows as many whole briefs as fit, hiding the rest whole (``papyrus-prominence.css``, ``papyrus-front.js``). A block with no lead and no feature is a grid of
+    briefs.
+
+    ``block`` is the block kind (a layout name). The markup is in reading order (main column, then the side column), so a screen reader and the Markdown twin
+    read the sequence the layout draws; it names layouts only (``data-tier="feature"``) and carries no star value and no dwell."""
+    shown = placements(plan)
+    main = [place for place in shown if place.featured]
+    briefs = [place for place in shown if not place.featured]
+    count = len(shown)
+    ordered = [*main, *briefs]
+    cards = [_slot(place.tier, render(place.entry, place.tier, index, count)) for index, place in enumerate(ordered)]
+    head = f'<div class="papyrus-rows {FRONT_CLASS}" data-block="{block}">'
+    if not main:
+        return head + f'<div class="{FRONT_GRID_CLASS}">' + "".join(cards) + "</div></div>"
+    return (
+        head + f'<div class="{FRONT_TOP_CLASS}"><div class="{FRONT_MAIN_CLASS}">' + "".join(cards[:len(main)]) + "</div>"
+        f'<div class="{FRONT_RAIL_CLASS}">' + "".join(cards[len(main):]) + "</div></div></div>"
+    )

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "b9d35785-b194-41e3-b188-a33bc353ac22",
+  "issue_id": "PPY-ffca99d9-78ad-47e9-8e45-ba9c0528ef12",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:18:36.687Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Retire animated pictograms and the video pipeline (if Ryan agrees)",
+    "description": "Decision E. Remove publication/pictograms, videoml, web/pictograms.py; keep still art on the image-style slot. Coordinates with PPY-fe8bc6.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

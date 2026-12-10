@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "4efc27af-624e-4085-954e-8cdf30af17a8",
+  "issue_id": "PPY-dafd392e-6de6-45b4-8f57-085e4b8c9f40",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:41:00.671Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Build the threat taxonomy as Concepts with public pages and relations",
+    "description": "Seed top-level categories from corpora/papyrus-public-topics.yml widened beyond AI (list in the epic); describe, link and set-page each Concept via papyrus knowledge concepts; editors adopt extractor proposals. Needs Ryan's approval of the starting list.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

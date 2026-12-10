@@ -733,12 +733,22 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
 
 @_leased
 def project_item_pages(
-    context: ProjectionContext, *, except_item_id: str | None = None, finish: bool = True
+    context: ProjectionContext,
+    *,
+    except_item_id: str | None = None,
+    finish: bool = True,
+    after: str | None = None,
+    out_of_time: Callable[[], bool] | None = None,
 ) -> ProjectionReport:
     """Render every item page again; write only those whose bytes differ from what the store holds.
 
     The follow-up of a change that moved something every item page depends on
-    (the URL map, navigation): usually a few seconds, run after the response.
+    (the URL map, navigation). On a large site this takes longer than a function
+    may run, so it can be done in parts: items go in item id order, ``after``
+    skips those up to and including that id, and once ``out_of_time()`` says so
+    (checked before each item, after at least one) it stops and names the last
+    item it rendered in ``report.resume_after``. ``None`` there means the pass
+    reached the end.
     """
     report = ProjectionReport()
     projector = context.projector
@@ -751,12 +761,22 @@ def project_item_pages(
         items = context.source.all_published_items()
         summaries = tuple(item.summary for item in items)
         site = SiteIndex(items=summaries, load_item=context.source.load_item, load_spime=getattr(context.source, "load_spime", None), story_stars=context.source.story_stars(summaries), relations=context.source.site_relations(summaries))
-    for item in items:
-        if item.summary.item_id == except_item_id:
+    rendered_any = False
+    for item in sorted(items, key=lambda entry: entry.summary.item_id):
+        item_id = item.summary.item_id
+        if after is not None and item_id <= after:
+            continue
+        if rendered_any and out_of_time is not None and out_of_time():
+            break
+        rendered_any = True
+        report.resume_after = item_id
+        if item_id == except_item_id:
             continue
         pages = projector.item_pages(item, site)
         different = {key: body for key, body in pages.items() if stored.get(key) != body_etag(_marked(context, key, body, item.summary.version_number))}
         _write_item_pages(context, report, different, {key: item.summary.version_number for key in different})
+    else:
+        report.resume_after = None
     return _finish(context, report) if finish else report
 
 
