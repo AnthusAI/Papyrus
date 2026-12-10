@@ -331,7 +331,6 @@ export class AmplifyAppShellStack extends Stack {
         ? {
             PAPYRUS_ENABLE_MCP: "true",
             PAPYRUS_MCP_INVOKER_ROLE_ARN: computeRole.roleArn,
-            PAPYRUS_MCP_OAUTH_CLIENTS: JSON.stringify(config.cms.mcp.oauthClients),
             ...(config.cms.mcp.apps ? { PAPYRUS_MCP_APPS: "true" } : {}),
             ...(config.cms.mcp.referenceSingleTenant ? { PAPYRUS_MCP_REFERENCE_SINGLE_TENANT: "true" } : {}),
             ...(config.cms.mcp.renewableStaff ? { PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF: "true" } : {}),

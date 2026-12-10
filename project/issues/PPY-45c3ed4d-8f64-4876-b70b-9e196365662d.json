@@ -1,0 +1,20 @@
+{
+  "id": "PPY-45c3ed4d-8f64-4876-b70b-9e196365662d",
+  "title": "X thread written before publication carries the rebuilt address; relink it to the canonical URL when the Story publishes",
+  "description": "Follow-up to PPY-f20ac2. A thread started before its Story publishes cannot read a canonical URL (the page is not in the sitemap yet), so its link is the address rebuilt from section, slug and ITEM_URL_STYLE (published_path fallback). On a site whose projection serves a type under its own segment (MoM: /articles/<slug>/) that address is wrong; the send-time link guard then refuses the send (safe, but the thread is blocked). save-thread accepts the canonical link once the Story is published, so a person or agent can fix it by hand. Expected: when the Story publishes (story_thread.release), the thread's link post is relinked to the canonical URL once the sitemap lists it, as a recorded machine change, or the release says plainly that the link must be updated.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T20:23:53.246982Z",
+  "updated_at": "2026-12-10T20:23:53.247085Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

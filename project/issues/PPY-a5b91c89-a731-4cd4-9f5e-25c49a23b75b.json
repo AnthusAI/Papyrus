@@ -1,0 +1,45 @@
+{
+  "id": "PPY-a5b91c89-a731-4cd4-9f5e-25c49a23b75b",
+  "title": "CloudFront invalidations use wildcard paths so purge cost stays flat",
+  "description": "## Why\n\nIn November, CloudFront invalidation paths cost about $41 in papyrus-production. Invalidations are billed per path after the first 1,000 a month, and a wildcard path such as `/stories/*` counts as one path. Today a publish or projection lists paths one by one.\n\n## Story\n\nAs the operator, I want a publish to purge the site with a few wildcard paths, so that invalidation cost stays flat however many pages a release touches.\n\n```gherkin\nFeature: A projection purges the CDN with a bounded number of paths\n\n  Scenario: A projection that changes many pages under one prefix purges it with one wildcard\n    Given a projection that changes 200 Story pages under /stories/\n    When the projection finishes\n    Then the CloudFront invalidation lists \"/stories/*\" and not each page\n\n  Scenario: The number of paths in one invalidation is bounded\n    Given any projection\n    When it invalidates the CDN\n    Then the invalidation lists no more than a fixed small number of paths\n```\n\n## Notes\n\nRelated: PPY-05ebd5, under which tenant sites rely on a TTL and do no per-edit purge. Check that the wildcard does not purge more than the freshness rules need.",
+  "type": "story",
+  "status": "closed",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "25949e8f-59cc-49f6-a677-67520a2c65d3",
+      "author": "home",
+      "text": "Status 2026-12-10 3:58 PM ET: assigned to an agent. Plan: in Papyrus's purge and invalidation batching, collapse many paths under one prefix into a wildcard when that's cheaper (a wildcard counts as one path), with no stale pages and a cap. Gherkin plus tests.",
+      "created_at": "2026-12-10T21:04:36.041673Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus PM session"
+      }
+    },
+    {
+      "id": "935d602d-2abf-46b4-938a-d9e12da81b73",
+      "author": "home",
+      "text": "Done in #2445 (merged 12-10 5:27 PM ET, commit b4ce5b8d). It takes effect when each site's content-actions is deployed on the next release.\n\nCause: November's invalidation bill came mostly from Machines on Machines. In targeted mode each single-story publish listed 9 to 18 exact paths (each page as /x/, /x/index.html and /x/index.md), about 1,000 invalidations a month (CloudTrail: content-actions created them).\n\nFix: edge_invalidation.collapse_under_prefixes. Two or more paths in one directory below the root are sent as <directory>*. Over maxInvalidationPaths (default 25), the deepest entries widen to their parent directory, up to first-level sections such as /articles/*. Root paths stay exact and /* is never sent. Only when the root paths and first-level sections alone are over the cap are the rest reported as invalidationCapped, as before. A wildcard covers every page it replaces, so nothing goes stale; it can purge extra pages, which only costs a re-fetch from S3. The real 12-09 MoM publish of 18 paths becomes 7, and 200 pages under /articles/ become /articles/*. Unchanged: the \"all\" mode, the Pretext revalidation path and explicit page refresh (exact paths).\nSpec: features_backend/site/targeted-invalidation.feature (rewritten). Tests: procedures/newsroom/tests/test_edge_invalidation.py, test_targeted_invalidation.py, test_page_refresh.py, src/papyrus_content/url_paths_test.py. CI green.\nFollow-up: check December's InvalidatedPaths (Papyrus/Edge) per distribution after the release.",
+      "created_at": "2026-12-10T22:28:02.327708Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T20:53:33.770346Z",
+  "updated_at": "2026-12-10T22:28:02.700959Z",
+  "closed_at": "2026-12-10T22:28:02.700475Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "Chatticus cost review"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

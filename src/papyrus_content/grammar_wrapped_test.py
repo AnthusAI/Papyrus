@@ -77,6 +77,8 @@ def test_a_site_set_in_the_environment_that_is_not_signed_in_does_not_refuse_a_v
         arguments = ["./notes", "--id-base", "https://example.org/id/"]
     if verb.words == "pods generate-ids":
         arguments = ["./notes", "3"]
+    if verb.words == "system newsroom hold":
+        arguments = ["status", "--outputs", "stack:example"]
     status = grammar_cli.run([*verb.path, *arguments], out=io.StringIO(), err=err)
     assert status == 0 and ran == [(verb.words, arguments)], err.getvalue()
 

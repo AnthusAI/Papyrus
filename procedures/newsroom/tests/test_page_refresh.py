@@ -666,5 +666,7 @@ def test_a_publish_purge_on_an_id_site_names_the_current_slug_address():
     ), mock.patch("papyrus_content.projection.runtime.lease_from_environment"), mock.patch("papyrus_content.projection.runtime.PublishedContentSource"):
         context = context_from_environment(mock.Mock(tenant_id="t"), environment, s3_client=object(), cloudfront_client=client)
     context.invalidate(["articles/0a1b2c3d/index.html", "articles/0a1b2c3d/index.md"])
-    assert "/articles/0a1b2c3d/my-title/" in client.paths and "/articles/0a1b2c3d/my-title/index.html" in client.paths
-    assert "/articles/0a1b2c3d/my-title/index.md" in client.paths and "/articles/0a1b2c3d/" in client.paths
+    # the stored path and the current slug address share the Story's id directory, so one wildcard purges both (PPY-a5b91c)
+    assert client.paths == ["/articles/0a1b2c3d/*"]
+    for path in ("/articles/0a1b2c3d/my-title/", "/articles/0a1b2c3d/my-title/index.html", "/articles/0a1b2c3d/my-title/index.md", "/articles/0a1b2c3d/"):
+        assert path.startswith(client.paths[0][:-1])

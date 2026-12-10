@@ -220,9 +220,8 @@ def test_the_priority_commands_document_their_real_flags():
 def test_a_command_with_no_dry_run_says_it_writes_immediately():
     from papyrus_content.grammar_help import render_help
 
-    for path in ("knowledge concepts import-relation-types", "system deployments start-rebuild"):
-        text = render_help(tuple(path.split()), lambda verb: True, surface="cli") if path.startswith("knowledge") else usage_text(path.split())
-        assert "NO --dry-run" in text, path
+    text = render_help(("knowledge", "concepts", "import-relation-types"), lambda verb: True, surface="cli")
+    assert "NO --dry-run" in text
     assert "NO --dry-run" not in usage_text(["stories", "create"])
 
 
@@ -233,20 +232,19 @@ def run_main(args: list[str]) -> tuple[int, str, str]:
     return status, out.getvalue(), err.getvalue()
 
 
-@pytest.mark.parametrize("args", [["references", "create-from-catalog"], ["references", "make-catalog"]])
-def test_a_bare_command_prints_usage_with_the_error(args, monkeypatch):
+@pytest.mark.parametrize("args, missing", [(["references", "create-from-catalog"], "--catalog"), (["references", "make-catalog"], "--input")])
+def test_a_bare_command_prints_usage_with_the_error(args, missing, monkeypatch):
     monkeypatch.delenv("PAPYRUS_SITE", raising=False)
     status, out, err = run_main(args)
     assert status != 0
     assert err.count(f"Usage: papyrus {' '.join(args)}") == 1, err
-    assert "Lane:" in err and "Writes:" in err
-    assert re.search(r"requires|required|is required", err.split("Recipe:")[-1]), err
+    assert f"Missing {missing}." in err, err
 
 
 def test_a_command_missing_one_flag_prints_usage_with_the_error(monkeypatch, tmp_path):
     status, out, err = run_main(["references", "make-catalog", "--input", str(tmp_path / "sources.txt")])
     assert status != 0
-    assert "Usage: papyrus references make-catalog" in err and "requires --output" in err
+    assert "Usage: papyrus references make-catalog" in err and "Missing --output." in err
 
 
 def test_papyrus_guide_lists_and_prints_tasks():

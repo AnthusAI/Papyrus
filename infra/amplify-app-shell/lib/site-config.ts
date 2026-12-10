@@ -52,8 +52,6 @@ export const DEFAULT_CI_STATUS_CONTEXT = "leftblock/ci";
 
 export type McpConfig = {
   enabled: boolean;
-  /** Registered public OAuth client IDs, each with its exact redirect URIs (HTTPS, or HTTP on loopback). */
-  oauthClients: Record<string, string[]>;
   /** Exposes the one Papyrus card App resource (`PAPYRUS_MCP_APPS`). */
   apps?: boolean;
   /** Enables Reference decisions on a verified single-tenant backend (`PAPYRUS_MCP_REFERENCE_SINGLE_TENANT`). */
@@ -119,7 +117,7 @@ export type CmsConfig = {
   /**
    * Switch on this site's MCP service (docs/mcp.md "Turn it on for a site"). The stack then sets `PAPYRUS_ENABLE_MCP`,
    * `PAPYRUS_MCP_INVOKER_ROLE_ARN` (this app's compute role, the only principal allowed to invoke the grant and tools
-   * functions), `PAPYRUS_MCP_OAUTH_CLIENTS` and the optional flags on the production branch. Off when absent: the branch is unchanged.
+   * functions) and the optional flags on the production branch. Off when absent: the branch is unchanged.
    */
   mcp?: McpConfig;
   /**
@@ -291,7 +289,7 @@ const COGNITO_DOMAIN_PREFIX_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const COGNITO_RESERVED_WORDS = ["aws", "amazon", "cognito"];
 const PROSPECTUS_ACCOUNTS_API_STAGE_ARN_PATTERN = /^arn:aws:execute-api:[a-z0-9-]+:\d{12}:[a-z0-9]+\/api$/;
 const REMOVED_UNIFIED_TOOLS = "was removed: papyrus and papyrus_write are the only MCP tools whenever cms.mcp.enabled is true; delete this setting";
-const TEMPLATE_MANAGED_ENVIRONMENT_KEYS = ["PAPYRUS_EMAIL_FROM_ADDRESS", "PAPYRUS_EMAIL_IDENTITY_ARN", "PAPYRUS_EMAIL_CONFIGURATION_SET", "PAPYRUS_EMAIL_EVENT_TOPIC_NAME", "PAPYRUS_COGNITO_DOMAIN_PREFIX", "PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX", "PAPYRUS_DISABLE_GOOGLE_OAUTH", "PAPYRUS_REVALIDATE_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT", "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_SITE_PRODUCT", "PAPYRUS_READER_POLL_SECRET_PARAMETER", "PAPYRUS_SITE_ORIGIN", "PAPYRUS_CONSOLE_ORIGIN", "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", "PAPYRUS_CLI_INVOKER_ROLE_ARN", "PAPYRUS_ENABLE_MCP", "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_OAUTH_CLIENTS", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_MCP_SPLIT_READER", "PAPYRUS_ALARM_TOPIC_ARN", "PAPYRUS_AMPLIFY_APP_ID", "PAPYRUS_COMPUTE_ROLE_ARN", "PAPYRUS_PERMISSIONS_BOUNDARY_NAME"];
+const TEMPLATE_MANAGED_ENVIRONMENT_KEYS = ["PAPYRUS_EMAIL_FROM_ADDRESS", "PAPYRUS_EMAIL_IDENTITY_ARN", "PAPYRUS_EMAIL_CONFIGURATION_SET", "PAPYRUS_EMAIL_EVENT_TOPIC_NAME", "PAPYRUS_COGNITO_DOMAIN_PREFIX", "PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX", "PAPYRUS_DISABLE_GOOGLE_OAUTH", "PAPYRUS_REVALIDATE_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT", "PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER", "PAPYRUS_PROSPECTUS_SITE_PRODUCT", "PAPYRUS_READER_POLL_SECRET_PARAMETER", "PAPYRUS_SITE_ORIGIN", "PAPYRUS_CONSOLE_ORIGIN", "PAPYRUS_ENABLE_CLI_REMOTE_LOGIN", "PAPYRUS_CLI_INVOKER_ROLE_ARN", "PAPYRUS_ENABLE_MCP", "PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF", "PAPYRUS_MCP_INVOKER_ROLE_ARN", "PAPYRUS_MCP_APPS", "PAPYRUS_MCP_REFERENCE_SINGLE_TENANT", "PAPYRUS_MCP_SPLIT_READER", "PAPYRUS_ALARM_TOPIC_ARN", "PAPYRUS_AMPLIFY_APP_ID", "PAPYRUS_COMPUTE_ROLE_ARN", "PAPYRUS_PERMISSIONS_BOUNDARY_NAME"];
 
 /** Routes Prospectus admits for a registered Papyrus site (Prospectus accounts/papyrus-sites.ts). */
 export const PROSPECTUS_PAPYRUS_SITE_ROUTES = [
@@ -803,42 +801,14 @@ const OPTIONAL_FEATURES: ReadonlyArray<{ flag: string; needs: readonly string[];
   { flag: "PAPYRUS_ENABLE_STORAGE_BACKUPS", needs: [], why: "" },
 ];
 
-const MCP_REDIRECT_HOST_PATTERN = /^[a-z0-9.-]+$/;
-const MCP_LOOPBACK_HOSTS = ["127.0.0.1", "[::1]", "localhost"];
-
-/** An exact redirect URI: HTTPS, or HTTP on loopback; no wildcard, credentials or fragment (the same rule as lib/mcp/oauth-clients.ts). */
-function assertMcpRedirect(value: unknown, field: string): void {
-  if (typeof value !== "string" || value === "") fail(field, `must be a non-empty string, got ${JSON.stringify(value)}`);
-  if (value.includes("*")) fail(field, `must be an exact redirect URI; wildcards are not allowed, got ${JSON.stringify(value)}`);
-  let url: URL;
-  try { url = new URL(value); } catch { fail(field, `must be an absolute URL, got ${JSON.stringify(value)}`); }
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && MCP_LOOPBACK_HOSTS.includes(url.hostname))) {
-    fail(field, `must be an HTTPS URL, or HTTP on a loopback host (127.0.0.1, [::1], localhost), got ${JSON.stringify(value)}`);
-  }
-  if (url.hostname !== "[::1]" && !MCP_REDIRECT_HOST_PATTERN.test(url.hostname)) fail(field, `has an unsupported host, got ${JSON.stringify(value)}`);
-  if (url.username || url.password || url.hash) fail(field, `must not carry credentials or a fragment, got ${JSON.stringify(value)}`);
-}
-
 function parseMcp(value: unknown): McpConfig | undefined {
   if (value === undefined) return undefined;
   const record = requireObject(value, "cms.mcp");
   if ("unifiedTools" in record) fail("cms.mcp.unifiedTools", REMOVED_UNIFIED_TOOLS);
-  rejectUnknownKeys(record, ["enabled", "oauthClients", "apps", "referenceSingleTenant", "renewableStaff", "splitReader"], "cms.mcp");
+  rejectUnknownKeys(record, ["enabled", "apps", "referenceSingleTenant", "renewableStaff", "splitReader"], "cms.mcp");
   if (typeof record.enabled !== "boolean") fail("cms.mcp.enabled", `must be a boolean, got ${JSON.stringify(record.enabled)}`);
   for (const flag of ["apps", "referenceSingleTenant", "renewableStaff", "splitReader"] as const) {
     if (record[flag] !== undefined && typeof record[flag] !== "boolean") fail(`cms.mcp.${flag}`, `must be a boolean, got ${JSON.stringify(record[flag])}`);
-  }
-  const clients = record.oauthClients === undefined ? {} : requireObject(record.oauthClients, "cms.mcp.oauthClients");
-  const oauthClients: Record<string, string[]> = {};
-  for (const [clientId, redirects] of Object.entries(clients)) {
-    const field = `cms.mcp.oauthClients[${JSON.stringify(clientId)}]`;
-    if (clientId.trim() === "") fail("cms.mcp.oauthClients", "client IDs must be non-empty");
-    if (!Array.isArray(redirects) || redirects.length === 0) fail(field, "must be a non-empty array of exact redirect URIs");
-    redirects.forEach((redirect, index) => assertMcpRedirect(redirect, `${field}[${index}]`));
-    oauthClients[clientId] = redirects as string[];
-  }
-  if (record.enabled && Object.keys(oauthClients).length === 0) {
-    fail("cms.mcp.oauthClients", "needs at least one registered client when cms.mcp.enabled is true: without one MCP stays unavailable");
   }
   if (record.renewableStaff === true && !record.enabled) {
     fail("cms.mcp.renewableStaff", "needs cms.mcp.enabled: renewable staff access is part of the MCP service, and enabling it alone would leave a Cognito client with nothing using it");
@@ -846,7 +816,7 @@ function parseMcp(value: unknown): McpConfig | undefined {
   if (record.splitReader === true && !record.enabled) {
     fail("cms.mcp.splitReader", "needs cms.mcp.enabled: split-origin reader sign-in is part of the MCP service");
   }
-  return { enabled: record.enabled, oauthClients, apps: record.apps as boolean | undefined, referenceSingleTenant: record.referenceSingleTenant as boolean | undefined, renewableStaff: record.renewableStaff as boolean | undefined, splitReader: record.splitReader as boolean | undefined };
+  return { enabled: record.enabled, apps: record.apps as boolean | undefined, referenceSingleTenant: record.referenceSingleTenant as boolean | undefined, renewableStaff: record.renewableStaff as boolean | undefined, splitReader: record.splitReader as boolean | undefined };
 }
 
 function assertOptionalFeatures(environment: Record<string, string>): void {

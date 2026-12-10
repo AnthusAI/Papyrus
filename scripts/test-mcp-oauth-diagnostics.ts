@@ -1,10 +1,11 @@
+import { stubClients, stubClientId } from "./mcp-oauth-fake-service";
 import assert from "node:assert/strict";
 import { createOAuthHttp } from "../lib/mcp/oauth-http";
 import { oauthRoute } from "../lib/mcp/oauth-site";
 
 const JWT = ["eyJhbGciOiJSUzI1NiJ9", "eyJzdWIiOiJzZWNyZXQtc3ViamVjdCJ9", "c2lnbmF0dXJlLXZhbHVl"].join(".");
 const callback = "https://chat.example/callback";
-const params = new URLSearchParams({ response_type: "code", client_id: "chat", redirect_uri: callback, resource: "https://example.test/api/mcp", code_challenge_method: "S256", code_challenge: "A".repeat(43), state: "state-value" });
+const params = new URLSearchParams({ response_type: "code", client_id: stubClientId, redirect_uri: callback, resource: "https://example.test/api/mcp", code_challenge_method: "S256", code_challenge: "A".repeat(43), state: "state-value" });
 
 async function capture(run: () => Promise<Response>) {
   const lines: string[] = [], original = console.error;
@@ -22,9 +23,9 @@ function expectLine(lines: string[], step: string, kind: string | undefined, nam
 // The pending request lives in the grant service: a stub holds it and delegates the approval to `approve`.
 async function consent(options: { identity: () => Promise<never>; approve: () => Promise<Record<string, unknown>> }, kind: "staff" | "reader") {
   const handle = `${"h".repeat(43)}.${"k".repeat(43)}`, csrf = "c".repeat(43);
-  const view = { client: "chat", redirect: callback, resource: "https://example.test/api/mcp", host_state: "state-value", csrf, status: "open", identity: null, expires: 2000000000 };
+  const view = { client: stubClientId, client_name: "Test App", redirect: callback, resource: "https://example.test/api/mcp", host_state: "state-value", csrf, status: "open", identity: null, expires: 2000000000 };
   const invoke = async (request: { operation: string }) => request.operation === "pending_create" ? { handle } : request.operation === "pending_read" ? view : options.approve();
-  const app = createOAuthHttp({ origin: "https://example.test", clients: { chat: [callback] }, invoke: invoke as never, identity: options.identity });
+  const app = createOAuthHttp({ origin: "https://example.test", clients: stubClients({ [stubClientId]: [callback] }), invoke: invoke as never, identity: options.identity });
   const cookie = `__Host-papyrus-mcp-consent=${handle}`;
   return { app, post: (decision = "allow") => app.consent(new Request("https://example.test/mcp/authorize", { method: "POST", headers: { cookie, origin: "https://example.test", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrf, decision, identity: kind }) })) };
 }
@@ -53,17 +54,17 @@ async function main() {
   expectLine(out.lines, "pending_approve", "reader", "Error", /Lambda failed/);
 
   // token and revoke steps
-  const tokenApp = createOAuthHttp({ origin: "https://example.test", clients: { chat: [callback] }, invoke: async () => { throw new Error("grant store down"); }, identity: async () => null });
-  const tokenBody = (extra: Record<string, string>) => new Request("https://example.test/api/mcp/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: "chat", resource: "https://example.test/api/mcp", ...extra }) });
+  const tokenApp = createOAuthHttp({ origin: "https://example.test", clients: stubClients({ [stubClientId]: [callback] }), invoke: async () => { throw new Error("grant store down"); }, identity: async () => null });
+  const tokenBody = (extra: Record<string, string>) => new Request("https://example.test/api/mcp/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: stubClientId, resource: "https://example.test/api/mcp", ...extra }) });
   out = await capture(() => tokenApp.token(tokenBody({ grant_type: "authorization_code", redirect_uri: callback, code_verifier: "A".repeat(43), code: "code-secret" })));
   assert.equal(out.response.status, 503); expectLine(out.lines, "exchange", undefined, "Error", /grant store down/);
   out = await capture(() => tokenApp.token(tokenBody({ grant_type: "refresh_token", refresh_token: "refresh-secret" })));
   assert.equal(out.response.status, 503); expectLine(out.lines, "refresh", undefined, "Error", /grant store down/);
-  out = await capture(() => tokenApp.revoke(new Request("https://example.test/api/mcp/oauth/revoke", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: "chat", token: "refresh-secret" }) })));
+  out = await capture(() => tokenApp.revoke(new Request("https://example.test/api/mcp/oauth/revoke", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: stubClientId, token: "refresh-secret" }) })));
   assert.equal(out.response.status, 503); expectLine(out.lines, "revoke", undefined, "Error", /grant store down/);
 
   // route catch
-  const dependencies = { config: () => ({ origin: "https://example.test", functionArn: "test" }), clients: () => ({ chat: [callback] }), service: async () => { throw new Error("secret unavailable"); } };
+  const dependencies = { config: () => ({ origin: "https://example.test", functionArn: "test" }), service: async () => { throw new Error("secret unavailable"); } };
   out = await capture(() => oauthRoute("consent", new Request("https://example.test/mcp/authorize"), dependencies));
   assert.equal(out.response.status, 503); expectLine(out.lines, "route:consent", undefined, "Error", /secret unavailable/);
   out = await capture(() => oauthRoute("token", new Request("https://example.test/api/mcp/oauth/token"), dependencies));

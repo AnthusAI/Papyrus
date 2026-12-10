@@ -178,7 +178,7 @@ def route(context):
     if getattr(context, "monitor_table", None) is None:
         context.monitor_table = tpr.triggered_table()
     router_result = tpr.run_router(tpr.RouterStore(context.monitor_table), "ttab", now=tpr.NOW + 60, cyclotron=None, deliver=tpr.Delivery(),
-                                   appsync=lambda endpoint: object(), start_procedure=context.sender,
+                                   appsync=lambda endpoint, tenant=None: object(), start_procedure=context.sender,
                                    context_receipt=lambda client, publication: {"contextHash": "h", "reason": None})
     context.router_result = router_result
     return router_result
@@ -193,7 +193,7 @@ def deliver_two(context):
 def deliver_again(context):
     context.before = len(context.queue.messages) + len(context.queue.dead_letters) + len(context.deleted)
     context.router_second = tpr.run_router(tpr.RouterStore(context.monitor_table), "ttab", now=tpr.NOW + 120, cyclotron=None, deliver=tpr.Delivery(),
-                                           appsync=lambda endpoint: object(), start_procedure=context.sender,
+                                           appsync=lambda endpoint, tenant=None: object(), start_procedure=context.sender,
                                            context_receipt=lambda client, publication: {"contextHash": "h", "reason": None})
 
 

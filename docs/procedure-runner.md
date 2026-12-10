@@ -1,7 +1,7 @@
 # Procedure runner
 
 The procedure runner executes a newsroom's published Tactus procedure in the cloud. It is one container
-Lambda (`papyrus-procedure-runner`, arm64, 15 minutes, 3 GB) with Tactus and the Papyrus procedure tools
+Lambda (`papyrus-procedure-runner`, arm64, 15 minutes, 1 GB) with Tactus and the Papyrus procedure tools
 installed. It runs any procedure a newsroom has published, not only the seeded kinds that the newsroom's
 own Lambdas handle (PPY-a2b94e). It is the consumer of each site's wake queue (below): the monitoring router
 (when a monitor delivers a new Reference, PPY-9a79b5), Run now, the story-stage triggers and translate-on-publish
@@ -83,7 +83,7 @@ For each request, the runner does these steps:
    automation named by the request's trigger and its `responsibility`, then the site's policy document (the live version only: the
    `SiteDocument` row, the live `SiteDocumentVersion` row, and the version's body from S3, all by key), and asks `decide_start`.
    The request names where the policy is with `tenantId` and `siteBucket`, which the router and Run now copy from the router
-   publication (`tenantId`, `siteBucket`); a request without them is refused and starts nothing. Run now refuses a publication without them up front, and a wake without them that reaches the runner anyway has its run record made, failed with the reason `no_site_policy` and the automation's id, so the automation's run list shows it (not only the monitoring row).
+   publication (`tenantId`, `siteBucket`); a request without them is refused and starts nothing. The router's validator refuses a publication that has procedure triggers without them, so a router config file that names a trigger and no policy location fails its tests and its deploy. Run now refuses a publication without them up front, and a wake without them that reaches the runner anyway has its run record made, failed with the reason `no_site_policy` and the automation's id, so the automation's run list shows it (not only the monitoring row).
    * No automation named, or an automation with no `responsibility` (not yet adopted with `papyrus procedures adopt`): the run
      record is finished as `nothing` with the reason `not_adopted`.
    * The responsibility is `off` (including a responsibility the policy does not name, and a site with no policy document) or
@@ -136,7 +136,7 @@ record could be made (the site refused the start, or the runner died first), it 
 record still `started` with no outcome is a run whose first attempt died. If the wake's trigger carries `safeToRepeat: true` (copied from the agent definition by the change feed), the runner runs it once more under the same key,
 on attempt 2, and the run ends with its own outcome. If the trigger says `false` or says nothing, the runner records `failed` with the outcome `unknown` and the reason `interrupted`, which puts the run on the attention list that
 Today reads, runs nothing, and returns so the queue deletes the message. A record that already has an outcome, or a first delivery, is the `duplicate` answer as before. If settling itself raises, the message stays and its
-third receive goes to the dead-letter queue. A wake that does not come from the change feed (a timer) does not carry `safeToRepeat` yet, so an interrupted timer run is settled `unknown`, never repeated.
+third receive goes to the dead-letter queue. A wake that does not come from the change feed (a timer) does not carry `safeToRepeat` yet, so an interrupted timer run is settled `unknown`, never repeated. When settling itself dies on both deliveries (the message is dead-lettered), the monitor trigger row stays in flight; after its timeout, the grace and the settling delivery the router sends one wake of the same key with `settle: expired`, and the runner closes the record `failed`, outcome `unknown`, reason `expired`, running nothing ([automations](automations.md#how-a-run-counts-as-running-for-maxconcurrent), PPY-c2763e).
 
 **Continuation (slice A6, `run_continuation.py`).** A unit of work that cannot finish in one run saves its progress on the records it changes and ends `acted` with
 `run_next_wake_at` (a UTC instant) in its output. Before the run's record is written, the runner sets one follow-up timer for that time (`FollowUpTimers.schedule_continuation`; the runner role may create or move

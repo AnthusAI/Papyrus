@@ -32,6 +32,7 @@ REFERENCE_WRITES = verb_words("references create", "references clear-rating", "r
 COMMAND_LINE_ONLY = verb_words("knowledge concepts merge")
 #: Served from the site's search document; offered only where the site has the document's bucket.
 DISCOVERY_COMMANDS = verb_words("stories list", "stories search", "references list", "references search")
+SEARCH_COMMANDS = verb_words("stories search", "references search")   # read the search document; the lists read table indexes and need no bucket (PPY-27f8fb)
 #: The pauses are read from S3 through the signed-in identity pool, and a Story's draft post needs the site's origin and a model key; neither is in the function.
 NOT_IN_THIS_FUNCTION = verb_words("procedures pauses list", "announcements preview")
 #: References and Concepts carry no tenant key, so a tenant-scoped backend links and unlinks them only where it declares one publication.
@@ -79,7 +80,7 @@ def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_pu
     elif tenant:
         available |= REFERENCE_WRITES
     if not str(environ.get("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "")).strip():
-        available -= DISCOVERY_COMMANDS
+        available -= SEARCH_COMMANDS
     available -= NOT_IN_THIS_FUNCTION
     if tenant:
         available -= TENANT_NEVER

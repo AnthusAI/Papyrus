@@ -239,7 +239,7 @@ class StaffFigureCommands:
         return {"source": found["source"], "version": (found["reference"] or {}).get("versionNumber"), "text": found["text"]}
 
     # --- operator and session groups (PPY-6326a5): an agent reads the design system before it draws, so this is a typed read on the hosted tool too ---
-    def figure_show_design_system(self, principal, *, version: int | None = None) -> dict:
+    def figure_show_design_system(self, principal, *, version: int | None = None, guide: bool | None = None) -> dict:
         from .figures import records
         from .figures.design_system_cli import NEXT, describe_stored, read_stored
 
@@ -247,7 +247,7 @@ class StaffFigureCommands:
             stored = read_stored(records.open_records(self._site_client()), version)
         except ValueError as error:
             raise _errors().NotFound(str(error)) from error
-        return {"designSystem": describe_stored(stored) if stored is not None else None, "next": NEXT}
+        return {"designSystem": describe_stored(stored, guide=bool(guide)) if stored is not None else None, "next": NEXT}
     # --- end operator and session groups ---
 
     def figure_show_primitives(self, principal) -> dict:

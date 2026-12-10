@@ -38,6 +38,20 @@ Feature: Asking any command for help never runs it
     And the error says "Missing --name." and shows the usage line "papyrus knowledge concepts rename --key VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]"
     And nothing was touched
 
+  Scenario: A references command that writes by default refuses a missing required flag and runs nothing
+    Given a world where touching a backend client, the network or a file fails the test
+    When the operator runs "papyrus references make-catalog --input sources.txt"
+    Then the exit code is 2
+    And the error says "Missing --output." and shows the usage line "papyrus references make-catalog --input VALUE --output VALUE"
+    And nothing was touched
+
+  Scenario: A references command that writes by default refuses a flag it does not take and runs nothing
+    Given a world where touching a backend client, the network or a file fails the test
+    When the operator runs "papyrus references backfill-feed-keys --corpus-key a --bogus"
+    Then the exit code is 2
+    And the error says "Unknown flag '--bogus'." and shows the usage line "papyrus references backfill-feed-keys [--site VALUE] [--corpus-key VALUE] [--all-corpora] [--positive-label VALUE] [--dry-run]"
+    And nothing was touched
+
   Scenario: A nested group lists its commands
     Given a world where touching a backend client, the network or a file fails the test
     When the operator runs "papyrus system pages --help"

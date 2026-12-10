@@ -36,6 +36,7 @@ Sections and languages add to the publication's rules.
 - [Editors keep example and avoid-this pictures on each image type](image-profile-examples.feature)
 - [A section's image guidelines are a document of their own](guidelines-image-sections.feature)
 - [A site owns the whole text of its figure rules](site-figure-rules.feature)
+- [A design system in the native layout is published with its guide, and its role colors keep figures calm and off the page](design-system-native-layout.feature)
 - [Starter image style profiles are kept as files for the owner to correct](image-starter-profiles.feature)
 
 ## Brand pack and design system

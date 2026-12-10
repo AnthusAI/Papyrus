@@ -3,17 +3,37 @@
   "title": "X thread: show-thread lists no illustrations for a published Story that has three figures and a cover",
   "description": "Papyrus 6.6.0. show-thread for content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204 prints illustrations: [] although the published article shows a cover (sorcerers-apprentice-cover) and three figures with alt text (two-doors-out and two others under assets/who-should-be-able-to-slow-down-ai/). An agent therefore cannot attach any picture to the thread. Expected: the Story's published illustrations, with alt text, listed for the thread.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "91df86fc-0071-4212-ad99-b4d4d31b40ad",
+      "author": "home",
+      "text": "Status 2026-12-10 4:00 PM ET: the fix merged to develop at 3:52 PM (PR #2438). Release PR #2442 is waiting on its required checks; I merge it when they pass, then the MoM Papyrus bump and deploy, then an agent runs start-thread → show-thread → save-thread → preview-delivery → schedule on the test Story. The issue closes after that run.",
+      "created_at": "2026-12-10T21:04:44.958653Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Papyrus PM session"
+      }
+    },
+    {
+      "id": "ef27c52f-c31c-4ef6-9fb1-48a122919703",
+      "author": "home",
+      "text": "Fixed in #2438 (merged to develop 3:52 PM ET), released v6.6.2 (#2442; Release workflow green 5:07 PM ET; npm and PyPI 6.6.2), live on Machines on Machines 5:53 PM ET (MoM #501 bump, #502 release, CI and deploy run 48662882779). Live check 5:54 PM ET on Delivery announcement-52ad104c3734794e8108af89#x#2121333232503341056#g1: threads show lists 4 illustrations: the cover sorcerers-apprentice-cover.jpg (no dark version in its front matter), then two-doors-out, cliff-and-slide and who-writes-the-rules, each paired with its .dark.png.\n",
+      "created_at": "2026-12-10T22:56:50.962631Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:55:25.172984Z",
-  "updated_at": "2026-12-10T19:55:31.007895Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T22:57:00.710434Z",
+  "closed_at": "2026-12-10T22:57:00.710408Z",
   "agent": {
     "platform": "claude_code",
     "model": "Claude Opus 5.5",

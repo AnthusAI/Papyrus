@@ -4,7 +4,7 @@ import { logOAuthUnavailable } from "./oauth-log";
 import { PROSPECTUS_ACCOUNTS_ENDPOINT_ENV, loadProspectusSessionSealingSecret } from "../prospectus-session";
 import { handleProspectusSignInStart } from "../prospectus-sign-in-routes";
 import { verifiedSiteIdentity } from "./identity";
-import { mcpOAuthClients } from "./oauth-clients";
+import { createClientMetadataResolver } from "./oauth-client-metadata";
 import { createOAuthHttp, oauthMetadata, type StaffProvider } from "./oauth-http";
 import { cognitoStaffProvider } from "./staff-provider";
 import { invokeMcpOAuth, mcpOAuthConfig } from "./oauth-runtime";
@@ -17,6 +17,7 @@ export function mcpReaderSignInRequest(origin: string, request: Request): NextRe
   return new NextRequest(url, { headers: request.headers });
 }
 
+const clientMetadata = createClientMetadataResolver({ onRefusal: reason => logOAuthUnavailable("client_metadata", new Error(`refused: ${reason}`)) });
 let warnedStaffMismatch = false;
 /**
  * Renewable staff sign-in is a site opt-in made at deploy time: the backend creates the reviewed `papyrus-mcp-staff` app client and records it as
@@ -81,13 +82,12 @@ export function readerSignInAvailable(origin: string, split: unknown, env: Recor
 /** Configuration is operator-provided; never use Host or client parameters as the issuer. */
 export async function siteOAuth() {
   const config = mcpOAuthConfig();
-  const clients = mcpOAuthClients();
-  if (!config || !clients) return null;
+  if (!config) return null;
   const secret = await loadProspectusSessionSealingSecret();
   if (!secret) throw new Error("Consent secret unavailable");
   const split = siteReaderHandoff(config.origin, secret);
   return createOAuthHttp({
-    origin: config.origin, clients, staffProvider: renewableStaffProvider(config.origin),
+    origin: config.origin, clients: clientMetadata, staffProvider: renewableStaffProvider(config.origin),
     readerSignInAvailable: readerSignInAvailable(config.origin, split),
     ...(split ? { readerHandoff: split.handoff } : { readerSignIn: request => handleProspectusSignInStart(mcpReaderSignInRequest(config.origin, request)) }),
     invoke: request => invokeMcpOAuth(request),
@@ -98,12 +98,11 @@ export async function siteOAuth() {
 type HandlerName = "resource" | "metadata" | "authorize" | "consent" | "callback" | "token" | "revoke";
 export async function oauthRoute(name: HandlerName, request: Request, dependencies: {
   config?: typeof mcpOAuthConfig;
-  clients?: typeof mcpOAuthClients;
   service?: typeof siteOAuth;
 } = {}) {
   try {
     const config = (dependencies.config ?? mcpOAuthConfig)();
-    if (!config || !(dependencies.clients ?? mcpOAuthClients)()) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+    if (!config) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
     if (name === "metadata" || name === "resource") return oauthMetadata(config.origin, name);
     const service = await (dependencies.service ?? siteOAuth)();
     if (!service) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });

@@ -1,7 +1,7 @@
 Feature: The decision collector has its own switch, apart from the monitors
   The monitors' schedules start work: routing posts new items to the Cyclotron, and the other passes read and write
   on every publication. The decision collector only finishes work already started: the decision-ready doorbell and
-  the 2-minute collect schedule deliver the Cyclotron's decisions on jobs the router posted earlier, and post nothing.
+  the collect schedules (HN every 2 minutes, every live Cyclotron monitor every 15) deliver the Cyclotron's decisions on jobs the router posted earlier, and post nothing.
   So the monitors can stay off while the decisions already made still reach the newsroom as References.
 
   Background:
@@ -10,7 +10,7 @@ Feature: The decision collector has its own switch, apart from the monitors
   Scenario: The doorbell and the collect schedule follow the collector's switch
     Then the decision-ready rule's state is the DecisionCollectionState parameter
     And the 2-minute collect schedule's state is the DecisionCollectionState parameter
-    And the held monitors' 15-minute collect schedule's state is the DecisionCollectionState parameter
+    And every live monitor's 15-minute collect schedule's state is the DecisionCollectionState parameter
 
   Scenario: Every monitor schedule that starts work follows the monitors' switch
     Then every other monitor schedule and rule in the stack has the ScheduleState parameter for its state

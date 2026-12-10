@@ -1,4 +1,3 @@
-import { mcpOAuthClients } from './oauth-clients';
 import { createMcpHandler, type McpTool, type McpToolResult } from './transport';
 import { invokeMcpOAuth, mcpOAuthConfig } from './oauth-runtime';
 import { listMcpAppResources, readMcpAppResource, withMcpAppMetadata } from './cards';
@@ -7,7 +6,7 @@ import { readAmplifyOutputsFile } from '../amplify-outputs-path';
 type Config = { functionArn: string; appsEnabled?: boolean; allowedOrigins?: string[] };
 type DomainPrincipal = { kind: 'staff'; subject: string; idToken: string } | { kind: 'reader'; siteSubject: string };
 type DomainRequest = { operation: 'list' | 'call'; principal: DomainPrincipal; name?: string; arguments?: Record<string, unknown> };
-type Options = { clientsConfigured?: boolean; oauth?: ReturnType<typeof mcpOAuthConfig>; domain?: Config | null; verify?: typeof invokeMcpOAuth; invoke?: (arn: string, request: DomainRequest) => Promise<unknown> };
+type Options = { oauth?: ReturnType<typeof mcpOAuthConfig>; domain?: Config | null; verify?: typeof invokeMcpOAuth; invoke?: (arn: string, request: DomainRequest) => Promise<unknown> };
 
 function domainConfig(): Config | null {
   const outputs = readAmplifyOutputsFile() as { custom?: { mcpTools?: Config } } | null;
@@ -34,7 +33,7 @@ export function createSiteMcpHandler(options: Options = {}) {
     return domain.appsEnabled ? (result.tools as McpTool[]).map(withMcpAppMetadata) : result.tools as McpTool[];
   };
   return createMcpHandler<DomainPrincipal>({
-    enabled: !!oauth && !!domain && (options.clientsConfigured ?? !!mcpOAuthClients()),
+    enabled: !!oauth && !!domain,
     resourceMetadataUrl: oauth ? `${oauth.origin}/api/mcp/oauth/resource` : undefined,
     verifyBearer: async token => {
       if (!oauth) return null;
