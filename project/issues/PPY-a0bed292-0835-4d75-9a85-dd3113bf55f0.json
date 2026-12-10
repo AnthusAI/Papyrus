@@ -1,0 +1,20 @@
+{
+  "id": "PPY-a0bed292-0835-4d75-9a85-dd3113bf55f0",
+  "title": "web-distinctive router config into Git with tenantId and siteBucket (needs Distinctive's Cyclotron run id published)",
+  "description": "**Finding.** `web-distinctive` (Distinctive Mark's web-search monitor) has no file under `infra/monitoring/router-config/`; its stored `CONFIG#router` predates router config in Git. Its publication entry has no `tenantId`/`siteBucket`, and its `monitorStories` names a storage bucket that no longer exists (`...papyrusmediabucket0dab24-5y9dzjw6pjap`; the live one is `...-1kewhj8wwmhp`, the stack parameter `DistinctiveStorageBucketName`) and an older vector index bucket (`...b4ym2tlgdthm`; the stack has `...kxibojyqp6d0`).\n\n**Why it is not in Git yet.** Its `cyclotron` block is in use (5,029 decided route rows, 564 pending feedback rows) and names Distinctive's own Cyclotron run, which has no `/papyrus/monitoring/` SSM parameter; a file in this public repository cannot hold the run id (docs/monitoring-cloud.md, router config in Git). Endpoint, account and invoker role are the same as the shared Cyclotron's, so only the run id is missing.\n\n**What is needed.** The Cyclotron publishes Distinctive's run id as an SSM String parameter (for example `/papyrus/monitoring/cyclotron/distinctive/run-id`), the same way it publishes the shared one; a request to the Cyclotron sessions, nothing created by hand. Then add `web-distinctive.json` with `tenantId: distinctive`, `siteBucket` (the storage bucket), the current `monitorStories` bucket and index, and `${Ssm:...}` for the run id.\n\n**Risk until then.** Once Distinctive has a tenant, monitor-story ideas the router files for `web-distinctive` without a tenant client lack `tenantId` and are invisible to the site's tenant clients. Monitor stories for that entry already point at a deleted bucket.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T21:26:35.674269Z",
+  "updated_at": "2026-12-10T21:26:35.674303Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
