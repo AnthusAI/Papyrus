@@ -1,7 +1,7 @@
 {
   "id": "PPY-6bf88a42-251a-4f6a-afde-20f2b3ceab8f",
   "title": "Move the 18 seed articles into the new sections and add redirects for old section addresses",
-  "description": "ai, aws, azure, gaming to Defenses (Cloud and AI topics), mission to Newsroom. Redirect patterns in projection.json redirects.patterns for /ai/, /aws/, /azure/, /gaming/, /mission/ so live URLs resolve. Gherkin scenario for each redirect.",
+  "description": "ai, aws, azure, gaming articles to Threat Models or Risk Assessment by content; mission and newsroom to Newsroom. No redirects: old section addresses 404 (Ryan 2026-12-10). ${P[@]}",
   "type": "task",
   "status": "open",
   "priority": 1,
@@ -14,7 +14,7 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-12-10T12:37:19.172022Z",
-  "updated_at": "2026-12-10T12:37:19.172055Z",
+  "updated_at": "2026-12-10T13:36:13.359393Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
