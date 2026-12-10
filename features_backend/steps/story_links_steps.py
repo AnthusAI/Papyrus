@@ -113,6 +113,12 @@ def _line_typed(context, outcome, title, kind, stage):
     assert any({key: row.get(key) for key in wanted} == wanted for row in rows), rows
 
 
+def _line_only(context, outcome, title, other):
+    rows = context.answer.get("links", [])
+    assert any(row["title"] == title and row["outcome"] == outcome for row in rows), rows
+    assert not any(row["outcome"] == other for row in rows), rows
+
+
 @then('it printed an "{outcome}" line for "{title}" and no "{other}" line')
 def _line_only_an(context, outcome, title, other):
     _line_only(context, outcome, title, other)

@@ -95,6 +95,14 @@ def step_command_flags(context, old, new, flags):
     _command(context, [{"from": old, "to": new}], extra=flags.split())
 
 
+def step_english_changes(context, text, number):
+    context.client.tables["Item"][context.primary["id"]]["versionState"] = "superseded"
+    context.paragraphs[1] = text
+    _publish(context, number)
+    desired_state.want(context.client, source=context.primary, language=context.language, requested_by="cli")
+    _run(context)
+
+
 @when('the English Story\'s second paragraph says "{text}" in version {number:d}, the translator renders it "{spanish}" and the translation is run again')
 def step_english_changes_rendered(context, text, number, spanish):
     context.translations[re.sub(r"\]\((https?://[^)]+)\)", "]⟦1⟧", text)] = spanish
