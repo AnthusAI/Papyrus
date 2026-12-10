@@ -77,6 +77,8 @@ def published_spime_version(row: Mapping, *, media: Mapping[str, SpimeMedia]) ->
         return next((value.strip() for value in values if isinstance(value, str) and value.strip()), "")
 
     from ..authors import author_names
+    from ..markus_renderer.content_markup import visible_credit
+    from ..story_illustration import normalize_path
     from .public_data import tags_of
 
     raw_tags = front.get("tags")
@@ -86,14 +88,14 @@ def published_spime_version(row: Mapping, *, media: Mapping[str, SpimeMedia]) ->
     raw_authors = front.get("authors", front.get("author"))
     records = raw_authors if isinstance(raw_authors, list) else [raw_authors]
     names = author_names([a for a in records if isinstance(a, str) or (isinstance(a, dict) and isinstance(a.get("name"), str))])
-    from ..markus_renderer.content_markup import visible_credit
-    from ..story_illustration import normalize_path
 
     cover_src = text(*(front.get(key) for key in CARD_IMAGE_KEYS))
     record = front.get("coverImage")
     if not (cover_src and isinstance(record, dict) and normalize_path(record.get("srcPath")) == normalize_path(cover_src)):
         record = {}
-    cover_credit = visible_credit(text(front.get("imageCredit"), front.get("coverCredit"), record.get("credit")))
+    cover_credit = ""
+    if cover_src:
+        cover_credit = visible_credit(text(front.get("imageCredit"), front.get("coverCredit"), record.get("credit"))) or ""
     recorded_approval = ((text(record.get("approvedBy")) and record.get("approvedAt"))
                          or (text(record.get("pickedBy")) and record.get("pickedAt")))
     cover_approval = text(record.get("publicApprovalLabel")) if recorded_approval else ""
@@ -101,7 +103,7 @@ def published_spime_version(row: Mapping, *, media: Mapping[str, SpimeMedia]) ->
                         media, cover_src,
                         text(row.get("deck"), front.get("dek"), front.get("deck"), front.get("subtitle"), front.get("description"), front.get("summary")),
                         text(*(front.get(k) for k in NIGHT_IMAGE_KEYS)), text(row.get("byline"), front.get("byline"), ", ".join(names)),
-                        text(row.get("section")), tags, cover_credit or "", cover_approval)
+                        text(row.get("section")), tags, cover_credit, cover_approval)
 
 
 

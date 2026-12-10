@@ -205,6 +205,10 @@ class SpimePresentation:
         return f'<span class="spime-updated">{esc(self.label("updated")).format(date=time)}</span>'
 
     def comparison(self, event: PublicEvent) -> str:
+        def comparison_blocks(version: SpimeVersion) -> list[str]:
+            approval_label = self.label("approval") if version.cover_approval else ""
+            return _snapshot_blocks(version, self.convert, self.label("unavailable"), approval_label=approval_label)
+
         if event.withheld:
             return f'<p>{esc(self.label("withheld"))}</p>'
         if event.related_link:
@@ -214,7 +218,7 @@ class SpimePresentation:
                 sides.append(f'<section class="spime-{side}"><h4>{esc(self.label(side))}</h4><dl><dt>{esc(self.label("relatedLink"))}</dt><dd>{esc(value)}</dd></dl></section>')
             return f'<div class="spime-comparison">{"".join(sides)}</div>'
         if event.kind == "revision_saved" and event.before is None and event.after is not None:
-            parts = "".join(_snapshot_blocks(event.after, self.convert, self.label("unavailable"), approval_label=self.label("approval")))
+            parts = "".join(comparison_blocks(event.after))
             message = esc(self.label("unavailableVersion"))
             return (f'<div class="spime-comparison"><section class="spime-before"><h4>{esc(self.label("before"))}</h4>'
                     f'<p>{message}</p></section><section class="spime-after"><h4>{esc(self.label("after"))}</h4>{parts}</section></div>')
@@ -222,7 +226,7 @@ class SpimePresentation:
             if event.kind == "public_metadata_changed":
                 return f'<p>{esc(self.label("comparisonUnavailable"))}</p>'
             return f'<p>{esc(self.label("unavailableVersion"))}</p>' if event.kind in {"revision_published", "correction", "revision_saved"} else ""
-        sides = [_snapshot_blocks(version, self.convert, self.label("unavailable"), approval_label=self.label("approval")) for version in (event.before, event.after)]
+        sides = [comparison_blocks(version) for version in (event.before, event.after)]
         for field in ("byline", "section", "tags"):
             previous, following = getattr(event.before, field), getattr(event.after, field)
             if previous is None or following is None or previous == following:
