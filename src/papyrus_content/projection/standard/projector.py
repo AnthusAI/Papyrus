@@ -1005,8 +1005,11 @@ class StandardMarkusProjector(MarkusSiteProjector):
             return self._group_markup(attributes, chosen, page)
         placed = chosen if isinstance(chosen, Placed) else Placed(entries=tuple(chosen))
         if not placed.plain:
-            # prominence: the standard rows (a lead, features, the stream). A listing where nothing is featured never takes this branch and is drawn as it always was.
+            # prominence: the standard rows (a lead, features, the stream).
             return self._rows(placed.lead, placed.feature, placed.stream, page, attributes, includes.prominence_kind(attributes) or "listing", placed.stream_rows)
+        if self._rated_prominence(attributes):
+            # A rated site's block with nothing in a display window: every Story is a minimum card, never drawn larger than the stars allow.
+            return self._rows((), (), placed.entries, page, attributes, includes.prominence_kind(attributes) or "listing", placed.stream_rows)
         chosen = placed.entries
         cards = [self._card(entry, page, attributes.get("card"), position, len(chosen)) for position, entry in enumerate(chosen)]
         counted = attributes.get("counts") == "true" and bool(cards)
@@ -1019,6 +1022,12 @@ class StandardMarkusProjector(MarkusSiteProjector):
             return "".join(cards)
         lead = f' class="markus-card-grid {LEAD_CLASS}"' if counted else ' class="markus-card-grid"'
         return f"<div{lead}{data}>" + "\n".join(cards) + "</div>"
+
+    def _rated_prominence(self, attributes: dict) -> bool:
+        """True when an include asks for ``prominence`` on a site whose Stories are rated and whose prominence uses the stars: its blocks are always drawn in the
+        prominence rows, so a block with no Story in a display window shows every Story as a minimum card instead of the larger cards of a plain listing. A site
+        with no ratings (or ``mode: "position"``) keeps the plain listing."""
+        return bool(includes.prominence_kind(attributes)) and self.standard.listings.prominence.signals and bool(self._story_stars)
 
     def _group_markup(self, attributes: dict, groups, page) -> str:
         """One element per group of a ``sections="N"`` listing: its header (optional), its cards best first, and ``data-count`` / the lead class so a layout can fill its row."""
@@ -1034,7 +1043,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
                 link = f'<a class="papyrus-group-more" href="{components.esc(href)}">{components.esc(more)}</a>' if more and href else ""
                 head = f'<header class="papyrus-group-head"><h2 class="papyrus-group-title">{components.esc(label)}</h2>{link}</header>'
             featured = {id(entry) for entry in (*group.lead, *group.feature)}
-            if featured:
+            if featured or self._rated_prominence(attributes):
                 stream = tuple(entry for entry in group.entries if id(entry) not in featured)
                 cards = self._rows(group.lead, group.feature, stream, page, attributes, includes.prominence_kind(attributes) or "group", _stream_cap(attributes))
             else:
