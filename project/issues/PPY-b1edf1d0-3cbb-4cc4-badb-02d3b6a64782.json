@@ -22,10 +22,22 @@
         "model": "claude-opus-5-5",
         "name": "TTAB fix agent"
       }
+    },
+    {
+      "id": "db4eb20d-4b6a-41af-8f43-2b751413b134",
+      "author": "home",
+      "text": "Write-back applied with Ryan's go-ahead (7:00 to 7:20 PM ET), conditional per row (updatedAt eq the stamped value). Damage total corrected: 4,465 rows (adopt 455, backfill 4,010); 5,586 in an earlier message was an arithmetic error. Restored 3,309: Automation 7, KnowledgeCorpus 1, KnowledgeRawPayload 3, ProcedureDefinition 22, ProcedureVersion 35, MessageThread 38, Message 330, Item 416, Reference 753, ModelAttachment 1,704. Skipped as edited since: 0. Spot check of 12 random rows across six models: each equals its saved old value and keeps tenantId distinctive. Refused by the API, nothing written, 1,156: AssignmentEvent 15, EditorialCheckSettings 1, PublicIdClaim 13, ProcedureRun 120, PublishedItem 39, KnowledgeImportRun 968; these models left updatedAt implicit, so their update input has no such field. Decision (coordinator, 12-10): leave those 1,156 as they are (no direct DynamoDB write, that would be a hand edit; no reader-visible effect); keep the saved old values in ~/Projects/backups/distinctive-updatedat-20261210/; stamp no model whose time would move; declare updatedAt on the implicit models as the proper fix. PRs: #2451 (backfill and adoption send updatedAt and composite partners), #2452 (updatedAt declared on 19 models; the tools always send it; test fails for an undeclared model). The remaining Distinctive stamps (Assignment 15, Reference 216, ReferenceAttachment 2,485, SemanticRelation 1,892, SemanticNode 1, ReviewRequest 8, ReviewReadMark 1) run after the release that carries #2452 and Distinctive's bump.",
+      "created_at": "2026-12-10T23:48:32.635133Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "TTAB fix agent"
+      }
     }
   ],
   "created_at": "2026-12-10T23:14:49.226943Z",
-  "updated_at": "2026-12-10T23:24:18.152604Z",
+  "updated_at": "2026-12-10T23:48:32.635476Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
