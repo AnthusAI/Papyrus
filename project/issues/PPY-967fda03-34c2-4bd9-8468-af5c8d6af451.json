@@ -10,9 +10,17 @@
   "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "737ae7de-0d96-4dea-9115-6c3d6c6cac33",
+      "author": "home",
+      "text": "Status 2026-12-10 3:58 PM ET: assigned to an agent for the redesign: fetch on Cyclotron ready, poll overdue jobs only, no writes while pending, and a deadline give-up. Collection is ON now (monitors re-enabled today; the 3 PM run had 268 decisions, 0 failed) and stays on; any cutover must be seamless. Verification on the next monitor window or a capped manual run. Merges wait until release PR #2442 lands.",
+      "created_at": "2026-12-10T21:04:36.164817Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T20:53:33.597056Z",
-  "updated_at": "2026-12-10T20:53:33.597106Z",
+  "updated_at": "2026-12-10T21:04:36.165068Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

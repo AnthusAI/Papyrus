@@ -10,9 +10,17 @@
   "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "980e7a4c-e832-4c7a-a264-5cd6edc9eacb",
+      "author": "home",
+      "text": "Status 2026-12-10 3:58 PM ET: assigned to an agent. Plan: find which version the procedure runner runs compared with MoM's backend (deployed on Papyrus 6.6.0 at 2:21 PM ET), and why StoryActorProvenanceInput is missing (schema not deployed, runner ahead of the site, or a field that should be optional). Fix properly, with no workaround, then re-drive the nine DLQ messages through the established redrive and confirm they process. Merges wait until release PR #2442 lands.",
+      "created_at": "2026-12-10T21:04:35.800453Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T20:53:33.243379Z",
-  "updated_at": "2026-12-10T20:53:33.243408Z",
+  "updated_at": "2026-12-10T21:04:35.800709Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

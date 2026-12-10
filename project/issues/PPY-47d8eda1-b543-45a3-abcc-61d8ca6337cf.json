@@ -10,9 +10,17 @@
   "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d39dfc3f-7251-4141-a721-ef0f7ec45465",
+      "author": "home",
+      "text": "Status 2026-12-10 3:58 PM ET: assigned to an agent. Plan: measure max memory used per function from CloudWatch over recent weeks and set values in stack code with a margin. Content-actions needs care: its memory sets its CPU, and its page renders hit the 15-minute limit today, so render durations get checked before any cut.",
+      "created_at": "2026-12-10T21:04:35.923844Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T20:53:33.416040Z",
-  "updated_at": "2026-12-10T20:53:33.416115Z",
+  "updated_at": "2026-12-10T21:04:35.924057Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
