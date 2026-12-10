@@ -68,6 +68,7 @@ A run has a status and one of five outcomes. This group covers how an outcome is
 - [Nothing to do and asked come only from the real paths that decide them](run-outcome-paths.feature)
 - [The console shows a run's outcome as an icon and its words](run-outcome-display.feature)
 - [An interrupted run is settled and Outcome unknown is a state](run-settle.feature)
+- [A run with no outcome after its time is closed, and a freed slot starts the next deferred item](run-expiry.feature)
 - [A unit of work longer than one run finishes across several runs](run-continuation.feature)
 - [A run's input, output and error are kept in S3](run-bodies-in-s3.feature)
 - [The runs that need a person are one sparse index](run-indexes.feature)

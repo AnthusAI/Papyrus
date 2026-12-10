@@ -54,18 +54,24 @@ from .tenant_knowledge_keys import corpus_key_of
 from .automation_gate import (
     GRACE_SECONDS,
     IN_FLIGHT,
+    NEW_REFERENCE as AUTOMATION_NEW_REFERENCE,
     START_AS_BEFORE,
     STATUS_DEFERRED,
     Gate,
     decide,
     effective_timeout,
+    expired,
     in_flight_count,
     limits_of,
     manual_prefix,
     matching_automation,
+    oldest_deferred,
     parse_json,
     query_prefix,
+    retry_request,
+    settle_request,
     trigger_prefix,
+    wake_key_of,
 )
 from .email_submission_authorization import (
     EditorLookupUnavailable,
@@ -129,7 +135,7 @@ TASK_LEASE_SECONDS = {"research-assignments": 960}   # a task with its own, long
 RECEIPT_TTL_SECONDS = 30 * 86400
 STALE_FINAL_REASON = "job pending longer than the allowed time; reconcile manually"   # an old limit's finals, reopened by hand
 AWAITING = "awaiting"
-NEW_REFERENCE = "monitor.new_reference"   # what a monitor wake is about, in its wake key
+NEW_REFERENCE = AUTOMATION_NEW_REFERENCE   # what a monitor wake is about, in its wake key (one definition, in automation_gate)
 MIN_REMAINING_SECONDS = 120            # do not start another item with less time than this
 PLAN_RESERVE_SECONDS = 30              # a monitor-stories plan writes no further step rows with less time than this: the head, the pointer and the queue messages need it
 WORKER_ACTOR = "papyrus-monitoring-worker"   # the intake's own curation actor; never a human
@@ -1063,7 +1069,7 @@ def decimalize(value):
 
 def deferred_wake_key(row: dict) -> str:
     """The wake key the first start of this row's item used: its automation (its procedure when none governed it), its Reference, a new Reference."""
-    return wake_keys.change_key(wake_keys.owner(row.get("automationId"), row.get("procedureKey")), row.get("referenceId"), None, NEW_REFERENCE)
+    return wake_key_of(row)
 
 
 class RouterStore(DynamoStore):
@@ -1498,7 +1504,7 @@ class Router:
         self.counts = {"examined": 0, "dryRunValidated": 0, "decided": 0, "delivered": 0, "routed": 0,
                        "refused": 0, "uncertain": 0, "awaiting": 0, "error": 0, "backedOff": 0, "deliveryFailed": 0, "skippedNotReady": 0,
                        "parked": 0, "backfilled": 0, "proceduresStarted": 0, "procedureStartFailed": 0,
-                       "procedureNotTriggered": 0, "procedureSkipped": 0, "procedureDeferred": 0, "procedureRetried": 0,
+                       "procedureNotTriggered": 0, "procedureSkipped": 0, "procedureDeferred": 0, "procedureRetried": 0, "procedureSettleRequested": 0,
                        "enriched": 0, "enrichmentWaiting": 0, "curationCopied": 0, "curationCopyFailed": 0, "shortBodies": 0,
                        "predicted": 0, "predictionFailed": 0, "predictionSkipped": 0, "predictionsWaiting": 0,
                        "referencesEnriched": 0, "enrichmentFailed": 0, "videosNeedLocalRun": 0}
@@ -2602,6 +2608,29 @@ class Router:
                 except Exception:
                     pass
 
+    def settle_expired(self):
+        """Asks the runner to close each run whose row is still in flight after its timeout, the grace and the queue's settling delivery
+        (automation_gate.expired): its outcome was never recorded and no wake of it is left. The runner records it `failed` with the outcome
+        `unknown` and writes the row, which frees the slot and starts the next deferred item (procedure_runner.start_next_deferred). Asked once per
+        row (`settleRequestedAt`), and again only after another full window; a failure here never fails the sweep."""
+        for publication in self.publications.values():
+            for trigger in publication.get("procedureTriggers") or []:
+                try:
+                    rows = self.store.query_prefix(self.monitor_id, trigger_prefix(publication["publicationId"], trigger["procedureKey"]))
+                    for row in rows:
+                        if not isinstance(row.get("request"), dict) or not expired(row, now=self.now):
+                            continue
+                        asked = row.get("settleRequestedAt")
+                        if asked and not expired({**row, "startedAt": asked}, now=self.now):
+                            continue
+                        if self.start_procedure is None:
+                            raise RuntimeError("no procedure runner is configured for this router")
+                        self.start_procedure(settle_request(row))
+                        self.store.update_fields(self.monitor_id, row["sk"], {"settleRequestedAt": _iso(self.now)})
+                        self.counts["procedureSettleRequested"] += 1
+                except Exception:
+                    continue
+
     def retry_deferred(self):
         """Starts the items an earlier run deferred at an automation's concurrency limit, oldest first, while there is
         room. The row keeps the request the item was deferred with; a failure here never fails the sweep. The wake key is built
@@ -2611,9 +2640,7 @@ class Router:
             for trigger in publication.get("procedureTriggers") or []:
                 try:
                     rows = self.store.query_prefix(self.monitor_id, trigger_prefix(publication["publicationId"], trigger["procedureKey"]))
-                    waiting = sorted((row for row in rows if row.get("status") == "deferred" and isinstance(row.get("request"), dict)),
-                                     key=lambda row: str(row.get("createdAt") or ""))
-                    for row in waiting:
+                    for row in oldest_deferred(rows):
                         if self.time_left() < MIN_REMAINING_SECONDS:
                             return
                         gate = self.gate(publication, trigger)
@@ -2625,16 +2652,13 @@ class Router:
                             self.counts["procedureSkipped"] += 1
                             continue
                         try:
-                            wake_key = deferred_wake_key(row)
+                            deferred_wake_key(row)   # checked before anything is written; retry_request builds the same key
                         except wake_keys.InvalidWakeKey as error:   # the row lacks what a key needs: say so on the row, start nothing, guess nothing
                             self.counts["procedureStartFailed"] += 1
                             self.store.put_any(self.monitor_id, {**row, "status": "startFailed", "error": ("no wake key can be built from this row "
                                                                                                     f"(referenceId={row.get('referenceId')!r}, automationId={row.get('automationId')!r}, procedureKey={row.get('procedureKey')!r}): {error}")[:500]})
                             continue
-                        request = {**row["request"], "wakeKey": wake_key}
-                        if gate.automation_id:
-                            request["timeoutSeconds"] = gate.timeout_seconds
-                            request["trigger"] = {**request.get("trigger", {}), "automationId": gate.automation_id}
+                        request = retry_request(row, gate)
                         row = {k: v for k, v in row.items() if k != "reason"}
                         try:
                             self.store.put_any(self.monitor_id, {**row, "status": "starting", "request": request, "retriedAt": _iso(self.now)})
@@ -2829,6 +2853,7 @@ class Router:
         if self.lab_paused():
             return self.paused_result()
         if self.config["mode"] == "live":
+            self.settle_expired()
             self.retry_deferred()
         candidates = self.candidates()
         request_meter.add_units(len(candidates))
