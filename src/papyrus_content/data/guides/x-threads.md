@@ -48,14 +48,13 @@ A person can hand the whole thread to a writing agent: it starts the thread, wri
 
 ```sh
 papyrus announcements start-thread slow-water --agent Claude
-papyrus announcements list-for-story slow-water
 papyrus announcements show-thread delivery-9
 papyrus announcements save-thread delivery-9 --replaces 1 --body-file thread.yaml
 papyrus announcements preview-delivery delivery-9
 papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America/New_York --agent Claude
 ```
 
-   `list-for-story` prints one line for the Story's live X Delivery; its id is the `<delivery>` the other commands take. The agent keeps the Story's link in the last post only and uses only the Story's published illustrations (listed under `illustrations` in what `show-thread` prints). Both `start-thread` and `schedule` record the person as `{person} via cli (Claude)`.
+   `start-thread` prints the new Delivery's id ("Delivery id: ...", and `id` in the result): it is the `<delivery>` the other commands take. `list-for-story` prints the same id later. A Story has one announcement, so `start-thread` is refused for a Story already announced on X or whose announcement was withdrawn; edit the thread it already has instead. The agent keeps the Story's link in the last post only and uses only the Story's published illustrations (listed under `illustrations` in what `show-thread` prints). Both `start-thread` and `schedule` record the person as `{person} via cli (Claude)`.
 3. Whether the thread goes out is still the publication's review. Under `soft` it goes at its lock time unless a person stops it (`withdraw`) or edits it; under `hard` it waits for a person's release. The person can read the preview, change the time or stop it at any point. Changing the settings (prices, budget, review policy) stays with a person.
 
 ## The document

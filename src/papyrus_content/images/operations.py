@@ -984,7 +984,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         (Example({"story": "slow-water"},
                  {"id": "announcement-1#x#handle#g1", "announcement": "announcement-1", "version": 1, "state": "drafted",
                   "link": "https://machines.example/slow-water?utm_source=x&utm_medium=social&utm_campaign=announcement", "replaced": None, "releaseAt": "2026-12-09T14:00:00Z",
-                  "words": "The X thread for slow-water is a draft, announcement-1#x#handle#g1. It goes out when the Story publishes."}),),
+                  "words": "The X thread for slow-water is a draft. Delivery id: announcement-1#x#handle#g1. It goes out when the Story publishes."}),),
         group="announcements", positional=("story",), agent_rung="draft",
         notes="A signed-in person, or an agent acting for them (give agent, its name: recorded as the person via cli (NAME)); with nobody signed in it is human_required. The agent writes the posts the person asks for; it does not decide whether they go out, which the publication's review does. The thread is the Story's X Delivery (drafted, made by the person) on the Story's one Announcement: "
               "when the Story publishes, the announce agent finds it, drafts nothing for X, and releases it at its send time (set with schedule) under the publication's review, whatever the Story's rating. "

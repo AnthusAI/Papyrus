@@ -339,7 +339,7 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
     row = started.row
     replaced = f"; it replaces the single post {started.replaced}, which can no longer send" if started.replaced else ""
     return Outcome({"id": row["id"], "announcement": row["announcementId"], "version": int(row["version"]), "state": row["state"], "link": link, "replaced": started.replaced,
-                    "releaseAt": row.get("releaseAt"), "words": f"The X thread for {lineage} is {'ready' if row['state'] == 'ready' else 'a draft'}, {row['id']}{replaced}. "
+                    "releaseAt": row.get("releaseAt"), "words": f"The X thread for {lineage} is {'ready' if row['state'] == 'ready' else 'a draft'}. Delivery id: {row['id']}{replaced}. "
                     + (f"It goes out at {row['releaseAt']}." if row["state"] == "ready" else "It goes out when the Story publishes.")}, _publication(client))
 
 
