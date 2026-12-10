@@ -34,10 +34,22 @@
         "model": "GPT-6.2 Sol",
         "name": "Codex"
       }
+    },
+    {
+      "id": "712cf5b9-0d5b-43ef-8776-27478f196cd9",
+      "author": "ryan",
+      "text": "Owner approved the development preview. Implementation #2361 landed on develop and release PR #2397 landed on main. Package release https://github.com/AnthusAI/Papyrus/actions/runs/48567059247 is pending. Reverified lazy timeline and selected comparison on the iPad viewport using read-only production data, plus correction and suppression scenarios. Keep open until the production site serves the new article shell and robots exclusions.",
+      "created_at": "2026-12-10T14:29:43.956107Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2-sol",
+        "name": "Codex"
+      }
     }
   ],
   "created_at": "2026-12-09T18:10:30.747347Z",
-  "updated_at": "2026-12-09T18:38:37.345596Z",
+  "updated_at": "2026-12-10T14:29:43.956699Z",
   "closed_at": null,
   "agent": {
     "platform": "codex",
