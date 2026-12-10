@@ -113,6 +113,11 @@ def unsupported(context):
     assert "Unknown command" in context.error and "Usage" in context.error and "list" in context.error, context.error
 
 
+@then('the error says "{text}" and shows the usage line "{usage}"')
+def error_with_usage(context, text, usage):
+    assert text in context.error and usage in context.error, context.error
+
+
 @then("nothing was touched")
 def nothing_touched(context):
     assert context.touched == [], context.touched

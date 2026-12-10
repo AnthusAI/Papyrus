@@ -69,7 +69,7 @@ Feature: papyrus pods create and papyrus pods generate-ids start a pod and mint 
   Scenario: Init needs an id base
     Given a folder of plain notes with no front matter
     When I run the pod command "papyrus pods create POD"
-    Then the pod command fails with the message "requires --id-base URL"
+    Then the pod command fails with the message "Missing --id-base."
 
   Scenario: Init refuses a pod that is already level 1 and leaves it alone
     Given a copy of the fixture pod
@@ -114,16 +114,20 @@ Feature: papyrus pods create and papyrus pods generate-ids start a pod and mint 
     Then the pod command exits with status 2
     And the pod report says "run `papyrus pods create"
 
+  Scenario: Id refuses a count that reads as a flag
+    Given a started pod
+    When I run the pod command "papyrus pods generate-ids POD -2"
+    Then the pod command fails with the message "Unknown flag '-2'."
+
   Scenario Outline: Id takes a whole number of ids
     Given a started pod
     When I run the pod command "papyrus pods generate-ids POD <count>"
-    Then the pod command fails with the message "takes a whole number of ids"
+    Then the pod command fails with the message "must be a whole number"
 
     Examples:
       | count |
       | 0     |
       | many  |
-      | -2    |
 
   Scenario: Help lists the commands and says they need no sign-in
     When I run the pod command "papyrus pods --help"
@@ -133,4 +137,4 @@ Feature: papyrus pods create and papyrus pods generate-ids start a pod and mint 
     And the pod report says "check"
     When I run the pod command "papyrus pods check --help"
     Then the pod report says "no sign-in and no site"
-    And the pod report says "read only"
+    And the pod report says "Reads only"
