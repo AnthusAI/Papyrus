@@ -12,9 +12,17 @@
     "ci"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c6492427-9923-4019-a51d-fdbf6c2aea8d",
+      "author": "home",
+      "text": "Ryan 2026-12-10: 'we can also parallelize our test suite to aggressively compute it as quickly as possible in wall clock time.' Decision: the local run optimizes for wall-clock time. All groups run at once (pytest -n auto, behave one process per core through behave_side_by_side, npm test with concurrency = cores, typecheck and checks jobs alongside), sized so the machine isn't oversubscribed (first local run hit load 94 on 10 cores with unit and behave both at full width). Measure and tune worker counts per group, and report the wall-clock time against hosted CI. Each worktree needs node_modules linked from the main checkout and the shared venv; the script sets that up itself.",
+      "created_at": "2026-12-10T23:13:13.470720Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T23:12:33.071141Z",
-  "updated_at": "2026-12-10T23:12:33.072277Z",
+  "updated_at": "2026-12-10T23:13:13.471419Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
