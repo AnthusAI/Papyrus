@@ -129,7 +129,7 @@ the page) sets or changes it. The type is not locked after creation; it follows 
   type has no page would remove the live page, so the editor turns Publish off in that case (unpublish is the explicit way).
 
 **Retired** (`retired`, not a board column). `papyrus stories retire X --version-id <version-id> --revision <revision>` unpublishes X and moves its head version to this stage, the stage a
-machine write that was undone also uses (`machine_writes.RETIRED_STAGE`; `CONTENT_ITEM_STAGES` is unchanged). X keeps every version and records `metadata.retiredInto`; every address X was served at answers not found. `--undo` publishes the retired version again. See [story reporting](story-reporting.md#retiring-a-story-stories-retire).
+machine write that was undone also uses (`machine_writes.RETIRED_STAGE`; `CONTENT_ITEM_STAGES` is unchanged). X keeps every version and records `metadata.retiredInto`; every address X was served at answers not found. The command line has no way back out of the stage. See [story reporting](story-reporting.md#retiring-a-story-stories-retire).
 
 **A type with no public URL.** A page is built for a Story only when its section is declared in `urls.sections`, or its type has a `urls.types` entry, or it has
 no section and its type is projected at all (`article`, `page`, and the types in `listings.types` or `urls.types`). A Story of any other type, or in a section

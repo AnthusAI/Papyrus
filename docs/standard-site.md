@@ -367,7 +367,7 @@ Both frontends consume the **`Published*` projection** (`PublishedItem`,
 `PublishedMediaAsset`, `PublishedEdition`, `PublishedEditionItem`, categories),
 guest-readable. Pretext SSR reads it live through `ContentRepository`
 (exists). Markus static reads a build-time **snapshot** of it:
-`papyrus system content export --out <dir>` (does not exist) writes `manifest.json`
+`papyrus system content export-published --out <dir>` writes the published items as Markus files; the design adds `manifest.json`
 (contract version `papyrus-published/v1`, site, generated-at, index),
 `items/<slug>.json`, and a media manifest with final URLs.
 
@@ -438,7 +438,7 @@ always, and uses `userPool` only for drafts (editor/admin).
 | | Pretext SSR | Markus static |
 | --- | --- | --- |
 | Where | `staging` branch of the CMS app, `staging.<domain>` | `staging` branch of the CMS app, `staging.<domain>` |
-| Drafts | SSR reads Items live with the editor's own Cognito token | `papyrus system content export --drafts` at build (build-role SigV4, 1.6), then the site's `reader/` Markus build |
+| Drafts | SSR reads Items live with the editor's own Cognito token | `papyrus system content export-published --drafts` at build (build-role SigV4, 1.6), then the site's `reader/` Markus build |
 | Gate | Next middleware: Cognito session in `editor`/`admin` else hosted-UI login | Same middleware in front of a catch-all route that serves the built site |
 | Freshness | Immediate | Rebuild: "Preview" in `/newsroom` starts the staging job (webhook); minutes, not instant |
 | Guards | `SITE_ENV=staging`: noindex meta, `Disallow: /`, staging banner, no analytics | Same, via the shared `SITE_ENV` helper |
@@ -558,7 +558,7 @@ A block that features a Story is drawn as a newspaper front (`prominence_blocks.
 
 The default card of a `minimum` slot is a brief: `<article class="markus-card markus-card--minimum markus-brief" data-tier="minimum">` holding `<span class="markus-brief-media">` (the picture, when the Story has one) and `<div class="markus-brief-text">` with the `markus-card-title` heading, a `markus-byline` with the date only, and the blurb `<p class="markus-card-summary papyrus-brief-blurb">`. A site's `card` hook that takes `tier` draws its own card for every slot, briefs included; to get the three-line clamp and the fill script on its own brief, it gives the blurb the class `papyrus-brief-blurb`. Theme the front with `--papyrus-rows-gap` and `--papyrus-front-panel` (the panel a feature sits on in the main column).
 
-**A site where nothing is featured renders exactly as it did**: no ratings, `mode: "position"` or `prominence="none"`. The page has no front markup, no tier, no layout rules, no script and the same digest, so no page is rewritten when the feature is released. The layout rules are not in `markus-components.css` or `papyrus-section-fronts.css` (that would change the stylesheet version every page links); they are `assets/papyrus-prominence.css` and `assets/papyrus-front.js`, carried in a `<style data-papyrus="prominence">` and a `<script data-papyrus="prominence">` element, once, by the pages that draw a front. A hook that calls `page.prominent` still gets the plan's rows (`Placement`: tier, row pattern, row, slot, columns, mirrored).
+**A site with no ratings, `mode: "position"` or `prominence="none"` renders exactly as it did.** On a site whose Stories are rated, a listing or group include that asks for prominence is always drawn in the front, even when no Story is inside its dwell window: then every Story is a minimum card, so a three-star Story is never drawn larger than the stars allow (`features_backend/site/story-prominence-pages.feature`).  The page has no front markup, no tier, no layout rules, no script and the same digest, so no page is rewritten when the feature is released. The layout rules are not in `markus-components.css` or `papyrus-section-fronts.css` (that would change the stylesheet version every page links); they are `assets/papyrus-prominence.css` and `assets/papyrus-front.js`, carried in a `<style data-papyrus="prominence">` and a `<script data-papyrus="prominence">` element, once, by the pages that draw a front. A hook that calls `page.prominent` still gets the plan's rows (`Placement`: tier, row pattern, row, slot, columns, mirrored).
 
 #### Moving a site that drew its own front
 
@@ -808,7 +808,7 @@ CMS app and backend
 
 Staging
 - [ ] A `staging` branch builds frontend-only against the production backend's outputs. **Not testable without the GitHub App/Amplify** (branch deployment against another branch's backend); the frontend-only pattern passes locally.
-- [x] Guest reads `PublishedItem` through `ContentRepository` and cannot see a draft (404). [ ] Draft visible on staging via the Pretext path and `papyrus system content export --drafts` (neither exists yet).
+- [x] Guest reads `PublishedItem` through `ContentRepository` and cannot see a draft (404). [ ] Draft visible on staging via the Pretext path and `papyrus system content export-published --drafts` (the command exists; this check was not run).
 - [x] Authorization enforced by AppSync (12/12 checks): editor reads draft `Item`; guest and signed-in non-editor get Unauthorized; staging route redirects anonymous, 403s non-editors, shows the draft with a STAGING banner to editors.
 - [ ] noindex, `Disallow: /` and banner guards (`SITE_ENV`) and Markus drafts export: not tested.
 

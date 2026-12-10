@@ -10,9 +10,9 @@ Feature: An agent can use the Papyrus CLI without guessing
   Scenario: The guide lists its tasks and prints one of them
     When an agent runs "papyrus guide --list"
     Then the command succeeded
-    And the printed text names the tasks "orientation", "find", "file-reference", "tag-and-link", "write-story", "publish", "checks" and "troubleshooting"
-    When an agent runs "papyrus guide file-reference"
-    Then the printed text starts with "## File a Reference from URLs"
+    And the printed text names the tasks "curate-references", "find", "write-story", "publish", "checks" and "troubleshooting"
+    When an agent runs "papyrus guide curate-references"
+    Then the printed text starts with "# Curate References"
     And the printed text contains "references create-from-catalog"
 
   Scenario: A command's help names its flags, its lane and whether it writes
@@ -78,5 +78,5 @@ Feature: An agent can use the Papyrus CLI without guessing
     When an agent runs "papyrus stories link-reference --help"
     Then the command succeeded
     And the printed text contains "--citation-key"
-    When an agent runs "papyrus guide tag-and-link"
+    When an agent runs "papyrus guide curate-references"
     Then the printed text contains "--citation-key KEY"

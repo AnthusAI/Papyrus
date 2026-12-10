@@ -41,8 +41,8 @@ is:
 3. Confirm the diff targets only `edition-current` and the intended
    `Item`, `Tag`, `ItemTag`, `EditionItem`, and `MediaAsset` records.
 4. Apply only targeted upserts/deletes. Do not run `npm run seed:amplify`, do
-   not run sandbox provisioning, and do not run `content delete all --yes`.
-5. Re-run `content list articles` and smoke-check the deployed site.
+   not run sandbox provisioning. There is no command that deletes every CMS record.
+5. Re-run `papyrus system content list-published articles` and smoke-check the deployed site.
 
 Sections are editor-configured newsroom objects, not inferred taxonomy labels.
 When publishing an edition, set `Item.section`, `Tag.label`, and
