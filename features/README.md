@@ -157,6 +157,7 @@ An agent or the Papyrus CLI connects to a site by authorizing against it. Backen
 
 - [Authorize an MCP client](mcp/oauth.feature)
 - [Diagnose MCP authorization failures](mcp/oauth-diagnostics.feature)
+- [Staff MCP sign-in needs its consent secret, never reader accounts](mcp/consent-secret.feature)
 - [Authenticated MCP over Streamable HTTP](mcp/streamable-http.feature)
 - [Site MCP integration](mcp/site-integration.feature)
 - [Readers connect an agent when the public site and the CMS use different origins](mcp/split-origin-reader.feature)
