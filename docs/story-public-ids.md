@@ -1,5 +1,19 @@
 # Story addresses: public ids, slugs and claims
 
+## How it works and why
+
+A Story's public address is `/<type>/<id>/<slug>/`, for example `/articles/0a1b2c3d/ai-labs-lost-control/`. The id selects the Story and the slug is decoration: nothing ever matches on it.
+
+**Why.** Slugs change while a Story is developed, and a published slug used to be locked forever because changing it broke links. Fixing that with redirects would mean a redirect store, old-to-new maps and a lookup on every request. This design removes the problem instead of solving it (Ryan: "it's better to eliminate a problem than to solve it"): because the slug is never read, changing it breaks nothing, so there is no slug lock, no redirect store and no map from old addresses to new ones.
+
+- **One page, many addresses, one canonical.** The page is stored once, under the id (`<type>/<id>/index.html` and its Markdown twin `index.md`). Every slug variant serves that same page, and its `<link rel="canonical">` names the current slug, so search engines settle on the current address without a redirect.
+- **The edge rewrites, never redirects.** The site's existing CloudFront viewer function rewrites any `/<type>/<id>/<anything>/` to the page stored at the id, and looks nothing up.
+- **What agents and code must do.** Build a Story's link from its current id and slug, never by hand: `story_public_path` (`src/papyrus_content/story_public_path.py`), which asks the site's projector (`UrlPolicy.item_url` in `projection/standard/urls.py`). Never parse a slug out of an address or rely on it; read the id (`id_of_path`). Feed guids are the id URL (`/<type>/<id>/`), so they never change with the slug.
+- **Retired Stories answer 404.** An unpublished or retired Story's id page is gone, so every slug of it is not found. Old slug-only addresses from before a site switched also answer not found; nothing redirects.
+- **Opt-in per site.** Set `urls.storyAddress: "id"` in `web/projection.json`, after the claim backfill has run on that site ([release order](#release-order-for-the-claims)).
+
+## The setting
+
 A site chooses how its Stories are addressed in `web/projection.json`:
 
 ```json
@@ -28,8 +42,9 @@ The public id is eight lowercase hex characters: the first eight of the SHA-256 
 
 Papyrus implements no redirect mechanism (Ryan, 2026-12-09; PPY-461dbb). There is no redirect store; a moved, renamed or retired page's old address answers not found. On an id site this is not a gap: any slug after the id is the same Story, because the id route rewrites `/<type base>/<id>/<anything>/` to `/<type base>/<id>/` (a rewrite, not a redirect). The rewrite is plain routing in `src/papyrus_content/edge_routes.py` (golden cases in `features_backend/fixtures/edge-routes-golden.json`; spec `features_backend/site/edge-id-routes.feature`), and a retired Story's id answers not found. Sites drop `redirects.exact` from their settings before they move to a release that has no redirect store.
 
-Where that routing runs on a deployed site: the per-request viewer function (`amplify/publication/redirect-and-index.js`) does not do it (#2360 added it there and #2367 took it out again with the redirect store). It is meant to run as an origin-request function that runs on cache misses only (board task PPY-65889a, "URL 3b"); that function is not built, so until it is a deployed site serves only the bare `/<type base>/<id>/` page, and the slug form is answered by the local preview alone. Do not turn `storyAddress: "id"` on for a deployed site before that task is merged and released.
+Where that routing runs on a deployed site: in the viewer-request CloudFront Function (`amplify/publication/redirect-and-index.js`), before the pattern rules and the index document, when the site's `web/projection.json` says `urls.storyAddress: "id"` (the flag is compiled in at deploy by `amplify/publication/redirect-rules.ts`; `papyrus-infra compile-edge-function` does the same for an edge stack of its own). Ryan, 2026-12-10: keep the existing viewer function and make it correct; no Lambda@Edge. `/<base>/<id>/<slug>/` and its `index.html` form are rewritten to `/<base>/<id>/index.html`, and `index.md` and `<slug>.md` to `/<base>/<id>/index.md`; it looks nothing up and never redirects. The function stays under the CloudFront Functions limit of 10 KB with every feature on (`scripts/test-redirect-rules.ts`, `features_backend/site/edge-id-routes.feature`). The function a site runs is its backend's `RedirectAndIndexFunction`, so the id route reaches a site with the backend deploy that carries the setting; Machines on Machines' edge stack uses that function (`SiteViewerRequestFunctionArn`).
 
+A purge is matched against the address a reader asked for, so a publish purges the current slug's forms with the id forms (`/<base>/<id>/`, `/<base>/<id>/index.html`, `/<base>/<id>/<slug>/`, `/<base>/<id>/<slug>/index.html`, and the twins `/<base>/<id>/index.md` and `/<base>/<id>/<slug>/index.md`; `paths_for_page_keys` with the projector's `canonical_path`). `llms.txt` and the View as Markdown action name a twin by its current slug too (`/<base>/<id>/<slug>/index.md`).
 
 ## One claim per id
 
@@ -46,4 +61,4 @@ No two Stories may hold one public id. Publishing keeps that true with a **claim
 1. Deploy the schema (a new `PublicIdClaim` table with its `listPublicIdClaimsByTenant` index; 74 models and 233 indexes in `docs/tenant-key-inventory.md`, one table and one index more than before).
 2. On each site run `papyrus system content backfill-public-id-claims` (writes unless `--dry-run`). It reads the published Stories once (a named sweep) and claims each id; a clash, two published Stories with one id, is reported and never overwritten, and the command exits 1. Fix a clash by pinning a different `metadata.publicId` on one of the Stories and publishing it, then run the command again.
 3. Only after the backfill has run on a site does the publish refusal cover the Stories published before the claims existed. A publish before then claims ids as it goes, so a Story not yet claimed can be taken by a newcomer until the backfill reaches it.
-4. Switch the site last: set `urls.storyAddress` to `"id"` in `web/projection.json`, drop `redirects.exact`, and re-project (`papyrus system pages project --all`, [re-project safely](../AGENTS.md#re-project-safely)). Do it only once the id route is deployed (see [No redirects, ever](#no-redirects-ever)).
+4. Switch the site last: set `urls.storyAddress` to `"id"` in `web/projection.json`, drop `redirects.exact`, and re-project (`papyrus system pages project --all`, [re-project safely](../AGENTS.md#re-project-safely)). The id route ships in the same backend deploy, because the viewer function is compiled from the same `projection.json` (see [No redirects, ever](#no-redirects-ever)).

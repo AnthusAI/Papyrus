@@ -441,6 +441,16 @@ def step_sitemap_lists(context, path):
     assert ORIGIN + path in locations, locations
 
 
+@then('the id site llms.txt links to "{path}"')
+def step_llms_links(context, path):
+    assert f"]({ORIGIN}{path})" in _site(context).text("llms.txt"), _site(context).text("llms.txt")
+
+
+@then('the id site RSS feed links to "{path}"')
+def step_rss_links(context, path):
+    assert f"<link>{ORIGIN}{path}</link>" in _site(context).text("feed.xml"), _site(context).text("feed.xml")
+
+
 @then('no id site sitemap lists "{path}"')
 def step_sitemap_omits(context, path):
     site = _site(context)

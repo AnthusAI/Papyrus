@@ -302,9 +302,10 @@ def request_paths_for_key(key: str) -> tuple[str, ...]:
     return (encoded_path("/" + key),)
 
 
-def invalidation_paths_for(keys: list[str], url_style: str = "html") -> list[str]:
-    """The request paths to invalidate for written page keys, every form a page is cached under (``page_refresh/paths.py``)."""
-    return paths_for_page_keys(keys, url_style)
+def invalidation_paths_for(keys: list[str], url_style: str = "html", named: Any = None) -> list[str]:
+    """The request paths to invalidate for written page keys, every form a page is cached under (``page_refresh/paths.py``), with the current slug
+    address of a Story stored at its id when ``named`` (the projector's ``canonical_path`` on an id-addressed site) is given."""
+    return paths_for_page_keys(keys, url_style, named)
 
 
 class CloudFrontInvalidator:
@@ -312,8 +313,8 @@ class CloudFrontInvalidator:
         self._distribution_id = distribution_id
         self._cloudfront = cloudfront_client
 
-    def invalidate(self, keys: list[str]) -> list[str]:
-        return invalidate_distribution(self._distribution_id, invalidation_paths_for(keys), self._cloudfront)
+    def invalidate(self, keys: list[str], named: Any = None) -> list[str]:
+        return invalidate_distribution(self._distribution_id, invalidation_paths_for(keys, named=named), self._cloudfront)
 
 
 class TargetedCloudFrontInvalidator:
@@ -327,8 +328,8 @@ class TargetedCloudFrontInvalidator:
         self._cap = cap
         self._cloudfront = cloudfront_client
 
-    def invalidate(self, keys: list[str]) -> list[str]:
-        paths = invalidation_paths_for(keys)
+    def invalidate(self, keys: list[str], named: Any = None) -> list[str]:
+        paths = invalidation_paths_for(keys, named=named)
         listed, skipped = paths[: self._cap], paths[self._cap :]
         if listed:
             invalidate_exact_paths(self._distribution_id, listed, self._cloudfront)

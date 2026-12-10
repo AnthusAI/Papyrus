@@ -604,3 +604,67 @@ def test_the_cli_reads_a_repeated_under_flag():
     assert name == "site_rerender_pages" and arguments["scope"] == "indexes" and arguments["under"] == ["/posts/", "/tags/"]
     with pytest.raises(ValueError):
         split_flags(["--indexes", "--under"])
+
+
+# ------------------------------------------------------------------ a site that addresses its Stories by id (PPY-65889a)
+
+
+def test_an_id_page_is_also_purged_at_its_current_slug_address():
+    named = {"articles/0a1b2c3d/index.html": "/articles/0a1b2c3d/my-title/"}.get
+    paths = paths_for_page_keys(["articles/0a1b2c3d/index.html", "articles/0a1b2c3d/index.md", "articles/index.html"], "directory", named)
+    assert paths == [
+        "/articles/0a1b2c3d/index.html",
+        "/articles/0a1b2c3d/",
+        "/articles/0a1b2c3d/my-title/",
+        "/articles/0a1b2c3d/my-title/index.html",
+        "/articles/0a1b2c3d/index.md",
+        "/articles/0a1b2c3d/my-title/index.md",
+        "/articles/index.html",
+        "/articles/",
+    ]
+
+
+def test_a_page_named_by_its_own_key_gets_no_extra_paths():
+    named = {"articles/index.html": "/articles/"}.get
+    assert paths_for_page_keys(["articles/index.html"], "directory", named) == paths_for_page_keys(["articles/index.html"], "directory")
+
+
+class _IdProjector:
+    id_addresses = True
+
+    def canonical_path(self, key):
+        return {"articles/0a1b2c3d/index.html": "/articles/0a1b2c3d/my-title/"}.get(key, "/" + key[: -len("index.html")])
+
+
+def test_the_projector_names_pages_only_on_a_site_addressed_by_id():
+    from papyrus_content.page_refresh.paths import named_addresses
+
+    assert named_addresses(_IdProjector())("articles/0a1b2c3d/index.html") == "/articles/0a1b2c3d/my-title/"
+    slug_site = _IdProjector()
+    slug_site.id_addresses = False
+    assert named_addresses(slug_site) is None
+    assert named_addresses(object()) is None
+
+
+def test_a_publish_purge_on_an_id_site_names_the_current_slug_address():
+    from unittest import mock
+
+    from papyrus_content.projection.runtime import context_from_environment
+
+    class Recorder:
+        def __init__(self):
+            self.paths = []
+
+        def create_invalidation(self, DistributionId, InvalidationBatch):
+            self.paths.extend(InvalidationBatch["Paths"]["Items"])
+            return {"Invalidation": {"Id": "I1", "Status": "InProgress"}}
+
+    client = Recorder()
+    environment = {"PAPYRUS_SITE_BUCKET": "b", "PAPYRUS_EDGE_DISTRIBUTION_ID": "E", "PAPYRUS_EDGE_INVALIDATION": "targeted"}
+    with mock.patch("papyrus_content.projection.runtime.load_projector", return_value=_IdProjector()), mock.patch("papyrus_content.projection.runtime.S3PageWriter"), mock.patch(
+        "papyrus_content.projection.runtime.star_store_from_environment"
+    ), mock.patch("papyrus_content.projection.runtime.lease_from_environment"), mock.patch("papyrus_content.projection.runtime.PublishedContentSource"):
+        context = context_from_environment(mock.Mock(tenant_id="t"), environment, s3_client=object(), cloudfront_client=client)
+    context.invalidate(["articles/0a1b2c3d/index.html", "articles/0a1b2c3d/index.md"])
+    assert "/articles/0a1b2c3d/my-title/" in client.paths and "/articles/0a1b2c3d/my-title/index.html" in client.paths
+    assert "/articles/0a1b2c3d/my-title/index.md" in client.paths and "/articles/0a1b2c3d/" in client.paths

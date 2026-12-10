@@ -1,6 +1,6 @@
 """Steps for features_backend/site/edge-id-routes.feature.
 
-Every viewer request goes through the real CloudFront Function source (it has no id route) (scripts/run-redirect-and-index-function.mjs runs
+Every viewer request goes through the real CloudFront Function source, with the id route on for a site addressed by id (scripts/run-redirect-and-index-function.mjs runs
 amplify/publication/redirect-and-index.js under Node); the Python twin is then asked the same question.
 """
 
@@ -23,7 +23,7 @@ MARKDOWN = "text/markdown"
 
 
 def _flags(context) -> dict[str, bool]:
-    return {"negotiateMarkdown": True, "directoryTwins": True}
+    return {"negotiateMarkdown": True, "directoryTwins": True, "storyAddressId": getattr(context, "edge_story_address_id", False)}
 
 
 def _function(context, uri: str, accept: str | None = None) -> dict:
@@ -34,9 +34,20 @@ def _function(context, uri: str, accept: str | None = None) -> dict:
     return context.edge_response
 
 
-@given("a site that publishes Markdown twins in directory style")
+@given("a site addressed by id that publishes Markdown twins in directory style")
 def step_directory_site(context):
     context.edge_asked = None
+    context.edge_story_address_id = True
+
+
+@given("the edge routes Story addresses by id")
+def step_edge_routes_by_id(context):
+    context.edge_story_address_id = True
+
+
+@given("the site is addressed by slug")
+def step_slug_site(context):
+    context.edge_story_address_id = False
 
 
 @when('a reader requests "{uri}"')
@@ -66,7 +77,7 @@ def step_edge_redirects(context, target):
 @then("the Python twin answers the same")
 def step_twin_answers_the_same(context):
     uri, accept = context.edge_asked
-    flags = EdgeFlags(story_address_id=False, negotiate_markdown=True, directory_twins=True)
+    flags = EdgeFlags(story_address_id=getattr(context, "edge_story_address_id", False), negotiate_markdown=True, directory_twins=True)
     twin = route(uri, rules=tuple(EdgeRule.from_wire(rule) for rule in RULES), flags=flags, accept=accept)
     response = context.edge_response
     if "statusCode" in response:
@@ -94,21 +105,16 @@ def step_no_store_in_source(context):
         assert word not in source, f"the edge function still mentions {word!r}"
 
 
-@then("the edge function source has no id route")
-def step_no_id_route(context):
-    source = (REPO_ROOT / "amplify" / "publication" / "redirect-and-index.js").read_text(encoding="utf-8")
-    for word in ("storyAddress", "idRoute", "publicIdPattern", "PAPYRUS_STORY_ADDRESS_ID"):
-        assert word not in source, f"the viewer function still mentions {word!r}"
-
-
-@when('the origin-request routing is asked for "{uri}"')
-def step_origin_request(context, uri):
-    flags = EdgeFlags(story_address_id=True, negotiate_markdown=False, directory_twins=True)
-    context.origin_result = route(uri, rules=(), flags=flags)
-
-
-@then('it serves "{uri}"')
-def step_it_serves(context, uri):
-    result = context.origin_result
-    assert result.status is None, f"expected a page, got a redirect: {result}"
-    assert result.uri == uri, f"the routing served {result.uri!r}, not {uri!r}"
+@then("the deployed function with the id route, Markdown negotiation, directory twins and the www redirect is under 10 KB")
+def step_function_size(context):
+    script = (
+        "import { readFileSync } from 'node:fs';"
+        "import { compileRedirectFunctionSource, stripFunctionComments } from './amplify/publication/redirect-rules.ts';"
+        "const source = readFileSync('amplify/publication/redirect-and-index.js', 'utf8');"
+        f"const rules = {json.dumps(RULES)};"
+        "const compiled = stripFunctionComments(compileRedirectFunctionSource(source, rules, { negotiateMarkdown: true, directoryTwins: true, wwwRedirect: true, storyAddressId: true }));"
+        "process.stdout.write(String(Buffer.byteLength(compiled)));"
+    )
+    done = subprocess.run(["npx", "tsx", "--eval", script], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
+    size = int(done.stdout.strip())
+    assert size < 10 * 1024, f"the deployed function is {size} bytes"

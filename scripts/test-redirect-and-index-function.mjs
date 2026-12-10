@@ -13,6 +13,7 @@ function compile(flags = {}, rules = []) {
   for (const [flag, on] of [
     ["PAPYRUS_NEGOTIATE_MARKDOWN", flags.negotiateMarkdown],
     ["PAPYRUS_DIRECTORY_TWINS", flags.directoryTwins],
+    ["PAPYRUS_STORY_ADDRESS_ID", flags.storyAddressId],
   ]) {
     if (on) compiled = compiled.replace(`/*${flag}*/false/*END_${flag}*/`, `/*${flag}*/true/*END_${flag}*/`);
   }
@@ -45,7 +46,7 @@ assert.equal(handler(viewerRequest("/tags/c.s/")).uri, "/tags/c.s/index.html");
 
 // The golden cases shared with the Python twin (src/papyrus_content/edge_routes.py, run by edge_routes_test.py).
 const golden = JSON.parse(fs.readFileSync(path.join(here, "../features_backend/fixtures/edge-routes-golden.json"), "utf8"));
-for (const testCase of golden.cases.filter((entry) => !entry.originRequest)) {   // the id route is not in the viewer function (originRequest cases are for the Python twin)
+for (const testCase of golden.cases) {
   const { handler: caseHandler } = loadFunction(testCase.flags, golden.rules);
   const headers = testCase.accept ? { accept: { value: testCase.accept } } : {};
   const response = await caseHandler({ request: { uri: testCase.uri, headers, querystring: {} } });
@@ -59,7 +60,7 @@ for (const testCase of golden.cases.filter((entry) => !entry.originRequest)) {  
 }
 
 // The compiled function, every flag on, stays under the CloudFront Functions limit (10 KB).
-const size = Buffer.byteLength(compile({ negotiateMarkdown: true, directoryTwins: true }, golden.rules));
+const size = Buffer.byteLength(compile({ negotiateMarkdown: true, directoryTwins: true, storyAddressId: true }, golden.rules));
 assert.ok(size < 10 * 1024, `function is ${size} bytes`);
 
 console.log(`redirect-and-index function ok (${golden.cases.length} golden cases, ${size} bytes with every flag on)`);
