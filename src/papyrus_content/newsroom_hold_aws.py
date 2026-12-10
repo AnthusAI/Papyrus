@@ -266,20 +266,29 @@ def hold_on(hold: HoldSession, now: Callable[[], datetime] = lambda: datetime.no
     existing = summarize(states)
     moment = existing.since or now()
     statement_id = hold_statement_id(moment)
+    written: list[TargetState] = []
     for state in states:
         if state.held:
+            written.append(state)
             continue
         statement = (table_hold_statement if state.target.kind == "table" else bucket_hold_statement)(statement_id, state.target.arn)
-        write_policy(hold.clients, state, with_hold_statement(state.policy, statement))
-    return summarize(read_states(hold))
+        policy = with_hold_statement(state.policy, statement)
+        write_policy(hold.clients, state, policy)
+        written.append(TargetState(state.target, policy, None))
+    return summarize(written)   # what was written, not a read-back: policy reads are eventually consistent and lag a write by seconds
 
 
 def hold_off(hold: HoldSession) -> HoldReport:
     states = read_states(hold)
+    written: list[TargetState] = []
     for state in states:
         if state.held:
-            write_policy(hold.clients, state, without_hold_statements(state.policy))
-    return summarize(read_states(hold))
+            policy = without_hold_statements(state.policy)
+            write_policy(hold.clients, state, policy)
+            written.append(TargetState(state.target, policy, None))
+        else:
+            written.append(state)
+    return summarize(written)   # what was written, not a read-back (see hold_on)
 
 
 def read_hold_answer(item_table_arn: str, dynamodb: Any = None) -> dict[str, Any]:
