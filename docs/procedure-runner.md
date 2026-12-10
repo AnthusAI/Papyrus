@@ -83,7 +83,7 @@ For each request, the runner does these steps:
    automation named by the request's trigger and its `responsibility`, then the site's policy document (the live version only: the
    `SiteDocument` row, the live `SiteDocumentVersion` row, and the version's body from S3, all by key), and asks `decide_start`.
    The request names where the policy is with `tenantId` and `siteBucket`, which the router and Run now copy from the router
-   publication (`tenantId`, `siteBucket`); a request without them is refused and starts nothing. Run now refuses a publication without them up front, and a wake without them that reaches the runner anyway has its run record made, failed with the reason `no_site_policy` and the automation's id, so the automation's run list shows it (not only the monitoring row).
+   publication (`tenantId`, `siteBucket`); a request without them is refused and starts nothing. The router's validator refuses a publication that has procedure triggers without them, so a router config file that names a trigger and no policy location fails its tests and its deploy. Run now refuses a publication without them up front, and a wake without them that reaches the runner anyway has its run record made, failed with the reason `no_site_policy` and the automation's id, so the automation's run list shows it (not only the monitoring row).
    * No automation named, or an automation with no `responsibility` (not yet adopted with `papyrus procedures adopt`): the run
      record is finished as `nothing` with the reason `not_adopted`.
    * The responsibility is `off` (including a responsibility the policy does not name, and a site with no policy document) or

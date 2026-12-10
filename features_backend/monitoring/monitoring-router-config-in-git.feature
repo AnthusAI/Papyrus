@@ -2,6 +2,8 @@ Feature: The router's configuration is files in Git, written to the monitoring t
   A monitor's router config is one JSON file in infra/monitoring/router-config, named for the monitor (the hn monitor's, which holds the site publications, comes first; other monitors join by adding a file). The papyrus-monitoring stack runs a custom
   resource that writes the files to the table on each release, with its own narrow role, so nothing is seeded by hand and no deploy role changes.
   A site's automations (Run now, translate on publish, Stage Bots) start only when the site's router publication names the SSM parameter of its model key.
+  A publication that starts procedures also names where its site's agent policy is, its tenant and its storage bucket: the procedure runner refuses every
+  wake that does not (no_site_policy), so a config that would only ever be refused is refused when it is checked, not one run at a time on the site.
 
   Scenario: Every router config file is one the router accepts
     Given the router config files in Git
@@ -35,6 +37,25 @@ Feature: The router's configuration is files in Git, written to the monitoring t
     And the table holds a router config for a monitor that has no file
     When they are applied
     Then that item is unchanged
+
+  Scenario: Every publication that starts procedures names its tenant and its storage bucket
+    Given the router config files in Git
+    Then every publication with a procedure trigger names a tenant id and a site bucket
+
+  Scenario: Distinctive Mark's TTAB rulings start with the site's policy location
+    Given the router config files in Git
+    When they are applied to an empty monitoring table
+    Then the ttab monitor's Distinctive publication starts its ruling analysis as tenant distinctive with the site's storage bucket
+
+  Scenario Outline: A publication with procedure triggers and no <missing> is refused
+    Given a router publication with a procedure trigger and a model key parameter but no <missing>
+    When the router checks its config
+    Then the config is refused, naming the <missing> and the runner's no_site_policy refusal
+
+    Examples:
+      | missing    |
+      | tenantId   |
+      | siteBucket |
 
   Scenario: A file the router would refuse fails the deploy before anything is written
     Given a router config file with a procedure trigger and no model key parameter

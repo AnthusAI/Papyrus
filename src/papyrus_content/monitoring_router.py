@@ -520,6 +520,12 @@ def validate_procedure_triggers(publication_id: str, entry: dict) -> list[dict]:
     parameter = entry.get("openaiKeyParameter")
     if triggers and not SSM_PARAMETER.match(str(parameter or "")):
         raise ValueError(f"router publication {publication_id} needs openaiKeyParameter for its procedure triggers")
+    # The runner reads the site's agent policy from <siteBucket>/tenants/<tenantId>/ before every run and refuses a wake that does not say
+    # where it is (no_site_policy). A trigger on a publication that names neither would only ever be refused, so the config is refused instead.
+    missing = [name for name in ("tenantId", "siteBucket") if not entry.get(name)]
+    if triggers and missing:
+        raise ValueError(f"router publication {publication_id} has procedure triggers but no {' or '.join(missing)}: "
+                         "the procedure runner refuses every wake that does not say where the site's agent policy is (no_site_policy)")
     return triggers
 
 

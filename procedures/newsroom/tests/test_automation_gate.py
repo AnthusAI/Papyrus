@@ -42,7 +42,7 @@ class SiteClient:
 
 def sweep(table, client, *, now=NOW + 60, started=None):
     started = [] if started is None else started
-    result = run_router(RouterStore(table), "ttab", now=now, cyclotron=None, deliver=Delivery(), appsync=lambda endpoint: client,
+    result = run_router(RouterStore(table), "ttab", now=now, cyclotron=None, deliver=Delivery(), appsync=lambda endpoint, tenant=None: client,
                         start_procedure=started.append, context_receipt=lambda c, p: {"contextHash": "h", "reason": None})
     return result, started
 
@@ -96,7 +96,7 @@ def test_a_failure_while_counting_runs_starts_as_before():
         raise RuntimeError("Query denied")
     store.query_prefix = broken
     started = []
-    result = run_router(store, "ttab", now=NOW + 60, cyclotron=None, deliver=Delivery(), appsync=lambda e: SiteClient([automation()]),
+    result = run_router(store, "ttab", now=NOW + 60, cyclotron=None, deliver=Delivery(), appsync=lambda e, tenant=None: SiteClient([automation()]),
                         start_procedure=started.append, context_receipt=lambda c, p: {"contextHash": "h", "reason": None})
     assert result["counts"]["proceduresStarted"] == 2 and all("timeoutSeconds" not in request for request in started)
 
@@ -120,7 +120,7 @@ def test_a_skipped_item_is_not_started_later_by_the_same_trigger():
     sweep(table, SiteClient([automation(enabled=False)]))
     router = Router(RouterStore(table), __import__("papyrus_content.monitoring_router", fromlist=["x"]).validate_router_config(
         table.items[("MONITOR#ttab", "CONFIG#router")]), monitor_id="ttab", now=NOW + 120, run_id="again", cyclotron=None,
-        appsync=lambda e: SiteClient([automation(enabled=True)]), start_procedure=lambda request: None)
+        appsync=lambda e, tenant=None: SiteClient([automation(enabled=True)]), start_procedure=lambda request: None)
     from papyrus_content.monitoring_cloud import DynamoStore
     disc = DynamoStore._clean(table.by_prefix("DISC#97752244-EXA_26#")[0])
     router.start_procedures(router.publications["distinctive"], disc, {"referenceId": "reference-again"})
@@ -152,7 +152,7 @@ def test_the_record_is_read_once_per_publication_and_not_when_the_reference_alre
     class ReusingDelivery(Delivery):
         def __call__(self, *args):
             return {**super().__call__(*args), "referenceReused": True}
-    run_router(RouterStore(triggered_table()), "ttab", now=NOW + 60, cyclotron=None, deliver=ReusingDelivery(), appsync=lambda e: reused,
+    run_router(RouterStore(triggered_table()), "ttab", now=NOW + 60, cyclotron=None, deliver=ReusingDelivery(), appsync=lambda e, tenant=None: reused,
                start_procedure=lambda request: None, context_receipt=lambda c, p: {"contextHash": "h", "reason": None})
     assert reused.reads == 0
 
@@ -173,7 +173,8 @@ def three_decisions():
     table = TriggerTable()
     table.items.update(scratch.items)
     table.put_item(direct_router_config(publications=[{"publicationId": "distinctive", "site": "distinctive-mark.com", "appsyncEndpoint": ENDPOINT,
-                                                       "openaiKeyParameter": KEY_PARAMETER, "procedureTriggers": [TRIGGER]}]))
+                                                       "openaiKeyParameter": KEY_PARAMETER, "procedureTriggers": [TRIGGER],
+                                                       "tenantId": "distinctive", "siteBucket": "distinctive-storage-bucket"}]))
     return table
 
 
@@ -253,7 +254,7 @@ def test_a_failing_retry_is_recorded_and_never_fails_the_sweep():
 
     def unavailable(request):
         raise RuntimeError("lambda throttled")
-    result = run_router(RouterStore(table), "ttab", now=NOW + 240, cyclotron=None, deliver=Delivery(), appsync=lambda e: site,
+    result = run_router(RouterStore(table), "ttab", now=NOW + 240, cyclotron=None, deliver=Delivery(), appsync=lambda e, tenant=None: site,
                         start_procedure=unavailable, context_receipt=lambda c, p: {"contextHash": "h", "reason": None})
     assert result["status"] in ("complete", "partial") and result["counts"]["procedureStartFailed"] >= 1
     assert "startFailed" in statuses(table)

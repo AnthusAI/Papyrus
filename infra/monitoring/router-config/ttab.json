@@ -1,0 +1,24 @@
+{
+  "decisions": "direct",
+  "enabled": true,
+  "mode": "live",
+  "publications": [
+    {
+      "appsyncEndpoint": "${AppSyncEndpoint:Distinctive}",
+      "openaiKeyParameter": "/amplify/shared/d2xke8ygmrzqpp/OPENAI_API_KEY",
+      "procedureTriggers": [
+        {
+          "input": {
+            "opinion_url": "{documentUrl}",
+            "proceeding": "{sourceIdPrefix}"
+          },
+          "procedureKey": "distinctive.ttab.ruling-analysis"
+        }
+      ],
+      "publicationId": "distinctive",
+      "site": "distinctive-mark.com",
+      "siteBucket": "amplify-d2xke8ygmrzqpp-ma-papyrusmediabucket0dab24-1kewhj8wwmhp",
+      "tenantId": "distinctive"
+    }
+  ]
+}
