@@ -129,4 +129,4 @@ def asked_schedule(context, first, second):
 
 @then("both commands are reads")
 def both_reads(context):
-    assert all(BY_PATH[("stories", word)].access == "read" for word in ("list-scheduled", "suggest-publish-time"))
+    assert all(BY_PATH[("stories", *words)].access == "read" for words in (("scheduled", "list"), ("times", "suggest")))

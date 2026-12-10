@@ -214,7 +214,7 @@ def no_unkeyed_tools(context):
     assert not {words for words in context.available if words.startswith(("assignments ", "reviews ", "knowledge "))}
     assert not context.available & {"stories evidence list", "stories concepts link", "stories references link"}
     assert context.help["assignments"]["ok"] is False and context.help["reviews"]["ok"] is False and context.help["knowledge"]["ok"] is False
-    assert "link-concept" not in context.help["stories"]["result"]["text"]
+    assert "concepts link" not in context.help["stories"]["result"]["text"]
     topics = {topic["name"] for topic in context.guides["result"]["topics"]}
     assert not topics & {"answer-reviews", "curate-knowledge"} and "getting-started" in topics, topics
 
