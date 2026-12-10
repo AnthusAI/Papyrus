@@ -160,7 +160,7 @@ class PlannedStoryImage:
     def filename(self) -> str:
         return self.local_path.name
 
-    def media_row(self, item_id: str) -> dict[str, Any]:
+    def media_row(self, item_id: str, uploader: dict | None = None) -> dict[str, Any]:
         """The ``MediaAsset`` the editor's ``uploadArticleImage`` creates for this file."""
         row: dict[str, Any] = {
             "id": media_id_for(item_id, self.src_path),
@@ -172,7 +172,7 @@ class PlannedStoryImage:
             "alt": self.filename,
             "metadata": to_aws_json(
                 {"srcPath": self.src_path, "sha256": self.sha256, "bytes": self.size, "contentType": self.content_type,
-                 **({"figure": self.figure} if self.figure else {})}
+                 **({"figure": self.figure} if self.figure else {}), **({"uploadProvenance": uploader} if uploader else {})}
             ),
         }
         if self.width is not None and self.height is not None:
@@ -190,8 +190,25 @@ class StoryImagePlan:
     front_matter: str | None = None  # the front matter with its card pictures moved to the stored paths (None: not given or nothing to move)
     front_matter_edits: list[tuple[str, str, str]] = field(default_factory=list)  # (key, was, now) of each card picture moved
 
+    uploaders: dict[str, dict] = field(default_factory=dict)
+
+    def retain_uploaders(self, rows: Iterable[dict[str, Any]]) -> None:
+        wanted = {image.src_path: image.sha256 for image in self.images}
+        for row in rows:
+            metadata = row.get("metadata")
+            if isinstance(metadata, str):
+                try:
+                    metadata = json.loads(metadata)
+                except ValueError:
+                    continue
+            if not isinstance(metadata, dict):
+                continue
+            source = metadata.get("srcPath")
+            if source in wanted and wanted[source] == metadata.get("sha256") and isinstance(metadata.get("uploadProvenance"), dict):
+                self.uploaders.setdefault(source, metadata["uploadProvenance"])
+
     def media_rows(self, item_id: str) -> list[dict[str, Any]]:
-        return [image.media_row(item_id) for image in self.images]
+        return [image.media_row(item_id, self.uploaders.get(image.src_path)) for image in self.images]
 
 
 def _is_local_reference(reference: str) -> bool:
@@ -279,6 +296,20 @@ def _attribute_span(directive: str, key: str) -> tuple[int, int, str] | None:
                 value = match.group("bare") or ""
             return match.start(), match.end(), value
     return None
+
+
+def body_image_sources(body: str) -> tuple[str, ...]:
+    """Return light and dark references in body image directives and Markdown images."""
+    sources = []
+    for _, _, kind, text in _scan_references(body):
+        if kind == "markdown":
+            sources.append(_MARKDOWN_IMAGE_RE.fullmatch(text)["src"])
+        else:
+            for attr in ("src", "srcDark"):
+                reference = _attribute_span(text, attr)
+                if reference and reference[2]:
+                    sources.append(reference[2])
+    return tuple(sources)
 
 
 def _dark_sibling(root: Path, reference: str) -> str | None:
@@ -593,10 +624,14 @@ def open_media_store(bucket: str | None = None, pool_id: str | None = None) -> A
 
 def upload_planned_images(plan: StoryImagePlan, store: Any) -> list[tuple[PlannedStoryImage, str]]:
     """Put every planned file in the store; an object already there with the same content is left alone."""
-    return [
-        (image, store.put(image.storage_path, image.local_path, content_type=image.content_type, sha256=image.sha256))
-        for image in plan.images
-    ]
+    from .story_provenance import current_provenance
+
+    uploads = [(image, store.put(image.storage_path, image.local_path, content_type=image.content_type, sha256=image.sha256))
+               for image in plan.images]
+    actor = current_provenance()
+    if actor:
+        plan.uploaders.update((image.src_path, actor) for image, outcome in uploads if outcome == "uploaded")
+    return uploads
 
 
 def plan_lines(plan: StoryImagePlan, item_id: str) -> list[str]:
