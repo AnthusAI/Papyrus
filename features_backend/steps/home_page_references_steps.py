@@ -215,7 +215,6 @@ def card_confidence(context, title: str, text: str, icon: str, filled: int) -> N
 def card_no_confidence(context, title: str) -> None:
     card = card_titled(context, title)
     assert "home-page-confidence" not in card and "gauge" not in card, card
-    assert "Accepted by an editor" in card, card
 
 
 @then('the card for "{title}" shows no confidence of any kind, though no person accepted it')
@@ -254,14 +253,10 @@ def no_borders(context) -> None:
     assert "<hr" not in context.site.text("front/index.html")
 
 
-@then('the card for "{title}" says it was accepted by an editor')
-def accepted_by_editor(context, title: str) -> None:
-    assert "Accepted by an editor" in card_titled(context, title)
-
-
-@then('the card for "{title}" says it was accepted automatically')
-def accepted_automatically(context, title: str) -> None:
-    assert "Accepted automatically" in card_titled(context, title)
+@then('the card for "{title}" does not say who accepted it')
+def not_who_accepted(context, title: str) -> None:
+    card = card_titled(context, title)
+    assert "Accepted by" not in card and "Accepted automatically" not in card and "home-page-actor" not in card, card
 
 
 @then("the identity scanner finds nothing in any rendered page")
