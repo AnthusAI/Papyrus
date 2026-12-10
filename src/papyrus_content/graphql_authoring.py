@@ -418,11 +418,12 @@ query PapyrusSchemaCheck($type: String!) {
 }
 """
 
-COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION = f"""
+# The optional `provenance` and `operationId` arguments (backends from 2026-12-08, #2273) are declared only when sent: a site
+# backend older than that has no StoryActorProvenanceInput type, and a document that merely declares it fails validation there.
+COMPLETE_MODEL_ATTACHMENT_UPLOAD_OPTIONAL = {"provenance": "StoryActorProvenanceInput", "operationId": "String"}
+COMPLETE_MODEL_ATTACHMENT_UPLOAD_TEMPLATE = """
 mutation CompleteModelAttachmentUpload(
-  $provenance: StoryActorProvenanceInput
-  $operationId: String
-  $uploadId: String!
+{declarations}  $uploadId: String!
   $ownerKind: String!
   $ownerId: ID!
   $ownerLineageId: ID
@@ -438,9 +439,7 @@ mutation CompleteModelAttachmentUpload(
   $status: String
 ) {{
   completeModelAttachmentUpload(
-    provenance: $provenance
-    operationId: $operationId
-    uploadId: $uploadId
+{arguments}    uploadId: $uploadId
     ownerKind: $ownerKind
     ownerId: $ownerId
     ownerLineageId: $ownerLineageId
@@ -459,6 +458,17 @@ mutation CompleteModelAttachmentUpload(
   }}
 }}
 """
+
+
+def complete_model_attachment_upload_mutation(sent: Any) -> str:
+    """The completeModelAttachmentUpload document declaring only the optional arguments in `sent`."""
+    names = [name for name in COMPLETE_MODEL_ATTACHMENT_UPLOAD_OPTIONAL if name in sent]
+    return COMPLETE_MODEL_ATTACHMENT_UPLOAD_TEMPLATE.format(
+        declarations="".join(f"  ${name}: {COMPLETE_MODEL_ATTACHMENT_UPLOAD_OPTIONAL[name]}\n" for name in names),
+        arguments="".join(f"    {name}: ${name}\n" for name in names))
+
+
+COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION = complete_model_attachment_upload_mutation(COMPLETE_MODEL_ATTACHMENT_UPLOAD_OPTIONAL)
 
 CREATE_MODEL_ATTACHMENT_DOWNLOAD_MUTATION = """
 mutation CreateModelAttachmentDownload($attachmentId: ID!) {
@@ -1674,7 +1684,7 @@ class PapyrusGraphQLAuthoringClient:
     def complete_model_attachment_upload(self, upload_id: str, attachment: dict[str, Any]) -> dict[str, Any]:
         variables = {"uploadId": upload_id, **model_attachment_upload_variables(attachment),
                      **{key: attachment[key] for key in ("provenance", "operationId") if attachment.get(key)}}
-        result = self.graphql(COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION, variables)
+        result = self.graphql(complete_model_attachment_upload_mutation(variables), variables)
         return result.get("completeModelAttachmentUpload") or {}
 
     def create_model_attachment_download(self, attachment_id: str) -> dict[str, Any]:
