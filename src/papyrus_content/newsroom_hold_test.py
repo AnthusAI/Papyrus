@@ -229,11 +229,11 @@ def test_the_targets_are_found_in_the_stack_and_every_stack_nested_in_it():
         return {"LogicalResourceId": physical, "PhysicalResourceId": physical, "ResourceType": kind, "LastUpdatedTimestamp": stamp, "ResourceStatus": "CREATE_COMPLETE"}
 
     cloudformation = session.stubbers["cloudformation"]
-    cloudformation.add_response("list_stack_resources", {"StackResourceSummaries": [summary("AWS::CloudFormation::Stack", "nested-data"), summary("AWS::S3::Bucket", "example-storage")]},
+    cloudformation.add_response("list_stack_resources", {"StackResourceSummaries": [summary("AWS::CloudFormation::Stack", "nested-data"), {**summary("AWS::S3::Bucket", "example-storage"), "LogicalResourceId": "SiteBucket397A1860"}]},
                                 {"StackName": "amplify-example-main"})
-    cloudformation.add_response("list_stack_resources", {"StackResourceSummaries": [summary("AWS::DynamoDB::Table", "Item-example"), {**summary("AWS::DynamoDB::Table", "Gone-example"), "ResourceStatus": "DELETE_COMPLETE"}],
+    cloudformation.add_response("list_stack_resources", {"StackResourceSummaries": [summary("Custom::AmplifyDynamoDBTable", "Item-example"), {**summary("Custom::AmplifyDynamoDBTable", "Gone-example"), "ResourceStatus": "DELETE_COMPLETE"}],
                                                          "NextToken": "more"}, {"StackName": "nested-data"})
-    cloudformation.add_response("list_stack_resources", {"StackResourceSummaries": [summary("AWS::DynamoDB::Table", "Reference-example"), summary("AWS::IAM::Role", "role")]},
+    cloudformation.add_response("list_stack_resources", {"StackResourceSummaries": [summary("Custom::AmplifyDynamoDBTable", "Reference-example"), summary("AWS::IAM::Role", "role")]},
                                 {"StackName": "nested-data", "NextToken": "more"})
     opened = aws.open_hold_session(session, "amplify-example-main", "us-east-1", "ACCOUNT")
     session.finish()
@@ -264,7 +264,7 @@ def test_the_command_prints_the_state_as_json():
     session.stubbers["sts"].add_response("get_caller_identity", {"Account": "ACCOUNT", "UserId": "x", "Arn": "arn:aws:iam::ACCOUNT:user/x"})
     stamp = datetime(2026, 12, 1, tzinfo=timezone.utc)
     session.stubbers["cloudformation"].add_response("list_stack_resources", {"StackResourceSummaries": [
-        {"LogicalResourceId": "t", "PhysicalResourceId": "Item-example", "ResourceType": "AWS::DynamoDB::Table", "LastUpdatedTimestamp": stamp, "ResourceStatus": "CREATE_COMPLETE"}]},
+        {"LogicalResourceId": "t", "PhysicalResourceId": "Item-example", "ResourceType": "Custom::AmplifyDynamoDBTable", "LastUpdatedTimestamp": stamp, "ResourceStatus": "CREATE_COMPLETE"}]},
         {"StackName": "amplify-example-main"})
     expect_read(session, TABLE, held_policy(target=TABLE))
     out = io.StringIO()
@@ -355,3 +355,43 @@ def test_the_banner_answer_needs_the_item_table_to_be_named():
 def test_a_refusal_already_turned_into_the_message_is_still_recognized_with_its_time():
     message = hold.hold_message(STARTED)
     assert hold.is_hold_refusal(message) and hold_refusal_text(f"GraphQL request failed: {message}") == message
+
+
+def resource(kind: str, logical: str, physical: str) -> dict[str, Any]:
+    return {"ResourceType": kind, "LogicalResourceId": logical, "PhysicalResourceId": physical}
+
+
+def test_only_the_newsroom_content_is_selected_from_a_deployed_backends_resources():
+    models = [resource("Custom::AmplifyDynamoDBTable", f"Model{number}Table", f"Model{number}-apiid-NONE") for number in range(51)]
+    resources = [
+        *models,
+        resource("AWS::DynamoDB::Table", "Transactions098C5767", "cli-transactions-table"),
+        resource("AWS::DynamoDB::Table", "PublicFormsLimits9FE0C14C", "public-forms-limits-table"),
+        resource("AWS::DynamoDB::Table", "StoryActivity1A2B3C4D", "story-activity-table"),
+        resource("AWS::DynamoDB::Table", "ReferenceWordTable5E6F7A8B", "reference-word-table"),
+        resource("AWS::DynamoDB::Table", "SomeModel0123ABCD", "Extra-apiid-NONE"),
+        resource("AWS::S3::Bucket", "SiteBucket397A1860", "site-bucket"),
+        resource("AWS::S3::Bucket", "papyrusMediaBucket0DAB24F8", "media-bucket"),
+        resource("AWS::S3::Bucket", "PapyrusCmsApiAmplifyCodegenAssetsAmplifyCodegenAssetsBucket77EB96CE", "codegen-bucket"),
+        resource("AWS::S3::Bucket", "modelIntrospectionSchemaBucketF566B665", "introspection-bucket"),
+    ]
+    selected = aws.discover_targets(resources, "us-east-1", "ACCOUNT")
+    names = {target.name for target in selected}
+    expected = {f"Model{number}-apiid-NONE" for number in range(51)} | {"story-activity-table", "reference-word-table", "Extra-apiid-NONE", "site-bucket", "media-bucket"}
+    assert names == expected
+    assert sum(target.kind == "table" for target in selected) == 54 and sum(target.kind == "bucket" for target in selected) == 2
+    assert not names & {"cli-transactions-table", "public-forms-limits-table", "codegen-bucket", "introspection-bucket"}
+
+
+def test_the_construct_ids_the_hold_selects_by_are_the_ones_the_typescript_defines():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    activity = (root / "amplify/data/story-activity.ts").read_text(encoding="utf-8")
+    word_index = (root / "amplify/functions/reference-word-index/wire.ts").read_text(encoding="utf-8")
+    site_bucket = (root / "amplify/publication/s3-projection.ts").read_text(encoding="utf-8")
+    storage = (root / "amplify/storage/resource.ts").read_text(encoding="utf-8")
+    assert 'new Table(scope, "StoryActivity"' in activity and "StoryActivity" in aws.PAPYRUS_CONTENT_TABLE_CONSTRUCT_IDS
+    assert 'new dynamodb.Table(tableStack, "ReferenceWordTable"' in word_index and "ReferenceWordTable" in aws.PAPYRUS_CONTENT_TABLE_CONSTRUCT_IDS
+    assert 'new s3.Bucket(scope, "SiteBucket"' in site_bucket and "SiteBucket" in aws.NEWSROOM_BUCKET_CONSTRUCT_IDS
+    assert 'name: "papyrusMedia"' in storage and "papyrusMediaBucket" in aws.NEWSROOM_BUCKET_CONSTRUCT_IDS

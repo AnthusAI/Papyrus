@@ -97,7 +97,7 @@ def command(argv: list[str], *, out: TextIO | None = None, session_factory: Call
         print(json.dumps(report.to_dict(), indent=2), file=out)
     else:
         tables = sum(1 for target in hold.targets if target.kind == "table")
-        print(f"Account {hold.account}, stack {hold.root_stack}: {len(hold.targets)} targets ({tables} tables, {len(hold.targets) - tables} buckets).", file=out)
+        print(f"Account {hold.account}, stack {hold.root_stack}: the newsroom's {tables} tables and {len(hold.targets) - tables} buckets.", file=out)
         for line in describe(report):
             print(line, file=out)
     return 1 if report.state == "partial" else 0

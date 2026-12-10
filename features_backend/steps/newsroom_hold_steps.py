@@ -90,8 +90,8 @@ class FakeS3:
 
 class FakeCloudFormation:
     def list_stack_resources(self, StackName, NextToken=None):
-        summaries = [{"ResourceType": "AWS::DynamoDB::Table", "PhysicalResourceId": name, "ResourceStatus": "CREATE_COMPLETE"} for name in TABLES]
-        summaries.append({"ResourceType": "AWS::S3::Bucket", "PhysicalResourceId": BUCKET, "ResourceStatus": "CREATE_COMPLETE"})
+        summaries = [{"ResourceType": "Custom::AmplifyDynamoDBTable", "LogicalResourceId": f"{name}Table", "PhysicalResourceId": name, "ResourceStatus": "CREATE_COMPLETE"} for name in TABLES]
+        summaries.append({"ResourceType": "AWS::S3::Bucket", "LogicalResourceId": "SiteBucket397A1860", "PhysicalResourceId": BUCKET, "ResourceStatus": "CREATE_COMPLETE"})
         return {"StackResourceSummaries": summaries}
 
 

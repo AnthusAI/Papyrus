@@ -7,6 +7,7 @@ never a target; a held site bucket stops the projection from writing anyway.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -23,6 +24,11 @@ from .newsroom_hold import (
 )
 
 TABLE_RESOURCE_TYPE = "AWS::DynamoDB::Table"
+MODEL_TABLE_RESOURCE_TYPE = "Custom::AmplifyDynamoDBTable"
+MODEL_TABLE_NAME_PATTERN = re.compile(r"-[a-z0-9]+-NONE$")
+#: The construct ids Papyrus gives its content tables and buckets in amplify/ (a test reads them from the TypeScript, so a rename fails it).
+PAPYRUS_CONTENT_TABLE_CONSTRUCT_IDS = ("StoryActivity", "ReferenceWordTable")
+NEWSROOM_BUCKET_CONSTRUCT_IDS = ("SiteBucket", "papyrusMediaBucket")
 BUCKET_RESOURCE_TYPE = "AWS::S3::Bucket"
 NESTED_STACK_RESOURCE_TYPE = "AWS::CloudFormation::Stack"
 FUNCTION_RESOURCE_TYPE = "AWS::Lambda::Function"
@@ -121,18 +127,38 @@ def walk_stack_tree(cloudformation: Any, root_stack: str) -> list[dict[str, Any]
     return found
 
 
+def logical_id_matches(logical_id: str, construct_ids: tuple[str, ...]) -> bool:
+    """CDK appends eight hex digits to a construct's id to make the logical id, so ``StoryActivity`` is ``StoryActivity9FE0C14C``."""
+    return any(re.fullmatch(re.escape(construct) + r"[0-9A-F]{8}", logical_id) for construct in construct_ids)
+
+
+def is_newsroom_table(resource: dict[str, Any]) -> bool:
+    kind = resource.get("ResourceType")
+    if kind == MODEL_TABLE_RESOURCE_TYPE:
+        return True
+    if kind != TABLE_RESOURCE_TYPE:
+        return False
+    return logical_id_matches(str(resource.get("LogicalResourceId") or ""), PAPYRUS_CONTENT_TABLE_CONSTRUCT_IDS) or bool(MODEL_TABLE_NAME_PATTERN.search(str(resource.get("PhysicalResourceId") or "")))
+
+
+def is_newsroom_bucket(resource: dict[str, Any]) -> bool:
+    return resource.get("ResourceType") == BUCKET_RESOURCE_TYPE and logical_id_matches(str(resource.get("LogicalResourceId") or ""), NEWSROOM_BUCKET_CONSTRUCT_IDS)
+
+
 def discover_targets(resources: list[dict[str, Any]], region: str, account: str) -> list[HoldTarget]:
+    """The newsroom's content, chosen by name: the data model's tables, the Papyrus content tables, the media bucket and the site bucket. Sign-in and session tables
+    (CLI login, MCP grants, rate limits) and the codegen, introspection and deployment buckets are never held, so signing in keeps working."""
     targets: list[HoldTarget] = []
     for resource in resources:
         name = resource.get("PhysicalResourceId")
         if not name:
             continue
-        if resource.get("ResourceType") == TABLE_RESOURCE_TYPE:
+        if is_newsroom_table(resource):
             targets.append(HoldTarget("table", name, f"arn:aws:dynamodb:{region}:{account}:table/{name}"))
-        elif resource.get("ResourceType") == BUCKET_RESOURCE_TYPE:
+        elif is_newsroom_bucket(resource):
             targets.append(HoldTarget("bucket", name, f"arn:aws:s3:::{name}"))
     if not targets:
-        raise HoldError("The stack tree holds no DynamoDB table and no bucket. Is --outputs the backend's root stack, in this account and region?")
+        raise HoldError("The stack tree holds none of the newsroom's tables or buckets. Is --outputs the backend's root stack, in this account and region?")
     return sorted(targets, key=lambda target: (target.kind, target.name))
 
 
