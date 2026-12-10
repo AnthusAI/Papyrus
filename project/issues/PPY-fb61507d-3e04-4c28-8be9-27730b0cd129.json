@@ -17,10 +17,17 @@
       "text": "Core merged to develop 12:20 PM ET 12-10: AnthusAI/Papyrus#2416 (not released). MoM draft PR AnthusAI/Machines-on-Machines#494 (needs the release; awaiting Ryan's review of the LAN preview http://192.168.0.199:5498/findings/). Decision change during build: stock tiles stay byte-identical (no data-key); page.prominent_references takes keys, source addresses or records, so a hook can name stock tiles by their link. Follow-up PPY-d92841.",
       "created_at": "2026-12-10T17:21:05.122461Z",
       "comment_type": "default"
+    },
+    {
+      "id": "4f2fa390-3297-4661-9d4f-89d24c25f4f3",
+      "author": "home",
+      "text": "Ryan reviewed the LAN preview 12-10 (via coordinator): \"Aside from that [the stars and the auto-accepted badge] I like what I see.\" Findings newspaper-front layout APPROVED. Design decision 5 superseded, Ryan 12-10: \"Now we have a page layout that naturally features higher-quality references more prominently and so there is no need to show the star rating. And our system will never elevate the prominence of an accepted-automatically reference, so there is no longer any need to tag them as different.\" So no public Reference card prints stars, a data-stars attribute, a who-accepted line/badge, or a confidence on an accepted Reference (only a not-yet-accepted Reference shows confidence). Do not reintroduce. MoM #495 merged 12:36 PM ET; core AnthusAI/Papyrus#2423; MoM Findings fronts #494 rebased without stars/badge, waits on the Papyrus release (needs page.prominent_references). references.json still publishes stars (projection reads them); open question for Ryan.",
+      "created_at": "2026-12-10T17:44:26.361241Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T16:46:52.332414Z",
-  "updated_at": "2026-12-10T17:21:05.122781Z",
+  "updated_at": "2026-12-10T17:44:26.361986Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
