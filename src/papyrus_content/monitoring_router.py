@@ -161,7 +161,7 @@ PARTITION_COLLECTED = "collected"
 PARTITION_DRY_RUN = "dry-run-validated"
 PARTITION_DECIDED = "decided"
 DECISIONS = ("cyclotron", "direct", "hold")
-ROUTING_FINAL = ("routed", "refused", "uncertain", "error", "parked")
+ROUTING_FINAL = ("routed", "refused", "uncertain", "undecided", "error", "parked")
 NON_CONSUMING_REFUSALS = frozenset({"provider_key_unavailable", "request_ceiling_reached", "standing_capacity_reached"})
 STOP_CODES = frozenset({"provider_key_unavailable", "request_ceiling_reached", "standing_capacity_reached", "run_busy"})
 NOT_READY_CODE = "criteria_pending"   # typed form of the 409 below, accepted if Cyclotron ever sends it
@@ -202,6 +202,11 @@ DECISION_OVERDUE_SECONDS = 600
 #: lives on the job's pointer row (`nextPollAt`, `pollBackoffs`, indexed by `gsi1sk`), never on the 36 KB route, and a doorbell bypasses it.
 POLL_BACKOFF_FIRST = DECISION_OVERDUE_SECONDS
 POLL_BACKOFF_MAX = 6 * 3600
+#: A job still running this long after it was posted is given up: its story ends `undecided` (with the job and the reason on it), its pointer leaves
+#: the due index, and nothing asks the lab about it again. A healthy decision takes seconds; three days covers a lab outage over a long weekend,
+#: and by then a stuck job has had about 17 safety-net questions. Giving up stops only the questions: the job stays recorded on the story and its
+#: pointer stays (30 days), so a Decision Ready bell that comes later still delivers the decision and the story leaves `undecided`.
+DECISION_GIVE_UP_SECONDS = 3 * 86400
 PARTITION_JOB_POLLS = "job-polls"   # the `routing` GSI partition of the pointers of jobs still waiting for a decision, sorted by when each is next due
 PENDING_STATUSES = frozenset({"pending", "queued", "running", "accepted", "in_progress"})
 SOURCE_ID = re.compile(r"^[0-9A-Za-z_-]{1,64}$")
@@ -239,6 +244,10 @@ class StopSweep(Exception):
 
 class JobRunning(Exception):
     """A posted job has not finished. Not a run-stopping event: the story keeps its recorded job and is collected later."""
+
+
+class JobGivenUp(Exception):
+    """A posted job is still running past DECISION_GIVE_UP_SECONDS: the router stops asking the lab about it and the story ends `undecided`."""
 
 
 class NotPosting(Exception):
@@ -1150,6 +1159,13 @@ class RouterStore(DynamoStore):
                 return rows
             start = {"ExclusiveStartKey": result["LastEvaluatedKey"]}
 
+    def has_due_job(self, monitor_id: str, now: float) -> bool:
+        """Whether any job of the monitor is due for a safety-net check at `now`: one read of at most one index row."""
+        result = self.table.query(IndexName="routing", KeyConditionExpression="gsi1pk = :p AND gsi1sk <= :t",
+                                  ExpressionAttributeValues={":p": gsi_partition(monitor_id, PARTITION_JOB_POLLS), ":t": f"{_iso(int(now))}#~"},
+                                  ScanIndexForward=True, Limit=1)
+        return bool(result.get("Items"))
+
     def query_partition(self, partition: str, since: str | None = None) -> list[dict]:
         """Every row of the partition, oldest first, from the sparse `routing` GSI (all pages). With `since` (an ISO time in the sort key's
         format) only the rows whose sort key is at or after it: a range read, so older rows are never read at all."""
@@ -1490,7 +1506,7 @@ class Router:
         self._prefetched_references: dict[tuple[str, str], dict | None] = {}   # (publicationId, referenceId) -> row read in a batch of 25
         self._prefetched_relations: dict[tuple[str, str], list] = {}
         self.counts = {"examined": 0, "dryRunValidated": 0, "decided": 0, "delivered": 0, "routed": 0,
-                       "refused": 0, "uncertain": 0, "awaiting": 0, "error": 0, "backedOff": 0, "deliveryFailed": 0, "skippedNotReady": 0,
+                       "refused": 0, "uncertain": 0, "undecided": 0, "awaiting": 0, "error": 0, "backedOff": 0, "deliveryFailed": 0, "skippedNotReady": 0,
                        "parked": 0, "backfilled": 0, "proceduresStarted": 0, "procedureStartFailed": 0,
                        "procedureNotTriggered": 0, "procedureSkipped": 0, "procedureDeferred": 0, "procedureRetried": 0,
                        "enriched": 0, "enrichmentWaiting": 0, "curationCopied": 0, "curationCopyFailed": 0, "shortBodies": 0,
@@ -1554,6 +1570,15 @@ class Router:
             return True
         pointer = self.pointer(job_id)
         return pointer is None or int(pointer.get("nextPollAt", 0)) <= self.now
+
+    def ask_gate(self, job: dict):
+        """Before the lab is asked about a recorded job: JobRunning while it waits out its backoff (no call), JobGivenUp once it has run past
+        DECISION_GIVE_UP_SECONDS without a bell. A rung job is always asked: the bell says the decision is there, however late."""
+        if not self.job_due(job):
+            raise JobRunning()
+        if job.get("jobId") not in self.rung and self.now - int(job.get("postedAt", self.now)) >= DECISION_GIVE_UP_SECONDS:
+            raise JobGivenUp(f"the lab did not decide job {job.get('jobId')} within {DECISION_GIVE_UP_SECONDS // 86400} days of posting; "
+                             "no longer asked (a later Decision Ready bell still delivers it)")
 
     def postpone(self, job_id: str, disc: dict):
         """The lab answered 'not done': the job's next safety-net check waits POLL_BACKOFF_FIRST * 2**n seconds (n = checks so far), up to
@@ -2157,6 +2182,8 @@ class Router:
         route["publications"] = {pid: {"label": c["label"], "delivered": False, "attempts": 0}
                                  for pid, c in checked.items() if c["label"] == self.publications[pid]["positiveLabel"] or selected_lane(disc)}
         route.pop("nextAttemptAt", None)
+        if (route.get("final") or {}).get("routing") == "undecided":
+            route.pop("final")   # a late bell brought the decision of a job that was given up: the story is decided after all
         self.save(route)
         self.counts["decided"] += 1
 
@@ -2235,8 +2262,7 @@ class Router:
                 self.save(route)
                 self.point_at(job_id, disc)
         if response is None:
-            if not self.job_due(stored):
-                raise JobRunning()   # still inside its own backoff: no call to the lab
+            self.ask_gate(stored)   # still inside its own backoff, or given up: no call to the lab
             try:
                 response = self.cyclotron.poll_combined(stored["jobId"], wait=not self.nowait)
             except JobRunning:
@@ -2353,8 +2379,7 @@ class Router:
             jobs[pub_id]["ended"] = self.ended_record(self._ended_jobs[jobs[pub_id]["jobId"]])   # another binding of the same combined job just learned it ended
             self.save(route)
             raise JobEnded(jobs[pub_id]["ended"]["code"])
-        if not self.job_due(jobs[pub_id]):
-            raise JobRunning()   # still inside its own backoff: no call to the lab
+        self.ask_gate(jobs[pub_id])   # still inside its own backoff, or given up: no call to the lab
         try:
             if job_via(route, jobs[pub_id]) == VIA_DECISIONS:
                 # a combined job lives behind GET /machine/decisions/{jobId}; the per-publication route would 404 it
@@ -2701,6 +2726,8 @@ class Router:
             self.counts["routed"] += 1
         except JobRunning:
             return AWAITING
+        except JobGivenUp as error:
+            self.finish(disc, route, "undecided", str(error))
         except (NotPosting, EnrichmentPending):
             return None
         except AllBindingsNotReady:
@@ -3595,14 +3622,16 @@ def monitor_roster() -> tuple[str, ...]:
     return tuple(line for line in lines if line)
 
 
-def held_settling_monitors(store) -> list[str]:
-    """The roster's monitors whose stored config is live, enabled and holds decisions with a cyclotron block: the ones with jobs left to settle."""
-    held = []
+def monitors_with_due_jobs(store, now: float) -> list[str]:
+    """The roster's monitors whose stored config is live and enabled with a cyclotron block, held or not, and that have a job due for a safety-net
+    check now: the ones a collect has work for. A monitor with nothing due costs one key read and one one-row index read, and no invocation."""
+    due = []
     for monitor_id in monitor_roster():
         raw = store.get_router_config(monitor_id) or {}
-        if raw.get("decisions") == "hold" and isinstance(raw.get("cyclotron"), dict) and raw.get("mode") == "live" and raw.get("enabled", True) is not False:
-            held.append(monitor_id)
-    return held
+        if isinstance(raw.get("cyclotron"), dict) and raw.get("mode") == "live" and raw.get("enabled", True) is not False \
+                and store.has_due_job(monitor_id, now):
+            due.append(monitor_id)
+    return due
 
 
 DECISION_SOURCE, DECISION_DETAIL_TYPE = "cyclotron.lab", "Decision Ready"
@@ -3781,7 +3810,7 @@ def invoke_self(context, payload: dict) -> None:
 @request_meter.metered_handler("router")
 def handler(event, context):
     """EventBridge Scheduler entry point. `{"task": "route"|"collect"|"backfill-job-pointers"|"feedback"|"monitor-stories"|"auto-accept"|"research-assignments"|"cyclotron-status"|"suggest-unchecked"}` limits the pass (operator debugging).
-    `{"task": "collect", "heldMonitors": true}` starts one collect per held monitor with a cyclotron block (the settle-only schedule).
+    `{"task": "collect", "allMonitors": true}` starts one collect per live Cyclotron monitor that has a job due (the safety-net schedule).
     `{"task": "monitor-stories"|"auto-accept"|"research-assignments", "monitorId": "hn", "publicationId": "anth-us"}` runs only that publication, with the whole time budget and its own lock;
     without a publicationId the task only fans out one such invocation per publication."""
     import boto3  # provided by the Lambda runtime
@@ -3824,9 +3853,9 @@ def handler(event, context):
         raise ValueError("planId must be a plan's id")
     if "maxDecisions" in event and (not isinstance(cap, int) or isinstance(cap, bool) or cap < 1):
         raise ValueError("maxDecisions must be a positive integer")
-    if event.get("task") == "collect" and event.get("heldMonitors") is True:
-        # The held monitors' safety-net collect: one collect per held monitor that has a cyclotron block, each in its own invocation (own time budget and lock).
-        started = held_settling_monitors(store)
+    if event.get("task") == "collect" and event.get("allMonitors") is True:
+        # The safety-net collect: one collect per live Cyclotron monitor with a job due, each in its own invocation (own time budget and lock).
+        started = monitors_with_due_jobs(store, time.time())
         for monitor_id in started:
             invoke_self(context, {"task": "collect", "monitorId": monitor_id})
         print(json.dumps({"collect": "fanned-out", "monitors": started}))

@@ -178,7 +178,7 @@ Parameters:
     Default: ENABLED
     AllowedValues: [ENABLED, DISABLED]
     Description: >-
-      The decision collector, apart from the monitors: the Decision Ready doorbell and the 2-minute collect schedule. Collect posts
+      The decision collector, apart from the monitors: the Decision Ready doorbell and the collect schedules (HN every 2 minutes, every live Cyclotron monitor every 15). Collect posts
       nothing new; it delivers the Cyclotron decisions on jobs already posted, so it can run while ScheduleState keeps the monitors off.
   EditorUserPoolArns:
     Type: CommaDelimitedList
@@ -2067,16 +2067,16 @@ Resources:
     Properties:
       Name: papyrus-monitoring-held-router-collect
       Description: >-
-        Safety net for the held monitors (decisions "hold" with a cyclotron block): every 15 minutes, one collect per held monitor (read from the router config roster and the stored configs), each in its own
-        invocation, delivers the decisions on the Cyclotron jobs they posted before the hold. The Decision Ready doorbell delivers each job as it
-        finishes; this catches a bell that was missed. It posts nothing and the monitors' own schedules stay off (DecisionCollectionState, not ScheduleState).
+        Safety net for every live Cyclotron monitor, held or not: every 15 minutes, one collect per monitor that has a job overdue (read from the
+        router config roster, the stored configs and the due index), each in its own invocation. The Decision Ready doorbell delivers each job as it
+        finishes; this catches a bell that was missed. It posts nothing and follows DecisionCollectionState, not ScheduleState.
       ScheduleExpression: rate(15 minutes)
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref DecisionCollectionState
       Target:
         Arn: !GetAtt RouterFunction.Arn
         RoleArn: !GetAtt RouterScheduleRole.Arn
-        Input: '{"task":"collect","heldMonitors":true}'
+        Input: '{"task":"collect","allMonitors":true}'
         RetryPolicy:
           MaximumEventAgeInSeconds: 600
           MaximumRetryAttempts: 0

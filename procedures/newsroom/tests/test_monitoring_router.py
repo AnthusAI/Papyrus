@@ -597,18 +597,19 @@ def test_pending_job_is_resumed_by_polling_only(table):
     assert routing_of(table)["DISC#101#000001"] == "routed"
 
 
-def test_a_long_pending_job_is_never_finalized_and_is_collected_when_the_lab_completes(table):
+def test_a_long_pending_per_publication_job_is_given_up_at_its_deadline_and_never_asked_again(table):
     store, cyclotron = setup_router(table)
     cyclotron.pending_polls = 10_000
     go(table, store, cyclotron, now=2000)
-    assert not hasattr(mr, "MAX_PENDING_JOB_SECONDS")
-    go(table, store, cyclotron, now=2000 + 30 * 86400, task="collect")   # a month later, still pending
+    assert not hasattr(mr, "MAX_PENDING_JOB_SECONDS")             # the old error-making age limit stays gone
+    go(table, store, cyclotron, now=2000 + mr.DECISION_GIVE_UP_SECONDS - 1, task="collect")
     assert routing_of(table)["DISC#101#000001"] == "collected"
-    assert "final" not in table.items[("MONITOR#hn", "ROUTE#101#000001")]
-    cyclotron.pending_polls = 0
+    go(table, store, cyclotron, now=2000 + mr.DECISION_GIVE_UP_SECONDS + mr.POLL_BACKOFF_MAX, task="collect")
+    assert routing_of(table)["DISC#101#000001"] == "undecided"
+    assert table.items[("MONITOR#hn", "ROUTE#101#000001")]["final"]["routing"] == "undecided"
+    asked = len(cyclotron.calls)
     go(table, store, cyclotron, now=2000 + 31 * 86400, task="collect")
-    assert routing_of(table)["DISC#101#000001"] == "routed"
-    assert len(cyclotron.posts()) == 3
+    assert len(cyclotron.calls) == asked and len(cyclotron.posts()) == 3
 
 
 def test_reopen_stale_finals_restores_only_the_age_limit_finals_and_the_collector_delivers_them(table3):
@@ -3441,13 +3442,16 @@ def test_the_pointer_backfill_covers_a_held_monitors_jobs(table3):
     assert bell(table3, store, cyclotron, "cjob-0")["collected"]["hn"] == "checked"
 
 
-def test_the_held_collect_schedule_starts_one_collect_per_held_monitor_with_a_cyclotron_block(monkeypatch, table):
+def test_the_safety_net_schedule_starts_one_collect_per_live_cyclotron_monitor_with_a_job_due(monkeypatch, table):
     started = []
-    for monitor in ("web-shipped", "papers-arxiv-security"):
-        table.put_item(router_config(decisions="hold") | {"pk": f"MONITOR#{monitor}"})
+    for monitor in ("web-shipped", "papers-arxiv-security", "web-anth-us"):
+        table.put_item(router_config(decisions="hold" if monitor == "web-shipped" else "cyclotron") | {"pk": f"MONITOR#{monitor}"})
     blockless = router_config(decisions="hold") | {"pk": "MONITOR#web-distinctive"}
     del blockless["cyclotron"]
     table.put_item(blockless)
+    for monitor in ("web-shipped", "papers-arxiv-security", "web-distinctive"):   # one overdue job each; web-anth-us has nothing due
+        table.put_item(mr.job_pointer(monitor, f"job-{monitor}", {"sourceId": "1", "revision": 1}, 0, next_poll_at=1000))
+    table.put_item(mr.job_pointer("web-anth-us", "job-later", {"sourceId": "2", "revision": 1}, 0, next_poll_at=4_000_000_000))
     monkeypatch.setattr(mr, "invoke_self", lambda context, payload: started.append(payload))
     real_store = mr.RouterStore(table)
     monkeypatch.setattr(mr, "RouterStore", lambda t: real_store)
@@ -3455,9 +3459,10 @@ def test_the_held_collect_schedule_starts_one_collect_per_held_monitor_with_a_cy
                                                               "client": staticmethod(lambda n: None)}))
     monkeypatch.setenv("TABLE_NAME", "t")
     monkeypatch.setattr(mr.agent_wakes, "wake_sender", lambda: None)
-    out = mr.handler({"task": "collect", "heldMonitors": True}, None)
-    assert started == [{"task": "collect", "monitorId": "papers-arxiv-security"}, {"task": "collect", "monitorId": "web-shipped"}]   # hn (not held) and web-distinctive (no block) are left out
+    out = mr.handler({"task": "collect", "allMonitors": True}, None)
+    # held or not, a live Cyclotron monitor with a job due is collected; web-anth-us (nothing due) and web-distinctive (no block) are not invoked
+    assert started == [{"task": "collect", "monitorId": "papers-arxiv-security"}, {"task": "collect", "monitorId": "web-shipped"}]
     assert out["status"] == "fanned-out"
     template = (Path(__file__).resolve().parents[3] / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
     schedule = template.split("  HeldRouterCollectSchedule:")[1].split("\n\n")[0]
-    assert "State: !Ref DecisionCollectionState" in schedule and '"heldMonitors":true' in schedule
+    assert "State: !Ref DecisionCollectionState" in schedule and '"allMonitors":true' in schedule

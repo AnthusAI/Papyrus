@@ -21,25 +21,9 @@ def step_other(context):
     finalize(context, 102, "lab does not know the job posted for this story (404 after a re-post)")
 
 
-@when("the collector runs a month later while the lab is still working")
-def step_month(context):
-    route_run(context, now=2000 + 30 * 86400, task="collect")
-
-
-@when("the lab has answered and the collector runs a day later")
-def step_day_later(context):
-    context.cyclotron.polls_needed = 0
-    route_run(context, now=2000 + 31 * 86400, task="collect")
-
-
 @when("the reopen-stale-finals task runs")
 def step_reopen(context):
     route_run(context, now=2100, task="reopen-stale-finals")
-
-
-@then("no story has a final outcome")
-def step_no_final(context):
-    assert not [k for k, v in context.table_.items.items() if k[1].startswith("ROUTE#") and v.get("final")]
 
 
 @then("the task reports one story reopened")

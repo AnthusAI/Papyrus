@@ -638,10 +638,18 @@ new, so the decisions on jobs already posted are delivered even while the monito
   one asked again removes its `final` by hand, as for any refusal. A monitor that is only `holdDecisions: true` keeps the live behaviour (drop, re-post
   once the hold is lifted).
 - **Doorbell.** The roster `infra/monitoring/router-config/monitors.txt` (shipped in the router zip, read by `monitor_roster()`) lists every monitor that can hold a router config, so a bell for a `web-*` or `papers-*` job finds its pointer. Add a new monitor there.
-- **Safety net.** `papyrus-monitoring-held-router-collect` (`rate(15 minutes)`, state `DecisionCollectionState`) invokes the router with
-  `{"task":"collect","heldMonitors":true}`; the handler reads each roster monitor's stored config and starts one `collect` per monitor that is live,
-  enabled and `decisions: "hold"` with a cyclotron block, each in its own invocation (own lock and time budget). The template names no monitor: a monitor
-  that is held later is picked up from its stored config.
+- **Safety net.** `papyrus-monitoring-held-router-collect` (`rate(15 minutes)`, state `DecisionCollectionState`; the name is older than what it
+  does) invokes the router with `{"task":"collect","allMonitors":true}`; the handler reads each roster monitor's stored config and starts one
+  `collect` per monitor that is live and enabled with a cyclotron block, held or not, **and has a job due** in its due index (one key read and one
+  one-row index read per monitor; a monitor with nothing due costs no invocation). Each collect runs in its own invocation (own lock and time
+  budget). The template names no monitor. Before PPY-967fda this schedule covered only held monitors, so once the holds were lifted on 2026-12-10
+  a live `web-*` or `papers-*` monitor whose bell was lost waited for its next route pass, and a job older than `postSinceHours` was never asked
+  about again. HN keeps its own 2-minute collect as well; the router lock keeps the two from running at once.
+- **Giving up (PPY-967fda).** A job still running `DECISION_GIVE_UP_SECONDS` (three days) after it was posted is given up the next time it is
+  due: no call is made, the story ends `final.routing: "undecided"` with the reason (`the lab did not decide job <id> within 3 days ...`), the
+  discovery leaves the `collected` partition, the pointer leaves the due index, and the run summary counts it under `undecided`. Nothing asks the
+  lab about it again. The job stays on the story and its pointer stays (30-day TTL), so a Decision Ready bell that arrives later still delivers
+  the decision and removes the `undecided` final. With the 6-hour backoff cap a stuck job costs about 17 questions before it is given up.
 - **Pointers for jobs posted before the due index existed.** The safety-net collect finds overdue jobs only through the due index on the job pointers
   ([doorbell](#decision-ready-events)), so a job whose pointer lacks it is never asked about by the collect, and no longer by the route pass either
   once its pointer exists without a due time. The `backfill-job-pointers` task is per monitor and works for a held one (it reads the sparse
