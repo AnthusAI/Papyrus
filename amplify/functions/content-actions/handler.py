@@ -12,7 +12,7 @@ from papyrus_content.graphql_authoring import create_authoring_client
 from papyrus_content.tenant_context import acting_for, build_event_tenant_context, build_invocation_tenant_context, current_tenant_context
 from papyrus_content.markus_renderer.body_features import install_body_features
 from papyrus_content.markus_renderer.derive import derive_body
-from papyrus_content.projection.deploy_render import deploy_render, drift_metric_line, skipped_metric_line
+from papyrus_content.projection.deploy_render import deploy_render_shell, drift_metric_line, skipped_metric_line
 from papyrus_content.projection.lease import ProjectionLeaseHeld
 from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED, RESUME_AFTER, RUNNING, publish_jobs_from_environment
 from papyrus_content.projection.engine import project, project_all, project_item_pages
@@ -135,6 +135,10 @@ DRAIN_RESERVE_SECONDS = 45.0
 ITEM_PAGES_JOB = "__item-pages__"   # the follow-up that renders every item page: one queued run covers every publish before it
 
 
+# When this invocation ends (``time.time``), from its remaining time: a projection lease taken here never outlives it by more than the grace, so an
+# invocation stopped by its timeout (which runs no ``finally``) blocks the site for seconds instead of the lease's 30 minutes (PPY-664fac).
+INVOCATION_ENDS_AT: float | None = None
+LEASE_GRACE_SECONDS = 30.0
 INVOKED_FUNCTION_ARN: str | None = None   # this function's own ARN, from the invocation: the Scheduler's target (an environment variable of it would be a circular reference)
 
 
@@ -240,7 +244,15 @@ def run_reference_preview_task(client, task: dict, lambda_context=None) -> dict:
 def projection_context(client):
     context = context_from_environment(client)
     context.defer_follow_up = True
+    bound_lease_to_invocation(context)
     return context
+
+
+def bound_lease_to_invocation(context) -> None:
+    """The context's lease expires at most ``LEASE_GRACE_SECONDS`` after this invocation ends, however often it is renewed."""
+    lease = getattr(context, "lease", None)
+    if lease is not None and INVOCATION_ENDS_AT is not None and hasattr(lease, "expires_by"):
+        lease.expires_by = INVOCATION_ENDS_AT + LEASE_GRACE_SECONDS
 
 
 def bulk_projection_context(client):
@@ -485,14 +497,20 @@ def run_deploy_render_task(client) -> dict:
     if targeted_invalidation(os.environ):
         context.invalidate = None  # the default, "targeted": a deploy never purges; pages age out with the HTML lifetime (PPY-2745c1)
     try:
-        report = deploy_render(context)
+        # The static files and the listing pages now; every item page through the build queue, in parts, so no part outlasts this function.
+        report = deploy_render_shell(context)
     except ProjectionLeaseHeld as held:
         # Another projection (a page refresh, a publish) holds the site's lease and a whole-site render takes minutes, so waiting longer than the lease wait would
         # outlast this function. The deploy is not failed for it: the data is deployed, the holder is writing the same site, and the drift alarm is told.
         reason = f"another projection holds the lease until {held.expires_at:.0f} ({held.purpose}, {held.owner})"
         print(skipped_metric_line(reason))
         return {"ok": True, "skipped": reason}
-    after_release(publish_jobs_from_environment())   # publishes that arrived during the render were queued; build them now
+    jobs = publish_jobs_from_environment()
+    if jobs is None:
+        schedule_item_pages(None)
+    else:
+        jobs.request_pass(ITEM_PAGES_JOB)   # queued: the one drain below builds waiting stories first, then the item pages in parts
+    after_release(jobs)   # publishes that arrived during the render were queued; build them now
     print(drift_metric_line(report))
     if report.render.unpurged:
         schedule_unpurged_invalidation(report.render.unpurged)
@@ -579,6 +597,8 @@ def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_
         jobs.take(ITEM_PAGES_JOB)
         job_id = jobs.start(ITEM_PAGES_JOB, job_id)
     out_of_time = None if deadline is None else (lambda: time.monotonic() >= deadline)
+    if hasattr(context, "tolerate_unrenderable"):
+        context.tolerate_unrenderable = True   # one Story that cannot be rendered is reported, never a pass that fails for ever
     try:
         report = project_item_pages(context, except_item_id=except_item_id, after=resume_after, out_of_time=out_of_time)
     except Exception as error:
@@ -586,7 +606,7 @@ def build_item_pages_job(client, context, jobs, job_id: str | None, except_item_
             jobs.finish(ITEM_PAGES_JOB, job_id, ok=False, outcome={"error": f"{type(error).__name__}: {error}"[:1000]})
         raise
     if jobs is not None:
-        outcome = {"written": len(report.written), **({"error": "; ".join(report.errors)} if not report.ok else {})}
+        outcome = {"written": len(report.written), **({"unrenderable": report.unrenderable[:20]} if report.unrenderable else {}), **({"error": "; ".join(report.errors)} if not report.ok else {})}
         if not report.ok:
             jobs.finish(ITEM_PAGES_JOB, job_id, ok=False, outcome=outcome)
         elif report.resume_after:   # out of time: the next part goes on after the last item rendered
@@ -1386,8 +1406,10 @@ def metered_caller(event: dict) -> tuple[str, bool]:
 
 def handler(event, context=None):
     """One metered run per invocation: its AppSync requests are counted and summarised in one ``papyrus_request_summary`` log line (docs/request-meter.md)."""
-    global INVOKED_FUNCTION_ARN
+    global INVOKED_FUNCTION_ARN, INVOCATION_ENDS_AT
     INVOKED_FUNCTION_ARN = getattr(context, "invoked_function_arn", None)
+    remaining = getattr(context, "get_remaining_time_in_millis", None)
+    INVOCATION_ENDS_AT = time.time() + remaining() / 1000.0 if callable(remaining) else None
     caller, sweep = metered_caller(event)
     with request_meter.run(caller, emit="log", sweep=sweep):
         return _handle(event, context)

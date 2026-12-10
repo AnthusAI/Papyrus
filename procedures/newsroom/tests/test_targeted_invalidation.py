@@ -120,7 +120,7 @@ class HandlerTests(unittest.TestCase):
         report.to_dict.return_value = {}
         with mock.patch.dict(handler.os.environ, environment, clear=False), mock.patch.object(handler, "ensure_publication_from_environment"), mock.patch.object(
             handler, "ensure_default_editorial_policies"
-        ), mock.patch.object(handler, "projection_context", return_value=context), mock.patch.object(handler, "deploy_render", return_value=report) as render, mock.patch.object(
+        ), mock.patch.object(handler, "projection_context", return_value=context), mock.patch.object(handler, "deploy_render_shell", return_value=report) as render, mock.patch.object(
             handler, "drift_metric_line", return_value=""
         ):
             with dedicated_call():

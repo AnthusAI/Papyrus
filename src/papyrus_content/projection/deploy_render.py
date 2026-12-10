@@ -7,7 +7,7 @@ import os
 import time
 from dataclasses import dataclass, field, replace
 
-from .engine import ProjectionContext, ReconcileReport, project_all, reconcile, remove_superseded_pages
+from .engine import ProjectionContext, ReconcileReport, project_all, project_site_shell, reconcile, remove_superseded_pages
 from .model import ProjectionReport
 
 METRIC_NAMESPACE = "Papyrus/Projection"
@@ -74,6 +74,18 @@ def deploy_render(context: ProjectionContext) -> DeployRenderReport:
     A Story whose own content cannot be rendered does not fail the render: it is reported (``unrenderable``, and in the drift
     count the alarm watches) and the others are rendered. A failure of the platform (storage, the projector) still raises."""
     render = project_all(replace(context, tolerate_unrenderable=True))
+    drift = reconcile(context, dry_run=True)
+    removed = remove_superseded_pages(context, drift)
+    return DeployRenderReport(render=render, drift=drift, superseded_removed=removed)
+
+
+def deploy_render_shell(context: ProjectionContext) -> DeployRenderReport:
+    """The deploy render of the page-building function: the static files and the listing pages, then the same drift check as ``deploy_render``.
+
+    Rendering every item page as well took longer than the function may run on a large site (Machines on Machines, 2026-12-10: the render was
+    stopped at 900 seconds with nothing written and the lease held), so the function asks for the item-pages pass instead, which the build queue
+    does in parts. ``deploy_render`` (everything in one run) stays for a command-line run, which has no such limit."""
+    render = project_site_shell(replace(context, tolerate_unrenderable=True))
     drift = reconcile(context, dry_run=True)
     removed = remove_superseded_pages(context, drift)
     return DeployRenderReport(render=render, drift=drift, superseded_removed=removed)

@@ -433,3 +433,26 @@ def deploy_render_orphan(context, key: str) -> None:
 @then('the site bucket still holds "{key}"')
 def bucket_still_holds(context, key: str) -> None:
     assert key in context.s3.objects, list(context.s3.objects)
+
+
+@then('the deploy render report says the item "{slug}" drifted')
+def deploy_render_stale_item(context, slug: str) -> None:
+    drift = context.task_result["drift"]
+    assert drift["found"] is True and any(slug in item for item in drift["staleItems"]), context.task_result
+
+
+@then("the deploy queued the item-pages pass instead of rendering item pages itself")
+def deploy_queued_item_pages(context) -> None:
+    tasks = [invocation["Payload"]["projectionTask"] for invocation in context.lambda_client.invocations]
+    assert tasks and tasks[-1] == {"task": "item-pages", "exceptItemId": None}, tasks   # the deploy's own request, the last task it asked for
+    assert "articles/hello.html" not in context.s3.objects
+
+
+@when("the build queue runs the item-pages pass the deploy queued")
+def run_queued_item_pages(context) -> None:
+    task = context.lambda_client.invocations[-1]["Payload"]
+    with mock.patch.object(context.handler_module, "create_authoring_client", return_value=(context.client, {})), mock.patch(
+        "boto3.client",
+        side_effect=lambda name, **_kwargs: {"s3": context.s3, "cloudfront": context.cloudfront, "sqs": context.sqs, "lambda": context.lambda_client, "ssm": NoLockParameter()}[name],
+    ), mock.patch.dict("os.environ", context.environment, clear=False):
+        context.task_result = context.handler_module.handler(dict(task), None)
