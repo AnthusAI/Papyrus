@@ -710,8 +710,10 @@ papyrus guidelines save-version --kind agent-instructions --body-file ./agents.y
 - **Applying a picture** (`papyrus images apply C --story L --use cover --alt "..." --version-id V`). `--alt` is required and describes what the picture shows, written by someone who has seen it. Never copy the generation brief: it is an instruction to the image model ("No devils, horns..."), and alt text that is empty, equal to the brief or containing it is refused with `checks_failed`; the Story's `illustration` step stays open for a cover with such alt text. Apply leaves the picture `unreviewed` and opens a review request; `--reviewed` (a person says they looked) is the only way to `human-verified`, an agent that passes it gets `human_required`, and `images review --decision keep` is person-only. If you have not seen the picture, say so and let the review request carry it; do not invent alt text.
 - `--kind image` runs the image profile operations (the image style is read and saved here; `papyrus images resolve-style` resolves it for a use). With `--section` it reads and saves that section's image document, the section layer `papyrus images resolve-style` lays over the profile; a section without one keeps using its old visual style and visual guidance fields.
 
-## Announcements
-<!-- guide:announcements -->
+## Announcement commands in full
+<!-- guide:announcement-commands -->
+
+This is the command reference. For the whole feature (how Stories are chosen, review, scheduling, spacing, budget, hashtags, corrections, who may do what) run `papyrus guide announcements`; for a hand-written X thread run `papyrus guide x-threads`.
 
 ### Announce Stories on the publication's X account, safely
 **Lane:** editor (signed in with `papyrus login`). **Version:** the release after 5.107.2 that carries the announcement models; a site gets it with its data API deploy. `list-for-story`, `history`, `list-scheduled`, `explain`, `preview`, `show-settings` and `show-budget` only read (`preview` makes one model call to draft). `pause` and `resume` write at once, and so does `update-settings`, which only a person may call (an agent gets `human_required`) and only an admin may save. Nothing posts until Caducus's `x` channel is deployed on the site.

@@ -275,6 +275,8 @@ class Group:
     # --- CLI front end (PPY-6326a5 slice) ---
     # True: the papyrus CLI runs this whole group through the grammar. Set only in the group's own grammar/<group>.py.
     cli_migrated: bool = False
+    # The workflow guide that explains the whole group, printed as a "Recipe:" line at the end of the group's help (``papyrus guide NAME``).
+    guide: str = ""
 
 
 # --- CLI front end (PPY-6326a5 slice) -------------------------------------------------------------------------------------------------------------
@@ -334,6 +336,8 @@ class Verb:
     # AWS credentials (system pages project --from-dir DIR --out DIR).
     local_with: str = ""
     cloud_with: tuple[str, ...] = ()
+    # The workflow guide that teaches the whole flow this command is a step of, printed as a "Recipe:" line at the end of the command's help (``papyrus guide NAME``).
+    guide: str = ""
 
     def runs_locally(self, argv) -> bool:
         """True when this run touches nothing but local files: a local verb, or ``local_with`` given without any of ``cloud_with``."""

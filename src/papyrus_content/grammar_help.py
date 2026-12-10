@@ -53,6 +53,8 @@ def _layer_2(path: tuple[str, ...], runnable: Callable[[Verb], bool], surface: s
                                   *(_positional_label(item, positional_is_optional(verb, item)) for item in verb.positionals)])
                 lines += [f"  {words}  [{verb.access}]", f"    {verb.summary}"]
     lines += ["", f"Flags and examples: papyrus {' '.join(path[:1])} <command> --help"]
+    if group.guide and not sub:
+        lines.append(f"Recipe: papyrus guide {group.guide}")
     return "\n".join(lines)
 
 
@@ -84,7 +86,7 @@ def _layer_3(verb: Verb, surface: str = "mcp") -> str:
     tool = "papyrus" if verb.access == "read" else "papyrus_write"
     schema = verb_schema(verb, cli)
     if verb.cli_function:
-        return "\n".join([usage_line(verb), _cli_lane(verb), "", verb.help, "", "Flags: run with --help.", "", "Examples:", *(f"  {example}" for example in verb.examples)])
+        return "\n".join([usage_line(verb), _cli_lane(verb), "", verb.help, "", "Flags: run with --help.", "", "Examples:", *(f"  {example}" for example in verb.examples), *_recipe(verb)])
     lines = [usage_line(verb, cli), _cli_lane(verb) if cli else f"[{verb.access}] Run with {tool}. Lane: {verb.lane}.", "", verb.help, "", "Arguments:"]
     for item in verb.positionals:
         optional = positional_is_optional(verb, item)
@@ -95,7 +97,12 @@ def _layer_3(verb: Verb, surface: str = "mcp") -> str:
         required = name in schema["required"] or name in verb.required
         spelling = verb.cli_flags[name] if cli and name in verb.cli_flags else verb.flag_name(name)
         lines.append(f"  --{spelling}  {_describe(verb, name, rule, required, surface)}{' (command line only, never the hosted tools)' if cli and name in verb.cli_flags else ''}")
-    return "\n".join([*lines, "", "Examples:", *(f"  {example}" for example in verb.examples)])
+    return "\n".join([*lines, "", "Examples:", *(f"  {example}" for example in verb.examples), *_recipe(verb)])
+
+
+def _recipe(verb: Verb) -> list[str]:
+    """The closing line that points a command to the workflow guide it is a step of, the same line on the command line and on the hosted tools."""
+    return ["", f"Recipe: papyrus guide {verb.guide}"] if verb.guide else []
 
 
 def render_help(path: tuple[str, ...], runnable: Callable[[Verb], bool], *, surface: str = "mcp") -> str:
