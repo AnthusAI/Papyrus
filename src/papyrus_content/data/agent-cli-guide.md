@@ -6,17 +6,17 @@ Before invoking a command, declare who is doing the work: run `papyrus guide pro
 
 <!-- guide:top -->
 
-**Agents: read this file, or run `papyrus guide` (5.101+; on older versions read this file) (`papyrus guide --list` lists the tasks, `papyrus guide find` prints one section).** It is written so you never have to guess a flag.
+**Agents: read this file, or run `papyrus guide` (`papyrus guide --list` lists the tasks, `papyrus guide find` prints one section).** It is written so you never have to guess a flag.
 
-> **Maintainer note.** Whoever builds or changes a `papyrus` command updates the recipe for it in this file in the same pull request. The drift test (`procedures/newsroom/tests/test_agent_cli_guide.py`, specified by `features_backend/cli/agent-cli-guide.feature`) parses every fenced `papyrus ...` command below and fails CI when a command is not in the CLI's route table or when a `--flag` is not in that command's `--help` usage. Commands that are still in an open pull request sit in fences marked `pending` and in the test's `PENDING` list; remove both marks when the pull request merges. The usage text `--help` prints comes from the table in `src/papyrus/operator/command_usage.py`: change an entry in the same pull request when you change a command's flags (the drift test checks every `--flag` used here against it). After editing, copy the file to `src/papyrus_content/data/agent-cli-guide.md` (the copy `papyrus guide` prints; the same test fails when the two differ). Verified against Papyrus 5.100.0 on 2026-11-09 with a signed-in editor on `newsroom.machines-on-machines.anth.us`.
+> **Maintainer note.** Whoever builds or changes a `papyrus` command updates the recipe for it in this file in the same pull request. The drift test (`procedures/newsroom/tests/test_agent_cli_guide.py`, specified by `features_backend/cli/agent-cli-guide.feature`) parses every fenced `papyrus ...` command below and fails CI when a command is not in the CLI's route table or when a `--flag` is not in that command's `--help` usage. A command that is still in an open pull request sits in a fence marked `pending` and in the test's `PENDING` list; remove both marks when the pull request merges. The usage text `--help` prints comes from the table in `src/papyrus/operator/command_usage.py`: change an entry in the same pull request when you change a command's flags (the drift test checks every `--flag` used here against it). This file is the one copy: `papyrus guide` prints it. The guides in `src/papyrus_content/data/guides/` are the newer, workflow-first topics; keep a command's recipe in the guide it belongs to and point to it from the others instead of repeating it.
 
-Every recipe says its **lane** (editor, operator or both) and the **version** it needs. Commands print tab-separated lines; a JSON `papyrus_request_summary` line on standard error is the request meter and can be ignored.
+Every recipe says its **lane** (editor, operator or both). Commands print tab-separated lines; a JSON `papyrus_request_summary` line on standard error is the request meter and can be ignored.
 
 ## Orientation
 <!-- guide:orientation -->
 
 ### Version, sign-in and site
-**Lane:** both. **Version:** any.
+**Lane:** both.
 
 ```sh
 papyrus --version
@@ -65,7 +65,7 @@ Only these names exist; never invent one:
 | `tagged_with` | Story or Reference to a concept (`stories link-concept`, `references link-concept`) |
 | `uses_evidence` | Story to the Reference it uses (`stories link-reference`; roles `consulted`, `cited`, `based_on`) |
 
-Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`, `contradicts`) and Reference-to-concept links made by `references link` use `related_to`, the legacy name of `tagged_with` (`stories list-link-problems` reports it as "legacy: migrate").
+Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`, `contradicts`) and A Reference's or Story's tag on a concept is always written as `tagged_with`. Rows written before 2026-11-09 may still carry the legacy name `related_to` (`stories list-link-problems` reports them as "legacy: migrate"; an operator moves them with `papyrus knowledge concepts migrate-tags`).
 
 ### When in doubt
 1. Add `--dry-run` if the usage shows it.
@@ -79,7 +79,7 @@ Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`
 <!-- guide:find -->
 
 ### Search and list References
-**Lane:** editor. **Version:** the release after 5.174 (PPY-388a28). Read only.
+**Lane:** editor. Read only.
 
 ```sh
 papyrus references search agent memory --limit 10
@@ -103,7 +103,7 @@ papyrus references read-text REFERENCE_ID --json
 Prints `reference`, `url`, `source` (how it was captured, or `edited by editor`), `captured-at`, `total-characters`, `offset` and `returned`, `truncated`, any `note:` completeness warnings, `next: --offset N` (or `end of text`), then `---` and the text slice. **Read the captured text instead of fetching the page again.** The default slice is 20000 characters and `--length` takes 1 to 50000; read on with the `next:` offset. `--json` prints the same facts with `text`, `nextOffset` and `flags`. `truncated: yes` means the capture itself was cut: the reader takes about 400 KB of a page's HTML (PDFs up to 8 MB, a larger one fails as `too_large`), so a very long filing or a script-heavy page can arrive incomplete. When it is `yes`, or a `note:` says the text stops mid-sentence, do not rely on the end of the text: use the SEC JSON endpoints below, or ask for the page to be pasted. `No captured text is stored` means nothing was captured (a block page, a 403, or the router has not run yet: wait about five minutes after filing).
 
 ### List, search and read Stories
-**Lane:** editor. **Version:** the release after 5.174 (PPY-388a28) for `list` and `search`; `show` any. Read only.
+**Lane:** editor. Read only.
 
 ```sh
 papyrus stories list --type post --min-stars 3 --since 7d
@@ -142,7 +142,7 @@ papyrus knowledge proposals reject concept:person--ada-lovelace --revision 2026-
 A proposal is `concept:<node key>`, `relation:<relation id>` or `cluster:<proposal id>`. `show` prints the evidence: how many mentions are confirmed, and which Stories and References mention the concept. Approving a concept confirms the mentions found for it. A stale `--revision` is refused: read it again. An agent's decision is recorded as `ai`. `knowledge concepts merge DUPLICATE --into KEY --revision R` merges a duplicate and needs operator credentials (`papyrus --auth iam`).
 
 ### Suggested links for a Story
-**Lane:** both. **Version:** 5.101+ (PR #1341). Read only.
+**Lane:** both. Read only.
 
 ```sh
 papyrus stories suggest-links LINEAGE --kinds articles,posts,references --limit 10
@@ -152,7 +152,7 @@ papyrus stories suggest-links LINEAGE --include-linked --json
 Ranks published articles and posts and accepted References that share the Story's concepts (rare concepts count most), shows the shared concepts and the path, and prints the exact command that would link each one. Already linked items are left out unless `--include-linked`. It writes nothing: run the printed `stories link-story` command yourself.
 
 ### Suggested links for a Reference (operator only)
-**Lane:** operator. **Version:** any.
+**Lane:** operator.
 
 ```sh
 papyrus references suggest-links --corpus-id knowledge-corpus-ai-ml-research --reference-id REFERENCE_ID --dry-run
@@ -163,7 +163,7 @@ Needs the vector index. Signed in it fails with `Missing PAPYRUS_S3_VECTOR_INDEX
 ## File a Reference from URLs
 <!-- guide:file-reference -->
 
-The verified editor path for filing pending References. **Lane:** editor (works for the operator too). **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
+The verified editor path for filing pending References. **Lane:** editor (works for the operator too). **Writes:** yes; `--dry-run` previews.
 
 ```sh
 printf 'https://example.org/story-one\nhttps://example.org/story-two\n' > sources.txt
@@ -197,7 +197,7 @@ papyrus references list --status pending --limit 10
 <!-- guide:tag-and-link -->
 
 ### Tag a Reference or a Story with existing concepts
-**Lane:** both. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
+**Lane:** both. **Writes:** yes; `--dry-run` previews.
 
 ```sh
 papyrus references link-concept REFERENCE_ID --concept "License plate readers"
@@ -208,7 +208,7 @@ papyrus stories link-concept LINEAGE --concept "License plate readers"
 Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one**. An unknown name lists the closest accepted concepts; a concept already tagged prints `exists` and writes nothing. A name that two concepts share (`prompt injection` is both `topic--prompt-injection` and `editor_concept--prompt-injection`) is refused: pass the node key. A concept with no public wiki page prints a `warning` line (the tag is kept; the page just shows no link until a page exists). Output row: `references link-concept REFERENCE NODEKEY NAME [no public page] dry run|write|exists`.
 
 ### Create a concept while linking the first Reference
-**Lane:** editor. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
+**Lane:** editor. **Writes:** yes; `--dry-run` previews.
 
 ```sh
 papyrus references create-concept REFERENCE_ID --concept "License plate readers" --display-name "License plate readers" --dry-run
@@ -217,7 +217,7 @@ papyrus references create-concept REFERENCE_ID --concept "License plate readers"
 This is the only way an editor makes a concept from the CLI (a command-line command; the hosted tools never create a concept). For later References use `link-concept`, which never creates one and stops an unknown name with `No concept is named 'x'`.
 
 ### Link a Reference to another Reference
-**Lane:** editor. **Version:** 5.100.0.
+**Lane:** editor.
 
 ```sh
 papyrus references link-reference REFERENCE_A --to REFERENCE_B --predicate supports --note "Same case, second source"
@@ -226,14 +226,14 @@ papyrus references link-reference REFERENCE_A --to REFERENCE_B --predicate suppo
 Predicates: `related_to`, `cites`, `supports`, `contradicts`. There is no command to update or remove a link; running it again with the same predicate changes nothing (see "Not built yet").
 
 ### Link two concepts
-**Lane:** editor. **Version:** 5.100.0.
+**Lane:** editor.
 
 ```sh
 papyrus knowledge concepts link --key CONCEPT_KEY --to OTHER_CONCEPT_KEY --note "Why they relate" --dry-run
 ```
 
 ### Add an entity with its aliases, and merge a duplicate (operators)
-**Lane:** operator (`--auth iam`). **Version:** the release after 5.100. **Writes:** yes; `--dry-run` previews.
+**Lane:** operator (`--auth iam`). **Writes:** yes; `--dry-run` previews.
 
 ```sh
 papyrus knowledge concepts create --kind organization --name "National Transportation Safety Board" --alias NTSB --alias "The NTSB" --actor ai --dry-run
@@ -244,7 +244,7 @@ papyrus knowledge concepts merge person--musk --into person--elon-musk --revisio
 `add` creates the accepted entity or finds it, adds every `--alias`, and refuses a name that duplicates an accepted entity of the kind (it names the entity to use). When a name is also the name of an entity of another kind, or of a concept, the command tags the entity and the ones it shares the name with with the **Disambiguation** concept, in code, so do not tag by hand. `duplicates` only reads: it lists the pairs the duplicate rules catch and the `merge` command for each. `merge` supersedes the duplicate (`--from`), keeps its name and aliases on the entity that stays (`--into`) and moves its item mentions and relations; afterwards run `knowledge concepts write-registry`, `knowledge snapshot`, then `knowledge wiki sync` (the duplicate's page is left as it is: the sync never takes a page down). The knowledge run also asks the duplicate rules before it makes or accepts an entity: a candidate that is only another spelling is linked to the entity it duplicates and its name becomes an alias; one that only looks like a duplicate is held back with a proposal for a person.
 
 ### Link a Story to its References and to other Stories
-**Lane:** both. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
+**Lane:** both. **Writes:** yes; `--dry-run` previews.
 
 ```sh
 papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role cited --citation-key lemley2026
@@ -256,7 +256,7 @@ papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role consulted
 Roles: `consulted`, `cited`, `based_on`. `--citation-key KEY` stores the key on the link: `stories show` lists it beside the Reference, and the story-writing drafts cite the Reference by it. Give it when you link a Reference the body cites, using the key the body's citation uses; without it the link carries no key (`stories show` leaves the column empty) and the drafts make one from the Reference's lineage id. `stories create --reference ID` links `based_on` at creation. `link-story --reference` (see also) needs an **accepted** Reference: a pending one is refused and nothing is written. A link in either direction counts as the same link.
 
 ### Rate a Reference or a Story
-**Lane:** editor. **Version:** 5.100.0.
+**Lane:** editor.
 
 ```sh
 papyrus references set-rating REFERENCE_ID --version-id VERSION_ID --revision REVISION --stars 4
@@ -272,7 +272,7 @@ An agent never rates a Story: it suggests stars for a Story nobody has rated wit
 <!-- guide:write-story -->
 
 ### Create a Story
-**Lane:** both. **Version:** 5.100.0. **Writes:** yes, immediately (`stories create` has no `--dry-run`).
+**Lane:** both. **Writes:** yes, immediately (`stories create` has no `--dry-run`).
 
 ```sh
 papyrus stories create --title "Headline" --section security --stage reporting --summary "One sentence." --reference REFERENCE_ID
@@ -281,7 +281,7 @@ papyrus stories create --title "Headline" --section security --stage reporting -
 Prints `stories create created ITEM_ID`, `stories create lineage LINEAGE`, `stories create console ...` rows (show the editor that link: see below) and one `based on` line per Reference, then the reminder of the next procedure step. **Run it once**: each run makes a new Story. `--reference` is the id of the Reference the Story is based on; it is linked as `based_on`. `stories create` no longer opens an Assignment; make one with `papyrus assignments create`. `--stage` is `idea`, `assignment` or `reporting` (default `idea`); `--section` takes a section id, slug or name.
 
 ### Set the Story type (post or article)
-**Lane:** both. **Version:** 5.101.0. **Writes:** yes, immediately.
+**Lane:** both. **Writes:** yes, immediately.
 
 ```sh
 papyrus stories create --title "Headline" --type post --section security --stage reporting --summary "One sentence."
@@ -291,7 +291,7 @@ papyrus stories update LINEAGE --version-id <version-id> --revision <revision> -
 `stories create --type TYPE` sets the type at creation; without it the Story gets the site's default type, and the command warns when that is `untyped`, which cannot be published. `stories update` changes the type of a Story that is not published yet; a published Story is refused, because its page address depends on its type. The type is checked against the site's list when the CLI runs from the site checkout (or `PAPYRUS_SITE_STATIC_DIR` is set); otherwise it prints a note that the name was not checked. Check the result with `papyrus stories show LINEAGE` (the `signals` line shows `type`).
 
 ### List the versions
-**Lane:** both. **Version:** any. Read only.
+**Lane:** both. Read only.
 
 ```sh
 papyrus stories list-versions LINEAGE
@@ -300,7 +300,7 @@ papyrus stories list-versions LINEAGE
 Prints `stories list-versions N state time author reason ITEM_ID` per version, newest first; the last column is the version id (`LINEAGE-vN`) that `stories publish --version-id` takes.
 
 ### Pull the stored text
-**Lane:** both. **Version:** next release. Read only: it writes two local files and nothing to the Story.
+**Lane:** both. Read only: it writes two local files and nothing to the Story.
 
 ```sh
 papyrus stories export-files --story LINEAGE --body-file body.md --front-matter-file front.yaml
@@ -310,7 +310,7 @@ papyrus stories export-files --story LINEAGE --version 2 --body-file old-body.md
 Writes the stored body and front matter of the **current** version (the one `stories show` calls current), or with `--version N` of that exact immutable version (`stories list-versions` lists the numbers). Edit from these files, never from the live page or its Markdown twin: those have rewritten picture paths and no citation data. The files are exactly what `stories save-revision --body-file --front-matter-file` takes back, and a picture path in them is the stored path, which a save without `--images` keeps. Saving them unchanged still makes a new version (`save-version` never skips a save) whose text equals the one pulled. A Story with no stored front matter gets an empty front matter file. It prints `stories export-files LINEAGE version N ITEM_ID state body FILE front matter FILE` (`--json` prints the same facts as JSON). An unknown Story or version is an error and writes no file. Do not reach into `papyrus_content` internals to read a version.
 
 ### Save a version
-**Lane:** both (`save-revision-from-files`, which uploads pictures, needs the operator lane). **Version:** 5.100.0. **Writes:** yes, immediately (no `--dry-run`).
+**Lane:** both (`save-revision-from-files`, which uploads pictures, needs the operator lane). **Writes:** yes, immediately (no `--dry-run`).
 
 ```sh
 papyrus stories save-revision LINEAGE --version-id <version-id> --body-file body.md --reason "First draft"
@@ -344,7 +344,7 @@ The dek leaves out "Acme Corp's board" because the headline has just said it; th
 **A difference between the dek and the blurb is expected. A reviewer or proofreader must not report it as an inconsistency or an error.** The one defect is an identical copy: `papyrus stories check-lenses` raises a concern on check P2 when the dek and the blurb are word for word the same.
 
 ### Move a Story on the board
-**Lane:** both. **Version:** 5.100.0.
+**Lane:** both.
 
 ```sh
 papyrus stories move-stage LINEAGE --version-id <version-id> --revision <revision> --stage copywriting --reason "Draft saved"
@@ -356,7 +356,7 @@ papyrus stories update LINEAGE --version-id <version-id> --revision <revision> -
 **A published Story's slug.** On a site that addresses its Stories by slug a slug cannot change once the Story is published (`stories update` saves a new draft; its address moves only when that draft is published, and the old address stops working). On a site whose `projection.json` sets `urls.storyAddress` to `"id"` the public address is `/<base>/<id>/<slug>/` and the id alone selects the Story, so the slug can change at any time: no `--force` and no alias is needed, the old slug still serves the Story, and publishing the new version shows the new slug in the address and the canonical link.
 
 ### Show the editor the console link (required)
-**Lane:** both. **Version:** 5.101.0 and later for `papyrus links` and the `console` rows; the console address must be known. Read only.
+**Lane:** both. The console address must be known. Read only.
 
 **This is a required step.** Whenever you create a Story, save a version of one, or materially change one (or file or curate a Reference or Concept) for the editor, show the editor the console link to that exact item before you ask for anything, and certainly before you ask to publish. They review the draft in the web console, not on a production page.
 
@@ -379,7 +379,7 @@ Tell the editor, for example: `Draft v3 is ready to review: <story link> (built 
 <!-- guide:publish -->
 
 ### Publish a version
-**Lane:** both. **Version:** 5.100.0. **Writes:** yes; `--dry-run` previews.
+**Lane:** both. **Writes:** yes; `--dry-run` previews.
 
 ```sh
 papyrus stories publish LINEAGE --version-id LINEAGE-v3
@@ -388,20 +388,20 @@ papyrus stories publish LINEAGE --version-id LINEAGE-v3
 `--version-id` is the **current version** id (`LINEAGE-vN`, the one `stories show` prints); a stale one is refused. Stops with `[placeholder-slug]` for a placeholder address, `checklist-open` while procedure steps are open, and refuses an untyped Story. Close the checklist honestly first (see Checks).
 
 ### Retire a Story
-**Lane:** both. **Writes:** yes, immediately; `--dry-run` lists what would change and `--undo` brings the Story back. Not released yet: it ships with the next Papyrus release.
+**Lane:** both. **Writes:** yes, immediately; `--dry-run` lists what would change.
 
 Use it to take a published Story down for good. Papyrus keeps no redirects, so the Story's address answers not found; readers are not sent to another Story.
 
 ```sh
-papyrus stories retire LINEAGE --version-id <version-id> --revision <revision> [--reason TEXT] [--dry-run] [--undo]
+papyrus stories retire LINEAGE --version-id <version-id> --revision <revision> [--reason TEXT] [--dry-run]
 ```
 
-It removes any schedule the Story has first (a scheduled publish would bring it back), unpublishes the Story and moves it to the `retired` stage (every version stays). The Story leaves listings, the sitemap, feeds, public data and the cross-story boilerplate check. The command prints the pages written and the exact paths purged; it never purges more than the site's cap. It refuses a Story that was never published (spike it instead). The page work runs as a background job the command follows (the same job status as a publish), so it ends with the pages written, or with `still-running` and the command to check again, never with a timeout for work that went on; it reports a failure only when the job fails. Against a backend that predates this it fails at once and says to deploy one that includes PPY-f171b4.
+It removes any schedule the Story has first (a scheduled publish would bring it back), unpublishes the Story and moves it to the `retired` stage (every version stays). The Story leaves listings, the sitemap, feeds, public data and the cross-story boilerplate check. The command prints the pages written and the exact paths purged; it never purges more than the site's cap. It refuses a Story that was never published (spike it instead). The page work runs as a background job the command follows (the same job status as a publish), so it ends with the pages written, or with `still-running` and the command to check again, never with a timeout for work that went on; it reports a failure only when the job fails. Against a backend that predates it, it fails at once and says to deploy one that includes PPY-f171b4. The command line has no way to bring a retired Story back: `retire` takes only `--version-id`, `--revision`, `--reason` and `--dry-run`.
 
 Retiring also takes back what was announced about the Story (`withdrew` lines): every Announcement that is now only about retired Stories is withdrawn, Delivery by Delivery, as `papyrus announcements withdraw` does. A Delivery that has not gone is stopped. A post that already went on X is deleted by the site's own X channel, which this command line does not hold, so its line says `NOT withdrawn` and names the Delivery; it stays sent until the site's own stack withdraws it.
 
 ### Schedule a Story to publish later
-**Lane:** editor. **Writes:** yes, immediately (no `--dry-run`). Needs the site's `publication.timeZone` (a site without it answers `scheduling-off`). Not released yet: it ships with the next Papyrus release.
+**Lane:** editor. **Writes:** yes, immediately (no `--dry-run`). Needs the site's `publication.timeZone` (a site without it answers `scheduling-off`).
 
 Pin the Story's newest version to a time. At that time the site publishes exactly that version, once, by the normal publish path; the Story keeps its first publication date and the version records "scheduled by" you.
 
@@ -413,10 +413,10 @@ papyrus stories list-scheduled --story LINEAGE --states overdue
 papyrus stories suggest-publish-time --story LINEAGE
 ```
 
-A time without an offset is read in the publication's time zone and stored as a UTC instant; `2026-11-13T14:00:00Z` or `2026-11-13T09:00:00-05:00` is exact. A wall-clock time that does not exist there (the spring-forward gap) is refused (`nonexistent-time`); one that happens twice (fall back) is refused with both choices (`ambiguous-time`): type it again with the offset. A time that has passed is refused. A Story has one schedule; scheduling again moves it, and `--clear` removes it. Only the newest version can be scheduled. If a newer version is saved first, nothing is published: the schedule becomes `blocked` ("A newer version was saved after this was scheduled. Schedule it again.") and the site's editors get a flag in the Notification Center. Publishing the Story now, taking it down or retiring it removes its schedule. `schedule-list` shows each schedule's state: `scheduled`, `publishing`, `blocked`, or `overdue` (the time passed and it has not published: publish it now or schedule it again). `stories show` adds a `schedule` line (UTC time). The MCP tools are `stories_schedule` and `stories_schedule_list`, the same operations. Design and states: `docs/scheduled-publishing.md`.
+A time without an offset is read in the publication's time zone and stored as a UTC instant; `2026-11-13T14:00:00Z` or `2026-11-13T09:00:00-05:00` is exact. A wall-clock time that does not exist there (the spring-forward gap) is refused (`nonexistent-time`); one that happens twice (fall back) is refused with both choices (`ambiguous-time`): type it again with the offset. A time that has passed is refused. A Story has one schedule; scheduling again moves it, and `papyrus stories cancel-schedule LINEAGE` removes it. Only the newest version can be scheduled. If a newer version is saved first, nothing is published: the schedule becomes `blocked` ("A newer version was saved after this was scheduled. Schedule it again.") and the site's editors get a flag in the Notification Center. Publishing the Story now, taking it down or retiring it removes its schedule. `list-scheduled` shows each schedule's state: `scheduled`, `publishing`, `blocked`, or `overdue` (the time passed and it has not published: publish it now or schedule it again). `stories show` adds a `schedule` line (UTC time). The hosted tools take the same words (`stories schedule-publish`, `stories cancel-schedule`, `stories list-scheduled`). Design and states: `docs/scheduled-publishing.md`.
 
 ### Make the new page visible
-**Lane:** both. **Version:** 5.100.0.
+**Lane:** `system pages ...` is operator only (`papyrus --auth iam`; a signed-in editor session is refused); `stories refresh-page` runs on either.
 
 **Nothing purges the CDN when you publish.** The edge keeps a page for about five minutes (`s-maxage`), and batch pages refresh on their own. Purge only the one page being discussed with the editor, never batches, and never more than needed (a call over 25 paths is refused without `--force-paths N`; over 5 paths is a dry run until `--run`).
 
@@ -431,9 +431,10 @@ papyrus system pages inspect --story LINEAGE
 - `update-live` on a Story that was never published stops with `site_update_live: refused [not_found]: No published Story with lineage id ...`; publish first.
 - `update-live` re-projects one Story, purges exactly its pages and the index pages that list it (12 exact paths for a typical article) and checks the live page shows the new version. The dry run prints `site_update_live: ok (dry run: nothing written or invalidated)`, the pages and `invalidation: ok (dry-run), 12 paths`.
 - `rerender` is a job the CLI follows to the end: exit 0 done, 1 failed, 5 `STILL RUNNING, not failed` (the wait, `PAPYRUS_PROJECTION_TIMEOUT_SECONDS`, ran out) or `OUTCOME NOT KNOWN, not failed` (the start request got no answer). Never read exit 5 as failure and never start a second one: run the `rerender ... --status` command the output prints, which asks once where the job stands. It needs a backend with the async re-render handling (PPY-4611d5).
-- `rerender --no-invalidate` rebuilds the pages from the deployed hooks and **does not purge**; use it after link writes when the edge may wait five minutes. Once PR #1344 merges the link commands (`link-story`, `link-concept`, `link-reference`) re-render the published Stories whose page changed by themselves (never purging, a failure is only a warning, at most 20 per command) (there is no `--no-rerender`; see the recipe at the end of this section).
-- `refresh --path PATH` purges exact pages (both URL forms and the Markdown twin) and nothing else. Never `/*`.
-- `inspect-page` is read only: the record, the stored page and what the edge serves, with one verdict.
+- `rerender --no-invalidate` rebuilds the pages from the deployed hooks and **does not purge**; use it after link writes when the edge may wait five minutes. The link commands (`link-story`, `link-concept`, `link-reference`) re-render the published Stories whose page changed by themselves (never purging, a failure is only a warning, at most 20 per command); there is no `--no-rerender` on them.
+- `stories refresh-page LINEAGE` is the editor's way: it re-renders the Story's page and the index pages that list it and purges them; more than five paths are a dry run until you repeat it with `--confirm`.
+- `system pages inspect (--story LINEAGE | --path PATH)` is read only unless `--fix`: the record, the stored page and what the edge serves, with one verdict.
+- Purge only exact pages (both URL forms and the Markdown twin), never `/*`.
 
 The link commands (`link-story`, `link-concept`, `unlink-*`) re-render the affected published pages with no purge, so the change shows within about five minutes:
 
@@ -441,13 +442,13 @@ The link commands (`link-story`, `link-concept`, `unlink-*`) re-render the affec
 papyrus stories link-story LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"
 ```
 
-Until then run the `rerender` command above by hand after you link.
+A write that links nothing new re-renders nothing, so `rerender` by hand is only for a page that still looks stale.
 
 ## Checks
 <!-- guide:checks -->
 
 ### Check a draft before publishing
-**Lane:** both. **Version:** 5.100.0. Read only unless noted.
+**Lane:** both. Read only unless noted.
 
 ```sh
 papyrus guidelines run-editorial-checks --body-file body.md --story LINEAGE
@@ -471,7 +472,7 @@ papyrus stories complete-step LINEAGE --step copy_edit --state done --note "Chec
 - `stories next-steps` is the one answer about what remains: a `status` line (`complete`, `ready`, `blocked` or `stale`, and how many steps remain), a `step` line per step, a `version` line per checklist step, and a `remaining` line per step still to do, in order (`next` is the first). The Story's stored checklist decides each state; the records only add a `hint`. A review lens or the copy edit recorded against an earlier version reads `STALE: recorded against vN, story is now vM` and remains until you record it again for the current version. `13/13` and `status complete` mean nothing remains. `--json` has the same fields. There is no `stories checklist`: the checklist is `next` (read) and `step` (write). A skipped or not-applicable step needs `--reason`; a review step needs `--note` with the findings; use honest notes.
 
 ### Fact-check the citations
-**Lane:** both. **Version:** the first release after 5.153.0. The worklist reads only; `--record` writes unless `--dry-run`.
+**Lane:** both. The worklist reads only; `--record` writes unless `--dry-run`.
 
 ```sh
 papyrus stories check-facts --story LINEAGE --worklist-file answers.yaml
@@ -485,7 +486,7 @@ papyrus stories check-facts --story LINEAGE --record answers.yaml --agent "fact-
 - It cannot be marked done by hand, and changing a sentence or a citation leaves it open again (adding a picture does not). Publishing judges the version being published. Only a person records an exception: `stories complete-step LINEAGE --step fact_check --state skipped --reason "WHY"`. See `docs/story-procedure.md`, The Fact-check step.
 
 ### Measure a draft or a story
-**Lane:** both. **Version:** the first release after 5.127.0. Read only.
+**Lane:** both. Read only.
 
 ```sh
 papyrus stories measure-text --story LINEAGE
@@ -500,7 +501,7 @@ papyrus stories measure-text --story LINEAGE --json
 - The numbers are guidance for judging a piece before and after an edit. There are no limits: nothing is refused, blocked or required because of a number, so do not pad, cut or add links only to move one.
 
 ### Check the stage head index (operators)
-**Lane:** both. **Version:** the release after 5.101.0. **Writes:** only with `--apply`; a dry run otherwise.
+**Lane:** both. **Writes:** only with `--apply`; a dry run otherwise.
 
 ```sh
 papyrus stories backfill-head-index
@@ -513,7 +514,7 @@ papyrus stories backfill-head-index --apply --rate 5
 - On a site whose data API has no `headStageKey` yet the dry run counts every Story as needing it and `--apply` refuses: the site needs the backend deploy that adds the index first, and that deploy and the `--apply` run each need Ryan's approval.
 
 ### Translate a published Story (editors)
-**Lane:** both. The request is written on the site; the site's runner translates it. **Version:** the release after 5.112.1. **Writes:** yes, immediately (`stories localize` has no `--dry-run`).
+**Lane:** both. The request is written on the site; the site's runner translates it. **Writes:** yes, immediately (`stories localize` has no `--dry-run`).
 
 ```sh
 papyrus stories localize LINEAGE --language zh-Hans
@@ -524,7 +525,7 @@ papyrus stories localize LINEAGE --language zh-Hans
 - No translation is held or failed and no review request is raised: a run ends `saved` with the agent's summary as its reason (its turns, revisions and dismissals are in the version's provenance). `--ceiling-usd` is the run's budget: at it the run waits (`waiting`, nothing saved) and the next start resumes where it stopped. A long translation also stops itself before the runner's time limit with every turn stored and asks for its own next wake through the dispatcher, so it never ends timed out; cost above the learned band never stops a run. A translation an older release held is translated again.
 
 ### Correct a published translation (editors)
-**Lane:** either; the signed-in lane is the default. **Version:** the release after 5.112.1. **Writes:** yes, unless `--dry-run`.
+**Lane:** either; the signed-in lane is the default. **Writes:** yes, unless `--dry-run`.
 
 ```sh
 papyrus stories correct-translation --story LINEAGE --language es-419 --edits-file edits.json --edited-by "Person Name" --reason "why" --dry-run
@@ -537,7 +538,7 @@ papyrus stories correct-translation --story LINEAGE --language es-419 --edits-fi
 - Spec: `features_backend/translation/translation-correction.feature`. Design: docs/story-translation-procedure.md, "A person's correction".
 
 ### Attach finished copy as a Story's translation (editors)
-**Lane:** either; the signed-in lane is the default. **Version:** the release after 5.112.1. **Writes:** yes, unless `--dry-run`.
+**Lane:** either; the signed-in lane is the default. **Writes:** yes, unless `--dry-run`.
 
 ```sh
 papyrus stories import-translation --story LINEAGE --language zh-Hans --body-file zh.md --front-matter-file zh.yaml --written-by "Person or agent" [--drafting-by-ai] --reason "why" --dry-run
@@ -551,7 +552,7 @@ papyrus stories import-translation --story LINEAGE --language zh-Hans --body-fil
 - Spec: `features_backend/translation/translation-import.feature`. Design: docs/story-translation-procedure.md, "Finished copy written elsewhere".
 
 ### Translate a whole site, and translate on publish (operators)
-**Lane:** the operator lane (`--auth iam`) to run or publish here; `--dry-run` and `--automation` (queue only) on either. **Version:** the release after 5.112.1. **Writes:** yes, unless `--dry-run`.
+**Lane:** the operator lane (`--auth iam`) to run or publish here; `--dry-run` and `--automation` (queue only) on either. **Writes:** yes, unless `--dry-run`.
 
 ```sh
 papyrus stories localize-all --language es-419 --dry-run
@@ -571,7 +572,7 @@ papyrus guidelines set-languages --auto off
 - `papyrus guidelines set-languages --auto on --auto-automation ID` makes a site translate every Story into every enabled language when it is published or republished (setting `languages.auto` = `{enabled, automation, publish}`; off by default; `--auto-publish off` leaves clean translations for a person to publish). Setup and behaviour: docs/story-translation-procedure.md, "Translating on publish".
 
 ### Publish a translation (editors)
-**Lane:** both. **Version:** the release after 5.110.0. **Writes:** yes, unless `--dry-run`.
+**Lane:** both. **Writes:** yes, unless `--dry-run`.
 
 ```sh
 papyrus stories list-versions LINEAGE--es-419
@@ -594,7 +595,7 @@ papyrus stories backfill-decks
 - You do not need to run it after a deploy: the post-deploy render runs the same code once per site, before it renders (marker `_papyrus/migrations/item-decks.json` in the site store).
 
 ### Give every Item row its language (operators)
-**Lane:** both. **Version:** the release after 5.109.0. **Writes:** yes, unless `--dry-run`.
+**Lane:** both. **Writes:** yes, unless `--dry-run`.
 
 ```sh
 papyrus stories backfill-languages --dry-run
@@ -606,7 +607,7 @@ papyrus stories backfill-languages
 - You do not need to run it after a deploy: the post-deploy render runs the same code first, once per site, before it renders (a marker in the site store records that it is done). Run it by hand only to check (`--dry-run`) or on a backend without the post-deploy render. A row written later without a language is still refused, by the projection and by the editorial checks; the deploy does not repair it.
 
 ### Backfill published dates (operators)
-**Lane:** both. **Version:** the release after 5.101.0. **Writes:** only with `--apply`; a dry run otherwise.
+**Lane:** both. **Writes:** only with `--apply`; a dry run otherwise.
 
 ```sh
 papyrus stories backfill-published-dates
@@ -621,7 +622,7 @@ papyrus stories backfill-published-dates --apply --rate 5
 <!-- guide:figures -->
 
 ### Render a figure in light and dark
-**Lane:** both (it reads the signed-in site's design system and writes only local picture files). **Version:** the release after 5.101.0.
+**Lane:** both (it reads the signed-in site's design system and writes only local picture files).
 
 A figure is a folder with `figure.svg` (colors as `{role}` names, type as `t-<role>` classes) and `figure.json` (the acceptance criteria, alt text and caption; no credit, since our own figures carry none). The skill `.agents/skills/figures` says when to draw and how to choose a form; no person's approval is needed unless the site opted in (`illustrationRequireApprovalCredit`); the rules are `papyrus figures show-rules` (the signed-in site's own text when it saved figure rules, otherwise the general rules; it says which on stderr; `--packaged` prints the general ones) and the shape library `papyrus figures show-primitives`. Both light and dark are mandatory: `render` always writes both from the one source.
 
@@ -642,7 +643,7 @@ papyrus figures show-directive ./search-nobody-sees
 - `directive` prints the `::image{}` line for the Story from `figure.json`; put it in the body and save with `stories save-revision --images ./pictures` (see "Save a version"). The checker cannot judge whether the figure makes sense: look at both pictures yourself. It prints no credit unless `figure.json` names a real `Source:`; `approved_by` is optional metadata.
 
 ### Localize a figure for a translation (optional)
-**Lane:** both. Reads the Story and its translation; writes only the translation (`STORY--LANGUAGE`), and only with `--save` or `figures variant`. **Version:** the release after 5.117.0.
+**Lane:** both. Reads the Story and its translation; writes only the translation (`STORY--LANGUAGE`), and only with `--save` or `figures variant`.
 
 A translation shows the original's picture with its alt text and caption translated, and that is complete. Prefer figures that need no translation (figure rules, section 8). When a figure holds words and a language variant is worth it:
 
@@ -657,7 +658,7 @@ papyrus figures save-variant --story STORY --language es-419 --original assets/s
 - `papyrus.story.localize` reports `imagesWithText`, the source's figures or cover that hold words and have no variant in that language: advice for an editor, never a hold.
 
 ### Read and publish the site's design system
-**Lane:** both. `show` and `pull` read (`pull` writes only the local folder); `push` writes a new design system version unless `--dry-run`. **Version:** the release after 5.101.0.
+**Lane:** both. `show` and `pull` read (`pull` writes only the local folder); `push` writes a new design system version unless `--dry-run`.
 
 A site's tokens, fonts, role mapping and worked examples are backend data, kept beside its mission and policy. An agent that can sign in to the site reads them; the site's repository publishes them at deploy.
 
@@ -679,7 +680,7 @@ papyrus figures publish-design-system ./design-system --reason "New display font
 <!-- guide:guidelines -->
 
 ### Read, change and save a site's guidelines
-**Lane:** editor (signed in with `papyrus login`). **Version:** the release after 5.101.0 that carries the guidelines door; a site gets it with its data API deploy, so `papyrus guidelines show` on a site not yet deployed answers `service_unavailable`. `show`, `resolve`, `diff` and `history` only read. `save` writes immediately unless you pass `--dry-run`, and only an admin may save.
+**Lane:** editor (signed in with `papyrus login`). A site gets the guidelines door with its data API deploy; on a site that has not deployed it yet, `papyrus guidelines show` answers `service_unavailable`. `show`, `resolve`, `diff` and `history` only read. `save` writes immediately unless you pass `--dry-run`, and only an admin may save.
 
 A site keeps its guidelines as versioned documents: one per **kind** (`writing`, `image`, `video`) for the publication, and optionally one per section laid over it. An unknown kind is refused with the list of the kinds the site knows. Text lives in S3; every save makes a new version and the old ones stay. A save creates the version's row first (state `pending`, invisible to every read), attaches the files to it, and only then makes it current; if the upload fails, running the same save again finishes that version and nothing else is left over.
 
@@ -716,7 +717,7 @@ papyrus guidelines save-version --kind agent-instructions --body-file ./agents.y
 This is the command reference. For the whole feature (how Stories are chosen, review, scheduling, spacing, budget, hashtags, corrections, who may do what) run `papyrus guide announcements`; for a hand-written X thread run `papyrus guide x-threads`.
 
 ### Announce Stories on the publication's X account, safely
-**Lane:** editor (signed in with `papyrus login`). **Version:** the release after 5.107.2 that carries the announcement models; a site gets it with its data API deploy. `list-for-story`, `history`, `list-scheduled`, `explain`, `preview`, `show-settings` and `show-budget` only read (`preview` makes one model call to draft). `pause` and `resume` write at once, and so does `update-settings`, which only a person may call (an agent gets `human_required`) and only an admin may save. Nothing posts until Caducus's `x` channel is deployed on the site.
+**Lane:** editor (signed in with `papyrus login`). A site gets the announcement models with its data API deploy. `list-for-story`, `history`, `list-scheduled`, `explain`, `preview`, `show-settings` and `show-budget` only read (`preview` makes one model call to draft). `pause` and `resume` write at once, and so does `update-settings`, which only a person may call (an agent gets `human_required`) and only an admin may save. Nothing posts until Caducus's `x` channel is deployed on the site.
 
 A site announces a Story on its own X account once, automatically, when the Story's page goes live or its rating reaches the bar of one of the owner's rules (a list of rules, each with Story types and its own bar, never below the quality floor of 3 stars; a five counts only when a person gave it; a rule announces only what is published or rated up to its bar after the rule took effect, so a new rule announces no backlog). Only Stories are announced, never References. X is one channel of the Story's Announcement: its Delivery is made with the Announcement, or added to it when a later rating reaches the bar. The text is drafted from the Story's title, dek and summary under the site's writing guidelines and `announcement` rules, and goes through the automatic checks (length as X counts it, no invented mention or link, the editorial rule lane, and a fact check against the Story). A draft that fails is not sent: its Delivery is `Blocked: check failed` with the reason, one review request is raised for the Announcement, and the machine drafts it again only when the Story or the guidelines change. How much human review a Delivery gets is the announce rung of the agent policy (`papyrus announcements show-review` and `set-review`). Mode is Off (default), Dry run (builds and checks the exact post as `Dry run: not sent`, sends nothing, cost 0) or On. The owner sets a budget for each X billing cycle (no default) and X's price list with its date; announcements pause by themselves before passing the budget.
 
@@ -769,7 +770,7 @@ papyrus announcements save-preferred-version 'announcement-1#x#handle#g1' --repl
 <!-- guide:ideas -->
 
 ### Digest recent References and synthesize ideas
-**Lane:** both in the code (`ideas` accepts a `papyrus login` session); `generate-from-digest` needs a model key (`OPENAI_API_KEY`) and files the ideas it makes, with no `--dry-run`. Not run on the editor lane. **Version:** 5.100.0.
+**Lane:** both in the code (`ideas` accepts a `papyrus login` session); `generate-from-digest` needs a model key (`OPENAI_API_KEY`) and files the ideas it makes, with no `--dry-run`. Not run on the editor lane.
 
 ```sh
 papyrus ideas write-digest --publication ai-ml-research --since 7d
@@ -783,7 +784,6 @@ Both group by section and Cyclotron label, not by concept cluster or Reference l
 
 | Exact text | Cause | Fix |
 | --- | --- | --- |
-| `usage: papyrus knowledge corpus query [-h]` | Old CLI printed nothing else | Upgrade; `papyrus knowledge corpus query --help` now prints the real usage |
 | `User-session intake accepts source_uri, item_id, title, media_type and ingestion_rationale only.` | The catalog still has the `id` field `make-catalog` writes, or another extra field | Delete `id` (and anything else) from every item |
 | `Every source needs a title and ingestion rationale.` | `make-catalog` leaves `title` null and writes no rationale | Fill `title` and `ingestion_rationale` |
 | `Unknown --corpus-key: ai-ml-research` | `references prepare-catalog` reads a local steering file | Do not use `prepare-catalog` signed in; go straight to `create-from-catalog` |
@@ -792,20 +792,16 @@ Both group by section and Cyclotron label, not by concept cluster or Reference l
 | `timed out` / `The read operation timed out` / `GraphQL request failed: The read operation timed out` | 30 second default timeout; outcome unknown | `export PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300`, then run the identical command again |
 | `N of M sources were not confirmed` | Some creates timed out | Run the same command again; recorded sources are returned unchanged |
 | `Missing PAPYRUS_S3_VECTOR_INDEX_ARN and custom.knowledgeQuery.s3VectorIndexArn` (then a Python traceback) | `references suggest-links` needs the vector index; an editor cannot reach it | Do not retry; use `stories suggest-links` and `knowledge concepts related`, then tag with `link-concept` (PPY-b3032b) |
-| `Unsupported papyrus command: stories suggest-links` | The installed `papyrus` is older than 5.101 | Upgrade; see `papyrus --version` |
 | `'x' means more than one concept; name one by its node key: a, b` | `link-concept` with a name two concepts share | Pass the node key it lists |
 | `No vector index is configured ... so only names were matched.` | The site has no concept index, so `knowledge concepts search` matched names and aliases only | Search by name, list with `--list`, or use `knowledge concepts related NAME` |
 | `site_update_live: refused [not_found]: No published Story with lineage id ...` | The Story has no published version | `stories publish` first |
 | `Reference ... is pending. Nothing was written: only accepted References are shown on the page, so only those can be linked.` | `stories link-story --reference` with a pending Reference | Accept it first, or use `stories link-reference` |
-| `No concept is named 'x'. Name an existing concept, or add --create to make it.` | `references link --concept` with an unknown name | Check `knowledge proposals list --status accepted`, or add `--create` |
-| `No concept is named 'x'. Name an existing concept by its name, alias, #hashtag or node key.` | Same, from `link-concept` / `entities link` | `link-concept` never creates; use `references link --create` for the first Reference |
-| `references link requires exactly one of --to-reference REF or --concept NAME.` | Both or neither given | Give one |
+| `No concept is named 'x'. Name an existing concept by its name, alias, #hashtag or node key.` | `references link-concept` or `stories link-concept` with a name no accepted concept has | `link-concept` never creates a concept: check `knowledge proposals list --status accepted`, or make the first one with `references create-concept` |
 | `--predicate must be one of related_to, cites, supports, contradicts.` | Invented a predicate | Use the closed list |
-| `A concept is linked with related_to.` | `--predicate` other than `related_to` with `--concept` | Drop `--predicate` |
 | `references create-from-catalog no longer accepts --apply` (`... no longer accepts --apply. Writes now run by default; use --dry-run to preview.`) | Old habit | Remove `--apply` |
 | `content publish failed [not-found]: No item LINEAGE` | `--id` takes the version id | Use `LINEAGE-vN` |
 | `content publish failed [placeholder-slug]: ... still has the placeholder slug` | Story has a draft slug | `papyrus stories update LINEAGE --version-id <version-id> --revision <revision> --slug ADDRESS` |
-| Publish refuses an untyped Story | `type` is `untyped` | Set the type in the newsroom story editor (no CLI command yet) |
+| Publish refuses an untyped Story | `type` is `untyped` | `papyrus stories update LINEAGE --version-id <version-id> --revision <revision> --type article` (or `post`); `stories create --type` sets it at creation |
 | `Not signed in to SITE; run papyrus login SITE` | Site not signed in | `papyrus login SITE` |
 | `No session; run papyrus login SITE` | Expired or missing session | Sign in again |
 | `papyrus-root-guard blocked cross-root invocation detected` | Running inside a Papyrus checkout with another install | Run from another folder, or `--allow-cross-root` on purpose |
@@ -826,11 +822,9 @@ Honest rough edges. Board story **PPY-b3032b** ("Editor-session rough edges from
 | Longer default timeout or may-have-completed reporting | `PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300` and re-run | PPY-b3032b (3) |
 | `references suggest-links` for editors; concept search without a local key | Operator only (`stories suggest-links` and `concepts related` cover editors; free-text `concepts search` needs `OPENAI_API_KEY` in the shell) | PPY-b3032b (4) |
 | Searching `knowledge proposals list` | Lists by status, no search; use `knowledge concepts search --list` | PPY-b3032b (5) |
-| Source kind (`Reference.type`) and same-story grouping | Only `references link` with `related_to`, `cites`, `supports`, `contradicts` | PPY-b3032b (7), PPY-0cd359 |
-| `references link --create` makes concepts with the legacy `related_to` | Migration of legacy `related_to` concept tags to `tagged_with` is in flight; `check-links` reports the rest | PPY-b3032b (8) |
+| Source kind (`Reference.type`) and same-story grouping | Only `references link-reference` with `related_to`, `cites`, `supports`, `contradicts` | PPY-b3032b (7), PPY-0cd359 |
 | `ideas write-digest` groups by concept cluster or Reference link | Groups by section and label | PPY-b3032b (9) |
 | Editors updating relations | Editors can create relations, never update or remove them | PPY-b3032b |
-| Re-render after link writes | Run `rerender --no-invalidate` yourself; PR #1344 (open) makes the link commands do it and adds `--no-rerender` | PR #1344 |
 
 ## Every command by group
 
