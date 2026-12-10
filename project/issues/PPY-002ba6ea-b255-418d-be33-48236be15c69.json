@@ -3,7 +3,7 @@
   "title": "X thread: start-thread --agent pins the link post as a person's, so the agent's save-thread cannot replace it and the saved thread breaks the link rule",
   "description": "Papyrus 6.6.0, Machines on Machines, Story content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204. Following papyrus guide x-threads (the writing-agent hand-off): start-thread --agent Claude created version 1 with one post (the Story link) recorded as owner human, pinned. save-thread --replaces 1 with five posts (lead text first, link last) saved version 2, but block 1 kept the pinned link text because 'an agent's save is laid over what a person pinned'. Result: post 1 is the bare link and post 5 also has it; preview-delivery reports FAILED link ('Post 1 has a link; only the last post carries the Story's link'). The agent cannot unpin (change-pinned-block refuses agents), so the documented agent flow cannot produce a valid thread without a person. Expected: the seed post that start-thread writes for an agent is not a person's pin (or save-thread lets the starting agent replace it). Also: save-thread is documented as refused unless the link is once in the last post, yet it saved this violating version 2 without error. And save-thread has no --agent, so version 2 is recorded as 'ryan@anth.us', owner machine, not '{person} via cli (agent)'.",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,18 @@
         "model": "claude-opus-5-5",
         "name": "Papyrus PM session"
       }
+    },
+    {
+      "id": "f51064a6-b3a0-4056-85da-c8d659ca0056",
+      "author": "home",
+      "text": "Fixed in #2438 (merged to develop 3:52 PM ET), released v6.6.2 (#2442; Release workflow green 5:07 PM ET; npm and PyPI 6.6.2), live on Machines on Machines 5:53 PM ET (MoM #501 bump, #502 release, CI and deploy run 48662882779). Live check 5:54 PM ET on Delivery announcement-52ad104c3734794e8108af89#x#2121333232503341056#g1: the agent's save-revision --agent Claude replaced the 6.6.0 pinned seed. No data repair was needed: a link-only version-1 seed is released for an agent's save. v3 is recorded as {person} via cli (Claude), with Ryan signed in, owner machine, nothing pinned. The preview passed (count, link, duplicates, alt). Save now checks the thread as it would be saved, and stale agent saves are refused.\n",
+      "created_at": "2026-12-10T22:56:50.818454Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T19:55:24.673003Z",
-  "updated_at": "2026-12-10T21:04:44.842630Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T22:57:00.373350Z",
+  "closed_at": "2026-12-10T22:57:00.373320Z",
   "agent": {
     "platform": "claude_code",
     "model": "Claude Opus 5.5",
