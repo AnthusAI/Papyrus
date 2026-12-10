@@ -100,7 +100,7 @@ Feature: One papyrus command works the same against a local pod and a cloud site
 
   @backend
   Scenario: Invalid backend values fail with operator guidance
-    When I run `papyrus references add-to-local-pod --backend nowhere`
+    When I run `papyrus references add-to-local-pod --url https://example.org/a --title Example --backend nowhere`
     Then the exit code should be 2
     And stderr should contain "unknown backend"
     And stderr should mention `local` and `cloud`
@@ -219,9 +219,9 @@ Feature: One papyrus command works the same against a local pod and a cloud site
   Scenario: A dangling --backend flag is an operator error, not an IndexError
     Given operator CLI config selects backend "local"
     And the local pod fixture "anthus-blog" is configured
-    When I run `papyrus references add-to-local-pod --backend`
+    When I run `papyrus references add-to-local-pod --url https://example.org/a --title Example --backend`
     Then the exit code should be 2
-    And stderr should contain "--backend requires a value"
+    And stderr should contain "--backend needs a value"
     And stderr should not contain "Traceback"
 
   @errors @references

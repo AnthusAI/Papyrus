@@ -23,7 +23,7 @@ Feature: An agent can use the Papyrus CLI without guessing
     And the printed text contains "--corpus-key"
     And the printed text contains "--dry-run"
     And the printed text contains "Lane:"
-    And the printed text contains "Writes: yes, by default"
+    And the printed text contains "Changes the site"
 
   Scenario: A command that cannot preview says so
     When an agent runs "papyrus knowledge concepts import-relation-types --help"
