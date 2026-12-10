@@ -78,7 +78,7 @@ from .page_actions import SCRIPT_PATH as PAGE_ACTIONS_SCRIPT, STYLESHEET_PATH as
 from .page_ledger import PageLedger
 from .home_page_blocks import LEAD_CLASS
 from . import prominence, prominence_config
-from .prominence_blocks import Placed, build_rows, place, placements, rows_html, style_html, tiers_of
+from .prominence_blocks import Placed, brief_cap, build_rows, front_html, place, placements, style_html, tiers_of
 from .forms import FORM_SCRIPT_PATH, render_form
 from .fragments import MARKUS_ARTICLE_CLOSE_PATTERN, first_image_of, lede_of, with_date_format, with_lede, with_listing
 from .family import family_footer
@@ -1055,11 +1055,17 @@ class StandardMarkusProjector(MarkusSiteProjector):
         return "".join(parts)
 
     def _rows(self, lead, feature, stream, page, attributes: dict | None, block: str, stream_rows: int | None = None) -> str:
-        """The prominence rows of a block as markup (``prominence_blocks.rows_html``), preceded by the layout rules once on a page. Each card is the site's card hook (told
-        its ``tier`` when it takes one) or the default card, which says its tier in a class and ``data-tier``."""
-        plan = build_rows(lead, feature, stream, stream_rows=stream_rows, max_columns=self.standard.listings.prominence.max_columns)
+        """A block of the prominence plan drawn as a newspaper front (``prominence_blocks.front_html``), preceded by the layout rules and their script once on a
+        page. Each card is the site's card hook (told its ``tier`` when it takes one) or the default card, which says its tier in a class and ``data-tier`` and
+        draws a ``minimum`` Story as a brief. A generated page (no include ``attributes``) sends its side column the block kind's ``briefs`` candidates; an
+        include's own selection already did (``includes``)."""
+        settings = self.standard.listings.prominence
+        if attributes is None and (lead or feature):
+            cap = brief_cap(settings, block)
+            stream = tuple(stream) if cap is None else tuple(stream)[:cap]
+        plan = build_rows(lead, feature, stream, stream_rows=stream_rows, max_columns=settings.max_columns)
         variant = attributes.get("card") if attributes else None
-        html = rows_html(plan, lambda entry, tier, index, count: self._card(entry, page, variant, index, count, tier), block=block)
+        html = front_html(plan, lambda entry, tier, index, count: self._card(entry, page, variant, index, count, tier), block=block)
         if page is None or not page.ledger.prominence_style:
             if page is not None:
                 page.ledger.prominence_style = True
@@ -1969,7 +1975,10 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if placed is not None:
             taken = {id(entry) for entry in (*placed.lead, *placed.feature)}
             paged = [entry for entry in members if id(entry) not in taken]
-            featured_count = 0   # the featured slot of the page is the prominence rows
+            featured_count = 0   # the featured slot of the page is the newspaper front
+            briefs = brief_cap(self.standard.listings.prominence, block)
+            if briefs is not None:
+                first = min(first, briefs)   # page 1 is the front: its side column's candidates; page 2 starts with the next Story, so none is skipped
         remaining = max(0, len(paged) - first)
         pages = 1 + math.ceil(remaining / size)
         for number in range(1, pages + 1):

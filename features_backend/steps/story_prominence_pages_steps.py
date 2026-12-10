@@ -171,7 +171,7 @@ def no_rows(context, key: str) -> None:
 
 @then('the page "{key}" shows prominence rows')
 def has_rows(context, key: str) -> None:
-    assert sp.rows(main_of(context, key)), key
+    assert sp.fronts(main_of(context, key)), key
 
 
 @then("no page of the site carries prominence rows, a tier or the layout rules")
@@ -187,23 +187,63 @@ def no_stylesheet(context) -> None:
     assert not [key for key in context.site.tree if "prominence" in key], [key for key in context.site.tree if "prominence" in key]
 
 
-@then('the rows of the page "{key}" are {patterns}')
-def row_patterns(context, key: str, patterns: str) -> None:
-    found = [classes.split()[0].removeprefix("papyrus-row--") for classes, _cards in sp.rows(main_of(context, key))]
-    assert found == [part.strip() for part in re.split(r",| and ", patterns) if part.strip()], found
+def front_of(context, key: str) -> dict:
+    found = sp.fronts(main_of(context, key))
+    assert len(found) == 1, (key, len(found))
+    return found[0]
 
 
-@then('the first row of the page "{key}" is the lead "{lead}" with {beside} beside it')
-def lead_row(context, key: str, lead: str, beside: str) -> None:
-    classes, cards = sp.rows(main_of(context, key))[0]
-    assert classes.split()[0] == "papyrus-row--lead", classes
-    assert cards[0] == ("lead", lead) and [slug for _tier, slug in cards[1:]] == names(beside) and {tier for tier, _slug in cards[1:]} == {"minimum"}, cards
+@then('the page "{key}" is a newspaper front with {main} in its main column and {first} first in its side column')
+def front_columns(context, key: str, main: str, first: str) -> None:
+    block = front_of(context, key)
+    assert [slug for _tier, slug in block["main"]] == names(main), block["main"]
+    assert [slug for _tier, slug in block["rail"][:len(names(first))]] == names(first), block["rail"]
+    assert {tier for tier, _slug in block["main"]} <= {"lead", "feature"} and {tier for tier, _slug in block["rail"]} == {"minimum"}, block
 
 
-@then('the page "{key}" shows the stream "{first}" and the rest in the ranked order')
-def stream_order(context, key: str, first: str) -> None:
-    stream = [slug for tier, slug in sp.tiers(main_of(context, key)) if tier == "minimum"]
-    assert stream[0] == first, stream
+@then('nothing is set below the main column of the page "{key}"')
+def nothing_below(context, key: str) -> None:
+    block = front_of(context, key)
+    assert not block["grid"] and "papyrus-slot" not in block["after"], block["after"][:300]
+
+
+@then('the side column of the page "{key}" holds every minimum Story of the block in the ranked order')
+def rail_in_order(context, key: str) -> None:
+    block = front_of(context, key)
+    featured = {slug for _tier, slug in block["main"]}
+    shown = [slug for slug in sp.slugs(main_of(context, key)) if slug not in featured]
+    assert [slug for _tier, slug in block["rail"]] == shown, (block["rail"], shown)
+
+
+@then('the side column of the page "{key}" holds {count:d} briefs')
+def rail_count(context, key: str, count: int) -> None:
+    block = front_of(context, key)
+    assert len(block["rail"]) == count, block["rail"]
+
+
+@then('every Story on the page "{key}" is a brief in a grid of briefs')
+def grid_of_briefs(context, key: str) -> None:
+    main = main_of(context, key)
+    blocks = sp.fronts(main)
+    assert blocks and all(not block["main"] and not block["rail"] and block["grid"] for block in blocks), blocks
+    drawn = re.sub(r"<(style|script)[^>]*>.*?</\1>", "", main, flags=re.S)
+    assert '<div class="papyrus-front-main">' not in drawn and drawn.count('class="markus-card markus-card--minimum markus-brief"') == len(sp.slugs(main)), key
+
+
+@then('a minimum card on the page "{key}" is a brief with its picture, headline, date and blurb')
+def brief_markup(context, key: str) -> None:
+    rail = main_of(context, key).split('<div class="papyrus-front-rail">', 1)[1]
+    brief = re.search(r'<article class="markus-card markus-card--minimum markus-brief" data-tier="minimum">.*?</article>', rail, re.S).group(0)
+    assert '<span class="markus-brief-media"><img class="markus-card-image"' in brief, brief
+    assert re.search(r'<h2 class="markus-card-title"><a href="[^"]+">[^<]+</a></h2>', brief) and "<time" in brief, brief
+    assert re.search(r'<p class="markus-card-summary papyrus-brief-blurb">[^<]+</p>', brief), brief
+    assert "markus-byline-authors" not in brief, "a brief names no author"
+
+
+@then('the hook cards on the page "{key}" are drawn in the newspaper front, minimum ones in its side column')
+def hook_cards_in_front(context, key: str) -> None:
+    rail = main_of(context, key).split('<div class="papyrus-front-rail">', 1)[1]
+    assert 'data-hook-tier="minimum"' in rail and 'data-hook-tier="lead"' not in rail and "markus-brief" not in rail, rail[:300]
 
 
 @then('no Story is shown twice on the page "{key}"')
@@ -254,10 +294,10 @@ def hook_tier(context, slug: str, key: str, tier: str) -> None:
     assert f'data-slug="{slug}" data-hook-tier="{tier}"' in context.site.text(key), key
 
 
-@then('the hook cards on the page "{key}" are drawn in prominence rows without a tier')
+@then('the hook cards on the page "{key}" are drawn in the newspaper front without a tier')
 def tierless_cards(context, key: str) -> None:
     text = context.site.text(key)
-    assert "data-hook-tier" not in text and 'class="hook-card"' in text and "papyrus-row--lead" in text, key
+    assert "data-hook-tier" not in text and 'class="hook-card"' in text and '<div class="papyrus-front-main"><div class="papyrus-slot" data-tier="lead"><article class="hook-card"' in text, key
 
 
 @then('the site refuses the page.prominent block saying "{message}"')
@@ -278,12 +318,11 @@ def hook_placements(context) -> list[tuple[str, str, str]]:
 
 @then("the hook page places the Stories exactly as the include of the same selection does")
 def hook_matches_include(context) -> None:
-    expected = [
-        (classes.split()[0].removeprefix("papyrus-row--"), tier, slug)
-        for classes, cards in sp.rows(main_of(context, "all/index.html"))
-        for tier, slug in cards
-    ]
-    assert expected and hook_placements(context) == expected, (hook_placements(context), expected)
+    drawn = sp.tiers(main_of(context, "all/index.html"))
+    placed = [(tier, slug) for _pattern, tier, slug in hook_placements(context)]
+    featured = [card for card in placed if card[0] != "minimum"]
+    briefs = [card for card in placed if card[0] == "minimum"]
+    assert drawn and featured + briefs == drawn, (placed, drawn)
 
 
 @then('the hook page places "{slug}" as {tier} in a {pattern} row')

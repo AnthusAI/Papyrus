@@ -2,9 +2,10 @@ Feature: Index pages draw the Stories that earned prominence larger, for as long
   Ryan's rule (2026-12-09): ranking only sorts; the editors' star ratings set prominence and dwell (story-prominence.feature has the pure rule). This feature is
   the rule on the pages a site serves. A listing include that asks for prominence, a section's front page, the home of
   sections, the first page of a section listing, a collection or a tag, and a hook that calls page.prominent all make the same plan: a five-star Story inside its
-  dwell window is the lead (two columns wide and two rows tall, two stacked cards beside it), a four-star Story inside its window is a feature (two columns wide
-  with one card beside it, mirrored on every second feature row), every other Story is a minimum card in the existing ranking order, and nothing is shown twice.
-  The rows are in reading order and the layout rules ride with the page that draws them (a page that draws no rows carries none).
+  dwell window is the lead, a four-star Story inside its window is a feature, every other Story is a minimum card in the existing ranking order, and nothing is
+  shown twice. The pages draw the plan as a newspaper front (standard-newspaper-fronts.feature): the lead and the features in a main column, the minimum
+  Stories as briefs in a side column beside it. The cards are in reading order and the layout rules ride with the page that draws them (a page that draws no
+  front carries none). A hook that calls page.prominent still gets the plan's rows.
 
   A site with no ratings, a prominence mode of "position" or an include of prominence "none" is drawn exactly as it was. On a site whose Stories are rated, a block
   that asks for prominence is always drawn in the prominence rows, so a block with no Story inside its window shows every Story as a minimum card: a three-star
@@ -46,7 +47,7 @@ Feature: Index pages draw the Stories that earned prominence larger, for as long
     And the page "latest/index.html" shows "e5" as feature
     And the page "latest/index.html" shows "e3" as feature
     And no Story is shown twice on the page "latest/index.html"
-    And the first row of the page "latest/index.html" is the lead "n4" with "n1" and "e1" beside it
+    And the page "latest/index.html" is a newspaper front with "n4", "e5" and "e3" in its main column and "n1" and "e1" first in its side column
 
   Scenario: A Story past its dwell window is a minimum card, in its ranked place
     Given a prominence site whose listings.prominence is
@@ -67,6 +68,7 @@ Feature: Index pages draw the Stories that earned prominence larger, for as long
     When the prominence site is projected
     Then every Story on the page "groups/index.html" is a minimum card in prominence rows
     And every Story on the page "latest/index.html" is a minimum card in prominence rows
+    And every Story on the page "latest/index.html" is a brief in a grid of briefs
     And the page "plain/index.html" shows no prominence rows
 
   Scenario: A card hook that takes tier is told lead, feature or minimum
@@ -81,7 +83,7 @@ Feature: Index pages draw the Stories that earned prominence larger, for as long
     Given a prominence site whose card hook does not take tier
     And the prominence ratings "e5" 5
     When the prominence site is projected
-    Then the hook cards on the page "latest/index.html" are drawn in prominence rows without a tier
+    Then the hook cards on the page "latest/index.html" are drawn in the newspaper front without a tier
     And the page "plain/index.html" shows no prominence rows
 
   Scenario: A prominence mode of position features nothing
@@ -93,11 +95,11 @@ Feature: Index pages draw the Stories that earned prominence larger, for as long
     When the prominence site is projected
     Then no page of the site carries prominence rows, a tier or the layout rules
 
-  Scenario: A section front lays its lead out with two stacked cards beside it
+  Scenario: A section front draws its lead and its feature in the main column and the briefs beside them
     Given the prominence ratings "e5" 5 and "e3" 4
     When the prominence site is projected
-    Then the rows of the page "essays/index.html" are lead, feature and stream
-    And the first row of the page "essays/index.html" is the lead "e5" with "e1" and "e2" beside it
+    Then the page "essays/index.html" is a newspaper front with "e5" and "e3" in its main column and "e1" and "e2" first in its side column
+    And nothing is set below the main column of the page "essays/index.html"
     And the page "essays/index.html" shows "e3" as feature
     And the page "essays/index.html" carries the layout rules once
 

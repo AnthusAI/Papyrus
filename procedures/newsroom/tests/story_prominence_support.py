@@ -1,4 +1,4 @@
-"""A two-section site for the prominence scenarios (PPY-3c4b68 tasks 5 to 9): content, settings, rating, and readers of the pages' rows."""
+"""A two-section site for the prominence scenarios (PPY-3c4b68 tasks 5 to 9): content, settings, rating, and readers of the pages' newspaper fronts."""
 
 from __future__ import annotations
 
@@ -51,12 +51,17 @@ FLAT_SETTINGS = settings(
 )
 
 
-def stories(extra=()):
+def stories(extra=(), dressed: bool = False):
+    """The Stories; ``dressed`` gives each a picture and a blurb."""
     found = []
+
+    def dress(slug: str) -> dict:
+        return {"image": f"/media/{slug}.png", "summary": f"One sentence about {slug}."} if dressed else {}
+
     for slug, age in ESSAYS:
-        found.append(item(slug, section="essays", date=(AS_OF - timedelta(days=age)).isoformat(), tags=["river"] if slug in ("e2", "e3", "e5") else []))
+        found.append(item(slug, section="essays", date=(AS_OF - timedelta(days=age)).isoformat(), tags=["river"] if slug in ("e2", "e3", "e5") else [], **dress(slug)))
     for slug, age in NOTES:
-        found.append(item(slug, section="notes", date=(AS_OF - timedelta(days=age)).isoformat()))
+        found.append(item(slug, section="notes", date=(AS_OF - timedelta(days=age)).isoformat(), **dress(slug)))
     for slug, section, age in extra:
         found.append(item(slug, section=section, date=(AS_OF - timedelta(days=age)).isoformat()))
     return found
@@ -66,7 +71,7 @@ def section_of(slug: str) -> str:
     return "notes" if slug.startswith("n") else "essays"
 
 
-def build(settings_: dict | None = None, files: dict | None = None, *, extra=(), prominence: dict | None = None) -> ProjectedSite:
+def build(settings_: dict | None = None, files: dict | None = None, *, extra=(), prominence: dict | None = None, dressed: bool = False) -> ProjectedSite:
     """The site published into a fake CMS with a rating store and the clock set to ``AS_OF``. Its first projection (before the store and the clock) is not the one the scenarios read:
     rate the Stories, then :func:`reproject`."""
     chosen = dict(settings_ or SETTINGS)
@@ -74,7 +79,7 @@ def build(settings_: dict | None = None, files: dict | None = None, *, extra=(),
         chosen["listings"] = {**chosen.get("listings", {}), "prominence": prominence}
     scratch = Path(tempfile.mkdtemp(prefix="std-prominence-"))
     try:
-        site = ProjectedSite(settings=chosen, content=write_items(scratch / "content", stories(extra)), extra_files={**FILES, **(files or {})}, clock=lambda: AS_OF)
+        site = ProjectedSite(settings=chosen, content=write_items(scratch / "content", stories(extra, dressed)), extra_files={**FILES, **(files or {})}, clock=lambda: AS_OF)
     except BaseException:
         shutil.rmtree(scratch, ignore_errors=True)
         raise
@@ -122,15 +127,29 @@ def main_of(site, key: str) -> str:
     return text[text.index("<main"):text.index("</main>")]
 
 
-def rows(markup: str) -> list[tuple[str, list[tuple[str, str]]]]:
-    """``[(row classes, [(tier, slug), ...]), ...]`` of the prominence rows of ``markup``, in order."""
+SLOT = re.compile(r'<div class="papyrus-slot" data-tier="([a-z]+)">(<article.*?</article>)', re.S)
+
+
+def _cards(markup: str) -> list[tuple[str, str]]:
+    return [(tier, slug_of(LINK.search(card).group(1))) for tier, card in SLOT.findall(markup)]
+
+
+def fronts(markup: str) -> list[dict[str, list[tuple[str, str]]]]:
+    """Every block of ``markup`` drawn as a newspaper front, in order: ``{"main": [(tier, slug), ...], "rail": [...], "grid": [...]}`` (the main column, the
+    side column, and the grid of briefs of a block with nothing featured)."""
     found = []
-    for chunk in re.split(r'(?=<div class="papyrus-row )', markup)[1:]:
-        classes = re.match(r'<div class="papyrus-row ([^"]*)"', chunk).group(1)
-        cards = [(tier, slug_of(LINK.search(card).group(1))) for tier, card in re.findall(r'data-tier="([a-z]+)">(<article.*?</article>)', chunk, re.S)]
-        found.append((classes, cards))
+    for chunk in re.split(r'(?=<div class="papyrus-rows papyrus-front")', markup)[1:]:
+        block = {"main": [], "rail": [], "grid": [], "after": ""}
+        if '<div class="papyrus-front-main">' in chunk:
+            main, rest = chunk.split('<div class="papyrus-front-main">', 1)[1].split('<div class="papyrus-front-rail">', 1)
+            rail, after = rest.split("</div></div></div>", 1) if "</div></div></div>" in rest else (rest, "")
+            block.update(main=_cards(main), rail=_cards(rail), after=after)
+        elif '<div class="papyrus-front-grid">' in chunk:
+            block["grid"] = _cards(chunk)
+        found.append(block)
     return found
 
 
 def tiers(markup: str) -> list[tuple[str, str]]:
-    return [(tier, slug) for _classes, cards in rows(markup) for tier, slug in cards]
+    """Every card drawn in a newspaper front, as ``(tier, slug)``, in reading order."""
+    return [card for block in fronts(markup) for part in ("main", "rail", "grid") for card in block[part]]
