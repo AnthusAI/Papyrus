@@ -316,7 +316,10 @@ _ENTRIES.update(dict([
 _PLAN = ("--profile KEY [--config STEERING.yml] [--corpus-key KEY] [--mode MODE] [--category-set ID] [--category-key KEY] [--full-corpus] [--override key=value ...] "
          "[--run-id ID] [--biblicus-workdir DIR] [--profiles FILE]")
 _ENTRIES.update(dict([
-  _e("login", "Sign in with Google in a browser; prints nothing secret. Runs ahead of the checkout guard and any --site check.",
+  _e("login", "Sign in with Google in a browser; prints nothing secret. Runs ahead of the checkout guard and any --site check. "
+     "On a machine with no browser (a headless or agent session) use --remote: it prints an approval address and a short code and waits up to 10 minutes while a person opens the address on another device, signs in with Google and approves; "
+     "--expect-email EMAIL refuses, and stores nothing, unless that person approved; the site must publish a remote sign-in broker. "
+     "--print-client only prints which sign-in client the site names (the last four characters of its id), its callback and whether remote login is offered, and signs in to nothing.",
      "SITE_HOST [--remote [--expect-email EMAIL]] [--print-client] [--all] [--config FILE] [--publication KEY]", "editor", "writes", "orientation"),
   _e("logout", "Remove the local session and attempt provider revocation.", "[SITE_HOST ...] [--all] [--config FILE] [--publication KEY]", "editor", "writes", "orientation"),
   _e("whoami", "Renew and print every signed-in site's session as JSON (or one site's). --no-renew prints what is stored locally, with no renewal and no call to the site.",

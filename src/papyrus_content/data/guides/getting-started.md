@@ -19,6 +19,8 @@ papyrus sites list
 papyrus today
 ```
 
+On the command line a person signs in once with `papyrus login SITE`, which opens a browser. A headless or agent session has no browser: run `papyrus login --remote SITE` (add `--expect-email EMAIL` when you know who will approve). It prints an approval address and a short code, then waits up to 10 minutes while a person opens the address on a phone or another device, signs in with Google, checks the code and approves; nothing secret is printed, and `--expect-email` makes it refuse, and store nothing, if anyone else approved. A site that has not turned on remote sign-in says so and starts nothing. `papyrus login --print-client SITE` only reads which sign-in client the site names and whether remote login is offered.
+
 Read before you write. `show` prints the `--version-id` and `--revision` of a record, and a write must quote them. If the record changed in between, the write is refused as a stale revision; run `show` again and retry with the new values.
 
 Every failure returns `{ok: false, error: {code, message, usage}}`, and `usage` is the exact line to correct. `papyrus guide --list` lists the workflow recipes.
