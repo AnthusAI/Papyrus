@@ -125,8 +125,6 @@ def test_on_puts_the_hold_into_every_target_and_keeps_what_was_there():
     expect_put(session, TABLE, held_policy(TABLE_READER, target=TABLE), "r1")
     expect_put(session, OTHER_TABLE, held_policy(target=OTHER_TABLE), "NO_POLICY")
     expect_put(session, BUCKET, held_policy(TLS_ONLY, target=BUCKET), "r1")
-    for target, document in ((TABLE, held_policy(TABLE_READER, target=TABLE)), (OTHER_TABLE, held_policy(target=OTHER_TABLE)), (BUCKET, held_policy(TLS_ONLY, target=BUCKET))):
-        expect_read(session, target, document)
     report = aws.hold_on(hold_session(session, targets), lambda: STARTED)
     session.finish()
     assert report.state == "held" and report.since == STARTED
@@ -135,7 +133,6 @@ def test_on_puts_the_hold_into_every_target_and_keeps_what_was_there():
 def test_on_again_while_held_writes_nothing_and_keeps_the_original_since():
     session = StubbedSession()
     for target in (TABLE, BUCKET):
-        expect_read(session, target, held_policy(target=target, moment=EARLIER))
         expect_read(session, target, held_policy(target=target, moment=EARLIER))
     report = aws.hold_on(hold_session(session, [TABLE, BUCKET]), lambda: STARTED)
     session.finish()
@@ -147,8 +144,6 @@ def test_on_finishes_a_partial_hold_with_the_original_since():
     expect_read(session, TABLE, held_policy(target=TABLE, moment=EARLIER))
     expect_read(session, BUCKET, policy(TLS_ONLY))
     expect_put(session, BUCKET, held_policy(TLS_ONLY, target=BUCKET, moment=EARLIER), "r1")
-    expect_read(session, TABLE, held_policy(target=TABLE, moment=EARLIER))
-    expect_read(session, BUCKET, held_policy(TLS_ONLY, target=BUCKET, moment=EARLIER))
     report = aws.hold_on(hold_session(session, [TABLE, BUCKET]), lambda: STARTED)
     session.finish()
     assert report.state == "held" and report.since == EARLIER
@@ -160,8 +155,6 @@ def test_off_removes_only_the_hold_and_deletes_a_policy_that_is_left_empty():
     expect_read(session, BUCKET, held_policy(TLS_ONLY, target=BUCKET))
     session.stubbers["dynamodb"].add_response("delete_resource_policy", {}, {"ResourceArn": TABLE.arn, "ExpectedRevisionId": "r1"})
     expect_put(session, BUCKET, policy(TLS_ONLY), "r1")
-    expect_read(session, TABLE, None)
-    expect_read(session, BUCKET, policy(TLS_ONLY))
     report = aws.hold_off(hold_session(session, [TABLE, BUCKET]))
     session.finish()
     assert report.state == "open"
@@ -171,14 +164,12 @@ def test_off_deletes_a_bucket_policy_that_is_left_empty():
     session = StubbedSession()
     expect_read(session, BUCKET, held_policy(target=BUCKET))
     session.stubbers["s3"].add_response("delete_bucket_policy", {}, {"Bucket": BUCKET.name})
-    expect_read(session, BUCKET, None)
     assert aws.hold_off(hold_session(session, [BUCKET])).state == "open"
     session.finish()
 
 
 def test_off_on_a_newsroom_that_is_not_held_changes_nothing():
     session = StubbedSession()
-    expect_read(session, TABLE, policy(TABLE_READER))
     expect_read(session, TABLE, policy(TABLE_READER))
     assert aws.hold_off(hold_session(session, [TABLE])).state == "open"
     session.finish()
@@ -216,7 +207,6 @@ def test_on_goes_ahead_when_the_release_has_no_scheduled_publishing_function():
     session.stubbers["lambda"].add_response("get_function_configuration", {"Environment": {"Variables": {"OTHER": "1"}}}, {"FunctionName": "other-function"})
     expect_read(session, BUCKET, None)
     expect_put(session, BUCKET, held_policy(target=BUCKET), "unused")
-    expect_read(session, BUCKET, held_policy(target=BUCKET))
     assert aws.hold_on(hold_session(session, [BUCKET], resources), lambda: STARTED).state == "held"
     session.finish()
 
