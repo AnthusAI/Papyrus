@@ -413,11 +413,6 @@ def _schedule_zone(context, at, zone):
     context.scheduled = door(context, "announcements_schedule", {"at": at, "zone": zone})
 
 
-@when("an AI agent schedules the X Delivery for \"{at:Q}\"")
-def _agent_schedule(context, at):
-    context.scheduled = door(context, "announcements_schedule", {"at": at}, AGENT)
-
-
 @when("an AI agent schedules the X Delivery for \"{at:Q}\" on behalf of a person")
 def _agent_schedule_for_person(context, at):
     context.scheduled = door(context, "announcements_schedule", {"at": at, "agent": "Claude"}, Caller(kind="agent", subject="ellie"))

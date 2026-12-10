@@ -103,7 +103,7 @@ Feature: Shared stacks deploy from the release, never by hand
     And the dry-run role trusts only this repository's pull requests and holds only read permissions
     And no account id and no stored key appears in the repository
 
-  # The pipeline roles are changed by an approval-gated workflow (PPY-9d1b3e). Ryan, 2026-11-05: a role the deployment needs must be code,
+  # The pipeline roles are changed by an approval-gated workflow. Ryan, 2026-11-05: a role the deployment needs must be code,
   # written down for people and agents, and he will not deploy a stack by hand: he approves in GitHub. Checked by the same test file.
 
   Scenario: A merged role change is planned without anyone asking for it

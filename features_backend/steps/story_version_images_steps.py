@@ -180,16 +180,6 @@ def step_iam(context):
     context.lane = "iam"
 
 
-@given("the CLI uses the signed-in user lane")
-def step_user(context):
-    context.lane = "user"
-
-
-@given("no identity pool is configured")
-def step_no_pool(context):
-    context.no_pool = True
-
-
 def fake_boto_client(context):
     def factory(service, **kwargs):
         if service == "cognito-identity":
@@ -389,17 +379,6 @@ def step_rejected(context, first, second):
     assert first in error and second in error, error
 
 
-@then('the save is rejected naming "{what}"')
-def step_rejected_one(context, what):
-    error = context.result["error"]
-    assert error is not None and what in error, error
-
-
-@then("the story still has only its first version")
-def step_first_only(context):
-    assert len(versions(context)) == 1
-
-
 @then("the second save found the stored files already in place")
 def step_second_unchanged(context):
     output = context.results[1]["output"]
@@ -432,32 +411,6 @@ def step_operator_credentials(context):
 @then("no identity-pool credentials were requested")
 def step_no_pool_request(context):
     assert context.identity_record == {}
-
-
-@then("the identity pool was given the signed-in user's ID token")
-def step_pool_token(context):
-    logins = context.identity_record["get_id"]["logins"]
-    assert context.identity_record["get_id"]["pool"] == POOL
-    assert logins == {"cognito-idp.us-east-1.amazonaws.com/us-east-1_example": ID_TOKEN}
-
-
-@then("the stored files were uploaded with the temporary credentials the pool returned")
-def step_temp_credentials(context):
-    assert context.s3_clients
-    for client in context.s3_clients:
-        assert client.credentials == {"key": "ASIATEMP", "token": "temp-token"}, client.credentials
-    assert sorted(context.s3_objects) == ["media/assets/hello/chart.dark.png", "media/assets/hello/chart.png"]
-
-
-@then("the media rows were written through the signed-in session's GraphQL client")
-def step_session_rows(context):
-    assert context.lane == "user"
-    assert len(media_rows(context, new_version(context)["id"])) == 2
-
-
-@then("no AWS credentials of the operator were used")
-def step_no_operator(context):
-    assert all(client.credentials is not None for client in context.s3_clients)
 
 
 # -- tenant sites (features_backend/tenancy/tenant-story-images.feature) ---------------------------------------------------

@@ -115,11 +115,6 @@ def _person_writes(context):
     write_for(context)
 
 
-@when("an AI agent writes a thread for that Article")
-def _agent_writes(context):
-    write_for(context, AGENT)
-
-
 @when("an AI agent writes a thread for that Article on behalf of a person")
 def _agent_writes_for_person(context):
     write_for(context, Caller(kind="agent", subject="ellie"), agent="Claude")

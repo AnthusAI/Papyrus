@@ -248,16 +248,6 @@ def step_stdout_contains(context, text):
     assert text in (context.last_result.stdout or "")
 
 
-@then('stdout should report url "{url}"')
-def step_stdout_reports_url(context, url):
-    assert f"url: {url}" in (context.last_result.stdout or "")
-
-
-@then('stdout should report why "{why}"')
-def step_stdout_reports_why(context, why):
-    assert f"why: {why}" in (context.last_result.stdout or "")
-
-
 @then('the local pod reference file for URL "{url}" should still have status "{status}"')
 def step_reference_file_status(context, url, status):
     record = find_reference_by_url(_active_pod_root(context), corpus_key="threat-intelligence", url=url)
@@ -358,16 +348,6 @@ def step_contains_reference(context, reference_id):
     assert reference_id in (context.last_result.stdout or "")
 
 
-@then('stdout should contain assignment id "{assignment_id}"')
-def step_contains_assignment(context, assignment_id):
-    assert assignment_id in (context.last_result.stdout or "")
-
-
-@then('stdout should contain story id "{story_id}"')
-def step_contains_story(context, story_id):
-    assert story_id in (context.last_result.stdout or "")
-
-
 @then('every listed reference should have status "{status}"')
 def step_every_reference_status(context, status):
     for line in _table_body_lines(context):
@@ -384,58 +364,6 @@ def step_reads_pod_artifacts(context):
 def step_no_markdown_store(context):
     output = context.last_result.stdout or ""
     assert "content/articles" not in output
-
-
-@then("stdout should be a single reference detail block")
-def step_reference_detail_block(context):
-    output = context.last_result.stdout or ""
-    assert output.startswith("reference\n")
-    assert "kind:" in output
-    assert "id:" in output
-
-
-@then('stdout should report kind "{kind}"')
-def step_report_kind(context, kind):
-    assert f"kind: {kind}" in (context.last_result.stdout or "")
-
-
-@then('stdout should report id "{identifier}"')
-def step_report_id(context, identifier):
-    assert f"id: {identifier}" in (context.last_result.stdout or "")
-
-
-@then("stdout should not label any row as a pod story")
-def step_no_pod_story(context):
-    for line in _table_body_lines(context):
-        assert not line.startswith("pod-story")
-
-
-@then("stdout should not label any row as a newsroom-assignment")
-def step_no_newsroom_assignment(context):
-    for line in _table_body_lines(context):
-        assert not line.startswith("newsroom-assignment")
-
-
-@then("stdout help context should direct board work to `kbs`")
-def step_kbs_hint(context):
-    assert "kbs" in (context.last_result.stdout or "")
-
-
-@then("stdout should explain that cloud rows are GraphQL Assignment records")
-def step_help_cloud_assignments(context):
-    assert "GraphQL Assignment" in (context.last_result.stdout or "")
-
-
-@then("stdout should explain that local rows are Kanbus pod stories")
-def step_help_local_stories(context):
-    assert "pod stor" in (context.last_result.stdout or "").lower()
-
-
-@then("stdout should state that `kbs` owns board columns and transitions")
-def step_help_kbs_owns_board(context):
-    output = context.last_result.stdout or ""
-    assert "kbs" in output
-    assert "transitions" in output.lower() or "columns" in output.lower()
 
 
 @then("local and cloud should accept the same flags:")

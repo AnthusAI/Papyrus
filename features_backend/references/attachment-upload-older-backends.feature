@@ -1,5 +1,5 @@
 Feature: Finishing an attachment upload works on a site whose backend predates story provenance
-  Story provenance (2026-12-08, #2273) added two optional arguments to completeModelAttachmentUpload: `provenance`
+  Story provenance added two optional arguments to completeModelAttachmentUpload: `provenance`
   (of type StoryActorProvenanceInput) and `operationId`. The client's mutation declared both on every call, sent or
   not. AppSync validates the whole document, so on a site backend older than that change (Distinctive Mark and
   Shipped ran 5.170.0 on 2026-12-10) every upload was refused with "Unknown type StoryActorProvenanceInput",

@@ -76,11 +76,6 @@ def _based_on(context):
     row["metadata"] = json.dumps({**metadata(context), "role": "based_on"}, sort_keys=True)
 
 
-@given("the site's backend has not been deployed with the route yet")
-def _no_route(context):
-    context.site.has_route = False
-
-
 @given("the site holds a category note relation and a reference link relation")
 def _others(context):
     base = {k: v for k, v in relation(context).items() if k not in ("id", "metadata")}
@@ -144,12 +139,6 @@ def _recorded(context, name, adder):
     assert (stored["updatedBy"], stored["addedBy"]) == (name, f"{adder} via cli"), stored
 
 
-@then("the site refused the CLI's direct update before writing anything, and the route made the change")
-def _refused_then_route(context):
-    assert context.site.refused == ["updateSemanticRelation"], context.site.refused
-    assert len(context.site.route_calls) == 1, context.site.route_calls
-
-
 @then("it is still one link between the Story and the source")
 def _one_link(context):
     assert list(context.site.tables["SemanticRelation"]) == [RELATION]
@@ -174,23 +163,3 @@ def _refuses_each(context, message):
 def _unchanged(context):
     for relation_id, row in context.others.items():
         assert relation(context, relation_id) == row, relation(context, relation_id)
-
-
-@then('the command fails with "{message}"')
-def _fails(context, message):
-    assert context.failure is not None and message in str(context.failure), f"{context.failure!r}\n{context.out}"
-
-
-@then("the command printed no write line")
-def _no_write(context):
-    assert "\twrite" not in context.out, context.out
-
-
-@then("the route was not called")
-def _route_not_called(context):
-    assert context.site.route_calls == [], context.site.route_calls
-
-
-@then("the failure names the operator's IAM lane as the way to do it today")
-def _names_iam(context):
-    assert "PAPYRUS_GRAPHQL_AUTH=iam" in str(context.failure), context.failure

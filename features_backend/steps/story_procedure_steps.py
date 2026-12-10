@@ -197,16 +197,6 @@ def review_of_earlier(context, verdict):
     world(context).client = None
 
 
-@given("a Reference \"{reference}\" exists")
-def reference_exists(context, reference):
-    context.reference = reference
-
-
-@given("computing the reminder fails")
-def reminder_fails(context):
-    world(context).fail_reminder = True
-
-
 @when("the procedure is assessed")
 def procedure_assessed(context):
     context.assessment = assessment_of(context)
@@ -396,35 +386,9 @@ def nothing_written(context):
     assert client_of(context).write_calls() == []
 
 
-@then("the new version was saved")
-def version_saved(context):
-    assert current_story_version(client_of(context), LINEAGE)["versionNumber"] == 2
-
-
 @then("the procedure command succeeded")
 def command_succeeded(context):
     assert context.succeeded, repr(context.error)
-
-
-@then('the Story is at the "{stage}" stage')
-def story_is_at(context, stage):
-    assert current_story_version(client_of(context), LINEAGE)["stage"] == stage
-
-
-@then("one line about the reminder is written to the error output")
-def one_error_line(context):
-    lines = context.errors.strip().splitlines()
-    assert len(lines) == 1 and lines[0].startswith("next\tnot computed"), context.errors
-
-
-@then('the warning names the skipped step "{key}"')
-def warning_names(context, key):
-    assert any(line.startswith("warning:") and f"'{key}'" in line for line in context.errors.splitlines()), context.errors
-
-
-@then("the procedure error output has no warning")
-def no_warning(context):
-    assert "warning:" not in context.errors, context.errors
 
 
 @then("the JSON result carries the next step")

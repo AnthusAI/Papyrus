@@ -275,13 +275,3 @@ def _asks(context):
 def _not_used(context):
     requested, publication_found = _requested(context)
     assert requested is True and publication_found == {}
-
-
-@then('the command fails with exit code 2 saying "{message}"')
-def _exit_two(context, message):
-    assert context.failure is not None and context.failure.exit_code == 2 and message in str(context.failure), context.failure
-
-
-@then('the command prints the Reference with the record id "{record}"')
-def _printed(context, record):
-    assert context.failure is None and record in context.output, (context.failure, context.output)

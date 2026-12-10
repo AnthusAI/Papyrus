@@ -101,15 +101,6 @@ def step_english_changes_rendered(context, text, number, spanish):
     step_english_changes(context, text, number)
 
 
-@when('the English Story\'s second paragraph says "{text}" in version {number:d} and the translation is run again')
-def step_english_changes(context, text, number):
-    context.client.tables["Item"][context.primary["id"]]["versionState"] = "superseded"
-    context.paragraphs[1] = text
-    _publish(context, number)
-    desired_state.want(context.client, source=context.primary, language=context.language, requested_by="cli")
-    _run(context)
-
-
 @then('a new version of "{lineage}" exists whose second paragraph says "{text}"')
 def step_new_version(context, lineage, text):
     assert len(_versions(context)) == context.versions_before + 1, [row["id"] for row in _versions(context)]

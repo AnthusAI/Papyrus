@@ -162,7 +162,6 @@ def step_unsaid_site(context):
 
 
 @given('the English article "{slug}" is published')
-@when('the English article "{slug}" is published')
 def step_english(context, slug):
     site = _built(context)
     site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}")
@@ -216,7 +215,6 @@ def step_many(context, first, last):
 
 
 @given('its Spanish edition "{slug}" is published')
-@when('its Spanish edition "{slug}" is published')
 def step_spanish(context, slug):
     site = _built(context)
     lineage = localization_lineage_id("the-sound", "es-419")
@@ -225,19 +223,11 @@ def step_spanish(context, slug):
 
 
 @given('the English article "{slug}" is renamed to "{new_slug}"')
-@when('the English article "{slug}" is renamed to "{new_slug}"')
 @when('the English article "{slug}" is published again with the slug "{new_slug}"')
 def step_rename(context, slug, new_slug):
     site = _built(context)
     site.publish(f"{slug}-v1", lineage=slug, slug=new_slug, title=f"About {new_slug}")
     context.last_report = site.project(f"{slug}-v1")
-
-
-@given("the site is deployed with a deletion guard")
-def step_guard(context):
-    site = _site(context)
-    site.guard = DeletionGuard()
-    site.build()
 
 
 @when('the site now addresses its Stories by "{address}"')
@@ -564,12 +554,6 @@ def step_edit_wrote_nothing(context):
 def step_no_former(context, item_id):
     state = read_item_state(_site(context).store, item_id)
     assert state.former_page_keys == (), state.former_page_keys
-
-
-@then('the stored state of "{item_id}" remembers {count:d} former pages')
-def step_former_count(context, item_id, count):
-    state = read_item_state(_site(context).store, item_id)
-    assert len(state.former_page_keys) == count, state.former_page_keys
 
 
 @then("every stored page of the site is the same as for a site that names no address")

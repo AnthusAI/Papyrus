@@ -838,11 +838,6 @@ def preview_card(context, url):
     assert context.preview["rendering"]["card"] == url, context.preview["rendering"]
 
 
-@then("the preview shows no card")
-def preview_no_card(context):
-    assert context.preview["rendering"]["card"] is None, context.preview["rendering"]
-
-
 @then('the preview shows the email subject "{subject:Q}" and the preview line "{line:Q}"')
 def preview_email(context, subject, line):
     shown = context.preview["rendering"]

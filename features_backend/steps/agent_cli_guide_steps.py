@@ -73,11 +73,6 @@ def output_has_line(context, name):
     assert re.search(rf"^\s+{re.escape(name)}\s+\S", context.guide_output, re.MULTILINE), context.guide_output
 
 
-@then('the printed text says "{name}" is for the local pod only')
-def output_local_pod(context, name):
-    assert name in context.guide_output and "local pod only" in context.guide_output, context.guide_output
-
-
 @then('the printed error has the usage of "{command}" before the error')
 def usage_before_error(context, command):
     assert f"Usage: {command}" in context.guide_error, context.guide_error

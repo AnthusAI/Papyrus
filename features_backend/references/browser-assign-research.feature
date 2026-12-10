@@ -3,7 +3,7 @@ Feature: A research assignment made in the newsroom is stored as the command sto
   An editor can assign research from the Story page. The browser writes the same records as papyrus stories assign-research: an Assignment of type research.multi that names the
   Story and its section, the first assignment event, and the editor's direction. The Assignment model has no metadata or instructions column, so the direction and the
   reporter context profile are written to a metadata attachment of the Assignment and the direction text to an instructions attachment. The reporting agent's context
-  pack and the research run read the direction through that attachment (PR 1110 was a live bug from writing it as a column). The browser's records are
+  pack and the research run read the direction through that attachment (writing it as a column was once a live bug). The browser's records are
   recorded by a TypeScript test in features_backend/fixtures/browser-assign-research.json, and these scenarios load that file into the fake newsroom of the
   context pack specs.
 

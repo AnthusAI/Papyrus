@@ -26,18 +26,6 @@ def run_line(context, line, *extra):
     context.out, context.err = out.getvalue(), err.getvalue()
 
 
-@when('someone runs "{line}"')
-def runs(context, line):
-    context.ran = []
-    with patch.object(graphql_authoring, "create_authoring_client", side_effect=lambda *a, **k: context.ran.append("client")):
-        run_line(context, line)
-
-
-@then("no site call was made")
-def nothing_ran(context):
-    assert context.ran == [] and context.out == ""
-
-
 class ReviewClient:
     tenant_id = None
 

@@ -28,11 +28,6 @@ def no_credentials(context):
     _record(context, iam=False)
 
 
-@then('the CLI error shows the usage line "{text}"')
-def usage_shows(context, text):
-    assert f"Usage: {text}" in context.grammar_cli.err, context.grammar_cli.err
-
-
 @then('the command that ran is "{words}" with the flags "{flags}"')
 def ran(context, words, flags):
     group, command = words.split()
