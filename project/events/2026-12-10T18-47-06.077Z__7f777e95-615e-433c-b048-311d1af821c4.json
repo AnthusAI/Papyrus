@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "7f777e95-615e-433c-b048-311d1af821c4",
+  "issue_id": "PPY-213a6524-fc10-4d4a-a87f-439059559eeb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T18:47:06.077Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Public references.json must not publish Reference star counts",
+    "description": "Found 2026-12-10 (Findings fronts work, epic PPY-fb6150): MoM's public data file _data/home-page/references.json still carries each Reference's stars, because the page builder reads them from it to rank and size. Cards no longer show stars, but the public file leaks them, against Ryan's rule that ratings stay private (no public file carries a tier, a star value or a dwell window). Fix: the page builder reads stars from the private store (as Stories do via story_stars) and the public file drops them; add a guard that no public data file carries stars. Filed open; Ryan to decide timing.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
