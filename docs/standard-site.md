@@ -1,5 +1,7 @@
 # The standard Papyrus site
 
+Specifications: [the site chapter](../features_backend/site/README.md) lists the features that prove what this page describes, in reading order.
+
 Status: **Approved design (2026-10-05); packaging spike done (PPY-82be6c, verdict:
 works with changes, section 5).** Phase 3 migration issues reference this doc.
 The package skeletons (PR #100) began as a spike and are now published: `@anthusai/papyrus` on npm and `papyrus-newsroom` on PyPI (both 5.32.0 at the time of writing), released by semantic-release on promotion to `main` (`docs/releasing.md`). The spike narrative below is kept as the historical record. Kanbus: PPY-a0fb61 under epic PPY-1f1489. Facts were

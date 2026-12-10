@@ -1,5 +1,7 @@
 # Brand pack
 
+Specifications: [the guidelines chapter](../features_backend/guidelines/README.md) lists the features that prove what this page describes, in reading order.
+
 A site on the shared tier is data, never code. Its look is one **brand pack**: a small JSON document that a validator checks before the site uses it. The format is `src/papyrus_content/brand_pack/schema.json` (JSON Schema 2020-12, `schemaVersion` 1, `additionalProperties: false` everywhere). The platform policy is `src/papyrus_content/brand_pack/policy.json`. The validator is `papyrus_content.brand_pack.validate_brand_pack`, which returns a list of problems (empty means valid). Planned in PPY-88a883; first slice PPY-7bc5b7.
 
 ## What an owner can set

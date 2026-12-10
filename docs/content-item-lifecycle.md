@@ -1,5 +1,7 @@
 # One content item, one lifecycle
 
+Specifications: [the stories chapter](../features_backend/stories/README.md) lists the features that prove what this page describes, in reading order.
+
 Kanbus: initiative `PPY-ad3da5`, milestone `PPY-b73600`. Decided by Ryan on
 2026-10-17.
 
