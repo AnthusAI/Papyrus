@@ -16,13 +16,14 @@ Feature: The decision collector has its own switch, apart from the monitors
     Then every other monitor schedule and rule in the stack has the ScheduleState parameter for its state
     And the operator alert listener's schedules keep their own states
 
-  Scenario: The collector runs while the monitors stay off
+  Scenario: The collector and the monitors both run
     The collector was off while the Cyclotron left its jobs pending and every pass polled every job. The Cyclotron
     now finishes its jobs. The collector records a finished job once, writes a route row only when it changes, polls
-    only jobs that are overdue, and finishes the work already started. So it is on, while the schedules of the
-    monitors, which start new work, stay off until Always-on.
+    only jobs that are overdue, and finishes the work already started. So it is on. The monitors' schedules, which
+    start new work, are on too, and they fire only in the 3 AM and 3 PM Eastern windows
+    (monitoring-twice-daily-windows.feature; Ryan, 2026-12-10).
     When the release pipeline's parameters for the monitoring stack are read
-    Then ScheduleState is DISABLED
+    Then ScheduleState is ENABLED
     And DecisionCollectionState is ENABLED
 
   Scenario: The HN router asks the Cyclotron, with its decide posts held for a canary

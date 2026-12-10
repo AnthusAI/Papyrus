@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import importlib.util
-import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,7 +20,6 @@ from papyrus_content.publishing import published_item_id_for
 from papyrus_content.reader_steering.task import (
     HANDLE_TABLE_ENV,
     PROFILE_TABLE_ENV,
-    SETTINGS_ENV,
     STATE_TABLE_ENV,
     COMMENT_TABLE_ENV,
     PROPOSAL_TABLE_ENV,
@@ -296,8 +294,8 @@ def run_snapshot(
     )
     projector = SimpleNamespace(policy=policy, item_page_paths=lambda summary: (policy.item_key(None, summary.slug),))
     context = SimpleNamespace(projector=projector, writer=writer, invalidate=invalidate)
+    settings = {"dimensions": list(dimensions), "karma": {"upvoteWeight": 1, "usedItWeight": 2}, "ranking": ranking or {}, "limits": {"newAccountHours": 24}, "hypeMinimum": 5, "retirementPoll": retirement_poll is not None, **({"subjects": {"types": list(subject_types)}} if subject_types else {}), **({"hypeGap": hype_gap} if hype_gap else {})}
     environment = {
-        SETTINGS_ENV: json.dumps({"dimensions": list(dimensions), "karma": {"upvoteWeight": 1, "usedItWeight": 2}, "ranking": ranking or {}, "limits": {"newAccountHours": 24}, "hypeMinimum": 5, "retirementPoll": retirement_poll is not None, **({"subjects": {"types": list(subject_types)}} if subject_types else {}), **({"hypeGap": hype_gap} if hype_gap else {})}),
         VOTE_TABLE_ENV: TABLE_NAMES["vote"],
         PROFILE_TABLE_ENV: TABLE_NAMES["profile"],
         HANDLE_TABLE_ENV: TABLE_NAMES["handle"],
@@ -312,6 +310,7 @@ def run_snapshot(
         context,
         client,
         environment=environment,
+        settings_mapping=settings,
         resource=backend.resource,
         now_seconds=now,
         submitter_of=submitter_of,

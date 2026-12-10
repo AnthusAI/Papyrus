@@ -441,11 +441,11 @@ def test_the_workflow_deploys_only_from_main_with_oidc_and_no_stored_keys():
     assert "workflow_call" in yaml.safe_load((ROOT / ".github" / "workflows" / "tests.yml").read_text())[True]
 
 
-def test_the_x_saved_pilot_uses_versioned_aws_bindings_without_enabling_schedules():
+def test_the_x_saved_pilot_uses_versioned_aws_bindings_and_the_monitor_schedules_are_on():
     stacks = json.loads((PIPELINE / "stacks.json").read_text())["stacks"]
     cfg = next(stack for stack in stacks if stack["name"] == "papyrus-monitoring")
     params = cfg["parameters"]
-    assert params["ScheduleState"] == "DISABLED"
+    assert params["ScheduleState"] == "ENABLED"   # 3 AM and 3 PM New York windows (monitoring-twice-daily-windows.feature)
     for path in (params["BookmarkMonitorConfigSsm"], params["BookmarkConnectionArnSsm"]):
         assert re.fullmatch(r"/papyrus/monitoring/[a-z0-9/-]+:[1-9][0-9]*", path)
     resources = sd.parse_template((ROOT / cfg["template"]).read_text())["Resources"]

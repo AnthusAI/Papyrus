@@ -1313,7 +1313,7 @@ def test_router_function_schedule_and_collector_isolation():
     assert function["Timeout"] > 120 and function["Timeout"] <= 900 and mr.LEASE_SECONDS > function["Timeout"]
     assert function["Environment"]["Variables"]["PAPYRUS_ROOT"] == "/var/task"
     assert function["Code"]["S3Key"] == ("Ref", "RouterCodeKey") and template["CollectorFunction"]["Properties"]["Code"]["S3Key"] == ("Ref", "CodeKey")
-    assert template["RouteSchedule"]["Properties"]["ScheduleExpression"] == "cron(7/15 * * * ? *)"
+    assert template["RouteSchedule"]["Properties"]["ScheduleExpression"] == "cron(7/15 3,15 * * ? *)"
     assert template["RouterInvokeConfig"]["Properties"]["MaximumRetryAttempts"] == 0
     assert {"RouterErrorsAlarm", "RouterDeadLetterAlarm", "RouterLogGroup", "RouterDeadLetterQueue"} <= set(template)
     assert template["RouterLogGroup"]["Properties"]["RetentionInDays"] == 30

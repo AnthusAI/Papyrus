@@ -86,9 +86,9 @@ def step_pipeline(context):
     context.parameters = next(s for s in stacks["stacks"] if s["name"] == "papyrus-monitoring")["parameters"]
 
 
-@then("ScheduleState is DISABLED")
-def step_schedules_off(context):
-    assert context.parameters["ScheduleState"] == "DISABLED"
+@then("ScheduleState is ENABLED")
+def step_schedules_on(context):
+    assert context.parameters["ScheduleState"] == "ENABLED"
 
 
 @then("DecisionCollectionState is ENABLED")

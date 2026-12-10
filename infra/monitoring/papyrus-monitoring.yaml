@@ -533,7 +533,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-hn-collect
       Description: Run the HN collector; it skips itself until its stored next-due time.
-      ScheduleExpression: rate(15 minutes)
+      ScheduleExpression: cron(0 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -551,7 +552,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-ttab-collect
       Description: Run the TTAB decisions collector; it skips itself until its stored next-due time.
-      ScheduleExpression: rate(6 hours)
+      ScheduleExpression: cron(0 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -569,7 +571,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-huggingface-collect
       Description: Run the Hugging Face Hub models collector; it skips itself until its stored next-due time.
-      ScheduleExpression: rate(6 hours)
+      ScheduleExpression: cron(0 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -587,7 +590,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-papers-arxiv-ai-collect
       Description: Run the collector for the arXiv AI paper feed; it skips itself until its stored next-due time.
-      ScheduleExpression: rate(6 hours)
+      ScheduleExpression: cron(0 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -605,7 +609,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-papers-arxiv-security-collect
       Description: Run the collector for the arXiv security paper feed; it skips itself until its stored next-due time.
-      ScheduleExpression: rate(6 hours)
+      ScheduleExpression: cron(0 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -623,7 +628,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-papers-huggingface-collect
       Description: Run the collector for the Hugging Face daily papers list; it skips itself until its stored next-due time.
-      ScheduleExpression: rate(6 hours)
+      ScheduleExpression: cron(0 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -641,7 +647,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-feed-metr-collect
       Description: Run the collector for the METR feed; it skips itself until its stored next-due time.
-      ScheduleExpression: rate(6 hours)
+      ScheduleExpression: cron(0 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -661,7 +668,8 @@ Resources:
       Description: >-
         Run due web-search and configured private bookmark monitors, the longest-overdue first, sharing
         one pass's read time. A monitor that is disabled, not yet seeded or not due is skipped.
-      ScheduleExpression: rate(5 minutes)
+      ScheduleExpression: cron(0/5 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2021,7 +2029,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-hn-route
       Description: Run the HN router at minutes 7, 22, 37, 52 (offset from the collector's rate schedule); it routes in the mode stored in the table.
-      ScheduleExpression: cron(7/15 * * * ? *)
+      ScheduleExpression: cron(7/15 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2647,7 +2656,8 @@ Resources:
         Every hour at minute 41, start the auto-accept task for the hn monitor (docs/monitoring-cloud.md#automatic-acceptance). The run accepts nothing
         itself: it invokes the router once per publication the monitor lists whose autoAccept is not off, so each publication has the Lambda's whole time
         budget and its own lock, and no routing run can use the time up first. No retry: the next hour repeats it.
-      ScheduleExpression: cron(41 * * * ? *)
+      ScheduleExpression: cron(41 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2667,7 +2677,8 @@ Resources:
       Description: >-
         Every hour at minute 11, the same auto-accept task for Distinctive Mark, which the hn router does not list
         (docs/monitoring-cloud.md#automatic-acceptance). No retry.
-      ScheduleExpression: cron(11 * * * ? *)
+      ScheduleExpression: cron(11 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2688,7 +2699,8 @@ Resources:
         Every hour at minute 26, start the cyclotron-status task for the hn monitor (docs/monitoring-cloud.md#cyclotron-status-for-the-newsroom-home-page). The task reads
         the Cyclotron's read-only status snapshot for each publication the monitor lists and keeps one row per publication in the monitoring table, for the
         newsroom home page. It takes its own lock, never decides, and a 503 ("no snapshot yet") is not a lab pause. No retry: the next hour repeats it.
-      ScheduleExpression: cron(26 * * * ? *)
+      ScheduleExpression: cron(26 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2708,7 +2720,8 @@ Resources:
       Description: >-
         Every hour at minute 56, the same cyclotron-status task for Distinctive Mark, which the hn router does not list
         (docs/monitoring-cloud.md#cyclotron-status-for-the-newsroom-home-page). No retry.
-      ScheduleExpression: cron(56 * * * ? *)
+      ScheduleExpression: cron(56 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2728,7 +2741,8 @@ Resources:
       Description: >-
         Once a day at 07:30 UTC (03:30 US Eastern), the same monitor-stories task for Distinctive Mark, which the hn router does not list:
         a cited story draft for every accepted, not yet drafted, monitored Reference (docs/monitoring-cloud.md#monitor-stories). No retry.
-      ScheduleExpression: cron(30 7 * * ? *)
+      ScheduleExpression: cron(30 3 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2749,7 +2763,8 @@ Resources:
         Once a day at 07:30 UTC (03:30 US Eastern), start the monitor-stories task for the hn monitor (docs/monitoring-cloud.md#monitor-stories).
         The run drafts nothing itself: it invokes the router once per publication the monitor lists whose monitorStories is on, so each
         publication has the Lambda's whole time budget. No retry: a second attempt would only repeat the same ranking.
-      ScheduleExpression: cron(30 7 * * ? *)
+      ScheduleExpression: cron(30 3 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2767,7 +2782,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-ttab-route
       Description: Run the TTAB decisions router hourly at minute 41; it routes in the mode stored in the table.
-      ScheduleExpression: cron(41 * * * ? *)
+      ScheduleExpression: cron(41 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2785,7 +2801,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-huggingface-route
       Description: Run the Hugging Face Hub models router hourly at minute 17; it routes in the mode stored in the table.
-      ScheduleExpression: cron(17 * * * ? *)
+      ScheduleExpression: cron(17 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2803,7 +2820,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-papers-arxiv-ai-route
       Description: Run the router for the arXiv AI paper feed hourly at minute 6; it routes in the mode stored in the table.
-      ScheduleExpression: cron(6 * * * ? *)
+      ScheduleExpression: cron(6 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2821,7 +2839,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-papers-arxiv-security-route
       Description: Run the router for the arXiv security paper feed hourly at minute 23; it routes in the mode stored in the table.
-      ScheduleExpression: cron(23 * * * ? *)
+      ScheduleExpression: cron(23 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2839,7 +2858,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-papers-huggingface-route
       Description: Run the router for the Hugging Face daily papers list hourly at minute 51; it routes in the mode stored in the table.
-      ScheduleExpression: cron(51 * * * ? *)
+      ScheduleExpression: cron(51 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2857,7 +2877,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-feed-metr-route
       Description: Run the router for the METR feed hourly at minute 14; it routes in the mode stored in the table.
-      ScheduleExpression: cron(14 * * * ? *)
+      ScheduleExpression: cron(14 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2875,7 +2896,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-anth-us-route
       Description: Run the web-anth-us router hourly at minute 3; it enriches and, unless holdDecisions is set, routes in the mode stored in the table.
-      ScheduleExpression: cron(3 * * * ? *)
+      ScheduleExpression: cron(3 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2893,7 +2915,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-p-apyr-us-route
       Description: Run the web-p-apyr-us router hourly at minute 10; it enriches and, unless holdDecisions is set, routes in the mode stored in the table.
-      ScheduleExpression: cron(10 * * * ? *)
+      ScheduleExpression: cron(10 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2911,7 +2934,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-threat-intelligence-route
       Description: Run the web-threat-intelligence router hourly at minute 20; it enriches and, unless holdDecisions is set, routes in the mode stored in the table.
-      ScheduleExpression: cron(20 * * * ? *)
+      ScheduleExpression: cron(20 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2929,7 +2953,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-data-parade-route
       Description: Run the web-data-parade router hourly at minute 27; it enriches and, unless holdDecisions is set, routes in the mode stored in the table.
-      ScheduleExpression: cron(27 * * * ? *)
+      ScheduleExpression: cron(27 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2947,7 +2972,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-pilobol-us-route
       Description: Run the web-pilobol-us router hourly at minute 33; it enriches and, unless holdDecisions is set, routes in the mode stored in the table.
-      ScheduleExpression: cron(33 * * * ? *)
+      ScheduleExpression: cron(33 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2965,7 +2991,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-shipped-route
       Description: Run the web-shipped router hourly at minute 47; it enriches and, unless holdDecisions is set, routes in the mode stored in the table.
-      ScheduleExpression: cron(47 * * * ? *)
+      ScheduleExpression: cron(47 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
@@ -2983,7 +3010,8 @@ Resources:
     Properties:
       Name: papyrus-monitoring-web-distinctive-route
       Description: Run the web-distinctive router hourly at minute 57; it enriches and, unless holdDecisions is set, routes in the mode stored in the table.
-      ScheduleExpression: cron(57 * * * ? *)
+      ScheduleExpression: cron(57 3,15 * * ? *)
+      ScheduleExpressionTimezone: America/New_York
       FlexibleTimeWindow: { Mode: "OFF" }
       State: !Ref ScheduleState
       Target:
