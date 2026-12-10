@@ -172,7 +172,7 @@ def _list_stories(context, flags):
             site.stream("Item", None, {**row, "headStageKey": row["stage"]})
     context.client.primary_language = lambda: "en"
     site.client = context.client
-    status, out, err = site.cli("stories", "list", "--json", *flags)
+    status, out, err = site.cli("stories", "search", "title", "--json", *flags)
     assert status == 0, err
     context.listed = [story["lineageId"] for story in json.loads(out)["result"]["stories"]]
 
