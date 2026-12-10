@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { readAmplifyOutputsFile } from "../amplify-outputs-path";
 import { logOAuthUnavailable } from "./oauth-log";
-import { loadProspectusSessionSealingSecret } from "../prospectus-session";
+import { PROSPECTUS_ACCOUNTS_ENDPOINT_ENV, loadProspectusSessionSealingSecret } from "../prospectus-session";
 import { handleProspectusSignInStart } from "../prospectus-sign-in-routes";
 import { verifiedSiteIdentity } from "./identity";
 import { mcpOAuthClients } from "./oauth-clients";
@@ -64,6 +64,20 @@ export function siteReaderHandoff(origin: string, secret: string, env: Record<st
   } catch (error) { logOAuthUnavailable("reader_handoff_config", error, "reader"); return null; }
 }
 
+/** True when the site has Prospectus reader accounts (the app shell sets the endpoint only for a site with cms.prospectusAccountsApiStageArn). */
+export function prospectusAccountsConfigured(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env[PROSPECTUS_ACCOUNTS_ENDPOINT_ENV]?.trim());
+}
+
+/**
+ * Whether the consent page offers reader sign-in. It needs Prospectus reader accounts: a site with MCP and no reader accounts offers staff
+ * sign-in only. Then a same-origin site offers it when the console is the public site, and a split site when its handoff is usable.
+ */
+export function readerSignInAvailable(origin: string, split: unknown, env: Record<string, string | undefined> = process.env): boolean {
+  if (!prospectusAccountsConfigured(env)) return false;
+  return split === undefined ? env.PAPYRUS_SITE_ORIGIN === origin : split !== null;
+}
+
 /** Configuration is operator-provided; never use Host or client parameters as the issuer. */
 export async function siteOAuth() {
   const config = mcpOAuthConfig();
@@ -74,7 +88,7 @@ export async function siteOAuth() {
   const split = siteReaderHandoff(config.origin, secret);
   return createOAuthHttp({
     origin: config.origin, clients, staffProvider: renewableStaffProvider(config.origin),
-    readerSignInAvailable: split === undefined ? process.env.PAPYRUS_SITE_ORIGIN === config.origin : split !== null,
+    readerSignInAvailable: readerSignInAvailable(config.origin, split),
     ...(split ? { readerHandoff: split.handoff } : { readerSignIn: request => handleProspectusSignInStart(mcpReaderSignInRequest(config.origin, request)) }),
     invoke: request => invokeMcpOAuth(request),
     identity: (request, kind) => split && kind === "reader" ? Promise.resolve(handoffReaderIdentity(secret, split.config, request)) : verifiedSiteIdentity(config.origin, secret, request, kind),

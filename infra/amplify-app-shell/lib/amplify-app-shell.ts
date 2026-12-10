@@ -3,6 +3,7 @@ import { ArnFormat, CfnOutput, Duration, Fn, Stack, StackProps } from "aws-cdk-l
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as amplify from "aws-cdk-lib/aws-amplify";
 import { SecureStringParameter } from "./secure-string-parameter";
+import { assertMcpRequirements } from "./mcp-requirements";
 import { addCloudEmail } from "./cloud-email";
 import { parseCloudEmail } from "./cloud-email-config";
 import { GITHUB_OIDC_PROVIDER_HOST } from "./github-oidc-provider";
@@ -186,19 +187,21 @@ export class AmplifyAppShellStack extends Stack {
     }
 
     const prospectusAccountsApiStageArn = config.cms.prospectusAccountsApiStageArn;
-    const prospectusSessionSealing = prospectusAccountsApiStageArn
+    // One sealing secret per site. Prospectus reader accounts seal their sign-in cookies with it, and the MCP service seals its
+    // consent requests and staff sign-in with it, so it exists whenever either is on: staff MCP sign-in never depends on reader
+    // accounts (docs/mcp.md). Same logical id, name and description as before, so a site that already has it sees no change.
+    const prospectusSessionSealing = prospectusAccountsApiStageArn || config.cms.mcp?.enabled
       ? new SecureStringParameter(this, "ProspectusSessionSealingParameter", {
         parameterName: resolveProspectusSessionSealingParameterName(config),
         description: `Seals the Prospectus sign-in cookies of ${cmsAppName}; replacing it signs everyone out`,
       })
       : undefined;
-    const prospectusEnvironment: Record<string, string> = prospectusAccountsApiStageArn && prospectusSessionSealing
-      ? {
-        PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT: resolveProspectusAccountsEndpoint(prospectusAccountsApiStageArn),
-        PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER: prospectusSessionSealing.parameterName,
-        PAPYRUS_PROSPECTUS_SITE_PRODUCT: `papyrus-${config.siteId}`,
-      }
-      : {};
+    // The order of the keys is the order of the branch variables; a Prospectus site keeps the order it had.
+    const prospectusEnvironment: Record<string, string> = {
+      ...(prospectusAccountsApiStageArn ? { PAPYRUS_PROSPECTUS_ACCOUNTS_ENDPOINT: resolveProspectusAccountsEndpoint(prospectusAccountsApiStageArn) } : {}),
+      ...(prospectusSessionSealing ? { PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER: prospectusSessionSealing.parameterName } : {}),
+      ...(prospectusAccountsApiStageArn ? { PAPYRUS_PROSPECTUS_SITE_PRODUCT: `papyrus-${config.siteId}` } : {}),
+    };
     if (prospectusSessionSealing) {
       computeRole.addToPolicy(
         new iam.PolicyStatement({
@@ -308,6 +311,40 @@ export class AmplifyAppShellStack extends Stack {
       ...(edgeDistributionArn ? { PAPYRUS_EDGE_DISTRIBUTION_ARN: edgeDistributionArn } : {}),
     };
 
+    const productionEnvironment: Record<string, string> = {
+      ...config.cms.environment,
+      ...emailEnvironment,
+      ...(config.chat?.enabled ? chatEnvironment(config) : { PAPYRUS_PRIVATE_CHAT_ENABLED: config.cms.environment.PAPYRUS_PRIVATE_CHAT_ENABLED ?? "false" }),
+      PAPYRUS_COGNITO_DOMAIN_PREFIX: config.cms.cognitoDomainPrefix,
+      ...(config.cms.applyCognitoDomainPrefix ? { PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX: "true" } : {}),
+      PAPYRUS_OAUTH_REDIRECT_URLS: oauthRedirectUrls,
+      PAPYRUS_SITE_BRAND: config.brand,
+      ...ownIdentifiers,
+      SITE_ENV: "production",
+      PAPYRUS_SITE_ORIGIN: productionSiteOrigin,
+      ...(consoleOrigin ? { PAPYRUS_CONSOLE_ORIGIN: consoleOrigin } : {}),
+      PAPYRUS_CONTENT_SOURCE: "published",
+      ...(config.cms.cliRemoteLogin
+        ? { PAPYRUS_ENABLE_CLI_REMOTE_LOGIN: "true", PAPYRUS_CLI_INVOKER_ROLE_ARN: computeRole.roleArn }
+        : {}),
+      ...(config.cms.mcp?.enabled
+        ? {
+            PAPYRUS_ENABLE_MCP: "true",
+            PAPYRUS_MCP_INVOKER_ROLE_ARN: computeRole.roleArn,
+            PAPYRUS_MCP_OAUTH_CLIENTS: JSON.stringify(config.cms.mcp.oauthClients),
+            ...(config.cms.mcp.apps ? { PAPYRUS_MCP_APPS: "true" } : {}),
+            ...(config.cms.mcp.referenceSingleTenant ? { PAPYRUS_MCP_REFERENCE_SINGLE_TENANT: "true" } : {}),
+            ...(config.cms.mcp.renewableStaff ? { PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF: "true" } : {}),
+            ...(config.cms.mcp.splitReader ? { PAPYRUS_MCP_SPLIT_READER: "true" } : {}),
+          }
+        : {}),
+      ...(config.cms.cliOnFederationClient ? { PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT: "true" } : {}),
+      ...(config.cms.alarmTopicArn ? { PAPYRUS_ALARM_TOPIC_ARN: config.cms.alarmTopicArn } : {}),
+      ...(revalidateSecretParameterName ? { PAPYRUS_REVALIDATE_SECRET_PARAMETER: revalidateSecretParameterName } : {}),
+      ...prospectusEnvironment,
+    };
+    assertMcpRequirements(config.siteId, config.cms.mcp?.enabled === true, productionEnvironment);
+
     const productionBranch = new amplify.CfnBranch(this, "Branch", {
       appId: cmsApp.attrAppId,
       branchName: "main",
@@ -315,38 +352,7 @@ export class AmplifyAppShellStack extends Stack {
       // Auto-build off when GitHub Actions starts the job on merge (autoDeploy): nothing may double-build.
       enableAutoBuild: !config.autoDeploy,
       enablePerformanceMode: false,
-      environmentVariables: environmentVariables({
-        ...config.cms.environment,
-        ...emailEnvironment,
-        ...(config.chat?.enabled ? chatEnvironment(config) : { PAPYRUS_PRIVATE_CHAT_ENABLED: config.cms.environment.PAPYRUS_PRIVATE_CHAT_ENABLED ?? "false" }),
-        PAPYRUS_COGNITO_DOMAIN_PREFIX: config.cms.cognitoDomainPrefix,
-        ...(config.cms.applyCognitoDomainPrefix ? { PAPYRUS_APPLY_COGNITO_DOMAIN_PREFIX: "true" } : {}),
-        PAPYRUS_OAUTH_REDIRECT_URLS: oauthRedirectUrls,
-        PAPYRUS_SITE_BRAND: config.brand,
-        ...ownIdentifiers,
-        SITE_ENV: "production",
-        PAPYRUS_SITE_ORIGIN: productionSiteOrigin,
-        ...(consoleOrigin ? { PAPYRUS_CONSOLE_ORIGIN: consoleOrigin } : {}),
-        PAPYRUS_CONTENT_SOURCE: "published",
-        ...(config.cms.cliRemoteLogin
-          ? { PAPYRUS_ENABLE_CLI_REMOTE_LOGIN: "true", PAPYRUS_CLI_INVOKER_ROLE_ARN: computeRole.roleArn }
-          : {}),
-        ...(config.cms.mcp?.enabled
-          ? {
-              PAPYRUS_ENABLE_MCP: "true",
-              PAPYRUS_MCP_INVOKER_ROLE_ARN: computeRole.roleArn,
-              PAPYRUS_MCP_OAUTH_CLIENTS: JSON.stringify(config.cms.mcp.oauthClients),
-              ...(config.cms.mcp.apps ? { PAPYRUS_MCP_APPS: "true" } : {}),
-              ...(config.cms.mcp.referenceSingleTenant ? { PAPYRUS_MCP_REFERENCE_SINGLE_TENANT: "true" } : {}),
-              ...(config.cms.mcp.renewableStaff ? { PAPYRUS_ENABLE_MCP_RENEWABLE_STAFF: "true" } : {}),
-              ...(config.cms.mcp.splitReader ? { PAPYRUS_MCP_SPLIT_READER: "true" } : {}),
-            }
-          : {}),
-        ...(config.cms.cliOnFederationClient ? { PAPYRUS_ENABLE_CLI_ON_FEDERATION_CLIENT: "true" } : {}),
-        ...(config.cms.alarmTopicArn ? { PAPYRUS_ALARM_TOPIC_ARN: config.cms.alarmTopicArn } : {}),
-        ...(revalidateSecretParameterName ? { PAPYRUS_REVALIDATE_SECRET_PARAMETER: revalidateSecretParameterName } : {}),
-        ...prospectusEnvironment,
-      }),
+      environmentVariables: environmentVariables(productionEnvironment),
     });
 
     let stagingBranch: amplify.CfnBranch | undefined;

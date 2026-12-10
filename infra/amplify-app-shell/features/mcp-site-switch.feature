@@ -59,3 +59,21 @@ Feature: A site turns on its MCP service with cms.mcp in site.json
     And a site that sets cms.mcp.splitReader true gets it "true" on the production branch
     And splitReader without cms.mcp.enabled or without a console origin is refused
     And the template manages the variable so it cannot be set by hand
+
+  Scenario: MCP creates its consent sealing secret without Prospectus reader accounts
+    Given a site with cms.mcp enabled and no cms.prospectusAccountsApiStageArn
+    When the app shell template is synthesized
+    Then the stack creates the generated SecureString parameter /papyrus/<site>/prospectus-session-sealing, kept on stack deletion
+    And the production branch names it in PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER and the compute role may only read it
+    And no Prospectus accounts endpoint, site product or accounts API grant is added
+
+  Scenario: A site with Prospectus reader accounts keeps its one sealing secret unchanged
+    Given a site with cms.prospectusAccountsApiStageArn, with and without cms.mcp enabled
+    When the app shell template is synthesized
+    Then both templates hold the same single sealing parameter and the same Prospectus variables in the same order
+
+  Scenario: Synthesis refuses MCP without what it needs
+    Given a production branch environment for a site with cms.mcp enabled
+    When it lacks the enable flag, the invoker role, the OAuth clients, the consent sealing secret or a console origin
+    Then synthesis stops, naming the site and every missing variable
+    And a complete environment, or a site with MCP off, passes
