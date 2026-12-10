@@ -92,18 +92,19 @@ Feature: A page places Reference cards from the home-page snapshot with ::includ
     Given the home-page fixture site is projected with no snapshot file
     Then "defaults/index.html" has no Reference grid
 
-  Scenario: Reference cards show confidence as text, icon and meter shape, and have no borders and show state in text and icon, not colour alone
-    Once an editor has accepted a Reference the Cyclotron's confidence no longer matters, so its card shows none. A Reference accepted by a Cyclotron or
-    by a rule with no human vote keeps its confidence, and so does one that is only recommended.
+  Scenario: An accepted Reference's card shows no confidence and no word on who accepted it, and cards have no borders
+    Ryan, 2026-12-10: every accepted Reference looks the same, whoever or whatever accepted it: nothing accepted automatically is ever made prominent, so its
+    card is not tagged as different, and it shows no confidence (the prediction no longer matters once a Reference is accepted). Only a Reference nobody has
+    accepted yet shows the Cyclotron's confidence, as text, a "gauge" icon and a meter whose segments differ in shape.
     Given the home-page fixture site is projected
     Then the card for "Accepted six" shows no confidence of any kind, though no person accepted it
-    And the card for "Accepted three, contact" shows "10% confidence" next to a "gauge" icon and a meter with 1 filled segments
+    And the card for "Accepted three, contact" shows no confidence
     And the card for "Accepted two" shows no confidence
     And the card for "Accepted seven" shows no confidence
     And the unfilled meter segments of a card are outlined shapes, not only a lighter colour
     And the home-page stylesheet draws no borders or lines
-    And the card for "Accepted eight" says it was accepted by an editor
-    And the card for "Accepted six" says it was accepted automatically
+    And the card for "Accepted eight" does not say who accepted it
+    And the card for "Accepted six" does not say who accepted it
 
   Scenario: A row card of an editor-accepted Reference shows no confidence, and a recommended row keeps its compact confidence
     Given the home-page fixture site is projected

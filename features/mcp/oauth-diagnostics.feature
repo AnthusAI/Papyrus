@@ -11,3 +11,8 @@ Feature: Diagnose MCP authorization failures
     Given an MCP site with a configured public client
     When a client reads the root and path-inserted protected-resource metadata
     Then both answer exactly as the resource route does and are never cached
+
+  Scenario: A site with the newsroom at the root serves the MCP routes at the root
+    Given an MCP site whose newsroom is mounted at the site root
+    When a client opens the OAuth discovery documents or a person opens the consent and sign-in pages
+    Then those paths are served where they are and are not rewritten under the newsroom

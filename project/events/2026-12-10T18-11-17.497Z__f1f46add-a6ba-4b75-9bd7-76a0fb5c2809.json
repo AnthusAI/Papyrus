@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "f1f46add-a6ba-4b75-9bd7-76a0fb5c2809",
+  "issue_id": "PPY-02298a59-ebb9-443f-9ee1-ac8128de2abf",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T18:11:17.497Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Point the papyrus guide topics and the public feature pages at the spec chapters",
+    "description": "None of the 13 papyrus guide topics and none of the technical pages on p.apyr.us (Papyrus-web content/*.md) links to the specifications, and the engine repository is public. Add to each guide topic one line naming the chapter of its area, and to each public technical page a link to the chapter on GitHub (the mapping is the By product area table in docs/README.md). Do the guides after the CLI and MCP epic PPY-6326a5 has finished changing them. mcp has no citation from any documentation page at all: when the MCP connect docs settle, cite the mcp features from docs/mcp.md and docs/mcp-oauth.md.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
+    "labels": []
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "PPY-da58d563-d58f-4937-8b62-87d09c511341",
+  "title": "Split the largest features and the scenarios with more than one When",
+  "description": "Seven backend features have more than 45 scenarios (stories/newsroom-context-pack 69, editorial-checks 64, fact-check 52, pods/pod-check 52, lens-check 47, site/video-embed 47, knowledge/knowledge-cloud-run 46) and features/newspaper-layout has 64. 558 backend scenarios have more than one When. Split each large feature along the headings its chapter page would give it, about 25 scenarios at most, and split multi-When scenarios into one behaviour each. Update the chapter pages, package.json scripts and infra/pipeline/backend-feature-seconds.json in the same change.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T18:11:13.958629Z",
+  "updated_at": "2026-12-10T18:11:13.959970Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

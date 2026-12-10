@@ -30,9 +30,16 @@ is published as a static site that readers can steer. One engine serves many pub
 | [tenancy](tenancy/) | Many publications on one stack: the tenant on every record, the claims in a session and the isolation between tenants. | [tenancy-mode](tenancy/tenancy-mode.feature), [tenant-records](tenancy/tenant-records.feature), [tenant-session-claims](tenancy/tenant-session-claims.feature), [tenant-scoping](tenancy/tenant-scoping.feature), [tenant-isolation-adversarial](tenancy/tenant-isolation-adversarial.feature) |
 | [platform](platform/) | What keeps the engine safe to release and cheap to run: index limits, optional features, cost reports and the rule that one correct path fails clearly. | [gsi-ledger](platform/gsi-ledger.feature), [optional-features-off](platform/optional-features-off.feature), [no-fallbacks](platform/no-fallbacks.feature), [cost-accounting-reports](platform/cost-accounting-reports.feature), [release-classification](platform/release-classification.feature), [lambda-environment-budget](platform/lambda-environment-budget.feature) |
 
+Each area has a chapter page, the `README.md` in its directory. It lists every feature of the area once, in the order
+to read them, under headings that tell the area's story, and it names the documentation pages and the `papyrus guide`
+topic for the area. The table above is the short route; the chapter is the whole one. The console, reader and
+infrastructure features that cucumber runs have one chapter of their own, [../features/README.md](../features/README.md).
+
 ## Rules for a new feature
 
 - Put it in the area whose paragraph above describes it. A feature at the top of `features_backend/` fails the build.
+- Add it to the area's chapter page, under the heading it belongs to, with a few plain words that say what it shows. A
+  feature the chapter does not list, or lists twice, fails the build.
 - Name the file in lower case with hyphens.
 - Title it with a sentence that says what Papyrus does, such as "A newsletter address is subscribed only after it confirms". A bare topic ("Newsletter double opt-in") tells a reader nothing, and a title of fewer than four words fails the build.
 - Open with a few sentences that say what the behaviour is for, in the reader's words, before the first scenario. Say who does what and what they can rely on. Fewer than twenty words fails the build.
