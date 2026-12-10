@@ -12,6 +12,7 @@ from typing import Any, Protocol
 from ..edge_invalidation import InvalidationCapped, invalidate_distribution, invalidate_exact_paths
 from ..page_refresh.paths import paths_for_page_keys
 from ..url_paths import decoded_path, encoded_path  # noqa: F401 - re-exported: the page writer's paths
+from .history_paths import is_history_payload
 
 STATE_PREFIX = "_papyrus/"
 HEAD_WORKERS = 16
@@ -103,6 +104,8 @@ def cache_control_for(
     live_prefixes: tuple[str, ...] = (),
     live_s_maxage_seconds: int = DEFAULT_LIVE_S_MAXAGE_SECONDS,
 ) -> str:
+    if is_history_payload(key):
+        return "no-store"
     if is_immutable_key(key):
         return IMMUTABLE_CACHE_CONTROL
     if is_live_key(key, live_prefixes):

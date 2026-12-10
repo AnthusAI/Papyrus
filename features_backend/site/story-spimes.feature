@@ -84,3 +84,22 @@ Feature: A reader can inspect a story's public provenance
       | mode     | expanded | state     |
       | detailed | false    | collapsed |
       | summary  | true     | expanded  |
+
+  Scenario: History details are served separately from the crawlable story
+    Given an existing article whose project cost was corrected after history rollout
+    When its publisher projects the detailed history and updated date on the article
+    Then the article sends only the history control and the current story
+    And the history delivers a small timeline and separately requested comparisons
+    And the dedicated history path is excluded for general and named search crawlers
+
+  Scenario Outline: A projected comparison is removed after suppression
+    Given an opted-in published story initially has no history available
+    And a public comparison has been served from its own URL
+    When the editor withholds the comparison and the publisher refreshes "<scope>"
+    Then the dated entry remains and its previous comparison URL is gone
+
+    Examples:
+      | scope          |
+      | the story      |
+      | all item pages |
+      | the whole site |

@@ -60,6 +60,7 @@ from ..public_data import clipped, entry_for, hidden_from_public_data, owns_publ
 import inspect
 
 from . import spimes
+from ..history_paths import DIRECTORY as HISTORY_DIRECTORY, history_directory, is_history_payload
 from . import alexa_pages, blocks, card_images, components, forum_pages, home_page_blocks, home_page_lists, includes, knowledge_blocks, newsletter_pages, notifications_pages, page_twin
 from .config import STANDARD_KEYS, CollectionConfig, CustomPage, SectionConfig, StandardSettings, standard_settings_from_mapping
 from .entries import SUMMARY_FIELDS, StandardEntry, apply_floor, build_entries, entry_for_summary, entry_title, first_text, is_id_addressed, newest_first, order_of, sorted_by
@@ -1272,6 +1273,13 @@ class StandardMarkusProjector(MarkusSiteProjector):
         entry = self._entry(summary)
         return self._with_markdown((entry.key,), noindex=entry.noindex) if entry is not None and entry.key else ()
 
+    def item_history_directory(self, summary: ItemSummary) -> str:
+        return history_directory(self.policy.asset_root, summary.lineage_id or summary.item_id, summary.language or self.standard.identity.language)
+
+    @property
+    def history_root(self) -> str:
+        return self.policy.asset_key(f"{HISTORY_DIRECTORY}/")
+
     def _with_markdown(self, keys: tuple[str, ...], *, noindex: bool) -> tuple[str, ...]:
         twin = md_key(keys[0]) if self.standard.agents.markdown and not noindex else None
         return keys + ((twin,) if twin else ())
@@ -1291,7 +1299,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             language = self.standard.identity.language
             spime = spimes.SpimePresentation(
                 lambda: site.load_spime(summary), self._convert_text, self._interface_strings.get(language, {}), language,
-                self.standard.identity.date_format, self.standard.identity.date_locale,
+                self.standard.identity.date_format, self.standard.identity.date_locale, self.item_history_directory(summary),
             )
         def story_include(attributes):
             if spimes.check_include(attributes, summary.output_path):
@@ -1343,6 +1351,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if len(paths) > 1:
             canonical = entry.canonical or self.head.absolute(entry.url)
             pages[paths[1]] = self._item_twin(entry, item.source_text, canonical).encode("utf-8")
+        if spime is not None:
+            pages.update(spime.files)
         return pages
 
     def _without_notice_home_markdown(self, title: str, description: str, source_text: str, page: StandardPage, source: str = "") -> str:
@@ -2223,6 +2233,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
     # ------------------------------------------------------------------ ownership, static files
 
     def _own_owns_page_key(self, key: str) -> bool:
+        if key.startswith(self.history_root) and is_history_payload(key):
+            return True
         if key == NOT_FOUND_KEY or key == self.policy.key(LEGACY_NEWSLETTER_SHELL_KEY):
             return True   # the legacy shell (before the newsletter pages were projected) is owned only so the reconcile removes it
         relative = self.policy.relative_key(key)
@@ -2249,17 +2261,31 @@ class StandardMarkusProjector(MarkusSiteProjector):
         body = (ASSET_DIRECTORY / "papyrus-spime.css").read_bytes()
         return body, hashlib.sha256(body).hexdigest()[:16]
 
+    @cached_property
+    def _spime_script(self) -> tuple[bytes, str]:
+        body = (ASSET_DIRECTORY / "papyrus-spime.js").read_bytes()
+        return body, hashlib.sha256(body).hexdigest()[:16]
+
     def item_assets(self, pages: Mapping[str, bytes]) -> dict[str, bytes]:
-        """Full and one-item publishes install the history stylesheet only where a rendered page links it."""
+        """Install the assets an article references, including the crawler rules for its history."""
+        assets = {}
         href = f'<link rel="stylesheet" href="{components.esc(self.policy.asset_path(spimes.STYLESHEET))}?v='.encode()
         if any(href in body for key, body in pages.items() if key.endswith(".html")):
-            return {self.policy.asset_key(spimes.STYLESHEET): self._spime_stylesheet[0]}
-        return {}
+            assets[self.policy.asset_key(spimes.STYLESHEET)] = self._spime_stylesheet[0]
+        script = f'<script defer src="{components.esc(self.policy.asset_path(spimes.SCRIPT))}?v='.encode()
+        if any(is_history_payload(key) or (key.endswith(".html") and script in body) for key, body in pages.items()):
+            assets[self.policy.asset_key(spimes.SCRIPT)] = self._spime_script[0]
+            assets["robots.txt"] = self._robots()
+        return assets
+
+    def _robots(self) -> bytes:
+        return robots_text(self.standard.sitemap_style, self.environment, self.standard.robots_extra, root=self.policy.root,
+                           history_path=self.policy.asset_path(f"{HISTORY_DIRECTORY}/")).encode("utf-8")
 
     def static_files(self) -> dict[str, bytes]:
         files = {**self._static_files, **public_static_files(self._settings.public_data), **plugin_static_files(self._settings.plugins)}
         files = {self.policy.key(key): body for key, body in files.items()}
-        files["robots.txt"] = robots_text(self.standard.sitemap_style, self.environment, self.standard.robots_extra, root=self.policy.root).encode("utf-8")
+        files["robots.txt"] = self._robots()
         return files
 
     def canonical_path(self, key: str) -> str:
@@ -2529,6 +2555,9 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if '<details class="spime"' in html_text or '<span class="spime-updated">' in html_text:
             href = components.esc(self.policy.asset_path(spimes.STYLESHEET))
             html_text = html_text.replace("</head>", f'<link rel="stylesheet" href="{href}?v={self._spime_stylesheet[1]}">\n</head>', 1)
+        if '<details class="spime"' in html_text:
+            script = components.esc(self.policy.asset_path(spimes.SCRIPT))
+            html_text = html_text.replace("</head>", f'<script defer src="{script}?v={self._spime_script[1]}"></script>\n</head>', 1)
         html_text = card_images.use_renditions(html_text, lambda: self._rendition_sources(page), self.policy.asset_root)
         if self.hooks.page_finish is not None:
             html_text = self.hooks.page_finish(html_text, page)
