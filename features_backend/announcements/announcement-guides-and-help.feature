@@ -39,9 +39,9 @@ Feature: The command line and the hosted tools explain announcements and hand-wr
 
     Examples:
       | command      |
-      | start-thread |
-      | show-thread  |
-      | save-thread  |
+      | threads create |
+      | threads show |
+      | threads save-revision |
       | schedule     |
 
   Scenario: The command line help of the announcements group points to the overview
@@ -67,9 +67,9 @@ Feature: The command line and the hosted tools explain announcements and hand-wr
 
     Examples:
       | command      |
-      | start-thread |
-      | show-thread  |
-      | save-thread  |
+      | threads create |
+      | threads show |
+      | threads save-revision |
       | schedule     |
 
   Scenario: The hosted tools' help of the announcements group points to the overview

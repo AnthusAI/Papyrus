@@ -52,7 +52,7 @@ def _tag(context, kind: str, target: str, concept: str, extra: str = "") -> None
     lines, warnings = [], []
     for row in answer["concepts"]:
         page = "public page" if row["publicPage"] else "no public page"
-        lines.append("\t".join(["stories", "concepts", "link", row["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]))
+        lines.append("\t".join(["stories", "concepts-link", row["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]))
         if row.get("warning"):
             warnings.append(f"stories\tconcepts-link\twarning\t{row['warning']}")
     context.out, context.err = "\n".join(lines) + "\n", "\n".join(warnings) + "\n"
@@ -71,7 +71,7 @@ def _tag_reference(context, target: str, concept: str) -> None:
         return
     row = answer["concept"]
     page = "public page" if row["publicPage"] else "no public page"
-    context.out = "\t".join(["references", "concepts", "link", answer["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]) + "\n"
+    context.out = "\t".join(["references", "concepts-link", answer["target"], str(row["nodeKey"]), row["name"], page, row["outcome"]]) + "\n"
     context.err = f"references\tconcepts-link\twarning\t{row['warning']}\n" if row.get("warning") else ""
 
 

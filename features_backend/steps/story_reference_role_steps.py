@@ -46,11 +46,11 @@ def metadata(context, relation_id=RELATION) -> dict:
 def run_command(context, command: str, *, label: str) -> None:
     """Run the command line as the person's CLI session: the site writes with its own rights over the same rows the stand-in holds."""
     words = shlex.split(command)
-    assert words[:3] == ["papyrus", "stories", "references", "link"], command
+    assert words[:4] == ["papyrus", "stories", "references", "link"], command
     ops = FakeAuthoringClient({})
     ops.tables = context.site.tables
     site = SiteOverFake(ops, lane="cli-session", actor=f"{label} via cli", person=None, services=Services(clock=lambda: NOW))
-    ran = run_stories(site, f"stories references link {LINEAGE} --reference {REFERENCE} {' '.join(words[3:])}")
+    ran = run_stories(site, f"stories references link {LINEAGE} --reference {REFERENCE} {' '.join(words[4:])}")
     context.out, context.err = ran.out, ran.err
     context.failure = None if ran.status == 0 else ran.err
     context.answer = json.loads(ran.out) if ran.status == 0 else {}

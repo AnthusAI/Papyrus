@@ -162,6 +162,7 @@ An agent or the Papyrus CLI connects to a site by authorizing against it. Backen
 - [Readers connect an agent when the public site and the CMS use different origins](mcp/split-origin-reader.feature)
 - [Manage my agent connections](mcp/connections.feature)
 - [Optional MCP App cards](mcp/cards.feature)
+- [Staff MCP sign-in needs its consent secret, never Prospectus reader accounts](mcp/consent-secret.feature)
 - [Sites publish their public CLI login values](cli-login-discovery.feature)
 - [A site switches on remote CLI login](cli-remote-login-site.feature)
 - [A site's enroll route makes a remote CLI login a Prospectus Person](cli-enroll-route.feature)

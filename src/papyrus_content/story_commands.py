@@ -748,7 +748,7 @@ def stories_localize_all(options: dict) -> None:
         if as_json:
             print(json.dumps({"dryRun": dry_run, "languages": languages, "updated": window.describe(), "undated": window.undated, "rows": [], "message": window.empty_message()}, ensure_ascii=False))
         else:
-            print("\t".join(["stories", "localizations", "create", "none", window.empty_message()]))
+            print("\t".join(["stories", "localizations-create", "none", window.empty_message()]))
         return
     todo = [job for job in jobs if job.status == backfill.PLANNED]
     request_meter.add_units(len(todo))   # each Story and language still to do is a unit of work the request budget allows for
@@ -773,11 +773,11 @@ def stories_localize_all(options: dict) -> None:
         print(json.dumps({"dryRun": dry_run, "languages": languages, **({"updated": window.describe(), "undated": window.undated} if window else {}), "rows": [job.row() for job in jobs], **summary}, ensure_ascii=False))
     else:
         if window is not None:
-            print("\t".join(["stories", "localizations", "create", "window", f"Stories updated {window.describe()}" + (f"; {window.undated} with no publish time left out" if window.undated else "")]))
+            print("\t".join(["stories", "localizations-create", "window", f"Stories updated {window.describe()}" + (f"; {window.undated} with no publish time left out" if window.undated else "")]))
         for line in backfill.table(jobs):
-            print("\t".join(["stories", "localizations", "create", line]))
+            print("\t".join(["stories", "localizations-create", line]))
         if dry_run:
-            print("\t".join(["stories", "localizations", "create", "plan", f"{len(todo)} to do, predicted ${summary['predictedUsd']:.4f}"
+            print("\t".join(["stories", "localizations-create", "plan", f"{len(todo)} to do, predicted ${summary['predictedUsd']:.4f}"
                             + (f", {summary['withoutPrediction']} with no measured run of their language to predict from" if summary["withoutPrediction"] else "")]))
     failed = [job for job in jobs if job.status == backfill.FAILED]
     if failed:
