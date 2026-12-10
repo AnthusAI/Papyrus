@@ -21,6 +21,7 @@ from papyrus_content import agent_guide
 
 REPO = Path(__file__).resolve().parents[3]
 GUIDE = REPO / "src" / "papyrus_content" / "data" / "agent-cli-guide.md"
+GUIDES = sorted((REPO / "src" / "papyrus_content" / "data" / "guides").glob("*.md"))   # the workflow guides: their ```sh fences are checked like the task recipes'
 
 # Flags that exist only in a pull request that has not merged: flag -> the pull request. Recipes that use them sit in ```sh pending fences.
 PENDING = {
@@ -32,22 +33,23 @@ GLOBAL_FLAGS = {"--help", "-h", "--version", "--site", "--backend", "--allow-cro
 FENCE = re.compile(r"^```(\S*)\s*(\S*)\s*$")
 
 
-def fenced_commands() -> list[tuple[int, bool, str]]:
-    """(line number, in a pending fence, command line) for every `papyrus ...` line in a fenced shell block of the guide."""
-    found: list[tuple[int, bool, str]] = []
-    inside = False
-    shell = False
-    pending = False
-    for number, line in enumerate(GUIDE.read_text(encoding="utf-8").splitlines(), start=1):
-        match = FENCE.match(line)
-        if match and not inside:
-            inside, shell, pending = True, match.group(1) in {"sh", "bash", "shell"}, match.group(2) == "pending"
-            continue
-        if line.strip() == "```" and inside:
-            inside = False
-            continue
-        if inside and shell and line.startswith("papyrus "):
-            found.append((number, pending, line))
+def fenced_commands() -> list[tuple[str, int, bool, str]]:
+    """(file, line number, in a pending fence, command line) for every `papyrus ...` line in a fenced shell block of the agent CLI guide and of the workflow guides."""
+    found: list[tuple[str, int, bool, str]] = []
+    for path in (GUIDE, *GUIDES):
+        inside = False
+        shell = False
+        pending = False
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            match = FENCE.match(line)
+            if match and not inside:
+                inside, shell, pending = True, match.group(1) in {"sh", "bash", "shell"}, match.group(2) == "pending"
+                continue
+            if line.strip() == "```" and inside:
+                inside = False
+                continue
+            if inside and shell and line.startswith("papyrus "):
+                found.append((path.name, number, pending, line))
     return found
 
 
@@ -101,8 +103,8 @@ def test_the_guide_has_recipes():
     assert len(COMMANDS) > 40
 
 
-@pytest.mark.parametrize("number, pending, line", COMMANDS, ids=[f"L{number}" for number, _, _ in COMMANDS])
-def test_every_fenced_command_exists_with_the_flags_it_uses(number, pending, line):
+@pytest.mark.parametrize("name, number, pending, line", COMMANDS, ids=[f"{name}:L{number}" for name, number, _, _ in COMMANDS])
+def test_every_fenced_command_exists_with_the_flags_it_uses(name, number, pending, line):
     tokens = shlex.split(line, comments=True)[1:]
     if tokens[:1] == ["--site"]:
         tokens = tokens[2:]
@@ -138,11 +140,11 @@ def test_every_fenced_command_exists_with_the_flags_it_uses(number, pending, lin
 
 
 def test_pending_marks_and_the_pending_list_agree():
-    marked = {line for _, pending, line in COMMANDS if pending}
+    marked = {line for _, _, pending, line in COMMANDS if pending}
     used = {flag for line in marked for flag in flags_of(shlex.split(line, comments=True))}
     for flag in PENDING:
         assert flag in used, f"{flag} is listed as pending ({PENDING[flag]}) but no pending fence uses it: remove it from PENDING when the pull request merges"
-    for number, pending, line in COMMANDS:
+    for _name, number, pending, line in COMMANDS:
         if pending:
             assert used & set(PENDING), f"line {number}: a pending fence must use a flag listed in PENDING"
         elif any(flag in PENDING for flag in flags_of(shlex.split(line, comments=True))):
@@ -151,9 +153,12 @@ def test_pending_marks_and_the_pending_list_agree():
 
 def test_every_task_section_is_listed_and_every_recipe_pointer_exists():
     names = {name for name, _, _ in agent_guide.sections()}
-    assert {"orientation", "find", "file-reference", "tag-and-link", "write-story", "publish", "checks", "troubleshooting", "not-built"} <= names
+    assert {"find", "write-story", "publish", "checks", "ideas", "announcement-commands", "troubleshooting", "not-built"} <= names
+    from papyrus_content.grammar_help import guide_topics
+
+    every = names | {topic["name"] for topic in guide_topics()}
     for path, entry in _ENTRIES.items():
-        assert not entry.guide or entry.guide in names, f"{path} points at a guide task that does not exist: {entry.guide}"
+        assert not entry.guide or entry.guide in every, f"{path} points at a guide that does not exist: {entry.guide}"
 
 
 def run_help(args: list[str]) -> tuple[int, str, str]:
@@ -244,13 +249,13 @@ def test_a_command_missing_one_flag_prints_usage_with_the_error(monkeypatch, tmp
 
 def test_papyrus_guide_lists_and_prints_tasks():
     status, out, _ = run_main(["guide", "--list"])
-    assert status == 0 and "file-reference" in out and "troubleshooting" in out
-    status, out, _ = run_main(["guide", "tag-and-link"])
-    assert status == 0 and out.startswith("## Tag and link") and "references link-concept" in out
+    assert status == 0 and "curate-references" in out and "troubleshooting" in out
+    status, out, _ = run_main(["guide", "curate-references"])
+    assert status == 0 and out.startswith("# Curate References") and "references link-concept" in out
     status, out, _ = run_main(["guide"])   # a bare guide lists the workflow guides and the older task recipes
-    assert status == 0 and "Workflow guides" in out and "Older task recipes" in out and "file-reference" in out
+    assert status == 0 and "Workflow guides" in out and "Older task recipes" in out and "curate-references" in out
     status, out, err = run_main(["guide", "no-such-task"])
-    assert status != 0 and "file-reference" in err
+    assert status != 0 and "curate-references" in err
 
 
 def test_top_level_help_and_group_help_point_to_the_guide():

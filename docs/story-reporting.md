@@ -201,12 +201,11 @@ Retiring takes a published story down for good and records that it was retired. 
 (the site's 404 page); readers are not sent to another story.
 
 ```bash
-papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> [--reason TEXT] --dry-run   # lists what would change
-papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> [--reason TEXT]             # writes (like the other mutating commands)
-papyrus stories retire <lineage --version-id <version-id> --revision <revision>|id> --undo [--dry-run]          # brings it back
+papyrus stories retire LINEAGE --version-id <version-id> --revision <revision> [--reason TEXT] --dry-run   # lists what would change
+papyrus stories retire LINEAGE --version-id <version-id> --revision <revision> [--reason TEXT]             # writes (like the other mutating commands)
 ```
 
-`--no-trigger` skips the projection (as in `stories update`); run `papyrus system pages project --item <id>` later. The command refuses, and writes nothing, when the
+The command refuses, and writes nothing, when the
 story was never published (spike it instead).
 
 What it writes: the live version is unpublished (`unpublish_item`, the same operation as `stories unpublish`), and the story's head version moves to the
@@ -217,9 +216,7 @@ The command prints the pages the projection wrote and deleted and the exact path
 the projection purges only the pages it wrote or deleted, both URL forms, never a wildcard, and a call over the cap is the person's decision (`--force-paths` is not
 offered here).
 
-`--undo` clears `retiredInto` (kept as `metadata.unretired`), moves the story out of the retired stage and publishes the retired version again; the projection then
-rebuilds its page. A site that requires approval to publish (`publish_gate`) refuses the undo from the CLI: restore from the console. When
-the story has a newer working version than the one that was live, nothing is republished; publish the working version when it is ready.
+The command line has no `--undo`: `retire` takes only `--version-id`, `--revision`, `--reason` and `--dry-run`. `plan_retire(..., undo=True)` in `src/papyrus_content/story_retire.py` can clear `retiredInto`, move the story out of the retired stage and publish the retired version again, but no command calls it.
 
 ## References: consulted versus cited
 
@@ -293,7 +290,7 @@ pass `see_also_references[]` to `papyrus_link_stories` (Tactus and the MCP-shape
 ([surfable site](surfable-site.md)). `stories list-link-problems` treats a current edge to an accepted Reference as official and flags a state that is not `current`, a wrong kind, a
 Reference that is missing or not accepted, and any other story-to-Reference predicate than `uses_evidence` and `see_also`.
 
-**Deploy.** `see_also` is a new seeded relation type. A site accepts the row without it (`relationTypeId` is a plain id and `predicate` a free string; the seed now also allows a Reference object), but its relation-type table should hold it: on each site run `papyrus relations import-types --config corpora/papyrus-semantic-relation-types.yml` (an idempotent upsert of the seeds; the CLI must be the release that carries the new seed). No schema change, no backfill (no `see_also` row exists yet).
+**Deploy.** `see_also` is a new seeded relation type. A site accepts the row without it (`relationTypeId` is a plain id and `predicate` a free string; the seed now also allows a Reference object), but its relation-type table should hold it: on each site run `papyrus knowledge concepts import-relation-types --config corpora/papyrus-semantic-relation-types.yml` (an idempotent upsert of the seeds; the CLI must be the release that carries the new seed). No schema change, no backfill (no `see_also` row exists yet).
 
 **Removing a link is not a command.** The editor and administrator groups can create a `SemanticRelation` but never update or delete one, so removal
 needs a backend change: a `status` (or `relationState: retired`) field written through a new route like `setStoryReferenceRole`
@@ -662,7 +659,7 @@ references request-delegation --agent Claude --hours 2 --wait   # retired: the c
 
 The relay forms of `references approve` and `references set-rating` (the ones that took `--on-behalf-of` and a delegation file) are retired. A rating the person gave is
 `references set-rating` (1 to 5) or `references clear-rating`, with the rules of the Newsroom's own rating
-(`agentSetReferenceStars`): the newest rating wins, and a star approves the Reference as in the Newsroom (a pending, rejected or archived one is accepted; an acceptance already made is left as it was; clearing never changes the status). A relayed rating was
+(`agentSetReferenceStars`): the newest rating wins, and a star approves the Reference as in the Newsroom (a pending or archived one, or one a machine rejected, is accepted; an acceptance already made is left as it was; a rejection a person made stays rejected, because a person's rejection wins over an agent's star; clearing never changes the status). A relayed rating was
 filed as `<person> via <agent> (delegation <id>)`, never as the person's own rating (`starRatedBy`).
 
 **The person's approval stays the gate.** In this lane the agent's session is the editor's own, so

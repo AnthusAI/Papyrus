@@ -1107,7 +1107,7 @@ backend: {
 
 `edgeDistributionArn` (an existing distribution) and `distribution.create: true` are mutually exclusive. Aliases need `certificateArn` or `acm: { hostedZoneName }` (a DNS-validated certificate in us-east-1, validated in that Route 53 zone). The zone's id is not written in Git: the synth reads it from `PAPYRUS_ROUTE53_HOSTED_ZONE_ID`, which the app shell sets on the Amplify branches from the environment of the deploy that makes the stack (`PAPYRUS_ROUTE53_HOSTED_ZONE_ID=<zone id> papyrus-infra deploy ...`; find the id with `aws route53 list-hosted-zones-by-name --dns-name <domain>`). A synth that needs the zone and has no id stops and names the variable; no zone is searched for or assumed. A site that still writes `hostedZoneId` inside `acm` (and in `infra/site.json`) keeps working unchanged. `projector` and `staticDir` must be relative and contain no `..`; they are bundled into the content-actions zip as `site_projector.py` and `site_static/`, resolved from the directory the backend is synthesized in (the site repo root).
 
-When set, the backend creates a `s3-projection` stack with a versioned, private, SSL-only, SSE-S3 site bucket (noncurrent versions expire after 90 days), a CloudFront Function (cloudfront-js-2.0, viewer-request: the www redirect, the configured pattern rules, then `/x/` and `/x` to `index.html`, and the Markdown twin and negotiation; no id route and no store lookup. The id route for `urls.storyAddress` `"id"` moves to an origin-request function that runs on cache misses only (a separate task); `amplify/publication/redirect-and-index.js`), an SQS dead-letter queue, a bucket policy that lets only `cloudfront.amazonaws.com` read objects for the distribution ARN (OAC), and, with `distribution.create`, the distribution itself. The content-actions Lambda gets 2048 MB of memory and least-privilege IAM for the bucket, invalidations and the queue. Papyrus keeps no redirect store: a renamed, moved or retired page's old address answers not found.
+When set, the backend creates a `s3-projection` stack with a versioned, private, SSL-only, SSE-S3 site bucket (noncurrent versions expire after 90 days), a CloudFront Function (cloudfront-js-2.0, viewer-request: the www redirect, the configured pattern rules, then `/x/` and `/x` to `index.html`, and the Markdown twin and negotiation; no id route and no store lookup. The id route for `urls.storyAddress` `"id"` is not in this function (#2360 put it there and #2367 took it out): it is to run as an origin-request function on cache misses only, board task PPY-65889a, which is not built yet; see [story addresses](story-public-ids.md#no-redirects-ever); `amplify/publication/redirect-and-index.js`), an SQS dead-letter queue, a bucket policy that lets only `cloudfront.amazonaws.com` read objects for the distribution ARN (OAC), and, with `distribution.create`, the distribution itself. The content-actions Lambda gets 2048 MB of memory and least-privilege IAM for the bucket, invalidations and the queue. Papyrus keeps no redirect store: a renamed, moved or retired page's old address answers not found.
 
 The environment contract with the Python side:
 
@@ -1118,7 +1118,6 @@ The environment contract with the Python side:
 | `PAPYRUS_PROJECTION_DLQ_URL` | always |
 | `PAPYRUS_EDGE_DISTRIBUTION_ID` | a distribution is created or `edgeDistributionArn` is given |
 | `PAPYRUS_HTML_S_MAXAGE_SECONDS` | `cache.htmlSMaxAgeSeconds` is set |
-| `PAPYRUS_HTML_LIVE_PREFIXES` | `cache.livePrefixes` is set (comma-separated) |
 | `PAPYRUS_HTML_LIVE_S_MAXAGE_SECONDS` | `cache.liveSMaxAgeSeconds` is set (the writers default to 5) |
 | `PAPYRUS_EDGE_INVALIDATION=off` | `cache.invalidation` is `"off"` |
 | `PAPYRUS_EDGE_INVALIDATION=all` | `cache.invalidation` is `"all"` (the old collapse-to-`/*` purge; billable, discouraged) |
@@ -1127,6 +1126,8 @@ The environment contract with the Python side:
 | `PAPYRUS_SITE_PUBLIC_URL` | a distribution is created (`distribution.publicOrigin`, else the first alias, else its domain name) |
 | `PAPYRUS_SITE_PROJECTOR=site_projector` | `projector` is set |
 | `PAPYRUS_SITE_STATIC_DIR=/var/task/site_static` | `staticDir` is set |
+
+`cache.livePrefixes` is not an environment variable: it is a list of any length, so the backend writes it into the content-actions bundle as `papyrus_settings.json` (`publication.livePrefixes`), beside each plugin's run-time settings (`plugins.<name>`). Lambda caps a function's whole environment at 4 KB, so structured settings never go there, and the synth fails when any function's environment is over a 3,500-byte budget (`amplify/lambda-environment-budget.ts`).
 
 Existing sites are unaffected: with `publication` unset no stack, resource, environment variable, policy statement, memory change or bundled file is added.
 

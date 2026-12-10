@@ -433,13 +433,6 @@ GraphQL. Do not hand out long-lived AWS credentials for normal newsroom payload
 uploads. Large Biblicus corpus sync under `corpora/*` is still a worker/admin
 operation until a separate corpus accession upload service exists.
 
-Use a smart purge when intentionally resetting a sandbox so attachment objects
-are deleted with their index rows:
-
-```bash
-poetry run papyrus system content delete all --yes --delete-attachments
-```
-
 Use attachment pruning after hard resets, failed clone experiments, or manual
 repair work. Dry-run is default:
 

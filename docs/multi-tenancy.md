@@ -44,7 +44,7 @@ The 30 indexes ship in one release, one per table (the GSI ledger, `features_bac
 
 A client that has a tenant stamps `tenantId` on every create and update of a tenant-owned model, always: there is no setting a deploy must turn on first (the `PAPYRUS_TENANT_FIELD` flag that used to gate it was set by no deploy, so on a live site no Python write stamped anything, and the sparse `tenantId` indexes held none of those rows: `agents apply` found the `rate` automation of Machines on Machines "missing" and Today listed no automations). A site gains the field with its deploy; a writer is never told about it. Spec: `features_backend/tenancy/tenant-field-everywhere.feature`, `features_backend/tenancy/automation-tenant-id.feature`.
 
-Rows written before that carry none. `papyrus content backfill-tenant-id --tenant <id> [--models A,B] [--apply] [--json]` stamps them once (PPY-8f9462):
+Rows written before that carry none. `papyrus system content backfill-tenant-id --tenant <id> [--models A,B] [--apply] [--json]` stamps them once (PPY-8f9462):
 
 - It is a dry run unless `--apply`, and it refuses to run without `--tenant` or with `PAPYRUS_TENANT_ID` set, because it reads every row (as `content adopt-tenant-data` does, which covers the five models that also carry tenant-prefixed keys).
 - It reads `id` and `tenantId` of every row of each model it covers, in one named sweep, and writes `tenantId` and nothing else, so no other field or timestamp of a row changes. A row that already names the tenant is left; a row that names another tenant is never touched and is listed.
@@ -133,7 +133,7 @@ Rows written before tenants existed carry no `tenantId`, and Section rows sit un
 
 Run it from an operator machine that has AWS credentials for the backend (a person, not CI), dry run first:
 
-    papyrus content adopt-tenant-data --tenant p-apyr-us
+    papyrus system content adopt-tenant-data --tenant p-apyr-us
 
 The dry run prints, for Section, Item, PublishedItem, MediaAsset and PublishedMediaAsset, how many rows it would adopt, re-id, find already adopted, leave because they belong to another tenant, or leave because of a conflict, with a few sample ids. Read the other-tenant and conflict lines before applying; those rows are never written. Then run the same command with `--apply`. Running it again changes nothing.
 

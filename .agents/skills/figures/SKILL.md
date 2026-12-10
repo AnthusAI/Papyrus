@@ -5,7 +5,7 @@ description: Draw a diagram, chart or editorial illustration for a Papyrus Story
 
 # Figures
 
-> **CLI syntax:** the exact `papyrus` commands, with the flags each takes, are in [agent-cli-guide.md](../../../src/papyrus_content/data/agent-cli-guide.md) (task `figures`; or run `papyrus guide figures`). `papyrus figures <command> --help` prints a command's real usage. Do not guess a flag.
+> **CLI syntax:** the exact `papyrus` commands, with the flags each takes, are in [agent-cli-guide.md](../../../src/papyrus_content/data/agent-cli-guide.md) (the guide `check-a-figure`; or run `papyrus guide check-a-figure`). `papyrus figures <command> --help` prints a command's real usage. Do not guess a flag.
 
 This skill is the same for every Papyrus site and names no brand. Everything that belongs to one site (its colors, fonts, canvas sizes, role mapping and worked examples) is that site's **design system**, which you read before you draw. The general rules are `papyrus figures show-rules`; the shape library is `papyrus figures show-primitives`. Read the rules first, every time: they are short, and they are the acceptance test.
 

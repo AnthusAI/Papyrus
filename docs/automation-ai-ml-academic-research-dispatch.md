@@ -2,7 +2,7 @@
 
 Cron automation `ai-ml-research-papers` dispatches a high-priority Science-desk
 `source_discovery` assignment against corpus `AI-ML-research`, then optionally
-runs `assignments research-intake-now` to discover fresh academic paper
+runs `assignments process-research-now` to discover fresh academic paper
 prospects.
 
 ## Required automation configuration

@@ -86,7 +86,7 @@
       "capabilities": ["CAPABILITY_NAMED_IAM"],
       "tags": {},
       "parameters": {
-        "ScheduleState": "DISABLED",
+        "ScheduleState": "ENABLED",
         "DecisionCollectionState": "ENABLED",
         "BookmarkMonitorConfigSsm": "/papyrus/monitoring/x-saved-pilot/bindings:1",
         "BookmarkConnectionArnSsm": "/papyrus/monitoring/x-saved-pilot/connection-arn:1"

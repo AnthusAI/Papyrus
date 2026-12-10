@@ -35,14 +35,14 @@ A rating change rebuilds the pages that list the item through the existing path 
 
 ## Rollout
 
-1. Read-only report per site: how many items on each public surface would drop, by title, so editors can rate what should stay. (Not built yet: tracked on PPY-0e8d66.)
+1. Read-only report per site: how many items on each public surface would drop, by title, so editors can rate what should stay. (No command prints it: PPY-0e8d66 is closed without one.)
 2. The site adds `quality` (and, where it has the newsletter plugin, `floorStars`) in the same release bump that turns the floor on.
 
 ## Not covered here
 
 - The Concepts pages list every accepted concept (Ryan, 2026-11-12): concepts are accepted, not star-rated, and are untouched by the floor.
 - An editor's association of a one- or two-star Reference with a public Story or Reference (Ryan, 2026-11-12) is not implemented: related lists are not filtered by the floor today.
-- The Worth-watching card and `select="recommended"` blocks show nothing once the floor is on, because no recommended Reference is public; whether to retire them or keep a marked AI-only block is open on PPY-0e8d66.
+- The Worth-watching card and `select="recommended"` blocks show nothing once the floor is on, because no recommended Reference is public; no marked AI-only block was built, and PPY-0e8d66 is closed.
 - Alerts and announcements keep their own hard floor of three (no setting lowers it); a list's `minStars` can raise it per list. A site-wide raise reaching the announcement lists is not wired.
 - The public Reference snapshot still publishes `stars` on accepted References (PPY-ba2f19, since 2026-11-04) and the `minStars` include reads it; that is separate from this floor.
 

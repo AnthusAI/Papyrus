@@ -93,7 +93,7 @@ Rules for the names: no newspaper or newsprint metaphors; "section", never "desk
 
 **Definition.** A named record in a site's own backend that says "when this happens, run that procedure with this input", with `enabled`, limits, cost, a run history that lists the tools each run used, and Run now.
 
-**Where.** `papyrus automations ...` (`src/papyrus_content/automations.py`); [automations.md](automations.md).
+**Where.** `papyrus procedures ...` (an automation is a procedure's trigger: `create-automation`, `update-automation`, `run`) (`src/papyrus_content/automations.py`); [automations.md](automations.md).
 
 **Demo.** Distinctive Mark's TTAB monitor and its stage bots.
 

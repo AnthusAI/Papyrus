@@ -643,7 +643,7 @@ equation falls back to its source (put the symbol outside `\text`).
 
 A page never breaks and never loses text. An equation that cannot be converted keeps the author's source, shown as code
 (`<pre><code class="language-math">` or `$<code>...</code>$`). Saving the Story still succeeds, but `derive_body` returns a
-non-blocking **warning** with code `equation-tex`, the line number and the reason; `papyrus content markus-derive` prints it under
+non-blocking **warning** with code `equation-tex`, the line number and the reason; `papyrus system content derive-markus` prints it under
 `warnings`, and the publish path logs it.
 
 ### Safety

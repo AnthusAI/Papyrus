@@ -95,6 +95,28 @@ Alternates exist for Story pages (the published members of the language group), 
 
 Publishing, renaming or taking down a localization renders the other languages of its group again (their alternates change): as many item pages as the group has languages, in the same projection (`dependent_item_ids` in the projector, `_render_dependents` in the engine), and only those. A listing page's input digest includes its alternates, so the home and section pages of each language are rendered again when a language gains or loses that page.
 
+## How a reader reaches their language, and why
+
+Papyrus core provides the language switcher, the translation pages and their `hreflang` alternates (above). Choosing a language for a reader happens in the browser, and today that code is site code, not core: Machines on Machines loads its own script, `web/assets/mom-language.js` in `AnthusAI/Machines-on-Machines`, on pages that exist in more than one language. The countdown banner it shows is also the site's own; core does not build one (see "Not built yet").
+
+What that script does, in order:
+
+1. A remembered reading language wins. It is kept in `localStorage`, set only by the reader's own action. A page that exists in that language is replaced by it at once, with a quiet "Switched to ..." note and an Undo. A page that does not exist in it is left alone.
+2. Otherwise the browser's language list is matched against the languages the page exists in. If the page exists in a different language the reader prefers, a banner counts down 15 seconds and then switches. The countdown never goes toward the primary language: the reader gets a quiet link instead. A crawler that runs scripts and prefers English is therefore never sent away from a translated page.
+3. The language switcher stores the language the reader picks.
+
+The script reads the page's own `hreflang` alternates, makes no request and sets no cookie. With storage blocked the page still works and asks again. Search engines get the `hreflang` alternates and `x-default`.
+
+Why the server does not redirect by language:
+
+- The remembered choice lives in the browser and is not sent with a request. Sending it would mean a cookie, with the consent questions that brings.
+- The browser's language list is a weak signal, and an automatic redirect is hard for the reader to undo.
+- Google advises against automatic language redirects and recommends `hreflang` plus a visible switcher or banner.
+- One address that answers differently by language caches badly.
+- Papyrus keeps no redirects.
+
+The cost: a reader who chose another language loads one extra page. Everyone else gets the page they asked for at full speed.
+
 ## What a site's hooks receive
 
 Every `StandardPage` (see `hooks.py`) carries:
@@ -157,7 +179,7 @@ Drafting a slug (`localized_slug`, used by the translation procedure at a locali
 - There is no chosen length limit (Ryan, 2026-11-13). The one technical limit is the directory name a page is written under: 255 bytes of UTF-8 on the file systems a site is built on (85 Chinese characters). Only a longer title is cut, at a hyphen or a whole character; a stored slug longer than that is refused when its page is projected. Its percent-encoded address (at most 765 bytes for the slug) stays inside an S3 key (1,024 bytes) and CloudFront's request line (8,192 bytes).
 - A title that leaves nothing (only punctuation) is refused: the localization waits for a person to give it a slug. No address is invented.
 - `unique_slug` adds `-2`, `-3` and so on until no other Story of the same language has the slug.
-- After the first publish the slug is fixed by the slug lock on a site that addresses its Stories by slug; a later change (`stories set-slug --force`) is for that language only, and the old address stops working. On a site that sets `urls.storyAddress` to `"id"` the slug is decoration after the id and can change at any time.
+- On a site that addresses its Stories by slug, a published Story's address changes only when a new version with another slug (`papyrus stories update LINEAGE ... --slug NEW`, per language) is published, and the old address then stops working: Papyrus keeps no redirect. On a site that sets `urls.storyAddress` to `"id"` the slug is decoration after the id and can change at any time ([story addresses](story-public-ids.md)).
 
 What the tests prove (synthetic site, fakes): the NFC key in the page writer's store; the encoded canonical, `hreflang`, sitemap entry and listing link; a decomposed slug served at the composed key; encoded invalidation paths, one per cached form.
 

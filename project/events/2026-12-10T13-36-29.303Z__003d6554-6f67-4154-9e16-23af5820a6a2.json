@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "003d6554-6f67-4154-9e16-23af5820a6a2",
+  "issue_id": "PPY-a69f1b10-720d-4d63-b839-e21fc6e36cb7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T13:36:29.303Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Remove the redirect-pattern feature from Papyrus (no redirects of any kind)",
+    "description": "Ryan, 2026-12-10: the no-redirect rule (epic PPY-8b3eb5) covers redirect patterns compiled into the edge function. Remove the config key, compiler, edge code and tests, and refuse sites that still set patterns. Threat Intelligence is dropping its three patterns now. Filed open on purpose to limit WIP.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

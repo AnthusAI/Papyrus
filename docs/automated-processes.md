@@ -176,7 +176,7 @@ A process that cannot fill a line says so in that line.
 - **Decision.** Topic model, typed entity extraction, an AI review of the extractor's output, the snapshot and archive, the wiki pages to create, update, revise or retire, then the projection. A later run proceeds unless its output differs sharply from the site's own history.
 - **May write.** Semantic nodes, relations and cluster proposals (not public), the snapshot and archive, wiki pages and the projection of the site.
 - **Must never.** Reach the projection after a failed stage; delete a wiki page under a known plugin's prefix; run from a checkout whose `origin/main` is stale.
-- **Seen and reversed.** The run record and preview; entity writes are undone with `knowledge entities` commands; the projection takes the lease.
+- **Seen and reversed.** The run record and preview; a run's entity writes are undone with `papyrus knowledge runs undo`; the projection takes the lease.
 - **Records.** The run record, the snapshot and its archive, stage logs.
 - **Fails.** Closed: any stage failure ends the run before projection.
 - **Cost and bound.** Fargate time and the AI review's call cap (`KNOWLEDGE_REVIEW_MAX_CALLS`, default 150 per run, shared fairly between entities, clusters and relations: see [knowledge cloud run](knowledge-cloud-run.md#the-ai-review)).
@@ -239,7 +239,7 @@ The same title is **not** identity. `title_candidate_key` exists only for the re
 
 | Path | Code | What it checked before | What it does now |
 | --- | --- | --- | --- |
-| Monitor delivery (router, `papyrus monitoring`) | `monitoring_intake.ReferenceIntake` | `canonical_url` of the source address and its aliases against Reference rows of the monitor's corpus; several lineages matching was an error | The gate at publication scope when nothing in the corpus matched. A hit in another corpus or under another form is reused (`identityMatched`); only the discovery fields are written, and only for a hit in the monitor's own corpus |
+| Monitor delivery (router, `src/papyrus_content/monitoring*.py`) | `monitoring_intake.ReferenceIntake` | `canonical_url` of the source address and its aliases against Reference rows of the monitor's corpus; several lineages matching was an error | The gate at publication scope when nothing in the corpus matched. A hit in another corpus or under another form is reused (`identityMatched`); only the discovery fields are written, and only for a hit in the monitor's own corpus |
 | Editor paste (`intakePendingReferences`) | `reference_intake.find_or_create_source_reference` | `canonical_source_url` equality inside the corpus | The gate at publication scope; a hit returns `reusedExisting` and `matchedBy` and creates nothing, no provenance and no preview; every result carries `created`, false for an exact URL match, which returns the current Reference with its status unchanged |
 | Email submission | `intake_email_submission_references`, which calls the editor path | The same as the editor path (email duplicate receipts dedupe the emails, not the Reference) | The same as the editor path |
 | Story source registration (Tactus `papyrus_find_or_register_source`) | `find_or_create_source_reference` | The same as the editor path | The same as the editor path |

@@ -312,18 +312,18 @@ def step_stack_template(context):
     context.template_blocks = {match.group(1): match.group(0) for match in re.finditer(r"^  (\w+Schedule):\n(?:(?:    .*|)\n)*", text, re.M)}
 
 
-@then("papers-arxiv-ai, papers-arxiv-security, papers-huggingface and feed-metr each have a schedule running the collector every 6 hours and a schedule running the router hourly, each naming its monitor")
+@then("papers-arxiv-ai, papers-arxiv-security, papers-huggingface and feed-metr each have a schedule running the collector at 3:00 AM and 3:00 PM Eastern and a schedule running the router once in each of those hours, each naming its monitor")
 def step_paper_schedules(context):
     for name, monitor_id in (("PapersArxivAi", "papers-arxiv-ai"), ("PapersArxivSecurity", "papers-arxiv-security"), ("PapersHuggingface", "papers-huggingface"), ("FeedMetr", "feed-metr")):
         collect, route = context.template_blocks[f"{name}CollectSchedule"], context.template_blocks[f"{name}RouteSchedule"]
-        assert "rate(6 hours)" in collect and "CollectorFunction.Arn" in collect and f'"monitorId":"{monitor_id}"' in collect
-        assert re.search(r"cron\(\d+ \* \* \* \? \*\)", route) and "RouterFunction.Arn" in route and f'"monitorId":"{monitor_id}"' in route
+        assert "cron(0 3,15 * * ? *)" in collect and "ScheduleExpressionTimezone: America/New_York" in collect and "CollectorFunction.Arn" in collect and f'"monitorId":"{monitor_id}"' in collect
+        assert re.search(r"cron\(\d+ 3,15 \* \* \? \*\)", route) and "ScheduleExpressionTimezone: America/New_York" in route and "RouterFunction.Arn" in route and f'"monitorId":"{monitor_id}"' in route
 
 
 
 @then("no paper monitor routes in the same minute as another monitor")
 def step_distinct_minutes(context):
-    hourly = {name: re.search(r"cron\((\d+) \* \* \* \? \*\)", block) for name, block in context.template_blocks.items() if "RouterFunction.Arn" in block}
+    hourly = {name: re.search(r"cron\((\d+) 3,15 \* \* \? \*\)", block) for name, block in context.template_blocks.items() if "RouterFunction.Arn" in block}
     minutes = {name: match.group(1) for name, match in hourly.items() if match}
     for paper in ("PapersArxivAi", "PapersArxivSecurity", "PapersHuggingface", "FeedMetr"):
         others = [m for name, m in minutes.items() if name != f"{paper}RouteSchedule"]
