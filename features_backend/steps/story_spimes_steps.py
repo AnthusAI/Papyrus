@@ -443,6 +443,6 @@ def collapsed_image_label(context, label):
 @then("the expanded update identifies the recorded uploader separately")
 def image_uploader(context):
     detail, = context.spime_page.xpath('//details[@id="spime-correct-1"]')
-    assert "Image uploaded by Autonomous AI · Image desk · Cover artist" in detail.text_content()
+    assert "Headline image uploaded by Autonomous AI · Image desk · Cover artist" in detail.text_content()
     assert "Studio · Recorder · Editor" in detail.text_content()
     assert "private-principal" not in detail.text_content()

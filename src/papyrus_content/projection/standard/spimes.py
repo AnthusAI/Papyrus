@@ -33,6 +33,7 @@ DEFAULTS = {
     "correction": "Correction", "public_metadata_changed": "Story details updated", "withdrawal": "Withdrawal",
     "before": "Before", "after": "After", "version": "Version {number}", "updated": "Updated {date}",
     "headlineImageUpdated": "Headline image updated", "imageUpdated": "Image updated", "imageUploader": "Image uploaded by {actor}",
+    "headlineImageUploader": "Headline image uploaded by {actor}",
     "currentVersion": "This is published version {number}.",
     "coverage": "Detailed change tracking began {date}. Earlier revisions are outside this timeline.", "withheld": "Historical material withheld.",
     "unavailable": "Historical picture unavailable.",
@@ -43,8 +44,10 @@ DEFAULTS = {
 
 
 IMAGE_LABELS = {
-    "es": {"headlineImageUpdated": "Imagen de portada actualizada", "imageUpdated": "Imagen actualizada", "imageUploader": "Imagen subida por {actor}"},
-    "zh": {"headlineImageUpdated": "头图已更新", "imageUpdated": "图片已更新", "imageUploader": "图片上传者：{actor}"},
+    "es": {"headlineImageUpdated": "Imagen de portada actualizada", "imageUpdated": "Imagen actualizada",
+           "headlineImageUploader": "Imagen de portada subida por {actor}", "imageUploader": "Imagen subida por {actor}"},
+    "zh": {"headlineImageUpdated": "头图已更新", "imageUpdated": "图片已更新",
+           "headlineImageUploader": "头图上传者：{actor}", "imageUploader": "图片上传者：{actor}"},
 }
 
 
@@ -178,7 +181,7 @@ class SpimePresentation:
         if value:
             return value
         language = self.language.split("-")[0]
-        if key in {"headlineImageUpdated", "imageUpdated", "imageUploader"}:
+        if key in {"headlineImageUpdated", "imageUpdated", "headlineImageUploader", "imageUploader"}:
             return IMAGE_LABELS.get(language, DEFAULTS)[key]
         if language and language != "en":
             raise ValueError(f"Missing spime.{key} in the {self.language} site's interface strings")
@@ -271,10 +274,12 @@ class SpimePresentation:
             editor = self.label("editor").format(actor=attribution(event.version_actor))
             notes.append(f'<p class="spime-attribution">{esc(editor)}</p>')
         if image_update:
-            uploaders = dict.fromkeys(event.after.media[src].uploader for src in image_update[1])
-            for uploader in uploaders:
+            headline_sources = {event.after.cover_src, event.after.cover_dark_src}
+            uploaders = dict.fromkeys((src in headline_sources, event.after.media[src].uploader) for src in image_update[1])
+            for headline, uploader in uploaders:
                 if uploader:
-                    credit = self.label("imageUploader").format(actor=attribution(uploader))
+                    label = "headlineImageUploader" if headline else "imageUploader"
+                    credit = self.label(label).format(actor=attribution(uploader))
                     notes.append(f'<p class="spime-attribution">{esc(credit)}</p>')
         if event.affected_versions:
             versions = ", ".join(self.label("version").format(number=n) for n in event.affected_versions)
