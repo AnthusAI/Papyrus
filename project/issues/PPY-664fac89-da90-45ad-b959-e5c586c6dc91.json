@@ -1,0 +1,20 @@
+{
+  "id": "PPY-664fac89-da90-45ad-b959-e5c586c6dc91",
+  "title": "Item-pages follow-up outlasts the 15-minute Lambda limit on MoM and blocks every publish behind an orphaned lease",
+  "description": "Incident 2026-12-10 (MoM). The item-pages follow-up (project_item_pages over every published item, ~2,037 on MoM) grew from ~300 s on 12-03 to ~780 s on 12-09 and first hit the content-actions function's 900 s timeout at 12-09 11:37 ET. A timed-out invocation never runs its finally, so the projection lease stays held to its 30-minute TTL; every publish build in that window waits 10 s, fails, retries once and lands in the dead-letter queue, and its queue entry is never drained. drain_queue sorted the queue so __item-pages__ ran first, so every lease holder that drained re-ran the whole pass and timed out again (timeouts 12-09 11:37, 13:15, 14:11; 12-10 04:07, 04:37, 05:08, 05:56 ET). Fix: the pass runs in parts bounded by the invocation deadline (resumeAfter cursor on the job record, rerun when asked for again mid-pass), the drain builds stories before the pass and starts a story only when the time left exceeds the longest build seen. Spec: features_backend/stories/item-pages-in-parts.feature.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-4099327a-88da-40e0-a298-1aa7998d9164",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T12:28:18.233665Z",
+  "updated_at": "2026-12-10T12:28:21.196671Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
