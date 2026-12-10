@@ -48,7 +48,28 @@ def _(context):
 def preview_a_new_reference(context, title, page_title):
     context.new = reference("n", title=title)
     context.new_site = Site([context.new])
-    attach_preview(context.new_site, context.new, exploration=explored(title=page_title), now=lambda: NOW, log=lambda line: None)
+    context.x_asked = []
+    attach_preview(context.new_site, context.new, exploration=explored(title=page_title), now=lambda: NOW, log=lambda line: None,
+                   post_title=lambda address: context.x_asked.append(address))
+
+
+@when('a new Reference titled with the X post address "{address}" gets its link preview and X says "{author}" wrote "{text}"')
+def _(context, address, author, text):
+    from papyrus_content.x_post_title import x_post_title
+
+    def fetch(url):
+        assert url.startswith("https://publish.x.com/oembed?")
+        return {"author_name": author, "html": f'<blockquote><p lang="en">{text.replace("https://t.co/50ljQ9yCCJ", "<a href=x>https://t.co/50ljQ9yCCJ</a>")}</p>&mdash; {author}</blockquote>'}
+
+    context.new = reference("x", title=address, address=address)
+    context.new_site = Site([context.new])
+    attach_preview(context.new_site, context.new, exploration=explored(title="X"), now=lambda: NOW, log=lambda line: None,
+                   post_title=lambda found: x_post_title(found, fetch=fetch))
+
+
+@then("X was not asked for a post title")
+def _(context):
+    assert context.x_asked == []
 
 
 @when('a new Reference titled with its address gets its link preview from a page titled "{page_title}"')
