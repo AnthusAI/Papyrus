@@ -5,7 +5,7 @@ import type { McpPrincipal } from '../lib/mcp/oauth-runtime';
 const staff = { kind: 'staff', subject: 'staff-1', accessToken: 'private-token', idToken: 'private-id-token' } as McpPrincipal;
 const reader: McpPrincipal = { kind: 'reader', siteSubject: 'ss1_' + 'a'.repeat(43) };
 const requests: Array<Record<string, unknown>> = [];
-const config = { clientsConfigured: true, oauth: { origin: 'https://example.test', functionArn: 'arn:aws:lambda:us-east-1:123456789012:function:oauth' }, domain: { functionArn: 'arn:aws:lambda:us-east-1:123456789012:function:tools', appsEnabled: true, allowedOrigins: ['https://client.example'] } };
+const config = { oauth: { origin: 'https://example.test', functionArn: 'arn:aws:lambda:us-east-1:123456789012:function:oauth' }, domain: { functionArn: 'arn:aws:lambda:us-east-1:123456789012:function:tools', appsEnabled: true, allowedOrigins: ['https://client.example'] } };
 const handler = createSiteMcpHandler({ ...config,
   verify: async request => { assert.deepEqual(request, { operation: 'verify', token: 'staff', resource: 'https://example.test/api/mcp' }); return { principal: staff }; },
   invoke: async (_arn, request) => { requests.push(request); return request.operation === 'list' ? { tools: [{ name: 'papyrus', inputSchema: { type: 'object' } }, { name: 'papyrus_write', inputSchema: { type: 'object' } }] } : { content: [{ type: 'text', text: 'Seeded story' }], structuredContent: { ok: true, result: { story: { title: 'Seeded story' } } }, _meta: { papyrus: { availableCommands: ['stories show', 'stories procedure show'] } } }; },
@@ -50,7 +50,6 @@ async function main() {
   const readerHandler = createSiteMcpHandler({ ...config, verify: async () => ({ principal: reader }), invoke: async (_arn, request) => { assert.deepEqual(request.principal, reader); return { tools: [{ name: 'reader_submit', inputSchema: { type: 'object' } }] }; } });
   assert.equal((await (await post(readerHandler, 'tools/list')).json()).result.tools[0].name, 'reader_submit');
   assert.ok((await (await post(readerHandler, 'tools/call', { name: 'papyrus' })).json()).error);
-  assert.equal((await post(createSiteMcpHandler({ ...config, clientsConfigured: false }), 'tools/list')).status, 404);
   const missing = createSiteMcpHandler({ ...config, domain: null }); assert.equal((await post(missing, 'tools/list')).status, 404);
   const invalid = createSiteMcpHandler({ ...config, verify: async () => ({ principal: null }) }); const challenge = await post(invalid, 'tools/list'); assert.equal(challenge.status, 401); assert.match(challenge.headers.get('www-authenticate')!, /\/api\/mcp\/oauth\/resource/);
   const unavailable = createSiteMcpHandler({ ...config, verify: async () => { throw Error('unavailable'); } }); assert.equal((await post(unavailable, 'tools/list')).status, 503);

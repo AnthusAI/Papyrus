@@ -308,7 +308,7 @@ def step(context):
 
 def pending_setup(context):
     setup(context)
-    context.created = context.grants.pending_create(**context.args, challenge=g.pkce(context.verifier), host_state="host-state")
+    context.created = context.grants.pending_create(**context.args, challenge=g.pkce(context.verifier), host_state="host-state", client_name="App")
     context.handle = context.created["handle"]
     context.reader = dict(kind="reader", siteSubject="ss1_" + "A" * 43)
 
@@ -447,3 +447,21 @@ def step(context):
 @then('no code, token or upstream credential appears in it')
 def step(context):
     run_handler_logging_test(context)
+
+
+# --- A grant is bound to its client -----------------------------------------------------------------------------
+
+@when('another client presents the code, or later the refresh token')
+def step(context):
+    try: context.grants.exchange(context.code, **dict(context.args, client='other'), verifier=context.verifier)
+    except g.InvalidClient: pass
+    else: raise AssertionError("The code was accepted for another client")
+    context.tokens = exchange(context, context.code)
+    try: context.grants.refresh(context.tokens['refresh_token'], client='other', resource=context.args['resource'])
+    except g.InvalidClient: pass
+    else: raise AssertionError("The refresh token was accepted for another client")
+
+@then('each is refused as the wrong client and the right client still succeeds')
+def step(context):
+    context.now += g.MIN_REFRESH_INTERVAL
+    assert context.grants.refresh(context.tokens['refresh_token'], client='client', resource=context.args['resource'])['access_token']
