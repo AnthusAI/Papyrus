@@ -199,6 +199,42 @@ def tile(reference: Mapping, *, show_medium: bool = True) -> str:
     )
 
 
+def _key_attribute(reference: Mapping) -> str:
+    """The Reference's public key on a card of a newspaper front (as a paged list puts it on the item)."""
+    return f' data-key="{esc(reference["key"])}"' if reference.get("key") else ""
+
+
+TIERS = ("lead", "feature", "minimum")
+
+
+def front_card(reference: Mapping, tier: str, *, show_medium: bool = True) -> str:
+    """One Reference in a newspaper front (``reference_prominence.py``), in the size its tier asks for. A ``lead`` or ``feature`` is the tile with the
+    Reference's summary and a ``home-page-tile--<tier>`` class; a ``minimum`` Reference is a brief: a small picture, the linked headline, the date and the
+    summary as a blurb (``papyrus-brief-blurb``: three lines, shown whole where the side column has room). The tier is a layout name: no window is in the
+    markup, and the stars shown are the ones every card shows (``stars_markup``)."""
+    if tier not in TIERS:
+        raise ValueError(f"tier must be one of {', '.join(TIERS)}, got {tier!r}")
+    summary = str(reference.get("summary") or "").strip()
+    status = esc(reference.get("status"))
+    if tier != "minimum":
+        blurb = f'<p class="home-page-summary">{esc(summary)}</p>' if summary else ""
+        drawn = tile(reference, show_medium=show_medium)
+        drawn = drawn.replace('<article class="home-page-tile"', f'<article class="home-page-tile home-page-tile--{tier}" data-tier="{tier}"', 1)
+        drawn = drawn.replace(">", f"{_key_attribute(reference)}>", 1)
+        return drawn.replace("</h3>", "</h3>" + blurb, 1)
+    image_source = safe_href(reference.get("image"))
+    media = f'<span class="home-page-brief-media"><img class="home-page-image" src="{esc(image_source)}" alt="" loading="lazy"></span>' if image_source else ""
+    host = f'<p class="home-page-eyebrow">{esc(reference["host"])}</p>' if reference.get("host") else ""
+    blurb = f'<p class="home-page-summary papyrus-brief-blurb">{esc(summary)}</p>' if summary else ""
+    medium = medium_chip(reference) if show_medium else ""
+    chips = f'<p class="home-page-chips">{medium}</p>' if medium else ""
+    return (
+        f'<article class="home-page-brief" data-status="{status}" data-tier="minimum"{_key_attribute(reference)}>{media}'
+        f'<div class="home-page-brief-text">{host}<h3 class="home-page-title">{_link(reference)}</h3>{chips}{_dates(reference)}'
+        f'{stars_markup(reference, compact=True)}{blurb}</div></article>'
+    )
+
+
 def row(reference: Mapping, *, show_medium: bool = True) -> str:
     host = f'<span class="home-page-eyebrow">{esc(reference["host"])}</span>' if reference.get("host") else ""
     when = time_markup(reference.get("acceptedAt") if reference.get("status") != STATUS_RECOMMENDED else None) or time_markup(reference.get("sourceDate"))

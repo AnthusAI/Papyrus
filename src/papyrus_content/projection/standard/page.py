@@ -120,6 +120,7 @@ class StandardPage:
     ledger: PageLedger = field(default_factory=PageLedger)   # what this page render has placed so far; shared by every include on it
     ranker: Callable | None = field(default=None, repr=False, compare=False)   # the projector's Story ranking; ``ranked`` calls it
     prominencer: Callable | None = field(default=None, repr=False, compare=False)   # the projector's prominence plan; ``prominent`` calls it
+    reference_prominencer: Callable | None = field(default=None, repr=False, compare=False)   # the projector's Reference prominence plan; ``prominent_references`` calls it
     # Languages (docs/multilingual-serving.md). ``language`` is the page's BCP 47 tag (also ``<html lang>``); ``strings`` the site's interface strings in it.
     # On a site that serves several languages: ``primary_language``; ``alternates``, the page in every public language it exists in, itself included,
     # ``{tag, name, url}`` with the primary first (empty when it exists in one language); ``link_map``, ``{page path: {tag: path}}`` for every page that
@@ -169,6 +170,23 @@ class StandardPage:
 
             return placements(build_rows((), (), tuple(entries), stream_rows=stream_rows))
         return self.prominencer(entries, block, lead, feature, stream_rows)
+
+    def prominent_references(self, references, block: str = "group", *, lead: int | None = None, feature: int | None = None, briefs: int | None = None) -> tuple[Placement, ...]:
+        """For a hook that draws its own list of References: where each of ``references`` goes in a newspaper front, as :class:`Placement` records in reading
+        order. ``references`` are Reference keys, source addresses (the link of a stock card) or snapshot records, in the block's ranked order; one the site's
+        snapshot does not hold is left out, and a Reference named twice is placed once. ``block`` names the slots of the site's ``listings.prominence`` (``home``, ``group``, ``sectionFront`` or ``listing``, as for
+        Stories); ``lead`` and ``feature`` override its slot counts and ``briefs`` how many minimum References follow the featured ones.
+
+        An accepted five-star Reference inside its display window is ``lead``, an accepted four-star one inside its window ``feature``, every other Reference
+        ``minimum`` (a brief), in the order given. The window counts from the Reference's ``acceptedAt`` (``reference_prominence.py``). Nothing featured (no
+        rated Reference among them, ``mode: "position"``, nothing in its window) returns every one as a ``minimum`` placement in the order given, nothing cut.
+        Each ``Placement.entry`` is the Reference's public snapshot record (as ``_data/home-page/references.json`` publishes it). A page that calls it is rendered
+        again when a rating changes what is featured or a window ends. The tier names are layout names: draw them as sizes."""
+        if self.reference_prominencer is None:
+            from .prominence_blocks import build_rows, placements
+
+            return placements(build_rows((), (), tuple(reference for reference in references if isinstance(reference, Mapping))))
+        return self.reference_prominencer(references, block, lead, feature, briefs)
 
     def link_in_language(self, path: str) -> tuple[str, bool]:
         """Where a link to ``path`` (a page of this site, in any language) goes from this page: ``(path, leaves_the_language)``. A page that exists in this

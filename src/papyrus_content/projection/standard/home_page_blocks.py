@@ -32,6 +32,9 @@ from . import home_page_components as parts
 from . import home_page_lists as lists
 from .knowledge_components import esc, safe_href
 from .page_ledger import PageLedger
+from .prominence_blocks import front_html, style_html
+from .prominence_config import BLOCK_KINDS, ProminenceSettings
+from . import reference_prominence
 
 KIND = "references"
 LEAD_CLASS = "papyrus-has-lead"   # a counted list whose first card is the best, so the largest
@@ -42,7 +45,9 @@ THREADS_ATTRIBUTES = {"select", "count", "layout", "heading", "empty", "section"
 THREAD_SELECTIONS = ("recent",)
 THREAD_LAYOUTS = ("list", "grid")
 THREAD_LEDGER_PREFIX = "thread:"
-ATTRIBUTES = {"select", "count", "section", "card", "heading", "more", "empty", "bucket", "medium", "notMedium", "minStars", "notSection", "paged", "id", "image", "counts", "explainer", "explainerKicker", "explainerBody"}
+ATTRIBUTES = {"select", "count", "section", "card", "heading", "more", "empty", "bucket", "medium", "notMedium", "minStars", "notSection", "paged", "id", "image", "counts", "explainer", "explainerKicker", "explainerBody",
+              "prominence", "lead", "feature"}
+PROMINENCE_OFF = "none"
 LIST_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SELECTIONS = ("recent", "confident", "recommended")
 CARDS = ("tile", "row")
@@ -97,6 +102,19 @@ def check(attributes: Mapping, source: str) -> None:
         raise ValueError(f"{source}: ::include references id names a paged list (paged=\"true\") and is lowercase words joined by hyphens, got {attributes['id']!r}")
     if is_paged(attributes) and "more" in attributes:
         raise ValueError(f"{source}: ::include references cannot be paged and have a more link: the list is complete")
+    if "prominence" in attributes and attributes["prominence"] not in (*BLOCK_KINDS, PROMINENCE_OFF):
+        raise ValueError(f"{source}: ::include references prominence must be one of {', '.join((*BLOCK_KINDS, PROMINENCE_OFF))}, got {attributes['prominence']!r}")
+    if prominence_kind(attributes) and (is_paged(attributes) or attributes.get("card", "tile") != "tile" or "explainer" in attributes or "counts" in attributes):
+        raise ValueError(f"{source}: ::include references with prominence draws tiles in a newspaper front: it cannot be paged or have card=\"row\", an explainer or counts")
+    for name in ("lead", "feature"):
+        if name in attributes and (not prominence_kind(attributes) or not str(attributes[name]).isdigit()):
+            raise ValueError(f"{source}: ::include references {name} is a whole number of slots and goes with prominence, got {attributes[name]!r}")
+
+
+def prominence_kind(attributes: Mapping) -> str | None:
+    """The block kind whose slots an include's ``prominence`` names (``group``, ``listing``, ...), or None when it asks for none."""
+    kind = attributes.get("prominence")
+    return kind if kind in BLOCK_KINDS else None
 
 
 def is_paged(attributes: Mapping) -> bool:
@@ -234,6 +252,7 @@ def render(
     asset_href: Callable[[str], str] | None = None,
     paged_list: lists.PagedList | None = None,
     as_of: date | None = None,
+    prominence: ProminenceSettings | None = None,
 ) -> str:
     ledger.home_page_used = True
     if paged_list is not None:
@@ -248,6 +267,11 @@ def render(
     heading = f'<h2 class="home-page-heading">{esc(attributes["heading"])}</h2>' if attributes.get("heading") else ""
     draw = parts.tile if card == "tile" else parts.row
     show_medium = not attributes.get("medium")   # a block of one medium needs no label on every card; a block that mixes media keeps it
+    front = _front(attributes, chosen, source_doc, ledger, prominence, as_of, show_medium)
+    if front is not None:
+        more = f'<p class="home-page-more"><a href="{esc(safe_href(attributes["more"]))}">More</a></p>' if attributes.get("more") else ""
+        medium_attribute = f' data-medium="{esc(attributes["medium"])}"' if attributes.get("medium") else ""
+        return f'<section class="home-page-references" data-select="{esc(attributes["select"])}" data-card="front"{medium_attribute}>{heading}{front}{more}</section>'
     cards = explainer_item(attributes) + "".join(f"<li>{draw(reference, show_medium=show_medium)}</li>" for reference in chosen)
     counted = attributes.get("counts") == "true"
     more = f'<p class="home-page-more"><a href="{esc(safe_href(attributes["more"]))}">More</a></p>' if attributes.get("more") else ""
@@ -258,6 +282,29 @@ def render(
         f'<section class="home-page-references" data-select="{esc(attributes["select"])}" data-card="{esc(card)}"{medium_attribute}{data}>{heading}'
         f'<ul class="home-page-grid{lead}" data-card="{esc(card)}"{data}>{cards}</ul>{more}</section>'
     )
+
+
+def _front(
+    attributes: Mapping, chosen: list[Mapping[str, Any]], source_doc: Mapping | None, ledger: PageLedger, prominence: ProminenceSettings | None,
+    as_of: date | None, show_medium: bool,
+) -> str | None:
+    """The include's References drawn as a newspaper front (``reference_prominence.py``), or None when it is drawn as it always was: no ``prominence``
+    attribute (or ``prominence="none"``), ``mode: "position"``, or a site none of whose accepted References is rated. On a rated site the front is drawn even
+    when nothing is inside a window: every Reference is then a brief, so a three-star Reference is never drawn larger than its stars allow.
+
+    The include selects the same References it always did (``count``, the page ledger); the front only sizes them, so its Markdown twin and its data are
+    unchanged. A five-star Reference inside its window leads, a four-star one inside its window is a feature, the rest are briefs in the side column."""
+    kind = prominence_kind(attributes)
+    if kind is None or prominence is None or not prominence.signals or not reference_prominence.rated((source_doc or {}).get("references") or []):
+        return None
+    lead = int(attributes["lead"]) if "lead" in attributes else None
+    feature = int(attributes["feature"]) if "feature" in attributes else None
+    placed = reference_prominence.place_references(chosen, kind, prominence, as_of or utc_today(), lead=lead, feature=feature, briefs=len(chosen))
+    html = front_html(reference_prominence.plan_of(placed), lambda record, tier, _index, _count: parts.front_card(record, tier, show_medium=show_medium), block=kind)
+    if not ledger.prominence_style:
+        ledger.prominence_style = True
+        html = style_html() + html
+    return html
 
 
 def explainer_item(attributes: Mapping) -> str:

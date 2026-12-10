@@ -78,7 +78,7 @@ from . import wiki
 from .page_actions import SCRIPT_PATH as PAGE_ACTIONS_SCRIPT, STYLESHEET_PATH as PAGE_ACTIONS_STYLESHEET, render_page_actions, stylesheet_text as page_actions_stylesheet_text
 from .page_ledger import PageLedger
 from .home_page_blocks import LEAD_CLASS
-from . import prominence, prominence_config
+from . import prominence, prominence_config, reference_prominence
 from .prominence_blocks import Placed, brief_cap, build_rows, front_html, place, placements, style_html, tiers_of
 from .forms import FORM_SCRIPT_PATH, render_form
 from .fragments import MARKUS_ARTICLE_CLOSE_PATTERN, first_image_of, lede_of, with_date_format, with_lede, with_listing
@@ -801,7 +801,11 @@ class StandardMarkusProjector(MarkusSiteProjector):
     def _home_page_inputs(self, found: list[dict]) -> list:
         inputs = []
         if any(home_page_blocks.is_home_page_include(attributes) for attributes in found):
-            inputs.append(["references", self._placed_references(found, as_of=self._as_of)])
+            placed = self._placed_references(found, as_of=self._as_of)
+            inputs.append(["references", placed])
+            pool = self._reference_pool(found, placed)
+            if pool:
+                inputs.append(["referenceTiers", pool])
         if any(home_page_blocks.is_threads_include(attributes) for attributes in found):
             inputs.append(["threads", self._home_page.threads_digest()])
             if self._forum() is not None:
@@ -809,6 +813,35 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if inputs:
             inputs.append(self._home_page_stylesheet_token())
         return inputs
+
+    def _reference_pool(self, found: list[dict], placed: list) -> list:
+        """The References a page shows that are inside a display window today, with their tier (``reference_prominence.window_pool``), for a page whose
+        include asks for ``prominence`` or whose hooks see the site (and so may call ``page.prominent_references``): the day a window ends, or a rating that moves
+        a Reference into one, draws the page again though what it lists did not change. Empty, so no digest moves, when nothing shown is in a window."""
+        if not (self.hooks.sees_the_site or any(home_page_blocks.prominence_kind(attributes) for attributes in found)):
+            return []
+        records = [record for records, _following in placed for record in records]
+        return reference_prominence.window_pool(records, self.standard.listings.prominence, self._day())
+
+    def _prominent_references(self, references, block: str, lead, feature, briefs):
+        """``page.prominent_references``: the placements of ``references`` (keys or snapshot records, in the block's ranked order) by the editors' stars."""
+        if block not in prominence_config.BLOCK_KINDS:
+            raise ValueError(f"page.prominent_references block must be one of {', '.join(prominence_config.BLOCK_KINDS)}, got {block!r}")
+        snapshot = [record for record in (self._home_page.references() or {}).get("references") or [] if isinstance(record, dict) and record.get("key")]
+        by_key = {str(record["key"]): record for record in snapshot}
+        by_address: dict[str, dict] = {}
+        for record in snapshot:   # the first (newest) record of an address names it; the snapshot keeps one record per Reference
+            by_address.setdefault(str(record.get("url") or ""), record)
+        records, seen = [], set()
+        for reference in references:
+            name = str(reference.get("key") or "") if isinstance(reference, Mapping) else str(reference)
+            record = by_key.get(name) or (None if isinstance(reference, Mapping) else by_address.get(name))
+            if record is not None and record["key"] not in seen:
+                seen.add(record["key"])
+                records.append({name_: value for name_, value in record.items() if name_ != RANK_FIELD})
+        settings = self.standard.listings.prominence
+        placed = reference_prominence.place_references(records, block, settings, self._day(), lead=lead, feature=feature, briefs=briefs)
+        return placements(reference_prominence.plan_of(placed))
 
     def _home_page_stylesheet_token(self) -> str:
         """The version token of ``papyrus-home-page.css`` alone: a short hash of that file, empty when the site has no ``homePage``."""
@@ -2414,6 +2447,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             site=self._hook_site(site),
             ranker=self._ranked,
             prominencer=self._prominent,
+            reference_prominencer=self._prominent_references,
             **language_fields,
             **extra,
         )
@@ -2770,7 +2804,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             labels = {section.name: section.label for section in self.standard.sections}
             return home_page_blocks.render(
                 attributes, self._home_page.references(), page.ledger, self.standard.home_page, labels, self.policy.path,
-                paged_list=self._paged_list_for_include(attributes, page, source), as_of=self._as_of,
+                paged_list=self._paged_list_for_include(attributes, page, source), as_of=self._as_of, prominence=self.standard.listings.prominence,
             )
         if kind == "threads":
             return home_page_blocks.render_threads(
