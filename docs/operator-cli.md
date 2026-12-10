@@ -946,76 +946,76 @@ Deployments, costs and site settings.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus system analysis list-profiles [FLAGS...]` | List the corpus analysis profiles. | cli | CLI only |
-| `papyrus system analysis validate-profiles [FLAGS...]` | Check that the analysis profiles file is valid. | cli | CLI only |
-| `papyrus system analysis preview-reindex [FLAGS...]` | Show what a reindex of a corpus would run, and write nothing. | cli | CLI only |
-| `papyrus system analysis check-entity-graph-run [FLAGS...]` | Check that an entity graph run has everything it needs. | cli | CLI only |
-| `papyrus system analysis list-graph-artifacts [FLAGS...]` | List the imported graph artifacts, newest first. | cli | CLI only |
-| `papyrus system analysis check-entity-graph [FLAGS...]` | Check the entity graph against the accepted References. | cli | CLI only |
-| `papyrus system analysis create-reindex-assignment [FLAGS...]` | Create the Assignment that runs a reindex. | operator | CLI only |
-| `papyrus system analysis run-profile [FLAGS...]` | Run one analysis profile now. | operator | CLI only |
-| `papyrus system analysis run-assignment [FLAGS...]` | Run an analysis Assignment. | operator | CLI only |
-| `papyrus system analysis publish-graph-snapshot [FLAGS...]` | Publish an extraction snapshot as a graph artifact. | operator | CLI only |
-| `papyrus system analysis import-graph-artifact [FLAGS...]` | Import a graph artifact into the site's Concepts and relations. | operator | CLI only |
-| `papyrus system cyclotron export-priming [FLAGS...]` | Export a publication's editor labels as priming JSON Lines. | cli | CLI only |
-| `papyrus system cyclotron export-examples [FLAGS...]` | Export the decisions people made as labeled examples for a classifier. | cli | CLI only |
-| `papyrus system cyclotron evaluate-promotion [FLAGS...]` | Check whether a trained classifier version may be promoted. | cli | CLI only |
-| `papyrus system account plan [FLAGS...]` | Read the live AWS account against its definition; report drift. | cli | CLI only |
-| `papyrus system account apply [FLAGS...]` | Plan the account; this version reports changes and applies none. | cli | CLI only |
-| `papyrus system account write-stacks-file [FLAGS...]` | Write infra/stacks.json, the deployer's config, from the definition. | cli | CLI only |
-| `papyrus system site set-google-secrets [FLAGS...]` | Store a site's Google sign-in client id and secret. | cli | CLI only |
-| `papyrus system site check-google-secrets [FLAGS...]` | Check a site's Google sign-in client id and secret. | cli | CLI only |
-| `papyrus system newsroom hold [FLAGS...]` | Hold a newsroom for a move, lift the hold, or say whether it is held. | cli | CLI only |
+| `papyrus system analysis list-profiles [--profiles VALUE] [--json]` | List the corpus analysis profiles. | cli | CLI only |
+| `papyrus system analysis validate-profiles [--profiles VALUE]` | Check that the analysis profiles file is valid. | cli | CLI only |
+| `papyrus system analysis preview-reindex --profile VALUE [--config VALUE] [--corpus-key VALUE] [--mode VALUE] [--category-set VALUE] [--category-key VALUE] [--full-corpus] [--override VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--profiles VALUE] [--output VALUE]` | Show what a reindex of a corpus would run, and write nothing. | cli | CLI only |
+| `papyrus system analysis check-entity-graph-run [--profile VALUE] [--config VALUE] [--corpus-key VALUE] [--mode VALUE] [--category-set VALUE] [--category-key VALUE] [--full-corpus] [--override VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--profiles VALUE] [--json]` | Check that an entity graph run has everything it needs. | cli | CLI only |
+| `papyrus system analysis list-graph-artifacts [--corpus-key VALUE] [--config VALUE] [--json]` | List the imported graph artifacts, newest first. | cli | CLI only |
+| `papyrus system analysis check-entity-graph [--corpus-key VALUE] [--config VALUE] [--json]` | Check the entity graph against the accepted References. | cli | CLI only |
+| `papyrus system analysis create-reindex-assignment --profile VALUE [--config VALUE] [--corpus-key VALUE] [--mode VALUE] [--category-set VALUE] [--category-key VALUE] [--full-corpus] [--override VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--profiles VALUE] [--section VALUE] [--actor VALUE] [--output VALUE] [--dry-run]` | Create the Assignment that runs a reindex. | operator | CLI only |
+| `papyrus system analysis run-profile --profile VALUE [--config VALUE] [--corpus-key VALUE] [--mode VALUE] [--category-set VALUE] [--category-key VALUE] [--full-corpus] [--override VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--profiles VALUE] [--actor VALUE] [--assignee-key VALUE] [--max-runtime-seconds N] [--sync-from-cloud] [--skip-sync-from-cloud] [--dry-run] [--force] [--include-analysis] [--delete] [--sync-s3] [--sync-s3-apply] [--stage VALUE] [--configuration VALUE] [--max-workers VALUE] [--types VALUE] [--use-llm] [--only-missing] [--persist-sidecars 1|true|yes|on|0|false|no|off] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--progress-every VALUE] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--model VALUE] [--summary-max-tokens N] [--section VALUE]` | Run one analysis profile now. | operator | CLI only |
+| `papyrus system analysis run-assignment --assignment VALUE [--run-id VALUE] [--actor VALUE] [--assignee-key VALUE] [--config VALUE] [--biblicus-workdir VALUE] [--max-runtime-seconds N] [--sync-from-cloud] [--skip-sync-from-cloud] [--dry-run] [--force] [--include-analysis] [--delete] [--sync-s3] [--sync-s3-apply] [--stage VALUE] [--configuration VALUE] [--max-workers VALUE] [--corpus-key VALUE] [--types VALUE] [--use-llm] [--only-missing] [--persist-sidecars 1|true|yes|on|0|false|no|off] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--progress-every VALUE] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--model VALUE] [--summary-max-tokens N]` | Run an analysis Assignment. | operator | CLI only |
+| `papyrus system analysis publish-graph-snapshot --corpus-key VALUE --snapshot VALUE [--item-id VALUE] [--max-items N] [--config VALUE] [--biblicus-workdir VALUE] [--json] [--dry-run]` | Publish an extraction snapshot as a graph artifact. | operator | CLI only |
+| `papyrus system analysis import-graph-artifact --import-run VALUE [--include-changes] [--chunk-size N] [--max-parallel N] [--fast-apply] [--resume 1|true|yes|on|0|false|no|off] [--checkpoint VALUE] [--json] [--dry-run]` | Import a graph artifact into the site's Concepts and relations. | operator | CLI only |
+| `papyrus system cyclotron export-priming --publication VALUE --corpus-key VALUE [--include-unlabeled] [--out VALUE]` | Export a publication's editor labels as priming JSON Lines. | cli | CLI only |
+| `papyrus system cyclotron export-examples --classifier reference-link-fit|idea-pack-fit --corpus-id VALUE [--split train|held-out|all] [--held-out-share N] [--out VALUE]` | Export the decisions people made as labeled examples for a classifier. | cli | CLI only |
+| `papyrus system cyclotron evaluate-promotion --classifier reference-link-fit|idea-pack-fit --corpus-id VALUE --predictions VALUE --store VALUE [--held-out-share N]` | Check whether a trained classifier version may be promoted. | cli | CLI only |
+| `papyrus system account plan [--definition VALUE] [--check]` | Read the live AWS account against its definition; report drift. | cli | CLI only |
+| `papyrus system account apply [--definition VALUE] [--check]` | Plan the account; this version reports changes and applies none. | cli | CLI only |
+| `papyrus system account write-stacks-file [--definition VALUE] [--check]` | Write infra/stacks.json, the deployer's config, from the definition. | cli | CLI only |
+| `papyrus system site set-google-secrets [--site VALUE] [--profile VALUE] [--account VALUE] [--region VALUE] [--app-id VALUE] [--branch VALUE] [--client-id VALUE] [--secret-stdin]` | Store a site's Google sign-in client id and secret. | cli | CLI only |
+| `papyrus system site check-google-secrets [--site VALUE] [--profile VALUE] [--account VALUE] [--region VALUE] [--app-id VALUE] [--branch VALUE]` | Check a site's Google sign-in client id and secret. | cli | CLI only |
+| `papyrus system newsroom hold <action> --outputs VALUE [--profile VALUE] [--expect-account VALUE] [--region VALUE] [--json]` | Hold a newsroom for a move, lift the hold, or say whether it is held. | cli | CLI only |
 | `papyrus system deployments show [--limit N]` | Show the recent build and deploy jobs. | system read (site admins) | CLI only |
 | `papyrus system costs show [--period day|week|month] [--responsibility VALUE]` | Show what the site's AI work has cost this day, week and month. | system read (site admins) | CLI only |
 | `papyrus system corpora show [--corpus-key VALUE]` | Show each corpus, its catalog file and whether it matches the records. | system read (site admins) | MCP and CLI |
 | `papyrus system config show` | Show the site's deployed configuration and settings. | system read (site admins) | MCP and CLI |
-| `papyrus system pages rerender [FLAGS...]` | Rebuild pages from the deployed hooks, then purge what was written. | operator | CLI only |
-| `papyrus system pages project [FLAGS...]` | Project the site's pages from the content store. | operator | CLI only |
-| `papyrus system pages inspect [FLAGS...]` | Compare a page's record, its stored page and what the edge serves. | operator | CLI only |
-| `papyrus system pages update-live [FLAGS...]` | Re-project one Story, purge its pages and check the live page. | operator | CLI only |
-| `papyrus system pages create-renditions [FLAGS...]` | Create image renditions (sizes) for stored pictures. | operator | CLI only |
-| `papyrus system deployments start-rebuild [FLAGS...]` | Start an Amplify rebuild of the reader or staging site. | operator | CLI only |
-| `papyrus system deployments upload-preview [FLAGS...]` | Upload a built preview folder to the preview bucket. | operator | CLI only |
-| `papyrus system config start-spime-history [FLAGS...]` | Record when this site starts showing detailed story history. | operator | CLI only |
-| `papyrus system config set-spime-mode [FLAGS...]` | Set site-wide story history to off, published or full. | operator | CLI only |
-| `papyrus system config set-publish-approval [FLAGS...]` | Set whether publishing needs a person's approval. | operator | CLI only |
-| `papyrus system config check-access [FLAGS...]` | Check that the site's GraphQL API and the AWS identity can be reached. | operator | CLI only |
-| `papyrus system config check-schema [FLAGS...]` | Check that a GraphQL type has the named fields. | operator | CLI only |
-| `papyrus system content list-published [FLAGS...]` | List the published articles. | operator | CLI only |
-| `papyrus system content seed-edition [FLAGS...]` | Seed an edition's content. | operator | CLI only |
-| `papyrus system content backfill-body-attachments [FLAGS...]` | Backfill the body attachments of item versions. | operator | CLI only |
-| `papyrus system content scrub-inline-bodies [FLAGS...]` | Remove inline bodies that are stored as attachments. | operator | CLI only |
-| `papyrus system content derive-markus [FLAGS...]` | Derive the Markus intermediate form of a Markdown file. | operator | CLI only |
-| `papyrus system content import-markus [FLAGS...]` | Import Markus files as items. | operator | CLI only |
-| `papyrus system content export-published [FLAGS...]` | Export the published items as Markus files. | operator | CLI only |
-| `papyrus system content copy-backend [FLAGS...]` | Copy one backend's content to another. | operator | CLI only |
-| `papyrus system content convert-bodies [FLAGS...]` | Convert stored bodies to the current format. | operator | CLI only |
-| `papyrus system content adopt-tenant-data [FLAGS...]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
-| `papyrus system content backfill-tenant-id [FLAGS...]` | Stamp the tenant id on rows written without one. | operator | CLI only |
-| `papyrus system content convert-guideline-files [FLAGS...]` | Convert the writing guidelines to guideline files, once. | operator | CLI only |
-| `papyrus system corpora check-local [FLAGS...]` | Check a corpus's local folder and storage against the steering config. | operator | CLI only |
-| `papyrus system corpora bootstrap-worker [FLAGS...]` | Print what a worker needs to start on a corpus. | operator | CLI only |
-| `papyrus system corpora sync-from-cloud [FLAGS...]` | Copy a corpus from storage to this machine. | operator | CLI only |
-| `papyrus system corpora sync-to-cloud [FLAGS...]` | Copy a corpus from this machine to storage. | operator | CLI only |
-| `papyrus system site copy [FLAGS...]` | Copy a whole site. | operator | CLI only |
-| `papyrus system search-document rebuild [FLAGS...]` | Build the search document from the Stories and References that exist. | operator | CLI only |
-| `papyrus system content recount-newsroom-summary [FLAGS...]` | Recount the newsroom summary from the records. | cli | CLI only |
-| `papyrus system content backfill-feed-fields [FLAGS...]` | Write the feed keys on records that predate them. | cli | CLI only |
-| `papyrus system content backfill-public-id-claims [FLAGS...]` | Claim the public id of every published Story. | cli | CLI only |
-| `papyrus system content backfill-operational-indexes [FLAGS...]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |
-| `papyrus system content prune-attachments [FLAGS...]` | Remove stored payloads whose owner record is gone. | cli | CLI only |
-| `papyrus system messages repair-status [FLAGS...]` | Give Messages that have no status the active status. | cli | CLI only |
-| `papyrus system messages export-legacy-comments [FLAGS...]` | Export the legacy knowledge comments to a file. | cli | CLI only |
-| `papyrus system messages import-legacy-comments [FLAGS...]` | Import legacy knowledge comments as Messages. | cli | CLI only |
-| `papyrus system messages scrub-inline-content [FLAGS...]` | Remove inline content from Messages whose body is stored. | cli | CLI only |
-| `papyrus system messages backfill-bodies [FLAGS...]` | Store the body of Messages that keep it inline. | cli | CLI only |
-| `papyrus system messages backfill-note-bodies [FLAGS...]` | Store the body of note Messages that keep it inline. | cli | CLI only |
-| `papyrus system messages convert-insights-to-notes [FLAGS...]` | Convert legacy insight Messages and relations to notes. | cli | CLI only |
-| `papyrus system pages write-home-page-snapshot [FLAGS...]` | Write the home page's data file of accepted and recommended References. | cli | CLI only |
-| `papyrus system corpora register-catalog-in-batches [FLAGS...]` | Register a catalog's References in batches. | cli | CLI only |
-| `papyrus system corpora enrich-references-in-batches [FLAGS...]` | Run the post-ingestion enrichment over a corpus in batches. | cli | CLI only |
-| `papyrus system site create-publication [FLAGS...]` | Create a publication's corpus if the site has none. | cli | CLI only |
+| `papyrus system pages rerender [--dry-run] [--run] [--force-paths N] [--json] [--story VALUE] [--indexes] [--all] [--under VALUE] [--no-invalidate] [--status]` | Rebuild pages from the deployed hooks, then purge what was written. | operator | CLI only |
+| `papyrus system pages project [--all] [--listings] [--item-pages] [--reconcile] [--item VALUE] [--unpublished] [--unpublished-items VALUE] [--dry-run] [--only VALUE] [--amplify-outputs VALUE] [--from-dir VALUE] [--out VALUE] [--static-dir VALUE] [--knowledge-dir VALUE] [--allow-deletions] [--bucket VALUE] [--json]` | Project the site's pages from the content store. | operator | CLI only |
+| `papyrus system pages inspect [--dry-run] [--run] [--force-paths N] [--json] [--story VALUE] [--path VALUE] [--paths VALUE] [--fix]` | Compare a page's record, its stored page and what the edge serves. | operator | CLI only |
+| `papyrus system pages update-live --story VALUE [--dry-run] [--run] [--force-paths N] [--json] [--verify-seconds N]` | Re-project one Story, purge its pages and check the live page. | operator | CLI only |
+| `papyrus system pages create-renditions [--backfill] [--source VALUE] [--dry-run] [--media-bucket VALUE] [--function-name VALUE] [--identity-pool-id VALUE] [--workers N] [--originals] [--json]` | Create image renditions (sizes) for stored pictures. | operator | CLI only |
+| `papyrus system deployments start-rebuild [--reader] [--staging] [--app-id VALUE] [--branch VALUE]` | Start an Amplify rebuild of the reader or staging site. | operator | CLI only |
+| `papyrus system deployments upload-preview --dir VALUE [--bucket VALUE] [--prefix VALUE] [--json]` | Upload a built preview folder to the preview bucket. | operator | CLI only |
+| `papyrus system config start-spime-history` | Record when this site starts showing detailed story history. | operator | CLI only |
+| `papyrus system config set-spime-mode <mode>` | Set site-wide story history to off, published or full. | operator | CLI only |
+| `papyrus system config set-publish-approval --approval required|not_required [--dry-run] [--json]` | Set whether publishing needs a person's approval. | operator | CLI only |
+| `papyrus system config check-access` | Check that the site's GraphQL API and the AWS identity can be reached. | operator | CLI only |
+| `papyrus system config check-schema [--type VALUE] [--fields VALUE] [--field VALUE]` | Check that a GraphQL type has the named fields. | operator | CLI only |
+| `papyrus system content list-published` | List the published articles. | operator | CLI only |
+| `papyrus system content seed-edition [--seed VALUE] [--profile VALUE] [--upload-media 1|true|yes|on|0|false|no|off] [--bucket VALUE] [--dry-run] [--json]` | Seed an edition's content. | operator | CLI only |
+| `papyrus system content backfill-body-attachments [--dry-run] [--items 1|true|yes|on|0|false|no|off] [--published-items 1|true|yes|on|0|false|no|off] [--max-scan N] [--json]` | Backfill the body attachments of item versions. | operator | CLI only |
+| `papyrus system content scrub-inline-bodies [--dry-run] [--items 1|true|yes|on|0|false|no|off] [--published-items 1|true|yes|on|0|false|no|off] [--max-scan N] [--json]` | Remove inline bodies that are stored as attachments. | operator | CLI only |
+| `papyrus system content derive-markus [--file VALUE] [--stdin] [--emit-ir]` | Derive the Markus intermediate form of a Markdown file. | operator | CLI only |
+| `papyrus system content import-markus --content-dir VALUE [--article-dirs VALUE] [--draft-dirs VALUE] [--aliases-file VALUE] [--image-source-dir VALUE] [--bucket VALUE] [--tenant VALUE] [--no-publish] [--force] [--dry-run] [--rebuild-app-id VALUE] [--rebuild-branch VALUE] [--no-trigger] [--no-check] [--json]` | Import Markus files as items. | operator | CLI only |
+| `papyrus system content export-published --out VALUE [--tenant VALUE] [--drafts] [--clean] [--allow-empty] [--bucket VALUE] [--auth VALUE] [--json]` | Export the published items as Markus files. | operator | CLI only |
+| `papyrus system content copy-backend --source-outputs VALUE --target-outputs VALUE [--source-profile VALUE] [--target-profile VALUE] [--expect-source-account VALUE] [--expect-target-account VALUE] [--s3-transfer VALUE] [--s3-workers N] [--models VALUE] [--s3-prefixes VALUE] [--s3-keys VALUE] [--key-field-defaults VALUE] [--stamp-tenant VALUE] [--manifest-dir VALUE] [--apply] [--dry-run] [--json]` | Copy one backend's content to another. | operator | CLI only |
+| `papyrus system content convert-bodies [--models VALUE] [--dry-run] [--apply] [--json]` | Convert stored bodies to the current format. | operator | CLI only |
+| `papyrus system content adopt-tenant-data --tenant VALUE [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
+| `papyrus system content backfill-tenant-id --tenant VALUE [--models VALUE] [--apply] [--json]` | Stamp the tenant id on rows written without one. | operator | CLI only |
+| `papyrus system content convert-guideline-files [--apply] [--section VALUE] [--language VALUE]` | Convert the writing guidelines to guideline files, once. | operator | CLI only |
+| `papyrus system corpora check-local [--corpus-key VALUE] [--config VALUE] [--force] [--json]` | Check a corpus's local folder and storage against the steering config. | operator | CLI only |
+| `papyrus system corpora bootstrap-worker [--corpus-key VALUE] [--config VALUE] [--force] [--json]` | Print what a worker needs to start on a corpus. | operator | CLI only |
+| `papyrus system corpora sync-from-cloud --corpus-key VALUE [--config VALUE] [--force] [--include-analysis] [--delete] [--dry-run] [--json]` | Copy a corpus from storage to this machine. | operator | CLI only |
+| `papyrus system corpora sync-to-cloud --corpus-key VALUE [--config VALUE] [--force] [--include-analysis] [--delete] [--dry-run] [--json]` | Copy a corpus from this machine to storage. | operator | CLI only |
+| `papyrus system site copy --from-api VALUE --corpus-key-map VALUE [--to-api VALUE] [--from-media-bucket VALUE] [--to-media-bucket VALUE] [--models VALUE] [--media-prefixes VALUE] [--skip-media-prefix VALUE] [--owner-map VALUE] [--keep-unmapped-owners] [--region VALUE] [--from-profile VALUE] [--to-profile VALUE] [--apply] [--dry-run] [--verify] [--json]` | Copy a whole site. | operator | CLI only |
+| `papyrus system search-document rebuild [--kind stories|references|all] [--corpus-key VALUE] [--no-text] [--write] [--dry-run]` | Build the search document from the Stories and References that exist. | operator | CLI only |
+| `papyrus system content recount-newsroom-summary [--dry-run] [--json] [--output VALUE]` | Recount the newsroom summary from the records. | cli | CLI only |
+| `papyrus system content backfill-feed-fields [--dry-run] [--json]` | Write the feed keys on records that predate them. | cli | CLI only |
+| `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every published Story. | cli | CLI only |
+| `papyrus system content backfill-operational-indexes [--dry-run] [--json]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |
+| `papyrus system content prune-attachments [--bucket VALUE] [--prefix VALUE] [--dry-run] [--json]` | Remove stored payloads whose owner record is gone. | cli | CLI only |
+| `papyrus system messages repair-status [--status VALUE] [--max-scan N] [--dry-run] [--json]` | Give Messages that have no status the active status. | cli | CLI only |
+| `papyrus system messages export-legacy-comments --output VALUE` | Export the legacy knowledge comments to a file. | cli | CLI only |
+| `papyrus system messages import-legacy-comments --input VALUE [--dry-run]` | Import legacy knowledge comments as Messages. | cli | CLI only |
+| `papyrus system messages scrub-inline-content [--message-id VALUE] [--message-kind VALUE] [--max-scan N] [--dry-run] [--json]` | Remove inline content from Messages whose body is stored. | cli | CLI only |
+| `papyrus system messages backfill-bodies [--message-id VALUE] [--message-kind VALUE] [--max-scan N] [--dry-run] [--json]` | Store the body of Messages that keep it inline. | cli | CLI only |
+| `papyrus system messages backfill-note-bodies [--message-id VALUE] [--assignment-id VALUE] [--tavily-only 1|true|yes|on|0|false|no|off] [--max-scan N] [--dry-run] [--json]` | Store the body of note Messages that keep it inline. | cli | CLI only |
+| `papyrus system messages convert-insights-to-notes [--dry-run] [--json]` | Convert legacy insight Messages and relations to notes. | cli | CLI only |
+| `papyrus system pages write-home-page-snapshot [--site VALUE] [--site-bucket VALUE] [--out VALUE] [--static-dir VALUE] [--auth user|iam] [--amplify-outputs VALUE] [--dry-run] [--json]` | Write the home page's data file of accepted and recommended References. | cli | CLI only |
+| `papyrus system corpora register-catalog-in-batches --corpus-key VALUE [--batch-size N] [--start-batch N] [--max-batches N] [--run-dir VALUE] [--dry-run] [--config VALUE] [--catalog VALUE] [--ingestion-rationale VALUE]` | Register a catalog's References in batches. | cli | CLI only |
+| `papyrus system corpora enrich-references-in-batches --corpus-key VALUE [--batch-size N] [--start-batch N] [--max-batches N] [--run-dir VALUE] [--dry-run] [--scan-limit N] [--summary-max-tokens N] [--model VALUE] [--recent-only]` | Run the post-ingestion enrichment over a corpus in batches. | cli | CLI only |
+| `papyrus system site create-publication --key VALUE --name VALUE` | Create a publication's corpus if the site has none. | cli | CLI only |
 <!-- /generated:commands:system -->
 
 ### ideas

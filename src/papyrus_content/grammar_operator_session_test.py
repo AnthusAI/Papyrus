@@ -111,8 +111,10 @@ def test_a_site_writing_analysis_verb_needs_the_operator_lane_and_reading_does_n
     monkeypatch.setattr(grammar_cli, "_call_function", lambda verb, argv: seen.append(verb.words) or 0)
     status, _, err = run("system", "analysis", "run-profile", "--profile", "reference-entity-graph")
     assert status == 1 and "operator command" in err and "papyrus --auth iam system analysis run-profile" in err and seen == []
-    for word in ("create-reindex-assignment", "run-assignment", "publish-graph-snapshot", "import-graph-artifact"):
-        assert run("system", "analysis", word)[0] == 1
+    lines = {"create-reindex-assignment": ["--profile", "p"], "run-assignment": ["--assignment", "a"], "publish-graph-snapshot": ["--corpus-key", "c", "--snapshot", "e:s"],
+             "import-graph-artifact": ["--import-run", "r"]}
+    for word, flags in lines.items():
+        assert run("system", "analysis", word, *flags)[0] == 1
     assert run("system", "analysis", "list-profiles")[0] == 0 and run("system", "analysis", "preview-reindex", "--profile", "p")[0] == 0
     assert seen == ["system analysis list-profiles", "system analysis preview-reindex"]
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
