@@ -1,0 +1,25 @@
+{
+  "id": "PPY-dbf408ec-bac6-463b-a762-25df9d43679d",
+  "title": "Find what still invokes the monitoring router while every schedule is paused",
+  "description": "## What we saw\n\nOn 2026-12-10, with every monitoring schedule DISABLED and `DecisionCollectionState=DISABLED`, `papyrus-monitoring-router` was still invoked 70-130 times an hour. Its cost is negligible, about $0.01/day.\n\n## Task\n\nFind what invokes it (the operator flush or reconcile rules, which are always ENABLED, email intake, or something else) and confirm it is intended under the blanket pause. If not, tie it to the same switch. Record the answer here.",
+  "type": "chore",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T20:53:33.941441Z",
+  "updated_at": "2026-12-10T20:53:33.941473Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "Chatticus cost review"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

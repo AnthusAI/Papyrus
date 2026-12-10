@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ca6d4bd8-157a-47b9-b3ed-6d7c28557c14",
+  "issue_id": "PPY-a5b91c89-a731-4cd4-9f5e-25c49a23b75b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T20:53:33.770Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "CloudFront invalidations use wildcard paths so purge cost stays flat",
+    "description": "## Why\n\nIn November, CloudFront invalidation paths cost about $41 in papyrus-production. Invalidations are billed per path after the first 1,000 a month, and a wildcard path such as `/stories/*` counts as one path. Today a publish or projection lists paths one by one.\n\n## Story\n\nAs the operator, I want a publish to purge the site with a few wildcard paths, so that invalidation cost stays flat however many pages a release touches.\n\n```gherkin\nFeature: A projection purges the CDN with a bounded number of paths\n\n  Scenario: A projection that changes many pages under one prefix purges it with one wildcard\n    Given a projection that changes 200 Story pages under /stories/\n    When the projection finishes\n    Then the CloudFront invalidation lists \"/stories/*\" and not each page\n\n  Scenario: The number of paths in one invalidation is bounded\n    Given any projection\n    When it invalidates the CDN\n    Then the invalidation lists no more than a fixed small number of paths\n```\n\n## Notes\n\nRelated: PPY-05ebd5, under which tenant sites rely on a TTL and do no per-edit purge. Check that the wildcard does not purge more than the freshness rules need.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-5",
+      "name": "Chatticus cost review"
+    }
+  }
+}
