@@ -680,6 +680,39 @@ def test_delivery_failure_is_isolated_per_publication_and_retried_with_backoff(t
     assert len([k for k in table3.items if k[1].startswith("DELIV#") and "-101" in k[1]]) == 3
 
 
+class HeldDelivery(Delivery):
+    """A backend whose newsroom is on hold: the write is refused the way AppSync reports an explicit deny, until the hold is lifted."""
+
+    REFUSAL = ("GraphQL request failed: User: arn:aws:sts::ACCOUNT:assumed-role/data-role/session is not authorized to perform: dynamodb:PutItem "
+               "on resource: table/Reference with an explicit deny in a resource-based policy")
+
+    def __init__(self):
+        super().__init__()
+        self.held = True
+
+    def __call__(self, client, publication, disc, decision, config):
+        if self.held and publication["publicationId"] == "anth-us":
+            self.calls.append((publication["publicationId"], disc["sourceId"], decision["decisionId"], decision["label"]))
+            raise RuntimeError(self.REFUSAL)
+        return super().__call__(client, publication, disc, decision, config)
+
+
+def test_a_delivery_refused_by_a_newsroom_hold_is_kept_logged_as_held_and_delivered_after_the_hold_is_lifted(table, capsys):
+    store, cyclotron = setup_router(table)
+    delivery = HeldDelivery()
+    result = go(table, store, cyclotron, deliver=delivery)
+    route_key = ("MONITOR#hn", "ROUTE#101#000001")
+    state = table.items[route_key]["publications"]["anth-us"]
+    assert result["counts"]["deliveryFailed"] >= 1 and not state["delivered"] and state["attempts"] == 1
+    assert state["lastError"].startswith("This newsroom is on hold for a move") and "explicit deny" not in state["lastError"]
+    printed = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{") and '"delivery"' in line]
+    assert printed and printed[0]["delivery"] == "held" and "tried again after the hold is lifted" in printed[0]["message"]
+    assert table.items[("MONITOR#hn", "DISC#101#000001")]["routing"] == "decided"
+    delivery.held = False
+    go(table, store, cyclotron, now=int(table.items[route_key]["nextAttemptAt"]), deliver=delivery)
+    assert table.items[route_key]["publications"]["anth-us"]["delivered"] and routing_of(table)["DISC#101#000001"] == "routed"
+
+
 def test_lease_contention_and_expiry(table):
     store, cyclotron = setup_router(table, mode="dry-run")
     assert store.acquire_router_lock("hn", "other", now=2000)

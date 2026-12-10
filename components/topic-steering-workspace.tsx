@@ -223,6 +223,7 @@ import {
   uniqueNeighborGroupsForCategoryContext,
   type CategoryDrilldownContext,
 } from "../lib/newsroom-category-drilldown";
+import { plainWriteFailure } from "../lib/newsroom-hold";
 import {
   resolveNewsroomCardTemplate,
   type NewsroomCardSpan,
@@ -14635,7 +14636,7 @@ function sortedCountOptions(counts: Record<string, number>): Array<{ key: string
 
 function assertNoGraphQLErrors(errors?: unknown[] | null) {
   if (!errors?.length) return;
-  throw new Error(errors.map((error) => formatGraphQLError(error as { message?: string | null } | string | null)).join("; "));
+  throw new Error(plainWriteFailure(errors.map((error) => formatGraphQLError(error as { message?: string | null } | string | null)).join("; ")));
 }
 
 function formatGraphQLError(error: { message?: string | null } | string | null): string {

@@ -682,6 +682,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     contentActionsLambda.addToRolePolicy(new PolicyStatement({
       actions: ["dynamodb:DeleteItem"], resources: [storyItemTable.tableArn], conditions: { "ForAnyValue:StringEquals": { "dynamodb:EnclosingOperation": ["TransactWriteItems"] } },
     }));
+    contentActionsLambda.addEnvironment("PAPYRUS_ITEM_TABLE_ARN", storyItemTable.tableArn);
+    contentActionsLambda.addToRolePolicy(new PolicyStatement({ actions: ["dynamodb:GetResourcePolicy"], resources: [storyItemTable.tableArn] }));
   }
   // --- end stories group ---
   // A backend that carries a tenant but serves one publication says so (exactly "true"), which lets an editor add References

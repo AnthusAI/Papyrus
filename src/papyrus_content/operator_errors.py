@@ -5,6 +5,8 @@ import sys
 import traceback
 from collections.abc import Callable
 
+from .newsroom_hold import hold_refusal_message
+
 OPERATOR_ERROR_EXIT_CODE = 2
 UNEXPECTED_ERROR_EXIT_CODE = 1
 
@@ -27,6 +29,11 @@ class GraphQLRequestError(RuntimeError):
 
 class GraphQLTimeoutError(GraphQLRequestError):
     """The client gave up waiting for the answer. The server may still be working: this is not a failure of the request (PPY-4611d5)."""
+
+
+def hold_refusal_text(error_text: str) -> str | None:
+    """The plain newsroom-on-hold message when ``error_text`` is a write refused by the hold, else None. No credential advice goes with it: the credentials are fine."""
+    return hold_refusal_message(error_text)
 
 
 def credential_recovery_guidance() -> str:
@@ -82,7 +89,7 @@ def sso_token_guidance(error: BaseException) -> str | None:
 
 
 def is_operator_facing_error(error: BaseException) -> bool:
-    return isinstance(error, (OperatorError, GraphQLRequestError, ValueError)) or sso_token_guidance(error) is not None
+    return isinstance(error, (OperatorError, GraphQLRequestError, ValueError)) or sso_token_guidance(error) is not None or hold_refusal_text(str(error)) is not None
 
 
 def exit_code_for_error(error: BaseException) -> int:
@@ -94,7 +101,7 @@ def exit_code_for_error(error: BaseException) -> int:
 
 
 def report_failure_and_exit_code(error: BaseException) -> int:
-    print(sso_token_guidance(error) or str(error), file=sys.stderr)
+    print(sso_token_guidance(error) or hold_refusal_text(str(error)) or str(error), file=sys.stderr)
     if not is_operator_facing_error(error):
         traceback.print_exception(error, file=sys.stderr)
     return exit_code_for_error(error)

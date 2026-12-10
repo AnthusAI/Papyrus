@@ -963,6 +963,7 @@ Deployments, costs and site settings.
 | `papyrus system account write-stacks-file [FLAGS...]` | Write infra/stacks.json, the deployer's config, from the definition. | cli | CLI only |
 | `papyrus system site set-google-secrets [FLAGS...]` | Store a site's Google sign-in client id and secret. | cli | CLI only |
 | `papyrus system site check-google-secrets [FLAGS...]` | Check a site's Google sign-in client id and secret. | cli | CLI only |
+| `papyrus system newsroom hold [FLAGS...]` | Hold a newsroom for a move, lift the hold, or say whether it is held. | cli | CLI only |
 | `papyrus system deployments status [--limit N]` | Show the recent build and deploy jobs. | system read (site admins) | CLI only |
 | `papyrus system costs summary [--period day|week|month] [--responsibility VALUE]` | Show what the site's AI work has cost this day, week and month. | system read (site admins) | CLI only |
 | `papyrus system corpora status [--corpus-key VALUE]` | Show each corpus, its catalog file and whether it matches the records. | system read (site admins) | MCP and CLI |
