@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "8216ed97-81e7-4197-a6b2-1eb23b2410fa",
+  "issue_id": "PPY-ea5716d6-f0a2-40b1-8e40-fb737d62445a",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-10T17:19:20.639Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Show recorded public illustration credits and approvals in the spime",
+        "to": "Show public headline-image credit and image-specific approval in the spime"
+      },
+      "description": {
+        "from": "Follow-up to PPY-035191. Show explicitly public credit and approval for the matching retained image when available, and omit the evidence when the image is withheld. Keep these roles distinct from upload, editing and generation.",
+        "to": "Follow-up to PPY-035191. Inline image captions already render their existing credit, and new CLI uploaders are shown separately. This issue covers the remaining cases: carry public headline-image credit into historical comparisons and display separately authorized public approval for the matching retained image. Preserve the privacy of newsroom approval records and omit any image evidence when withheld. Original image generation is PPY-ad5e36."
+      }
+    }
+  }
+}
