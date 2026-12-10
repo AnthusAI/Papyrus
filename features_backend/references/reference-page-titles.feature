@@ -18,6 +18,16 @@ Feature: A Reference is titled with its page's real title, never with its own we
     When a new Reference titled with its address gets its link preview from a page titled "AI Coding Assistants as Attack Surface"
     Then the new Reference is titled "AI Coding Assistants as Attack Surface"
 
+  Scenario: A post on X is titled with its author and text
+    A plain read of an X post page gives no title, so an X post address (a post linked from a saved X bookmark or like) asks X's public oEmbed
+    answer for the author's name and the post's text, its links dropped and long text shortened at a word.
+    When a new Reference titled with the X post address "https://twitter.com/nick_penniman/status/2130315936410566963" gets its link preview and X says "Nick Penniman" wrote "Deep-dive session today. All of this is true. https://t.co/50ljQ9yCCJ"
+    Then the new Reference is titled "Nick Penniman on X: “Deep-dive session today. All of this is true.”"
+
+  Scenario: An address that is not an X post never asks X
+    When a new Reference titled with its address gets its link preview from a page titled "AI Coding Assistants as Attack Surface"
+    Then X was not asked for a post title
+
   Scenario: A title an editor chose is never replaced
     When a new Reference titled "The editor's title" gets its link preview from a page titled "AI Coding Assistants as Attack Surface"
     Then the new Reference is titled "The editor's title"
