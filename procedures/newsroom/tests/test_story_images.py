@@ -269,3 +269,22 @@ def test_existing_assets_reads_src_path_and_sha_from_metadata_rows():
         {"metadata": json.dumps({"srcPath": "assets/a/z.png"})},
     ]
     assert story_images.existing_assets(rows) == {"assets/a/x.png": "ab", "assets/a/y.png": "cd"}
+
+
+def test_actual_upload_records_uploader_and_unchanged_file_keeps_prior_uploader(tmp_path):
+    from papyrus_content.story_provenance import editing_as
+
+    png(tmp_path / "art.png")
+    body = '::image{src="art.png"}'
+    original = plan_story_images(body, tmp_path, slug="hello")
+    first_uploader = {"actorKind": "agent", "executionMode": "autonomous", "agentProduct": "First"}
+    with editing_as(first_uploader):
+        story_images.upload_planned_images(original, mock.Mock(**{"put.return_value": "uploaded"}))
+    rows = original.media_rows("first")
+    assert json.loads(rows[0]["metadata"])["uploadProvenance"] == first_uploader
+
+    next_revision = plan_story_images(body, tmp_path, slug="hello", existing=story_images.existing_assets(rows))
+    next_revision.retain_uploaders(rows)
+    with editing_as({"actorKind": "person"}):
+        story_images.upload_planned_images(next_revision, mock.Mock(**{"put.return_value": "unchanged"}))
+    assert json.loads(next_revision.media_rows("second")[0]["metadata"])["uploadProvenance"] == first_uploader

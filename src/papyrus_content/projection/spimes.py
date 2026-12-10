@@ -23,16 +23,17 @@ class SpimeMedia:
     """A rendition whose bytes, publication rights and stable identity the site's loader verified."""
     asset_id: str
     url: str
+    uploader: PublicActor | None = None
     _verified_inline: bool = field(default=False, init=False, repr=False)
 
     @classmethod
-    def from_webp(cls, asset_id: str, data: bytes) -> SpimeMedia:
+    def from_webp(cls, asset_id: str, data: bytes, *, uploader: PublicActor | None = None) -> SpimeMedia:
         """Embed loader-authorized raster bytes. Content supplied in Markdown cannot create an inline rendition."""
         from PIL import Image
 
         with Image.open(io.BytesIO(data), formats=["WEBP"]) as picture:
             picture.verify()
-        rendition = cls(asset_id, "data:image/webp;base64," + base64.b64encode(data).decode("ascii"))
+        rendition = cls(asset_id, "data:image/webp;base64," + base64.b64encode(data).decode("ascii"), uploader)
         object.__setattr__(rendition, "_verified_inline", True)
         return rendition
 

@@ -44,6 +44,19 @@ Feature: A reader can inspect a story's public provenance
     And only the night variant of the published cover has changed
     When its publisher projects the detailed history and updated date on the article
     Then both versions retain their night cover and the same day illustration
+    And the collapsed update is labeled "Headline image updated"
+
+  Scenario: A revision changes a body illustration
+    Given an existing article whose project cost was corrected after history rollout
+    When its publisher projects the detailed history and updated date on the article
+    Then the collapsed update is labeled "Image updated"
+
+  Scenario: A revision replaces the headline image at the same address
+    Given an existing article whose project cost was corrected after history rollout
+    And the published cover has new retained bytes at the same address
+    When its publisher projects the detailed history and updated date on the article
+    Then the collapsed update is labeled "Headline image updated"
+    And the expanded update identifies the recorded uploader separately
 
   Scenario: Later versions reuse an earlier confidential paragraph with different emphasis
     Given an existing article whose project cost was corrected after history rollout

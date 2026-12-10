@@ -43,7 +43,7 @@ def no_public_changes(context):
 def project(context, *, include, include_attributes='mode="summary"'):
     from papyrus_content.projection.directory_source import DirectoryContentSource
     from papyrus_content.projection.standard.projector import StandardMarkusProjector
-    from papyrus_content.projection.spimes import build_public_spime, SpimeMedia, SpimeVersion
+    from papyrus_content.projection.spimes import build_public_spime, PublicActor, SpimeMedia, SpimeVersion
     hook = {} if include else {"hooks.py": 'def page_body(page):\n    if page.kind == "item":\n        return page.fragment + page.story_updated_date() + page.story_spime(mode="detailed")\n'}
     body = "Read the published story."
     if include:
@@ -72,6 +72,13 @@ def project(context, *, include, include_attributes='mode="summary"'):
                 "metadata": {"frontMatterYaml": f"cover: same-day.webp\ncoverDark: {side}-night.webp"}},
                 media={"same-day.webp": SpimeMedia("day", "/history/day.webp"),
                        f"{side}-night.webp": SpimeMedia(side, f"/history/{side}.webp")})
+    if getattr(context, "cover_replaced_in_place", False):
+        for number, side in ((1, "old"), (4, "new")):
+            versions[f"v{number}"] = dataclasses.replace(
+                versions[f"v{number}"], cover_src="cover.webp", body_markus="The same text.",
+                media={"cover.webp": SpimeMedia(side, f"/history/{side}.webp",
+                                               PublicActor("autonomous", product="Image desk", model="Cover artist") if side == "new" else None)},
+            )
     if getattr(context, "repeated_paragraph", False):
         from papyrus_content.projection.spimes import withdrawn_text_hashes
         first = dataclasses.replace(versions["v1"], body_markus="The confidential source was **Alice Gray**.")
@@ -420,3 +427,22 @@ def has_unnumbered_heading(context):
     assert p.xpath('//section[@class="spime-before"]/h4/text()') == ["Before"]
     assert p.xpath('//section[@class="spime-after"]/h4/text()') == ["After · Version 4"]
     assert p.xpath('//section[@class="spime-before"]//strong[text()="$1.5 million"]')
+
+
+@given("the published cover has new retained bytes at the same address")
+def same_address_cover_replaced(context):
+    context.cover_replaced_in_place = True
+
+
+@then('the collapsed update is labeled "{label}"')
+def collapsed_image_label(context, label):
+    summaries = context.spime_page.xpath('//details[@class="spime"]//details[not(@open)]/summary')
+    assert any(label in summary.text_content() for summary in summaries)
+
+
+@then("the expanded update identifies the recorded uploader separately")
+def image_uploader(context):
+    detail, = context.spime_page.xpath('//details[@id="spime-correct-1"]')
+    assert "Image uploaded by Autonomous AI · Image desk · Cover artist" in detail.text_content()
+    assert "Studio · Recorder · Editor" in detail.text_content()
+    assert "private-principal" not in detail.text_content()

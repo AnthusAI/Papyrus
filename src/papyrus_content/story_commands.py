@@ -119,6 +119,7 @@ def save_version(client, lineage_id: str, *, expected: str, body: str, reason: s
 
         stored = [row for version in story_versions(client, lineage_id) for row in client.list_by_index("mediaAssetsByItemAndSortKey", version["id"])]
         image_plan = plan_story_images(body, Path(images), slug=latest["slug"], existing=existing_assets(stored), front_matter=front_matter)
+        image_plan.retain_uploaders(stored)
         body = image_plan.body
         if image_plan.light_only_figures:
             refuse, why = dark_figures_required(False, os.environ.get(REQUIRE_DARK_FIGURES_VARIABLE), lambda: _site_requires_dark_figures(client))

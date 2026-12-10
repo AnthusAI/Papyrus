@@ -1,6 +1,7 @@
 """Retain the reader-visible raster for each version under a private, tenant-scoped key."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import json
@@ -82,14 +83,35 @@ def _verified_renditions(row: dict, media: list[dict], *, require_digest: bool):
         picture.thumbnail((960, 960), Image.Resampling.LANCZOS)
         output = io.BytesIO()
         picture.save(output, "WEBP", method=4)
-        yield bucket, s3, source, digest, output.getvalue()
+        yield bucket, s3, source, digest, output.getvalue(), _uploader(metadata.get("uploadProvenance"))
+
+
+def _uploader(provenance):
+    from .projection.spimes import _actor
+
+    actor = _actor(provenance) if isinstance(provenance, dict) else None
+    return actor if actor and actor.category != "unrecorded" else None
+
+
+def archived_uploader(metadata):
+    from .projection.spimes import PublicActor
+
+    value = metadata.get("public-uploader")
+    return PublicActor(**json.loads(base64.b64decode(value))) if value else None
 
 
 def archive_published_images(row: dict, media: list[dict], *, require_digest: bool = False) -> None:
-    for bucket, s3, source, digest, data in _verified_renditions(row, media, require_digest=require_digest):
+    from dataclasses import asdict
+
+    for bucket, s3, source, digest, data, uploader in _verified_renditions(row, media, require_digest=require_digest):
+        metadata = {"source-sha256": digest}
+        if uploader:
+            encoded = base64.b64encode(json.dumps(asdict(uploader), ensure_ascii=False).encode()).decode("ascii")
+            if len(encoded) <= 1500:  # Keep the retained object under S3's user metadata limit.
+                metadata["public-uploader"] = encoded
         try:
             s3.put_object(Bucket=bucket, Key=_object_key(row, source), Body=data, ContentType="image/webp",
-                          Metadata={"source-sha256": digest}, IfNoneMatch="*")
+                          Metadata=metadata, IfNoneMatch="*")
         except ClientError as error:
             if error.response["Error"]["Code"] != "PreconditionFailed":
                 raise
@@ -106,8 +128,8 @@ def development_images(client, row: dict) -> dict[str, Any]:
     if sources <= saved.keys():
         return saved
     media = client.list_by_index("mediaAssetsByItemAndSortKey", row["id"])
-    return {**{source: SpimeMedia.from_webp(digest, data)
-               for _, _, source, digest, data in _verified_renditions(row, media, require_digest=True)}, **saved}
+    return {**{source: SpimeMedia.from_webp(digest, data, uploader=uploader)
+               for _, _, source, digest, data, uploader in _verified_renditions(row, media, require_digest=True)}, **saved}
 
 
 def retain_publication_media(client, row: dict, media: list[dict], previous: dict | None, now: str) -> None:
@@ -139,5 +161,5 @@ def retained_images(row: dict) -> dict[str, Any]:
         obj = _get(s3, bucket, _object_key(row, source))
         if obj:
             with obj["Body"] as stream:
-                media[source] = SpimeMedia.from_webp(obj["Metadata"]["source-sha256"], stream.read())
+                media[source] = SpimeMedia.from_webp(obj["Metadata"]["source-sha256"], stream.read(), uploader=archived_uploader(obj["Metadata"]))
     return media
