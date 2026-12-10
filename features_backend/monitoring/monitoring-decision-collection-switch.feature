@@ -25,6 +25,10 @@ Feature: The decision collector has its own switch, apart from the monitors
     Then ScheduleState is DISABLED
     And DecisionCollectionState is ENABLED
 
-  Scenario: The HN router holds its decisions
+  Scenario: The HN router asks the Cyclotron, with its decide posts held for a canary
+    The Cyclotron finishes its jobs again, so hn goes back to `decisions: cyclotron` (2026-12-10). Its decide posts
+    stay held (`holdDecisions: true`): a routing run enriches and posts nothing, until a hand-run canary
+    (`holdOverride: false`, `maxDecisions`) shows the Cyclotron accepting new posts and the References arriving.
     When the HN router config in the repository is validated
-    Then its decisions are held
+    Then it asks the Cyclotron for its decisions
+    And its decide posts are held

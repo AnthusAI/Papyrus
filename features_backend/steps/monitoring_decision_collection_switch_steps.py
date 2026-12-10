@@ -101,7 +101,12 @@ def step_hn(context):
     context.hn = json.loads((ROOT / "infra/monitoring/router-config/hn.json").read_text())
 
 
-@then("its decisions are held")
-def step_hn_held(context):
-    assert context.hn.get("decisions") == "hold", context.hn.get("decisions")
-    assert context.hn["mode"] == "live" and context.hn["enabled"] is True
+@then("it asks the Cyclotron for its decisions")
+def step_hn_cyclotron(context):
+    assert context.hn.get("decisions") == "cyclotron", context.hn.get("decisions")
+    assert context.hn["mode"] == "live" and context.hn["enabled"] is True and isinstance(context.hn.get("cyclotron"), dict)
+
+
+@then("its decide posts are held")
+def step_hn_posts_held(context):
+    assert context.hn.get("holdDecisions") is True, context.hn.get("holdDecisions")

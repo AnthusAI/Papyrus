@@ -1,0 +1,27 @@
+{
+  "id": "PPY-703c39dc-f41d-43c9-b4dd-b7946a85c7b6",
+  "title": "Land the Papyrus 6.1.2 bump (TI PR 135) and reset develop to main",
+  "description": "TI PR #135 is open against main and CI is green; not merged because main deploys. Needs Ryan's yes on decision C (reset develop to main), then retarget. Deploy the bump through the normal release and check the console and backend builds.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+  "labels": [
+    "threat-intelligence"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T12:18:35.005558Z",
+  "updated_at": "2026-12-10T12:18:35.005591Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "ti-assessment"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
