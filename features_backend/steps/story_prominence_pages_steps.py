@@ -322,7 +322,8 @@ def hook_matches_include(context) -> None:
     placed = [(tier, slug) for _pattern, tier, slug in hook_placements(context)]
     featured = [card for card in placed if card[0] != "minimum"]
     briefs = [card for card in placed if card[0] == "minimum"]
-    assert drawn and featured + briefs == drawn, (placed, drawn)
+    sent = sum(1 for card in drawn if card[0] == "minimum")
+    assert drawn and featured + briefs[:sent] == drawn, (placed, drawn)  # the hook gets every brief; the include sends the block kind's briefs
 
 
 @then('the hook page places "{slug}" as {tier} in a {pattern} row')

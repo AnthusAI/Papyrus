@@ -521,12 +521,12 @@ Ranking only sorts; the editors' star ratings set how prominently an index page 
   "dwellDays": {"5": 21, "4": 7},
   "slots": {"home": {"lead": 1, "feature": 2, "briefs": 12},
             "group": {"lead": 1, "feature": 1, "streamRows": 1, "briefs": 15},
-            "sectionFront": {"lead": 1, "feature": 2, "streamRows": 3, "briefs": 12},
-            "listing": {"lead": 1, "feature": 2, "streamRows": 4, "briefs": 12}},
+            "sectionFront": {"lead": 1, "feature": 2, "streamRows": 3, "briefs": 8},
+            "listing": {"lead": 1, "feature": 2, "streamRows": 4, "briefs": 8}},
   "maxColumns": 3}}
 ```
 
-`briefs` is how many minimum Stories a block of that kind sends to the side column of its newspaper front, best first (below). An include's `briefs="N"` overrides it; an include that sets `streamRows` keeps its rows cap instead, and an include may not give both.
+`briefs` is how many minimum Stories a block of that kind sends to the side column of its newspaper front, best first (below). A paged listing keeps it small (8) because briefs that do not fit page 1's side column do not come back on page 2. An include's `briefs="N"` overrides it; an include that sets `streamRows` keeps its rows cap instead, and an include may not give both.
 
 Every key is optional and a missing key takes the value shown. `mode: "position"` keeps the layout a site had before this setting (nothing is featured). `dwellDays`, the slot counts, `streamRows` and `briefs` are whole numbers of 0 or more; `dwellDays["5"]` must be at least `dwellDays["4"]`; `maxColumns` is 2 or 3; an unknown key, block kind or mode is refused, and the error names the key (`listings.prominence.dwellDays.5`). A site whose Stories are all unrated features nothing, so `choose_featured` returns the ranked list unchanged and the page is the one it always was. ### Where the projector uses it (PPY-3c4b68 tasks 5 to 9)
 

@@ -150,7 +150,7 @@ def test_a_block_with_nothing_featured_is_a_grid_of_briefs():
 
 
 def test_a_block_kind_sends_its_briefs_setting_and_an_include_overrides_it():
-    assert [brief_cap(SETTINGS, kind) for kind in ("home", "group", "sectionFront", "listing")] == [12, 15, 12, 12]
+    assert [brief_cap(SETTINGS, kind) for kind in ("home", "group", "sectionFront", "listing")] == [12, 15, 8, 8]
     assert brief_cap(SETTINGS, "group", briefs=4) == 4
     assert brief_cap(SETTINGS, "group", stream_rows=2) is None, "an include that caps by rows keeps its rows cap"
     tuned = prominence_settings_from_mapping({"slots": {"group": {"briefs": 6}}})
