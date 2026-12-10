@@ -12,16 +12,21 @@ Feature: The monitors run twice a day, at 3 AM and 3 PM Eastern
   gates its collector: a daily monitor (ttab, huggingface, the web monitors with their `runAt` time) runs in one
   window a day and skips the other.
 
-  The decision collector (the 2-minute collect, the held monitors' 15-minute collect and the decision-ready
-  doorbell) only finishes work already posted and keeps its own switch and rates; the operator alert
-  listener keeps its own schedules too.
+  Three schedules on the same switch are not monitors but drains of work people start, and keep their
+  five-minute rate so nobody waits half a day: the editors' research assignments, emailed References
+  and the prediction requests for References created on a site. The decision collector (the 2-minute
+  collect, the held monitors' 15-minute collect and the decision-ready doorbell) only finishes work
+  already posted and keeps its own switch and rates; the operator alert listener keeps its own schedules too.
 
   Background:
     Given the monitoring stack template with its parameters
 
   Scenario: Every monitor schedule fires only in the 3 AM and 3 PM hours, New York time
-    Then every schedule on the ScheduleState switch is in the America/New_York time zone
-    And every schedule on the ScheduleState switch fires only in the 3 AM and 3 PM hours
+    Then every monitor schedule on the ScheduleState switch is in the America/New_York time zone
+    And every monitor schedule on the ScheduleState switch fires only in the 3 AM and 3 PM hours
+
+  Scenario: The drains of work people start keep their five-minute rate
+    Then the research assignments, email references and reference predictions schedules run every 5 minutes on the ScheduleState switch
 
   Scenario: The collectors start each window at 3:00
     Then the collect schedules of hn, ttab, huggingface, papers-arxiv-ai, papers-arxiv-security, papers-huggingface and feed-metr fire at 3:00 AM and 3:00 PM

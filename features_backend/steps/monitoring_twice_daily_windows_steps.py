@@ -12,6 +12,7 @@ CRON = re.compile(r"^cron\((?P<minute>\S+) (?P<hour>\S+) \* \* \? \*\)$")
 COLLECTORS = ("CollectSchedule", "TtabCollectSchedule", "HuggingFaceCollectSchedule", "PapersArxivAiCollectSchedule",
               "PapersArxivSecurityCollectSchedule", "PapersHuggingfaceCollectSchedule", "FeedMetrCollectSchedule")
 MONITOR_STORIES = ("MonitorStoriesSchedule", "DistinctiveMonitorStoriesSchedule")
+DRAINS = ("ResearchAssignmentsSchedule", "EmailReferenceSchedule", "ReferencePredictionSchedule")
 
 
 def schedules(context):
@@ -19,8 +20,8 @@ def schedules(context):
 
 
 def monitor_schedules(context):
-    found = {name: p for name, p in schedules(context).items() if p.get("State") == {"Ref": "ScheduleState"}}
-    assert len(found) >= 30, sorted(found)
+    found = {name: p for name, p in schedules(context).items() if p.get("State") == {"Ref": "ScheduleState"} and name not in DRAINS}
+    assert len(found) >= 28, sorted(found)
     return found
 
 
@@ -30,13 +31,13 @@ def cron(properties):
     return match["minute"], match["hour"]
 
 
-@then("every schedule on the ScheduleState switch is in the America/New_York time zone")
+@then("every monitor schedule on the ScheduleState switch is in the America/New_York time zone")
 def step_time_zone(context):
     wrong = {n: p.get("ScheduleExpressionTimezone") for n, p in monitor_schedules(context).items() if p.get("ScheduleExpressionTimezone") != TIME_ZONE}
     assert not wrong, wrong
 
 
-@then("every schedule on the ScheduleState switch fires only in the 3 AM and 3 PM hours")
+@then("every monitor schedule on the ScheduleState switch fires only in the 3 AM and 3 PM hours")
 def step_hours(context):
     wrong = {n: p["ScheduleExpression"] for n, p in monitor_schedules(context).items() if cron(p)[1] not in ("3,15", "3")}
     assert not wrong, wrong
@@ -80,3 +81,12 @@ def step_others(context):
     assert found["HeldRouterCollectSchedule"]["ScheduleExpression"] == "rate(15 minutes)"
     others = [p for n, p in found.items() if n in ("RouterCollectSchedule", "HeldRouterCollectSchedule") or n.startswith("Operator")]
     assert len(others) >= 5 and all("ScheduleExpressionTimezone" not in p and p["ScheduleExpression"].startswith("rate(") for p in others)
+
+
+@then("the research assignments, email references and reference predictions schedules run every 5 minutes on the ScheduleState switch")
+def step_drains(context):
+    found = schedules(context)
+    for name in DRAINS:
+        properties = found[name]
+        assert properties["ScheduleExpression"] == "rate(5 minutes)" and "ScheduleExpressionTimezone" not in properties, name
+        assert properties["State"] == {"Ref": "ScheduleState"}, name
