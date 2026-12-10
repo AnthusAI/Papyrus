@@ -1,0 +1,25 @@
+{
+  "id": "PPY-cea7f5c5-1c8f-4dc2-a371-497c3a5201e5",
+  "title": "X thread: show-thread lists no illustrations for a published Story that has three figures and a cover",
+  "description": "Papyrus 6.6.0. show-thread for content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204 prints illustrations: [] although the published article shows a cover (sorcerers-apprentice-cover) and three figures with alt text (two-doors-out and two others under assets/who-should-be-able-to-slow-down-ai/). An agent therefore cannot attach any picture to the thread. Expected: the Story's published illustrations, with alt text, listed for the thread.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:55:25.172984Z",
+  "updated_at": "2026-12-10T19:55:31.007895Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

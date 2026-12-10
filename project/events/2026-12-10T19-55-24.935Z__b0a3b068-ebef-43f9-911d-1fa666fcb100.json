@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b0a3b068-ebef-43f9-911d-1fa666fcb100",
+  "issue_id": "PPY-f20ac20f-7d52-4143-b45b-85015ec667e4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:55:24.935Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "X thread: the thread link points to /<section>/<slug>.html, which redirects to a 404 on Machines on Machines",
+    "description": "Papyrus 6.6.0. start-thread for content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204 (an article in section ai-safety) set link https://machines-on-machines.anth.us/ai-safety/who-should-be-able-to-slow-down-ai.html?utm_... . That address 301s to /ai-safety/who-should-be-able-to-slow-down-ai/, which is 404. The Story is live at /articles/who-should-be-able-to-slow-down-ai/. Earlier single-post announcements on this site used the right public addresses (/posts/<slug>/). save-thread requires exactly this link, so a thread cannot carry the working address. Expected: the thread link is the Story's public URL as the site serves it (same resolver the single-post announcement uses).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
