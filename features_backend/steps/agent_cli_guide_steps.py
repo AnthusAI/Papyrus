@@ -100,7 +100,7 @@ def check_guide(context):
 @then("every command is a route of the CLI")
 def every_command_is_a_route(context):
     guide = context.guide_module
-    for number, pending, line in guide.COMMANDS:
+    for _name, number, pending, line in guide.COMMANDS:
         words = []
         for token in shlex.split(line)[1:]:
             if token.startswith("-"):
@@ -113,8 +113,8 @@ def every_command_is_a_route(context):
 @then("every flag it uses appears in that command's help")
 def every_flag_is_in_help(context):
     guide = context.guide_module
-    for number, pending, line in guide.COMMANDS:
-        guide.test_every_fenced_command_exists_with_the_flags_it_uses(number, pending, line)
+    for name, number, pending, line in guide.COMMANDS:
+        guide.test_every_fenced_command_exists_with_the_flags_it_uses(name, number, pending, line)
 
 
 @then("every recipe for an unmerged pull request is marked pending")
@@ -145,3 +145,36 @@ def each_says_lane(context):
             node = node[word]
         if not node and route[0] not in {"images", "monitors"}:
             assert "Lane:" in out and "Writes:" in out, route
+
+
+@then('the printed text does not name the tasks {names}')
+def output_does_not_name_tasks(context, names):
+    for name in re.findall(r'"([^"]+)"', names):
+        assert not re.search(rf"^\s+{re.escape(name)}\s", context.guide_output, re.MULTILINE), (name, context.guide_output)
+
+
+@then('the printed text ends with "{text}"')
+def output_ends_with(context, text):
+    assert context.guide_output.rstrip().endswith(text), context.guide_output[-300:]
+
+
+@when("the documentation, AGENTS.md and the guides are read for papyrus commands")
+def read_documentation(context):
+    from papyrus_content import doc_commands_test
+
+    context.doc_commands = doc_commands_test
+    context.doc_problems = {path.relative_to(doc_commands_test.ROOT).as_posix(): doc_commands_test.unknown_commands(path.read_text(encoding="utf-8"))
+                            for path in doc_commands_test.documented_files()}
+
+
+@then("every papyrus group and command they show is a command of the registry")
+def documentation_is_known(context):
+    found = {path: words for path, words in context.doc_problems.items() if words}
+    assert not found, found
+    assert len(context.doc_problems) > 100
+
+
+@then("a command that does not exist is found when one is written")
+def unknown_is_found(context):
+    unknown = context.doc_commands.unknown_commands("Run `papyrus renderers markus-build` or `papyrus stories references STORY`, then `papyrus stories show STORY`.")
+    assert unknown == ["renderers markus-build", "stories references"], unknown

@@ -231,7 +231,7 @@ def output_starts(context, text):
 @then("the CLI output lists the workflow guides and then the older task recipes")
 def lists_guides(context):
     out = context.grammar_cli.out
-    assert out.index("Workflow guides") < out.index("getting-started") < out.index("Older task recipes") < out.index("file-reference")
+    assert out.index("Workflow guides") < out.index("getting-started") < out.index("Older task recipes") < out.index("write-story")
 
 
 @then('the CLI output is the envelope the papyrus tool returns for "{command}"')

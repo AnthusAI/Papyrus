@@ -36,3 +36,98 @@ papyrus references unlink-concept ref-123 --concept "city council" --note "Not a
 ```
 
 `link-concept` never creates a Concept: find one with `papyrus knowledge concepts search`. `unlink-concept` rejects the tag, so it records who removed it and why.
+
+## File pending References from a list of URLs
+
+The verified editor path for filing pending References. **Lane:** editor (works for the operator too). **Writes:** yes; `--dry-run` previews.
+
+```sh
+printf 'https://example.org/story-one\nhttps://example.org/story-two\n' > sources.txt
+papyrus references make-catalog --input sources.txt --output catalog.json
+```
+
+`make-catalog` prints `references make-catalog COUNT catalog.json` and writes `{"schema_version": 1, "items": [...]}` with `source_uri`, `title` (null), `item_id` and **`id`**. The signed-in intake accepts **only** `source_uri`, `item_id`, `title`, `media_type` and `ingestion_rationale`, so edit the file: delete `id`, fill `title`, add `"media_type": "text/html"` and a one or two sentence `ingestion_rationale` saying why you are filing it. A finished item:
+
+```json
+{"schema_version": 1, "items": [{"source_uri": "https://example.org/story-one", "item_id": "url-ref-f989da592b8e65b5", "title": "A real title", "media_type": "text/html", "ingestion_rationale": "Primary filing for the plate-reader case."}]}
+```
+
+```sh
+papyrus references create-from-catalog --catalog catalog.json --corpus-key ai-ml-research --status pending --dry-run
+papyrus references create-from-catalog --catalog catalog.json --corpus-key ai-ml-research --status pending
+papyrus references list --status pending --limit 10
+```
+
+- The dry run prints `references create-from-catalog intake user-session items=N status=pending` and `apply no (preview only; server authorization and deduplication not executed)`.
+- The real run prints one line per source, then `summary created=N already-existed=M not-confirmed=K`. A source this run created prints `created N/M URL REFERENCE_ID pending`. A URL already recorded in the corpus prints `already-existed N/M URL REFERENCE_ID status=<current status> (existing; requested pending not applied)`: the Reference keeps whatever status it has (an accepted one stays accepted), and `--status` is never applied to it. Check the line before you treat a source as newly filed. A backend older than the CLI cannot say which it was, and the line is `outcome-unknown` instead. It sends one source per request because one source takes 6 to 12 seconds.
+- `--corpus-key` is the **site's publication key** (`ai-ml-research` on Machines on Machines). It is not the corpus record id and not the site name. On 5.100.0 `knowledge-corpus-ai-ml-research` is also accepted, the flag may be omitted (the site's one canonical corpus is used), and a wrong key fails with `Requested publication bogus does not match the hosted canonical corpus ai-ml-research; publication binding mismatch.`
+- `--status` must be `pending`; accept or reject with the review commands afterwards.
+- If a source reports `timed out`, run the identical command again.
+- Each Reference id looks like `reference-knowledge-corpus-ai-ml-research-url-<64 hex>-v1`. Within about five minutes the router captures the text and writes the summary and the prediction.
+- `--ingestion-rationale TEXT` supplies one rationale for every item that has none (an item's own `ingestion_rationale` wins). Every item still needs a `title`: `Every source needs a title and ingestion rationale.` is the error when either is missing.
+- Capture can fail quietly: a site that refuses the request (`blocked`, `http_4xx`) leaves no text and no summary, and a script-heavy page can be cut. Check with `papyrus references read-text ID` before you rely on a Reference.
+- **SEC filings (sec.gov):** EDGAR refuses anonymous automated requests (`Your Request Originates from an Undeclared Automated Tool`). Its rule is a declared `User-Agent` that names the requester and a contact. Never invent an address and never put a real one in a file you commit. Ask the person for a contact, or use the one configured for the site. Prefer the SEC's structured endpoints for deal terms and financials: `https://data.sec.gov/submissions/CIK##########.json` (the filing list) and `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json` (reported values), sent with that declared `User-Agent`, over reading a 300,000-character 10-K page. A filing page captured by the router is cut at about 400 KB of HTML, before the notes to the financial statements.
+- Do **not** use `references prepare-catalog` signed in: it needs a local steering config and prints `Unknown --corpus-key: ai-ml-research`.
+
+## Tag a Reference or a Story with existing concepts
+**Lane:** both. **Writes:** yes; `--dry-run` previews.
+
+```sh
+papyrus references link-concept REFERENCE_ID --concept "License plate readers"
+papyrus references unlink-concept REFERENCE_ID --concept "License plate readers" --note "Not about it"
+papyrus stories link-concept LINEAGE --concept "License plate readers"
+```
+
+Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node key; it **never creates one**. An unknown name lists the closest accepted concepts; a concept already tagged prints `exists` and writes nothing. A name that two concepts share (`prompt injection` is both `topic--prompt-injection` and `editor_concept--prompt-injection`) is refused: pass the node key. A concept with no public wiki page prints a `warning` line (the tag is kept; the page just shows no link until a page exists). Output row: `references link-concept REFERENCE NODEKEY NAME [no public page] dry run|write|exists`.
+
+## Create a concept while linking the first Reference
+**Lane:** editor. **Writes:** yes; `--dry-run` previews.
+
+```sh
+papyrus references create-concept REFERENCE_ID --concept "License plate readers" --display-name "License plate readers" --dry-run
+```
+
+This is the only way an editor makes a concept from the CLI (a command-line command; the hosted tools never create a concept). For later References use `link-concept`, which never creates one and stops an unknown name with `No concept is named 'x'`.
+
+## Link a Reference to another Reference
+**Lane:** editor.
+
+```sh
+papyrus references link-reference REFERENCE_A --to REFERENCE_B --predicate supports --note "Same case, second source"
+```
+
+Predicates: `related_to`, `cites`, `supports`, `contradicts`. There is no command to update or remove a link; running it again with the same predicate changes nothing (see "Not built yet").
+
+## Link two concepts
+**Lane:** editor.
+
+```sh
+papyrus knowledge concepts link --key CONCEPT_KEY --to OTHER_CONCEPT_KEY --note "Why they relate" --dry-run
+```
+
+## Add an entity with its aliases, and merge a duplicate (operators)
+**Lane:** operator (`--auth iam`). **Writes:** yes; `--dry-run` previews.
+
+```sh
+papyrus knowledge concepts create --kind organization --name "National Transportation Safety Board" --alias NTSB --alias "The NTSB" --actor ai --dry-run
+papyrus knowledge concepts list-duplicates --kind person
+papyrus knowledge concepts merge person--musk --into person--elon-musk --revision 2026-12-07T10:00:00Z --dry-run
+```
+
+`add` creates the accepted entity or finds it, adds every `--alias`, and refuses a name that duplicates an accepted entity of the kind (it names the entity to use). When a name is also the name of an entity of another kind, or of a concept, the command tags the entity and the ones it shares the name with with the **Disambiguation** concept, in code, so do not tag by hand. `duplicates` only reads: it lists the pairs the duplicate rules catch and the `merge` command for each. `merge` supersedes the duplicate (`--from`), keeps its name and aliases on the entity that stays (`--into`) and moves its item mentions and relations; afterwards run `knowledge concepts write-registry`, `knowledge snapshot`, then `knowledge wiki sync` (the duplicate's page is left as it is: the sync never takes a page down). The knowledge run also asks the duplicate rules before it makes or accepts an entity: a candidate that is only another spelling is linked to the entity it duplicates and its name becomes an alias; one that only looks like a duplicate is held back with a proposal for a person.
+
+## Link a Story to its References and to other Stories
+**Lane:** both. **Writes:** yes; `--dry-run` previews.
+
+```sh
+papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role cited --citation-key lemley2026
+papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role consulted --note "Read, not used"
+papyrus stories link-story LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"
+papyrus stories link-reference LINEAGE --reference REFERENCE_ID --role consulted --note "Primary filing"
+```
+
+Roles: `consulted`, `cited`, `based_on`. `--citation-key KEY` stores the key on the link: `stories show` lists it beside the Reference, and the story-writing drafts cite the Reference by it. Give it when you link a Reference the body cites, using the key the body's citation uses; without it the link carries no key (`stories show` leaves the column empty) and the drafts make one from the Reference's lineage id. `stories create --reference ID` links `based_on` at creation. `link-story --reference` (see also) needs an **accepted** Reference: a pending one is refused and nothing is written. A link in either direction counts as the same link.
+
+## Rate a Reference or a Story
+
+Rating rules, for References and for Stories, are in `papyrus guide ratings`: a rating approves a Reference, an agent suggests and a person decides a Story's stars, and a person's decision wins.

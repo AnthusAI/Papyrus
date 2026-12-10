@@ -73,12 +73,12 @@ _ENTRIES = dict([
      "[--url URL] [--title TEXT] [--status pending] [--why TEXT] [--story ID] [--corpus-key KEY] [--id ID] [--backend local|cloud]", "both", "writes", ""),
   # ---- references: file from URLs ---------------------------------------------------------------------------------
   _e("references make-catalog", "Turn a text file of URLs into a catalog.json (local file only; nothing is sent to a site).",
-     "--input SOURCES_FILE --output CATALOG.json", "both", "local", "file-reference"),
+     "--input SOURCES_FILE --output CATALOG.json", "both", "local", "curate-references"),
   _e("references prepare-catalog", "Add steering-config defaults to a catalog. Needs a local steering config: do not use it signed in.",
-     "--catalog CATALOG.json --output PREPARED.json --corpus-key KEY [--config STEERING.yml]", "operator", "local", "file-reference"),
+     "--catalog CATALOG.json --output PREPARED.json --corpus-key KEY [--config STEERING.yml]", "operator", "local", "curate-references"),
   _e("references create-from-catalog", "File the catalog's sources as pending References. Safe to re-run: the id comes from the URL.",
      "--catalog CATALOG.json [--corpus-key PUBLICATION_KEY] [--status pending] [--ingestion-rationale TEXT] [--config STEERING.yml] [--dry-run]  "
-     "(signed in, every item holds only source_uri, item_id, title, media_type, ingestion_rationale; set PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300)", "both", _DRY, "file-reference"),
+     "(signed in, every item holds only source_uri, item_id, title, media_type, ingestion_rationale; set PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300)", "both", _DRY, "curate-references"),
   _e("references create-from-catalog-split", "Operator: split a catalog into research and news corpora, then register each.",
      "--catalog CATALOG.json [--config STEERING.yml] [--research-corpus-key KEY] [--news-corpus-key KEY] [--dry-run]", "operator", _DRY, ""),
   # ---- references: the signed-in workers that read a connection the platforms answer (legacy-routes slice) ---------
@@ -103,7 +103,7 @@ _ENTRIES = dict([
   # ---- references: tag and link -----------------------------------------------------------------------------------
   _e("references create-concept", "Make a concept and tag a Reference with it (the only way an editor makes a concept).",
      "REF --concept NAME [--display-name TEXT] [--note TEXT] [--dry-run]  (a concept is tagged with tagged_with; to tag with a concept that exists use `references link-concept`, "
-     "to link two References use `references link-reference`)", "editor", _DRY, "tag-and-link"),
+     "to link two References use `references link-reference`)", "editor", _DRY, "curate-references"),
   _e("references list-link-problems", "List Reference concept tags that are not the official shape (legacy related_to, no public page).",
      "(--reference ID|LINEAGE | --corpus-id ID) [--json]", "both", "reads", "checks"),
   _e("references assign-sections-automatically", "Give each accepted Reference with no section (and no person's clear) the section the site cyclotron is sure of, by the threshold learned from the approved Section proof.",
@@ -169,7 +169,7 @@ _ENTRIES = dict([
   _e("knowledge concepts import-relation-types", "Operator: import the relation-type vocabulary. Writes immediately.", "[--config FILE]", "operator", "writes", ""),
   _e("knowledge concepts backfill-relations", "Operator: backfill concept relations.", "[--config FILE] [--dry-run]", "operator", _DRY, ""),
   _e("knowledge concepts link", "Link two concepts with a related_to link and the words that say how they relate.",
-     "--key CONCEPT --to CONCEPT --note TEXT [--dry-run]  (CONCEPT is a node key, node id or lineage id; running it again replaces the words)", "editor", _DRY, "tag-and-link"),
+     "--key CONCEPT --to CONCEPT --note TEXT [--dry-run]  (CONCEPT is a node key, node id or lineage id; running it again replaces the words)", "editor", _DRY, "curate-references"),
   _e("knowledge concepts rename", "Rename a concept.", "--key KEY --name NEW_NAME --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
   _e("knowledge concepts edit-aliases", "Add an alias to a concept, or take one off.", "--key KEY (--add NAME | --remove NAME) --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
   _e("knowledge concepts describe", "Set a concept's description.", "--key KEY --text DESCRIPTION --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
@@ -177,9 +177,9 @@ _ENTRIES = dict([
   _e("knowledge concepts set-page", "Decide whether a concept has a public page.", "--key KEY --set yes|no|machine --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
   _e("knowledge concepts change-kind", "Change a concept's kind.", "--key KEY --kind KIND --actor ai|human [--actor-name N] [--dry-run]", "operator", _DRY, ""),
   _e("knowledge concepts create", "Create an accepted concept (or find it), add its aliases, and tag Disambiguation when a name is ambiguous across kinds. Refuses a duplicate of an accepted concept.",
-     "--kind KIND --name NAME [--alias A ...] --actor ai|human [--actor-name N] [--corpus-key K | --corpus-id ID] [--dry-run]  (repeat --alias for each other name)", "operator", _DRY, "tag-and-link"),
+     "--kind KIND --name NAME [--alias A ...] --actor ai|human [--actor-name N] [--corpus-key K | --corpus-id ID] [--dry-run]  (repeat --alias for each other name)", "operator", _DRY, "curate-references"),
   _e("knowledge concepts list-duplicates", "List the pairs of accepted concepts in which one duplicates the other, with the rule and the merge command. Read only.",
-     "[--kind KIND] [--json]", "operator", "reads", "tag-and-link"),
+     "[--kind KIND] [--json]", "operator", "reads", "curate-references"),
   _e("knowledge concepts write-registry", "Write the entity registry JSON for `knowledge extract-entities --registry`.", "--out FILE [--vocabulary FILE]", "operator", "reads", ""),
   _e("knowledge corpus query", "Query the shared knowledge engine: ranked records around a query text or anchors. Prints one JSON object; with no query it still succeeds, with an empty one.",
      "(--query TEXT | --anchor KIND:ID [--anchor ...] | --input FILE|-) [--profile researcher|reporter|reporting|editor|reviewer|chat] [--format structured|markdown|both] "
@@ -320,11 +320,11 @@ _ENTRIES.update(dict([
      "On a machine with no browser (a headless or agent session) use --remote: it prints an approval address and a short code and waits up to 10 minutes while a person opens the address on another device, signs in with Google and approves; "
      "--expect-email EMAIL refuses, and stores nothing, unless that person approved; the site must publish a remote sign-in broker. "
      "--print-client only prints which sign-in client the site names (the last four characters of its id), its callback and whether remote login is offered, and signs in to nothing.",
-     "SITE_HOST [--remote [--expect-email EMAIL]] [--print-client] [--all] [--config FILE] [--publication KEY]", "editor", "writes", "orientation"),
-  _e("logout", "Remove the local session and attempt provider revocation.", "[SITE_HOST ...] [--all] [--config FILE] [--publication KEY]", "editor", "writes", "orientation"),
+     "SITE_HOST [--remote [--expect-email EMAIL]] [--print-client] [--all] [--config FILE] [--publication KEY]", "editor", "writes", "getting-started"),
+  _e("logout", "Remove the local session and attempt provider revocation.", "[SITE_HOST ...] [--all] [--config FILE] [--publication KEY]", "editor", "writes", "getting-started"),
   _e("whoami", "Renew and print every signed-in site's session as JSON (or one site's). --no-renew prints what is stored locally, with no renewal and no call to the site.",
-     "[SITE_HOST ...] [--all] [--no-renew] [--config FILE] [--publication KEY]", "editor", "reads", "orientation"),
-  _e("doctor", "Check the install, the sign-in and the site connection.", "[--offline]", "both", "reads", "orientation"),
+     "[SITE_HOST ...] [--all] [--no-renew] [--config FILE] [--publication KEY]", "editor", "reads", "getting-started"),
+  _e("doctor", "Check the install, the sign-in and the site connection.", "[--offline]", "both", "reads", "getting-started"),
   _e("links", "Print the console link of a Story (one version, or the drawer), Reference, Concept, Assignment or review item. Hand the editor these links.",
      "[--story LINEAGE|SLUG [--version N|VERSION_ID]] [--reference REFERENCE_ID|LINEAGE] [--concept NAME|NODEKEY] [--assignment ID] [--review ID] [--console-url URL] [--json]", "both", "reads", "write-story"),
   # ---- pods (a folder of Markdown notes; src/papyrus/pod/) ---------------------------------------------------------------
@@ -378,13 +378,13 @@ _ENTRIES.update(dict([
      "--classifier reference-link-fit|idea-pack-fit --corpus-id ID --predictions FILE --store DIR [--held-out-share 0.3]", "both", "reads"),
   # ---- figures: the site's design system (tokens, fonts, mapping and worked examples, kept in the backend) -------------------------
   _e("figures show-design-system", "Show the design system the site stores: its version, roles, fonts, worked examples and figure settings (or that it has none). Also on the hosted papyrus tool.",
-     "[--version N] [--json]", "both", "reads", "figures"),
+     "[--version N] [--json]", "both", "reads", "check-a-figure"),
   _e("figures download-design-system", "Write the stored design system into a folder, exactly as it was published (text verbatim, fonts as files, settings.json when set).",
-     "DIR [--version N] [--force]  (DIR must be new or empty unless --force; the folder works as `figures render --design-system DIR`)", "both", "local", "figures"),
+     "DIR [--version N] [--force]  (DIR must be new or empty unless --force; the folder works as `figures render --design-system DIR`)", "both", "local", "check-a-figure"),
   _e("figures publish-design-system", "Publish a design system folder as the site's next design system version (a site repository does this at deploy). Checks it first; an unchanged folder makes no version.",
      "DIR --reason TEXT [--author-label NAME] [--dry-run]  (DIR holds mapping.json, its tokens file, the fonts it names, examples/NAME/figure.svg + figure.json, and an optional "
      "settings.json such as {\"requireDarkFigures\": true}; a folder with no settings.json keeps the site's settings; signed in the author is the person; "
-     "--author-label is required on the operator lane)", "both", _DRY, "figures"),
+     "--author-label is required on the operator lane)", "both", _DRY, "check-a-figure"),
 ]))
 LANE_TEXT["aws-profile"] = ("none of the site lanes: no Papyrus site and no `papyrus login`; it uses your AWS CLI profile for the site repository's account.")
 # --- end operator and session groups ---

@@ -185,8 +185,8 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
     And the printed text contains "--design-system DIR"
     And the printed text contains "--neutral-default"
     And the printed text contains "Reads only."
-    When an agent runs "papyrus guide figures"
-    Then the printed text starts with "## Draw a figure"
+    When an agent runs "papyrus guide check-a-figure"
+    Then the printed text starts with "# Check a figure"
     And the printed text contains "Both light and dark are mandatory"
 
   Scenario: The skill covers the whole job and points at the rules that bind it
