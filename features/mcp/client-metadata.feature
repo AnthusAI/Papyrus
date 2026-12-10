@@ -10,7 +10,7 @@ Feature: Any standard MCP client connects through a client ID metadata document
     Then the client receives a code at a redirect its document lists and then its tokens
 
   Scenario: A document or fetch that cannot be trusted is refused with the safe page
-    Given metadata documents that name another client_id, redirect, grow past 5 KB, answer other than 200, hold a secret or sit on a private address
+    Given metadata documents that name another client_id, redirect, grow past 5 KB, answer other than 200, hold a secret, lack a client_name or sit on a private address
     When a client starts authorization with each of them
     Then each is refused with the safe page, nothing is stored, and the browser is never sent to the client
 

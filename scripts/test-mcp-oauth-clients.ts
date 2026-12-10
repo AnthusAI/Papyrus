@@ -29,6 +29,8 @@ async function main() {
     "/big.json": () => ({ body: documentFor("/big.json", { client_name: "x".repeat(6000) }) }),
     "/missing.json": () => ({ status: 404, body: "{}" }),
     "/secret.json": () => ({ body: documentFor("/secret.json", { client_secret: "s3cret" }) }),
+    "/noname.json": () => ({ body: documentFor("/noname.json", { client_name: undefined }) }),
+    "/blankname.json": () => ({ body: documentFor("/blankname.json", { client_name: "  " }) }),
     "/basic.json": () => ({ body: documentFor("/basic.json", { token_endpoint_auth_method: "client_secret_basic" }) }),
     "/badredirect.json": () => ({ body: documentFor("/badredirect.json", { redirect_uris: ["http://app.example.test/callback"] }) }),
     "/flaky.json": () => (flakyCalls++ === 0 ? { status: 500, body: "{}" } : { body: documentFor("/flaky.json") }),
@@ -122,6 +124,8 @@ async function main() {
   await refusedWithSafePage(idOf("/missing.json"));
   await refusedWithSafePage(idOf("/secret.json"));
   await refusedWithSafePage(idOf("/basic.json"));
+  await refusedWithSafePage(idOf("/noname.json"));
+  await refusedWithSafePage(idOf("/blankname.json"));
   await refusedWithSafePage(idOf("/badredirect.json"));
   await refusedWithSafePage(ok, "https://app.example.test/not-registered");
   await refusedWithSafePage(ok, "https://app.example.test:8443/callback");

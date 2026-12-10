@@ -19,9 +19,9 @@ export function parseClientMetadata(clientId: string, text: string): ResolvedCli
   if (!Array.isArray(redirects) || !redirects.length || !redirects.every(entry => typeof entry === "string" && safeMcpRedirect(entry))) return { refusal: "redirect_uris invalid" };
   if (value.grant_types !== undefined && !(Array.isArray(value.grant_types) && value.grant_types.includes("authorization_code"))) return { refusal: "grant_types invalid" };
   if (value.response_types !== undefined && !(Array.isArray(value.response_types) && value.response_types.includes("code"))) return { refusal: "response_types invalid" };
-  if (value.client_name !== undefined && typeof value.client_name !== "string") return { refusal: "client_name invalid" };
+  if (typeof value.client_name !== "string" || !value.client_name.trim()) return { refusal: "client_name missing" };
   const hostname = new URL(clientId).hostname;
-  const name = (typeof value.client_name === "string" ? value.client_name.trim().slice(0, NAME_MAX) : "") || hostname;
+  const name = value.client_name.trim().slice(0, NAME_MAX);
   return { id: clientId, name, hostname, redirects: redirects as string[] };
 }
 
