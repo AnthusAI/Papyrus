@@ -17,7 +17,7 @@ import { resolveSiteBackendFeatureFlags } from "../amplify/site-backend-names";
 const ACCOUNT = "9".repeat(4).repeat(3);   // a reserved-looking placeholder built at run time
 const root = resolve(import.meta.dirname, "..");
 const identity = { amplifyAppId: "app", brandId: "x", productionAppId: "" } as Parameters<typeof resolveSiteBackendFeatureFlags>[2];
-const env = { PAPYRUS_ENABLE_MCP: "true", PAPYRUS_CONSOLE_ORIGIN: "https://newsroom.example.test", PAPYRUS_MCP_INVOKER_ROLE_ARN: `arn:aws:iam::${ACCOUNT}:role/site-compute` };
+const env = { PAPYRUS_ENABLE_MCP: "true", PAPYRUS_CONSOLE_ORIGIN: "https://newsroom.example.test", PAPYRUS_MCP_INVOKER_ROLE_ARN: `arn:aws:iam::${ACCOUNT}:role/site-compute`, PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER: "/papyrus/site/prospectus-session-sealing" };
 const redirectUrls = ["https://newsroom.example.test/", "https://newsroom.example.test/newsroom"];
 const callbackUrl = `https://newsroom.example.test${MCP_STAFF_CALLBACK_PATH}`;
 const siteBackendSource = () => readFileSync(resolve(root, "amplify/site-backend.ts"), "utf8");

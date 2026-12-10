@@ -281,11 +281,12 @@ def test_the_meter_fills_one_segment_per_fifth(percent, filled):
 
 
 def test_confidence_is_a_labelled_number_with_the_gauge_icon():
-    markup = home_page_components.confidence_markup({"confidence": 0.93})
+    pending = {"status": "recommended"}
+    markup = home_page_components.confidence_markup({**pending, "confidence": 0.93})
     assert "93% confidence" in markup and 'data-icon="gauge"' in markup and markup.count("--filled") == 5
-    assert home_page_components.confidence_markup({"confidence": None}) == ""
-    assert home_page_components.confidence_markup({}) == ""
-    assert "100% confidence" in home_page_components.confidence_markup({"confidence": 1.4})
+    assert home_page_components.confidence_markup({**pending, "confidence": None}) == ""
+    assert home_page_components.confidence_markup(pending) == ""
+    assert "100% confidence" in home_page_components.confidence_markup({**pending, "confidence": 1.4})
 
 
 def test_a_recommended_tile_says_so_in_words_and_with_the_sparkles_icon():
@@ -294,13 +295,12 @@ def test_a_recommended_tile_says_so_in_words_and_with_the_sparkles_icon():
     assert "Accepted" not in markup.replace("not yet accepted", "")
 
 
-def test_an_accepted_tile_says_who_accepted_it_without_naming_anyone():
-    editor = home_page_components.tile(record("a", actor="human", acceptedAt="2026-10-01T00:00:00.000Z"))
-    machine = home_page_components.tile(record("a", actor="cyclotron"))
-    unknown = home_page_components.tile(record("a"))
-    assert "Accepted by an editor" in editor and "Accepted automatically" in machine
-    assert "Accepted by" not in unknown and "Accepted automatically" not in unknown
-    assert "sparkles" not in editor
+def test_an_accepted_tile_does_not_say_who_accepted_it():
+    # Ryan, 2026-12-10: nothing accepted automatically is ever made prominent, so an accepted Reference is not tagged by who or what accepted it.
+    for actor in ("human", "cyclotron", "rule", "agent", None):
+        markup = home_page_components.tile(record("a", actor=actor, acceptedAt="2026-10-01T00:00:00.000Z"))
+        assert "Accepted by" not in markup and "Accepted automatically" not in markup and "home-page-actor" not in markup, actor
+        assert "sparkles" not in markup
 
 
 def test_a_tile_shows_dates_host_section_and_an_image_with_empty_alt():
@@ -323,7 +323,7 @@ def test_a_row_is_one_line_of_host_title_and_date():
 
 
 def test_a_row_shows_the_confidence_compactly_with_a_hidden_label_icon_and_meter():
-    markup = home_page_components.row(record("a", acceptedAt="2026-10-20T09:12:00.000Z", confidence=0.92))
+    markup = home_page_components.row(record("a", "recommended", confidence=0.92))
     assert '<span class="home-page-confidence-value">92%<span class="home-page-visually-hidden"> confidence</span></span>' in markup
     assert 'data-icon="gauge"' in markup and markup.count("--filled") == 5
 
@@ -337,19 +337,17 @@ def test_a_recommended_row_shows_the_label_and_the_confidence():
     assert "Recommended by Cyclotron, not yet accepted" in markup and "80%" in markup and 'data-icon="gauge"' in markup
 
 
-def test_a_rated_accepted_tile_shows_its_stars_by_shape_with_the_words_for_a_screen_reader():
-    markup = home_page_components.tile(record("a", acceptedAt="2026-10-20T09:12:00.000Z", stars=4, confidence=0.92, actor="cyclotron"))
-    assert '<article class="home-page-tile" data-status="accepted" data-stars="4">' in markup
-    assert '<span class="home-page-stars" data-stars="4">' in markup
-    assert markup.count('data-icon="star"') == 5 and markup.count("home-page-star--filled") == 4, "four filled stars and one outlined: the shape says it, not the colour"
-    assert '<span class="home-page-visually-hidden">4 of 5 stars</span>' in markup
-    assert "home-page-confidence" not in markup, "a person's rating stands in for the prediction"
+def test_a_card_prints_no_star_rating():
+    # Ryan, 2026-12-10: the layout gives the better References more room, so no public card prints a rating, not even as an attribute.
+    for draw in (home_page_components.tile, home_page_components.row):
+        for stars in (1, 3, 4, 5):
+            markup = draw(record("a", acceptedAt="2026-10-20T09:12:00.000Z", stars=stars, confidence=0.92, actor="cyclotron"))
+            assert "home-page-stars" not in markup and "data-stars" not in markup and "of 5 stars" not in markup and 'data-icon="star"' not in markup
 
 
-def test_an_accepted_tile_nobody_rated_has_no_stars_and_keeps_the_confidence_it_has():
+def test_an_accepted_card_shows_no_confidence_whoever_accepted_it():
     markup = home_page_components.tile(record("a", acceptedAt="2026-10-20T09:12:00.000Z", stars=None, confidence=0.92, actor="cyclotron"))
-    assert "home-page-stars" not in markup and "data-stars" not in markup and "92%" in markup
-    assert "home-page-stars" not in home_page_components.tile(record("a", acceptedAt="2026-10-20T09:12:00.000Z", actor="human")), "an older snapshot has no stars field at all"
+    assert "home-page-confidence" not in markup and "92%" not in markup
 
 
 def test_a_recommended_tile_shows_confidence_even_if_a_record_carries_stars():
@@ -357,21 +355,9 @@ def test_a_recommended_tile_shows_confidence_even_if_a_record_carries_stars():
     assert "home-page-stars" not in markup and "data-stars" not in markup and "80%" in markup
 
 
-@pytest.mark.parametrize("value", [0, 6, -1, 2.5, "4", True, None])
-def test_a_count_outside_one_to_five_draws_nothing(value):
-    assert home_page_components.stars_markup({"status": "accepted", "stars": value}) == ""
-
-
-def test_a_rated_row_shows_compact_stars_and_the_count_on_the_row():
-    markup = home_page_components.row(record("a", acceptedAt="2026-10-20T09:12:00.000Z", stars=2, confidence=0.9, actor="cyclotron"))
-    assert 'data-status="accepted" data-stars="2"' in markup and "home-page-stars--compact" in markup and "2 of 5 stars" in markup and "home-page-confidence" not in markup
-
-
-def test_the_stylesheet_draws_stars_with_a_fill_and_no_border():
+def test_the_stylesheet_has_no_star_or_actor_rules():
     css = (Path(home_page_components.__file__).parent / "assets" / "papyrus-home-page.css").read_text()
-    rules = [line for line in css.splitlines() if line.startswith(".home-page-star")]
-    assert ".home-page-star--filled { fill: currentColor; }" in rules
-    assert not [line for line in rules if "border" in line or "outline" in line], "flat tones: no borders, no outlines"
+    assert not [line for line in css.splitlines() if line.startswith((".home-page-star", ".home-page-actor"))]
 
 
 @pytest.mark.parametrize("value", [None, "", "soon", "2026-13-40", "2026-02-30"])
@@ -506,12 +492,10 @@ def test_a_snapshot_with_no_ranks_orders_as_it_always_did_with_or_without_a_buck
 
 
 @pytest.mark.parametrize("draw", [home_page_components.tile, home_page_components.row])
-def test_once_an_editor_accepted_it_no_card_shows_the_confidence_but_a_cyclotron_or_rule_acceptance_keeps_it(draw):
-    human = draw(record("a", acceptedAt="2026-10-20T09:12:00.000Z", confidence=0.92, actor="human"))
-    assert "home-page-confidence" not in human and "gauge" not in human
-    for actor in ("cyclotron", "rule", "agent", "catalog"):
-        assert "92%" in draw(record("a", acceptedAt="2026-10-20T09:12:00.000Z", confidence=0.92, actor=actor)), actor
-    assert "80%" in draw(record("a", "recommended", confidence=0.8, actor="human")), "a recommended Reference has no editor's word yet"
+def test_only_a_reference_nobody_accepted_shows_the_confidence(draw):
+    for actor in ("human", "cyclotron", "rule", "agent", "catalog"):
+        assert "home-page-confidence" not in draw(record("a", acceptedAt="2026-10-20T09:12:00.000Z", confidence=0.92, actor=actor)), actor
+    assert "80%" in draw(record("a", "recommended", confidence=0.8, actor="human")), "a recommended Reference shows the Cyclotron's confidence"
 
 
 def test_a_block_of_one_medium_drops_the_per_card_label_and_a_mixed_block_keeps_it():

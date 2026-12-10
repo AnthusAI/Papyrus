@@ -1,0 +1,20 @@
+{
+  "id": "PPY-79dfc699-5468-433e-aa65-647938801304",
+  "title": "One shared step vocabulary per domain noun, adopted area by area",
+  "description": "72 percent of the 16,006 behave step definitions are used exactly once; 412 of 575 step files serve one feature. The same act has many wordings: 65 Givens set up a published Story, 28 a signed-in editor, 107 Whens run a CLI line, 587 Thens assert a refusal. Write features_backend/steps/shared/ modules for Story, Reference, sign-in, CLI line and refusal, with one sentence each, and move one area at a time onto them (start with stories, then references). Measure with behave --dry-run -f steps.usage: definitions used once should fall below half. Keep behaviour identical; each area is its own pull request.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-0361b58d-66a5-47b3-b3e2-4dbe9f5dd3e8",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T18:11:12.801719Z",
+  "updated_at": "2026-12-10T18:11:12.801776Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

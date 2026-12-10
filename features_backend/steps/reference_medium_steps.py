@@ -356,12 +356,6 @@ def card_video_no_confidence(context, title: str) -> None:
     assert VIDEO_LABEL.search(card) and "home-page-confidence" not in card, card
 
 
-@then('the card for "{title}" says "Video" next to a "video" icon and shows a confidence')
-def card_video_confidence(context, title: str) -> None:
-    card = mixed_card(context, title)
-    assert VIDEO_LABEL.search(card) and "home-page-confidence" in card and "Accepted automatically" in card, card
-
-
 @then('the card for "{title}" has no Video label and shows no confidence')
 def card_plain(context, title: str) -> None:
     card = mixed_card(context, title)

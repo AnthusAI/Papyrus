@@ -7,7 +7,7 @@ import { resolveSiteBackendFeatureFlags } from "../amplify/site-backend-names";
 import { invokeMcpOAuth, mcpOAuthConfig } from "../lib/mcp/oauth-runtime";
 
 async function main() {
-const env = { PAPYRUS_CONSOLE_ORIGIN: "https://cms.example", PAPYRUS_MCP_INVOKER_ROLE_ARN: "arn:aws:iam::123456789012:role/site-compute" };
+const env = { PAPYRUS_CONSOLE_ORIGIN: "https://cms.example", PAPYRUS_MCP_INVOKER_ROLE_ARN: "arn:aws:iam::123456789012:role/site-compute", PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER: "/papyrus/site/prospectus-session-sealing" };
 const identity = { brandId: "site", amplifyAppId: "app", amplifyBranch: "main", productionAppId: "other" };
 assert.equal(resolveSiteBackendFeatureFlags(undefined, {}, identity).mcp, false);
 assert.equal(resolveSiteBackendFeatureFlags(undefined, { PAPYRUS_ENABLE_MCP: "true" }, identity).mcp, true);

@@ -25,6 +25,11 @@ export function planMcpOAuth(enabled: boolean, env: Record<string, string | unde
   if (parsed.protocol !== "https:" || parsed.origin !== origin) throw new Error("MCP needs a plain HTTPS console origin");
   const invokerRoleArn = (env.PAPYRUS_MCP_INVOKER_ROLE_ARN ?? "").trim();
   if (!/^arn:aws[a-z-]*:iam::\d{12}:role\/.+$/.test(invokerRoleArn)) throw new Error("MCP needs PAPYRUS_MCP_INVOKER_ROLE_ARN");
+  // The consent and staff sign-in sealing secret: without it every consent page answers "Authorization unavailable". The app shell
+  // creates it whenever cms.mcp.enabled is true (no Prospectus reader accounts needed); an older app shell must be redeployed first.
+  if (!(env.PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER ?? "").trim()) {
+    throw new Error("MCP needs PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER (the consent sealing secret): redeploy the site's app-shell stack, which creates it whenever cms.mcp.enabled is true");
+  }
   return { origin, invokerRoleArn };
 }
 

@@ -1,4 +1,4 @@
-"""An accepted Reference's tile shows its stars by shape and in words (features_backend/site/home-page-reference-stars.feature)."""
+"""No Reference card prints a star rating (features_backend/site/home-page-reference-stars.feature)."""
 
 from __future__ import annotations
 
@@ -26,16 +26,6 @@ def card_of(context, select: str, path: str, title: str) -> str:
     return found[0]
 
 
-@then('the "{select}" grid on "{path}" shows "{title}" with {stars:d} stars')
-def shows_stars(context, select: str, path: str, title: str, stars: int) -> None:
-    card = card_of(context, select, path, title)
-    assert f'<article class="home-page-tile" data-status="accepted" data-stars="{stars}">' in card, card
-    assert f'<span class="home-page-stars" data-stars="{stars}">' in card, card
-    assert card.count(STAR_ICON) == 5 and card.count("home-page-star--filled") == stars, "filled stars for each star given, outlined for the rest"
-    assert f'<span class="home-page-visually-hidden">{stars} of 5 stars</span>' in card, card
-    assert "gauge" not in card, "a person's rating stands in for the prediction"
-
-
 @then('the "{select}" grid on "{path}" shows "{title}" with no stars')
 def shows_no_stars(context, select: str, path: str, title: str) -> None:
     card = card_of(context, select, path, title)
@@ -48,8 +38,6 @@ def shows_confidence(context, select: str, path: str, title: str) -> None:
     assert 'data-icon="gauge"' in card and "% confidence" in card, card
 
 
-@then("the home-page stylesheet fills a star by shape and draws no border around it")
-def stylesheet_draws_stars(context) -> None:
-    rules = [line for line in STYLESHEET.read_text(encoding="utf-8").splitlines() if line.startswith(".home-page-star")]
-    assert ".home-page-star--filled { fill: currentColor; }" in rules, rules
-    assert not [line for line in rules if "border" in line or "outline" in line], rules
+@then("the home-page stylesheet has no star rules")
+def stylesheet_has_no_stars(context) -> None:
+    assert not [line for line in STYLESHEET.read_text(encoding="utf-8").splitlines() if line.startswith(".home-page-star")]

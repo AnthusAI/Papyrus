@@ -3,7 +3,7 @@
   "title": "CLI/MCP parity scenario: one command line, same result on both surfaces",
   "description": "## Problem\nThe CLI and MCP have their own features, but no scenario runs one command line through both and compares the results. Parity is assumed from the shared code, not proven.\n\n## Change\n- New `features_backend/mcp/cli-mcp-parity.feature`, with narrative, run against the existing fake staff adapter used by the MCP features.\n- Scenario outline over a handful of read verbs (`stories show`, `references search`, `today`) and one write with `--dry-run` (`stories set-rating`). It runs each line through the CLI front end with `--json` and through `call_unified_tool` with `command`, and asserts that the JSON results are equal apart from surface-only fields, which are named in the step.\n- One scenario for a bad flag: both surfaces return the same usage line.\n\n## Acceptance\n- The feature passes, and fails if either surface changes a result (prove it once by breaking a field locally; note it on the issue).",
   "type": "sub-task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -13,10 +13,25 @@
     "cli"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "11db6e0e-5fdd-4d01-a188-288d3169b35a",
+      "author": "home",
+      "text": "Parity proof: with the CLI --json printer changed to add one field to result, 4 of the 5 scenarios of features_backend/mcp/cli-mcp-parity.feature failed (the bad-flag one reads the error, which was not changed); restored, all 5 pass.",
+      "created_at": "2026-12-10T16:47:20.327100Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "410f605b-68ff-45ba-9207-4826afc3ab46",
+      "author": "home",
+      "text": "Merged to develop via #2415 (bf9baf320), not released. Breaking proof: adding one CLI --json field fails 4 of 5 scenarios.",
+      "created_at": "2026-12-10T18:10:30.675870Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T13:41:18.553886Z",
-  "updated_at": "2026-12-09T13:41:18.553921Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T18:10:30.845364Z",
+  "closed_at": "2026-12-10T18:10:30.845297Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
