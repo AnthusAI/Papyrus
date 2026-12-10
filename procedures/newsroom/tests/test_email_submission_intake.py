@@ -627,9 +627,10 @@ def test_queued_destination_scope_is_immutable_even_on_delivery_retry(change):
         router["publications"][0]["appsyncEndpoint"] = "https://other.appsync-api.us-east-1.amazonaws.com/graphql"
     elif change == "corpus":
         router["publications"][0]["corpusId"] = "knowledge-corpus-other"
-    else:
+    else:   # a complete trigger (model key and site policy location), so what refuses it is the email scope, not the trigger's own check
         router["publications"][0]["procedureTriggers"] = [{"procedureKey": "unsafe.publish", "input": {}}]
         router["publications"][0]["openaiKeyParameter"] = "/fixture/unused"
+        router["publications"][0].update(tenantId="publication", siteBucket="publication-storage-bucket")
     fixture.table.put_item(Item=router)
     result, delivered = route_email(fixture)
     assert result["counts"]["error"] == 2 and delivered == []
