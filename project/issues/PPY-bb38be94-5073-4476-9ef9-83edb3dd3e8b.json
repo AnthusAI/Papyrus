@@ -1,0 +1,25 @@
+{
+  "id": "PPY-bb38be94-5073-4476-9ef9-83edb3dd3e8b",
+  "title": "Agent runtime: the stack joins the release list on hold",
+  "description": "papyrus-agent-runtime in infra/pipeline/stacks.json, held, with no site named. Taking the hold out is Ryan's go; adding Machines on Machines' publication id to Sites moves that site.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-df594e8c-a364-4838-9598-8d6daa315935",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T04:27:25.916771Z",
+  "updated_at": "2026-12-11T04:27:32.274871Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Cloud thread"
+  }
+}

@@ -32,6 +32,11 @@ Feature: Editors list Stories and References from the table indexes, with no sea
     Then the listed References are in the order "likely"
     And only the reference indexes were read and the search document was never touched
 
+  Scenario: The command line lists since today in the site's day, not the UTC day
+    Given a site in New York at 10 PM on 10 December with a Reference from that afternoon and one from the day before
+    When a signed-in editor lists the References since today from the papyrus command line with no local time zone
+    Then the listed References are in the order "afternoon"
+
   Scenario: A filter no index serves is refused and points to search
     Given a site with no search document and three current Stories and a page
     When an editor lists the Stories in a section through the papyrus tool

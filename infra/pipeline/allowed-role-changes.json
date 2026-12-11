@@ -111,6 +111,34 @@
     {
       "fingerprint": "44cd53c4d43e",
       "reason": "DKIM records: the release reads the app shells' EmailDkimRecord outputs (DescribeStacks only) so the tokens never sit in Git."
+    },
+    {
+      "fingerprint": "49a445d5b40d",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): CloudFormation may create an AgentCore runtime only when it carries the anthus:app=papyrus tag."
+    },
+    {
+      "fingerprint": "0cac3003c05b",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): CloudFormation may read, update, delete and tag the runtime named papyrus_agent_runtime and its endpoints, and no other runtime."
+    },
+    {
+      "fingerprint": "ec5df748764f",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): CloudFormation may create and delete the workload identity AgentCore makes for that one runtime."
+    },
+    {
+      "fingerprint": "c405a92dd66f",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): the release may create change sets on that one more stack, still only through the service role."
+    },
+    {
+      "fingerprint": "9b1633df7179",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): the release may read and run change sets on that one more stack."
+    },
+    {
+      "fingerprint": "59fe57242f5a",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): a pull request's dry run may read that one more stack."
+    },
+    {
+      "fingerprint": "f9292d0a07eb",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): the three AgentCore statements sit in a managed policy of their own, because ComputeAndIdentityPolicy is near the 6,144 character limit."
     }
   ]
 }

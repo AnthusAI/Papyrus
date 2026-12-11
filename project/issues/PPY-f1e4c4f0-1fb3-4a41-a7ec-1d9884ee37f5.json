@@ -10,9 +10,17 @@
   "parent": "PPY-0111742e-e604-4ae1-a134-38b86c1a1fd4",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "34673f91-c2cb-42df-9fe5-f3b485130f26",
+      "author": "home",
+      "text": "2026-12-11: the safe fetch this story needs is planned once, as PPY-24a00d in epic PPY-83bba1 (images candidates create --url). This story then adds the rewrite of a Story's existing outside pictures and the bulk form.",
+      "created_at": "2026-12-11T09:41:09.785267Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-08T21:31:31.771555Z",
-  "updated_at": "2026-11-08T21:31:31.771678Z",
+  "updated_at": "2026-12-11T09:41:09.785544Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

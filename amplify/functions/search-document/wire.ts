@@ -15,6 +15,10 @@ import { pythonLambdaCode } from "../shared/python-bundle";
  *
  * The Item stream has two readers with this one (the Item change feed is the other). The Reference stream gets none: this function sits behind the word index's
  * consumer, which hands it the batch (`allowSearchDocumentRelay`, src/papyrus_content/change_feed_relay.py `relay_to`).
+ *
+ * A shared stack (PPY-a1861c) keeps one document per tenant under `search/v1/<tenant>/` (src/papyrus_content/search_document `document_prefix`): the consumer
+ * writes each record to its own tenant's document, and the tools function reads the caller's tenant's. The grants name `search/v1/*`, which covers every
+ * tenant's prefix; the code keeps the boundary, as the tenant-prefixed keys do for the rows.
  */
 export const SEARCH_DOCUMENT_BUCKET_ENV = "PAPYRUS_SEARCH_DOCUMENT_BUCKET";
 export const SEARCH_DOCUMENT_FUNCTION_ENV = "PAPYRUS_SEARCH_DOCUMENT_FUNCTION";
@@ -32,14 +36,14 @@ for (const readers of [ITEM_STREAM_READERS, ITEM_STREAM_READERS_WITHOUT_FEEDS]) 
 }
 
 /**
- * Which of the Item stream's two consumers a site gets (PPY-27f8fb). The search document is a core editor read, so every dedicated site has it whatever its agents flag
- * and tenant id; only the always-on feeds also need the agents flag and a tenant id. The first deploy (bootstrap stage) leaves both out for its resource budget, and the next
- * deploy adds them. A shared stack serves several publications from one table, so it has neither.
+ * Which of the Item stream's two consumers a site gets (PPY-27f8fb, PPY-a1861c). The search document is a core editor read, so every site has it whatever its tenancy,
+ * agents flag and tenant id: a shared stack keeps one document per tenant. Only the always-on feeds also need the agents flag and a tenant id, and a dedicated stack: a
+ * shared stack's rows carry tenants the feeds do not act for. The first deploy (bootstrap stage) leaves both out for its resource budget, and the next deploy adds them.
  */
 export function itemStreamPlan(site: { agentsEnabled: boolean; tenancyMode: string; tenantId: string; bootstrapStage: boolean }): { feedsRun: boolean; searchDocument: boolean; itemStream: boolean } {
-  const dedicated = site.tenancyMode !== "shared" && !site.bootstrapStage;
-  const feedsRun = site.agentsEnabled && dedicated && site.tenantId !== "";
-  return { feedsRun, searchDocument: dedicated, itemStream: dedicated };
+  const afterFirstDeploy = !site.bootstrapStage;
+  const feedsRun = site.agentsEnabled && afterFirstDeploy && site.tenancyMode !== "shared" && site.tenantId !== "";
+  return { feedsRun, searchDocument: afterFirstDeploy, itemStream: afterFirstDeploy };
 }
 /** Reads a Reference's curation card and finds its captured text, through the site's own API as the function's role. */
 export const SEARCH_DOCUMENT_API_FIELDS = ["Query/fields/getReferenceAttachment", "Query/fields/listModelAttachmentsByOwnerRoleAndSortKey"];
@@ -151,10 +155,13 @@ export function wireSearchDocument(backend: { createStack(name: string): Stack }
 /**
  * The reader that stays on the Reference stream hands this function its batches: it may invoke the one function, and the function and the streams it hands over are its
  * settings. Adds no resource, and no reader to the stream.
+ *
+ * `functionName` is the function's literal name on a dedicated stack (`searchDocumentFunctionName`), so the carrier names it without a reference into the other stack.
+ * A shared stack renames every function with its own prefix (amplify/shared-stack/isolation.ts), so there it is the function's own name (`fn.functionName`).
  */
-export function allowSearchDocumentRelay(carrier: LambdaFunction, brandId: string, streamArns: readonly string[]): void {
+export function allowSearchDocumentRelay(carrier: LambdaFunction, functionName: string, streamArns: readonly string[]): void {
   const stack = Stack.of(carrier);
-  const name = searchDocumentFunctionName(brandId);
+  const name = functionName;
   carrier.addEnvironment(SEARCH_DOCUMENT_FUNCTION_ENV, name);
   carrier.addEnvironment(SEARCH_DOCUMENT_RELAY_STREAMS_ENV, stack.toJsonString([...streamArns]));
   carrier.addToRolePolicy(
@@ -164,9 +171,10 @@ export function allowSearchDocumentRelay(carrier: LambdaFunction, brandId: strin
 
 /**
  * What the tools function needs to answer `stories search` and friends: the document's bucket, read access to the `search/v1/` objects (and list access with that
- * prefix, so a missing shard answers 404), and, to take a deleted Story out of the document at once, the right to write the Stories' shards.
+ * prefix, so a missing shard answers 404), and, to take a deleted Story out of the document at once, the right to write the Stories' shards: `search/v1/stories/*` on a
+ * dedicated stack, every tenant's `search/v1/<tenant>/stories/*` on a shared one (`tenantDocuments`).
  */
-export function allowSearchDocumentRead(fn: LambdaFunction, bucket: Pick<IBucket, "bucketName" | "bucketArn">, options: { removeStories: boolean }): void {
+export function allowSearchDocumentRead(fn: LambdaFunction, bucket: Pick<IBucket, "bucketName" | "bucketArn">, options: { removeStories: boolean; tenantDocuments?: boolean }): void {
   fn.addEnvironment(SEARCH_DOCUMENT_BUCKET_ENV, bucket.bucketName);
   fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/${SEARCH_DOCUMENT_PREFIX}*`] }));
   fn.addToRolePolicy(
@@ -178,6 +186,7 @@ export function allowSearchDocumentRead(fn: LambdaFunction, bucket: Pick<IBucket
     }),
   );
   if (options.removeStories) {
-    fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:PutObject"], resources: [`${bucket.bucketArn}/${SEARCH_DOCUMENT_PREFIX}stories/*`] }));
+    const stories = options.tenantDocuments ? `${SEARCH_DOCUMENT_PREFIX}*/stories/*` : `${SEARCH_DOCUMENT_PREFIX}stories/*`;
+    fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:PutObject"], resources: [`${bucket.bucketArn}/${stories}`] }));
   }
 }

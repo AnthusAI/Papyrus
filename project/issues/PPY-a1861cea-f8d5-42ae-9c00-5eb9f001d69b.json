@@ -10,9 +10,17 @@
   "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7965d16d-536c-4fbb-b7a8-93ce0f8d7a7a",
+      "author": "home",
+      "text": "Merged to develop via #2468 (1606446a3), not released. One search document per tenant on shared stacks (search/v1/<tenant>/); dedicated keys unchanged. A tenant's built marker is written by the stream's first write (shared stacks get the stream before rows); rebuild --tenant repairs. On dedicated, rebuild --tenant must match PAPYRUS_TENANT_ID. Live check pending a shared-stack site.",
+      "created_at": "2026-12-11T04:35:48.684182Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T03:50:42.822945Z",
-  "updated_at": "2026-12-11T03:50:46.837274Z",
+  "updated_at": "2026-12-11T04:35:48.684461Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

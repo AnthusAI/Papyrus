@@ -24,6 +24,7 @@ Feature: The shared stacks start empty, inside the existing production account, 
     Given the shared staging backend is synthesised with the bootstrap stage on
     Then the root and nested templates together hold fewer than 2,500 resources
     And the models of the optional groups are left for the second deploy
+    And the search document consumer and its Item stream mapping are left for the second deploy
 
   Scenario: Shared production and shared staging are separate stacks with prefixes that do not overlap
     Given the shared stack plans for production and staging

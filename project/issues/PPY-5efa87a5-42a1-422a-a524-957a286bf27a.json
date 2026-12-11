@@ -3,16 +3,31 @@
   "title": "Command-line --since today uses the UTC day, not the site's",
   "description": "Found in the 6.7.2 live check on TI (Dec 10, 10:40 PM ET): papyrus --site threat-intelligence.anth.us references list --since today returned nothing, though References arrived that evening Eastern.\n\nCause: story_reference_list._since_value reads site_time_zone(os.environ) (PAPYRUS_PUBLICATION_TIME_ZONE). The hosted tools function has that env (set in #2454); the command line runs the list locally and has no such env, so day_bounds falls back to UTC. After 7 PM Eastern the UTC day has already rolled over. papyrus today does not have this problem on the CLI because it asks the server (todayOverview), which reads the site's zone.\n\nFix direction: on the command line, get the site's publication.timeZone from the site (the one source scheduling and Today use), not from the local environment; keep the hosted path as is. Acceptance: a Gherkin scenario where the CLI, with no local zone env, lists a Reference that arrived earlier in the site's day after UTC midnight.",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e2a2f598-d005-4308-99de-632cd46f7318",
+      "author": "home",
+      "text": "PR #2473: the command line asks the site for its publication time zone (schedule_settings, one read, no table) when --since today; the hosted path keeps its environment setting. Gherkin: CLI at 10 PM Eastern lists a Reference from earlier that Eastern day.",
+      "created_at": "2026-12-11T09:12:07.523383Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "6008e78f-9a59-4e19-9bcb-375bbfc5e21e",
+      "author": "home",
+      "text": "Merged to develop via #2473 (635d95edf); ships next release. Live check after release: CLI references list --since today after 7 PM Eastern.",
+      "created_at": "2026-12-11T09:26:41.931693Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T03:41:19.775545Z",
-  "updated_at": "2026-12-11T03:41:19.776016Z",
+  "updated_at": "2026-12-11T09:26:41.937123Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

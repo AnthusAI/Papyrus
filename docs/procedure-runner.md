@@ -172,9 +172,11 @@ A site's wakes can run in an Amazon Bedrock AgentCore runtime instead of inside 
 `agentcore_runtime.py`; spec `features_backend/agents/agentcore-host.feature`). This is the first step of moving agent runs to AgentCore; nothing
 about a wake, its key, its run record, the policy, the spend brake or settling changes.
 
-* **The switch** is two settings of the runner Lambda: `PAPYRUS_AGENTCORE_RUNTIME_ARN`, the runtime, and `PAPYRUS_AGENTCORE_SITES`, a comma-separated
-  list of publication ids. A site that is not named, and every site when no runtime is set, runs in the Lambda exactly as before. Removing a site
-  from the list moves it back.
+* **The switch** is one SSM parameter, `/papyrus/agent-runtime/switch`, holding the runtime's ARN and a comma-separated list of publication ids. Only
+  the runtime's stack writes it (`infra/agent-runtime/papyrus-agent-runtime.yaml`, from its `Sites` parameter in `infra/pipeline/stacks.json`), so a
+  site moves by a pull request and a release, never by hand. The runner Lambda reads it at most once a minute. A site that is not named, and every
+  site while the parameter does not exist or cannot be read, runs in the Lambda exactly as before. Taking a site out of the list moves it back.
+  `PAPYRUS_AGENTCORE_RUNTIME_ARN` and `PAPYRUS_AGENTCORE_SITES` in the environment override the parameter, for tests.
 * **The Lambda still consumes the queue and holds the message.** For a switched site it does no work: it sends the queue's event to the runtime in
   one synchronous `InvokeAgentRuntime` request and answers the queue with the runtime's answer. It makes one attempt, because a second would run the
   procedure's actions again.
@@ -185,7 +187,19 @@ about a wake, its key, its run record, the policy, the spend brake or settling c
 * **Time.** The Lambda tells the runtime the moment it must be done, 20 seconds before the Lambda's own end, so the answer always arrives and no run
   outlives its message. The limit of about 14 minutes still holds in this step, because the request is synchronous.
 
-Not in this step: the runtime's stack and its package in the release pipeline, the switch set by a `papyrus` command, and runs longer than 15 minutes.
+* **The runtime is the runner under another roof.** It runs as the runner's role (the runner stack's `RunnerRoleArn` output; the role trusts AgentCore
+  for the one runtime named `papyrus_agent_runtime`), on arm64 and Python 3.13, from a zip the release builds with `infra/agent-runtime/build_package.py`:
+  the runner image's requirements read from `infra/procedures/Dockerfile`, Tactus with its AgentCore adapter, the corpora, and a `main.py` that starts
+  the application. The zip is named by a hash of its inputs, is uploaded once beside the monitoring zips, and is refused over the service's limits
+  (250 MB zipped, 750 MB unpacked; it is about 125 and 383 MB). `python infra/agent-runtime/build_package.py --build OUT.zip` builds it locally.
+* **The pipeline** may create a runtime only with the `anthus:app=papyrus` tag and may change only the one named `papyrus_agent_runtime`
+  (`AgentRuntimePolicy` in `infra/pipeline/papyrus-stack-pipeline.yaml`). Spec: `features_backend/agents/agent-runtime-in-the-pipeline.feature`.
+
+* **The stack** is `papyrus-agent-runtime` in `infra/pipeline/stacks.json`, after the runner stack it reads the role from. It is on hold: a pull request
+  prints its dry run, and no release creates it until the `hold` line is taken out in a reviewed pull request, which is Ryan's go. Its `Sites`
+  parameter is empty, so creating the runtime moves no site; a site moves when a pull request adds its publication id there.
+
+Not yet: runs longer than 15 minutes.
 
 ## The Item change feed
 

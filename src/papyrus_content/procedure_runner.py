@@ -20,7 +20,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
 from . import agent_wakes, model_usage, request_meter, run_continuation, run_outcomes, run_settle, unusual_cost, wake_keys
-from .agent_gate import review_answers, run_context, run_end
+from .agent_gate import review_answers, run_context, run_end, story_write_gate
 from .cloud_procedures import (
     START_PROCEDURE_RUN_MUTATION, current_cloud_procedure_version, get_cloud_procedure_definition_by_key,
     normalize_graphql_json_value, update_cloud_procedure_run_record)
@@ -421,9 +421,17 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         source_path = materialize(workdir, procedure["source"], procedure["skills"])
         timeout = child_timeout(request, seconds_available)
         environment = {**environment, run_context.DEADLINE_KEY: str(time.time() + timeout)}   # every child may read when it will be stopped and stop itself safely before
+        refusal_log = workdir / "gate-refusals.jsonl"
+        environment = {**environment, story_write_gate.REFUSAL_LOG_KEY: str(refusal_log)}   # a Story write the gate refuses is written here, and settled with the gate when the run ends
         if decision.state is not None and decision.responsibility:   # an agent's run: the child gets the policy it was decided under and its deadline
             environment = {**environment, **run_context.to_environment(run_id, decision.responsibility, decision.state, time.time() + timeout)}
         outcome = execute(workdir, source_path, request["input"], timeout_seconds=timeout, environment=environment)
+        refused = story_write_gate.refused_operations(refusal_log)
+        if refused and outcome.get("success"):
+            if not isinstance(outcome.get("output"), dict):
+                outcome = {**outcome, "success": False, "error": f"The gate refused {', '.join(refused)} and the run's output could not carry it to the run record."}
+            else:
+                outcome = {**outcome, "output": story_write_gate.with_refusals(outcome["output"], refusal_log)}
     except Exception as error:
         outcome = {"success": False, "error": f"{type(error).__name__}: {error}", "seconds": 0}
     finally:
@@ -624,8 +632,9 @@ def handler(event, context):
     function holds the message; every other site's wake runs here. Either way the answer to the queue is `run_wake`'s."""
     from . import agentcore_host
 
-    if agentcore_host.runs_on_agentcore(event, os.environ):
-        return agentcore_host.forward(event, context, environment=os.environ)
+    runtime_arn = agentcore_host.runtime_for(event, os.environ)
+    if runtime_arn:
+        return agentcore_host.forward(event, context, runtime_arn=runtime_arn)
     return run_wake(event, context)
 
 

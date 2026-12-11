@@ -378,3 +378,31 @@ def test_a_delivery_failure_never_raises(capsys):
     world = World(stage="copywriting")
     assert deliver_after(world, completed("missing-story"), RUN_TRIGGER) == []
     assert "not delivered after the run" in capsys.readouterr().out
+
+
+def finish_under_rung(rung):
+    world = World(stage="copywriting")
+    world.deliver()
+    result = st.finish_stage_run(world.client, world.invoked[0]["trigger"],
+                                 {"runStatus": "completed", "output": {"version": LINEAGE}, "responsibility": "improve", "rung": rung, "policyVersion": 3, "runId": "run-1"},
+                                 reader=MonitoringReader(world.table), writer=MonitoringWriter(world.table), invoke=world.invoked.append, now=NOW)
+    return world, result
+
+
+def test_the_engines_move_after_a_bot_run_is_limited_by_the_rung_the_run_was_decided_under():
+    world, result = finish_under_rung("observe")
+    assert result["status"] == "stayed" and result["gate"]["operation"] == "stories_set_stage" and result["gate"]["answer"] == "human_required"
+    assert world.stage() == "copywriting"
+    world, result = finish_under_rung("draft")
+    assert result["status"] == "moved" and world.stage() == "typesetting"
+
+
+def test_a_result_that_names_a_responsibility_but_no_rung_never_skips_the_gate():
+    import pytest
+
+    world = World(stage="copywriting")
+    world.deliver()
+    with pytest.raises(ValueError, match="no rung"):
+        st.finish_stage_run(world.client, world.invoked[0]["trigger"], {"runStatus": "completed", "output": {"version": LINEAGE}, "responsibility": "improve"},
+                            reader=MonitoringReader(world.table), writer=MonitoringWriter(world.table), invoke=world.invoked.append, now=NOW)
+    assert world.stage() == "copywriting"

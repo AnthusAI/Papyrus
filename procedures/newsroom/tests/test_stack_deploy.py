@@ -409,10 +409,10 @@ def test_a_first_create_keeps_waiting_after_its_change_set_disappears(tmp_path):
 def test_a_docs_only_release_deploys_nothing_and_a_code_change_deploys_the_monitoring_stack():
     config = json.loads((PIPELINE / "stacks.json").read_text())
     assert sd.changed_stacks(config, ["docs/operator-alerts.md", "AGENTS.md", "project/issues/x.json", "docs/hosting/x.md"]) == []
-    assert sd.changed_stacks(config, ["src/papyrus_content/monitoring_router.py"]) == ["papyrus-monitoring", "papyrus-procedure-runner"]   # the runner image holds the same code
+    assert sd.changed_stacks(config, ["src/papyrus_content/monitoring_router.py"]) == ["papyrus-monitoring", "papyrus-procedure-runner", "papyrus-agent-runtime"]   # the runner image and the agent runtime zip hold the same code
     assert sd.changed_stacks(config, ["infra/newsletter/papyrus-newsletter-sending.yaml"]) == ["papyrus-newsletter-sending-operators"]
     assert sd.changed_stacks(config, ["infra/pipeline/allowed-changes.json"]) == [
-        "papyrus-newsletter-sending-operators", "papyrus-dmarc-anth-us", "papyrus-dmarc-mail-machines-on-machines", "papyrus-dkim-mail-anth-us", "papyrus-dkim-mail-threat-intelligence", "papyrus-monitoring", "papyrus-procedure-runner-repository", "papyrus-procedure-runner", "papyrus-shared-staging-foundation", "papyrus-shared-prod-foundation"]
+        "papyrus-newsletter-sending-operators", "papyrus-dmarc-anth-us", "papyrus-dmarc-mail-machines-on-machines", "papyrus-dkim-mail-anth-us", "papyrus-dkim-mail-threat-intelligence", "papyrus-monitoring", "papyrus-procedure-runner-repository", "papyrus-procedure-runner", "papyrus-agent-runtime", "papyrus-shared-staging-foundation", "papyrus-shared-prod-foundation"]
     assert sd.changed_stacks(config, ["infra/email/papyrus-dmarc.yaml"]) == ["papyrus-dmarc-anth-us", "papyrus-dmarc-mail-machines-on-machines"]
     assert sd.changed_stacks(config, ["infra/email/papyrus-dkim.yaml"]) == ["papyrus-dkim-mail-anth-us", "papyrus-dkim-mail-threat-intelligence"]
     assert sd.changed_stacks(config, ["infra/shared-stack/papyrus-shared-foundation.yaml"]) == ["papyrus-shared-staging-foundation", "papyrus-shared-prod-foundation"]
@@ -475,7 +475,7 @@ def test_the_bootstrap_template_trusts_only_this_repos_main_and_its_pull_request
     assert '"Action": "*"' not in everything and not re.search(r"\b\d{12}\b", everything)
     deploy = json.dumps(resources["DeployRole"]["Properties"]["Policies"])
     assert "cloudformation:RoleArn" in deploy and "iam:PassedToService" in deploy
-    for policy in ("ComputeAndIdentityPolicy", "DataAndMailPolicy"):
+    for policy in ("ComputeAndIdentityPolicy", "DataAndMailPolicy", "AgentRuntimePolicy"):
         assert len(json.dumps(resources[policy]["Properties"]["PolicyDocument"], separators=(",", ":"))) < 6144  # managed policy size limit
 
 
@@ -583,10 +583,10 @@ def test_the_service_role_covers_the_service_of_every_resource_type_the_stacks_c
     # Service level only: it cannot know every action a resource needs. A new service in a stack template fails here before it fails a release.
     pipeline = sd.parse_template(PIPELINE_TEMPLATE.read_text())
     granted = set()
-    for name in ("ComputeAndIdentityPolicy", "DataAndMailPolicy"):
+    for name in ("ComputeAndIdentityPolicy", "DataAndMailPolicy", "AgentRuntimePolicy"):
         for statement in pipeline["Resources"][name]["Properties"]["PolicyDocument"]["Statement"]:
             actions = statement["Action"] if isinstance(statement["Action"], list) else [statement["Action"]]
-            granted |= {a.split(":")[0] for a in actions}
+            granted |= {a.split(":")[0].replace("-", "") for a in actions}   # a resource type spells bedrock-agentcore as BedrockAgentCore
     # The shared-tier stacks are created by their own service role, whose rights are the inline policy of SharedCloudFormationRole.
     shared_granted = set()
     held = sd.parse_template(REPO_PIPELINE)

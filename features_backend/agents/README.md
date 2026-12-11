@@ -30,6 +30,7 @@ The agent policy holds one rung per responsibility. Only a person changes it, on
 - [Resuming an agent the policy does not name is refused](agent-policy-resume.feature)
 - [A person sees the evidence before raising an agent's rung](promotion-evidence.feature)
 - [One gate answers every call an agent makes](operation-gate.feature)
+- [A Story-writing tool asks the gate, so an agent's rung says what its procedures may do to Stories](story-operations-gate.feature)
 - [The runner reads the agent policy before it starts a run](runner-reads-policy.feature)
 - [Adopting an existing automation onto a standing responsibility](automation-adoption.feature)
 - [Kill switches stop work before the next run or send](kill-switches.feature)
@@ -74,6 +75,7 @@ A run has a status and one of five outcomes. This group covers how an outcome is
 - [The runs that need a person are one sparse index](run-indexes.feature)
 - [The runner tells every run when it will be stopped](procedure-run-time-window.feature)
 - [A site's wakes can run on AgentCore, and the queue is answered the same way](agentcore-host.feature)
+- [The agent runtime is packaged and described in Git, and waits for a go](agent-runtime-in-the-pipeline.feature)
 
 ## Spend and cost
 

@@ -20,7 +20,7 @@ template:
     - The run record, with its usage and cost, and the outcome on the LocalizationRequest (saved, waiting for budget, or unchanged)
     - One unpublished version of the translation (<story>--<language>) holding the changed blocks (draft, the agent's ceiling)
     - The provenance of the version, with every turn of the agent (the findings it was shown, its revisions, its dismissals with their reasons, its summary)
-    - The procedure does not read the rung yet, so at any rung above off it writes the two above; the site sets translate to draft or off and nothing between
+    - The translation tool asks the gate for translations_save (draft) before the run starts, so a run above its rung is stopped and recorded on the run before any model call
   mustNever:
     - Publish or unpublish a translation or a Story; publishing a translation is a person's, or translate on publish's own publish step after a clean save
     - Overwrite a block a person corrected in a translation while its English is unchanged

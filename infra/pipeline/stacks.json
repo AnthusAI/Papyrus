@@ -200,6 +200,54 @@
       "keepPrevious": true
     },
     {
+      "name": "papyrus-agent-runtime",
+      "template": "infra/agent-runtime/papyrus-agent-runtime.yaml",
+      "hold": "PPY-df594e: the first create of the AgentCore runtime waits for the Lambda baseline and Ryan's go; taking this line out, in a reviewed pull request, is the go.",
+      "paths": [
+        "infra/agent-runtime/",
+        "infra/procedures/Dockerfile",
+        "src/",
+        "corpora/",
+        "pyproject.toml",
+        "README.md",
+        "LICENSE",
+        "infra/pipeline/stacks.json",
+        "infra/pipeline/allowed-changes.json",
+        "infra/pipeline/papyrus-stack-pipeline.yaml"
+      ],
+      "capabilities": [],
+      "tags": {},
+      "parameters": {
+        "CodeBucket": {
+          "fromStackOutput": {
+            "stack": "papyrus-monitoring",
+            "output": "CodeBucketName"
+          }
+        },
+        "RunnerRoleArn": {
+          "fromStackOutput": {
+            "stack": "papyrus-procedure-runner",
+            "output": "RunnerRoleArn"
+          }
+        },
+        "MonitoringTableName": {
+          "fromStackOutput": {
+            "stack": "papyrus-monitoring",
+            "output": "TableName"
+          }
+        },
+        "Sites": ""
+      },
+      "builds": [
+        {
+          "parameter": "CodeKey",
+          "script": "infra/agent-runtime/build_package.py",
+          "args": []
+        }
+      ],
+      "keepPrevious": true
+    },
+    {
       "name": "papyrus-shared-staging-foundation",
       "group": "shared",
       "hold": "PPY-daf673: the first create of a shared stack waits for Ryan's go (docs/shared-stack.md lists what to say go to). Taking this line out is the go.",

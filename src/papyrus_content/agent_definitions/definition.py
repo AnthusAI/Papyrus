@@ -57,7 +57,7 @@ CORE_DIRECTORY = Path(__file__).parent / "core"
 TEMPLATE_LINES = ("trigger", "inputs", "decision", "mayWrite", "mustNever", "seenAndReversed", "records", "fails", "costAndBound", "measured", "gherkin")
 LIST_LINES = ("mayWrite", "mustNever", "gherkin")
 REQUIRED = ("schemaVersion", "id", "version", "responsibility", "procedure", "wakes", "serialBy", "paid", "safeToRepeat", "operations", "tier", "template")
-OPTIONAL = ("executor", "instructions", "foldedBy")
+OPTIONAL = ("executor", "instructions", "foldedBy", "automation")
 FIELDS = (*REQUIRED, *OPTIONAL)
 #: What a person changes on the site, never in a definition. Naming one is refused so that a deploy can never move a rung, a pause, a budget or a model.
 POLICY_FIELDS = ("rung", "paused", "pausedReason", "budget", "budgetUsdPerRun", "quietWindow", "model", "loopLimit", "overrides")
@@ -69,6 +69,8 @@ EXECUTORS = ("lambda", "container")
 DISPATCHERS = {"localization": "the translation dispatcher (localize/dispatch.py): one run for each LocalizationRequest that becomes wanted, through the automation it names"}
 
 _ID = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+_MONITOR = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+_AUTOMATION = re.compile(r"^[a-z0-9][a-z0-9._-]{0,127}$")
 _WORD = re.compile(r"^[a-z][a-z0-9_]*$")
 _PROCEDURE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,127}$")   # a procedure kind as the registry names it (references.curate), the same form as an Automation's procedureKey
 _KIND = re.compile(r"^[A-Z][A-Za-z0-9]*$")
@@ -135,8 +137,20 @@ def _wakes(wakes: Any, add) -> None:
         add("wakes", "must say what wakes the agent: changes it listens for, a schedule, or both", "missing_line")
         return
     for key in wakes:
-        if key not in ("changes", "schedule", "dispatcher"):
-            add(f"wakes.{key}", "is not a way to wake an agent; use changes, schedule or dispatcher", "unknown_key")
+        if key not in ("changes", "schedule", "dispatcher", "monitor", "stage"):
+            add(f"wakes.{key}", "is not a way to wake an agent; use changes, schedule, dispatcher, monitor or stage", "unknown_key")
+    if "monitor" in wakes:
+        monitor = wakes["monitor"]
+        if not (isinstance(monitor, dict) and set(monitor) == {"id"} and isinstance(monitor["id"], str) and _MONITOR.match(monitor["id"])):
+            add("wakes.monitor", "must be an object with the id of the router monitor whose deliveries start the agent, such as {id: ttab}")
+    if "stage" in wakes:
+        from ..content_item_lifecycle import CONTENT_ITEM_STAGES
+
+        stage = wakes["stage"]
+        if not (isinstance(stage, dict) and "on" in stage and set(stage) <= {"on", "next"}):
+            add("wakes.stage", "must be an object with on (the stage whose entry starts the agent) and optionally next (the stage the engine moves the story to)")
+        elif stage["on"] not in CONTENT_ITEM_STAGES or ("next" in stage and (stage["next"] not in CONTENT_ITEM_STAGES or stage["next"] == stage["on"])):
+            add("wakes.stage", f"on and next must be different board stages, from: {', '.join(CONTENT_ITEM_STAGES)}")
     if "dispatcher" in wakes and wakes["dispatcher"] not in DISPATCHERS:
         add("wakes.dispatcher", f"must name an engine dispatcher that starts the agent's runs, one of: {', '.join(sorted(DISPATCHERS))}")
     if "changes" in wakes and not (isinstance(wakes["changes"], list) and wakes["changes"]):
@@ -248,6 +262,10 @@ def validate_definition(name: str, data: Any) -> list[Problem]:
         add("procedure", "must be the procedure's key as the registry names it: lower-case letters, digits, dots, dashes or underscores")
     if "wakes" in data:
         _wakes(data["wakes"], add)
+    if "automation" in data and not (isinstance(data["automation"], str) and _AUTOMATION.match(data["automation"])):
+        add("automation", "must be the id of the existing automation the definition is registered onto, such as distinctive.ttab")
+    if isinstance(data.get("wakes"), dict) and ({"monitor", "stage"} & set(data["wakes"])) and "automation" not in data:
+        add("automation", "is required when wakes name a monitor or a stage: those triggers belong to an existing automation, which the definition is checked against and registered onto", "missing_line")
     if "serialBy" in data and not (isinstance(data["serialBy"], str) and _SERIAL.match(data["serialBy"])):
         add("serialBy", "must be subject, agent, or key:<name>")
     if "foldedBy" in data and (data["foldedBy"] not in FOLDED_BY or data.get("paid") is not True):

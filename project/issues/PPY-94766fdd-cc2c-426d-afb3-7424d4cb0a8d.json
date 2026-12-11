@@ -3,7 +3,7 @@
   "title": "Registry is the single source for names, help and docs: close the 2026-12-09 audit gaps",
   "description": "## Why\nThe 2026-12-09 audit of origin/develop (9f45cc5c0) against the epic's vision (\"one command surface, one source for help and docs\") found that the CLI and MCP already share one parser, grammar and help renderer, but names, descriptions and docs still live in more than one place. Report: https://claude.ai/artifact/QGENYczoTbz5dA7GqsMRSi (private to Ryan).\n\n## Gaps and the sub-task that closes each\n1. Two command tables use different words. `RegisteredCommand` routes differ from `Verb` words for 11 commands (plus `today:show`, a deliberate exception). → PPY-a7d948\n2. Descriptions are written twice. `RegisteredCommand.description` duplicates `Verb.help`, and only the two reader tools read it. → PPY-179669\n3. Verb naming has no single rule (save-revision/save-draft/save-version, list-versions vs sub-nouns, approve-proposal vs proposals approve, link-reference in two senses). → PPY-142601\n4. 351 wrapped operator verbs have no typed flags. Help says \"Flags: run with --help\", and the flags live in hand-written operator/command_usage.py. → PPY-97e49f\n5. Docs are only partly generated: agent-cli-guide copied twice, provenance written four times, docs/mcp.md hand-lists verbs. → PPY-8d66f6\n6. Lists are hand-copied across Python and TS (CARD_COMMANDS / cardCommands, PAPYRUS_WRITE_DESCRIPTION examples), and the card HTML is an inline TS string. → PPY-10c6b4\n7. The shared core is named after one surface (mcp_tools.py), and four unwired MCP tool tables remain. → PPY-f12a43\n8. No scenario proves the same command line gives the same result on the CLI and on MCP. → PPY-ba7b9f\n\n## Order\nDo PPY-a7d948, PPY-179669 and PPY-142601 first, because renames are free until the release. Then PPY-8d66f6 and PPY-10c6b4 (generation), PPY-f12a43, PPY-ba7b9f, and finally PPY-97e49f (largest, group by group).\nPPY-a7d948 and PPY-142601 touch the same grammar files: run them one after the other, not in parallel.\n\n## Done when\nEvery sub-task is closed and `poetry run pytest src/papyrus_content/command_registry_test.py` plus the CLI/MCP feature suites pass on develop. Nothing is released separately: this ships with the epic's single release (see the epic's \"whole epic before release\" rule).\n\nOut of scope here: MCP Apps panels, a view registry and WebMCP. They follow the release and get their own epic.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -20,11 +20,18 @@
       "text": "Ryan 2026-12-09: no compatibility for old command names. Hard break, per the AGENTS.md clean-breaks rule. Added PPY-8e3e05 to remove the existing Former / 'did you mean' table (219 entries). PPY-142601 amended to add no hints and now waits on PPY-8e3e05.",
       "created_at": "2026-12-09T16:40:57.706177Z",
       "comment_type": "default"
+    },
+    {
+      "id": "fd70b364-72fa-43b4-982a-050e25782b7f",
+      "author": "home",
+      "text": "All nine sub-tasks closed; live in 6.8.0 on all five sites (CLI and MCP verified, Ryan's connector check Dec 11). Closing.",
+      "created_at": "2026-12-11T09:08:09.993018Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T13:40:54.136424Z",
-  "updated_at": "2026-12-09T16:40:57.706410Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T09:08:10.126361Z",
+  "closed_at": "2026-12-11T09:08:10.126330Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

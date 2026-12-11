@@ -1,0 +1,32 @@
+{
+  "id": "PPY-24a00d9e-f149-492e-8c80-70903e6701bd",
+  "title": "images candidates create --url: a safe server fetch for a picture at a web address",
+  "description": "Epic PPY-83bba1, first slice, story 3 of 6. Inventory row 2 (an agent that holds an address, not a file). Needs story 2. PPY-f1e4c4 reuses this fetch; do not write a second one.\n\n## What to build\n`images candidates create --story L --image-type K --url A [--dark-url A2] --credit T [--licence T]`: the same `image_candidate_add` operation with origin `url`. The server fetches the address into the private candidate prefix, runs story 2's checks on the stored bytes and records the candidate with `sourceUrl`.\n\nOne module, `src/papyrus_content/images/safe_fetch.py`, used by this operation and later by PPY-f1e4c4:\n- `https` only.\n- Resolve the host once; refuse loopback, private, link-local (the metadata address included), carrier-grade, multicast and unspecified ranges, IPv4 and IPv6 (and IPv4-mapped IPv6); connect to the address that was checked, with the host name for TLS, so a second lookup cannot change the target.\n- Every redirect goes through the same checks; a repeated address is a loop and is refused.\n- No cookies, no credentials, no forwarded headers; a plain client name.\n- Stream the body and stop at the size limit (story 2's constant); the declared length is not trusted.\n- The type comes from the bytes. SVG is refused from an address: a stranger's SVG can carry script.\n- It runs in the image function (amplify/functions/image-service/), which gets write on the candidate prefix only for this. Not in the tools function.\n- A credit is required and the source address is recorded. The tool records the licence text it is given and decides nothing about copyright.\n- The same address fetched twice with the same bytes is one candidate.\n- `--dry-run` fetches nothing and says what address it would fetch and where the candidate would go.\n\n## Acceptance\nFeature file: features_backend/image-candidate-from-url.feature. The fetcher is tested against a local test server and a fake resolver; no test calls the internet.\n\n```gherkin\nFeature: Bring a picture in from a web address\n  Background:\n    Given I am signed in as an editor of the site and hold no AWS credentials\n\n  Scenario: An agent on the hosted tools brings in a picture by address\n    When an agent runs \"images candidates create --story story-1 --image-type cover-photo --url https://images.example/a.jpg --credit 'Photo: A. Person'\" on the hosted tools\n    Then a candidate with origin \"url\" exists with that credit and source address\n    And its file is under the private candidate prefix and nothing was written under \"media/\"\n    And it records the person, \"mcp\" and the agent's name\n\n  Scenario: The command line gives the same candidate\n    When I run the same command with \"papyrus\"\n    Then the candidate is the same one\n\n  Scenario Outline: An address that must not be fetched\n    When I give the address <address>\n    Then it is refused with \"invalid_input\" and nothing is fetched or stored\n    Examples:\n      | address                                   |\n      | http://images.example/a.jpg               |\n      | https://127.0.0.1/a.jpg                   |\n      | https://169.254.169.254/latest/meta-data/ |\n      | https://[::1]/a.jpg                       |\n      | https://intranet.example (resolves to 10.0.0.5) |\n\n  Scenario: A redirect to a private address\n    Given https://images.example/a.jpg redirects to https://10.0.0.5/a.jpg\n    When I give the first address\n    Then it is refused and the second address is never requested\n\n  Scenario: The name resolves differently the second time\n    Given the resolver answers a public address first and a private address afterwards\n    When I give the address\n    Then the connection goes to the first address only\n\n  Scenario: Too large, the wrong type, or SVG\n    When the address serves a body larger than the limit, an HTML page, or an SVG\n    Then each is refused naming the reason, the partial file is deleted and no candidate exists\n\n  Scenario: No credit\n    When I give an address with no --credit\n    Then it is refused saying a picture from the web needs a credit\n\n  Scenario: Dry run\n    When I add --dry-run\n    Then nothing is fetched and the answer names the address and the candidate prefix\n```\n\n- Docs: docs/images.md (generated), the `add-a-picture` guide, docs/mcp.md; a \"What the fetch refuses\" paragraph in docs/images.md written from the list above.\n- Add a comment on PPY-f1e4c4 naming `safe_fetch` when this merges.\n\nRules for every story of PPY-83bba1: design and reasons are in the epic. Scenarios run the real command path: the hosted side through `call_unified_tool` (src/papyrus_content/mcp_tools.py:175) with a staff principal, the CLI side through the grammar (`grammar_cli`), never a handler called directly; every Then checks what its sentence says. No fallback path and no second way to do the same thing. Every AWS resource and permission is declared in the backend code (amplify/), none by hand. No table scan. DynamoDB rows hold catalog fields only; bytes stay in S3. No model is chosen or called. No model names in the repository. Merges to develop; says in the issue whether it is released.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-99b0d101-64dd-4787-b820-6dc6028eb592",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-f1e4c4f0-1fb3-4a41-a7ec-1d9884ee37f5",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-11T09:40:40.615599Z",
+  "updated_at": "2026-12-11T09:40:53.947145Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

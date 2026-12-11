@@ -96,20 +96,51 @@ def test_the_client_sends_one_newest_first_key_condition_query_and_returns_the_c
     assert variables == {"versionState": "current", "limit": 5, "nextToken": "cursor", "sortBound": {"ge": "2026-12-01T00:00:00.000Z"}}
 
 
-def test_since_today_is_the_start_of_the_day_in_the_zone_papyrus_today_uses(monkeypatch):
+def _evening(monkeypatch):
+    """A clock at 10 PM on 10 December in New York, already 11 December in UTC."""
     from datetime import datetime, timezone
     from . import story_reference_list
 
     class Clock(datetime):
         @classmethod
         def now(cls, tz=None):
-            return datetime(2026, 12, 11, 3, 0, tzinfo=timezone.utc)   # still the evening of 10 December in New York
+            return datetime(2026, 12, 11, 3, 0, tzinfo=timezone.utc)
 
     monkeypatch.setattr(story_reference_list, "datetime", Clock)
-    monkeypatch.setenv("PAPYRUS_PUBLICATION_TIME_ZONE", "America/New_York")
-    assert story_reference_list._since_value("today") == "2026-12-10T05:00:00.000Z"
-    monkeypatch.delenv("PAPYRUS_PUBLICATION_TIME_ZONE")
+
+
+def test_since_today_is_the_start_of_the_day_in_the_zone_papyrus_today_uses(monkeypatch):
+    from . import story_reference_list
+
+    _evening(monkeypatch)
+    assert story_reference_list._since_value("today", "America/New_York") == "2026-12-10T05:00:00.000Z"
     assert story_reference_list._since_value("Today") == "2026-12-11T00:00:00.000Z"
+
+
+def test_the_hosted_path_reads_the_zone_from_its_environment_and_the_command_line_asks_the_site(monkeypatch):
+    from . import story_reference_list
+
+    monkeypatch.setenv("PAPYRUS_PUBLICATION_TIME_ZONE", "America/New_York")
+    asked = IndexOnlyClient({}, time_zone="Europe/London")
+    assert story_reference_list.list_time_zone(asked, "today", hosted=True) == "America/New_York"
+    assert asked.other_calls == []
+    monkeypatch.delenv("PAPYRUS_PUBLICATION_TIME_ZONE")
+    assert story_reference_list.list_time_zone(asked, "today", hosted=False) == "Europe/London"
+    assert asked.other_calls == [("graphql", "schedule_settings")]
+    assert story_reference_list.list_time_zone(asked, "7d", hosted=False) is None   # no ask unless the list says today
+    assert len(asked.other_calls) == 1
+    assert story_reference_list.list_time_zone(IndexOnlyClient({}), "today", hosted=False) is None   # a site that names no zone: the hosted default
+
+
+def test_the_command_line_lists_since_today_in_the_sites_day_with_no_local_zone(monkeypatch):
+    monkeypatch.delenv("PAPYRUS_PUBLICATION_TIME_ZONE", raising=False)
+    _evening(monkeypatch)
+    rows = {("referencesByNewsroomFeedForList", "references"): [reference("evening", "2026-12-11T01:00:00.000Z"), reference("afternoon", "2026-12-10T20:00:00.000Z"),
+                                                       reference("yesterday", "2026-12-10T04:00:00.000Z")]}
+    staff = StaffReads(IndexOnlyClient(rows, time_zone="America/New_York"), single_publication=True)
+    assert staff.groups is None
+    listed = run_command(EDITOR, "references list", {"since": "today"}, staff=staff)["references"]
+    assert [row["lineageId"] for row in listed] == ["evening", "afternoon"]
 
 
 def test_the_command_line_has_no_groups_and_lists_without_the_hosted_staff_check():

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from contextlib import nullcontext
 import urllib.error
 import urllib.request
 from typing import Any
@@ -21,6 +22,8 @@ from papyrus_content.navigation_commands import server_site_names, site_entry_fo
 from papyrus_content.operator_errors import GraphQLRequestError
 from papyrus_content.search_document.store import reader_from_environment
 from papyrus_content.staff_groups import claim_groups, id_token_claims, is_site_admin
+from papyrus_content.tenancy import is_shared_stack
+from papyrus_content.tenant_context import TenantContext, TenantContextRefusal, acting_for, build_tenant_context
 
 def id_token_groups(token: str) -> frozenset[str]:
     """The ``cognito:groups`` of the caller's ID token. The CMS verified the token before it reached this function, and only the site's compute role can
@@ -77,6 +80,19 @@ def usage(error: BaseException) -> str:
     return getattr(error, "papyrus_usage", "")
 
 
+def shared_stack_tenant(id_token: str) -> TenantContext | None:
+    """The tenant a staff call acts for on a shared stack: the one its session's tenant claims name (docs/multi-tenancy.md), never the environment or the
+    arguments. A session with no tenant claim, or claims naming two tenants, is refused. None on a dedicated stack, which keeps its fixed tenant."""
+    if not is_shared_stack():
+        return None
+    return build_tenant_context({"claims": id_token_claims(id_token)})
+
+
+def scope(acting: TenantContext | None):
+    """Runs the call for its tenant on a shared stack, so everything below it (the search document, a deleted Story's removal) reads ``current_tenant_context``."""
+    return acting_for(acting) if acting is not None else nullcontext()
+
+
 def handler(event: dict, context: Any) -> dict:
     unified = isinstance(event, dict) and event.get("name") in UNIFIED_TOOLS
     try:
@@ -86,18 +102,24 @@ def handler(event: dict, context: Any) -> dict:
         if not isinstance(raw, dict):
             return _failure("unauthorized", "A verified site identity is required.")
         kind = raw.get("kind")
-        staff, reader = None, None
+        staff, reader, acting = None, None, None
         if kind == "staff" and isinstance(raw.get("subject"), str) and raw["subject"] and isinstance(raw.get("idToken"), str) and raw["idToken"]:
             if set(raw) - {"kind", "subject", "idToken", "expiresAt"}:
                 return _failure("invalid_request", "The identity is malformed.")
             principal = Principal("staff", raw["subject"], is_agent=True)
             endpoint = os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT", "")
-            tenant = os.environ.get("PAPYRUS_TENANT_ID", "").strip() or None
-            single_publication = os.environ.get("PAPYRUS_SINGLE_PUBLICATION_BACKEND") == "true"
+            acting = shared_stack_tenant(raw["idToken"])
+            if acting is None:
+                tenant = os.environ.get("PAPYRUS_TENANT_ID", "").strip() or None
+                single_publication = os.environ.get("PAPYRUS_SINGLE_PUBLICATION_BACKEND") == "true"
+            else:   # a shared stack serves several publications and never declares one
+                tenant, single_publication = acting.tenant_id, False
             staff = StaffReads(UserPoolClient(endpoint, raw["idToken"], tenant), single_publication=single_publication)
             staff.available_commands = hosted_commands(os.environ, tenant=tenant, single_publication=single_publication)
-            staff.groups = id_token_groups(raw["idToken"])
-            staff.search_store = reader_from_environment()
+            # A shared stack's roles are the session's tenant claims (Cognito groups give nothing there); a dedicated stack keeps its groups.
+            staff.groups = id_token_groups(raw["idToken"]) if acting is None else frozenset(acting.roles)
+            with scope(acting):
+                staff.search_store = reader_from_environment()   # on a shared stack, the document of the session's tenant and no other
             staff.search_document_not_wired = staff.search_store is None
             # Who the site's admin is: the system reads need it.
             staff.site_admin = is_site_admin(id_token_claims(raw["idToken"]), tenant)
@@ -117,17 +139,21 @@ def handler(event: dict, context: Any) -> dict:
         else:
             return _failure("unauthorized", "A verified site identity is required.")
         if event.get("operation") == "list" and set(event) <= {"operation", "principal"}:
-            return {"tools": list_tools(principal, staff=staff, reader=reader)}
+            with scope(acting):
+                return {"tools": list_tools(principal, staff=staff, reader=reader)}
         if event.get("operation") != "call" or not isinstance(event.get("name"), str) or not isinstance(event.get("arguments"), dict):
             return _failure("invalid_request", "The request is malformed.")
         meta: dict = {}
-        result = call_tool(principal, event["name"], event["arguments"], staff=staff, reader=reader, meta=meta)
+        with scope(acting):
+            result = call_tool(principal, event["name"], event["arguments"], staff=staff, reader=reader, meta=meta)
         extra = {"_meta": meta} if meta else {}
         if result.get("ok") is False or (kind == "reader" and result.get("statusCode", 500) >= 400):
             return {"isError": True, "content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result, **extra}
         return {"content": [{"type": "text", "text": json.dumps(result, default=str)}], "structuredContent": result, **extra}
     except ToolForbidden as error:
         return _failure("forbidden", str(error), unified=unified, usage=usage(error))
+    except TenantContextRefusal:
+        return _failure("forbidden", "This session acts for no publication on this site.", unified=unified)
     except PermissionError as error:
         return _failure("forbidden", "This identity cannot use that tool.", unified=unified, usage=usage(error))
     except ToolError as error:

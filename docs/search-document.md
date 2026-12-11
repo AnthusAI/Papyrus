@@ -3,7 +3,8 @@
 Specifications: [the search chapter](../features_backend/search/README.md) lists the features that prove what this page describes, in reading order.
 
 `papyrus stories search` and `references search` (on the hosted `papyrus` tool as well) answer from one
-derived document per site, kept in the site's storage bucket. Every dedicated site has it, whatever its agents flag and tenant id (PPY-27f8fb). They do not scan a table, and they have no time budget to run out of. This page describes the
+derived document per site, kept in the site's storage bucket. Every site has it, whatever its agents flag and tenant id (PPY-27f8fb); a shared stack keeps one per
+tenant ([below](#one-document-per-tenant-on-a-shared-stack), PPY-a1861c). They do not scan a table, and they have no time budget to run out of. This page describes the
 document, how it is ranked, how fresh it is, how to build it, and who may read and write it (PPY-388a28, step c of PPY-6326a5).
 
 ## What it holds
@@ -15,7 +16,7 @@ lost.
 |---|---|
 | `search/v1/stories/NN.json.gz` (`NN` is `00` to `15`) | One entry for each Story: its head version. |
 | `search/v1/references/NN.json.gz` (`NN` is `00` to `63`) | One entry for each current Reference that is in a feed (accepted, pending or rejected; not archived). |
-| `search/v1/built.json` | `{"schema": 1, "builtAt": ..., "counts": {...}}`, written by the rebuild. Until it exists the four commands answer that search is not built. |
+| `search/v1/built.json` | `{"schema": 1, "builtAt": ..., "counts": {...}, "by": "rebuild"}`, written by the rebuild (`"by": "stream"` on a shared stack, below). Until it exists the four commands answer that search is not built. |
 
 A shard is gzipped JSON: `{"schema": 1, "kind": "stories", "shard": 3, "entries": {"<lineageId>": {...}}}`. A lineage lives in shard
 `int(sha1(lineageId)[:8], 16) % shards`, so one change rewrites one shard. A shard may be at most 8 MiB uncompressed (about 5,000 References at 1.5 KB each is 7 MB;
@@ -28,6 +29,37 @@ letters also matches the start of a longer word (the same rule as the References
 the document: filtering 30,000 entries takes about 30 ms.
 
 Rows the commands return never carry text. `matchedIn` says whether each search matched in the `title` fields or the `text`.
+
+## One document per tenant on a shared stack
+
+A shared stack serves several publications from one set of tables; what keeps them apart is each row's `tenantId` and the tenant-prefixed keys
+([multi-tenancy](multi-tenancy.md)). The search document is a derived copy of rows, so it keeps the same boundary: one document per tenant, under
+`search/v1/<tenant>/` (`search/v1/<tenant>/stories/NN.json.gz`, `.../references/NN.json.gz`, `.../built.json`), never one document filtered at read time, where a
+filter bug would show one publication another's unpublished Stories. `search_document.document_prefix(tenant)` is the one place the key is made:
+
+- A **dedicated** stack keeps `search/v1/` exactly, whatever its tenant id, so no live site's keys change and nothing rebuilds.
+- A **shared** stack puts the tenant in the key, and a read or write that names no tenant raises `SearchDocumentTenantRequired`. There is no default tenant.
+
+Where the tenant comes from, never the request body or the environment:
+
+- **Stream consumer.** It serves every tenant. Each record goes to its own tenant's document: a Story by its row's `tenantId`, a Reference by the tenant its
+  corpus-prefixed feed key names (`<tenant>.knowledge-corpus-...#rated`, `tenant_knowledge_keys.tenant_of_corpus_key`), taken from the image the change is about. A
+  record that names no tenant, a Story whose old and new rows name different tenants, or a Reference whose `tenantId` disagrees with its feed key is logged and skipped;
+  it is never written to another tenant's document. A Reference's text is read with a site client for the record's tenant.
+- **Hosted tools function.** The tenant is the session's tenant claim (`build_tenant_context` over the verified ID token's claims); a session with no tenant claim, or
+  claims naming two tenants, is refused before anything is read. The call runs inside `acting_for`, so the reader (`reader_from_environment`, one per tenant the
+  container has served) and a deleted Story's removal both use `current_tenant_context()`. The caller's roles are its tenant claims (a shared stack gives Cognito groups
+  nothing), and `stories search` and `references search` are offered wherever the bucket is wired (`hosted_commands.TENANT_DOCUMENT_SEARCH`): the References in the
+  document were routed by their tenant-prefixed feed keys, so they are the caller's own.
+- **Rebuild.** `papyrus --auth iam system search-document rebuild --tenant <id> [--write]` rebuilds one tenant's document, reading through a tenant client and only that
+  tenant's `<tenant>.knowledge-corpus-...` corpora. Without a tenant (`--tenant`, `PAPYRUS_TENANT_ID` or the named site's) it refuses before reading anything; there is no
+  rebuild of every tenant at once. On a dedicated stack `--tenant` may name only the stack's fixed tenant (`PAPYRUS_TENANT_ID`); any other is refused, as an explicit
+  tenant is everywhere ([multi-tenancy](multi-tenancy.md#tenant-context-in-functions)).
+
+**How a tenant's document becomes built.** A shared stack has no post-deploy build (it would need a setting on content-actions, whose environment is at its budget, and
+one build per tenant). It needs none: the stack's Item stream and consumer are wired before it holds any tenant's rows, so every row passes through the stream, and there
+is nothing earlier to backfill. The first write the stream makes to a tenant's document also writes that tenant's `built.json` (`"by": "stream"`), once per tenant per
+container. A tenant with no Story or Reference yet has no document, and search says it is not built, naming the rebuild with `--tenant`.
 
 ## Keeping it current
 
@@ -99,8 +131,13 @@ the hosted tool) answer `unavailable` with the instruction to run the rebuild.
 - **Stream consumer:** `s3:GetObject` and `PutObject` on `search/v1/*`, `ListBucket` for that prefix only, `GetObject` on the ModelAttachment bodies
   (`newsroom/payloads/*`), the site API fields `getReferenceAttachment` and `listModelAttachmentsByOwnerRoleAndSortKey`, and the Item stream.
 - **Tools function:** `GetObject` on `search/v1/*` and `ListBucket` for that prefix (without it a missing shard answers 403, not 404), and `PutObject` on
-  `search/v1/stories/*` only, so a deleted Story leaves the document at once (`search_document.remove_story`). 1024 MB of memory holds the entries. The function
-  reads the caller's groups from the verified ID token and refuses a caller who is neither `editor` nor `admin`.
+  `search/v1/stories/*` only (`search/v1/*/stories/*` on a shared stack: every tenant's Stories' shards), so a deleted Story leaves the document at once
+  (`search_document.remove_story`). The grants name `search/v1/*`, which covers every tenant's prefix on a shared stack; the code keeps the tenant boundary, as the
+  tenant-prefixed keys do for the rows. 1024 MB of memory holds the entries. The function
+  reads the caller's groups from the verified ID token (on a shared stack, its tenant claims) and refuses a caller who is neither `editor` nor `admin`.
 - **Signed-in command line:** the storage rule `search/*` lets editors and admins read, with their identity-pool credentials. The command line has no write access;
   where the Item stream's REMOVE event will take a deleted Story out within seconds, it says so.
-- Only a dedicated site with a tenant id that runs the always-on feeds gets the consumer and the grants. Elsewhere the four tools are not offered.
+- Every site gets the consumer and the grants from its second deploy on (`itemStreamPlan` in `amplify/functions/search-document/wire.ts`); the first deploy (bootstrap
+  stage) leaves them out, so a shared stack's first create stays inside CloudFormation's per-operation resource limit. On a shared stack the consumer's name is the
+  shared tier's own (`amplify/shared-stack/isolation.ts` renames every function), so the word index's consumer names it by the function's deployed name, not the literal
+  `papyrus-<site>-search-document` a dedicated site uses. A shared stack adds no setting to content-actions and no post-deploy build.

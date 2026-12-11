@@ -29,14 +29,33 @@ def _invalid(message: str, field: str | None = None) -> Exception:
     return InvalidArgument(message, field=field)
 
 
-def _since_value(since: str | None) -> str | None:
-    if not since:
+def _is_today(since: str | None) -> bool:
+    return bool(since) and str(since).strip().lower() == "today"
+
+
+def list_time_zone(client: Any, since: str | None, *, hosted: bool) -> str | None:
+    """The site's own time zone (its publication.timeZone) for ``--since today``, or None when ``since`` is not ``today`` or the site names no zone.
+
+    The hosted tools function carries the setting in its environment. The command line has none, so it asks the site: ``schedule_settings`` is the site's one read of
+    its publication time zone (the source scheduling uses), a single read that touches no table (PPY-5efa87)."""
+    if not _is_today(since):
         return None
-    if str(since).strip().lower() == "today":   # the start of the site's day, in the zone `papyrus today` uses (the publication's time zone, else its default)
-        from .today import day_bounds
+    if hosted:
         from .today_attention import site_time_zone
 
-        return day_bounds(None, site_time_zone(os.environ), datetime.now(timezone.utc))["start"]
+        return site_time_zone(os.environ)
+    from .story_schedule import call_remote
+
+    return (call_remote(client, "schedule_settings", {}).get("timeZone") or "").strip() or None
+
+
+def _since_value(since: str | None, time_zone: str | None = None) -> str | None:
+    if not since:
+        return None
+    if _is_today(since):   # the start of the site's day, in the zone `papyrus today` uses (the publication's time zone, else UTC)
+        from .today import day_bounds
+
+        return day_bounds(None, time_zone, datetime.now(timezone.utc))["start"]
     moment = search_query.since_moment(str(since), datetime.now(timezone.utc))
     return search_query.iso(moment).replace("Z", ".000Z")
 
@@ -58,8 +77,9 @@ def _story_is_listed(client: Any):
     return lambda row: (row.get("versionState") in (None, "current") and is_story_item_type(row.get("type")) and (not tenant or row.get("tenantId") in (None, tenant)))
 
 
-def story_list_page(client: Any, *, stage: str | None, status: str | None, type: str | None, since: str | None, limit: int | None, next_token: str | None) -> dict:
-    sort_at_least = _since_value(since)
+def story_list_page(client: Any, *, stage: str | None, status: str | None, type: str | None, since: str | None, limit: int | None, next_token: str | None,
+                    time_zone: str | None = None) -> dict:
+    sort_at_least = _since_value(since, time_zone)
     if stage and (type or status):
         raise _invalid(f"Invalid argument: stage. Name a stage alone, or a type with a status. {SEARCH_POINTER}", field="stage")
     if bool(type) != bool(status):
@@ -87,12 +107,13 @@ def _reference_entry(row: Mapping[str, Any]) -> dict[str, Any]:
             "prediction": float(prediction) if isinstance(prediction, (int, float)) and not isinstance(prediction, bool) else None}
 
 
-def reference_list_page(client: Any, *, status: str | None, since: str | None, sort: str | None, limit: int | None, next_token: str | None) -> dict:
+def reference_list_page(client: Any, *, status: str | None, since: str | None, sort: str | None, limit: int | None, next_token: str | None,
+                        time_zone: str | None = None) -> dict:
     from .editorial_context import hosted_publication
     from .tenant_knowledge_keys import REFERENCE_FEED_KEY, global_key
 
     sort = sort or "recent"
-    sort_at_least = _since_value(since)
+    sort_at_least = _since_value(since, time_zone)
     if sort == "prediction":
         if status not in (None, "pending"):
             raise _invalid(f"Invalid argument: status. Sorted by prediction a list holds the pending References. {SEARCH_POINTER}", field="status")

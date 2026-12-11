@@ -10,6 +10,7 @@ import time
 from typing import Any
 
 from .staff_groups import STAFF_GROUPS, claim_groups
+from .tenancy import is_shared_stack
 
 PRIMARY_LANGUAGE_TTL_SECONDS = 600.0
 _PRIMARY_LANGUAGE: dict[Any, tuple[float, str]] = {}
@@ -35,10 +36,11 @@ class StaffDiscovery:
     search_document_not_wired: bool = False
 
     def story_list(self, principal, *, stage=None, status=None, type=None, since=None, limit=20, nextToken=None) -> dict:
-        from .story_reference_list import story_list_page
+        from .story_reference_list import list_time_zone, story_list_page
 
         self._require_staff(principal)
-        return story_list_page(self.client, stage=stage, status=status, type=type, since=since, limit=limit, next_token=nextToken)
+        return story_list_page(self.client, stage=stage, status=status, type=type, since=since, limit=limit, next_token=nextToken,
+                               time_zone=list_time_zone(self.client, since, hosted=self.groups is not None))
 
     def story_search(self, principal, *, query, stage=None, status=None, type=None, section=None, minStars=None, since=None, includeArchived=False,
                      language=None, sort="quality", limit=20, nextToken=None) -> dict:
@@ -46,7 +48,7 @@ class StaffDiscovery:
                                                               includeArchived=includeArchived, language=language), sort, limit, nextToken)
 
     def reference_list(self, principal, *, status=None, since=None, sort=None, limit=20, nextToken=None, backend=None) -> dict:
-        from .story_reference_list import reference_list_page
+        from .story_reference_list import list_time_zone, reference_list_page
 
         if backend is not None:   # --backend is the command line's choice of where to list from; the grammar takes it out before the tool runs
             from .command_runner import InvalidArgument
@@ -54,7 +56,8 @@ class StaffDiscovery:
             raise InvalidArgument("Invalid argument: backend. It is only available on the command line.", field="backend")
         self._require_staff(principal)
         self._reference_scope()
-        return reference_list_page(self.client, status=status, since=since, sort=sort, limit=limit, next_token=nextToken)
+        return reference_list_page(self.client, status=status, since=since, sort=sort, limit=limit, next_token=nextToken,
+                                   time_zone=list_time_zone(self.client, since, hosted=self.groups is not None))
 
     def _require_staff(self, principal) -> None:
         from .command_runner import ToolForbidden
@@ -82,13 +85,18 @@ class StaffDiscovery:
             if self.search_document_not_wired:   # a hosted site whose search document bucket is not wired yet: the command is offered and says so
                 raise SearchNotBuilt("Search is not built on this site yet; an operator runs papyrus system search-document rebuild --write.")
             store = reader_for_cli()   # the command line: the storage bucket's access rule decides who may read
-        if kind == "references":
+        if kind == "references" and not is_shared_stack():
+            # A shared stack's document is the caller's tenant's own (search_document.document_prefix), built from rows routed by their tenant-prefixed
+            # feed keys, so its References are that tenant's whatever the rows' own keys say; elsewhere the backend must show it owns them.
             self._reference_scope()
         if filters.get("language") is not None:
             if not isinstance(filters["language"], str) or not filters["language"].strip():
                 raise InvalidArgument("Invalid argument: language.", field="language")
             filters["language"] = filters["language"].strip()
         if store.built() is None:
+            tenant = getattr(store, "tenant", None) if is_shared_stack() else None
+            if tenant:
+                raise SearchNotBuilt(f"Search is not built for this publication yet; an operator runs papyrus system search-document rebuild --tenant {tenant} --write.")
             raise SearchNotBuilt("Search is not built on this site yet; an operator runs papyrus system search-document rebuild --write.")
         if filters.get("section"):
             section = find_section(self.client, filters["section"])

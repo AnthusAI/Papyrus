@@ -72,7 +72,7 @@ ROLES_WORKFLOW = "role-stack-deploy"
 ROLES_WORKFLOW_URL = "https://github.com/AnthusAI/Papyrus/actions/workflows/role-stack-deploy.yml"
 
 CHANGE_SET_PREFIX = "papyrus-release-"
-CODE_KEY = re.compile(r"^papyrus-monitoring/(router-|operator-|email-)?[0-9a-f]{64}\.zip$")
+CODE_KEY = re.compile(r"^papyrus-monitoring/(router-|operator-|email-|agent-runtime-)?[0-9a-f]{64}\.zip$")
 BUCKET = re.compile(r"^[a-z0-9][a-z0-9.-]{2,62}$")
 
 # Stack states: where a change may start, and where it must not.

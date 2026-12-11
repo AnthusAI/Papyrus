@@ -22,14 +22,65 @@ REGION_VARIABLE = "AWS_REGION"
 SECONDS_KEPT_FOR_THE_ANSWER = 20   # the runtime stops this long before the Lambda does, so its answer always arrives and no run outlives its message
 SECONDS_WITHOUT_A_DEADLINE = 840
 RUNNER_FUNCTION_NAME = "papyrus-procedure-runner"
+SWITCH_PARAMETER = "/papyrus/agent-runtime/switch"
+LAMBDA_FUNCTION_VARIABLE = "AWS_LAMBDA_FUNCTION_NAME"
+SECONDS_A_SWITCH_IS_KEPT = 60
 
 
 class RunRaisedOnAgentCore(RuntimeError):
     """The runtime's run raised, or the runtime could not be reached: the wake's message must stay on the queue."""
 
 
-def sites_on_agentcore(environment: Mapping[str, str]) -> frozenset[str]:
-    return frozenset(site.strip() for site in (environment.get(SITES_VARIABLE) or "").split(",") if site.strip())
+def switch_from_environment(environment: Mapping[str, str]) -> tuple[str, frozenset[str]] | None:
+    """The runtime and the switched sites when the runner's own environment names them; None when it names neither."""
+    if RUNTIME_ARN_VARIABLE not in environment and SITES_VARIABLE not in environment:
+        return None
+    return environment.get(RUNTIME_ARN_VARIABLE) or "", sites_named(environment.get(SITES_VARIABLE))
+
+
+def sites_named(text: Any) -> frozenset[str]:
+    return frozenset(site.strip() for site in (text if isinstance(text, str) else "").split(",") if site.strip())
+
+
+def read_switch_parameter() -> str | None:
+    import boto3  # provided by the Lambda image
+
+    client = boto3.client("ssm")
+    try:
+        return client.get_parameter(Name=SWITCH_PARAMETER)["Parameter"]["Value"]
+    except client.exceptions.ParameterNotFound:
+        return None
+
+
+class Switch:
+    """Which sites run on AgentCore, and in which runtime. The release writes it as one parameter (`SWITCH_PARAMETER`, the papyrus-agent-runtime
+    stack); the runner reads it at most once a minute. The runner's own environment, when it names a runtime or sites, is used instead. A
+    parameter that does not exist, cannot be read or is not well formed switches nothing: the wake runs in the Lambda."""
+
+    def __init__(self, read: Callable[[], str | None] = read_switch_parameter, now: Callable[[], float] = time.time):
+        self._read, self._now, self._kept, self._kept_at = read, now, ("", frozenset()), None
+
+    def current(self, environment: Mapping[str, str]) -> tuple[str, frozenset[str]]:
+        from_environment = switch_from_environment(environment)
+        if from_environment is not None:
+            return from_environment
+        if not environment.get(LAMBDA_FUNCTION_VARIABLE):
+            return "", frozenset()   # only the deployed runner reads the release's parameter; a test or a person's shell asks nothing of the account
+        if self._kept_at is None or self._now() - self._kept_at >= SECONDS_A_SWITCH_IS_KEPT:
+            self._kept, self._kept_at = self._parsed(), self._now()
+        return self._kept
+
+    def _parsed(self) -> tuple[str, frozenset[str]]:
+        try:
+            document = json.loads(self._read() or "{}")
+            runtime_arn = document.get("runtimeArn") if isinstance(document, dict) else None
+            return (runtime_arn, sites_named(document.get("sites"))) if isinstance(runtime_arn, str) else ("", frozenset())
+        except Exception as unreadable:
+            print(json.dumps({"agentcoreSwitch": "unreadable", "error": f"{type(unreadable).__name__}: {unreadable}"}))
+            return "", frozenset()
+
+
+SWITCH = Switch()
 
 
 def wake_and_site_of(event: Any) -> tuple[str, str] | None:
@@ -50,9 +101,13 @@ def wake_and_site_of(event: Any) -> tuple[str, str] | None:
     return wake_key, site
 
 
-def runs_on_agentcore(event: Any, environment: Mapping[str, str]) -> bool:
+def runtime_for(event: Any, environment: Mapping[str, str], switch: Switch | None = None) -> str | None:
+    """The runtime that runs this wake, or None when it runs in the Lambda."""
     wake_and_site = wake_and_site_of(event)
-    return bool(wake_and_site and environment.get(RUNTIME_ARN_VARIABLE) and wake_and_site[1] in sites_on_agentcore(environment))
+    if not wake_and_site:
+        return None
+    runtime_arn, sites = (switch or SWITCH).current(environment)
+    return runtime_arn if runtime_arn and wake_and_site[1] in sites else None
 
 
 def session_id_for(wake_key: str) -> str:
@@ -70,7 +125,7 @@ def invoke_runtime(runtime_arn: str, session_id: str, payload: bytes, *, read_ti
     return response["response"].read()
 
 
-def forward(event: Any, context: Any, *, environment: Mapping[str, str], invoke: Callable[..., bytes] = invoke_runtime,
+def forward(event: Any, context: Any, *, runtime_arn: str, invoke: Callable[..., bytes] = invoke_runtime,
             now: Callable[[], float] = time.time) -> dict:
     """Send the queue's event to the runtime and return the run's result. One attempt: a second would run the procedure's actions again."""
     wake_key, site = wake_and_site_of(event)
@@ -78,7 +133,7 @@ def forward(event: Any, context: Any, *, environment: Mapping[str, str], invoke:
     session_id = session_id_for(wake_key)
     payload = json.dumps({"event": event, "deadlineEpoch": now() + seconds_left - SECONDS_KEPT_FOR_THE_ANSWER}).encode("utf-8")
     try:
-        answer = json.loads(invoke(environment[RUNTIME_ARN_VARIABLE], session_id, payload, read_timeout_seconds=seconds_left))
+        answer = json.loads(invoke(runtime_arn, session_id, payload, read_timeout_seconds=seconds_left))
     except Exception as unreachable:
         raise RunRaisedOnAgentCore(f"the AgentCore runtime did not answer for {site} (session {session_id}): {type(unreachable).__name__}: {unreachable}") from unreachable
     if not isinstance(answer, dict) or answer.get("raised") is not False or not isinstance(answer.get("result"), dict):

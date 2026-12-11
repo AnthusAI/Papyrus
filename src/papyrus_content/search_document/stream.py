@@ -3,6 +3,10 @@
 It reads the Item stream directly and the Reference stream through the word index's consumer (``change_feed_relay.relay_to``), so the Reference stream
 gains no reader. Each record becomes at most one change to one entry; the changes of a batch are grouped by shard and written once per shard. A failed
 shard reports every one of its records for a retry, and the writes are idempotent, so a retried batch is harmless.
+
+On a shared stack the tables hold every tenant's rows, so each record goes to its own tenant's document (``document_prefix``): a Story by the row's
+``tenantId``, a Reference by the tenant its corpus-prefixed feed key names (``<tenant>.knowledge-corpus-...#rated``). A record that names no tenant, or
+names two, is logged and skipped; it is never written to another tenant's document. A dedicated stack has one document and keeps its keys.
 """
 from __future__ import annotations
 
@@ -14,6 +18,8 @@ from typing import Any, Callable
 from papyrus_knowledge_query.reference_words import deserialize_image, is_indexed
 
 from ..content_item_lifecycle import is_story_item_type
+from ..tenancy import TenantError, is_shared_stack, validate_tenant_id
+from ..tenant_knowledge_keys import tenant_of_corpus_key
 from .entries import needs_text, reference_entry, shard_of, story_entry
 from .store import SearchDocumentWriter
 
@@ -58,14 +64,48 @@ def _reference_change(old: dict[str, Any] | None, new: dict[str, Any] | None, se
     return None
 
 
+def record_tenant(kind: str, old: dict[str, Any] | None, new: dict[str, Any] | None) -> str | None:
+    """The tenant whose document a shared stack's record belongs to, or None when the record cannot be shown to belong to exactly one tenant.
+
+    A Story is its row's ``tenantId``. A Reference is the tenant its feed key names (the key of the image the change is about: the new one while it is in
+    a feed, else the old one); a ``tenantId`` on the row that names a different tenant makes the record ambiguous, so it names none."""
+    if kind == "stories":
+        tenants = {row.get("tenantId") for row in (old, new) if row is not None}
+        named = next(iter(tenants)) if len(tenants) == 1 else None
+    else:
+        source = new if new is not None and new.get("feedStateKey") else old
+        named = tenant_of_corpus_key((source or {}).get("feedStateKey"))
+        stamped = {row.get("tenantId") for row in (old, new) if row is not None and row.get("tenantId")}
+        if stamped and stamped != {named}:
+            named = None
+    if not isinstance(named, str) or not named:
+        return None
+    try:
+        return validate_tenant_id(named)
+    except TenantError:
+        return None
+
+
 def stream_handler(event: dict[str, Any], context: Any = None, *, writer: SearchDocumentWriter | None = None, text_reader: Callable[[dict[str, Any]], str | None] | None = None,
                    tenant: str | None = None, previous_reader: Callable[[str], dict[str, Any] | None] | None = None) -> dict[str, list[dict[str, str]]]:
-    """The Lambda entry. Returns ``{"batchItemFailures": [...]}`` naming the records of every shard that could not be written."""
+    """The Lambda entry. Returns ``{"batchItemFailures": [...]}`` naming the records of every shard that could not be written.
+
+    ``writer`` is the site's document on a dedicated stack. On a shared stack it names no tenant, and each tenant's records are written through
+    ``writer.for_tenant``; ``tenant`` (the dedicated stack's fixed tenant) is not used there."""
     writer = writer or SearchDocumentWriter.from_environment()
-    tenant = tenant if tenant is not None else (os.environ.get("PAPYRUS_TENANT_ID") or "")
-    text_reader = text_reader or _environment_text_reader(writer)
-    previous_reader = previous_reader or _stored_entry(writer)
-    changes: dict[str, list[dict[str, Any]]] = {"stories": [], "references": []}
+    shared = is_shared_stack()
+    if not shared:
+        tenant = tenant if tenant is not None else (os.environ.get("PAPYRUS_TENANT_ID") or "")
+    writers: dict[str | None, SearchDocumentWriter] = {}
+
+    def writer_of(owner: str | None) -> SearchDocumentWriter:
+        if owner not in writers:
+            writers[owner] = writer.for_tenant(owner) if owner is not None else writer
+        return writers[owner]
+
+    text_readers: dict[str | None, Callable[[dict[str, Any]], str | None]] = {}
+    previous_readers: dict[str | None, Callable[[str], dict[str, Any] | None]] = {}
+    changes: dict[tuple[str | None, str], list[dict[str, Any]]] = {}
     unreadable: list[dict[str, str]] = []
     for record in event.get("Records") or []:
         sequence = (record.get("dynamodb") or {}).get("SequenceNumber")
@@ -76,26 +116,57 @@ def stream_handler(event: dict[str, Any], context: Any = None, *, writer: Search
             images = record.get("dynamodb") or {}
             old, new = deserialize_image(images.get("OldImage")), deserialize_image(images.get("NewImage"))
             row = new or old or {}
-            if tenant and row.get("tenantId") and row["tenantId"] != tenant:
-                continue
             if kind == "stories" and not is_story_item_type(row.get("type")):
                 continue
-            change = (_story_change(old, new, sequence) if kind == "stories"
-                      else _reference_change(old, new, sequence, text_for=text_reader, previous_for=previous_reader))
+            owner: str | None = None
+            if shared:
+                owner = record_tenant(kind, old, new)
+                if owner is None:
+                    LOGGER.warning("search document: %s record %s names no single tenant on a shared stack; skipped", kind, sequence)
+                    continue
+            elif tenant and row.get("tenantId") and row["tenantId"] != tenant:
+                continue
+            if kind == "stories":
+                change = _story_change(old, new, sequence)
+            else:
+                if owner not in text_readers:
+                    text_readers[owner] = text_reader or _environment_text_reader(writer_of(owner))
+                    previous_readers[owner] = previous_reader or _stored_entry(writer_of(owner))
+                change = _reference_change(old, new, sequence, text_for=text_readers[owner], previous_for=previous_readers[owner])
             if change is not None:
-                changes[kind].append(change)
+                changes.setdefault((owner, kind), []).append(change)
         except Exception:   # noqa: BLE001 - a record that cannot be understood is reported alone
             LOGGER.exception("search document: record failed")
             if not sequence:
                 raise
             unreadable.append({"itemIdentifier": str(sequence)})
     failures = {item["itemIdentifier"]: item for item in unreadable}
-    for kind, group in changes.items():
-        if group:
-            for sequences in writer.apply(kind, group).values():
-                failures.update({number: {"itemIdentifier": number} for number in sequences})
+    failed_tenants: set[str | None] = set()
+    for (owner, kind), group in changes.items():
+        for sequences in writer_of(owner).apply(kind, group).values():
+            failed_tenants.add(owner)
+            failures.update({number: {"itemIdentifier": number} for number in sequences})
+    if shared:
+        for owner in {owner for owner, _ in changes} - failed_tenants:
+            _mark_built(writer_of(owner))
     LOGGER.info("search document: %d records, %d changes, %d failed", len(event.get("Records") or []), sum(len(group) for group in changes.values()), len(failures))
     return {"batchItemFailures": list(failures.values())}
+
+
+#: The shared-stack documents this container has seen marked as built, so the marker is asked for once per tenant, not once per batch.
+_MARKED: set[tuple[str, str]] = set()
+
+
+def _mark_built(writer: SearchDocumentWriter) -> None:
+    """A shared stack's tenant document is built by its stream: the stream is wired before the stack holds any tenant's rows (docs/multi-tenancy.md), so
+    every row passes through it and there is nothing earlier to rebuild. The first write to a tenant's document writes its marker, so search answers
+    from it instead of saying it is not built. ``papyrus --tenant <id> system search-document rebuild --write`` rebuilds one tenant's document."""
+    key = (writer.bucket, writer.prefix)
+    if key in _MARKED:
+        return
+    if not writer.is_built():
+        writer.write_built_marker({}, by="stream")
+    _MARKED.add(key)
 
 
 def _stored_entry(writer: SearchDocumentWriter) -> Callable[[str], dict[str, Any] | None]:
@@ -111,7 +182,8 @@ def _stored_entry(writer: SearchDocumentWriter) -> Callable[[str], dict[str, Any
 
 
 def _environment_text_reader(writer: SearchDocumentWriter) -> Callable[[dict[str, Any]], str | None]:
-    """Reads a Reference's text with the function's own role: its site client (the operator lane) and its S3 client. The client is made on first use."""
+    """Reads a Reference's text with the function's own role: its site client (the operator lane) and its S3 client. The client is made on first use, for the
+    writer's tenant on a shared stack (the tenant of the record, ``record_tenant``)."""
     held: list[Any] = []
 
     def read(reference: dict[str, Any]) -> str | None:
@@ -120,6 +192,6 @@ def _environment_text_reader(writer: SearchDocumentWriter) -> Callable[[dict[str
 
         if not held:
             os.environ.setdefault("PAPYRUS_GRAPHQL_AUTH", "iam")
-            held.append(PapyrusGraphQLAuthoringClient(endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT", "")))
+            held.append(PapyrusGraphQLAuthoringClient(endpoint=os.environ.get("PAPYRUS_GRAPHQL_ENDPOINT", ""), tenant_id=writer.tenant))
         return reference_text(held[0], writer.s3, writer.bucket, reference)
     return read

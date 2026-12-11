@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
-from . import BUCKET_ENV, KINDS, PREFIX, SHARDS
+from . import BUCKET_ENV, KINDS, PREFIX, SHARDS, call_tenant, document_prefix
 from .entries import SCHEMA, shard_of
 
 STORAGE_BUCKET_ENV = "PAPYRUS_MEDIA_BUCKET_NAME"   # the site storage bucket's name in the content-actions function
@@ -28,15 +28,16 @@ LOGGER.setLevel(logging.INFO)
 MAX_SHARD_BYTES = 8 * 1024 * 1024   # uncompressed; a shard over it is refused so the record fails visibly
 MAX_ATTEMPTS = 8
 READ_TTL_SECONDS = 20.0
-BUILT_KEY = f"{PREFIX}built.json"
+BUILT_FILE = "built.json"
+BUILT_KEY = f"{PREFIX}{BUILT_FILE}"   # a dedicated stack's marker; a shared stack's tenant has its own under its prefix
 
 
 class ShardTooLarge(RuntimeError):
     pass
 
 
-def shard_key(kind: str, shard: int) -> str:
-    return f"{PREFIX}{kind}/{shard:02d}.json.gz"
+def shard_key(kind: str, shard: int, prefix: str = PREFIX) -> str:
+    return f"{prefix}{kind}/{shard:02d}.json.gz"
 
 
 def _code(error: Exception) -> str:
@@ -93,9 +94,20 @@ def merge(entries: dict[str, dict], change: Mapping[str, Any]) -> bool:
 
 
 class SearchDocumentWriter:
-    def __init__(self, s3: Any, bucket: str, *, sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None):
-        self.s3, self.bucket, self._sleep, self._rng = s3, bucket, sleep, rng or random.Random()
+    """Writes one search document: the site's on a dedicated stack, ``tenant``'s on a shared stack. The key is resolved at every read and write
+    (``document_prefix``), so a shared-stack writer that names no tenant raises at its first read or write and never touches another tenant's document."""
+
+    def __init__(self, s3: Any, bucket: str, *, sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None, tenant: str | None = None):
+        self.s3, self.bucket, self._sleep, self._rng, self.tenant = s3, bucket, sleep, rng or random.Random(), tenant
         self._assert_conditional_writes()
+
+    @property
+    def prefix(self) -> str:
+        return document_prefix(self.tenant)
+
+    def for_tenant(self, tenant: str) -> "SearchDocumentWriter":
+        """The same bucket and client, writing ``tenant``'s document (a shared stack's stream consumer, which serves every tenant)."""
+        return SearchDocumentWriter(self.s3, self.bucket, sleep=self._sleep, rng=self._rng, tenant=tenant)
 
     def _assert_conditional_writes(self) -> None:
         """Fail at startup, not at the first conflict, when this boto3 cannot make a conditional put."""
@@ -107,13 +119,13 @@ class SearchDocumentWriter:
             raise RuntimeError("This boto3 cannot put an S3 object conditionally (IfMatch); the search document needs a newer boto3.")
 
     @classmethod
-    def from_environment(cls) -> "SearchDocumentWriter":
+    def from_environment(cls, tenant: str | None = None) -> "SearchDocumentWriter":
         import boto3
 
         bucket = os.environ.get(BUCKET_ENV, "")
         if not bucket:
             raise RuntimeError(f"{BUCKET_ENV} is not set; the search document is not deployed to this site.")
-        return cls(boto3.client("s3"), bucket)
+        return cls(boto3.client("s3"), bucket, tenant=tenant)
 
     @classmethod
     def in_storage_bucket(cls) -> "SearchDocumentWriter":
@@ -127,9 +139,11 @@ class SearchDocumentWriter:
         return cls(boto3.client("s3"), bucket)
 
     @classmethod
-    def available(cls) -> "SearchDocumentWriter | None":
+    def available(cls, tenant: str | None = None) -> "SearchDocumentWriter | None":
         """A writer where this process has credentials that may write the document: the deployed function (its bucket is in the environment) or an
-        operator on the AWS lane. The signed-in editor lane's storage rule is read-only, so it has none."""
+        operator on the AWS lane. The signed-in editor lane's storage rule is read-only, so it has none. On a shared stack the document is ``tenant``'s,
+        or the call's tenant's when none is named (``call_tenant``)."""
+        tenant = tenant or call_tenant()
         bucket = os.environ.get(BUCKET_ENV, "")
         if not bucket:
             from ..env import storage_bucket_from_amplify_outputs
@@ -142,7 +156,7 @@ class SearchDocumentWriter:
             return None
         import boto3
 
-        return cls(boto3.client("s3"), bucket)
+        return cls(boto3.client("s3"), bucket, tenant=tenant)
 
     def _read(self, key: str) -> tuple[bytes | None, str | None]:
         try:
@@ -157,9 +171,9 @@ class SearchDocumentWriter:
         condition = {"IfMatch": etag} if etag else {"IfNoneMatch": "*"}
         self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, ContentType="application/gzip", **condition)
 
-    def _apply_shard(self, kind: str, shard: int, changes: list[Mapping[str, Any]]) -> int:
+    def _apply_shard(self, kind: str, shard: int, changes: list[Mapping[str, Any]], prefix: str) -> int:
         """Merge ``changes`` into one shard and write it. Returns how many entries changed. Retries a conflicting write after reading again."""
-        key = shard_key(kind, shard)
+        key = shard_key(kind, shard, prefix)
         for attempt in range(MAX_ATTEMPTS):
             body, etag = self._read(key)
             entries = decode(body) if body is not None else {}
@@ -181,13 +195,14 @@ class SearchDocumentWriter:
         """Write ``changes`` (``{lineageId, entry | None, rowId, versionNumber, updatedAt, removeIfRowId, sequence}``), one write per shard.
 
         Returns the shards that failed, each with the ``sequence`` numbers of its changes, which the caller reports for a retry. The writes are idempotent."""
+        prefix = self.prefix   # a shared-stack writer with no tenant raises here, before any shard is read or written
         by_shard: dict[int, list[Mapping[str, Any]]] = {}
         for change in changes:
             by_shard.setdefault(shard_of(kind, change["lineageId"]), []).append(change)
         failed: dict[int, list[str]] = {}
         for shard, group in sorted(by_shard.items()):
             try:
-                self._apply_shard(kind, shard, group)
+                self._apply_shard(kind, shard, group, prefix)
             except Exception:   # noqa: BLE001 - the shard's records are retried; the others are not held up
                 LOGGER.exception("search document: shard %s/%02d failed", kind, shard)
                 failed[shard] = [str(change["sequence"]) for change in group if change.get("sequence") is not None]
@@ -195,7 +210,7 @@ class SearchDocumentWriter:
 
     def remove(self, kind: str, lineage_id: str) -> bool:
         """Take one lineage out of its shard, whatever row the entry names. True when it was there."""
-        key = shard_key(kind, shard_of(kind, lineage_id))
+        key = shard_key(kind, shard_of(kind, lineage_id), self.prefix)
         for attempt in range(MAX_ATTEMPTS):
             body, etag = self._read(key)
             entries = decode(body) if body is not None else {}
@@ -213,17 +228,17 @@ class SearchDocumentWriter:
 
     def stored(self, kind: str, shard: int) -> dict[str, dict]:
         """The entries a shard holds now (for the rebuild's preview and for tests)."""
-        body, _ = self._read(shard_key(kind, shard))
+        body, _ = self._read(shard_key(kind, shard, self.prefix))
         return decode(body) if body is not None else {}
 
     def is_built(self) -> bool:
         """Whether the rebuild's marker is there: one read, no scan."""
-        body, _ = self._read(BUILT_KEY)
+        body, _ = self._read(f"{self.prefix}{BUILT_FILE}")
         return body is not None
 
-    def write_built_marker(self, counts: Mapping[str, int]) -> None:
-        marker = {"schema": SCHEMA, "builtAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"), "counts": dict(counts)}
-        self.s3.put_object(Bucket=self.bucket, Key=BUILT_KEY, Body=json.dumps(marker).encode("utf-8"), ContentType="application/json")
+    def write_built_marker(self, counts: Mapping[str, int], *, by: str = "rebuild") -> None:
+        marker = {"schema": SCHEMA, "builtAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"), "counts": dict(counts), "by": by}
+        self.s3.put_object(Bucket=self.bucket, Key=f"{self.prefix}{BUILT_FILE}", Body=json.dumps(marker).encode("utf-8"), ContentType="application/json")
 
 
 class _Cached:
@@ -237,20 +252,25 @@ class SearchDocumentReader:
     """Every entry of a kind, kept for ``ttl`` seconds. After that each shard is asked for again with ``IfNoneMatch``, and a shard that did not change
     costs a 304 and no download."""
 
-    def __init__(self, s3: Any, bucket: str, ttl: float = READ_TTL_SECONDS, clock: Callable[[], float] = time.monotonic):
-        self.s3, self.bucket, self.ttl, self._clock = s3, bucket, ttl, clock
+    def __init__(self, s3: Any, bucket: str, ttl: float = READ_TTL_SECONDS, clock: Callable[[], float] = time.monotonic, tenant: str | None = None):
+        self.s3, self.bucket, self.ttl, self._clock, self.tenant = s3, bucket, ttl, clock, tenant
         self._shards: dict[str, dict[int, _Cached]] = {}
         self._flat: dict[str, list[dict]] = {}
         self._loaded: dict[str, float] = {}
         self._built: tuple[float, dict | None] | None = None
         self._lock = threading.Lock()
 
+    @property
+    def prefix(self) -> str:
+        """The document this reader reads (``document_prefix``): a shared-stack reader that names no tenant raises at its first read."""
+        return document_prefix(self.tenant)
+
     def _fetch(self, kind: str, shard: int) -> tuple[int, _Cached | None]:
         """One shard: the cached copy when S3 says it did not change (None), else the new one. A missing shard is empty."""
         cached = (self._shards.get(kind) or {}).get(shard)
         extra = {"IfNoneMatch": cached.etag} if cached and cached.etag else {}
         try:
-            answer = self.s3.get_object(Bucket=self.bucket, Key=shard_key(kind, shard), **extra)
+            answer = self.s3.get_object(Bucket=self.bucket, Key=shard_key(kind, shard, self.prefix), **extra)
         except Exception as error:   # noqa: BLE001
             if _is_not_modified(error):
                 return shard, None
@@ -284,7 +304,7 @@ class SearchDocumentReader:
             if self._built is not None and now - self._built[0] < self.ttl and self._built[1] is not None:
                 return self._built[1]
             try:
-                marker = json.loads(self.s3.get_object(Bucket=self.bucket, Key=BUILT_KEY)["Body"].read())
+                marker = json.loads(self.s3.get_object(Bucket=self.bucket, Key=f"{self.prefix}{BUILT_FILE}")["Body"].read())
             except Exception as error:   # noqa: BLE001
                 if not _is_missing(error):
                     raise
@@ -312,20 +332,21 @@ class SearchDocumentReader:
                 self._flat[kind] = [entry for shard in sorted(self._shards[kind]) for entry in self._shards[kind][shard].entries.values()]
 
 
-_READER: SearchDocumentReader | None = None
+_READERS: dict[tuple[str, str | None], SearchDocumentReader] = {}
 
 
 def reader_from_environment() -> SearchDocumentReader | None:
-    """The tools function's reader, held for the life of the container; None when the site has no search document bucket."""
-    global _READER
+    """The tools function's reader, held for the life of the container; None when the site has no search document bucket. On a shared stack it is the
+    reader of the call's tenant's document (``call_tenant``), one per tenant the container has served, so one tenant's cached shards never answer another."""
     bucket = os.environ.get(BUCKET_ENV, "")
     if not bucket:
         return None
-    if _READER is None or _READER.bucket != bucket:
+    key = (bucket, call_tenant())
+    if key not in _READERS:
         import boto3
 
-        _READER = SearchDocumentReader(boto3.client("s3"), bucket)
-    return _READER
+        _READERS[key] = SearchDocumentReader(boto3.client("s3"), bucket, tenant=key[1])
+    return _READERS[key]
 
 
 def reader_for_cli() -> SearchDocumentReader:
@@ -333,18 +354,21 @@ def reader_for_cli() -> SearchDocumentReader:
     from ..env import storage_bucket_from_amplify_outputs
     from ..user_auth_mode import user_auth_requested
 
+    from ..tenancy import configured_tenant_id, is_shared_stack
+
     bucket = os.environ.get(BUCKET_ENV, "") or storage_bucket_from_amplify_outputs() or ""
     if not bucket:
         from ..command_runner import Unavailable
 
         raise Unavailable("This site's storage bucket is not known here; sign in to the site with papyrus login.")
+    tenant = configured_tenant_id() if is_shared_stack() else None   # the command line's tenant (--tenant, PAPYRUS_TENANT_ID or the site's own)
     if user_auth_requested():
         from ..story_images import user_lane_s3_client
 
-        return _AccessChecked(SearchDocumentReader(user_lane_s3_client(), bucket))
+        return _AccessChecked(SearchDocumentReader(user_lane_s3_client(), bucket, tenant=tenant))
     import boto3
 
-    return _AccessChecked(SearchDocumentReader(boto3.client("s3"), bucket))
+    return _AccessChecked(SearchDocumentReader(boto3.client("s3"), bucket, tenant=tenant))
 
 
 class _AccessChecked:

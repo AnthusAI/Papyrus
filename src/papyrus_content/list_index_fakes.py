@@ -16,12 +16,21 @@ class IndexOnlyClient:
     tenant_id = None
     endpoint = "https://site.example/graphql"
 
-    def __init__(self, partitions: dict[tuple[str, str], list[dict[str, Any]]], corpus_id: str = "knowledge-corpus-site"):
-        self.partitions, self.corpus_id, self.index_calls, self.other_calls = partitions, corpus_id, [], []
+    def __init__(self, partitions: dict[tuple[str, str], list[dict[str, Any]]], corpus_id: str = "knowledge-corpus-site", time_zone: str | None = None):
+        self.partitions, self.corpus_id, self.index_calls, self.other_calls, self.time_zone = partitions, corpus_id, [], [], time_zone
+
+    def graphql(self, query, variables=None):
+        """The site's scheduling settings, the one read of its publication time zone; any other request is refused."""
+        if "scheduleItem" not in query or '"operation": "schedule_settings"' not in (variables or {}).get("input", ""):
+            raise AssertionError("The list made a request other than the site's scheduling settings.")
+        self.other_calls.append(("graphql", "schedule_settings"))
+        return {"scheduleItem": {"ok": True, "enabled": self.time_zone is not None, "timeZone": self.time_zone}}
 
     def index_page_newest_first(self, index_name, key_value, *, limit, next_token=None, sort_at_least=None):
         self.index_calls.append((index_name, key_value, limit, next_token, sort_at_least))
         rows = self.partitions.get((index_name, key_value), [])
+        if sort_at_least:   # the index's sort key is the row's arrival or change time
+            rows = [row for row in rows if (row.get("feedArrivalAt") or row.get("updatedAt") or "") >= sort_at_least]
         start = int(next_token or 0)
         page = rows[start:start + limit]
         return page, (str(start + limit) if start + limit < len(rows) else None)

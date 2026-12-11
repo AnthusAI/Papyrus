@@ -19,3 +19,7 @@ One group covers the listing and search commands.
 ## Search on a site with no search document
 
 - [A site with no search document still offers search and says it is not built](search-unavailable.feature)
+
+## One document per tenant on a shared stack
+
+- [A shared stack keeps one search document per tenant](tenant-search-document.feature)

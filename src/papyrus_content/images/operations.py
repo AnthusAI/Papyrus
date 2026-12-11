@@ -142,7 +142,7 @@ class Operation:
     picture_field: str | None = None       # the property the CLI fills by uploading the picture --file names (an id the upload step returns)
     notes: str = ""                        # anything a reader needs that the schemas cannot say
     delegable: bool = False                # an agent working in a person's own signed-in session (no run gate) may call it on that person's named instruction; a gated run never may
-    group: Literal["images", "guidelines", "announcements", "ratings", "handoffs", "agents", "translations"] = "images"   # the CLI group (papyrus <group> ...) and the door family the operation is run through
+    group: Literal["images", "guidelines", "announcements", "ratings", "handoffs", "agents", "translations", "stories", "references"] = "images"   # the CLI group (papyrus <group> ...) and the door family the operation is run through
     command_line: str = ""                 # the command that runs it when it is not ``papyrus <group> <cli>`` (the style profile is read and saved with ``papyrus guidelines ... --kind image``)
 
     def __post_init__(self) -> None:
@@ -1248,6 +1248,124 @@ HANDOFF_OPERATIONS: tuple[Operation, ...] = (
 )
 
 OPERATIONS = OPERATIONS + HANDOFF_OPERATIONS
+
+# The Story operations (PPY-0b0f90). Every Tactus tool that writes a Story (papyrus_newsroom.tactus_tools, STORY_WRITE_OPERATIONS) asks the gate for the operation named here
+# before it writes, so an agent's rung says what its procedures may do to Stories. A person's own run is never limited by a rung.
+STORY_VERSION = text("The id of a saved version of the Story.")
+AUTHOR_LABEL = text("The name recorded on what is written.")
+
+STORY_OPERATIONS: tuple[Operation, ...] = (
+    Operation(
+        "stories_create", ("create",), "Create a Story at the idea, assignment or reporting stage, with its first draft version.", "write",
+        obj({"title": text(), "section": text("The section's id, slug or name."), "stage": choice("idea", "assignment", "reporting"), "authorLabel": AUTHOR_LABEL,
+             "basedOnReferences": many(text(), "Reference ids the Story is based on; each is linked.")}, ("title", "section", "authorLabel")),
+        record({"lineageId": text(), "versionId": text(), "stage": text()}, ("lineageId", "versionId")),
+        ("not_found", "constraint_conflict"),
+        (Example({"title": "In re Wemby Corporation", "section": "rulings", "stage": "reporting", "authorLabel": "TTAB ruling analyst"},
+                 {"lineageId": "content-item-in-re-wemby-corporation-3f9a1c", "versionId": "item-in-re-wemby-corporation-v1", "stage": "reporting"}),),
+        group="stories", command_line="papyrus stories create",
+        notes="A new Story is a draft and is never published by this operation.", agent_rung="draft",
+    ),
+    Operation(
+        "stories_save_version", ("save-revision",), "Save the next draft version of a Story: its front matter and Markus body. It never publishes.", "write",
+        obj({"story": STORY_LINEAGE, "bodyMarkus": text(), "reason": REASON, "authorLabel": AUTHOR_LABEL, "frontMatterYaml": {"type": "string"}}, ("story", "bodyMarkus", "reason", "authorLabel")),
+        record({"versionId": text(), "versionNumber": whole(), "status": text()}, ("versionId", "versionNumber")),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "bodyMarkus": "The Board held.", "reason": "Corrected a pin cite.", "authorLabel": "TTAB fact checker"},
+                 {"versionId": "item-story-1-v2", "versionNumber": 2, "status": "draft"}),),
+        positional=("story",), group="stories", command_line="papyrus stories save-revision",
+        notes="The same operation covers the copy-edit tool, which saves its mechanical fixes as one new version.", agent_rung="draft",
+    ),
+    Operation(
+        "stories_set_slug", ("set-slug",), "Give a Story's draft its page address: lowercase letters, digits and single hyphens.", "write",
+        obj({"story": STORY_LINEAGE, "slug": text(), "authorLabel": AUTHOR_LABEL}, ("story", "slug", "authorLabel")),
+        record({"slug": text()}, ("slug",)),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "slug": "in-re-wemby-corporation", "authorLabel": "TTAB ruling analyst"}, {"slug": "in-re-wemby-corporation"}),),
+        positional=("story",), group="stories", command_line="papyrus stories update",
+        notes="A published Story's address on a site that addresses Stories by slug is an editor's decision: the command refuses it.", agent_rung="draft",
+    ),
+    Operation(
+        "stories_set_stage", ("set-stage",), "Move a Story to another board stage before publication. It never publishes.", "write",
+        obj({"story": STORY_LINEAGE, "stage": choice("idea", "assignment", "reporting", "copywriting", "illustration", "typesetting", "held", "spiked"), "reason": REASON}, ("story", "stage")),
+        record({"changed": flag(), "stage": text(), "from": text()}, ("changed", "stage")),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "stage": "copywriting", "reason": "Fact-checked."}, {"changed": True, "stage": "copywriting", "from": "reporting"}),),
+        positional=("story",), group="stories", command_line="papyrus stories set-stage",
+        notes="Moving to published is not this operation: a page goes live only by publishing, which needs a person or a higher rung. The move is recorded on the version, with who and why, and is "
+              "undone by moving the Story back. It changes no public page and sends nothing, so it needs the rung of any other change to a draft.", agent_rung="draft",
+    ),
+    Operation(
+        "stories_register_source", ("register-source",), "Find the publication's Reference for a source address, registering it as pending in a corpus when it is new.", "write",
+        obj({"url": text(), "title": text(), "corpus": text("The id of the KnowledgeCorpus."), "authorLabel": AUTHOR_LABEL, "mediaType": text(), "rationale": text()}, ("url", "title", "corpus", "authorLabel")),
+        record({"id": text()}, ("id",)),
+        ("not_found",),
+        (Example({"url": "https://ttabvue.uspto.gov/opinion.pdf", "title": "In re Wemby Corporation", "corpus": "knowledge-corpus-1", "authorLabel": "TTAB ruling analyst"}, {"id": "reference-1"}),),
+        group="stories", command_line=NOT_ON_THE_COMMAND_LINE,
+        notes="A new Reference is pending: a person or the site's auto-accept rules accept it. Registering the same address again returns the Reference it made.", agent_rung="draft",
+    ),
+    Operation(
+        "stories_link_reference", ("link-reference",), "Attach a Reference to a Story as consulted, cited or based_on.", "write",
+        obj({"story": STORY_LINEAGE, "reference": text(), "role": choice("consulted", "cited", "based_on"), "authorLabel": AUTHOR_LABEL, "note": {"type": "string"}, "citationKey": {"type": "string"}},
+            ("story", "reference", "role", "authorLabel")),
+        record({"story": text(), "reference": text(), "role": text()}, ("role",)),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "reference": "reference-1", "role": "cited", "authorLabel": "TTAB ruling analyst"}, {"story": "story-1", "reference": "reference-1", "role": "cited"}),),
+        positional=("story",), group="stories", command_line="papyrus stories references link", agent_rung="draft",
+    ),
+    Operation(
+        "stories_link_related", ("link-related",), "Link a Story to other Stories, and to References to read too, for its See also block.", "write",
+        obj({"story": STORY_LINEAGE, "seeAlsoStories": many(text()), "seeAlsoReferences": many(text()), "authorLabel": AUTHOR_LABEL, "note": {"type": "string"}}, ("story", "authorLabel")),
+        record({"story": text(), "links": many(record({"outcome": text()}))}, ("story", "links")),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "seeAlsoStories": ["story-2"], "authorLabel": "Linker"}, {"story": "story-1", "links": [{"outcome": "write"}]}),),
+        positional=("story",), group="stories", command_line="papyrus stories related link",
+        notes="A published Story whose page changed is re-rendered at once; that is the same page refresh a person's link makes.", agent_rung="draft",
+    ),
+    Operation(
+        "stories_link_concepts", ("link-concepts",), "Tag a Story or a Reference with existing accepted Concepts. A Concept is never created.", "write",
+        obj({"targetKind": choice("story", "reference"), "target": text(), "concepts": many(text()), "authorLabel": AUTHOR_LABEL, "note": {"type": "string"}}, ("targetKind", "target", "concepts", "authorLabel")),
+        record({"target": text(), "concepts": many(record({"outcome": text()}))}, ("target", "concepts")),
+        ("not_found", "constraint_conflict"),
+        (Example({"targetKind": "story", "target": "story-1", "concepts": ["trademark-law"], "authorLabel": "Linker"}, {"target": "story-1", "concepts": [{"outcome": "write"}]}),),
+        group="stories", command_line="papyrus stories concepts link", agent_rung="draft",
+    ),
+    Operation(
+        "stories_record_review", ("record-review",), "Record an editor's review on the Story version it reviewed. It writes the version's metadata only: never a stage change, never publishing.", "write",
+        obj({"story": STORY_LINEAGE, "version": STORY_VERSION, "review": {"type": "object"}, "model": text(), "contextHash": text()}, ("story", "version", "review", "model", "contextHash")),
+        record({"version": text(), "hold": flag(), "verdict": text()}, ("version", "hold")),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "version": "item-story-1-v2", "review": {"verdict": "approve"}, "model": "gpt-6-luna", "contextHash": "sha256:0f3a"},
+                 {"version": "item-story-1-v2", "hold": False, "verdict": "approve"}),),
+        positional=("story",), group="stories", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="draft",
+    ),
+    Operation(
+        "stories_check_version", ("check-version",), "Run the editorial checks on one saved version of a Story and read the findings.", "read",
+        obj({"story": STORY_LINEAGE, "version": STORY_VERSION, "versionNumber": whole()}),
+        record({"versionId": text(), "status": choice("checked", "skipped", "pending"), "clean": flag()}, ("versionId", "status", "clean")),
+        ("not_found",),
+        (Example({"story": "story-1", "versionNumber": 2}, {"versionId": "item-story-1-v2", "status": "checked", "clean": True}),),
+        group="stories", command_line=NOT_ON_THE_COMMAND_LINE,
+        notes="A read of the Story: the version's check result is stored beside it and its text never changes.",
+    ),
+)
+
+OPERATIONS = OPERATIONS + STORY_OPERATIONS
+
+REFERENCE_OPERATIONS: tuple[Operation, ...] = (
+    Operation(
+        "references_curate", ("curate",), "Curate one Reference before an editor is asked about it: capture its text, store the completeness facts, and write a summary (and, for a paper, its structure).", "spend",
+        obj({"reference": text("The Reference id."), "force": flag("Curate again a Reference whose curation is finished.")}, ("reference",)),
+        record({"outcome": text(), "stages": {"type": "object"}}, ("outcome",)),
+        ("not_found",),
+        (Example({"reference": "reference-1"}, {"outcome": "ready", "stages": {"capture": "done", "summary": "done"}}),),
+        positional=("reference",), group="references", command_line="papyrus references curate",
+        notes="It writes the Reference's curation card beside the Reference and calls a model for the summary. It never accepts, rejects or changes the Reference, and a person can run it again. "
+              "The rung is propose: like a rating suggestion it adds facts beside a record for a person's decision and changes nothing a reader sees.", agent_rung="propose",
+    ),
+)
+
+OPERATIONS = OPERATIONS + REFERENCE_OPERATIONS
 
 # The poke-in operations (PPY-e6f31e, slice H3; agent_poke_in.py). The newsroom's Automation page and `papyrus procedures pause|resume|list-pauses|wake` run the same code.
 PAUSE_AGENT = text("The agent's name in the agent policy (its responsibility, such as announce). Leave it out for every agent on the site.")

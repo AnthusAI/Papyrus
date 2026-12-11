@@ -999,7 +999,7 @@ Deployments, costs and site settings.
 | `papyrus system corpora sync-from-cloud --corpus-key VALUE [--config VALUE] [--force] [--include-analysis] [--delete] [--dry-run] [--json]` | Copy a corpus from storage to this machine. | operator | CLI only |
 | `papyrus system corpora sync-to-cloud --corpus-key VALUE [--config VALUE] [--force] [--include-analysis] [--delete] [--dry-run] [--json]` | Copy a corpus from this machine to storage. | operator | CLI only |
 | `papyrus system site copy --from-api VALUE --corpus-key-map VALUE [--to-api VALUE] [--from-media-bucket VALUE] [--to-media-bucket VALUE] [--models VALUE] [--media-prefixes VALUE] [--skip-media-prefix VALUE] [--owner-map VALUE] [--keep-unmapped-owners] [--region VALUE] [--from-profile VALUE] [--to-profile VALUE] [--apply] [--dry-run] [--verify] [--json]` | Copy a whole site. | operator | CLI only |
-| `papyrus system search-document rebuild [--kind stories|references|all] [--corpus-key VALUE] [--no-text] [--write] [--dry-run]` | Build the search document from the Stories and References that exist. | operator | CLI only |
+| `papyrus system search-document rebuild [--kind stories|references|all] [--corpus-key VALUE] [--no-text] [--write] [--dry-run] [--tenant VALUE]` | Build the search document from the Stories and References that exist. | operator | CLI only |
 | `papyrus system content recount-newsroom-summary [--dry-run] [--json] [--output VALUE]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [--dry-run] [--json]` | Write the feed keys on records that predate them. | cli | CLI only |
 | `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every published Story. | cli | CLI only |

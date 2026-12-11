@@ -104,7 +104,18 @@ def plan(client, definitions: list[Definition], procedures: set[str]) -> tuple[l
         if procedure not in procedures:
             problems.append(f"{item.id}: the procedure {procedure} is not registered. Register it first (a core procedure, or one the site lists in papyrus-site-procedures.json).")
             continue
-        row = rows.get(item.id)
+        named = item.data.get("automation")
+        if named:
+            row = rows.get(named)
+            if row is None:
+                problems.append(f"{item.id}: it is registered onto the automation {named}, which the site does not have. A definition that names its automation never creates one.")
+                continue
+            drift = _trigger_disagreement(item, read_record(row))
+            if drift:
+                problems.append(f"{item.id}: {drift}")
+                continue
+        else:
+            row = rows.get(item.id)
         if row is None:
             adopted = _adopted_onto(rows, item)
             if len(adopted) > 1:
@@ -121,7 +132,10 @@ def plan(client, definitions: list[Definition], procedures: set[str]) -> tuple[l
             entries.append(Entry(item.id, "new", 1, digest(item.data)))
             continue
         existing = read_record(row)
-        if row["id"] == item.id and existing.get("definitionId") is None and existing.get("procedureKey") != procedure:
+        if named and existing.get("procedureKey") != procedure:
+            problems.append(f"{item.id}: the automation {named} runs the procedure {existing.get('procedureKey')}, not {procedure}. Name the automation that runs {procedure}.")
+            continue
+        if row["id"] == item.id and not named and existing.get("definitionId") is None and existing.get("procedureKey") != procedure:
             problems.append(f"{item.id}: the automation {item.id} runs the procedure {existing.get('procedureKey')}, not {procedure}; it is not an agent the deploy created. "
                             "Rename the definition or the automation.")
             continue
@@ -178,6 +192,21 @@ def _mark(client, automation_id: str, *, retired: bool, now: str | None) -> None
     if not retired:
         payload["definitionRetiredAt"] = None   # an explicit null clears the field; a missing one would leave it
     client.update_record("Automation", payload)
+
+
+def _trigger_disagreement(item: Definition, record: dict[str, Any]) -> str | None:
+    """Why the automation's own trigger is not what the definition's wakes say, or None. A monitor or a stage in the wakes is a declaration about the trigger the
+    automation already has; it is checked here and never read by the listener index, so it cannot start a second run."""
+    wakes, trigger = item.data["wakes"], record.get("trigger") or {}
+    config = trigger.get("config") or {}
+    if "monitor" in wakes and not (trigger.get("kind") == "monitor" and config.get("monitorId") == wakes["monitor"]["id"]):
+        return f"its wakes say the monitor {wakes['monitor']['id']} starts it, but the automation {record['id']} has the trigger {trigger.get('kind')} {config.get('monitorId') or ''}".rstrip()
+    if "stage" in wakes:
+        stage = wakes["stage"]
+        if not (trigger.get("kind") == "event" and config.get("event") == "story.stage_entered" and config.get("onStage") == stage["on"] and config.get("nextStage") == stage.get("next")):
+            return (f"its wakes say entering {stage['on']} starts it and moves the story to {stage.get('next')}, but the automation {record['id']} has the trigger "
+                    f"{config.get('event')} on {config.get('onStage')} then {config.get('nextStage')}")
+    return None
 
 
 def _adopted_onto(rows: dict[str, dict[str, Any]], item: Definition) -> list[str]:
