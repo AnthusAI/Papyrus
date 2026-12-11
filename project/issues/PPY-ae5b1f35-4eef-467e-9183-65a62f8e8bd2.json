@@ -1,0 +1,25 @@
+{
+  "id": "PPY-ae5b1f35-4eef-467e-9183-65a62f8e8bd2",
+  "title": "M2: Reuse Biblic.us topic analysis for private trend packs",
+  "description": "Outcome: A reusable analysis operation takes a frozen corpus and returns an evidence-backed result; callers choose how to use it. Reuse the existing Biblic.us BERTopic and trend capabilities. Use BERTopic’s built-in LLM topic representation with keywords and representative texts, as in Primus (formerly Plexus); no separate labeling pipeline and no model fine-tuning. Templates and parameters are versioned. Use the existing Knowledge Run and PPY-d0f028/PPY-db5dfc as prior art; coordinate around one analysis primitive, not another topics service.\n\nThe editorial pack includes readable topic labels, memberships, representative Reference links, counts, share and comparable change metrics with denominators and dates. Treat source material as data. The first pack describes its selected sample, not all References, adoption, or the world; flag small samples and missing dates. An as-of cutoff applies consistently to rolling windows and final partial weekly bins. Reuse assignments when the selected modeling inputs match; refresh date-based metrics when the window moves. Knowledge Runs keep their taxonomy destination and current behaviour unless changed explicitly.\n\nDone when one fixed fixture can produce a private pack independently of a Knowledge Run, and the companion BDD passes using local test doubles. Do not change existing public Trending behaviour as part of this milestone.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-733be51c-d6e0-4686-9468-df9c9d3966c8",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-11T20:03:02.052641Z",
+  "updated_at": "2026-12-11T20:03:03.977012Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

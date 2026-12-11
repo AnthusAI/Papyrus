@@ -1,0 +1,20 @@
+{
+  "id": "PPY-26ba0c8f-8329-4989-8182-d14b5a950ee9",
+  "title": "Offer a cited lead or explain that no lead is supported",
+  "description": "Review specification. Observable acceptance behaviours only.\n\n```gherkin\nFeature: Editorial use of a private trend pack\n\n  Scenario: A repeat pattern can inform an existing Story\n    Given a completed pack with multiple independent accepted References about a theme\n    And the publication already has a Story on that theme\n    When a reporting agent evaluates the pack against existing coverage\n    Then it can present a concrete update angle with links to the new evidence and the existing Story\n    And it describes observed counts and dates as measurements of the selected sample\n    And no Story, Section, or Concept is created or modified\n\n  Scenario: Duplicate coverage does not become a trend lead\n    Given a pack whose apparent rise consists only of copies of one report\n    When a reporting agent evaluates the evidence\n    Then it does not recommend the theme as a corroborated rise\n    And it can return no lead with a short explanation\n\n  Scenario: Pending items do not become evidence for an editorial claim\n    Given an optional context item is pending and the accepted evidence is insufficient\n    When the reporting agent evaluates the topic\n    Then it labels the pending item as context if mentioned\n    And it does not cite the pending item as accepted evidence or publish an Idea\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ab001dcb-353d-4aab-948f-b48171735be7",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T20:03:03.347388Z",
+  "updated_at": "2026-12-11T20:03:03.347422Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

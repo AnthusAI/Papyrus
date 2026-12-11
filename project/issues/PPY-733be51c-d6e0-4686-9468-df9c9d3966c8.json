@@ -1,0 +1,20 @@
+{
+  "id": "PPY-733be51c-d6e0-4686-9468-df9c9d3966c8",
+  "title": "M1: Select a reproducible editorial Reference sample",
+  "description": "Outcome: A publication-wide or Section-specific Reference sample whose exact inputs another run can read back. Editorial selection is independent of the monitor and the topic model. Use existing Reference data and indexed reads where possible; no new backend schema or unbounded scan is assumed for the pilot.\n\nDec 11 direction: apply an explicit document count cap, not an eligibility cutoff based solely on age. Combine source recency with editorial stars, so older strong material can outrank newer weak material. Deduplicate originating sources; preserve exact Reference revisions, dates, ratings, text identity, settings and tie-break order in a private manifest. Keep source date distinct from the date the newsroom knew about the record. Candidate defaults: accepted, usable References for evidentiary input; specify unrated and undated handling and consider labelled pending material only as optional context. Agree on presets by corpus size and which overrides to expose. Reconcile this editorial selection profile with the earlier fixed-window policy in PPY-d0f028/PPY-db5dfc; do not silently change that operation’s defaults or take on the proposed GSI (PPY-bbb4d0) without demonstrating a gap.\n\nDone when a bounded sample can be replayed without depending on current Reference heads, and the companion BDD passes locally.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T20:03:01.681850Z",
+  "updated_at": "2026-12-11T20:03:01.681898Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

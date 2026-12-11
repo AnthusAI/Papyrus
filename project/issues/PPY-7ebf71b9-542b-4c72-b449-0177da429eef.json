@@ -1,0 +1,20 @@
+{
+  "id": "PPY-7ebf71b9-542b-4c72-b449-0177da429eef",
+  "title": "Return explainable topics and comparable date counts",
+  "description": "Review specification. Observable acceptance behaviours only.\n\n```gherkin\nFeature: Evidence-backed topic analysis\n\n  Scenario: Topic representations are tied to their supporting References\n    Given a saved sample with enough distinct References and labeling enabled\n    When an editor requests topic analysis for that sample\n    Then each returned topic has a label from the configured BERTopic representation\n    And the result identifies topic members and links representative References\n    And each reported share identifies the count and denominator within the selected sample\n\n  Scenario: Current and prior windows use the same assignments\n    Given topic A has References dated 2026-12-04, 2026-12-11, and 2026-12-13\n    And topic B has a Reference dated 2026-12-05\n    And a further Reference has no source date\n    When the editorial pack compares seven dates ending 2026-12-11 UTC with the prior seven\n    Then topic A is 1 of 2 for December 5 through 11\n    And topic A is 1 of 1 for November 28 through December 4\n    And the final partial weekly bin excludes the December 13 Reference\n    And the pack reports one future-dated and one undated Reference separately\n\n  Scenario: A private analysis can run without taxonomy work\n    Given a valid input manifest and no Knowledge Run in progress\n    When a private editorial analysis completes\n    Then its pack is available to authorized editorial consumers\n    And it creates no Section, Concept, public map, or Story\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ae5b1f35-4eef-467e-9183-65a62f8e8bd2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T20:03:02.236372Z",
+  "updated_at": "2026-12-11T20:03:02.236402Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
