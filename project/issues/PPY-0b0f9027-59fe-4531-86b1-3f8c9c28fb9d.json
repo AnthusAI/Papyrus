@@ -24,10 +24,17 @@
       "text": "Follow-up (PRs Papyrus 2471, Distinctive-web 78). Definition ids keep the id rule (distinctive-ttab, distinctive-ruling-fact-check, distinctive-ruling-copy-edit); a definition now names the existing automation with automation: and registers onto it, never creating one. wakes gained monitor {id} and stage {on,next}: checked against the automation's own trigger on apply (a disagreement refuses the apply) and never read by the listener index, so no second listener and no double start. The engine's stage advance after a stage bot asks stories_set_stage under the run's decided rung (refused: story stays, flag review request). New operation references_curate (effect spend) at rung propose: curation writes a card and summary beside a Reference for a person's decision and changes nothing a reader sees, the same class as ratings_suggest; papyrus_curate_reference now asks it. End-to-end runner tests cover a refused write settling asked, blocked, and allowed at draft. Definitions list: ttab = stories_create, stories_register_source, stories_link_reference, stories_set_slug, stories_save_version; fact-check = stories_save_version, stories_set_stage; copy-edit = stories_check_version, stories_save_version, stories_set_stage. Ryan's script: Papyrus-worktrees/_briefs/distinctive-adopt-ttab.sh (not run). Distinctive needs the pin bumped to a release holding 2470 and 2471 before its own release.",
       "created_at": "2026-12-11T08:57:19.116206Z",
       "comment_type": "default"
+    },
+    {
+      "id": "efce22c5-79a4-4a17-bc84-5698d111754d",
+      "author": "home",
+      "text": "Shipped in Papyrus 6.9.0 (release PR #2472; npm @anthusai/papyrus and PyPI papyrus-newsroom both 6.9.0), carrying #2470 and #2471. Distinctive is deployed on it: Distinctive-web #79 bumped the pins, release #80 merged to main, Amplify build 106 of distinctive-cms succeeded, apply-definitions applied distinctive-ttab, distinctive-ruling-fact-check and distinctive-ruling-copy-edit, and the OAuth metadata at distinctive-mark.com answers 200.",
+      "created_at": "2026-12-11T10:51:16.352431Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T01:14:47.072804Z",
-  "updated_at": "2026-12-11T08:57:19.116649Z",
+  "updated_at": "2026-12-11T10:51:16.363803Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
