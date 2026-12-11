@@ -36,6 +36,12 @@ def _(context):
     context.answer = _ask(context, "stories list")["result"]
 
 
+@when("a signed-in editor lists the Stories from the papyrus command line")
+def _(context):
+    context.staff.groups = None   # the command line carries no groups; the data API's access rules decide
+    context.answer = _ask(context, "stories list")["result"]
+
+
 @then('the listed Stories are in the order "{names}"')
 def _(context, names):
     assert [row["lineageId"] for row in context.answer["stories"]] == names.split(", "), context.answer
