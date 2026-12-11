@@ -357,7 +357,12 @@ class StaffFigureCommands:
             raise _errors().InvalidArgument("Give --design-system or --neutral-default, not both.", field="designSystem")
         if out and len(paths) > 1:
             raise _errors().InvalidArgument("--out takes one figure folder; render several figures without --out and each writes next to its source.", field="out")
-        receipt = self._render_receipt(designSystem, bool(neutralDefault))
+        computed: dict = {}
+
+        def receipt() -> str:   # read after the design system loads, so a site with none is refused as before, with the same words
+            computed["receipt"] = self._render_receipt(designSystem, bool(neutralDefault))
+            return computed["receipt"]
+
         try:
             design_system, results = render_folders(paths, design_system_dir=designSystem, neutral=bool(neutralDefault), out=out, check_only=bool(checkOnly),
                                                     design_system_loader=lambda: self._design_system(False), receipt=receipt)
@@ -365,7 +370,7 @@ class StaffFigureCommands:
             raise
         except (DesignSystemError, RendererUnavailable, ValueError) as error:
             raise _errors().InvalidArgument(str(error)) from error
-        return {"ok": all(item.ok for item in results), "designSystem": design_system.name, "figures": [item.as_dict() for item in results], "receipt": receipt}
+        return {"ok": all(item.ok for item in results), "designSystem": design_system.name, "figures": [item.as_dict() for item in results], "receipt": computed.get("receipt")}
 
     def _render_receipt(self, folder: str | None, neutral: bool) -> str:
         """The receipt of the guidance a render applies (PPY-66fe84): the site's rules and stored design system, or the packaged rules with the neutral default or a folder.
