@@ -220,10 +220,10 @@ def output_starts(context, text):
     assert context.grammar_cli.out.startswith(text), context.grammar_cli.out[:200]
 
 
-@then("the CLI output lists the workflow guides and then the older task recipes")
+@then("the CLI output lists the workflow guides, the task recipes among them, and no second list")
 def lists_guides(context):
     out = context.grammar_cli.out
-    assert out.index("Workflow guides") < out.index("getting-started") < out.index("Older task recipes") < out.index("write-story")
+    assert out.startswith("Workflow guides") and "getting-started" in out and "write-story" in out and "Older task recipes" not in out, out[:300]
 
 
 VERSIONS = {"versions": [{"id": "story-1-v1", "versionNumber": 1, "versionState": "draft"}]}

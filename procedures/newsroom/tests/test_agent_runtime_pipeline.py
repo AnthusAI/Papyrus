@@ -182,6 +182,122 @@ def test_the_pipeline_may_manage_that_one_runtime_and_its_stack():
     assert roles_text.count("stack/papyrus-agent-runtime/*") == 3
 
 
+# What CloudFormation's AWS::BedrockAgentCore::Runtime handler calls (describe-type, `handlers`), with the resource AgentCore authorizes each against
+# (the service authorization reference). CreateAgentRuntime has no resource of its own, so it and the dependents it authorizes in the same request
+# are checked against runtime/* before the runtime has an id: the first create rolled back on CreateAgentRuntimeEndpoint there (2026-12-11).
+RUNTIME_ARN = "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/"
+DIRECTORY_ARN = "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default"
+PAPYRUS_TAG = {"StringEquals": {"aws:RequestTag/anthus:app": "papyrus"}}
+HANDLER_CALLS = {
+    # action: resources it is authorized against, every one of which must be allowed
+    "create": {
+        "bedrock-agentcore:CreateAgentRuntime": [f"{RUNTIME_ARN}*"],
+        "bedrock-agentcore:CreateAgentRuntimeEndpoint": [f"{RUNTIME_ARN}*"],
+        "bedrock-agentcore:TagResource": [f"{RUNTIME_ARN}*"],
+        "bedrock-agentcore:CreateWorkloadIdentity": [DIRECTORY_ARN, f"{DIRECTORY_ARN}/workload-identity/*"],
+        "bedrock-agentcore:GetAgentRuntime": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+        "bedrock-agentcore:GetAgentRuntimeEndpoint": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij", f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij/runtime-endpoint/DEFAULT"],
+        "bedrock-agentcore:ListTagsForResource": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+    },
+    "update": {
+        "bedrock-agentcore:UpdateAgentRuntime": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+        "bedrock-agentcore:UpdateAgentRuntimeEndpoint": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij", f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij/runtime-endpoint/DEFAULT"],
+        "bedrock-agentcore:TagResource": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+        "bedrock-agentcore:UntagResource": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+    },
+    "delete": {
+        "bedrock-agentcore:DeleteAgentRuntime": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+        "bedrock-agentcore:DeleteAgentRuntimeEndpoint": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij", f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij/runtime-endpoint/DEFAULT"],
+        "bedrock-agentcore:DeleteWorkloadIdentity": [DIRECTORY_ARN, f"{DIRECTORY_ARN}/workload-identity/{RUNTIME_NAME}-abcdefghij"],
+    },
+}
+
+
+def _allows(statement: dict, action: str, resource: str, tagged_request: bool) -> bool:
+    import fnmatch
+
+    actions = statement["Action"] if isinstance(statement["Action"], list) else [statement["Action"]]
+    resources = statement["Resource"] if isinstance(statement["Resource"], list) else [statement["Resource"]]
+    if statement.get("Effect") != "Allow" or action not in actions:
+        return False
+    if statement.get("Condition") and not (tagged_request and statement["Condition"] == PAPYRUS_TAG):
+        return False
+    return any(fnmatch.fnmatchcase(resource, pattern["Sub"]) for pattern in resources)
+
+
+def test_every_call_the_runtime_handler_makes_is_allowed_and_a_create_only_with_the_papyrus_tag():
+    statements = template(PIPELINE_ROLES_TEMPLATE)["Resources"]["AgentRuntimePolicy"]["Properties"]["PolicyDocument"]["Statement"]
+    for event, calls in HANDLER_CALLS.items():
+        for action, resources in calls.items():
+            for resource in resources:
+                assert any(_allows(statement, action, resource, tagged_request=True) for statement in statements), (event, action, resource)
+    for action, resources in HANDLER_CALLS["create"].items():
+        for resource in resources:
+            if resource.endswith("/*"):   # no name yet: allowed only for a request carrying the Papyrus tag
+                assert not any(_allows(statement, action, resource, tagged_request=False) for statement in statements), (action, resource)
+
+
+ASSET_BUCKET = "arn:${AWS::Partition}:s3:::cdk-*-assets-${AWS::AccountId}-${AWS::Region}"
+ZIP_PREFIX = "papyrus-monitoring/"
+
+
+def role_that_runs_the_builds() -> str:
+    """The role the stack-deploy job assumes before it runs stack_deploy.py deploy, which runs each stack's build script with --upload."""
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "stack-deploy.yml").read_text(encoding="utf-8"))
+    for job in workflow["jobs"].values():
+        steps = job.get("steps", [])
+        if any("stack_deploy.py deploy" in step.get("run", "") for step in steps):
+            roles = [step["with"]["role-to-assume"] for step in steps if "role-to-assume" in step.get("with", {})]
+            assert len(roles) == 1, roles
+            return roles[0].rsplit("role/", 1)[1]
+    raise AssertionError("no job of stack-deploy.yml runs stack_deploy.py deploy")
+
+
+def statements_of_the_role_named(name: str) -> list[dict]:
+    for resource in template(PIPELINE_ROLES_TEMPLATE)["Resources"].values():
+        if resource["Type"] == "AWS::IAM::Role" and resource["Properties"].get("RoleName") == name:
+            return [statement for policy in resource["Properties"].get("Policies", []) for statement in policy["PolicyDocument"]["Statement"]]
+    raise AssertionError(f"no pipeline role is named {name}")
+
+
+def test_the_role_that_uploads_the_zips_may_list_their_prefix_and_no_more():
+    # Without ListBucket, S3 answers a HeadObject on a key that is not there with 403, not 404, so build_package.already_uploaded() refused the
+    # first upload of every new zip (the first create of papyrus-agent-runtime, stack-deploy run 48788500149). It must stay a 403 for anything else.
+    statements = statements_of_the_role_named(role_that_runs_the_builds())
+    listing = [statement for statement in statements if "s3:ListBucket" in _as_actions(statement)]
+    assert len(listing) == 1
+    assert listing[0]["Effect"] == "Allow" and _as_actions(listing[0]) == ["s3:ListBucket"]
+    assert listing[0]["Resource"] == {"Sub": ASSET_BUCKET}
+    assert listing[0]["Condition"] == {"StringLike": {"s3:prefix": f"{ZIP_PREFIX}*"}}
+    writes = [statement for statement in statements if "s3:PutObject" in _as_actions(statement)]
+    assert [statement["Resource"] for statement in writes] == [{"Sub": f"{ASSET_BUCKET}/{ZIP_PREFIX}*"}]
+
+
+def test_a_check_that_is_refused_is_never_taken_for_a_missing_zip():
+    class Forbidden:
+        returncode = 254
+        stdout = ""
+        stderr = "An error occurred (403) when calling the HeadObject operation: Forbidden"
+
+    try:
+        build_package.already_uploaded("bucket", "key", run=lambda command, **kw: Forbidden())
+    except build_package.BuildRefused:
+        return
+    raise AssertionError("a 403 on the upload check was taken for a zip that is not there")
+
+
+def test_cloudformation_may_read_any_version_of_the_zips():
+    policy = template(PIPELINE_ROLES_TEMPLATE)["Resources"]["ComputeAndIdentityPolicy"]["Properties"]["PolicyDocument"]
+    by_sid = {statement["Sid"]: statement for statement in policy["Statement"]}
+    assert _as_actions(by_sid["ReadTheZipsTheFunctionsRunFrom"]) == ["s3:GetObject", "s3:GetObjectVersion"]
+    assert by_sid["ReadTheZipsTheFunctionsRunFrom"]["Resource"] == {"Sub": f"{ASSET_BUCKET}/{ZIP_PREFIX}*"}
+
+
+def _as_actions(statement: dict) -> list[str]:
+    actions = statement["Action"]
+    return actions if isinstance(actions, list) else [actions]
+
+
 def test_the_release_feeds_the_runtime_from_the_runner_and_monitoring_stacks_and_names_no_site():
     stacks = {stack["name"]: stack for stack in json.loads((PIPELINE / "stacks.json").read_text(encoding="utf-8"))["stacks"]}
     names = list(stacks)

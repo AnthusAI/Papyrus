@@ -11,7 +11,7 @@ from features_backend.fixtures.tool_session import call_tool as call_unified_too
 from papyrus_content.command_runner import Principal, _revision
 from papyrus_content.mcp_story_commands_test import CURRENT, Site, Staff
 from papyrus_content.story_operations_test import AGENT, EDITOR, NEWSROOM, NOW, Serving, World, current_relation, error_code, publish_the_story
-from papyrus_content.story_next_commands import suggestions
+from papyrus_content.story_next_commands import hint_facts
 
 AGENT_PRINCIPAL = Principal("staff", "editor", is_agent=True)
 
@@ -176,17 +176,19 @@ def own_command(context):
 @when("the editor asks for next-steps")
 def next_steps(context):
     steps = [{"key": key, "state": "not_done", "manual": key.startswith("review"), "status": "live"} for key in ("draft", "rated", "publish", "review_people")]
-    context.suggested = suggestions("story-1", CURRENT, steps, next_stage="copywriting")
+    from papyrus_content.hints import Facts, select
+
+    context.suggested = select(Facts("stories procedure show", result={"procedure": hint_facts("story-1", CURRENT, steps, next_stage="copywriting")}))
 
 
-@then("every suggested command parses in the grammar")
+@then("every hinted command parses in the grammar")
 def parses(context):
-    from papyrus_content.story_next_commands import SAMPLE_VALUES
+    from papyrus_content.hints.checks import SAMPLE_FLAGS
     import shlex
 
     assert context.suggested
     for entry in context.suggested:
-        line = " ".join([entry["command"], *(f"{flag} {shlex.quote(SAMPLE_VALUES[flag])}" for flag in entry["needs"])])
+        line = " ".join([entry["command"], *(f"{flag} {shlex.quote(SAMPLE_FLAGS.get(flag, 'sample'))}" for flag in entry["needs"])])
         assert isinstance(parse_command(tokenize(line), body="x" if entry["body"] else None), Run), line
 
 
@@ -433,13 +435,15 @@ def move_then_save(context):
 def next_step_commands(context):
     import shlex
 
-    from papyrus_content.story_next_commands import SAMPLE_VALUES
+    from papyrus_content.hints import Facts, select
+    from papyrus_content.hints.checks import SAMPLE_FLAGS
 
-    for answer in (context.created, context.moved, context.saved):
+    for words, answer in (("stories create", context.created), ("stories set-stage", context.moved), ("stories save-revision", context.saved)):
         steps = answer["nextSteps"]
-        assert steps["next"] and steps["suggest"], answer
-        for entry in steps["suggest"]:
-            line = " ".join([entry["command"], *(f"{flag} {shlex.quote(SAMPLE_VALUES[flag])}" for flag in entry["needs"])])
+        hints = select(Facts(words, result=answer))
+        assert steps["next"] and hints and "suggest" not in steps, answer
+        for entry in hints:
+            line = " ".join([entry["command"], *(f"{flag} {shlex.quote(SAMPLE_FLAGS.get(flag, 'sample'))}" for flag in entry["needs"])])
             assert isinstance(parse_command(tokenize(line), body="x" if entry["body"] else None), Run), line
 
 
@@ -455,7 +459,7 @@ def prints_next(context):
     from papyrus_content.grammar.stories import _create_lines, _move_stage_lines, _save_from_files_lines
 
     for lines in (_create_lines(context.created, {}), _move_stage_lines(context.moved, {}), _save_from_files_lines(context.saved, {})):
-        assert any(line.startswith("next\t") for line in lines) and any(line.startswith("suggest\t") for line in lines), lines
+        assert any(line.startswith("next\t") for line in lines) and not any(line.startswith("suggest\t") for line in lines), lines   # the commands are hint lines
 
 
 @when("the editor creates a Story with an assignment")

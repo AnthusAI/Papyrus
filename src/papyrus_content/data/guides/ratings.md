@@ -41,7 +41,7 @@ papyrus stories rating confirm story-1 --stars 4
 - `raise-rating-review` puts a day's suggestions in front of people as one review request, "N ratings suggested, M five-star candidates". A second run the same day adds its Stories to the review while it is open, and never raises a second one. Each row is answered in the console: use the suggested stars, choose others, or leave it. It takes `--day YYYY-MM-DD`, the suggestions in a JSON file named by `--input-file PATH` (a list of `{story, title, stars, reason}`), and `--dry-run`.
 
 ```sh
-papyrus stories raise-rating-review --day 2026-12-08 --input-file suggestions.json --dry-run
+papyrus stories raise-rating-review --day 2026-12-08 --input-file suggestions.json --dry-run  # (command line only)
 ```
 
 ## Whose decision wins

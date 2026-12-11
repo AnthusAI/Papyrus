@@ -8,10 +8,12 @@ from unittest.mock import patch
 
 from behave import given, then, when
 
+from features_backend.fixtures.design_system_index import DesignSystemIndex
 from features_backend.fixtures.tool_session import call_tool
 from papyrus_content import command_runner, grammar_cli, hints
 from papyrus_content.figures.figures_test import METADATA, SOURCE
 from papyrus_content.guidelines import figure_rules
+from papyrus_content.hints.conditions import FIGURE_CRITERIA as CRITERIA   # what the figures skill asks for; FIGURE holds all four
 from papyrus_content.hosted_commands import hosted_commands
 
 hint_selection = importlib.import_module("papyrus_content.hints.select")   # the module, not the function the package exports under the same name
@@ -43,7 +45,7 @@ def _extra_entry(context, entry, condition_name, condition):
 
 
 def _ask(context, command_words, **arguments):
-    staff = command_runner.StaffReads(object())
+    staff = command_runner.StaffReads(DesignSystemIndex())
     staff.available_commands = hosted_commands({}, tenant=None, single_publication=True)
     context.envelope = call_tool(command_runner.Principal("staff", "an-agent", is_agent=True), "papyrus", {**arguments, "argv": command_words}, staff=staff)
 
@@ -61,7 +63,7 @@ def run_on_command_line(context, mode):
         handle.write(SOURCE)
     out, err = io.StringIO(), io.StringIO()
     flags = ["--json"] if mode == "JSON" else []
-    context.status = grammar_cli.run(["figures", "check", "--metadata", json.dumps(FIGURE), "--neutral-default", "--body-file", body, *flags], client=object(), out=out, err=err)
+    context.status = grammar_cli.run(["figures", "check", "--metadata", json.dumps(FIGURE), "--neutral-default", "--body-file", body, *flags], client=DesignSystemIndex(), out=out, err=err)
     context.out = out.getvalue()
 
 
@@ -72,21 +74,21 @@ def usual_result(context):
     assert context.envelope["result"]["designSystem"] and context.envelope["result"]["rules"]["source"] == "packaged", context.out
 
 
-@then('the envelope\'s hints hold one hint "{hint_id}" of kind "{kind}" whose command is "{command}"')
+@then('the envelope\'s hints include a hint "{hint_id}" of kind "{kind}" whose command is "{command}"')
 def one_hint(context, hint_id, kind, command):
-    found = context.envelope["hints"]
-    assert len(found) == 1 and found[0]["id"] == hint_id and found[0]["kind"] == kind and found[0]["command"] == command, found
+    found = [hint for hint in context.envelope["hints"] if hint["id"] == hint_id]
+    assert len(found) == 1 and found[0]["kind"] == kind and found[0]["command"] == command, context.envelope["hints"]
 
 
 @then("the hint has a why of one sentence")
 def one_sentence(context):
-    why = context.envelope["hints"][0]["why"]
+    why = [hint for hint in context.envelope["hints"] if hint.get("command")][0]["why"]
     assert why.endswith(".") and why.count(". ") == 0 and len(why) <= 140, why
 
 
-@then('the last line is "hint", "recommended", the command and the why, separated by tabs')
+@then('a line is "hint", "recommended", the command and the why, separated by tabs')
 def last_line(context):
-    fields = context.out.rstrip("\n").splitlines()[-1].split("\t")
+    fields = [line for line in context.out.splitlines() if line.startswith("hint\trecommended")][-1].split("\t")
     assert fields[:3] == ["hint", "recommended", "papyrus figures render ./flow"] and fields[3].startswith("The check reads only the text"), fields
 
 
@@ -125,7 +127,9 @@ def writing_hint(context):
 
 @when('an agent sends "figures check" with {which} to the papyrus tool')
 def send_check(context, which):
-    _ask(context, ["figures", "check", "--neutral-default", "--metadata", json.dumps(FIGURE)], body=SOURCE)
+    _site(context)
+    metadata = {key: value for key, value in FIGURE.items() if key not in CRITERIA} if "leaves them out" in which else FIGURE
+    _ask(context, ["figures", "check", "--neutral-default", "--metadata", json.dumps(metadata)], body=SOURCE)
 
 
 @then('that hint\'s tool is "{tool}"')

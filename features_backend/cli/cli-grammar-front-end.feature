@@ -20,9 +20,9 @@ Feature: The papyrus command line runs the papyrus grammar
     Then the first line of the CLI output is "papyrus today [--day VALUE] [--time-zone VALUE] [--runs] [--attention-limit N] [--attention-next-token VALUE]"
     And the CLI output says it reads only, and shows the flags and an example
 
-  Scenario: The guide lists workflow guides and older task recipes
+  Scenario: The guide lists one set of guides, the same ones the hosted tools serve
     When the person types "papyrus guide"
-    Then the CLI output lists the workflow guides and then the older task recipes
+    Then the CLI output lists the workflow guides, the task recipes among them, and no second list
     And running "papyrus guide getting-started" prints that guide
 
   Scenario: --json prints the same envelope as the papyrus tool

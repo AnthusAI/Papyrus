@@ -7,7 +7,7 @@ Feature: An answer can carry hints about what to do next
     Given a figure that passes its check
     When an agent runs "figures check" on the figure as JSON on the command line
     Then the envelope has "ok" true and its usual result
-    And the envelope's hints hold one hint "<id>" of kind "<kind>" whose command is "<command>"
+    And the envelope's hints include a hint "<id>" of kind "<kind>" whose command is "<command>"
     And the hint has a why of one sentence
 
     Examples: the hints of the packaged table
@@ -17,7 +17,7 @@ Feature: An answer can carry hints about what to do next
   Scenario: The same hint in text mode
     Given a figure that passes its check
     When an agent runs "figures check" on the figure as text on the command line
-    Then the last line is "hint", "recommended", the command and the why, separated by tabs
+    Then a line is "hint", "recommended", the command and the why, separated by tabs
 
   Scenario: Nothing to say
     When an agent sends "skills list" to the papyrus tool

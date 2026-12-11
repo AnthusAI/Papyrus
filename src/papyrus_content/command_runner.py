@@ -57,6 +57,17 @@ class SearchNotBuilt(Unavailable):
     """The site has no search document yet (``mcp_discovery``): an operator builds it once."""
 
 
+class GuidanceRequired(ToolError):
+    """The site's ``requireGuidanceReceipt`` setting refused an agent's picture write that quoted no receipt for the current guidance (hints/tripwire.py).
+    ``finding`` holds the facts the refusal's hint is built from; nothing was written."""
+    code = "guidance_required"
+
+    def __init__(self, finding: dict):
+        super().__init__("This site requires a receipt for the current picture guidance before an agent puts a picture on a Story; nothing was saved. "
+                         "Read the guidance the hint names, then quote its receipt with --guidance.", field="guidance")
+        self.finding = finding
+
+
 class StaleRevision(ToolError):
     code = "stale_revision"
 
@@ -170,7 +181,35 @@ def run_command(principal: Principal, verb: "Verb | str", arguments: dict, *, st
     found = verb if isinstance(verb, Verb) else BY_PATH.get(tuple(verb.split()))
     if found is None or not found.route:
         raise ToolForbidden("Command is unavailable.")
-    return _dispatch(principal, found.command, {**arguments, **found.fixed}, staff=staff, words=found.words)
+    # --- guidance receipts (PPY-66fe84): a picture write quotes --guidance; a guidance read returns its receipt. Both stay out of the handlers. ---
+    from .hints.receipts import MalformedReceipt, take_guidance, with_receipt
+
+    try:
+        arguments, quoted = take_guidance(found.words, arguments)
+    except MalformedReceipt as error:
+        raise InvalidArgument(str(error), field="guidance") from None
+    try:
+        staff.guidance_receipts = tuple(quoted)
+    except AttributeError:   # a test's stand-in staff that takes no attributes
+        pass
+    # --- the picture-guidance tripwire (PPY-c2747f): an agent's write that puts a picture on a Story without its guidance warns, or is refused where the site says so ---
+    from .hints import tripwire
+
+    try:
+        missing = tripwire.check(principal, found.words, arguments, list(quoted), staff)
+    except Exception:   # noqa: BLE001 - the tripwire is advice unless the site makes it a rule; a site fact it cannot read leaves the write alone
+        missing = None
+    if missing is not None and tripwire.required(staff):
+        raise GuidanceRequired(missing)
+    result = _dispatch(principal, found.command, {**arguments, **found.fixed}, staff=staff, words=found.words)
+    if missing is not None:
+        result = tripwire.with_warning(result, missing)
+    if found.words == "images candidates create" and isinstance(result, dict):   # one indexed read, so a hint can say when the site stores no visual style
+        try:
+            result = {**result, "imageStyleVersion": tripwire.image_style_version(getattr(staff, "client", None))}
+        except Exception:   # noqa: BLE001 - the fact is for a hint; the candidate stands without it
+            pass
+    return with_receipt(found.words, arguments, result)
 
 
 def _dispatch(principal: Principal, command: Any, arguments: dict, *, staff: Any, words: str) -> dict:
@@ -601,13 +640,12 @@ class StaffReads(
                 result.update(role=row["role"], status=row["status"], manual=row["manual"], versioned=row["versioned"])
             return result
 
-        from .story_next_commands import next_stage_after, suggestion_words, suggestions
+        from .story_next_commands import hint_facts, next_stage_after
 
         return {"procedure": {"stage": assessment["stage"], "next": brief(assessment["next"]) if assessment["next"] else None,
                               "skipped": [brief(row) for row in assessment["skipped"]], "steps": [brief(row) for row in assessment["steps"]],
-                              "note": "A step with no command is done by a person or on the Papyrus command line; this server cannot run it."},
-                "suggest": [line for line in suggestions(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))
-                            if suggestion_words(line["command"]) in offered]}
+                              "note": "A step with no command is done by a person or on the Papyrus command line; this server cannot run it.",
+                              **hint_facts(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))}}   # the next-step hints read these
 
     def _story_checklist(self, lineage_id: str) -> list[dict]:
         """The Story's stored checklist (one index read by parent), or nothing: a backend that holds more than one publication's rows has no tenant key on them."""

@@ -4,7 +4,7 @@ A person can write a multi-post X thread for a Story by hand, before the Story p
 
 ## Who may do it
 
-A person, or an agent acting for the signed-in person, can start a thread, edit it, save it, preview it and schedule it (`start-thread`, `show-thread`, `save-thread`, `preview-delivery`, `schedule`). Name the agent with `--agent NAME` on `start-thread`, `save-thread` and `schedule`: the change is recorded as `{person} via cli (NAME)`. An agent with no signed-in person behind it is refused as `human_required`. Only a person changes the announcement settings (`update-settings`, with the prices, the budget and the review policy); an agent is refused. Review still governs release: under `soft` a scheduled thread goes at its lock time unless a person stops it, and under `hard` it waits for a person's release. An agent's save replaces what an agent or `start-thread` wrote (the link post `start-thread` begins with is nobody's pin) and keeps what a person pinned word for word; the thread as it would be saved is the one checked.
+A person, or an agent acting for the signed-in person, can start a thread, edit it, save it, preview it and schedule it (`threads create`, `threads show`, `threads save-revision`, `deliveries preview`, `schedule`). Name the agent with `--agent NAME` on `threads create`, `threads save-revision` and `schedule`: the change is recorded as `{person} via cli (NAME)`. An agent with no signed-in person behind it is refused as `human_required`. Only a person changes the announcement settings (`settings update`, with the prices, the budget and the review policy); an agent is refused. Review still governs release: under `soft` a scheduled thread goes at its lock time unless a person stops it, and under `hard` it waits for a person's release. An agent's save replaces what an agent or `threads create` wrote (the link post `threads create` begins with is nobody's pin) and keeps what a person pinned word for word; the thread as it would be saved is the one checked.
 
 ## In the console
 
@@ -37,7 +37,7 @@ papyrus announcements deliveries preview delivery-9
 papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America/New_York
 ```
 
-`start-thread` with no body creates only the post that carries the Story's link; give it a body of posts (`--body-file`) to save them in one step. A Story that already has a thread draft is edited with `show-thread` and `save-thread`, not started again.
+`threads create` with no body creates only the post that carries the Story's link; give it a body of posts (`--body-file`) to save them in one step. A Story that already has a thread draft is edited with `threads show` and `threads save-revision`, not started again.
 
 ## A person and a writing agent together
 
@@ -54,12 +54,12 @@ papyrus announcements deliveries preview delivery-9
 papyrus announcements schedule delivery-9 --at "2026-12-14 09:00" --zone America/New_York --agent Claude
 ```
 
-   `start-thread` prints the new Delivery's id ("Delivery id: ...", and `id` in the result): it is the `<delivery>` the other commands take. `list-for-story` prints the same id later. A Story has one announcement, so `start-thread` is refused for a Story already announced on X or whose announcement was withdrawn; edit the thread it already has instead. The agent writes every post, the lead first, and puts the Story's link (`link` in what `show-thread` prints: the Story's published canonical address, the one its page names as canonical) in the last post only; it may replace the link post the thread started with. It uses only the Story's illustrations (listed under `illustrations`: the cover first, then each figure, a light and a dark version as one). `start-thread`, `save-thread` and `schedule` record the person as `{person} via cli (Claude)`. A thread draft whose Story is already published is ready once a save meets every rule; it waits for its review.
+   `threads create` prints the new Delivery's id ("Delivery id: ...", and `id` in the result): it is the `<delivery>` the other commands take. `stories list` prints the same id later. A Story has one announcement, so `threads create` is refused for a Story already announced on X or whose announcement was withdrawn; edit the thread it already has instead. The agent writes every post, the lead first, and puts the Story's link (`link` in what `threads show` prints: the Story's published canonical address, the one its page names as canonical) in the last post only; it may replace the link post the thread started with. It uses only the Story's illustrations (listed under `illustrations`: the cover first, then each figure, a light and a dark version as one). `threads create`, `threads save-revision` and `schedule` record the person as `{person} via cli (Claude)`. A thread draft whose Story is already published is ready once a save meets every rule; it waits for its review.
 3. Whether the thread goes out is still the publication's review. Under `soft` it goes at its lock time unless a person stops it (`withdraw`) or edits it; under `hard` it waits for a person's release. The person can read the preview, change the time or stop it at any point. Changing the settings (prices, budget, review policy) stays with a person.
 
 ## The document
 
-`show-thread` prints this; `save-thread` reads the `posts` and ignores the rest. A post has `text`, a `kind` (`lead`, `illustration`, `summary` or `link`) and a `picture` or null.
+`threads show` prints this; `threads save-revision` reads the `posts` and ignores the rest. A post has `text`, a `kind` (`lead`, `illustration`, `summary` or `link`) and a `picture` or null.
 
 ```
 delivery: delivery-9
@@ -87,12 +87,12 @@ illustrations:
   usedByPost: 2
 ```
 
-## The rules `save-thread` enforces
+## The rules `threads save-revision` enforces
 
 It is refused, with every problem in words and nothing saved, unless:
 
 - there are at least two posts;
-- the Story's link appears once, in the last post only, and is the Story's published canonical address (`link` in what `show-thread` prints; a thread that carries another address is corrected by saving this one);
+- the Story's link appears once, in the last post only, and is the Story's published canonical address (`link` in what `threads show` prints; a thread that carries another address is corrected by saving this one);
 - every picture is one of the Story's published illustrations (a light and a dark version are one illustration), has alt text (at most 1000 characters) and is used once;
 - every post fits X's weight limit (280).
 
@@ -108,9 +108,9 @@ The thread is released when the Story publishes, at the time `schedule` gives it
 
 ## Is it available, and what pictures cost
 
-Threads need a deployed Caducus that can post them. The site's X status reports this as the capability `articleThreads`, true only when the deployed Caducus has `THREAD_SUPPORTED`. No `papyrus` command prints it today (neither `show-settings` nor `show-budget` does); the newsroom's X status does. When it is false, the thread is blocked at the handoff with the words "the installed Caducus release cannot post a thread, so nothing was sent".
+Threads need a deployed Caducus that can post them. The site's X status reports this as the capability `articleThreads`, true only when the deployed Caducus has `THREAD_SUPPORTED`. No `papyrus` command prints it today (neither `settings show` nor `budget show` does); the newsroom's X status does. When it is false, the thread is blocked at the handoff with the words "the installed Caducus release cannot post a thread, so nothing was sent".
 
-Each picture is a media upload that X charges for. The price is `prices.mediaUpload` in the announcement settings, set by a person with `update-settings`. A thread with pictures and no `mediaUpload` price is blocked at the handoff and the answer names the missing price; `preview-delivery` shows the same as `missing`. Save the price with the rest of the price list, which is the whole `prices` record:
+Each picture is a media upload that X charges for. The price is `prices.mediaUpload` in the announcement settings, set by a person with `settings update`. A thread with pictures and no `mediaUpload` price is blocked at the handoff and the answer names the missing price; `deliveries preview` shows the same as `missing`. Save the price with the rest of the price list, which is the whole `prices` record:
 
 ```sh
 papyrus announcements settings show

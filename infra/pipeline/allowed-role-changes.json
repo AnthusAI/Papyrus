@@ -139,6 +139,26 @@
     {
       "fingerprint": "f9292d0a07eb",
       "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): the three AgentCore statements sit in a managed policy of their own, because ComputeAndIdentityPolicy is near the 6,144 character limit."
+    },
+    {
+      "fingerprint": "7c6889e1ddcc",
+      "reason": "PPY-df594e: the deploy role may list the asset bucket under papyrus-monitoring/ only, so a build's HeadObject on a zip not yet uploaded answers 404, not 403 (the first create of papyrus-agent-runtime failed on that 403, stack-deploy run 48788500149)."
+    },
+    {
+      "fingerprint": "6db202101989",
+      "reason": "PPY-df594e: ReadTheZipsTheFunctionsRunFrom is replaced by the same statement with s3:GetObjectVersion added (next entry)."
+    },
+    {
+      "fingerprint": "ca01fdc83989",
+      "reason": "PPY-df594e: the asset bucket is versioned and CloudFormation's AWS::BedrockAgentCore::Runtime create handler asks for s3:GetObjectVersion; same prefix, read only."
+    },
+    {
+      "fingerprint": "9c992fb54631",
+      "reason": "PPY-df594e: CreateAgentRuntime authorizes its dependent CreateAgentRuntimeEndpoint (the DEFAULT endpoint) in the same request, against runtime/* before the runtime has an id; the first create rolled back on it (stack-deploy run 48844161043). Held to the Papyrus request tag like CreateAgentRuntime."
+    },
+    {
+      "fingerprint": "26158df12b0e",
+      "reason": "PPY-df594e: CloudFormation's AWS::BedrockAgentCore::Runtime create handler lists CreateWorkloadIdentity; a workload identity not yet named is allowed under the default directory only with the Papyrus request tag."
     }
   ]
 }

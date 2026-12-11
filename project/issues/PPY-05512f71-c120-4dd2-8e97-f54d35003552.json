@@ -1,0 +1,23 @@
+{
+  "id": "PPY-05512f71-c120-4dd2-8e97-f54d35003552",
+  "title": "Adopting an agent and setting its rung work over the hosted tools for an admin",
+  "description": "## Why\nRyan, 2026-12-11, decision 8 on epic PPY-439a1a, third in order. `papyrus procedures adopt` and `papyrus procedures set-rung` run on the command line only, so a site admin working only through the MCP App cannot move an agent up the automation ladder. Decision 6 keeps set-rung a dry run unless --apply; that rule stays.\n\n## What\nOffer procedures adopt and procedures set-rung on the papyrus_write tool to a signed-in admin who is a person (an agent is refused, as on the command line), with the same dry run and --apply rule, the same policy version record (who, when, why) and the same refusal texts. Add the hint after adopt that names set-rung (phase 1b of the epic).\n\n## Done when\nA signed-in admin person can adopt an agent and set its rung from the MCP App; an agent caller is refused; features cover both.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-439a1a15-2e2c-4b1a-a515-fbd1ce484e36",
+  "labels": [
+    "mcp",
+    "guidance"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T14:35:50.729625Z",
+  "updated_at": "2026-12-11T14:35:50.729682Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -112,6 +112,26 @@ def step_pipeline_manages_runtime(context):
     checks.test_the_pipeline_may_manage_that_one_runtime_and_its_stack()
 
 
+@then("the role that runs the release's builds may list the asset bucket under the zips' prefix and nowhere else")
+def step_build_role_lists_prefix(context):
+    checks.test_the_role_that_uploads_the_zips_may_list_their_prefix_and_no_more()
+
+
+@then("a check that S3 refuses with 403 stops the build instead of counting as a missing zip")
+def step_refused_check_is_failure(context):
+    checks.test_a_check_that_is_refused_is_never_taken_for_a_missing_zip()
+
+
+@then("CloudFormation may read any version of the zips")
+def step_cloudformation_reads_versions(context):
+    checks.test_cloudformation_may_read_any_version_of_the_zips()
+
+
+@then("every call CloudFormation's runtime handler makes on create, update and delete is allowed, and one on a runtime with no id yet only with the Papyrus tag")
+def step_runtime_handler_calls_allowed(context):
+    checks.test_every_call_the_runtime_handler_makes_is_allowed_and_a_create_only_with_the_papyrus_tag()
+
+
 @given("the release configuration for the runtime")
 def step_release_configuration_for_the_runtime(context):
     assert (checks.PIPELINE / "stacks.json").is_file()

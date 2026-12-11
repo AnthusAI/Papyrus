@@ -86,7 +86,7 @@ VERBS += (
              "Usage: [--dir DIR] [--core DIR] [--root DIR] [--dry-run | --check]. One small document that says which agents listen for which change; the deploy writes it right after sync-schedules.", lane=OPERATOR_WRITE, writes=True, options=_options(text="dir core root", switch="dry-run check")),
     _wrapped("set-rung", f"{_DEFINITIONS}set_rung_command", "Set how far one agent may go on this site.",
              "Usage: --id AGENT --rung RUNG --reason TEXT [--scope DIMENSION=VALUE ...] [--apply]. Writes the rung into the agent policy as a new version with who, when and why; admin who is a "
-             "person only. A dry run unless --apply.", lane=CLI_ANY, writes=True, options=_options(text="id rung reason dir core on-instruction-of quote agent", repeated="scope", switch="apply"), required=("id", "rung", "reason")),
+             "person only. A dry run unless --apply: one of the few commands that do not write by default (papyrus guide getting-started lists them).", lane=CLI_ANY, writes=True, options=_options(text="id rung reason dir core on-instruction-of quote agent", repeated="scope", switch="apply"), required=("id", "rung", "reason")),
     _wrapped("set-budget", f"{_DEFINITIONS}set_budget_command", "Set the site's AI budget, or one agent's budget for a run.",
              "Usage: --amount USD --period day|week|month --reason TEXT [--apply]; or --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]. Admin who is a person only. A dry run unless --apply.",
              lane=CLI_ANY, writes=True, options=_options(text="period reason agent", number="amount per-run", switch="apply"), required=("reason",)),

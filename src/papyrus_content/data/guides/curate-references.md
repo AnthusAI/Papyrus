@@ -43,7 +43,7 @@ The verified editor path for filing pending References. **Lane:** editor (works 
 
 ```sh
 printf 'https://example.org/story-one\nhttps://example.org/story-two\n' > sources.txt
-papyrus references make-catalog --input sources.txt --output catalog.json
+papyrus references make-catalog --input sources.txt --output catalog.json  # (command line only)
 ```
 
 `make-catalog` prints `references make-catalog COUNT catalog.json` and writes `{"schema_version": 1, "items": [...]}` with `source_uri`, `title` (null), `item_id` and **`id`**. The signed-in intake accepts **only** `source_uri`, `item_id`, `title`, `media_type` and `ingestion_rationale`, so edit the file: delete `id`, fill `title`, add `"media_type": "text/html"` and a one or two sentence `ingestion_rationale` saying why you are filing it. A finished item:
@@ -53,8 +53,8 @@ papyrus references make-catalog --input sources.txt --output catalog.json
 ```
 
 ```sh
-papyrus references create-from-catalog --catalog catalog.json --corpus-key ai-ml-research --status pending --dry-run
-papyrus references create-from-catalog --catalog catalog.json --corpus-key ai-ml-research --status pending
+papyrus references create-from-catalog --catalog catalog.json --corpus-key ai-ml-research --status pending --dry-run  # (command line only)
+papyrus references create-from-catalog --catalog catalog.json --corpus-key ai-ml-research --status pending  # (command line only)
 papyrus references list --status pending --limit 10
 ```
 
@@ -84,7 +84,7 @@ Edge: `tagged_with`. A concept is found by exact name, alias, `#hashtag` or node
 **Lane:** editor. **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus references create-concept REFERENCE_ID --concept "License plate readers" --display-name "License plate readers" --dry-run
+papyrus references create-concept REFERENCE_ID --concept "License plate readers" --display-name "License plate readers" --dry-run  # (command line only)
 ```
 
 This is the only way an editor makes a concept from the CLI (a command-line command; the hosted tools never create a concept). For later References use `link-concept`, which never creates one and stops an unknown name with `No concept is named 'x'`.
@@ -102,16 +102,16 @@ Predicates: `related_to`, `cites`, `supports`, `contradicts`. There is no comman
 **Lane:** editor.
 
 ```sh
-papyrus knowledge concepts link --key CONCEPT_KEY --to OTHER_CONCEPT_KEY --note "Why they relate" --dry-run
+papyrus knowledge concepts link --key CONCEPT_KEY --to OTHER_CONCEPT_KEY --note "Why they relate" --dry-run  # (command line only)
 ```
 
 ## Add an entity with its aliases, and merge a duplicate (operators)
 **Lane:** operator (`--auth iam`). **Writes:** yes; `--dry-run` previews.
 
 ```sh
-papyrus knowledge concepts create --kind organization --name "National Transportation Safety Board" --alias NTSB --alias "The NTSB" --actor ai --dry-run
-papyrus knowledge concepts list-duplicates --kind person
-papyrus knowledge concepts merge person--musk --into person--elon-musk --revision 2026-12-07T10:00:00Z --dry-run
+papyrus knowledge concepts create --kind organization --name "National Transportation Safety Board" --alias NTSB --alias "The NTSB" --actor ai --dry-run  # (command line only)
+papyrus knowledge concepts list-duplicates --kind person  # (command line only)
+papyrus knowledge concepts merge person--musk --into person--elon-musk --revision 2026-12-07T10:00:00Z --dry-run  # (command line only)
 ```
 
 `add` creates the accepted entity or finds it, adds every `--alias`, and refuses a name that duplicates an accepted entity of the kind (it names the entity to use). When a name is also the name of an entity of another kind, or of a concept, the command tags the entity and the ones it shares the name with with the **Disambiguation** concept, in code, so do not tag by hand. `duplicates` only reads: it lists the pairs the duplicate rules catch and the `merge` command for each. `merge` supersedes the duplicate (`--from`), keeps its name and aliases on the entity that stays (`--into`) and moves its item mentions and relations; afterwards run `knowledge concepts write-registry`, `knowledge snapshot`, then `knowledge wiki sync` (the duplicate's page is left as it is: the sync never takes a page down). The knowledge run also asks the duplicate rules before it makes or accepts an entity: a candidate that is only another spelling is linked to the entity it duplicates and its name becomes an alias; one that only looks like a duplicate is held back with a proposal for a person.
@@ -126,7 +126,7 @@ papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage
 papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "Primary filing"
 ```
 
-Roles: `consulted`, `cited`, `based_on`. `--citation-key KEY` stores the key on the link: `stories show` lists it beside the Reference, and the story-writing drafts cite the Reference by it. Give it when you link a Reference the body cites, using the key the body's citation uses; without it the link carries no key (`stories show` leaves the column empty) and the drafts make one from the Reference's lineage id. `stories create --reference ID` links `based_on` at creation. `link-story --reference` (see also) needs an **accepted** Reference: a pending one is refused and nothing is written. A link in either direction counts as the same link.
+Roles: `consulted`, `cited`, `based_on`. `--citation-key KEY` stores the key on the link: `stories show` lists it beside the Reference, and the story-writing drafts cite the Reference by it. Give it when you link a Reference the body cites, using the key the body's citation uses; without it the link carries no key (`stories show` leaves the column empty) and the drafts make one from the Reference's lineage id. `stories create --reference ID` links `based_on` at creation. `stories related link --reference` (see also) needs an **accepted** Reference: a pending one is refused and nothing is written. A link in either direction counts as the same link.
 
 ## Rate a Reference or a Story
 

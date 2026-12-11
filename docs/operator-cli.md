@@ -2,7 +2,7 @@
 
 Specifications: [the cli chapter](../features_backend/cli/README.md) and [the pods chapter](../features_backend/pods/README.md) list the features that prove what this page describes, in reading order.
 
-> **Agents and anyone using the CLI for editing work:** start with `papyrus guide --list` and the [agent CLI guide](../src/papyrus_content/data/agent-cli-guide.md): task-first recipes with exact syntax and what each prints, the two lanes (signed-in editor and IAM operator) and which commands write by default (`papyrus guide getting-started`), and a troubleshooting table. `papyrus <group> <command> --help` prints each command's usage, lane and write behaviour from the command declarations in `src/papyrus_content/grammar/`. This page is the reference for operators.
+> **Agents and anyone using the CLI for editing work:** start with `papyrus guide --list` and the [packaged guides](../src/papyrus_content/data/guides/): task-first recipes with exact syntax and what each prints, the two lanes (signed-in editor and IAM operator) and which commands write by default (`papyrus guide getting-started`), and a troubleshooting table (`papyrus guide troubleshooting`). `papyrus <group> <command> --help` prints each command's usage, lane and write behaviour from the command declarations in `src/papyrus_content/grammar/`. This page is the reference for operators.
 
 One `papyrus` command against a local pod or the cloud newsroom. Executable spec: `features_backend/cli/operator-cli.feature`.
 
@@ -179,7 +179,7 @@ check itself is unchanged.
 `papyrus` is moving to the same command grammar the hosted `papyrus` tool serves: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`, defined once in `src/papyrus_content/command_registry.py` and parsed by `command_grammar.py`. A group moves when its own `grammar/<group>.py` sets `Group(..., cli_migrated=True)`. The first two are `today` and `sites`.
 
 - **Every group is claimed whole.** Bare `papyrus`, `help`, `guide` and every group are answered by `grammar_cli.py`; the old dispatch (`papyrus/cli.py`) keeps no group and only reports an unknown word as unsupported. An old route of a moved group is an `unknown_command` like any other unknown word; the grammar keeps no table of removed names.
-- **Bare `papyrus`** prints the grammar's groups by newsroom job and then the signing-in and backend notes. `papyrus guide` lists the workflow guides and then the older task recipes; `papyrus guide NAME` prints either.
+- **Bare `papyrus`** prints the grammar's groups by newsroom job and then the signing-in and backend notes. `papyrus guide` lists the guides, the same ones the hosted tools serve; `papyrus guide NAME` prints one.
 - **`--json`** prints the envelope the hosted tool returns: `{"ok": true, "result": ...}`, or `{"ok": false, "error": {code, message, usage}}`. Without it, a command prints its text form. A mistake in the line exits 2 and prints the message and the usage line; a refusal from the site or a tool exits 1.
 - **`--body-file PATH`** fills a command's text argument (the Markdown of a Story) from a file, and `--body-file -` reads standard input. It is the CLI spelling of the tool's `body`.
 - **`--site`** names the site by id or domain, before or after the command (or `PAPYRUS_SITE`). With one signed-in site it is optional. With several, and no `infra/site.json` in the directory, a command that names none is refused with `site_required` and the list; nothing on the server remembers a current site. `papyrus sites list` shows each signed-in site with your role and the one a bare command would use. A site you are not signed in to is `unknown_site`.
@@ -466,8 +466,8 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories versions list <id>` | List a Story's saved versions without their text. | editorial | MCP and CLI |
 | `papyrus stories localizations list <id>` | List a Story's translations, one row for each enabled language. | editorial | MCP and CLI |
 | `papyrus stories create --title VALUE [--type VALUE] [--section VALUE] [--stage idea|assignment|reporting] [--summary VALUE] [--reference VALUE] [--with-assignment]` | Create a Story at the idea, assignment or reporting stage. | editorial | MCP and CLI |
-| `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
-| `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | operator | MCP and CLI |
+| `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE] [--guidance VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
+| `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE] [--guidance VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | operator | MCP and CLI |
 | `papyrus stories update <id> --version-id VALUE --revision VALUE [--title VALUE] [--subtitle VALUE] [--blurb VALUE] [--slug VALUE] [--section VALUE] [--type VALUE] [--reason VALUE]` | Change a Story's title, blurb, slug, section or type. | editorial | MCP and CLI |
 | `papyrus stories set-rating <id> --version-id VALUE --revision VALUE --stars N [--dry-run] [--agent VALUE]` | Rate a Story from 1 to 5 stars. | editorial | MCP and CLI |
 | `papyrus stories clear-rating <id> --version-id VALUE --revision VALUE` | Remove a Story's star rating. | editorial | MCP and CLI |
@@ -803,7 +803,7 @@ Cover art and the publication's visual style.
 | `papyrus images candidates list <round-id>` | List the pictures of a round and say whether they are done. | editorial | MCP and CLI |
 | `papyrus images candidates show <candidate-id>` | Read one picture's record with a preview address. | editorial | MCP and CLI |
 | `papyrus images candidates select <candidate-id> --reason VALUE` | Record a picture as the pick of its round. | editorial | MCP and CLI |
-| `papyrus images apply <candidate-id> --use cover|inline|social --alt VALUE --version-id VALUE [--story VALUE] [--reference VALUE] [--image-type VALUE] [--caption VALUE] [--reviewed]` | Put a candidate picture on a Story as its cover or an inline picture. | editorial | MCP and CLI |
+| `papyrus images apply <candidate-id> --use cover|inline|social --alt VALUE --version-id VALUE [--story VALUE] [--reference VALUE] [--image-type VALUE] [--caption VALUE] [--reviewed] [--guidance VALUE]` | Put a candidate picture on a Story as its cover or an inline picture. | editorial | MCP and CLI |
 | `papyrus images unapply --media-asset VALUE --reason VALUE --version-id VALUE [--story VALUE] [--reference VALUE]` | Take an applied picture off a Story. | editorial | MCP and CLI |
 | `papyrus images candidates discard [<candidate-id>] --reason VALUE [--round VALUE]` | Reject a picture, or a whole round. | editorial | MCP and CLI |
 | `papyrus images style resolve --use cover|inline|social [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE]` | Show the style that applies to a Story, section and use. | editorial | MCP and CLI |
@@ -811,7 +811,7 @@ Cover art and the publication's visual style.
 | `papyrus images examples create --attachment-id VALUE --kind exemplar|negative --image-type VALUE --note VALUE --reason VALUE --version-id VALUE [--send-to-provider]` | Add an example or avoid-this picture to the visual style. | editorial | MCP and CLI |
 | `papyrus images examples delete <attachment-id> --reason VALUE --version-id VALUE [--image-type VALUE]` | Remove an example picture from the visual style. | editorial | MCP and CLI |
 | `papyrus images uploads create --filename VALUE --media-type VALUE --bytes N --sha256 VALUE [--story VALUE] [--reference VALUE]` | Ask for an upload address for one picture. | editorial | MCP and CLI |
-| `papyrus images candidates create --image-type VALUE [--story VALUE] [--reference VALUE] [--upload VALUE] [--dark-upload VALUE] [--url VALUE] [--dark-url VALUE] [--credit VALUE] [--licence VALUE] [--source-url VALUE] [--ours] [--dry-run]` | Bring a picture in as a candidate, with its dark twin and its credit. | editorial | MCP and CLI |
+| `papyrus images candidates create --image-type VALUE [--story VALUE] [--reference VALUE] [--upload VALUE] [--dark-upload VALUE] [--url VALUE] [--dark-url VALUE] [--credit VALUE] [--licence VALUE] [--source-url VALUE] [--ours] [--dry-run] [--guidance VALUE]` | Bring a picture in as a candidate, with its dark twin and its credit. | editorial | MCP and CLI |
 | `papyrus images pictures create <path> --kind exemplar|negative` | Upload an example picture from a file on this machine. | editorial | CLI only |
 <!-- /generated:commands:images -->
 
@@ -830,7 +830,7 @@ Charts and diagrams, in light and dark.
 | `papyrus figures render <folders...> [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only]` | Check figure folders and draw their light and dark pictures. | editorial | CLI only |
 | `papyrus figures directive show <folder>` | Print the ::image line for a figure's Story. | editorial | CLI only |
 | `papyrus figures variants create <folder> --story VALUE --language VALUE [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only] [--save] [--reason VALUE] [--original VALUE] [--author-label VALUE] [--dry-run]` | Make a language variant of a figure (optional). | editorial | CLI only |
-| `papyrus figures variants save-revision --story VALUE --language VALUE --original VALUE --light VALUE --reason VALUE [--dark VALUE] [--alt VALUE] [--caption VALUE] [--author-label VALUE] [--dry-run]` | Save picture files as a figure's language variant. | editorial | CLI only |
+| `papyrus figures variants save-revision --story VALUE --language VALUE --original VALUE --light VALUE --reason VALUE [--dark VALUE] [--alt VALUE] [--caption VALUE] [--author-label VALUE] [--dry-run] [--guidance VALUE]` | Save picture files as a figure's language variant. | editorial | CLI only |
 | `papyrus figures design show [--version N] [--guide]` | Read the site's stored design system. | editorial | MCP and CLI |
 | `papyrus figures download-design-system <dir> [--version N] [--force]` | Write the stored design system into a folder. | cli | CLI only |
 | `papyrus figures publish-design-system <dir> --reason VALUE [--author-label VALUE] [--dry-run]` | Publish a design system folder as the site's next version. | cli | CLI only |

@@ -993,8 +993,24 @@ def _without_medium_fields(variables: dict[str, Any] | None) -> dict[str, Any] |
 READ_ATTEMPTS = 5
 READ_BACKOFF_SECONDS = 0.5   # the pause before the second attempt; it doubles each time (to a ceiling of 8 seconds) and is spread by random jitter
 TRANSIENT_STATUS_CODES = (408, 429, 500, 502, 503, 504)
+#: ``DynamoDB:ApiCallTimeoutException`` is AppSync's own 10-second limit on one DynamoDB call ("Client execution did not complete before the specified
+#: timeout configuration: 10000 millis"). A scan page of a large table takes longer than that now and then, and the same page answers in under a second
+#: when asked again, so it is a transient failure of a read, not a refusal (PPY-aede4b).
+STORE_TIMEOUT_ERROR_TYPE = "DynamoDB:ApiCallTimeoutException"
 TRANSIENT_ERROR_TYPES = ("DynamoDB:SdkClientException", "DynamoDB:ProvisionedThroughputExceededException", "DynamoDB:ThrottlingException",
-                         "DynamoDB:InternalServerError")
+                         "DynamoDB:InternalServerError", STORE_TIMEOUT_ERROR_TYPE)
+#: The smallest page ``list_row_owners`` shrinks to when a page keeps timing out after every attempt.
+MIN_OWNER_PAGE_SIZE = 25
+STORE_TIMEOUT_TEXT = "Client execution did not complete before the specified timeout"
+
+
+SMALLEST_LIST_PAGE = 50
+DATA_SOURCE_TIMEOUT_TEXT = "did not complete before the specified timeout"
+
+
+def _is_data_source_timeout(error: Exception) -> bool:
+    """Whether AppSync answered that its data store ran out of time on the request (a page too large to read in its limit), not that the request was wrong."""
+    return DATA_SOURCE_TIMEOUT_TEXT in str(error)
 
 
 def _only_transient_errors(errors: list[Any]) -> bool:
@@ -1234,8 +1250,14 @@ class PapyrusGraphQLAuthoringClient:
         items: list[dict[str, Any]] = []
         next_token = None
         while True:
-            with request_meter.model(model_name):
-                result = self.graphql(query, {"limit": page_size, "nextToken": next_token})
+            try:
+                with request_meter.model(model_name):
+                    result = self.graphql(query, {"limit": page_size, "nextToken": next_token})
+            except GraphQLRequestError as error:
+                if page_size <= SMALLEST_LIST_PAGE or not _is_data_source_timeout(error):
+                    raise
+                page_size = max(SMALLEST_LIST_PAGE, page_size // 2)   # the store could not read that many rows in its time limit: read fewer from the same place
+                continue
             connection = result.get(definition["field"]) or {}
             items.extend(entry for entry in connection.get("items") or [] if entry)
             next_token = connection.get("nextToken")
@@ -1291,15 +1313,25 @@ class PapyrusGraphQLAuthoringClient:
     def list_row_owners(self, model_name: str, *, page_size: int = SUMMARY_PAGE_SIZE, extra_fields: tuple[str, ...] = ()) -> list[dict[str, Any]]:
         """``id`` and ``tenantId`` of EVERY row of ``model_name``, whatever its tenant, plus ``extra_fields`` (the backfill reads ``updatedAt`` and
         its composite key partners, to send them back unchanged): the whole-table read the tenantId backfill makes once (``tenant_field_backfill``),
-        so call it inside a named sweep. Only those few fields travel, so a page is small even for a large table."""
+        so call it inside a named sweep. Only those few fields travel, so a page is small even for a large table.
+
+        No index can find a row that has no ``tenantId`` (the ``ByTenant`` index is sparse), so this is a scan; what keeps it whole is that a page which
+        times out in the store is sent again from the same ``nextToken`` (``graphql`` retries a read), and, if it still times out, with a smaller page."""
         request_meter.note_unbounded_list(model_name)
         field = LIST_DEFINITIONS[model_name]["field"]
         query = _list_query(field, " ".join(dict.fromkeys(("id", TENANT_FIELD, *extra_fields))))
         owners: list[dict[str, Any]] = []
         next_token = None
         while True:
-            with request_meter.model(model_name):
-                result = self.graphql(query, {"limit": page_size, "nextToken": next_token})
+            try:
+                with request_meter.model(model_name):
+                    result = self.graphql(query, {"limit": page_size, "nextToken": next_token})
+            except GraphQLRequestError as error:
+                # The page timed out in the store on every attempt: ask for half as many rows from the SAME token, so no row is skipped and none read twice.
+                if STORE_TIMEOUT_TEXT not in str(error) or page_size <= MIN_OWNER_PAGE_SIZE:
+                    raise
+                page_size = max(MIN_OWNER_PAGE_SIZE, page_size // 2)
+                continue
             connection = result.get(field) or {}
             owners.extend(entry for entry in connection.get("items") or [] if entry)
             next_token = connection.get("nextToken")

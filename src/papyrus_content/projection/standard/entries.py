@@ -108,7 +108,7 @@ class StandardEntry:
         """
         if self.section is None or not self.section.is_type:
             return self.section.name if self.section is not None else None
-        return self.summary.section
+        return local_section(self.summary.section)
 
     @property
     def item_id(self) -> str:
@@ -246,6 +246,12 @@ def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: 
         draft=draft,
         image_dark=(first_text(front_matter, DARK_IMAGE_FIELDS) or None) if image else None,
     )
+
+
+def local_section(value: str | None) -> str | None:
+    """A stored section as the site names it: a newsroom section id (``<site>#ai-safety``) by its local part (``ai-safety``), so a Story saved with the
+    whole id and one saved with the slug are in the same section; any other value as it is."""
+    return value.rsplit("#", 1)[-1] or None if value and "#" in value else value
 
 
 def order_of(entry: "StandardEntry") -> tuple:

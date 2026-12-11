@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "15895d9f-8856-4224-b308-69141b6c0394",
+  "issue_id": "PPY-aede4bbf-7e1f-4821-96ca-8dc6a38ca472",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T15:15:28.121Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "papyrus system content backfill-tenant-id times out on large models",
+    "description": "AppSync reports DynamoDB:ApiCallTimeoutException (10 s limit on one DynamoDB call) in a 200 answer for a scan page of a large table (Reference, ModelAttachment, ReferenceAttachment, SemanticRelation on Shipped). The read retry did not treat it as transient, so the dry run failed. Fix: retry the same page, then shrink the page, never skip a row.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

@@ -5,6 +5,9 @@ row (no scan of Items), sets the Story's entry in the private rating store (``st
 listing pass: the projector orders every listing with the new rating, each listing page whose digest (its entries in order) changed is written, and the
 rest are not touched. A Story nobody has published yet only gets its entry: no page shows it.
 
+A pass that fails (a read that times out) puts the stored rating back and raises, so the invocation's retry runs the whole task again instead of
+finding the rating already recorded and doing nothing.
+
 The pass reads the published summaries once, as every listing refresh does. It reads no Item rows beyond the one that changed and renders no item page.
 """
 
@@ -32,11 +35,17 @@ def run_story_stars_task(context: Any, client: Any, task: dict[str, Any]) -> dic
         return {"ok": True, "skipped": f"no Item {item_id}", "pagesRewritten": 0}
     lineage_id = str(item.get("lineageId") or item_id)
     stars = effective_rating(item)["stars"] or UNRATED
-    if store.load().get(lineage_id) == stars:
+    previous = store.load().get(lineage_id)
+    if previous == stars:
         return {"ok": True, "recorded": False, "pagesRewritten": 0}
     store.record({lineage_id: stars})
-    published = client.get_record("PublishedItem", published_item_id_for(lineage_id))
-    if published is None or not is_projectable(published, context.source.extra_types):
-        return {"ok": True, "recorded": True, "published": False, "pagesRewritten": 0}
-    report = project_stale_listings(context)
+    try:
+        published = client.get_record("PublishedItem", published_item_id_for(lineage_id))
+        if published is None or not is_projectable(published, context.source.extra_types):
+            return {"ok": True, "recorded": True, "published": False, "pagesRewritten": 0}
+        report = project_stale_listings(context)
+    except Exception:
+        # The pages were not rewritten, so the rating is not kept as handled: the invocation's retry (or the next one) finds it new and rewrites them.
+        store.record({lineage_id: previous if previous is not None else UNRATED})
+        raise
     return {"ok": report.ok, "recorded": True, "published": True, "pagesRewritten": len(report.written), "rewritten": list(report.written), "errors": list(report.errors)}

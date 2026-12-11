@@ -9,3 +9,9 @@ Guide: `papyrus guide getting-started`
 
 - [An answer can carry hints about what to do next](output-hints.feature)
 - [The hint table is checked against the grammar](hint-table-checks.feature)
+- [Skills and guides teach only what exists, and say what needs the command line](skill-and-guide-checks.feature)
+- [An answer names the skill that covers this moment](skill-hints.feature)
+- [Hints lead an agent to the picture guidance before it draws](picture-guidance-hints.feature)
+- [Guidance reads give a receipt and picture writes can quote it](guidance-receipts.feature)
+- [A picture saved without its guidance is noticed](picture-guidance-tripwire.feature)
+- [A Story's next step is a hint with the exact command](story-next-step-hints.feature)

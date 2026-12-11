@@ -2,9 +2,13 @@
 from behave import then
 
 
-@then('the procedure output suggests a command for "{key}"')
+COMMAND_OF_STEP = {"rated": "papyrus stories set-rating", "draft": "papyrus stories save-revision", "publish": "papyrus stories request-publish"}
+
+
+@then('the procedure output gives a hint with the command for "{key}"')
 def output_suggests(context, key):
-    assert any(line.split("\t")[:2] == ["suggest", key] for line in context.output.splitlines()), context.output
+    wanted = COMMAND_OF_STEP.get(key, f"--step {key}")
+    assert any(line.startswith("hint\t") and wanted in line.split("\t")[2] for line in context.output.splitlines()), context.output
 
 
 @then("the procedure output says no step is next")

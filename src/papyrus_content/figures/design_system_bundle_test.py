@@ -10,7 +10,7 @@ import pytest
 from papyrus_content.command_runner import Principal, StaffReads
 from papyrus_content.figures import records
 from papyrus_content.figures.design_system import DirectorySource
-from papyrus_content.figures.design_system_bundle import FLAG, KEY, NONE_TEXT, POINTER_KEY, bundle_lines, design_system_bundle
+from papyrus_content.figures.design_system_bundle import KEY, NONE_TEXT, VERSION_KEY, bundle_lines, design_system_bundle
 from papyrus_content.figures.neutral import MAPPING, neutral_design_system
 from papyrus_content.figures.records import DesignSystemRecords
 from papyrus_content.guidelines.fakes import FakeBackend, FakeFiles
@@ -112,12 +112,12 @@ def test_every_figure_guidance_command_takes_the_option(site, call):
 def test_the_figure_rules_point_at_the_design_system_without_the_option(site):
     backend, store, tmp_path = site
     staff = StaffReads(backend)
-    assert "stores no design system" in staff.figure_show_rules(AGENT)[POINTER_KEY]
+    assert staff.figure_show_rules(AGENT)[VERSION_KEY] is None   # the site stores none; the words are a hint (data/hints/pictures.yaml)
     publish(store, tmp_path)
     answer = staff.figure_show_rules(AGENT)
-    assert KEY not in answer and "version 1" in answer[POINTER_KEY] and FLAG in answer[POINTER_KEY]
-    assert POINTER_KEY not in staff.figure_show_rules(AGENT, packaged=True)
-    assert POINTER_KEY not in staff.figure_show_primitives(AGENT) and KEY not in staff.skills_show(AGENT, name="figures")
+    assert KEY not in answer and answer[VERSION_KEY] == 1
+    assert VERSION_KEY not in staff.figure_show_rules(AGENT, packaged=True)
+    assert VERSION_KEY not in staff.figure_show_primitives(AGENT) and KEY not in staff.skills_show(AGENT, name="figures")
 
 
 def test_the_editorial_context_adds_the_design_system_on_the_option(site, monkeypatch):
@@ -148,6 +148,6 @@ def test_a_figure_check_points_at_the_design_system_and_carries_it_on_the_option
     publish(store, tmp_path)
     staff = StaffReads(backend)
     plain = staff.figure_check(AGENT, body=SOURCE, metadata=METADATA)
-    assert plain["designSystem"] == "Test Figures" and KEY not in plain and "version 1" in plain[POINTER_KEY]
+    assert plain["designSystem"] == "Test Figures" and KEY not in plain and plain[VERSION_KEY] == 1
     full = staff.figure_check(AGENT, body=SOURCE, metadata=METADATA, withDesignSystem=True)
     assert full[KEY]["roles"]["light"]["ground"] == "#e9ecef" and full["ok"] == plain["ok"]

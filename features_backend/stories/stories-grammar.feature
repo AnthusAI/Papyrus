@@ -19,10 +19,10 @@ Feature: The stories group on the unified grammar
     When the editor moves it to the stages published, spiked and retired
     Then each is refused and names its own command
 
-  Scenario: Next-steps suggests only commands the grammar accepts
+  Scenario: The next-step hints name only commands the grammar accepts
     Given a Story in a site's records
     When the editor asks for next-steps
-    Then every suggested command parses in the grammar
+    Then every hinted command parses in the grammar
 
   Scenario: Complete-step accepts only the site's step names
     Given an editor reads a Story on a site that schedules
