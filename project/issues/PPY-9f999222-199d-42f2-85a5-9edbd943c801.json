@@ -26,10 +26,17 @@
       "text": "Distinctive Mark edge verified 2026-12-10: /.well-known/oauth-authorization-server, /.well-known/oauth-protected-resource and /api/mcp/oauth/resource answer 200 from the CMS (CloudFront Miss, uncached); /mcp/authorize serves the CMS's safe 'Authorization expired' page. The behaviors went live from Distinctive-web #66 at 12:09 PM ET. Discovery shows CIMD support only after DM deploys 6.7.1. TI's edge change set is still to do (the deployment session prepares it; Ryan confirms).",
       "created_at": "2026-12-11T00:25:10.448729Z",
       "comment_type": "default"
+    },
+    {
+      "id": "49d31dcd-f6ed-4974-a7ce-42f9742c936e",
+      "author": "home",
+      "text": "Ryan Dec 11: Claude connector connected on Shipped and lists Stories and References. Still open: TI edge change set, then a client connection on the other sites.",
+      "created_at": "2026-12-11T09:07:55.795326Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T16:46:31.346902Z",
-  "updated_at": "2026-12-11T00:25:10.449107Z",
+  "updated_at": "2026-12-11T09:07:55.795599Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
