@@ -77,6 +77,15 @@ Resources:
           - Effect: Allow
             Principal: {Service: lambda.amazonaws.com}
             Action: sts:AssumeRole
+          # The AgentCore runtime (papyrus-agent-runtime stack) runs the same wakes with this same role, so a run has the same grants wherever it runs.
+          - Effect: Allow
+            Principal: {Service: bedrock-agentcore.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+              ArnLike:
+                "aws:SourceArn": !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/papyrus_agent_runtime-*"
       Policies:
         - PolicyName: papyrus-procedure-runner
           PolicyDocument:
@@ -86,6 +95,22 @@ Resources:
                 Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !Sub "${RunnerLogGroup.Arn}:*"
+              - Sid: AgentRuntimeLogs
+                Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/papyrus_agent_runtime-*"
+              # Which sites run on AgentCore and in which runtime (agentcore_host.py): one parameter the papyrus-agent-runtime stack writes. The runner
+              # reads it and sends a switched site's wake to that runtime, and nothing else of AgentCore.
+              - Sid: AgentRuntimeSwitch
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/agent-runtime/switch"
+              - Sid: RunWakesOnTheAgentRuntime
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/papyrus_agent_runtime-*"
+                  - !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/papyrus_agent_runtime-*/*"
               - Sid: FailedInvocations
                 Effect: Allow
                 Action: sqs:SendMessage
@@ -216,6 +241,9 @@ Resources:
       MaximumEventAgeInSeconds: 3600
 
 Outputs:
+  RunnerRoleArn:
+    Description: The runner's role, which the AgentCore runtime (papyrus-agent-runtime) also runs as.
+    Value: !GetAtt RunnerRole.Arn
   RunnerFunctionName:
     Value: !Ref RunnerFunction
   RunnerFunctionArn:

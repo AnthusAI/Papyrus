@@ -1,0 +1,25 @@
+{
+  "id": "PPY-16557d68-b160-4168-9808-f670ddd4fd06",
+  "title": "Agent runtime: template, package build, switch parameter and pipeline roles",
+  "description": "The AgentCore runtime's CloudFormation template and zip build (infra/agent-runtime), the SSM switch the runner Lambda reads, the runner role's grants and the pipeline roles that let CloudFormation manage the one runtime. The stack joins infra/pipeline/stacks.json on hold in a following pull request, after the roles apply.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-df594e8c-a364-4838-9598-8d6daa315935",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T03:45:06.902510Z",
+  "updated_at": "2026-12-11T03:45:11.145688Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Cloud thread"
+  }
+}

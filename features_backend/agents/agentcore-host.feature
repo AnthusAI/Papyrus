@@ -1,6 +1,7 @@
 Feature: A site's wakes can run on AgentCore, and the queue is answered the same way
-  The procedure runner Lambda is the consumer of every site's wake queue. A site named in the runner's `PAPYRUS_AGENTCORE_SITES` has its wakes run in the
-  AgentCore runtime instead: the Lambda holds the message, sends the queue's event to the runtime in one request, and answers the queue with the
+  The procedure runner Lambda is the consumer of every site's wake queue. The release writes one switch, the parameter `/papyrus/agent-runtime/switch`,
+  naming the runtime and the sites that run there (the runner's own `PAPYRUS_AGENTCORE_RUNTIME_ARN` and `PAPYRUS_AGENTCORE_SITES`, when set, are used
+  instead). A switched site has its wakes run in the AgentCore runtime: the Lambda holds the message, sends the queue's event to the runtime in one request, and answers the queue with the
   runtime's answer. The runtime runs the same code the Lambda runs, so the run record, the policy, the spend brake and settling are unchanged. A site
   that is not named, and every site when no runtime is configured, runs in the Lambda as before. One wake is one AgentCore session, named by a digest
   of the wake key, so the delivery that settles a wake reaches the session that ran it.
@@ -42,4 +43,24 @@ Feature: A site's wakes can run on AgentCore, and the queue is answered the same
   Scenario: A message that is not a wake is refused by the Lambda itself
     Given the runner is configured with an AgentCore runtime for the site "machines"
     When a message that is not a wake arrives
+    Then the wake runs in the Lambda and the runtime is not called
+
+  Scenario: The release's switch moves a site
+    Given the release has written the switch for the site "machines"
+    When a wake for the site "machines" arrives
+    Then the runtime is called once, in the session named by the digest of the wake key
+
+  Scenario: The release's switch leaves the other sites in the Lambda
+    Given the release has written the switch for the site "machines"
+    When a wake for the site "distinctive" arrives
+    Then the wake runs in the Lambda and the runtime is not called
+
+  Scenario: With no switch written, every site runs in the Lambda
+    Given the release has written no switch
+    When a wake for the site "machines" arrives
+    Then the wake runs in the Lambda and the runtime is not called
+
+  Scenario: A switch that cannot be read switches nothing
+    Given the switch cannot be read
+    When a wake for the site "machines" arrives
     Then the wake runs in the Lambda and the runtime is not called

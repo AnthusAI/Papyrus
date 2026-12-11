@@ -48,12 +48,14 @@ def deliver(context, event, seconds_left=900):
 
     forward_to_the_runtime = agentcore_host.forward
 
-    def forward(received_event, lambda_context, *, environment):
-        return forward_to_the_runtime(received_event, lambda_context, environment=environment, invoke=invoke, now=lambda: CLOCK)
+    def forward(received_event, lambda_context, *, runtime_arn):
+        return forward_to_the_runtime(received_event, lambda_context, runtime_arn=runtime_arn, invoke=invoke, now=lambda: CLOCK)
 
     context.answer, context.raised = None, None
-    with mock.patch.dict("os.environ", context.environment), mock.patch.object(procedure_runner, "run_wake", run_in_the_lambda), \
-            mock.patch.object(agentcore_host, "forward", forward):
+    parameter = getattr(context, "switch_parameter", None)
+    switch = agentcore_host.Switch(read=lambda: parameter() if callable(parameter) else parameter, now=lambda: CLOCK)
+    with mock.patch.dict("os.environ", context.environment, clear=True), mock.patch.object(procedure_runner, "run_wake", run_in_the_lambda), \
+            mock.patch.object(agentcore_host, "forward", forward), mock.patch.object(agentcore_host, "SWITCH", switch):
         try:
             context.answer = procedure_runner.handler(event, LambdaContext(seconds_left))
         except Exception as raised:
@@ -131,3 +133,24 @@ def step_time_in_runtime(context, seconds):
 @then("the Lambda raises, so the message stays on the queue")
 def step_raised(context):
     assert isinstance(context.raised, agentcore_host.RunRaisedOnAgentCore), (context.raised, context.answer)
+
+
+@given('the release has written the switch for the site "{site}"')
+def step_switch_written(context, site):
+    context.environment = {agentcore_host.LAMBDA_FUNCTION_VARIABLE: "papyrus-procedure-runner"}
+    context.switch_parameter = json.dumps({"runtimeArn": RUNTIME_ARN, "sites": site})
+
+
+@given("the release has written no switch")
+def step_no_switch(context):
+    context.environment = {agentcore_host.LAMBDA_FUNCTION_VARIABLE: "papyrus-procedure-runner"}
+    context.switch_parameter = None
+
+
+@given("the switch cannot be read")
+def step_switch_unreadable(context):
+    def refuse():
+        raise PermissionError("not authorized to read the parameter")
+
+    context.environment = {agentcore_host.LAMBDA_FUNCTION_VARIABLE: "papyrus-procedure-runner"}
+    context.switch_parameter = refuse
