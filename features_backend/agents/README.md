@@ -30,6 +30,7 @@ The agent policy holds one rung per responsibility. Only a person changes it, on
 - [Resuming an agent the policy does not name is refused](agent-policy-resume.feature)
 - [A person sees the evidence before raising an agent's rung](promotion-evidence.feature)
 - [One gate answers every call an agent makes](operation-gate.feature)
+- [A Story-writing tool asks the gate, so an agent's rung says what its procedures may do to Stories](story-operations-gate.feature)
 - [The runner reads the agent policy before it starts a run](runner-reads-policy.feature)
 - [Adopting an existing automation onto a standing responsibility](automation-adoption.feature)
 - [Kill switches stop work before the next run or send](kill-switches.feature)
