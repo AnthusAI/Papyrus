@@ -216,3 +216,16 @@ def test_the_primary_language_is_asked_once_in_ten_minutes():
 def test_discover_refuses_a_sort_the_kind_does_not_have():
     with pytest.raises(InvalidArgument, match="quality, recent, stars"):
         discover([], kind="stories", sort="prediction")
+
+
+def test_a_hosted_search_on_a_site_with_no_document_bucket_says_it_is_not_built():
+    found = staff(None)
+    found.search_document_not_wired = True
+    for command, arguments in (("stories search", {"query": "school"}), ("references search", {"query": "school"})):
+        with pytest.raises(SearchNotBuilt, match="papyrus system search-document rebuild --write") as caught:
+            run_command(EDITOR, command, arguments, staff=found)
+        assert caught.value.code == "unavailable"
+    unwired = staff(None, groups=())
+    unwired.search_document_not_wired = True
+    with pytest.raises(ToolForbidden, match="editors and admins"):
+        run_command(EDITOR, "stories search", {"query": "school"}, staff=unwired)

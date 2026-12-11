@@ -94,3 +94,19 @@ def test_the_client_sends_one_newest_first_key_condition_query_and_returns_the_c
     query, variables = sent[0]
     assert "listItemsByVersionStateAndUpdatedAt(versionState: $versionState, updatedAt: $sortBound, sortDirection: DESC" in query
     assert variables == {"versionState": "current", "limit": 5, "nextToken": "cursor", "sortBound": {"ge": "2026-12-01T00:00:00.000Z"}}
+
+
+def test_since_today_is_the_start_of_the_day_in_the_zone_papyrus_today_uses(monkeypatch):
+    from datetime import datetime, timezone
+    from . import story_reference_list
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 11, 3, 0, tzinfo=timezone.utc)   # still the evening of 10 December in New York
+
+    monkeypatch.setattr(story_reference_list, "datetime", Clock)
+    monkeypatch.setenv("PAPYRUS_PUBLICATION_TIME_ZONE", "America/New_York")
+    assert story_reference_list._since_value("today") == "2026-12-10T05:00:00.000Z"
+    monkeypatch.delenv("PAPYRUS_PUBLICATION_TIME_ZONE")
+    assert story_reference_list._since_value("Today") == "2026-12-11T00:00:00.000Z"

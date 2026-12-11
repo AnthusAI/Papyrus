@@ -338,15 +338,12 @@ def _jwt(claims):
     return f"{encode({'alg': 'none'})}.{encode(claims)}.signature"
 
 
-def test_discovery_tools_need_the_search_document_bucket(monkeypatch):
+def test_discovery_tools_are_offered_without_the_search_document_bucket(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     monkeypatch.delenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", raising=False)
-    assert not {"stories search", "references search"} & _available(monkeypatch)
-    assert {"stories list", "references list"} <= _available(monkeypatch)
-    for command in ("stories search school", "references search school"):
-        assert unified_call("papyrus", command=command)["structuredContent"]["error"]["code"] == "unavailable"
-    for command in ("stories list", "references list"):   # the lists are offered without the bucket and still ask for an editor or admin (the token here names no group)
+    assert {"stories list", "stories search", "references list", "references search"} <= _available(monkeypatch)
+    for command in ("stories list", "stories search school", "references list", "references search school"):   # offered, and still for an editor or admin (the token here names no group)
         assert unified_call("papyrus", command=command)["structuredContent"]["error"]["code"] == "forbidden"
     monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")
     assert {"stories search", "references search"} <= _available(monkeypatch)

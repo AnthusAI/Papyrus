@@ -21,9 +21,26 @@ export const SEARCH_DOCUMENT_FUNCTION_ENV = "PAPYRUS_SEARCH_DOCUMENT_FUNCTION";
 export const SEARCH_DOCUMENT_RELAY_STREAMS_ENV = "PAPYRUS_SEARCH_DOCUMENT_RELAY_STREAMS";
 export const SEARCH_DOCUMENT_PREFIX = "search/v1/";
 export const SEARCH_DOCUMENT_NAME_SUFFIX = "-search-document";
-/** The Item stream's readers on a site that runs the always-on feeds. A DynamoDB stream should have at most two. */
+/**
+ * The Item stream's readers. A site that runs the always-on feeds has the Item change feed and the search document; any other site has the Story activity reader
+ * (site-backend.ts, the private source models) and the search document. A DynamoDB stream should have at most two.
+ */
 export const ITEM_STREAM_READERS = ["item-change-feed", "search-document"] as const;
-if (ITEM_STREAM_READERS.length > MAX_STREAM_READERS) throw new Error(`The Item stream has ${ITEM_STREAM_READERS.length} readers; the most is ${MAX_STREAM_READERS}.`);
+export const ITEM_STREAM_READERS_WITHOUT_FEEDS = ["story-activity", "search-document"] as const;
+for (const readers of [ITEM_STREAM_READERS, ITEM_STREAM_READERS_WITHOUT_FEEDS]) {
+  if (readers.length > MAX_STREAM_READERS) throw new Error(`The Item stream has ${readers.length} readers; the most is ${MAX_STREAM_READERS}.`);
+}
+
+/**
+ * Which of the Item stream's two consumers a site gets (PPY-27f8fb). The search document is a core editor read, so every dedicated site has it whatever its agents flag
+ * and tenant id; only the always-on feeds also need the agents flag and a tenant id. The first deploy (bootstrap stage) leaves both out for its resource budget, and the next
+ * deploy adds them. A shared stack serves several publications from one table, so it has neither.
+ */
+export function itemStreamPlan(site: { agentsEnabled: boolean; tenancyMode: string; tenantId: string; bootstrapStage: boolean }): { feedsRun: boolean; searchDocument: boolean; itemStream: boolean } {
+  const dedicated = site.tenancyMode !== "shared" && !site.bootstrapStage;
+  const feedsRun = site.agentsEnabled && dedicated && site.tenantId !== "";
+  return { feedsRun, searchDocument: dedicated, itemStream: dedicated };
+}
 /** Reads a Reference's curation card and finds its captured text, through the site's own API as the function's role. */
 export const SEARCH_DOCUMENT_API_FIELDS = ["Query/fields/getReferenceAttachment", "Query/fields/listModelAttachmentsByOwnerRoleAndSortKey"];
 /** Where a Reference's captured text lives (ModelAttachment bodies, src/papyrus_content/model_attachments.py). */
