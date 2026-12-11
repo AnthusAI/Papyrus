@@ -114,27 +114,12 @@ def _top_help() -> str:
 
 
 def _guide_text(topic: str | None, as_json: bool) -> tuple[Any, str]:
-    """The guide answer as (envelope result, text). Packaged workflow guides come first, then the older task recipes."""
-    from . import agent_guide
-
-    recipes = agent_guide.sections()
+    """The guide answer as (envelope result, text): the packaged workflow guides, the same ones the hosted tools serve."""
     if topic is None:
         topics = guide_topics()
-        text = ["Workflow guides (papyrus guide NAME):", *(f"  {item['name']}  {item['title']} — {item['summary']}" for item in topics),
-                "", "Older task recipes (papyrus guide NAME):", *(f"  {name.ljust(16)} {heading}" for name, heading, _ in recipes)]
-        return {"topics": topics, "recipes": [{"name": name, "title": heading} for name, heading, _ in recipes]}, "\n".join(text)
-    names = {item["name"] for item in guide_topics()}
-    if topic in names:
-        found = guide_topic(topic)
-        return found, found["text"]
-    for name, _heading, body in recipes:
-        if name == topic:
-            return {"topic": name, "title": _heading, "text": body}, body
-    import difflib
-
-    every = sorted(names | {name for name, _, _ in recipes})
-    close = difflib.get_close_matches(topic, every, n=1, cutoff=0.6)
-    raise CommandLineError("unknown_topic", f"No guide named '{topic}'." + (f" Did you mean '{close[0]}'?" if close else "") + f" Guides: {', '.join(every)}.", "papyrus guide")
+        return {"topics": topics}, "\n".join(["Workflow guides (papyrus guide NAME):", *(f"  {item['name']}  {item['title']} — {item['summary']}" for item in topics)])
+    found = guide_topic(topic)
+    return found, found["text"]
 
 
 def _site_for(verb: Verb, site: str | None):

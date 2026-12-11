@@ -7,7 +7,7 @@ metadata:
 
 # Reporting
 
-> **CLI syntax:** the exact `papyrus` commands for this work, with the flags each takes, are in [agent-cli-guide.md](../../agent-cli-guide.md) (or run `papyrus guide`). `papyrus <group> <command> --help` prints a command's real usage, its lane and whether it writes. Do not guess a flag.
+> **CLI syntax:** the exact `papyrus` commands for this work, with the flags each takes, are in the guides: `papyrus guide --list`, then `papyrus guide write-story` and `papyrus guide find`. `papyrus <group> <command> --help` prints a command's real usage, its lane and whether it writes. Do not guess a flag.
 
 Work on the assigned topic and publication. Inspect repository instructions and active work; preserve other agents' edits. The reusable skill belongs in Papyrus, but editorial records belong in the selected publication's backend, never its product tracker. Before writing, verify the publication repository/configuration, endpoint and authoring identity, then read the existing Item to resolve its actual `lineageId`; an Item version id is not the story lineage. Keep the assigned stage and unpublished status unless authorized otherwise. Use project Kanbus for scoped development work, not as an alternative editorial store.
 
@@ -43,14 +43,14 @@ Read back the resulting Reference id and lineage. Do not fabricate a Reference i
 
 ## Reporting sequence
 
-The order of the steps for a Story, who does each and what comes next is defined once in [docs/story-procedure.md](../../../../../docs/story-procedure.md). Run `papyrus stories procedure show LINEAGE` to see it for this Story; the outline is the editor's step and comes after the research. Every Story has a checklist made from it: record a step you skip or find not applicable with `papyrus stories steps complete LINEAGE --step KEY --state skipped|not_applicable --reason "why"` (a skip without a reason is refused), and a review step is done only with a findings note. An open required step blocks publishing. Trust the `status` and `remaining` lines of `stories procedure show`: they come from the stored checklist, and a review or copy edit recorded against an earlier version reads `STALE: recorded against vN, story is now vM` and stays in `remaining` until you record it again (`stories steps complete --state done --note ...`) for the current version. Save the final version first, then run the reviews, so they are not stale.
+The order of the steps for a Story, who does each and what comes next is defined once, in the Story procedure. Run `papyrus stories procedure show LINEAGE` to see it for this Story; the outline is the editor's step and comes after the research. Every Story has a checklist made from it: record a step you skip or find not applicable with `papyrus stories steps complete LINEAGE --step KEY --state skipped|not_applicable --reason "why"` (a skip without a reason is refused), and a review step is done only with a findings note. An open required step blocks publishing. Trust the `status` and `remaining` lines of `stories procedure show`: they come from the stored checklist, and a review or copy edit recorded against an earlier version reads `STALE: recorded against vN, story is now vM` and stays in `remaining` until you record it again (`stories steps complete --state done --note ...`) for the current version. Save the final version first, then run the reviews, so they are not stale.
 
 1. Read back the story and its versions (`papyrus stories show`, `papyrus stories versions list`).
 2. Research. Immediately attach every source you read as `consulted`; register it through supported intake if missing. Record findings with `papyrus stories notes create --agent "AI"` and in each saved version's change reason; do not append Messages. Separate source findings, attributed claims, inference and open questions; never claim more than the source establishes.
 3. After each substantial article change, save a new version with a clear reason. Use valid Markus citation syntax and keys supported by the current renderer.
 4. Change every Reference actually cited in the draft to `cited` with its matching Markus citation key. Leave uncited sources `consulted`.
 5. Associate (below): tag Concepts, then link related Stories and References. Do it once the Story has a draft or a settled outline, and again if its subject changes.
-6. Finish with a handoff (your final report, not a Message) listing unresolved questions, limitations and next reporting steps; raise a review request (`papyrus reviews raise --subject-type item --subject-id <version id> --mode soft_review ...`) when a person must decide something. Read back versions, Reference roles/keys and notes; verify the publication, stage and unpublished status. Report the lineage, versions, references, notes, all commands executed, input files and any blockers.
+6. Finish with a handoff (your final report, not a Message) listing unresolved questions, limitations and next reporting steps; raise a review request (`papyrus reviews raise --subject-type item --subject-id <version id> --mode soft_review ...` (command line only)) when a person must decide something. Read back versions, Reference roles/keys and notes; verify the publication, stage and unpublished status. Report the lineage, versions, references, notes, all commands executed, input files and any blockers.
 
 ```bash
 papyrus stories show LINEAGE
@@ -63,7 +63,7 @@ papyrus stories notes create LINEAGE --summary "one line" --body-file note.md --
 
 An agent note is saved on the story and shown labelled as AI in `stories show` and the Reporting trail. The newsroom records who ran the agent from the sign-in and the declared provenance (`papyrus guide provenance`); `--reference` and `--version` are optional.
 
-**Required: show the editor the console link** of every Story you create, save a version of or materially change, and of every Reference or Concept you file or curate, right after the save and before you ask for approval to publish. Link the exact version (`story` row) for a draft; the drawer (`story-board`) only means "latest". Say so if a link was unavailable or not opened; never guess one. `stories create`, `stories save-revision`, `stories show` and `references show` print a `console` row; for anything else (a Concept, an Assignment, a review item, a Story you only read) run `papyrus links --story LINEAGE|SLUG [--version N] [--reference ID] [--concept NAME] [--assignment ID] [--review ID]`. Put the links in your final report, one per item, and say which version a `story` link opens. Never build a link by hand and never describe where to click; if the console address is unknown the command says so, and you report that instead. Addresses and what each does: [docs/console-links.md](../../../../../docs/console-links.md).
+**Required: show the editor the console link** of every Story you create, save a version of or materially change, and of every Reference or Concept you file or curate, right after the save and before you ask for approval to publish. Link the exact version (`story` row) for a draft; the drawer (`story-board`) only means "latest". Say so if a link was unavailable or not opened; never guess one. `stories create`, `stories save-revision`, `stories show` and `references show` print a `console` row; for anything else (a Concept, an Assignment, a review item, a Story you only read) run `papyrus links --story LINEAGE|SLUG [--version N] [--reference ID] [--concept NAME] [--assignment ID] [--review ID]`. Put the links in your final report, one per item, and say which version a `story` link opens. Never build a link by hand and never describe where to click; if the console address is unknown the command says so, and you report that instead. Addresses and what each does: docs/console-links.md.
 
 `--front-matter-file` is optional after the initial outline when unchanged. Keep an auditable record of command results and inputs; do not claim a dry run or prepared command was executed as a write.
 
@@ -77,7 +77,7 @@ Three different things; never mix them up.
 | See also | `stories related link` | `see_also` | "read this too": another published Story or Post (`--to`), or an accepted Reference (`--reference`) |
 | Evidence | `stories references link` | `consulted` / `cited` | the reporting trail: sources you read or cite (never see-also) |
 
-The only relation names are `see_also` and `tagged_with` (plus `mentions`, which the system writes). Never pass or invent a relation name; no command takes one. Rows named `related_to` are legacy being migrated: never write one, and report any that `check-links` shows. No purging: a link command changes the record, and the page refreshes by itself within about five minutes. Do not run any purge or invalidation.
+The only relation names are `see_also` and `tagged_with` (plus `mentions`, which the system writes). Never pass or invent a relation name; no command takes one. Rows named `related_to` are legacy being migrated: never write one, and report any that `papyrus stories list-link-problems` (command line only) shows. No purging: a link command changes the record, and the page refreshes by itself within about five minutes. Do not run any purge or invalidation.
 
 ### 1. Find the Concepts
 
@@ -125,9 +125,9 @@ Judge each candidate by reading its title and, for anything you will link, its s
 papyrus stories related link LINEAGE --to OTHER_LINEAGE_OR_SLUG --note "why"
 ```
 
-`link-story` checks every target before writing anything; a Story target should be published (an unpublished one gets a warning and will not show), and a Reference must be accepted. Repeating a link writes nothing. A Reference you relied on for the draft is evidence, not see-also: use `link-reference` (Reporting sequence). Linking is add-only; there is no unlink command, so be sure first.
+`papyrus stories related link` checks every target before writing anything; a Story target should be published (an unpublished one gets a warning and will not show), and a Reference must be accepted. Repeating a link writes nothing. A Reference you relied on for the draft is evidence, not see-also: use `papyrus stories references link` (Reporting sequence). `papyrus stories related unlink` takes a see-also link back.
 
-Audit what you did: `papyrus stories list-link-problems --story LINEAGE` (read only) lists links and tags that are not the official shape.
+Audit what you did: `papyrus stories list-link-problems --story LINEAGE` (command line only) (read only) lists links and tags that are not the official shape.
 
 ### 3. The checklist steps
 

@@ -12,7 +12,7 @@ papyrus announcements explain --story slow-water
 papyrus announcements blocked list
 ```
 
-`explain` names the rule that matched, or why none did. `list-blocked` lists the Stories that qualified and are waiting, each with its reason (paused, budget reached, a failed check, an account to reconnect).
+`explain` names the rule that matched, or why none did. `blocked list` lists the Stories that qualified and are waiting, each with its reason (paused, budget reached, a failed check, an account to reconnect).
 
 A hand-written X thread replaces all of this for one Story: see `papyrus guide x-threads`. A Story has one X announcement, so a thread and an automatic post never both go out.
 
@@ -25,12 +25,12 @@ The mode is `off` (the default, nothing is made), `dry_run` (the exact post is b
 The words are drafted from the Story's title, dek and summary under the site's writing guidelines and its `announcement` rules, then checked: length as X counts it (a link weighs 23), no invented mention or link, and a fact check against the Story. A draft that fails a check is not sent: its Delivery reads "Blocked: check failed", one review request is raised, and it is drafted again only when the Story or the guidelines change. Up to two hashtags are added, chosen by their real activity on X: only a candidate with at least 50 posts in the last seven days is used, and none when none clears it. Each count is one paid read at the site's `countRecent` price.
 
 ```
-papyrus announcements preview slow-water
+papyrus announcements preview slow-water  # (command line only)
 papyrus announcements hashtags list slow-water
 papyrus announcements stories list slow-water
 ```
 
-`preview` builds the post a Story would get and sends nothing (it makes one model call). `list-for-story` shows where a Story was announced, one line for each Delivery.
+`preview` builds the post a Story would get and sends nothing (it makes one model call). `stories list` shows where a Story was announced, one line for each Delivery.
 
 ## Review and approval
 
@@ -42,7 +42,7 @@ papyrus announcements set-review --approval soft --channel x --reason "Review ev
 papyrus announcements set-delivery-review delivery-9 --approval hard
 ```
 
-While a Delivery is a draft, anyone may read and edit its words: `list-versions`, `preview-delivery`, `save-draft` (name the version you read with `--replaces`), `save-draft --candidate` to keep an alternative beside it, `choose-candidate`. A block a person pinned is changed only by a person (`change-pinned-block`). The edit windows in the settings (`editWindows`) say how long a draft stays open and how long before its release it locks; after the lock a save is refused until a person runs `unlock`. A person can teach later drafts from an edit with `record-example` and `save-preferred-version`.
+While a Delivery is a draft, anyone may read and edit its words: `versions list`, `deliveries preview`, `save-revision` (name the version you read with `--replaces`), `save-revision --candidate` to keep an alternative beside it, `candidates select`. A block a person pinned is changed only by a person (`pins update`). The edit windows in the settings (`editWindows`) say how long a draft stays open and how long before its release it locks; after the lock a save is refused until a person runs `unlock`. A person can teach later drafts from an edit with `examples create` and `set-preferred-version`.
 
 ## Scheduling and spacing
 
@@ -67,7 +67,7 @@ papyrus announcements pause --reason "Wrong figures in the digest"
 papyrus announcements resume --reason "Fixed"
 ```
 
-The prices are part of the settings document (see below). `show-budget` shows the mode, the pause, the spend against the budget, our count of posts this cycle and the connected account.
+The prices are part of the settings document (see below). `budget show` shows the mode, the pause, the spend against the budget, our count of posts this cycle and the connected account.
 
 ## Settings
 
@@ -77,7 +77,7 @@ papyrus announcements settings check --body-file settings.yaml
 papyrus announcements settings update --mode dry_run --body-file settings.yaml
 ```
 
-The scalars are flags (`--mode`, `--budget`, `--billing-cycle-day`, `--require-reviewed-source`, `--label-confirmed`); the lists and records are the YAML or JSON body: the rules, the prices, the spacing and the edit windows. A flag wins over the body. `check-settings` takes the same input and shows the settings as they would be, saving nothing. Every problem is listed in words and nothing is saved when one fails.
+The scalars are flags (`--mode`, `--budget`, `--billing-cycle-day`, `--require-reviewed-source`, `--label-confirmed`); the lists and records are the YAML or JSON body: the rules, the prices, the spacing and the edit windows. A flag wins over the body. `settings check` takes the same input and shows the settings as they would be, saving nothing. Every problem is listed in words and nothing is saved when one fails.
 
 ## Corrections and withdrawals
 
@@ -88,8 +88,8 @@ papyrus announcements retry delivery-9
 papyrus announcements posts create delivery-9 --url https://x.com/example/status/1
 ```
 
-`correct` replaces a Delivery that went with a new one carrying the corrected text, checked like any new Delivery; the old post is deleted as part of it. `withdraw` stops a Delivery that has not gone and deletes a post that did. `retry` puts a failed Delivery back to ready. `record-manual-post` is for a Delivery whose post a person made by hand: it records the address and the person's name.
+`correct` replaces a Delivery that went with a new one carrying the corrected text, checked like any new Delivery; the old post is deleted as part of it. `withdraw` stops a Delivery that has not gone and deletes a post that did. `retry` puts a failed Delivery back to ready. `posts create` is for a Delivery whose post a person made by hand: it records the address and the person's name.
 
 ## Who may do what
 
-Only a person may: change the settings (`update-settings`, `set-budget`), turn announcements on, set the review (`set-review`, `set-delivery-review`), `resume`, `retry`, `unlock`, `change-pinned-block`, `record-example`, `save-preferred-version` and `record-manual-post`. An agent that tries one is refused as `human_required` and should ask a person. `schedule` and `start-thread` are not on that list: an agent acting for the signed-in person may run them (`--agent NAME` records `{person} via cli (NAME)`), and review still decides whether the Delivery goes out. Saving the X app's keys needs a person who is an admin. An agent may withdraw a Delivery only when every Story it announces was retired. Whether an agent may release a Delivery depends on the review: only under `none`. Connecting the X account is a browser step (`papyrus announcements connection show` prints the page), and the CLI never takes a token or secret.
+Only a person may: change the settings (`settings update`, `set-budget`), turn announcements on, set the review (`set-review`, `set-delivery-review`), `resume`, `retry`, `unlock`, `pins update`, `examples create`, `set-preferred-version` and `posts create`. An agent that tries one is refused as `human_required` and should ask a person. `schedule` and `threads create` are not on that list: an agent acting for the signed-in person may run them (`--agent NAME` records `{person} via cli (NAME)`), and review still decides whether the Delivery goes out. Saving the X app's keys needs a person who is an admin. An agent may withdraw a Delivery only when every Story it announces was retired. Whether an agent may release a Delivery depends on the review: only under `none`. Connecting the X account is a browser step (`papyrus announcements connection show` prints the page), and the CLI never takes a token or secret.

@@ -235,11 +235,17 @@ def error_table() -> list[str]:
 
 def skill_block() -> str:
     lines = [f"<!-- Generated from {SOURCE}. Do not edit by hand; run scripts/generate-image-operations.py. -->", "", "## Reference: the operations", "",
-             "Each operation is a command and a tool with the same input and the same JSON result. Each operation names the lowest rung of the site's agent policy that lets an agent call it; below that rung the gate answers an agent `human_required`, and a person-only operation answers `human_required` or `blocked` at every rung.", "",
-             "| Operation (MCP tool) | Command | What it does | Agent may call | Errors it can return |", "| --- | --- | --- | --- | --- |"]
+             "Each command gives the same input and the same JSON result on the command line and on the papyrus tools; one the hosted tools do not run says (command line only). Each names the lowest rung of the site's agent policy that lets an agent call it; below that rung the gate answers an agent `human_required`, and a person-only command answers `human_required` or `blocked` at every rung.", "",
+             "| Command | What it does | Agent may call | Errors it can return |", "| --- | --- | --- | --- |"]
+    from ..guidance_checks import MARK, served_anywhere
+
     for item in IMAGE_OPERATIONS:
+        if not item.command.startswith("papyrus ") or "(" in item.command:   # an operation no command offers yet is not something an agent can do
+            continue
         errors = ", ".join(f"`{code}`" for code in item.errors) or "only the common ones"
-        lines.append(f"| `{item.name}` | `{item.command}` | {cell(item.summary)} | {agent_words(item)} | {errors} |")
+        words = item.command.removeprefix("papyrus ").split(" --")[0]
+        mark = "" if words in served_anywhere() else f" {MARK}"
+        lines.append(f"| `{item.command}`{mark} | {cell(item.summary)} | {agent_words(item)} | {errors} |")
     lines += ["", f"Every operation may also return: {', '.join(f'`{code}`' for code in COMMON_ERRORS)}.", "", "### Every result", "",
               "Success: `{\"ok\": true, \"op\": \"...\", \"publication\": \"...\", \"result\": {...}, \"warnings\": []}`. "
               "Failure: `{\"ok\": false, \"op\": \"...\", \"error\": {\"code\": \"...\", \"message\": \"...\", \"retryable\": false, \"details\": {}}}`. "

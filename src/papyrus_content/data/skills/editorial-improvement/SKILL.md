@@ -21,7 +21,7 @@ metadata:
 
 # Editorial improvement
 
-> **CLI syntax:** the exact `papyrus` commands are in [agent-cli-guide.md](../../agent-cli-guide.md) (or run `papyrus guide`). Write commands run by default. Preview with `--dry-run`. Never guess a flag.
+> **CLI syntax:** the exact `papyrus` commands are in the guides: `papyrus guide --list`, then `papyrus guide write-story`. Write commands run by default. Preview with `--dry-run`. Never guess a flag.
 
 This skill is the trusted, whole-article mode. Whoever assigned the work has
 handed you editorial judgment. They want to come back to a finished,
@@ -34,12 +34,12 @@ report what you did and why. Be assertive about quality. Be careful about
 what is true and about anything that is hard to undo. The rest of this page
 says where that line falls.
 
-It is the opposite of the [editorial copy-edit cycle](../editorial-copyedit-cycle/SKILL.md),
+It is the opposite of the editorial copy-edit cycle (`papyrus skills show editorial-copyedit-cycle`),
 where findings are advice and a person picks each change. Use that skill when
 someone wants to choose edits one by one. Use this one when they said "make
-it better, I trust you." For drawing a figure, follow the [figures
-skill](../figures/SKILL.md). For new sources and reporting notes, see
-[reporting](../reporting/SKILL.md).
+it better, I trust you." For drawing a figure, follow the figures
+skill (`papyrus skills show figures`). For new sources and reporting notes, see
+`papyrus skills show reporting`.
 
 ## What you may change without asking
 
@@ -47,8 +47,8 @@ skill](../figures/SKILL.md). For new sources and reporting notes, see
   which examples stay, which go, and what gets added.
 - **Headline, dek and blurb.** The dek sits under the headline. The blurb is
   shown on index pages and cards. Each makes the point at once, and the two
-  must say it differently (see [Write the dek and the blurb
-  differently](../../agent-cli-guide.md#write-the-dek-and-the-blurb-differently)).
+  must say it differently (see Write the dek and the blurb
+  differently" in `papyrus guide write-story`).
 - **Body copy.** Copy editing, plain-language rewrites, tone, length and a
   little humour where it fits.
 - **Facts and sources.** New research, new References, corrected or narrowed
@@ -91,7 +91,7 @@ in the report if you think one should change.
   older than `stories export-files`, stop and ask whoever assigned the work how to
   read the stored version; the brief should say.
 - **The site's mission, policies and audience.** Run
-  `papyrus guidelines show-policy-pack --section SECTION --output pack.json`. The audience in the
+  `papyrus guidelines show-policy-pack --section SECTION --output pack.json` (command line only). The audience in the
   pack is who you write for. Many sites' readers are not technical: if a
   reader in their eighties could not follow a paragraph, rewrite it.
 - **The site repository's AGENTS.md, from `origin/develop`.** It says which
@@ -174,7 +174,7 @@ piece, and sites run A/B tests on them. So over-produce:
   working folder and list them in the report. Do not save candidates as
   unpublished draft versions.
 
-Follow the site's figure rules and the [figures skill](../figures/SKILL.md),
+Follow the site's figure rules and the figures skill (`papyrus skills show figures`),
 with these always on:
 - Light and dark pictures every time.
 - Never colour alone: use labels and marks, because some readers are
@@ -198,7 +198,7 @@ names Markus accepts are `callout` (with `note`, `tip`, `warning` and
 `caution`), `pull-quote`, `two-up` with `column`, `figure`, `details`,
 `tabs`, `card`, `step-list`, `timeline`, `metric` and `bar-chart`. `::image`
 and `::video` handle pictures and video (see
-[markus-content-markup.md](../../../../../docs/markus-content-markup.md) and the
+[markus-content-markup.md and the
 Markus language reference for attributes).
 
 Good uses:

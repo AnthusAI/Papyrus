@@ -12,6 +12,7 @@ import pytest
 from papyrus_content.images import cli as images_cli
 from papyrus_content.command_runner import caller_from_principal
 from papyrus_content.images import generate
+from papyrus_content.images.generate import IMAGE_OPERATIONS
 from papyrus_content.images.cli_generated import COMMANDS as ALL_COMMANDS
 from papyrus_content.images.handlers import HANDLERS, Caller, ImageOperationError, Outcome, check, execute
 from papyrus_content.images.operations import BY_NAME, COMMON_ERRORS, ERROR_BY_CODE, ERRORS
@@ -151,7 +152,8 @@ def test_each_front_end_covers_exactly_the_operations_in_the_table():
     assert re.findall(r"^  ((?:image|guidelines|announcements|ratings|handoffs|agents|translations|stories|references)_[a-z_]+): \{ effect:", ts, re.M) == ALL_NAMES
     skill = generate.SKILL.read_text(encoding="utf-8")
     block = skill[skill.index(generate.BEGIN):skill.index(generate.END)]
-    assert re.findall(r"^\| `(image_[a-z_]+)` \| `papyrus (?:images|guidelines)", block, re.M) == NAMES
+    offered = [item.command for item in IMAGE_OPERATIONS if item.command.startswith("papyrus ") and "(" not in item.command]   # an operation no command offers yet is left out
+    assert re.findall(r"^\| `(papyrus (?:images|guidelines)[^`]*)`", block, re.M) == offered
     docs = generate.DOCS.read_text(encoding="utf-8")
     assert re.findall(r"^## (image_[a-z_]+)$", docs, re.M) == NAMES
 

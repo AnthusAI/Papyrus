@@ -363,9 +363,9 @@ def template_unchanged(context):
 
 @then('the guide task "{task}" has a required section "{heading}" that names the exact version and the unavailable case')
 def guide_section(context, task, heading):
-    from papyrus_content.agent_guide import sections
+    from papyrus_content.grammar_help import guide_topic
 
-    [body] = [text for name, _heading, text in sections() if name == task]
+    body = guide_topic(task)["text"]
     assert f"### {heading} (required)" in body, body[:200]
     for phrase in ("required step", "exact VERSION id", "unavailable", "Never guess"):
         assert phrase in body, phrase

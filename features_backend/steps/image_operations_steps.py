@@ -45,12 +45,13 @@ def step_check_mode(context):
     assert generate.main(["--check"]) == 0
 
 
-@then("the command spec, the TypeScript types, the skill block and the docs each list the same operations as the table, in the same order")
+@then("the command spec, the TypeScript types and the docs each list the same operations as the table, in the same order, and the skill block lists the command of each one an agent can run")
 def step_cover(context):
     assert [entry["op"] for entry in COMMANDS] == NAMES
     assert re.findall(r"^  (image_[a-z_]+): \{ input:", generate.TS_TYPES.read_text(encoding="utf-8"), re.M) == NAMES
     skill = generate.SKILL.read_text(encoding="utf-8")
-    assert re.findall(r"^\| `(image_[a-z_]+)` \| `papyrus (?:images|guidelines)", skill[skill.index(generate.BEGIN):skill.index(generate.END)], re.M) == NAMES
+    offered = [item.command for item in generate.IMAGE_OPERATIONS if item.command.startswith("papyrus ") and "(" not in item.command]   # the skill lists commands an agent can run
+    assert re.findall(r"^\| `(papyrus (?:images|guidelines)[^`]*)`", skill[skill.index(generate.BEGIN):skill.index(generate.END)], re.M) == offered
     assert re.findall(r"^## (image_[a-z_]+)$", generate.DOCS.read_text(encoding="utf-8"), re.M) == NAMES
 
 
