@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8918bdf0-de5f-419c-82a2-aa3b1b3f965d",
+      "author": "home",
+      "text": "Another case, 2026-12-10, MoM release #506 (main 06a7756): CI and deploy run 48677201056 and Amplify job 220 succeeded at 19:16 ET. But the post-deploy render (the ReprojectOnDeploy custom resource, token fp-43af7496421e283bd0f4) returned {\"ok\": true, \"skipped\": \"another projection holds the lease until 1796948634 (lambda projection, 169.254.25.75-daf89e4a1dd7)\"}, a lease that ran until 19:23:54 ET. The deploy reported success, yet index.html and /css/site-theme.css stayed at the pre-release render, so the release was not live. This is the same bug: a held lease drops the render instead of retrying it. Worked around at 19:27 ET by invoking the content-actions Lambda directly (async) with {\"projectionTask\":{\"task\":\"deploy-render\",\"deployToken\":\"fp-43af7496421e283bd0f4\"}}. (PPY-022b31)",
+      "created_at": "2026-12-11T00:28:22.896870Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T22:28:55.805979Z",
-  "updated_at": "2026-12-10T22:28:55.806093Z",
+  "updated_at": "2026-12-11T00:28:22.897514Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

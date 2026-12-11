@@ -75,6 +75,7 @@ const schema = a.schema({
 
   UserRoleAssignment: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       userProfileId: a.id().required(),
@@ -1531,6 +1532,7 @@ const schema = a.schema({
 
   AssignmentEvent: a
     .model({
+      updatedAt: a.datetime(),
       provenance: a.ref("StoryActorProvenance"),
       operationId: a.string(),
       id: a.id().required(),
@@ -1611,6 +1613,7 @@ const schema = a.schema({
 
   ProcedureRun: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       procedureId: a.id().required(),
@@ -1739,6 +1742,7 @@ const schema = a.schema({
   /** One user's read mark on one review request; id is "<userKey>#<requestId>". */
   ReviewReadMark: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       requestId: a.string().required(),
@@ -1979,6 +1983,7 @@ const schema = a.schema({
 
   KnowledgeImportRun: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       corpusId: a.id().required(),
@@ -2046,6 +2051,7 @@ const schema = a.schema({
 
   KnowledgeArtifact: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       corpusId: a.id().required(),
@@ -2067,6 +2073,7 @@ const schema = a.schema({
 
   CategorySet: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       lineageId: a.id().required(),
@@ -2241,6 +2248,7 @@ const schema = a.schema({
 
   SteeringDecision: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       proposalId: a.id().required(),
@@ -2386,6 +2394,7 @@ const schema = a.schema({
 
   ReferenceAttachment: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       referenceId: a.id().required(),
@@ -2853,6 +2862,7 @@ const schema = a.schema({
 
   Tag: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       slug: a.string().required(),
@@ -2872,6 +2882,7 @@ const schema = a.schema({
 
   ItemTag: a
     .model({
+      updatedAt: a.datetime(),
       provenance: a.ref("StoryActorProvenance"),
       operationId: a.string(),
       id: a.id().required(),
@@ -2896,6 +2907,7 @@ const schema = a.schema({
 
   MediaAsset: a
     .model({
+      updatedAt: a.datetime(),
       provenance: a.ref("StoryActorProvenance"),
       operationId: a.string(),
       id: a.id().required(),
@@ -2932,6 +2944,7 @@ const schema = a.schema({
 
   Edition: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       lineageId: a.id().required(),
@@ -2992,6 +3005,7 @@ const schema = a.schema({
 
   EditionItem: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       editionId: a.id().required(),
@@ -3017,6 +3031,7 @@ const schema = a.schema({
 
   PublishedItem: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       sourceItemId: a.id().required(),
       itemLineageId: a.id().required(),
@@ -3071,6 +3086,7 @@ const schema = a.schema({
   // group. Publish creates the row with a conditional write, so two Stories cannot hold one public id (docs/story-id-addresses.md). Catalog only: no text.
   PublicIdClaim: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       publicId: a.string().required(),
@@ -3087,6 +3103,7 @@ const schema = a.schema({
 
   PublishedMediaAsset: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       sourceMediaAssetId: a.id().required(),
       tenantId: a.string(),
@@ -3124,6 +3141,7 @@ const schema = a.schema({
 
   PublishedEdition: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       sourceEditionId: a.id().required(),
@@ -3151,6 +3169,7 @@ const schema = a.schema({
 
   PublishedEditionItem: a
     .model({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       publishedEditionId: a.id().required(),

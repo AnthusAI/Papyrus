@@ -16,6 +16,8 @@ import {
   allowSearchDocumentRead,
   allowSearchDocumentRelay,
   ITEM_STREAM_READERS,
+  ITEM_STREAM_READERS_WITHOUT_FEEDS,
+  itemStreamPlan,
   SEARCH_DOCUMENT_API_FIELDS,
   SEARCH_DOCUMENT_BUCKET_ENV,
   SEARCH_DOCUMENT_FUNCTION_ENV,
@@ -39,6 +41,17 @@ const backend = { createStack: (name: string) => new Stack(app, name, { env }) }
 // The Item stream: this function and the Item change feed, two readers, the most there should be.
 assert.deepEqual([...ITEM_STREAM_READERS], ["item-change-feed", "search-document"]);
 assert.ok(ITEM_STREAM_READERS.length <= MAX_STREAM_READERS);
+assert.deepEqual([...ITEM_STREAM_READERS_WITHOUT_FEEDS], ["story-activity", "search-document"]);
+assert.ok(ITEM_STREAM_READERS_WITHOUT_FEEDS.length <= MAX_STREAM_READERS);
+
+// Every dedicated site gets the Item stream and the search document, whatever its agents flag and tenant id; only the feeds need both; the first deploy and a shared stack get neither (PPY-27f8fb).
+const plan = (agentsEnabled: boolean, tenancyMode: string, tenantId: string, bootstrapStage = false) => itemStreamPlan({ agentsEnabled, tenancyMode, tenantId, bootstrapStage });
+assert.deepEqual(plan(false, "dedicated", ""), { feedsRun: false, searchDocument: true, itemStream: true }, "a Shipped-like site: agents off, no tenant id");
+assert.deepEqual(plan(true, "dedicated", "mom"), { feedsRun: true, searchDocument: true, itemStream: true }, "a MoM-like site");
+assert.deepEqual(plan(true, "dedicated", ""), { feedsRun: false, searchDocument: true, itemStream: true });
+assert.deepEqual(plan(false, "dedicated", "t"), { feedsRun: false, searchDocument: true, itemStream: true });
+assert.deepEqual(plan(true, "dedicated", "mom", true), { feedsRun: false, searchDocument: false, itemStream: false }, "the bootstrap deploy leaves both out; the next deploy adds them");
+assert.deepEqual(plan(true, "shared", "t"), { feedsRun: false, searchDocument: false, itemStream: false });
 
 // The function is named from the brand id, literally, so the word index's consumer names it without a reference into the other stack.
 assert.equal(searchDocumentFunctionName("Papyrus Test_Site"), "papyrus-papyrus-test-site-search-document");
@@ -60,6 +73,23 @@ const contentActions = new LambdaFunction(contentStack, "ContentActions", { runt
 allowSearchDocumentBuild(contentActions, bucket);
 const deployStack = new Stack(app, "search-document-build", { env });
 addSearchDocumentOnDeploy(deployStack, contentActions);
+
+// A site with no tenant id (Shipped-like, agents off): the consumer, its Item mapping and the tools function's bucket and read grant exist with an empty tenant id.
+const noTenantApp = new App();
+const noTenantBackend = { createStack: (name: string) => new Stack(noTenantApp, name, { env }) };
+const noTenantStorage = new Stack(noTenantApp, "storage", { env });
+const noTenantBucket = new s3.Bucket(noTenantStorage, "Media");
+wireSearchDocument(noTenantBackend, { brandId: "shipped", tenantId: "", bucketName: noTenantBucket.bucketName, bucketArn: noTenantBucket.bucketArn, itemStreamArn: itemStream, apiId: "api456", graphqlUrl: "https://graphql.example/graphql", bundledCode: inline });
+const noTenantToolsStack = new Stack(noTenantApp, "McpTools", { env });
+const noTenantTools = addMcpTools(noTenantToolsStack, { origin: "https://cms.example", invokerRoleArn: "arn:aws:iam::123456789012:role/site-compute" }, { endpoint: "https://graphql.example/graphql", tenant: "", publication: "", singlePublication: false }, inline);
+allowSearchDocumentRead(noTenantTools.fn, noTenantBucket, { removeStories: true });
+const noTenantAssembly = noTenantApp.synth();
+const noTenantConsumer = Template.fromJSON(noTenantAssembly.getStackByName("search-document").template);
+noTenantConsumer.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "papyrus-shipped-search-document", Environment: { Variables: { PAPYRUS_TENANT_ID: "", [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
+noTenantConsumer.hasResourceProperties("AWS::Lambda::EventSourceMapping", { EventSourceArn: itemStream, BatchSize: 100 });
+const noTenantTools_ = Template.fromJSON(noTenantAssembly.getStackByName("McpTools").template);
+noTenantTools_.hasResourceProperties("AWS::Lambda::Function", { Handler: "handler.handler", Environment: { Variables: { [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
+assert.ok(JSON.stringify(noTenantTools_.findResources("AWS::IAM::Policy")).includes("/search/v1/*"), "the tools function reads search/v1/ on a site with no tenant id");
 
 const toolsStack = new Stack(app, "McpTools", { env });
 const tools = addMcpTools(toolsStack, { origin: "https://cms.example", invokerRoleArn: "arn:aws:iam::123456789012:role/site-compute" }, { endpoint: "https://graphql.example/graphql", tenant: "tenant-one", publication: "", singlePublication: true }, inline);

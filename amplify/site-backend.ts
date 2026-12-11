@@ -14,7 +14,7 @@ import { resolveSitePublication } from "./publication/default-publication";
 import { REPROJECT_ON_DEPLOY_TIMEOUT_SECONDS, addReprojectOnDeploy, reprojectDeployToken } from "./publication/reproject-on-deploy";
 import { contentActionsCodeFingerprint, renderFingerprint } from "./publication/render-fingerprint";
 import { addProjectionRetries, addS3ProjectionPublication, type S3ProjectionPublication } from "./publication/s3-projection";
-import { addScheduledPublishing, MAXIMUM_SITE_ID_LENGTH } from "./publication/scheduled-publishing";
+import { addScheduledPublishing, MAXIMUM_SITE_ID_LENGTH, PUBLICATION_TIME_ZONE_ENV } from "./publication/scheduled-publishing";
 import { planRenditions } from "./publication/renditions-settings";
 import { addProjectionLeaseAccess } from "./publication/projection-lease";
 import { contentActionsPublicationWiring, planS3ProjectionBackend } from "./publication/s3-projection-settings";
@@ -84,7 +84,7 @@ import { contentActions, contentActionsBundledSettings, contentActionsRequiremen
 import { knowledgeQuery } from "./functions/knowledge-query/resource";
 import { wireReferenceWordIndex } from "./functions/reference-word-index/wire";
 import { allowSearchDocumentBuild, addSearchDocumentOnDeploy } from "./functions/search-document/build-on-deploy";
-import { allowSearchDocumentRead, allowSearchDocumentRelay, wireSearchDocument } from "./functions/search-document/wire";
+import { allowSearchDocumentRead, allowSearchDocumentRelay, itemStreamPlan, wireSearchDocument } from "./functions/search-document/wire";
 import { manageUserRole } from "./functions/manage-user-role/resource";
 import { tenantClaims } from "./functions/tenant-claims/resource";
 import { applyTenantSessionClaims } from "./auth/tenant-session-claims";
@@ -1117,8 +1117,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // with a tenant id only: a shared stack's rows carry tenants it does not act for, and the listener index is one site's document.
   const bootstrapStage = isBootstrapStage(process.env);
   const agentsEnabled = featureFlags.agents;
-  const feedsRun = agentsEnabled && tenancyMode !== "shared" && backendTenantId !== "" && !bootstrapStage;
-  const itemStreamArn = feedsRun ? enableItemStream(backend) : undefined;
+  const { feedsRun, itemStream: itemStreamWanted } = itemStreamPlan({ agentsEnabled, tenancyMode, tenantId: backendTenantId, bootstrapStage });
+  const itemStreamArn = itemStreamWanted ? enableItemStream(backend) : undefined;
   // The change feeds of the other tables (slice B3) follow the same rule, and no table gets a third stream reader: the readers that exist on each stream are counted
   // here (amplify/agents/stream-readers.ts), a table with fewer than two gets a feed of its own, and one with two gets the feed behind a reader that stays on the stream.
   const homePagePlugin = plugins.find(({ plugin }) => plugin.manifest.name === "home-page");
@@ -1165,7 +1165,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     // A site with agents off has no piece, so no agents stack (features.agents, amplify/site-backend-names.ts).
     !agentsEnabled ? [] : agentPieces(siteBackendIdentity.brandId, {
       itemChangeFeed:
-        itemStreamArn === undefined
+        !feedsRun || itemStreamArn === undefined
           ? undefined
           : {
               streamArn: itemStreamArn,
@@ -1203,7 +1203,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // --- Ranked discovery (PPY-388a28): the search document ---
   // `stories list/search` and `references list/search` read per-site derived objects under `search/v1/` in the storage bucket. A stream consumer keeps them current from the
   // Item stream (a second reader there, with the Item change feed) and from the Reference stream (through the word index's consumer: no new reader). The tools function reads
-  // them. Only a site that runs the always-on feeds gets any of it (a dedicated site with a tenant id, not the first deploy); elsewhere the four tools are not offered.
+  // them. Every dedicated site gets it, whatever its agents flag and tenant id (PPY-27f8fb); the first deploy leaves it out and a site without it answers "not built yet".
   if (itemStreamArn !== undefined) {
     const referenceStreamArn = tableStream(backend, "Reference", FEED_STREAM_VIEW);
     wireSearchDocument(backend, {
@@ -1221,6 +1221,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     if (referenceStreamArn !== undefined) allowSearchDocumentRelay(referenceWordIndex.consumer, siteBackendIdentity.brandId, [referenceStreamArn]);
     if (mcpTools) allowSearchDocumentRead(mcpTools.fn, storageBucket, { removeStories: true });
   }
+  // `--since today` on the lists starts the day in the site's own time zone, the one `papyrus today` reads.
+  if (mcpTools && publication?.timeZone !== undefined) mcpTools.fn.addEnvironment(PUBLICATION_TIME_ZONE_ENV, publication.timeZone);
   // --- end Ranked discovery ---
   // A signed-in admin reads the agent policy document's versions directly and changes it only through the agent-policy function, which refuses a credential that is not
   // a person's. A dedicated site only: both grants name every tenant's prefix, which a shared stack must not hold.

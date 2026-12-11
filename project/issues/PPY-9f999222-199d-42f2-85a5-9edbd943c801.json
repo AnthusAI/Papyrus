@@ -19,10 +19,17 @@
       "text": "Merged to develop via #2407 (252283dc5), not released. Open: edge change sets for TI and Distinctive Mark (Ryan confirms), then a live client connection per site.",
       "created_at": "2026-12-10T16:46:39.120578Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e5290deb-78bb-4235-96e3-ff2079d4f3b2",
+      "author": "home",
+      "text": "Distinctive Mark edge verified 2026-12-10: /.well-known/oauth-authorization-server, /.well-known/oauth-protected-resource and /api/mcp/oauth/resource answer 200 from the CMS (CloudFront Miss, uncached); /mcp/authorize serves the CMS's safe 'Authorization expired' page. The behaviors went live from Distinctive-web #66 at 12:09 PM ET. Discovery shows CIMD support only after DM deploys 6.7.1. TI's edge change set is still to do (the deployment session prepares it; Ryan confirms).",
+      "created_at": "2026-12-11T00:25:10.448729Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T16:46:31.346902Z",
-  "updated_at": "2026-12-10T16:46:39.120968Z",
+  "updated_at": "2026-12-11T00:25:10.449107Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

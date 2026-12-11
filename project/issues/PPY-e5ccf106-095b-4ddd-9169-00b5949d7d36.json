@@ -46,10 +46,34 @@
         "model": "claude-opus-5-5",
         "name": "TTAB fix agent"
       }
+    },
+    {
+      "id": "0aa9ac48-7988-425f-b936-a7faab1b4652",
+      "author": "home",
+      "text": "Distinctive release (Distinctive-web #70) deployed at about 7:35 PM ET: PAPYRUS_TENANT_ID=distinctive is on content-actions, automation-view and agent-policy, and the CMS app's own host serves /.well-known/papyrus-site.json with tenant_id distinctive, single_publication true and media_bucket. Two blockers left for the verification: (1) distinctive-mark.com answers 404 for /.well-known/papyrus-site.json because its edge forwards only papyrus-cli.json to the CMS, so the signed-in CLI cannot read the tenant, media bucket or identity pool (references list fails); Distinctive-web #71 adds the behavior, and the papyrus-edge-distinctive-mark change set has to be run by a person. (2) procedures list times out in the overview function, not a tenant problem (PPY-eed4e7). Write-back and stamp: see PPY-b1edf1.",
+      "created_at": "2026-12-10T23:53:50.747935Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "TTAB fix agent"
+      }
+    },
+    {
+      "id": "b20716a5-f4e0-409c-ad99-c64e1ac6c24b",
+      "author": "home",
+      "text": "Blocked on PPY-0b0f90 (Story operations in the agent gate). The TTAB automations have no agent definition, and none can honestly have a draft ceiling: the operation table has no Story operations and the Tactus Story tools bypass the gate, so set-rung cannot set them to draft. Decision (coordinator, 12-10, until Ryan says otherwise): file it for tomorrow. Distinctive's TTAB stays off until it ships (wakes record not_adopted or rung_off), and the 17 deferred rulings are not re-woken until then, so none is spent. Done meanwhile: tenant live (Distinctive 6.6.1 release, edge change set for the site file), ttab router config with tenantId/siteBucket live (v6.7.0), run expiry and deferred retry live (v6.7.0), probe Reference rejected; references list, stories list and sections list work on the site; procedures list still times out (PPY-eed4e7).",
+      "created_at": "2026-12-11T01:14:55.457091Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "TTAB fix agent"
+      }
     }
   ],
   "created_at": "2026-12-10T21:26:25.890171Z",
-  "updated_at": "2026-12-10T22:23:09.185822Z",
+  "updated_at": "2026-12-11T01:14:55.457416Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

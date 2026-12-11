@@ -86,6 +86,8 @@ def adoption_payload(model_name: str, tenant_id: str, row: dict[str, Any]) -> di
     stamped = tenant_stamped_payload(model_name, tenant_id, carried)
     if model_name in STAMPED_FIELDS_BY_MODEL and "slug" in stamped:
         stamped.pop("slug")
+    if isinstance(row.get("updatedAt"), str):   # else the resolver gives the write its own time (PPY-b1edf1); every adopted model declares updatedAt
+        stamped["updatedAt"] = row["updatedAt"]
     return stamped
 
 

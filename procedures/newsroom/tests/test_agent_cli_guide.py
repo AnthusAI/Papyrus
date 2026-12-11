@@ -124,8 +124,8 @@ def test_every_fenced_command_exists_with_the_flags_it_uses(name, number, pendin
     assert usage, f"line {number}: `{' '.join(path)}` prints no usage"
     from papyrus_content.command_registry import BY_PATH
 
-    if path[0] in {verb.noun for verb in BY_PATH.values() if verb.cli_function} and BY_PATH.get(tuple(path)) is not None and BY_PATH[tuple(path)].cli_function:
-        return   # a command-line command passes its words through to the function it wraps; its flags are in its help text
+    if path[0] in {verb.noun for verb in BY_PATH.values() if verb.cli_function} and BY_PATH.get(tuple(path)) is not None and BY_PATH[tuple(path)].cli_function and BY_PATH[tuple(path)].options is None:
+        return   # a command-line command that is not typed yet passes its words through to the function it wraps; its flags are in its help text
     for flag in flags_of(tokens[len(path):]):
         if flag in GLOBAL_FLAGS:
             continue
@@ -218,7 +218,9 @@ def test_the_priority_commands_document_their_real_flags():
 
 
 def test_a_command_with_no_dry_run_says_it_writes_immediately():
-    text = usage_text("knowledge concepts import-relation-types".split())
+    from papyrus_content.grammar_help import render_help
+
+    text = render_help(("knowledge", "concepts", "import-relation-types"), lambda verb: True, surface="cli")
     assert "NO --dry-run" in text
     assert "NO --dry-run" not in usage_text(["stories", "create"])
 

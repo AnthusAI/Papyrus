@@ -98,6 +98,7 @@ def handler(event: dict, context: Any) -> dict:
             staff.available_commands = hosted_commands(os.environ, tenant=tenant, single_publication=single_publication)
             staff.groups = id_token_groups(raw["idToken"])
             staff.search_store = reader_from_environment()
+            staff.search_document_not_wired = staff.search_store is None
             # Who the site's admin is: the system reads need it.
             staff.site_admin = is_site_admin(id_token_claims(raw["idToken"]), tenant)
             # --- CLI front end (PPY-6326a5 slice): the one site this server serves, for `sites list` and the names --site may use (its id and host) ---

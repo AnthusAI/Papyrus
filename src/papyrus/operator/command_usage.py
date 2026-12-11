@@ -127,31 +127,8 @@ _ENTRIES = dict([
      "[--apply] [--dry-run] [--rate N]  (a dry run unless --apply; --rate is writes a second, default 5)", "both", "apply", ""),
   _e("stories repair-image-paths", "Repair image paths in a Story's versions. Read only unless you pass --write.", "--story LINEAGE [--write] [--bucket B] [--identity-pool-id ID]", "operator", "reads", ""),
   # ---- knowledge --------------------------------------------------------------------------------------------------
-  _e("knowledge concepts import-relation-types", "Operator: import the relation-type vocabulary. Writes immediately.", "[--config FILE]", "operator", "writes", ""),
-  _e("knowledge concepts backfill-relations", "Operator: backfill concept relations.", "[--config FILE] [--dry-run]", "operator", _DRY, ""),
-  _e("knowledge concepts link", "Link two concepts with a related_to link and the words that say how they relate.",
-     "--key CONCEPT --to CONCEPT --note TEXT [--dry-run]  (CONCEPT is a node key, node id or lineage id; running it again replaces the words)", "editor", _DRY, "curate-references"),
-  _e("knowledge concepts rename", "Rename a concept.", "--key KEY --name NEW_NAME --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
-  _e("knowledge concepts edit-aliases", "Add an alias to a concept, or take one off.", "--key KEY (--add NAME | --remove NAME) --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
-  _e("knowledge concepts describe", "Set a concept's description.", "--key KEY --text DESCRIPTION --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
-  _e("knowledge concepts accept-description", "A person accepts the description a concept already has.", "--key KEY --actor human [--actor-name N] [--dry-run]", "both", _DRY, ""),
-  _e("knowledge concepts set-page", "Decide whether a concept has a public page.", "--key KEY --set yes|no|machine --actor ai|human [--actor-name N] [--dry-run]", "both", _DRY, ""),
-  _e("knowledge concepts change-kind", "Change a concept's kind.", "--key KEY --kind KIND --actor ai|human [--actor-name N] [--dry-run]", "operator", _DRY, ""),
-  _e("knowledge concepts create", "Create an accepted concept (or find it), add its aliases, and tag Disambiguation when a name is ambiguous across kinds. Refuses a duplicate of an accepted concept.",
-     "--kind KIND --name NAME [--alias A ...] --actor ai|human [--actor-name N] [--corpus-key K | --corpus-id ID] [--dry-run]  (repeat --alias for each other name)", "operator", _DRY, "curate-references"),
-  _e("knowledge concepts list-duplicates", "List the pairs of accepted concepts in which one duplicates the other, with the rule and the merge command. Read only.",
-     "[--kind KIND] [--json]", "operator", "reads", "curate-references"),
-  _e("knowledge concepts write-registry", "Write the entity registry JSON for `knowledge extract-entities --registry`.", "--out FILE [--vocabulary FILE]", "operator", "reads", ""),
-  _e("knowledge corpus query", "Query the shared knowledge engine: ranked records around a query text or anchors. Prints one JSON object; with no query it still succeeds, with an empty one.",
-     "(--query TEXT | --anchor KIND:ID [--anchor ...] | --input FILE|-) [--profile researcher|reporter|reporting|editor|reviewer|chat] [--format structured|markdown|both] "
-     "[--site HOST] [--max-tokens N] [--depth N] [--top-k N] [--include-kind KIND ...] [--exclude-kind KIND ...] [--execution auto|remote|local]",
-     "both", "reads", "find"),
   # ---- ops content ------------------------------------------------------------------------------------------------
   # ---- concepts / corpora -----------------------------------------------------------------------------------
-  _e("knowledge concepts migrate-tags", "Operator: move legacy related_to concept tags to tagged_with. Dry run by default.", "[--site KEY | --corpus-key KEY[,KEY]] [--limit N] [--apply] [--json]", "operator", "unknown", ""),
-  _e("knowledge concepts backfill-labels", "Operator: give every concept its language and its name rows (the names it is found by). Run once after the release that adds them; the stream consumer keeps them true afterwards. Dry run by default.", "[--limit N] [--apply] [--json]", "operator", "apply", ""),
-  _e("knowledge concepts localize-labels", "Name one concept in other languages: the glossary, the house model and the bilingual judge make its label; a clean one is current, a held one raises a review request.", "(--concept NAME|#HASHTAG|NODEKEY --language TAG [--language TAG ...] | --needed [--language TAG ...] [--sweep] [--ceiling-usd N]) [--dry-run] [--json]", "operator", "dry-run", ""),
-  _e("knowledge concepts list-labels", "Show every name of one concept in every language: role, text, origin, state.", "--concept NAME|#HASHTAG|NODEKEY [--json]", "both", "reads", ""),
   # ---- items ------------------------------------------------------------------------------------------------------
   # ---- editorial --------------------------------------------------------------------------------------------------
   _e("guidelines check-unchecked-drafts", "Check every unpublished draft version not yet checked.", "[--limit N] [--dry-run]", "operator", _DRY, ""),
@@ -188,16 +165,6 @@ _ENTRIES.update(dict([
   _e("readers list-vote-alerts", "List proposals whose votes need an editor's look: vote spikes, new-account surges, community against AI; never published.", "[--json]", "editor", "reads", ""),
   _e("readers publish-proposals", "Ask the site to run the reader snapshot that publishes the proposals (only when the site sets proposals.publish).", "[--json]", "both", "writes", ""),
   _e("readers export-feedback", "Export reader comments and the ratings they explain as JSON Lines for the Cyclotron loop.", "[--since ISO_TIME] [--out FILE]", "both", "reads", ""),
-  _e("knowledge sections import-from-file", "Reads the section seed file and adds each section the site lacks. A section that exists is never changed.", "[--config FILE] [--tenant ID]", "both", "writes", ""),
-  _e("knowledge sections update", "Change a section's mission, policy, guidance or whether it shows.",
-     "--id SECTION [--editorial-mission-file F] [--editorial-policy-file F] [--assignment-guidance-file F] [--kill-criteria-file F] [--enabled true|false] [--dry-run]", "both", _DRY, ""),
-  _e("knowledge sections list-concepts", "List a section's core concepts.", "--section S", "both", "reads", ""),
-  _e("knowledge sections link-concept", "Add a core concept to a section.", "--section S --concept NAME [--note TEXT] [--create [--display-name TEXT]] [--dry-run]", "both", _DRY, ""),
-  _e("knowledge sections unlink-concept", "Remove a core concept from a section.", "--section S --concept NAME [--dry-run]", "both", _DRY, ""),
-  _e("knowledge sections translate-labels", "Translate each named section's name and short description into the given languages and save them as the section labels the language's pages show. Clean ones are current; a held one raises a review request.",
-     "(--language TAG [--language TAG ...] | --approved-file FILE [--reviewed-by TEXT]) [--descriptions-file FILE] [--section ID ...] [--dry-run] [--json]  (needs a model key and the operator lane)", "operator", _DRY, ""),
-  _e("knowledge doctrine import-from-file", "One-time import of the publication's mission and policy: creates what is absent and never touches what exists.", "--config FILE", "both", "writes", ""),
-  _e("knowledge doctrine update", "Set the publication's mission or policy from a Markdown file.", "--kind mission|policy --file MD [--dry-run]", "both", _DRY, ""),
 ]))
 # --- operator and session groups (PPY-6326a5): the session commands, pods, system analysis, cyclotron, account and site, and the design system under figures ---
 _PLAN = ("--profile KEY [--config STEERING.yml] [--corpus-key KEY] [--mode MODE] [--category-set ID] [--category-key KEY] [--full-corpus] [--override key=value ...] "

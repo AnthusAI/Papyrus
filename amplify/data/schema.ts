@@ -154,6 +154,7 @@ const definitions = {
     ]),
 
   UserRoleAssignment: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       userProfileId: a.id().required(),
@@ -1512,6 +1513,7 @@ const definitions = {
     ]),
 
   AssignmentEvent: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       provenance: a.ref("StoryActorProvenance"),
       operationId: a.string(),
       id: a.id().required(),
@@ -1589,6 +1591,7 @@ const definitions = {
     ]),
 
   ProcedureRun: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       procedureId: a.id().required(),
@@ -1715,6 +1718,7 @@ const definitions = {
 
   /** One user's read mark on one review request; id is "<userKey>#<requestId>". */
   ReviewReadMark: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       requestId: a.string().required(),
@@ -1832,6 +1836,7 @@ const definitions = {
     ]),
 
   KnowledgeImportRun: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       corpusId: a.id().required(),
@@ -1896,6 +1901,7 @@ const definitions = {
     .authorization((allow) => [allow.groups([adminGroup]).to(["read"])]),
 
   KnowledgeArtifact: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       corpusId: a.id().required(),
@@ -1916,6 +1922,7 @@ const definitions = {
     ]),
 
   CategorySet: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       lineageId: a.id().required(),
@@ -2234,6 +2241,7 @@ const definitions = {
     ]),
 
   ReferenceAttachment: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       referenceId: a.id().required(),
@@ -2691,6 +2699,7 @@ const definitions = {
     ]),
 
   Tag: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       slug: a.string().required(),
@@ -2709,6 +2718,7 @@ const definitions = {
     ]),
 
   ItemTag: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       provenance: a.ref("StoryActorProvenance"),
       operationId: a.string(),
       id: a.id().required(),
@@ -2732,6 +2742,7 @@ const definitions = {
     ]),
 
   MediaAsset: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       provenance: a.ref("StoryActorProvenance"),
       operationId: a.string(),
       id: a.id().required(),
@@ -2767,6 +2778,7 @@ const definitions = {
     ]),
 
   Edition: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       lineageId: a.id().required(),
@@ -2799,6 +2811,7 @@ const definitions = {
     ]),
 
   EditionItem: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       editionId: a.id().required(),
@@ -2823,6 +2836,7 @@ const definitions = {
     ]),
 
   PublishedItem: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       sourceItemId: a.id().required(),
       itemLineageId: a.id().required(),
@@ -2876,6 +2890,7 @@ const definitions = {
   // One row per public id of a published Story (id = <tenant>#<public id>, or the bare public id on a dedicated stack): the id's owner is the Story's language
   // group. Publish creates the row with a conditional write, so two Stories cannot hold one public id (docs/story-id-addresses.md). Catalog only: no text.
   PublicIdClaim: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       publicId: a.string().required(),
@@ -2891,6 +2906,7 @@ const definitions = {
     ]),
 
   PublishedMediaAsset: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       sourceMediaAssetId: a.id().required(),
       tenantId: a.string(),
@@ -2927,6 +2943,7 @@ const definitions = {
     ]),
 
   PublishedEdition: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       sourceEditionId: a.id().required(),
@@ -2953,6 +2970,7 @@ const definitions = {
     ]),
 
   PublishedEditionItem: modelWithoutSubscriptions({
+      updatedAt: a.datetime(),
       id: a.id().required(),
       tenantId: a.string(),
       publishedEditionId: a.id().required(),
