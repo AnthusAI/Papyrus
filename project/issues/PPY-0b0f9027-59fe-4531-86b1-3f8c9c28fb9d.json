@@ -52,10 +52,17 @@
       "text": "2026-12-11: step 5 run. With the gate in 6.9.0+ and the automations adopted at draft, all 17 rulings produced drafts with no gate refusal seen on the first one. Two stalled and are being diagnosed before this closes: content-item-in-re-loops-llc-eff6a2f54af64e3c stays at reporting (no fact-check run), and content-item-truly-greek-refused-where-truly-covers-olive-oil-and-vinegar-e51e2db2b1bdeeff stays at copywriting after an acted copy-edit (possibly a refused stage move under the gate).",
       "created_at": "2026-12-11T20:27:36.816638Z",
       "comment_type": "default"
+    },
+    {
+      "id": "497d72ae-758e-455d-8673-30a012ff1353",
+      "author": "home",
+      "text": "2026-12-11 diagnosis of the two stalled TTAB drafts (17 woken, 15 reached typesetting).\n\n1. in-re-loops-llc (stuck at reporting, no fact-check run): not a gate refusal, hop limit, dedupe or busy lease. The ttab run (procedure-run-wake-710e2954...) completed and its structured output returned story \"content-item-in-re-re-loops-llc-eff6a2f54af64e3c\" (model typo; the real lineage is ...in-re-loops-llc...). deliver_after_run called deliver_stage_entered for that nonexistent story, got \"No story found for lineage\", and only printed a log line (runner log: \"stage triggers for story ... not delivered after the run\"). No claim row, no run, no review request. Fix: PR #2524 (develop) makes the engine raise a flag review request on the story the run's version_id belongs to when the named story does not exist; Gherkin scenario in story-state-triggers.feature plus pytest cases. It does not guess the story and start a bot. Remaining: the source of the typo is the model re-typing the id in the ttab report (Distinctive-web ttab_ruling_analysis.tac); the story still needs its fact-check trigger delivered.\n\n2. truly-greek (stuck at copywriting after acted copy-edit): working as designed. Copy-edit output was hold:true, reason \"A fix would change a legal fact, so a person decides\" (the hollow-intensifiers rule flags TRULY, part of the mark, plus a US-relevance flag). finish_stage_run therefore left the story and filed flag review request rr-bot-run-stage-distinctive.ruling.copy-edit-... (open). Not a gate refusal. A person reads it and moves it on; the copy-edit rule false-positive on marks is a Distinctive guideline matter.\n\nRe-run: `papyrus procedures run` refuses stage automations (\"only monitor and schedule automations can be run now\"); `papyrus stories fire-triggers` needs operator IAM and was denied for this session, so Loops is not yet re-delivered. Needs Ryan or an operator session to run: papyrus --site distinctive-mark.com --auth iam stories fire-triggers --story content-item-in-re-loops-llc-eff6a2f54af64e3c. PPY-0b0f90 stays open.\n",
+      "created_at": "2026-12-11T20:43:36.358562Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T01:14:47.072804Z",
-  "updated_at": "2026-12-11T20:27:36.817014Z",
+  "updated_at": "2026-12-11T20:43:36.370647Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
