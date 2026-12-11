@@ -143,6 +143,16 @@ Resources:
                 Effect: Allow
                 Action: [s3:PutObject, s3:GetObject]
                 Resource: !Sub arn:${AWS::Partition}:s3:::cdk-*-assets-${AWS::AccountId}-${AWS::Region}/papyrus-monitoring/*
+              # A build checks whether its zip is already uploaded (HeadObject) before it builds one. Without ListBucket, S3 answers that check on a
+              # key that is not there with 403 instead of 404, so the first upload of any new zip failed (the first create of papyrus-agent-runtime,
+              # 2026-12-11). Listing is held to the same prefix; with it, a missing key is a 404 and a real permission failure is still a 403.
+              - Sid: ListZipsUnderOnePrefix
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:${AWS::Partition}:s3:::cdk-*-assets-${AWS::AccountId}-${AWS::Region}
+                Condition:
+                  StringLike:
+                    "s3:prefix": papyrus-monitoring/*
               - Sid: ResolveSsmParameterTypedParameters
                 Effect: Allow
                 Action: ssm:GetParameters
@@ -216,9 +226,10 @@ Resources:
             Effect: Allow
             Action: [lambda:GetEventSourceMapping, lambda:DeleteEventSourceMapping]
             Resource: "*"
+          # The asset bucket is versioned, and CloudFormation's handler for AWS::BedrockAgentCore::Runtime asks for GetObjectVersion as well as GetObject.
           - Sid: ReadTheZipsTheFunctionsRunFrom
             Effect: Allow
-            Action: s3:GetObject
+            Action: [s3:GetObject, s3:GetObjectVersion]
             Resource: !Sub arn:${AWS::Partition}:s3:::cdk-*-assets-${AWS::AccountId}-${AWS::Region}/papyrus-monitoring/*
           # The runner's repository (imported by the release, then kept) and the image the runner function is created from.
           - Sid: TheRunnerRepository
