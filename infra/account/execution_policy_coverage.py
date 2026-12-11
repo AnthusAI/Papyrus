@@ -37,6 +37,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -295,14 +296,38 @@ def build_inventory(by_source: dict[str, set[str]], roles_by_source: dict[str, t
     return inventory
 
 
-def run(command: list[str], cwd: Path, env: dict[str, str]) -> None:
+WORKERS_ENVIRONMENT = "PAPYRUS_POLICY_SYNTH_WORKERS"
+
+
+def synth_workers() -> int:
+    """How many synths run at once: PAPYRUS_POLICY_SYNTH_WORKERS, else half the cores (a synth is one busy node process), at most 16."""
+    configured = os.environ.get(WORKERS_ENVIRONMENT)
+    if configured:
+        if not configured.isdigit() or int(configured) < 1:
+            raise SystemExit(f"{WORKERS_ENVIRONMENT} must be a whole number of at least 1, not {configured!r}")
+        return int(configured)
+    return max(1, min(16, (os.cpu_count() or 2) // 2))
+
+
+def run(command: list[str], cwd: Path, env: dict[str, str]) -> str | None:
+    """Run one synth; return None on success or the failure message (the command, where, the exit code, the end of its output)."""
     result = subprocess.run(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if result.returncode != 0:
-        raise SystemExit(f"{' '.join(command)} failed in {cwd} (exit {result.returncode}):\n{result.stdout[-4000:]}")
+        return f"{' '.join(command)} failed in {cwd} (exit {result.returncode}):\n{result.stdout[-4000:]}"
+    return None
 
 
-def synthesize_app_shell(work: Path) -> tuple[dict[str, set[str]], dict[str, tuple[set[str], set[str]]]]:
-    """Resource types of every example site, and the role actions of the dedicated ones (the sites that name a permissions boundary)."""
+def run_synths(jobs: dict[str, tuple[list[str], Path, dict[str, str]]], workers: int | None = None) -> None:
+    """Run every synth job (label -> command, cwd, env) at once, `workers` at a time. Each job writes to its own output directory (named in its
+    command), so they do not collide. Every job runs to the end; when any failed, stop naming each failed label with its output."""
+    with ThreadPoolExecutor(max_workers=workers or synth_workers()) as pool:
+        futures = {label: pool.submit(run, *job) for label, job in jobs.items()}
+    failures = {label: future.result() for label, future in futures.items() if future.result()}
+    if failures:
+        raise SystemExit("\n".join(f"synth {label}: {message}" for label, message in failures.items()))
+
+
+def app_shell_jobs(work: Path) -> tuple[dict[str, tuple[list[str], Path, dict[str, str]]], dict[str, tuple[Path, bool]]]:
     if not (SHELL / "node_modules" / ".bin" / "cdk").exists():
         raise SystemExit("infra/amplify-app-shell has no node_modules; run `npm ci` there first (the app shell is synthesized for the inventory)")
     env = {
@@ -312,38 +337,40 @@ def synthesize_app_shell(work: Path) -> tuple[dict[str, set[str]], dict[str, tup
         "PAPYRUS_AWS_ACCOUNT_ID": "123456789012",  # a site that records no account (the dedicated example) is given the stand-in
         "PAPYRUS_ROUTE53_HOSTED_ZONE_ID": "Z0123456789ABCDEFGHIJ",
     }
-    found: dict[str, set[str]] = {}
-    roles: dict[str, tuple[set[str], set[str]]] = {}
+    jobs: dict[str, tuple[list[str], Path, dict[str, str]]] = {}
+    outputs: dict[str, tuple[Path, bool]] = {}
     for number, site in enumerate(app_shell_sites(), start=1):
+        label = f"app-shell:example-{number}"
         out = work / "shell" / f"example-{number}"
-        run([str(SHELL / "node_modules" / ".bin" / "cdk"), "synth", "-c", f"site={site}", "-o", str(out)], SHELL, env)
-        found[f"app-shell:example-{number}"] = resource_types(out)
-        if is_dedicated(site):
-            roles[f"app-shell:example-{number}"] = role_actions(out)
-    return found, roles
+        jobs[label] = ([str(SHELL / "node_modules" / ".bin" / "cdk"), "synth", "-c", f"site={site}", "-o", str(out)], SHELL, env)
+        outputs[label] = (out, is_dedicated(site))
+    return jobs, outputs
 
 
-def synthesize_backend(work: Path) -> tuple[dict[str, set[str]], dict[str, tuple[set[str], set[str]]]]:
-    """Resource types and role actions of every backend pass (the backend's roles carry the boundary whenever the site names one)."""
+def backend_jobs(work: Path) -> tuple[dict[str, tuple[list[str], Path, dict[str, str]]], dict[str, tuple[Path, bool]]]:
     if not (ROOT / "node_modules" / ".bin" / "tsx").exists():
         raise SystemExit("the repository has no node_modules; run `npm ci` first (the Amplify backend is synthesized for the inventory)")
-    found: dict[str, set[str]] = {}
-    roles: dict[str, tuple[set[str], set[str]]] = {}
+    jobs: dict[str, tuple[list[str], Path, dict[str, str]]] = {}
+    outputs: dict[str, tuple[Path, bool]] = {}
     for label, environment, backend_json in BACKEND_PASSES:
         out = work / "backend" / label
         command = [str(ROOT / "node_modules" / ".bin" / "tsx"), "scripts/synth-site-backend.mts", str(out)] + ([backend_json] if backend_json else [])
-        run(command, ROOT, {**os.environ, **environment})
-        found[f"backend:{label}"] = resource_types(out)
-        roles[f"backend:{label}"] = role_actions(out)
-    return found, roles
+        jobs[f"backend:{label}"] = (command, ROOT, {**os.environ, **environment})
+        outputs[f"backend:{label}"] = (out, True)  # the backend's roles carry the boundary whenever the site names one
+    return jobs, outputs
 
 
 def synthesize_reference_newsroom() -> dict:
+    """Synthesize the app shell for every example site and the backend passes, all in parallel (see run_synths), then read the outputs."""
     work = Path(tempfile.mkdtemp(prefix="papyrus-execution-policy-"))
     try:
-        shell_types, shell_roles = synthesize_app_shell(work)
-        backend_types, backend_roles = synthesize_backend(work)
-        return build_inventory({**shell_types, **backend_types}, {**shell_roles, **backend_roles})
+        shell_jobs, shell_outputs = app_shell_jobs(work)
+        backend_job_map, backend_outputs = backend_jobs(work)
+        run_synths({**shell_jobs, **backend_job_map})
+        outputs = {**shell_outputs, **backend_outputs}
+        types = {label: resource_types(out) for label, (out, _) in outputs.items()}
+        roles = {label: role_actions(out) for label, (out, with_roles) in outputs.items() if with_roles}
+        return build_inventory(types, roles)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
