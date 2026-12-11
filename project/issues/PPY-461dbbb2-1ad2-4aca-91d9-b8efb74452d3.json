@@ -66,10 +66,17 @@
       "text": "merged to develop via #2367 (fix!: remove the redirect store), not released",
       "created_at": "2026-12-09T23:33:56.682182Z",
       "comment_type": "default"
+    },
+    {
+      "id": "810d8e4c-45f4-4b82-abe2-f89932d9b827",
+      "author": "home",
+      "text": "2026-12-11 verification. The engine work is done and released (6.0.0 to 6.12.0): ids, claims, edge id route in the viewer function, no redirect store, editable slugs, stable feed ids, links name the current slug; specs pass on develop (edge-id-routes, story-id-addresses, story-id-address-editable-slugs, story-id-links, no-redirect-mechanism). Closed today: URL 3b, URL 4, URL 9, URL 10, and the redirects.exact task. Not yet true in production: no site sets urls.storyAddress id (checked all seven site repos), so MoM still serves /articles/<slug>/ and /articles/<id>/<any-slug>/ is 404. This story stays open until URL 11, 12 and 13 are done (see PPY-36678a for the ordered list). Acceptance note: 'old pre-switch addresses still resolve' is superseded by Ryan's 12-09 no-redirect decision; old slug addresses answer 404 after the switch.",
+      "created_at": "2026-12-11T21:48:28.159967Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:05:33.151666Z",
-  "updated_at": "2026-12-09T23:33:56.682468Z",
+  "updated_at": "2026-12-11T21:48:28.160296Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

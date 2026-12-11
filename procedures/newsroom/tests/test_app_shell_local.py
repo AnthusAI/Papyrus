@@ -103,6 +103,24 @@ def test_a_wrong_entry_deletes_our_change_set_and_executes_nothing(tmp_path, ans
     assert f"execute:{STACK}" not in cloud.log and cloud.log[-1] == f"delete:{STACK}"
 
 
+
+def test_the_chat_part_synthesizes_the_chat_stack_through_the_same_gate(tmp_path):
+    cloud = FakeCloudWithOutputs()
+    tools = FakeTools(cloud)
+    ctx = make_ctx(tmp_path, cloud, Typed([name_back], cloud), tools)
+    assert sd.app_shell_local(ctx, STACK, "infra/site.json", tmp_path / "cdk.out", cwd=tmp_path, part="chat") == "deployed"
+    synth = commands(tools, "papyrus-infra")[0]
+    assert synth[synth.index("--part") + 1] == "chat"
+    assert cloud.log.index("cdk-create:" + STACK) < cloud.log.index("execute:" + STACK)
+
+
+def test_the_shell_part_is_the_default_and_passes_no_part(tmp_path):
+    cloud = FakeCloudWithOutputs()
+    tools = FakeTools(cloud)
+    deploy(tmp_path, make_ctx(tmp_path, cloud, Typed([name_back], cloud), tools))
+    assert "--part" not in commands(tools, "papyrus-infra")[0]
+
+
 @pytest.mark.parametrize("bad", [change("Queue", action="Remove"), change("Queue", replacement="True"), change("Queue", replacement="Conditional")])
 def test_remove_and_replace_are_refused_before_any_prompt(tmp_path, bad):
     cloud = FakeCloudWithOutputs(changes=[bad])

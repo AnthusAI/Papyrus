@@ -188,6 +188,8 @@ Signing in with Google also needs a person once: the Cognito domain prefix, the 
 
 For an adopted budget the typed value must equal the live subscriber: `NotificationsWithSubscribers` and `BudgetName` are create-only properties of `AWS::Budgets::Budget`, so a difference would replace the budget and the deployer refuses any Replace.
 
+The budget carries the Prospectus cost tags as `ResourceTags` (`anthus:account=owner`, `anthus:app=papyrus`, `anthus:cost-key=owner/papyrus/`; no deployment, since it watches the whole account). Resource tags update in place, so a stack applied before the tags existed sees one Modify of `MonthlyBudget` (Replacement False). CloudFormation refuses a change set that changes only parameters or the stored template, so that Modify is also what let the Humorus budget, imported with the old SSM-name template, store the new template and a typed address (PPY-2ffab8).
+
 **Local operator**: type it without echo, never on the command line or in shell history, then apply:
 
 ```bash
@@ -434,7 +436,7 @@ The app-shell CDK stack is deployed by the same gate (story PPY-c22f15). It is a
 python $PAPYRUS/infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name <the app-shell stack> --profile <profile>
 ```
 
-`--stack-name` is the CloudFormation stack name `infra/site.json` produces, the same value the workflow's `stack-name` input takes. There is no `--yes`, no `--force` and no non-interactive path, and the command is not an `npm` script or a `papyrus-infra` command: `papyrus-infra deploy` is the unattended deploy of an Amplify build, and keeping one implementation of the review and the confirmation means the Python deployer is the only entry point. `npm run deploy` in `infra/amplify-app-shell` now refuses and points here.
+`--stack-name` is the CloudFormation stack name `infra/site.json` produces, the same value the workflow's `stack-name` input takes. `--part chat` deploys the site's private chat data stack (`papyrus-infra synth --part chat`, the stack named by its `chat` block) through the same gate; see `docs/private-newsroom-chat-per-site.md`. There is no `--yes`, no `--force` and no non-interactive path, and the command is not an `npm` script or a `papyrus-infra` command: `papyrus-infra deploy` is the unattended deploy of an Amplify build, and keeping one implementation of the review and the confirmation means the Python deployer is the only entry point. `npm run deploy` in `infra/amplify-app-shell` now refuses and points here.
 
 In order:
 

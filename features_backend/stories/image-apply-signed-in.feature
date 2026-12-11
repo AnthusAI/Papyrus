@@ -95,3 +95,10 @@ Feature: Put a picture on a Story with sign-in only
     Then the hosted tools function's role allows no write to the media bucket
     And "images apply" is in the commands the site's hosted tools offer
     And the image function's role may write only "media/assets/" and the candidate prefix
+
+  Scenario: On a site whose records carry a tenant, the image function reads and writes as that tenant
+    Machines on Machines is a dedicated site whose records carry a tenant. Its Stories and candidates are found by slug only through the tenant's own slug index, so an image
+    function with no tenant answered "No story in this publication" to a picture from a web address and could not apply a candidate the command line had brought in.
+    Given a dedicated site whose records carry the tenant "machines-on-machines"
+    Then the site backend builds the image function with that tenant as PAPYRUS_TENANT_ID
+    And the image function's own client finds a Story by slug through the tenant's slug index for "machines-on-machines"

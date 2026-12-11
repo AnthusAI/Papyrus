@@ -847,3 +847,44 @@ def test_event_source_mappings_are_tagged_by_the_amplify_app_tag_not_by_function
     assert upkeep["Condition"] == {"StringLike": {"aws:ResourceTag/amplify:app-id": PARAMS["AmplifyAppId"]}}
     for st in (on_create, upkeep):
         assert st["Resource"] == f"arn:aws:lambda:*:{ACCOUNT}:event-source-mapping:*"
+
+
+# ---- The policy synths run in parallel, each into its own output directory (PPY-a429d2) ----
+
+def synth_job(out: Path, *, fail: bool = False, delay: float = 0.0):
+    code = f"import sys,time,pathlib; time.sleep({delay}); p=pathlib.Path(sys.argv[1]); p.mkdir(parents=True); (p/'x').write_text('x'); sys.exit({3 if fail else 0})"
+    return ([sys.executable, "-c", code, str(out)], ROOT, dict(__import__("os").environ))
+
+
+def test_parallel_synths_each_write_their_own_directory(tmp_path):
+    jobs = {f"job-{n}": synth_job(tmp_path / f"out-{n}") for n in range(6)}
+    cov.run_synths(jobs, workers=3)
+    assert sorted(p.name for p in tmp_path.iterdir()) == [f"out-{n}" for n in range(6)]
+
+
+def test_parallel_synths_run_at_once_not_in_sequence(tmp_path):
+    import time
+    jobs = {f"job-{n}": synth_job(tmp_path / f"out-{n}", delay=1.0) for n in range(4)}
+    started = time.monotonic()
+    cov.run_synths(jobs, workers=4)
+    assert time.monotonic() - started < 3.5  # four one-second jobs in sequence would take four seconds plus startup
+
+
+def test_a_failed_synth_fails_the_run_and_names_it(tmp_path):
+    jobs = {"ok-1": synth_job(tmp_path / "a"), "backend:features": synth_job(tmp_path / "b", fail=True), "ok-2": synth_job(tmp_path / "c")}
+    with pytest.raises(SystemExit) as raised:
+        cov.run_synths(jobs, workers=2)
+    message = str(raised.value)
+    assert "synth backend:features" in message and "exit 3" in message
+    assert "ok-1" not in message and "ok-2" not in message
+    assert (tmp_path / "a").exists() and (tmp_path / "c").exists()  # the others still ran to the end
+
+
+def test_synth_workers_from_the_environment_or_the_machine(monkeypatch):
+    monkeypatch.setenv(cov.WORKERS_ENVIRONMENT, "5")
+    assert cov.synth_workers() == 5
+    monkeypatch.setenv(cov.WORKERS_ENVIRONMENT, "0")
+    with pytest.raises(SystemExit):
+        cov.synth_workers()
+    monkeypatch.delenv(cov.WORKERS_ENVIRONMENT)
+    assert 1 <= cov.synth_workers() <= 16

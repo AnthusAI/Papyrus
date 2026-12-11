@@ -3,7 +3,7 @@
   "title": "URL 4. Engine move at the switch",
   "description": "Deletion-guard exemption at the switch: a former page key of an item whose current page was rendered in the same projection is not counted by the guard, so the old pages are deleted with no redirect (slug sites keep the full guard). Old slug pages are provable orphans (PPY-eaa4cd). No redirect writes, no one-hop collapse, no redirectStoreCount or legacySources. Gherkin: switching to id addresses deletes the old pages and the guard does not refuse; the old addresses answer not found. (PPY-461dbb)",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -26,11 +26,18 @@
       "text": "merged to develop via #2367 (fix!: remove the redirect store), not released",
       "created_at": "2026-12-09T23:33:56.391062Z",
       "comment_type": "default"
+    },
+    {
+      "id": "6df352ae-c217-4c13-a5fc-ca5fe45c5190",
+      "author": "home",
+      "text": "Verified 2026-12-11 and closed. Code: PR #2367 (fix!: remove the redirect store), in 6.0.0 and every later release including 6.12.0. Specs pass on origin/develop: 'Switching a site to id addresses deletes the old pages without any redirect' and 'The deploy render reports no redirect counts' (story-id-addresses.feature); no-redirect-mechanism.feature (6 scenarios). No site has switched yet, so the switch itself runs in production with URL 12 (PPY-36678a).",
+      "created_at": "2026-12-11T20:39:09.372078Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:17:06.418196Z",
-  "updated_at": "2026-12-09T23:33:56.391319Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T20:39:09.537104Z",
+  "closed_at": "2026-12-11T20:39:09.537055Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -165,3 +165,33 @@ def _(context):
     os.environ.pop("PAPYRUS_PUBLICATION_TIME_ZONE", None)
     assert context.staff.groups is None   # the command line carries no groups
     context.answer = _ask(context, "references list --since today")["result"]
+
+
+@when("the list indexes are compared with the data schema")
+def _(context):
+    import re
+    from pathlib import Path
+
+    from papyrus_content.graphql_authoring import LIST_INDEX_DEFINITIONS
+
+    schema = (Path(__file__).resolve().parents[2] / "amplify" / "data" / "resource.ts").read_text()
+    declared = {field: sort for sort, field in re.findall(r'\.sortKeys\(\["(\w+)"\]\)\.queryField\("(\w+)"\)', schema)}
+    context.sort_keys = {name: (definition["sortKey"], declared.get(definition["field"])) for name, definition in LIST_INDEX_DEFINITIONS.items()}
+
+
+@then("each list bounds the sort key the schema declares for its query field")
+def _(context):
+    mismatched = {name: keys for name, keys in context.sort_keys.items() if keys[0] != keys[1]}
+    assert context.sort_keys and not mismatched, mismatched
+
+
+@then("a References list in one status since a date bounds the time its status last changed")
+def _(context):
+    from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
+
+    sent = []
+    client = PapyrusGraphQLAuthoringClient.__new__(PapyrusGraphQLAuthoringClient)
+    client.tenant_id = None
+    client.graphql = lambda query, variables=None: sent.append(query) or {}
+    client.index_page_newest_first("referencesByCurationStatusKeyForList", f"{CORPUS}#accepted", limit=5, sort_at_least="2026-12-08T00:00:00.000Z")
+    assert "curationStatusKey: $curationStatusKey, curationStatusUpdatedAt: $sortBound" in sent[0], sent[0]

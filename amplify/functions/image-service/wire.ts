@@ -15,6 +15,8 @@ import { connectToSiteApi } from "../../site-api-access";
 export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   "Query/fields/listKnowledgeCorporaByRoleAndName",
   "Query/fields/itemBySlug",
+  // A site whose records carry a tenant: the function reads as that tenant (PAPYRUS_TENANT_ID below), and a slug is found through the tenant's own index.
+  "Query/fields/itemByTenantSlug",
   "Query/fields/listItemsByLineageAndVersion",
   "Query/fields/getNewsroomSection",
   "Query/fields/getModelAttachment",
@@ -132,8 +134,10 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     const stack = Stack.of(lambda);
     allowFollowUpTimers(lambda, followUps.brandId);
     lambda.addEnvironment("PAPYRUS_AGENT_PUBLICATION_ID", followUps.brandId);
-    // The tenant goes on each wake only: PAPYRUS_TENANT_ID would make the function read and write as that tenant, which it does not today.
-    lambda.addEnvironment("PAPYRUS_AGENT_TENANT_ID", followUps.tenantId);
+    // The function reads and writes as the site's tenant, as the signed-in command line and the hosted tools do: a Story, a candidate and a guideline document of a
+    // site whose records carry a tenant are found only through the tenant's own slug index (itemByTenantSlug). Without it, apply and a picture from a web address
+    // could not find the Story they were for (PPY-83bba1). A Delivery's follow-up wake names the same tenant.
+    lambda.addEnvironment("PAPYRUS_TENANT_ID", followUps.tenantId);
     lambda.addEnvironment("PAPYRUS_SITE_BUCKET", bucket.bucketName);
     lambda.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
     lambda.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);

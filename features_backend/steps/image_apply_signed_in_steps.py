@@ -565,3 +565,37 @@ def image_function_scope(context, media_prefix):
     assert len(writes) == 2, image
     assert all(any(prefix in resource for prefix in (media_prefix, "newsroom/payloads/item/")) for statement in writes for resource in statement["resources"]), writes
     assert not any("Delete" in action for statement in image for action in statement["actions"]), image
+
+
+@given('a dedicated site whose records carry the tenant "{tenant}"')
+def dedicated_tenant_site(context, tenant):
+    context.site_tenant = tenant
+
+
+@then("the site backend builds the image function with that tenant as PAPYRUS_TENANT_ID")
+def image_function_built_with_tenant(context):
+    wire = (ROOT / "amplify" / "functions" / "image-service" / "wire.ts").read_text(encoding="utf-8")
+    block = wire[wire.index('if (followUps !== undefined && followUps.tenantId !== "")'):]
+    block = block[:block.index("\n  }\n")]
+    assert 'lambda.addEnvironment("PAPYRUS_TENANT_ID", followUps.tenantId);' in block, block
+    backend = (ROOT / "amplify" / "site-backend.ts").read_text(encoding="utf-8")
+    assert re.search(r'wireImageService\(backend, tenancyMode !== "shared" \? \{ brandId: [^,]+, tenantId: backendTenantId \}', backend), "the site backend no longer hands the image function its tenant"
+
+
+@then('the image function\'s own client finds a Story by slug through the tenant\'s slug index for "{tenant}"')
+def function_client_reads_tenant_index(context, tenant):
+    from papyrus_content.image_service import default_client_factory
+
+    asked: list[tuple[str, dict]] = []
+
+    def answer(query, variables=None, **_):
+        field = query.split("{", 1)[1].split("(", 1)[0].strip()
+        asked.append((field, variables or {}))
+        return {field: {"items": [], "nextToken": None}}
+
+    with patch.dict(os.environ, {"PAPYRUS_TENANT_ID": tenant}):
+        client = default_client_factory({"PAPYRUS_GRAPHQL_ENDPOINT": HOSTED_ENVIRONMENT["PAPYRUS_GRAPHQL_ENDPOINT"]})()
+    client.graphql = answer
+    client.list_by_index("itemBySlug", "story-1")
+    assert client.tenant_id == tenant
+    assert asked == [("itemByTenantSlug", {"tenantSlug": f"{tenant}#story-1", "limit": 100, "nextToken": None})], asked

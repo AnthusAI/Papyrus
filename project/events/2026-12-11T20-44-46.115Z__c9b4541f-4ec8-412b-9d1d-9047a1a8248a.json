@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "c9b4541f-4ec8-412b-9d1d-9047a1a8248a",
+  "issue_id": "PPY-8086a894-c331-42bc-91b5-3544d27c7912",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-11T20:44:46.115Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "",
+        "to": "Seen live on Machines on Machines, 2026-12-11 (read-only check, PPY-09ee86 pass). The 4-star Post \"Yoshua Bengio: today's AI has a motive to escape our control, and soon could have the means\" (lineage content-item-a-superintelligence-could-talk-a-whole-country-out-of-switch-65a18b5590322b67) was drafted at 11:25 UTC on its page_live wake with the link https://machines-on-machines.anth.us/ai-safety/yoshua-bengio-ai-motive-to-escape-control.html. Its real address is /posts/yoshua-bengio-ai-motive-to-escape-control/. At send the link guard refused it correctly (\"the post URL is not the Story's canonical published URL\"), and `papyrus announcements blocked list` shows it waiting until the Story, the words or the site address change. Nothing will change, so the Story is never announced.\n\nCause: `public_paths.published_path` (used by `eligibility.load_story` while drafting) returns the address rebuilt from front matter (`item_path(section, slug, ITEM_URL_STYLE)`) when the sitemap does not list the Story yet: a Story just made live, or a sitemap cached for up to 10 minutes (`CACHE_SECONDS = 600`) in a warm function. The rebuilt address cannot be right on MoM: its Posts live under /posts/, which `item_path` cannot produce. This is a fallback the standing rule forbids.\n\nFix shape: drafting resolves the address the way the send-time guard does (`canonical_published_path`: the sitemap, by public id first, no guess). When the sitemap does not yet list the Story, the draft waits (a wait with a retry time, not a block), and a fresh sitemap is read before giving up on a cached one. Then unblock the Bengio Delivery by redrafting it (a person decides whether it still goes).\n\nGherkin: a Story drafted before the sitemap lists it is drafted once the sitemap does, with the canonical link; a cached sitemap that lacks the Story is read again; no draft ever carries an address the sitemap does not list."
+      },
+      "labels": {
+        "from": [],
+        "to": [
+          "announcements"
+        ]
+      }
+    }
+  }
+}

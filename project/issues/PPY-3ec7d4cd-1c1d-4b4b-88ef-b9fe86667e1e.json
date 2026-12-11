@@ -12,9 +12,17 @@
     "PPY-461dbb"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6722d48a-77f3-442f-b27b-365543e71fb5",
+      "author": "home",
+      "text": "2026-12-11: the redirect-map part of this task is void (no redirects, epic decision 2). Done: MoM PR AnthusAI/Machines-on-Machines#517 (to develop, not merged) makes tools/preview_production.py run Papyrus edge_routes.id_route before serving when web/projection.json sets urls.storyAddress id; Gherkin features/preview-id-addresses.feature. Papyrus PR #2527 fixes fixture projection on id sites (a folder of Markdown files had no lineage, so MoM's behave features aborted with storyAddress id). Left: on the switch branch (MoM PR #518, draft) run python3 tools/preview_production.py --papyrus-src <Papyrus develop>/src and add --public-language es-419; run papyrus system pages verify-addresses --site-url http://localhost:5492; Ryan reviews on the LAN (port 5492) before any release or deploy.",
+      "created_at": "2026-12-11T20:39:26.291836Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T18:17:07.871363Z",
-  "updated_at": "2026-12-09T18:17:07.871408Z",
+  "updated_at": "2026-12-11T20:39:26.292098Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

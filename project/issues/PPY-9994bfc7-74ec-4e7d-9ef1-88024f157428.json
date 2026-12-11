@@ -12,9 +12,17 @@
     "PPY-461dbb"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "94431976-a503-499a-b546-07d2428b880f",
+      "author": "home",
+      "text": "2026-12-11: not started. Nothing in the MoM repo yet (no CloudFront standard logging in infra/edge). Left, all in the MoM edge stack and deployed by its pipeline: CloudFront standard logs to CloudWatch Logs with 30-day retention, the saved Logs Insights query (404s by path, count, referrer, user agent), a metric filter and alarm on a 404 jump, turned on before the switch for a baseline; then a daily report to Ryan for two weeks after the switch. Ordered before URL 12.",
+      "created_at": "2026-12-11T20:39:26.456829Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T20:56:49.460757Z",
-  "updated_at": "2026-12-09T20:56:49.460856Z",
+  "updated_at": "2026-12-11T20:39:34.096752Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

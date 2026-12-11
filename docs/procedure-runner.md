@@ -196,8 +196,8 @@ about a wake, its key, its run record, the policy, the spend brake or settling c
   (`AgentRuntimePolicy` in `infra/pipeline/papyrus-stack-pipeline.yaml`). Spec: `features_backend/agents/agent-runtime-in-the-pipeline.feature`.
 
 * **The stack** is `papyrus-agent-runtime` in `infra/pipeline/stacks.json`, after the runner stack it reads the role from. A release creates it
-  and updates it like the other shared stacks. Its `Sites` parameter is empty until a pull request adds a publication id there, so creating the
-  runtime moves no site.
+  and updates it like the other shared stacks. Its `Sites` parameter names the publication ids that run there: `machines-on-machines` alone, the
+  first site (PPY-df594e). Another site moves when a pull request adds its id, and moves back when its id is taken out.
 
 Not yet: runs longer than 15 minutes.
 

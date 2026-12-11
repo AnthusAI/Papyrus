@@ -1,0 +1,25 @@
+{
+  "id": "PPY-bdeb9033-916b-4b9a-9898-ff09230bc042",
+  "title": "Agent runtime: Machines on Machines' wakes run on AgentCore",
+  "description": "Sites of papyrus-agent-runtime names machines-on-machines. After the release, watch the first runs for AccessDenied in the runtime's log group and measure 100 runs against the Lambda baseline (p50 5 s, p90 103 s, max 844 s, peak 318 MB). Moving back: take the id out of Sites.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-df594e8c-a364-4838-9598-8d6daa315935",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T21:30:45.102036Z",
+  "updated_at": "2026-12-11T21:30:45.616453Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Cloud thread"
+  }
+}
