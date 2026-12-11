@@ -29,7 +29,7 @@ Feature: The router paces its lab calls under the API Gateway limit and retries 
     When the collector asks the lab about the jobs through the paced client
     Then the lab was called and the old pause row is gone
 
-  Scenario: A 409 asking for the same request id is sent again at once (PPY-e8c737)
+  Scenario: A 409 asking for the same request id is sent again at once
     Given the lab answers the next post "catalog changed; retry the same request id" twice and then queues it
     When the router posts a story to the lab through the paced client
     Then the same post with the same request id was sent three times, waiting between tries
