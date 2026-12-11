@@ -38,10 +38,17 @@
       "text": "Step 5 attempt, 2026-12-11 ~7:00 AM ET (agent session, papyrus CLI 6.9.0, --site distinctive-mark.com). STOPPED after the first wake; the other 16 are NOT woken, nothing spent.\n\nWhat I did. `procedures wake` is refused for an agent (\"agents_wake needs a person\"), so I used `procedures run distinctive.ttab --input '{\"opinion_url\":\".../99144855/decision/EXA_10.pdf\",\"proceeding\":\"99144855\"}'` (the first of the 17 deferred rulings, Mann Bags LLC). The 17 deferred rows are still listed \"deferred: concurrency limit\" in `procedures runs list distinctive.ttab`; they are the 17 deliveries of 2026-12-10 12:02 ET (99144855-EXA_10 down to 91294720-OPP_22 in `monitors list --section items`).\n\nResult. Run procedure-run-wake-dc6f68ad9f7e714a3d6680bb993af289 ended \"Nothing to do (not_adopted)\": runner log (/aws/lambda/papyrus-procedure-runner) says \"Automation distinctive.ttab has not been adopted onto a responsibility\", responsibility null, rung null, policyVersion null. No Story, no fact-check, no copy-edit, no gate refusal (the gate never reached the policy read). Zero cost.\n\nDiagnosis. `papyrus procedures show distinctive.ttab` prints responsibility \"research\", but automations.py line 284 shows that value as `row.get(\"responsibility\") or registered_responsibility(row)`: it falls back to the applied definition's responsibility, so the display masks the adoption state. The runner (run_gate.PolicyGate.decide) reads only the Automation row's own `responsibility`, and that is empty. So the `procedures adopt` lines for distinctive.ttab (research), distinctive.ruling.fact-check (fact_check) and distinctive.ruling.copy-edit (improve) did not land on the Automation rows (or landed on a row the runner does not read), even though the agent policy is at version 3 and the three agents show unpaused in `procedures pauses list`. I did not adopt or change any rung (Ryan's). I did not check the other two automations' rows; the same masking applies to them.\n\nNeeded from Ryan: run `papyrus --site distinctive-mark.com procedures adopt --id distinctive.ttab --responsibility research` (and the other two) as a person, check the row (not the `show` view) carries it, then re-run step 5. Follow-up worth filing: `procedures show` should say whether the row is adopted instead of showing the definition's responsibility. Not closing PPY-0b0f90, PPY-e5ccf1 or PPY-c2763e.\n",
       "created_at": "2026-12-11T12:04:10.458829Z",
       "comment_type": "default"
+    },
+    {
+      "id": "146f0131-9239-4faa-9769-73ed320fc957",
+      "author": "home",
+      "text": "2026-12-11: Re-wake blocked by a bug in adopt, not by the gate. procedures adopt compared against read_record's responsibility, which falls back to a registered definition's declared value, so the three never-adopted TTAB automations read as 'already adopted' and adopt wrote nothing. The runner reads the row's own responsibility and recorded not_adopted. Fix in PR #2485 (adopt compares the row; read_record gains adopted true/false; Gherkin scenario added). Next: release with #2485, upgrade the CLI, Ryan re-runs distinctive-adopt-ttab.sh (the adopt lines will now write), then wake one ruling, then the other 16.",
+      "created_at": "2026-12-11T12:07:13.865358Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T01:14:47.072804Z",
-  "updated_at": "2026-12-11T12:04:10.470395Z",
+  "updated_at": "2026-12-11T12:07:13.865824Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
