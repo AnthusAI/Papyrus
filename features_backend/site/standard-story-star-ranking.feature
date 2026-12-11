@@ -1,23 +1,20 @@
-Feature: Published Stories rank by recency bucket and then by the editors' private stars
+Feature: Published Stories rank by the editors' private stars, decayed by age
   An editor can rate a Story from one to five stars (setItemStars). Those stars are private editorial judgement, and now they also shape what a reader
   sees first: Ryan's words are "we're going to rank posts by quality also just like every story, so the posts page should be just like the others:
   most-recent time-bucketed posts from the last week, ranked by star rating."
 
-  The rule is the one References already follow (home-page-human-ratings.feature), applied to Stories wherever the site lists them: listing includes
-  (::include{kind="listing"}), the featured slot of a listing page, the home page's list, a section's listing page (/articles/), a collection page
-  (/posts/) and a tag page. Newest bucket first; inside a bucket five, four and three stars first, then Stories nobody rated, then two and one stars; equal
-  Stories keep their newest-first order. A bucket is a ROLLING window counted back from the UTC day of the projection (Ryan: "rolling last seven days for
-  the week"): the last seven days, the seven before that, and so on. The site (listings.bucket) or the include (bucket="day|week|none") can choose a day
-  instead; "none" is the plain newest-first list. References roll the same way (home-page-human-ratings.feature).
+  The rule is the one References follow (home-page-human-ratings.feature, quality-ranking.feature), applied to Stories wherever the site lists them: listing
+  includes (::include{kind="listing"}), the featured slot of a listing page, the home page's list, a section's listing page (/articles/), a collection page
+  (/posts/) and a tag page. Ryan, 2026-12-11: a four-star Story from today ranks above a five-star one from three days ago. Each Story scores its stars (five,
+  four and three count 5, 4 and 3; unrated 0.9; two and one stars 0.5 and 0.25) times 0.5 to the power of its age in whole UTC days over a half-life of seven
+  days (``week``, the default) or one day (``day``); the highest score comes first and equal scores keep their newest-first order. The age is counted from the
+  Story's last real update (its date, an ``updated`` the author wrote, or from its second version on the day that version was published). "none" is the plain
+  newest-first list.
 
-  A Story moves to an older window with time alone, and no write triggers anything. The order depends on the day, never the time, so a listing can change
-  at most once a day, and nothing is scheduled to walk the corpus. A page holds the order of its last render until something that already re-renders it
-  runs again: a publish that touches it, a rating, the render a release does, or a reconcile. A quiet page can therefore lag by days; that is the stated limit.
-
-  Nothing disappears. A Story from an earlier bucket follows every Story of the newer buckets, ranked inside its own bucket, so an old five-star Story never
-  rises above a newer week. A Story is rated on its working Item version and the rating is read at projection time from a private store in the
-  projection lock table (never beside the pages); the feeds, the sitemap and llms.txt keep date order, and no star value, score or hint is written to any
-  public file. A site where nothing is rated lists exactly as it did before, byte for byte.
+  Only the gap between two Stories' dates decides their order, so time alone never reorders a listing (the prominence dwell windows still change with time,
+  story-prominence-pages.feature). Nothing disappears: a Story with no date follows every dated one. A Story is rated on its working Item version and the
+  rating is read at projection time from a private store in the projection lock table (never beside the pages); the feeds, the sitemap and llms.txt keep
+  date order, and no star value, score or hint is written to any public file. A site where nothing is rated lists exactly as it did before, byte for byte.
 
   When an editor changes a rating, the site records it and re-renders only the listing pages whose order the rating changed: no Story page, no page whose
   order did not move, and no scan of the Items beyond the one that changed.
@@ -36,15 +33,15 @@ Feature: Published Stories rank by recency bucket and then by the editors' priva
     Then the "hero" listing is star
     And the lead slot of the "posts" listing page is star
 
-  Scenario: Inside a bucket Stories rank by stars, then unrated, then the low ratings
+  Scenario: Stars rank first, decayed by age, with unrated Stories above the low ratings
     Given the editors rated "seven" 5, "six" 4, "five" 3, "four" 2 and "three" 1 stars
     When the site is projected again
-    Then the "latest" listing is seven, six, five, eight, star, four, three, old-a, old-b
+    Then the "latest" listing is seven, six, five, eight, star, old-a, four, old-b, three
 
-  Scenario: Older Stories are not dropped, they follow in earlier buckets
+  Scenario: A five-star Story from last week still leads newer unrated ones, and nothing is dropped
     Given the editors rated "old-b" 5 stars and "eight" 1 star
     When the site is projected again
-    Then the "latest" listing is seven, six, five, four, three, star, eight, old-b, old-a
+    Then the "latest" listing is old-b, seven, six, five, four, three, star, old-a, eight
     And every Story is still on the "posts" listing page
 
   Scenario: Section pages, collection pages and the home page rank the same way
@@ -55,24 +52,24 @@ Feature: Published Stories rank by recency bucket and then by the editors' priva
     And the first Story on the home page is three
     And the feed lists "eight" before "three"
 
-  Scenario: Two days later the week has rolled and the oldest of this week's Stories fall into the window before it
+  Scenario: Two days later the order is the same, because only the gap between two Stories' dates decides
     Given the editors rated "star" 5 stars and "three" 1 star
     When the site is projected two days later
-    Then the "latest" listing is eight, seven, six, five, four, star, old-a, old-b, three
+    Then the "latest" listing is star, eight, seven, six, five, four, old-a, old-b, three
 
-  Scenario: Time alone leaves a page stale until something that already re-renders it runs
+  Scenario: Time alone never reorders a listing
     Given the editors rated "star" 5 stars
     And the site is projected again
     When two days pass with no write
     Then the "latest" listing still starts with star
     When the stale-listings pass runs
-    Then the "latest" listing starts with eight
+    Then the "latest" listing starts with star
     And a second stale-listings pass rewrites nothing
 
   Scenario: A day bucket and no bucket
     Given the editors rated "three" 5 stars
     When the site is projected again
-    Then the "days" listing is eight, seven, six, five, four, three, star, old-a, old-b
+    Then the "days" listing is eight, seven, six, three, five, four, star, old-a, old-b
     And the "plain" listing is eight, seven, six, five, four, three, star, old-a, old-b
     And the "latest" listing starts with three
 
@@ -102,8 +99,8 @@ Feature: Published Stories rank by recency bucket and then by the editors' priva
   Scenario: A rating that moves a Story re-renders only the listings that show the move
     Given the site has been projected
     When an editor rates "three" 5 stars and the story-stars task runs
-    Then the task records the rating and rewrites the pages "index.html", "latest/index.html", "hero/index.html", "posts/index.html" and "everything/index.html"
-    And the pages "days/index.html" and "plain/index.html" were not rewritten
+    Then the task records the rating and rewrites the pages "index.html", "latest/index.html", "hero/index.html", "posts/index.html", "everything/index.html" and "days/index.html"
+    And the pages "plain/index.html" and "plain/index.md" were not rewritten
     And no Story page was rendered again
 
   Scenario: The same rating twice, or a rating that moves nothing, rewrites nothing

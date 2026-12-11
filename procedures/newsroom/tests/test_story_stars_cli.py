@@ -56,9 +56,9 @@ def fleet():
 def test_sort_rank_is_the_pages_ranking():
     from papyrus_content.projection.standard.story_order import rank_entries  # the code the page uses; list_stories calls it
     rows, _ = story_signals.list_stories(fleet(), sort="rank", as_of=TODAY, story_type="article")
-    # week:0 is 11-02..11-08 (a:2 stars, c unrated -> c, a? unrated before 2 stars), then week:1 (b), then older (d)
-    assert [row["lineageId"] for row in rows] == ["c", "a", "b", "d"]
-    assert [row["bucket"] for row in rows] == ["week:0", "week:0", "week:1", "week:5"]
+    # the time-decayed score (quality_ranking.rank_by_decay): b's stars outweigh its age; c unrated before a's two stars; d oldest
+    assert [row["lineageId"] for row in rows] == ["b", "c", "a", "d"]
+    assert [row["bucket"] for row in rows] == ["week:1", "week:0", "week:0", "week:5"]
     assert rank_entries is not None
 
 
