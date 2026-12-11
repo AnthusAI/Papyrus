@@ -370,6 +370,12 @@ def comparable(answer):
             return [clean(item) for item in value]
         return value
     result = answer.get("result", answer)
+    if isinstance(result, dict):   # the guidance tripwire's advice to an agent caller is not what the command did (the hosted caller here is an agent, the CLI a person)
+        result = {key: value for key, value in result.items() if key != "guidanceNotRead"}
+        if "warnings" in result:
+            result["warnings"] = [item for item in result["warnings"] if item not in ("guidance-not-read",) and not (isinstance(item, dict) and item.get("code") == "guidance-not-read")] or None
+            if result["warnings"] is None:
+                result.pop("warnings")
     return clean(result)
 
 

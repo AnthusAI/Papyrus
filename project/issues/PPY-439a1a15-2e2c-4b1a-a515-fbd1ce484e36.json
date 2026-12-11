@@ -21,10 +21,24 @@
       "text": "Ryan, 2026-12-11: take the recommendations. (1) 'Has read' is known by a quoted guidance receipt plus the figure's check record and the run's context pack; requireGuidanceReceipt ships with the first release, default off. (2) hints at the top level of the envelope. (3) nextSteps.suggest folds into hints as a clean break in one release. (4) A step the caller cannot do over MCP gets a words-only hint for a person. (5) Help for withheld commands gives a reason and an alternative, plus a one-line count in the group list (this changes 'help lists only what this site offers'). (6) KEEP set-rung's --apply exception and say so in getting-started and set-rung help (fix the contradiction by documenting the exception, not by changing set-rung). (7) Generate the human command reference on p.apyr.us from the pinned package at build. (8) Close the MCP-only capability gaps in this order: hosted fact-check record, hosted figure render, the agent ladder (adopt/set-rung) over MCP. (9) Retire agent-cli-guide.md by moving its 8 sections into guides. (10) Split long served skills into references/*.md; package papyrus-review-associations or fold it into curate-references.",
       "created_at": "2026-12-11T14:02:40.889752Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0a2337ed-5118-4754-8450-d1a0de542cef",
+      "author": "home",
+      "text": "Decision 8, filed in Ryan's order: (1) PPY-21d67b hosted fact-check record; (2) hosted figure render is PPY-dc23fa (filed by the --with-design-system work under PPY-74ef89; a duplicate I had filed was deleted); (3) PPY-05512f adopt and set-rung over MCP for an admin. Decision 7 is papw-d6af23 on the Papyrus-web board.",
+      "created_at": "2026-12-11T14:37:20.836924Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9ecc5c0c-42d2-4c98-85cc-55609ce5781a",
+      "author": "home",
+      "text": "Phase 1 built: hints field #2493, hint checks #2494, skill/guide checks and decision 9 and 6 #2499, skill hints #2500, picture lead-up hints #2501 and #2512, review-associations skill #2503, receipts #2508, tripwire with requireGuidanceReceipt (default off) #2509, decision 3 (suggest folded into hints) #2510, decision 10 (skill spines and references) #2511. Fix for develop after #2493+#2492: #2502. Next: phase 1b automation-ladder hints after adopt/set-rung, phase 2 help context block and withheld reasons (decision 5).",
+      "created_at": "2026-12-11T18:09:41.200370Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T13:27:54.340531Z",
-  "updated_at": "2026-12-11T14:11:28.572395Z",
+  "updated_at": "2026-12-11T18:09:41.200631Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

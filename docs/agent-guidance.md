@@ -11,6 +11,19 @@ How Papyrus tells an agent what to do. The first reader is an agent connected on
 
 Each fact has one home; the others point to it by name and never restate it. The design, with the evidence for each choice, is epic PPY-439a1a on the board. Specifications: [the guidance chapter](../features_backend/guidance/README.md).
 
+## Skills and guides are checked like code
+
+`src/papyrus_content/guidance_checks.py` reads every packaged skill, every guide and every Story procedure step note (`skill_problems`, `text_problems`, `note_problems`; the guidance features run them). An agent connected only over MCP reads the same text, so for an `editor` skill, a guide or a step note:
+
+- every `papyrus ...` line in a fenced block parses, flags and all (optional parts written `[--flag VALUE]` are usage notation);
+- every inline `` `papyrus ...` `` names a command, a group, `help` or a packaged guide; a bare span that reads like a command (`show-design-system`, `pull DIR`) and is no word of the grammar fails;
+- a command the hosted tools never run is followed by the words **(command line only)**: after the inline span, as a `# (command line only)` comment on a fenced line, or once in the heading of a section that runs wholly on the command line;
+- no link to a file an MCP agent cannot open (`../`, `agent-cli-guide.md`), no tool name other than `papyrus` and `papyrus_write`;
+- a step note names no file path and no guide that is not served;
+- an editor skill's `SKILL.md` is a spine of at most 150 lines: longer parts live in `references/*.md`, read with `papyrus skills show NAME --file references/PART.md`, and a skill hint can point at one part.
+
+`agent` skills, which only procedure agents load, are checked for commands that do not exist.
+
 ## Hints
 
 An answer may carry `hints`, a list beside `result` (on a success) or `error` (on a refusal). The key is absent when there is nothing to say, and no command's own result changes shape.
@@ -62,3 +75,67 @@ No hint text is written in a command's handler.
 ### The checks on the table
 
 `src/papyrus_content/hints/checks.py` runs with the unit tests and the guidance features. For every entry: `after` is a command; `when` is a condition; the command, filled with sample values and with a value for each flag in `needs`, parses in the grammar (so an unknown command, an unknown flag or a required flag that is neither given nor listed fails); `learn` is a packaged guide or a skill served to editors; `why` and `elsewhere` are at most 140 characters and say none of "consider", "you may want", "simply", "feel free" or "desk"; and an example row in `features_backend/guidance/` names the entry's id. A new template field needs a sample value in `SAMPLE_FIELDS`.
+
+## Picture guidance hints
+
+`data/hints/pictures.yaml` lists what guidance exists for each kind of picture and the command that reads it, and holds the hints that lead an agent there before it draws: `figures rules show` and `figures check` name `--with-design-system` when the site stores a design system the call did not ask for, and say plainly when the site stores none (never invent a brand; use `--neutral-default`); `guidelines context show --story` names the visual style for the Story and the figure rules; `images uploads create` for a picture that is not an SVG, and `images candidates create` with an image type, name `images style resolve` for that Story, use and type; on a site that stores no image guidelines, `images candidates create` says so instead (no command), from `imageStyleVersion`, one indexed read of the image guidelines' lineage. The commands' answers carry the fact (`designSystemVersion`, null when the site stores none); the words are the hints'.
+
+## Skill hints
+
+A skill names the moments it covers in its own front matter, so no command has a skill written into it:
+
+```yaml
+metadata:
+  audience: editor
+  summary: When a figure helps, how to choose its form, and drawing it once for the light and the dark theme.
+  when:
+    - step: illustration            # the Story procedure step that has become next
+    - group: figures                # the group's help ends with "Skill: papyrus skills show figures"
+    - after: figures check          # after this command succeeds ...
+      unless: figure_has_criteria   # ... unless the call shows the skill is in use
+    - after: figures directive show
+      file: references/save.md      # one part of the skill: papyrus skills show figures --file references/save.md
+```
+
+An answer then carries a hint of kind `skill` with `skill`, `command` (the one command that loads it), `file` when it points at one part, and `why`, which is the skill's `summary` (at most 140 characters). The server cannot know a skill was read, so a skill hint fires only where a job starts and counts toward the three. Over MCP only skills whose audience is `editor` are named. Help ends a group's page, and the page of a command a skill names in `after`, with `Skill: papyrus skills show NAME`.
+
+The skill checks fail on an entry that names no step, group, command, condition or file in the skill's folder, and on a summary that is missing, too long or padded. The code is `src/papyrus_content/hints/skill_hints.py`.
+
+## Guidance receipts
+
+The hosted server keeps no session, so it cannot know what an agent read. A guidance read returns `receipt` in its result, naming what was read and at which version, and a write that puts a picture on a Story can quote it with `--guidance RECEIPT` (repeatable), the way a write quotes the `--version-id` it read. A receipt is plain text, not a secret and not signed: it stops a forgetful agent, not a dishonest one.
+
+| Read | Receipt |
+| --- | --- |
+| `figures rules show` | `figure-rules@4` (`figure-rules@packaged` when the site saved none); with `--with-design-system`, `+design@3` |
+| `figures check` | `figure-rules@4+design@3`, or `+design@neutral` with `--neutral-default` |
+| `figures render` | the same, written into each `SLUG.figure.json` under `guidance` |
+| `figures design show` | `design@3`, or `design@none` |
+| `guidelines show` and `guidelines resolve` with `--kind image` | `image@7:news` (the section after the colon) |
+| `images style resolve` | `style@7:news:cover-photo` (section, then image type) |
+| `guidelines context show` | the design system and visual style the pack held: `design@3+image@7:news` |
+
+The writes that take `--guidance` are `images candidates create`, `images apply`, `stories save-revision`, `stories save-revision-from-files` and `figures variants save-revision`. A malformed receipt is refused with `invalid_argument` and the write's usage line; a well-formed one changes nothing about the write. The code is `src/papyrus_content/hints/receipts.py`; `command_runner.run_command` adds the receipt to a read and takes `--guidance` off a write before its handler runs.
+
+## The tripwire
+
+When an agent's write puts a picture on a Story (`images candidates create`, `images apply`, `stories save-revision` and `stories save-revision-from-files` when the body gains a picture or the front matter a cover, `figures variants save-revision`) and nothing in the call shows the guidance for it was read, the write still succeeds, `warnings` gains `guidance-not-read`, and one `required` hint names the command (`tripwire.figure`, `tripwire.design-changed`, `tripwire.image` in `data/hints/pictures.yaml`).
+
+The write is quiet when any one holds:
+
+- a quoted receipt names the site's current figure rules and design system;
+- a quoted receipt names the current image guidelines or visual style, for the Story's section when it names one (a context pack's receipt counts);
+- the pictures folder of `stories save-revision-from-files` holds a figure record (`SLUG.figure.json`) whose `guidance` is current: `figures render` wrote it;
+- the site stores no figure rules of its own, no design system and no image guidelines;
+- the write adds no picture (a text-only save, a re-save whose pictures did not change);
+- the caller is a person.
+
+The site facts (each guidance's current version, one index query each) are read only for an agent's write that adds a picture. Writes inside a procedure run go through the procedure's own tools, not this grammar.
+
+**Refusing instead.** The design-system setting `requireGuidanceReceipt` (beside `requireDarkFigures`, in the design system's `settings.json`) turns the warning into a refusal before anything is written: code `guidance_required`, the write's usage line, and the same hint. Off by default; a person is never refused. The code is `src/papyrus_content/hints/tripwire.py`.
+
+A YAML note for the hint table: write the `on` field as `"on"`, because YAML reads a bare `on` as true.
+
+## A Story's next step
+
+`stories procedure show` and the writes that change a Story's text or stage (`stories save-revision`, `save-revision-from-files`, `set-stage`, `steps complete`, `create`, `update`) answer with the next step and the facts for it (`lineageId`, `versionId`, `revision`, `nextStage`, and each open step with whether it is done by hand or is a person's review). The commands that do the open steps are hints from `data/hints/stories.yaml`: save the draft, rate, close a checklist step with a note, close a person's review on their instruction, ask for a publish, move to the next stage. There is no `suggest` list any more (decision 3: a clean break); text mode prints `hint` lines in place of the old `suggest` lines.

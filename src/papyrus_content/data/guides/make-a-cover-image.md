@@ -12,12 +12,12 @@ papyrus images prompt preview --story story-1 --use cover --brief "A locked fili
 Generate the round, read it until every picture is done, and look at one:
 
 ```
-papyrus images generate --story story-1 --use cover --brief "A locked filing cabinet with one drawer ajar"
+papyrus images generate --story story-1 --use cover --brief "A locked filing cabinet with one drawer ajar"  # (command line only)
 papyrus images candidates list round-1
 papyrus images candidates show candidate-1
 ```
 
-`show-candidate` prints a preview address that works for a short time. Record the pick with a reason (it changes no Story), then apply it. `--version-id` is the Story's current version-id from `stories show`; `--alt` describes what the picture shows and must not repeat the brief:
+`candidates show` prints a preview address that works for a short time. Record the pick with a reason (it changes no Story), then apply it. `--version-id` is the Story's current version-id from `stories show`; `--alt` describes what the picture shows and must not repeat the brief:
 
 ```
 papyrus images candidates select candidate-1 --reason "Calmest of the four"

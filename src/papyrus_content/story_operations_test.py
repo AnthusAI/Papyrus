@@ -539,8 +539,10 @@ def test_create_and_move_stage_bring_the_checklist_up_to_date_and_name_the_next_
     lineage = created["lineageId"]
     assert read_steps(world.client, lineage), "create makes the Story's checklist"
     steps = created["nextSteps"]
-    assert steps["stage"] == "idea" and steps["next"]["key"] and steps["suggest"], steps
-    assert all(suggestion["command"].startswith("papyrus ") for suggestion in steps["suggest"])
+    from .hints import Facts, select
+
+    assert steps["stage"] == "idea" and steps["next"]["key"] and steps["versionId"] and "suggest" not in steps, steps
+    assert all(hint["command"].startswith("papyrus ") for hint in select(Facts("stories create", result=created)))
     seen = []
     from . import story_checklist
 
@@ -551,9 +553,10 @@ def test_create_and_move_stage_bring_the_checklist_up_to_date_and_name_the_next_
     finally:
         story_checklist.sync_quietly = original
     assert seen and set(seen) == {lineage}, "a move brings the stored checklist up to date"
-    assert moved["nextSteps"]["stage"] == "assignment" and any("stories set-stage" in suggestion["command"] for suggestion in moved["nextSteps"]["suggest"]), moved["nextSteps"]
-    quoted = [suggestion["command"] for suggestion in moved["nextSteps"]["suggest"] if "set-stage" in suggestion["command"]][0]
-    assert f"--version-id {row['id']}" in quoted
+    from .hints.conditions import next_stage_named
+
+    move = next_stage_named(Facts("stories set-stage", result=moved))   # the facts of the set-stage hint (an answer shows at most three hints, required and recommended first)
+    assert moved["nextSteps"]["stage"] == "assignment" and move["stage"] == "reporting" and move["version"] == row["id"], moved["nextSteps"]
 
 
 def test_a_failing_reminder_never_fails_the_write(monkeypatch):

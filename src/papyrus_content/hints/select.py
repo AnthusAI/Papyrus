@@ -31,7 +31,7 @@ class Entry:
     """One row of the hint table. ``command`` and ``why`` are templates whose ``{name}`` fields the condition fills; ``elsewhere`` is the sentence shown,
     with no command, where the caller cannot run ``command`` (over MCP, a command this server does not run for this caller)."""
     id: str
-    after: str
+    after: str | tuple[str, ...]
     when: str
     kind: str
     why: str
@@ -75,11 +75,12 @@ def _entry(row: Any, source: str) -> Entry:
         raise ValueError(f"{source}: hint {row.get('id')!r} lacks {', '.join(missing)}")
     if row["kind"] not in KINDS:
         raise ValueError(f"{source}: hint {row['id']} has kind {row['kind']!r}; kinds are {', '.join(KINDS)}")
-    if row.get("on", "success") not in ("success", "refusal"):
-        raise ValueError(f"{source}: hint {row['id']} fires on success or refusal, not {row['on']!r}")
+    if row.get("on", "success") not in ("success", "refusal", "either"):
+        raise ValueError(f"{source}: hint {row['id']} fires on success, refusal or either, not {row['on']!r}")
     if row.get("for") is not None and row["for"] not in FOR:
         raise ValueError(f"{source}: hint {row['id']} is for {', '.join(FOR)}, not {row['for']!r}")
-    return Entry(id=row["id"], after=row["after"], when=row["when"], kind=row["kind"], why=" ".join(str(row["why"]).split()), on=row.get("on", "success"),
+    after = tuple(row["after"]) if isinstance(row["after"], list) else row["after"]
+    return Entry(id=row["id"], after=after, when=row["when"], kind=row["kind"], why=" ".join(str(row["why"]).split()), on=row.get("on", "success"),
                  error=row.get("error"), command=row.get("command"), needs=dict(row.get("needs") or {}), body=bool(row.get("body")),
                  elsewhere=" ".join(str(row["elsewhere"]).split()) if row.get("elsewhere") else None, learn=row.get("learn"), for_=row.get("for"),
                  skill=row.get("skill"), file=row.get("file"), source=source)
@@ -188,9 +189,11 @@ def build(entry: Entry, values: Mapping[str, Any], facts: Facts) -> dict | None:
 
 
 def _applies(entry: Entry, facts: Facts) -> bool:
-    if entry.after != facts.words:
+    if facts.words not in ((entry.after,) if isinstance(entry.after, str) else entry.after):
         return False
-    if entry.on == "refusal":
+    if entry.on == "either" and facts.error is None:
+        return True
+    if entry.on in ("refusal", "either"):
         return facts.error is not None and (entry.error is None or entry.error == facts.error)
     return facts.error is None
 
@@ -218,6 +221,13 @@ def select(facts: Facts, table: tuple[Entry, ...] | None = None, conditions: Map
         if hint is not None:
             seen.add(entry.id)
             found.append(hint)
+    if table is None:   # the packaged table goes with the packaged skills' own triggers (skill_hints.py)
+        from .skill_hints import skill_hints
+
+        try:
+            found += [hint for hint in skill_hints(facts) if hint["id"] not in seen]
+        except Exception:   # noqa: BLE001 - advice never breaks the answer
+            pass
     found.sort(key=lambda hint: KINDS.index(hint["kind"]))
     return found[:MAX_HINTS]
 

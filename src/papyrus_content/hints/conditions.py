@@ -20,6 +20,156 @@ def figure_check_passed(facts: Facts) -> dict | None:
     return {"folder": f"./{slug}"} if isinstance(slug, str) and slug.strip() else None
 
 
+#: The four things the figures skill tells an agent to write in a figure's metadata before it draws: when all are there, the skill is in use.
+FIGURE_CRITERIA = ("audience", "shows", "complements", "surrounding_text")
+
+
+def figure_has_criteria(facts: Facts) -> bool:
+    """The figure's metadata holds the figures skill's four criteria, so the agent is already following the skill."""
+    metadata = facts.arguments.get("metadata")
+    return isinstance(metadata, dict) and all(str(metadata.get(key) or "").strip() for key in FIGURE_CRITERIA)
+
+
+def _design_system_version(facts: Facts):
+    """The version under ``designSystemVersion`` (None when the site stores none), or ``...`` when the answer does not say (the option was given, or --packaged)."""
+    if not isinstance(facts.result, dict) or "designSystemVersion" not in facts.result or facts.arguments.get("withDesignSystem"):
+        return ...
+    return facts.result["designSystemVersion"]
+
+
+def site_has_design_system(facts: Facts) -> dict | None:
+    """The site stores a design system and this call did not ask for it."""
+    version = _design_system_version(facts)
+    return {"version": version} if isinstance(version, int) else None
+
+
+def site_has_no_design_system(facts: Facts) -> bool:
+    """The answer says the site stores no design system."""
+    return _design_system_version(facts) is None
+
+
+def story_named(facts: Facts) -> dict | None:
+    """The command names a Story (``--story``)."""
+    story = facts.arguments.get("story")
+    return {"story": story} if isinstance(story, str) and story.strip() else None
+
+
+def raster_upload_for_story(facts: Facts) -> dict | None:
+    """An upload address was asked for a picture that is not an SVG, for a Story: a photograph or an illustration, whose style the site may set."""
+    named = story_named(facts)
+    media = str(facts.arguments.get("mediaType") or "").lower()
+    return named if named and media and media != "image/svg+xml" else None
+
+
+def candidate_with_image_type(facts: Facts) -> dict | None:
+    """A candidate was added to a Story under a named image type, on a site that has a visual style (or does not say)."""
+    if site_has_no_image_style(facts):
+        return None
+    named = story_named(facts)
+    image_type = facts.arguments.get("imageType")
+    return {**named, "image_type": image_type} if named and isinstance(image_type, str) and image_type.strip() else None
+
+
+def _missing_guidance(facts: Facts) -> dict | None:
+    """The tripwire's finding: under ``guidanceNotRead`` in a write's answer, or the refusal's own facts (hints/tripwire.py)."""
+    if not isinstance(facts.result, dict):
+        return None
+    found = facts.result if facts.error else facts.result.get("guidanceNotRead")
+    return found if isinstance(found, dict) and found.get("kind") else None
+
+
+def figure_guidance_not_read(facts: Facts) -> dict | None:
+    """A picture was put on a Story with no receipt for the site's current figure rules and design system."""
+    found = _missing_guidance(facts)
+    return {"rules": found["rules"], "design": found["design"]} if found and found["kind"] == "figure" and "designRead" not in found else None
+
+
+def design_system_changed(facts: Facts) -> dict | None:
+    """The quoted receipt names an older version of the design system."""
+    found = _missing_guidance(facts)
+    return {"read": found["designRead"], "design": found["design"]} if found and found["kind"] == "figure" and "designRead" in found else None
+
+
+def image_guidance_not_read(facts: Facts) -> dict | None:
+    """A cover or a picture was put on a Story with no receipt for the current visual style of its section."""
+    found = _missing_guidance(facts)
+    return {"story": found["story"], "image": found["image"]} if found and found["kind"] == "image" and found.get("story") else None
+
+
+def _story(facts: Facts) -> dict | None:
+    """The next-step facts of a Story answer: ``nextSteps`` after a write, ``procedure`` from ``stories procedure show`` (story_next_commands.hint_facts)."""
+    if not isinstance(facts.result, dict):
+        return None
+    for key in ("nextSteps", "procedure"):
+        holder = facts.result.get(key)
+        if isinstance(holder, dict) and holder.get("versionId") and holder.get("lineageId"):
+            return holder
+    return None
+
+
+def _open(facts: Facts, key: str) -> dict | None:
+    story = _story(facts)
+    if story and any(row["key"] == key for row in story.get("open") or ()):
+        return {"story": story["lineageId"], "version": story["versionId"], "revision": story.get("revision") or ""}
+    return None
+
+
+def draft_step_open(facts: Facts) -> dict | None:
+    return _open(facts, "draft")
+
+
+def rated_step_open(facts: Facts) -> dict | None:
+    return _open(facts, "rated")
+
+
+def publish_step_open(facts: Facts) -> dict | None:
+    return _open(facts, "publish")
+
+
+def _first_manual(facts: Facts, person: bool) -> dict | None:
+    story = _story(facts)
+    found = next((row for row in (story or {}).get("open") or () if row.get("manual") and bool(row.get("personReview")) == person), None)
+    return {"story": story["lineageId"], "step": found["key"]} if found else None
+
+
+def checklist_step_open(facts: Facts) -> dict | None:
+    """A step done by hand with a findings note is open (the first one)."""
+    return _first_manual(facts, False)
+
+
+def review_step_open(facts: Facts) -> dict | None:
+    """A review a person closes is open: an agent closes it only on a person's instruction."""
+    return _first_manual(facts, True)
+
+
+def next_stage_named(facts: Facts) -> dict | None:
+    story = _story(facts)
+    if story and story.get("nextStage"):
+        return {"story": story["lineageId"], "version": story["versionId"], "revision": story.get("revision") or "", "stage": story["nextStage"]}
+    return None
+
+
+def site_has_no_image_style(facts: Facts) -> bool:
+    """The answer says the site stores no image guidelines, so there is no visual style to follow."""
+    return isinstance(facts.result, dict) and "imageStyleVersion" in facts.result and facts.result["imageStyleVersion"] is None
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "site_has_no_image_style": site_has_no_image_style,
+    "draft_step_open": draft_step_open,
+    "rated_step_open": rated_step_open,
+    "publish_step_open": publish_step_open,
+    "checklist_step_open": checklist_step_open,
+    "review_step_open": review_step_open,
+    "next_stage_named": next_stage_named,
+    "figure_guidance_not_read": figure_guidance_not_read,
+    "design_system_changed": design_system_changed,
+    "image_guidance_not_read": image_guidance_not_read,
+    "site_has_design_system": site_has_design_system,
+    "site_has_no_design_system": site_has_no_design_system,
+    "story_named": story_named,
+    "raster_upload_for_story": raster_upload_for_story,
+    "candidate_with_image_type": candidate_with_image_type,
     "figure_check_passed": figure_check_passed,
+    "figure_has_criteria": figure_has_criteria,
 }

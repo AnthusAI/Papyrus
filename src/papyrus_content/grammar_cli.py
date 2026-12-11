@@ -114,27 +114,12 @@ def _top_help() -> str:
 
 
 def _guide_text(topic: str | None, as_json: bool) -> tuple[Any, str]:
-    """The guide answer as (envelope result, text). Packaged workflow guides come first, then the older task recipes."""
-    from . import agent_guide
-
-    recipes = agent_guide.sections()
+    """The guide answer as (envelope result, text): the packaged workflow guides, the same ones the hosted tools serve."""
     if topic is None:
         topics = guide_topics()
-        text = ["Workflow guides (papyrus guide NAME):", *(f"  {item['name']}  {item['title']} — {item['summary']}" for item in topics),
-                "", "Older task recipes (papyrus guide NAME):", *(f"  {name.ljust(16)} {heading}" for name, heading, _ in recipes)]
-        return {"topics": topics, "recipes": [{"name": name, "title": heading} for name, heading, _ in recipes]}, "\n".join(text)
-    names = {item["name"] for item in guide_topics()}
-    if topic in names:
-        found = guide_topic(topic)
-        return found, found["text"]
-    for name, _heading, body in recipes:
-        if name == topic:
-            return {"topic": name, "title": _heading, "text": body}, body
-    import difflib
-
-    every = sorted(names | {name for name, _, _ in recipes})
-    close = difflib.get_close_matches(topic, every, n=1, cutoff=0.6)
-    raise CommandLineError("unknown_topic", f"No guide named '{topic}'." + (f" Did you mean '{close[0]}'?" if close else "") + f" Guides: {', '.join(every)}.", "papyrus guide")
+        return {"topics": topics}, "\n".join(["Workflow guides (papyrus guide NAME):", *(f"  {item['name']}  {item['title']} — {item['summary']}" for item in topics)])
+    found = guide_topic(topic)
+    return found, found["text"]
 
 
 def _site_for(verb: Verb, site: str | None):
@@ -303,7 +288,12 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     except ToolForbidden as error:
         raise _failure("forbidden", str(error), verb) from None
     except ToolError as error:
-        raise _failure(error.code, error.message, verb) from None
+        failure = _failure(error.code, error.message, verb)
+        if hasattr(error, "finding"):   # the guidance tripwire's refusal carries the hint that names what to read (PPY-c2747f)
+            from .hints import Facts, select
+
+            failure.hints = select(Facts(verb.words, parsed.arguments, result=error.finding, error=error.code, surface="cli", is_agent=principal.is_agent))
+        raise failure from None
     except GraphQLRequestError as error:
         raise _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1) from None
     from .hints import Facts, select
@@ -320,6 +310,7 @@ class _Failure(Exception):
     def __init__(self, error: CommandLineError, exit_code: int):
         super().__init__(error.message)
         self.error, self.exit_code = error, exit_code
+        self.hints: list[dict] = []
 
 
 def _failure(code: str, message: str, verb: Verb, *, exit_code: int = 1) -> _Failure:
@@ -369,12 +360,15 @@ def run(args: list[str], *, enforce_root_guard: Callable[[list[str]], None] | No
     except CommandLineError as error:
         return _report(error, 2, as_json, out, err)
     except _Failure as failure:
-        return _report(failure.error, failure.exit_code, as_json, out, err)
+        return _report(failure.error, failure.exit_code, as_json, out, err, failure.hints)
 
 
-def _report(error: CommandLineError, code: int, as_json: bool, out: TextIO, err: TextIO) -> int:
+def _report(error: CommandLineError, code: int, as_json: bool, out: TextIO, err: TextIO, hints: list[dict] | None = None) -> int:
+    """A refusal: the envelope (with its hints) on --json, else the message, the usage line and one hint line each, on standard error."""
+    from .hints import text_lines
+
     if as_json:
-        print(json.dumps(error.envelope(), indent=2, ensure_ascii=False), file=out)
+        print(json.dumps({**error.envelope(), **({"hints": hints} if hints else {})}, indent=2, ensure_ascii=False), file=out)
     else:
-        print(f"{error.message}\nUsage: {error.usage}", file=err)
+        print("\n".join([error.message, f"Usage: {error.usage}", *text_lines(hints or [])]), file=err)
     return code

@@ -186,7 +186,7 @@ def test_story_next_gives_every_principal_the_procedure_and_the_commands_that_do
     operator = Principal("staff", "cli", is_operator=True)
     assert staff.story_procedure_show(operator, lineageId="story-1") == staff.story_procedure_show(STAFF_PRINCIPAL, lineageId="story-1")
     view = staff.story_procedure_show(STAFF_PRINCIPAL, lineageId="story-1")
-    assert view["procedure"] and view["suggest"]
+    assert view["procedure"]["versionId"] and "suggest" not in view   # the commands to run are hints (data/hints/stories.yaml)
     assert all(step["command"] is None or step["command"].startswith("stories ") for step in view["procedure"]["steps"])
 
 
@@ -491,7 +491,7 @@ def test_every_example_guide_and_skill_command_parses():
     from .skills import SKILLS_DIRECTORY
 
     texts = [entry.read_text(encoding="utf-8") for entry in data.joinpath("guides").iterdir()] + [file.read_text(encoding="utf-8") for file in sorted(SKILLS_DIRECTORY.glob("*/SKILL.md"))]
-    fenced = [line for text in texts for block in re.findall(r"```\n(.*?)```", text, re.S) for line in block.splitlines() if line.startswith("papyrus ")]
+    fenced = [line.split("  # ")[0] for text in texts for block in re.findall(r"```\n(.*?)```", text, re.S) for line in block.splitlines() if line.startswith("papyrus ")]   # a trailing comment, "# (command line only)", is not part of the command
     assert len(fenced) >= 15
     for line in fenced:
         parsed = parses(line, "Text" if "save-revision" in line else None)

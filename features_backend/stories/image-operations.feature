@@ -14,7 +14,7 @@ Feature: One table of image operations that every front end is generated from
     And the generator's check mode reports nothing out of date
 
   Scenario: Each front end covers exactly the operations in the table
-    Then the command spec, the TypeScript types, the skill block and the docs each list the same operations as the table, in the same order
+    Then the command spec, the TypeScript types and the docs each list the same operations as the table, in the same order, and the skill block lists the command of each one an agent can run
     And the table has the 27 operations the design describes
     And the generate operation offers a speed of auto, standard or batch
 

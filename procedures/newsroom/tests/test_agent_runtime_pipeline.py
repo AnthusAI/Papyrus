@@ -182,6 +182,61 @@ def test_the_pipeline_may_manage_that_one_runtime_and_its_stack():
     assert roles_text.count("stack/papyrus-agent-runtime/*") == 3
 
 
+# What CloudFormation's AWS::BedrockAgentCore::Runtime handler calls (describe-type, `handlers`), with the resource AgentCore authorizes each against
+# (the service authorization reference). CreateAgentRuntime has no resource of its own, so it and the dependents it authorizes in the same request
+# are checked against runtime/* before the runtime has an id: the first create rolled back on CreateAgentRuntimeEndpoint there (2026-12-11).
+RUNTIME_ARN = "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/"
+DIRECTORY_ARN = "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default"
+PAPYRUS_TAG = {"StringEquals": {"aws:RequestTag/anthus:app": "papyrus"}}
+HANDLER_CALLS = {
+    # action: resources it is authorized against, every one of which must be allowed
+    "create": {
+        "bedrock-agentcore:CreateAgentRuntime": [f"{RUNTIME_ARN}*"],
+        "bedrock-agentcore:CreateAgentRuntimeEndpoint": [f"{RUNTIME_ARN}*"],
+        "bedrock-agentcore:TagResource": [f"{RUNTIME_ARN}*"],
+        "bedrock-agentcore:CreateWorkloadIdentity": [DIRECTORY_ARN, f"{DIRECTORY_ARN}/workload-identity/*"],
+        "bedrock-agentcore:GetAgentRuntime": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+        "bedrock-agentcore:GetAgentRuntimeEndpoint": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij", f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij/runtime-endpoint/DEFAULT"],
+        "bedrock-agentcore:ListTagsForResource": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+    },
+    "update": {
+        "bedrock-agentcore:UpdateAgentRuntime": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+        "bedrock-agentcore:UpdateAgentRuntimeEndpoint": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij", f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij/runtime-endpoint/DEFAULT"],
+        "bedrock-agentcore:TagResource": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+        "bedrock-agentcore:UntagResource": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+    },
+    "delete": {
+        "bedrock-agentcore:DeleteAgentRuntime": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij"],
+        "bedrock-agentcore:DeleteAgentRuntimeEndpoint": [f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij", f"{RUNTIME_ARN}{RUNTIME_NAME}-abcdefghij/runtime-endpoint/DEFAULT"],
+        "bedrock-agentcore:DeleteWorkloadIdentity": [DIRECTORY_ARN, f"{DIRECTORY_ARN}/workload-identity/{RUNTIME_NAME}-abcdefghij"],
+    },
+}
+
+
+def _allows(statement: dict, action: str, resource: str, tagged_request: bool) -> bool:
+    import fnmatch
+
+    actions = statement["Action"] if isinstance(statement["Action"], list) else [statement["Action"]]
+    resources = statement["Resource"] if isinstance(statement["Resource"], list) else [statement["Resource"]]
+    if statement.get("Effect") != "Allow" or action not in actions:
+        return False
+    if statement.get("Condition") and not (tagged_request and statement["Condition"] == PAPYRUS_TAG):
+        return False
+    return any(fnmatch.fnmatchcase(resource, pattern["Sub"]) for pattern in resources)
+
+
+def test_every_call_the_runtime_handler_makes_is_allowed_and_a_create_only_with_the_papyrus_tag():
+    statements = template(PIPELINE_ROLES_TEMPLATE)["Resources"]["AgentRuntimePolicy"]["Properties"]["PolicyDocument"]["Statement"]
+    for event, calls in HANDLER_CALLS.items():
+        for action, resources in calls.items():
+            for resource in resources:
+                assert any(_allows(statement, action, resource, tagged_request=True) for statement in statements), (event, action, resource)
+    for action, resources in HANDLER_CALLS["create"].items():
+        for resource in resources:
+            if resource.endswith("/*"):   # no name yet: allowed only for a request carrying the Papyrus tag
+                assert not any(_allows(statement, action, resource, tagged_request=False) for statement in statements), (action, resource)
+
+
 ASSET_BUCKET = "arn:${AWS::Partition}:s3:::cdk-*-assets-${AWS::AccountId}-${AWS::Region}"
 ZIP_PREFIX = "papyrus-monitoring/"
 

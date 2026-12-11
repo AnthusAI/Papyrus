@@ -35,4 +35,4 @@ papyrus knowledge sections show security
 papyrus knowledge sections create trust --title "Trust" --editorial-mission "Cover how newsrooms earn trust." --editorial-policy "Name every source."
 ```
 
-Merging a duplicate Concept into another needs operator credentials, so it is a command-line command: `papyrus --auth iam knowledge concepts merge DUPLICATE --into KEY --revision R`.
+Merging a duplicate Concept into another needs operator credentials, so it is a command-line command: `papyrus --auth iam knowledge concepts merge DUPLICATE --into KEY --revision R` (command line only).

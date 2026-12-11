@@ -27,7 +27,7 @@ Feature: Rating is part of publishing
     Then the checklist item "rated" is "open"
     When I run "stories procedure show" with "story-1"
     Then the procedure output has a "step" line for "rated" showing "not_done"
-    And the procedure output suggests a command for "rated"
+    And the procedure output gives a hint with the command for "rated"
 
   Scenario: A person's rating closes the step by itself
     Given a Story at the "copywriting" stage

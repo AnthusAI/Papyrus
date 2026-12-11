@@ -1,0 +1,109 @@
+# Write and move a Story
+
+Create a Story, save a new version of its text, move it between stages, and show the editor the console link of the version you saved.
+
+### Create a Story
+**Lane:** both. **Writes:** yes, immediately (`stories create` has no `--dry-run`).
+
+```sh
+papyrus stories create --title "Headline" --section security --stage reporting --summary "One sentence." --reference REFERENCE_ID
+```
+
+Prints `stories create created ITEM_ID`, `stories create lineage LINEAGE`, `stories create console ...` rows (show the editor that link: see below) and one `based on` line per Reference, then the reminder of the next procedure step. **Run it once**: each run makes a new Story. `--reference` is the id of the Reference the Story is based on; it is linked as `based_on`. `stories create` no longer opens an Assignment; make one with `papyrus assignments create`. `--stage` is `idea`, `assignment` or `reporting` (default `idea`); `--section` takes a section id, slug or name.
+
+### Set the Story type (post or article)
+**Lane:** both. **Writes:** yes, immediately.
+
+```sh
+papyrus stories create --title "Headline" --type post --section security --stage reporting --summary "One sentence."
+papyrus stories update LINEAGE --version-id <version-id> --revision <revision> --type article
+```
+
+`stories create --type TYPE` sets the type at creation; without it the Story gets the site's default type, and the command warns when that is `untyped`, which cannot be published. `stories update` changes the type of a Story that is not published yet; a published Story is refused, because its page address depends on its type. The type is checked against the site's list when the CLI runs from the site checkout (or `PAPYRUS_SITE_STATIC_DIR` is set); otherwise it prints a note that the name was not checked. Check the result with `papyrus stories show LINEAGE` (the `signals` line shows `type`).
+
+### List the versions
+**Lane:** both. Read only.
+
+```sh
+papyrus stories versions list LINEAGE
+```
+
+Prints `stories versions list N state time author reason ITEM_ID` per version, newest first; the last column is the version id (`LINEAGE-vN`) that `stories publish --version-id` takes.
+
+### Pull the stored text
+**Lane:** both. Read only: it writes two local files and nothing to the Story.
+
+```sh
+papyrus stories export-files --story LINEAGE --body-file body.md --front-matter-file front.yaml  # (command line only)
+papyrus stories export-files --story LINEAGE --version 2 --body-file old-body.md --front-matter-file old-front.yaml  # (command line only)
+```
+
+Writes the stored body and front matter of the **current** version (the one `stories show` calls current), or with `--version N` of that exact immutable version (`stories versions list` lists the numbers). Edit from these files, never from the live page or its Markdown twin: those have rewritten picture paths and no citation data. The files are exactly what `stories save-revision --body-file --front-matter-file` takes back, and a picture path in them is the stored path, which a save without `--images` keeps. Saving them unchanged still makes a new version (`stories save-revision` never skips a save) whose text equals the one pulled. A Story with no stored front matter gets an empty front matter file. It prints `stories export-files LINEAGE version N ITEM_ID state body FILE front matter FILE` (`--json` prints the same facts as JSON). An unknown Story or version is an error and writes no file. Do not reach into `papyrus_content` internals to read a version.
+
+### Save a version
+**Lane:** both (`save-revision-from-files`, which uploads pictures, needs the operator lane). **Writes:** yes, immediately (no `--dry-run`).
+
+```sh
+papyrus stories save-revision LINEAGE --version-id <version-id> --body-file body.md --reason "First draft"
+```
+
+A Story whose text has pictures is saved the same way: the new version keeps a picture row for every stored picture the body and front matter still name, and a save naming a picture the Story does not store is refused with its path and writes nothing. `stories update` works on an illustrated Story too.
+
+Front matter keys: `title`, `dek`, `blurb`, `author` (a human's name, only if a person worked on it, or a pen name where the site's byline policy says so), `drafting: {by: AI}` (without it the byline drops "various bots"), `imageAlt`, `citations:` with a key for every `[@key]` in the body, `image:` for the card picture. Quote date values. The site records the author from your sign-in (the person who signed in, with `via cli`); `save-revision-from-files` on the operator lane records `papyrus-cli`. Neither takes `--author-label`. A figure from `papyrus figures render` (command line only) saved with `stories save-revision-from-files --images` but without its `.dark.png` prints a `figure-light-only` warning; the site's `requireDarkFigures` setting (`papyrus figures design show`) or `PAPYRUS_REQUIRE_DARK_FIGURES=1` refuses it instead (`PAPYRUS_REQUIRE_DARK_FIGURES=0` overrides the setting). `--stage STAGE` or `--advance` (on `save-revision-from-files`) also moves the Story. It also prints the version's measurements and the change from the version before it, and stores them with the version (see "Measure a draft or a story"). It prints `stories save-revision console story URL`: **show the editor that link** (the exact version) after every save, before asking for approval (see "Show the editor the console link").
+
+### The dek is stored as the Item's `deck`
+The story's dek is the front matter key **`dek`** (the canonical spelling; write it in every new version). Saving a version derives the Item's `deck` column, which feeds, the newsroom context pack, announcements, reference curation, boards and the published row read, from the front matter with one rule: `dek`, else `deck`, `standfirst`, `description` (the first that is not blank). Never write the column on its own, and do not put two of those keys in one story's front matter. A story saved before this rule can carry an older `deck`: `papyrus stories backfill-decks` (command line only) re-derives it (see "Bring every `deck` to the story's dek").
+
+### Write the dek and the blurb differently
+The `dek` and the `blurb` are **intentionally different** fields. Write both, and never copy one into the other.
+
+- **`blurb`**: a short summary for index pages and cards. It appears out of context, so it must **stand alone**: a reader who has not seen the headline or the article should still understand it.
+- **`dek`** (the subtitle): read on the article page **as part of the article**, under the headline and above the opening paragraph. It must read smoothly with the headline and the opening, and must not repeat either.
+
+Before and after, for a Story headed "Board refuses the merger":
+
+```yaml
+# Wrong: one sentence pasted into both fields
+dek: The board of Acme Corp refused the merger with Beta Ltd on Tuesday.
+blurb: The board of Acme Corp refused the merger with Beta Ltd on Tuesday.
+
+# Right: the blurb stands alone, the dek continues from the headline
+dek: Directors said the price undervalued the company, and a second offer is already being discussed.
+blurb: Acme Corp's board refused Beta Ltd's merger offer on Tuesday, saying the price undervalued the company.
+```
+
+The dek leaves out "Acme Corp's board" because the headline has just said it; the blurb needs it because it may be the only text a reader sees.
+
+**A difference between the dek and the blurb is expected. A reviewer or proofreader must not report it as an inconsistency or an error.** The one defect is an identical copy: `papyrus stories check-lenses` (command line only) raises a concern on check P2 when the dek and the blurb are word for word the same.
+
+### Move a Story on the board
+**Lane:** both.
+
+```sh
+papyrus stories set-stage LINEAGE --version-id <version-id> --revision <revision> --stage copywriting --reason "Draft saved"
+papyrus stories update LINEAGE --version-id <version-id> --revision <revision> --slug real-address
+```
+
+`--stage published` changes only the board stage and prints a warning: **no page is published**. A Story with a placeholder slug such as `draft-security-47ecad5db5f6b10b` is refused at publish until `stories update --slug` gives it a real address.
+
+**A published Story's slug.** On a site that addresses its Stories by slug a slug cannot change once the Story is published (`stories update` saves a new draft; its address moves only when that draft is published, and the old address stops working). On a site whose `projection.json` sets `urls.storyAddress` to `"id"` the public address is `/<base>/<id>/<slug>/` and the id alone selects the Story, so the slug can change at any time: no `--force` and no alias is needed, the old slug still serves the Story, and publishing the new version shows the new slug in the address and the canonical link.
+
+### Show the editor the console link (required)
+**Lane:** both. The console address must be known. Read only.
+
+**This is a required step.** Whenever you create a Story, save a version of one, or materially change one (or file or curate a Reference or Concept) for the editor, show the editor the console link to that exact item before you ask for anything, and certainly before you ask to publish. They review the draft in the web console, not on a production page.
+
+```sh
+papyrus stories save-revision LINEAGE --version-id <version-id> --body-file body.md --reason "First draft"
+# prints: stories  save-revision  console  story        https://.../articles/LINEAGE-v3      (the exact version you saved)
+#         stories  save-revision  console  story-board  https://.../articles?open=contentItem%3ALINEAGE  (latest, with the checklist)
+papyrus links --story LINEAGE --version 3 --reference REFERENCE_ID --concept "Concept name"
+```
+
+Tell the editor, for example: `Draft v3 is ready to review: <story link> (built from the saved version id; I have not opened it).` Rules:
+
+- Give the `story` link (the exact VERSION id) for a draft you wrote. Give the `story-board` (drawer, lineage) link only to mean "the latest version".
+- `stories create`, `stories save-revision` and `stories show` print the rows; `references show` prints a `console:` line. For a Concept, an Assignment or a review item run `papyrus links` (command line only) (`--concept`, `--assignment`, `--review`). Every id is checked against the site first.
+- If the row says `unavailable`, the site has not published its console address: say so, and ask for it; pass it with `--console-url` or `PAPYRUS_CONSOLE_URL`. Never guess an address, and never write a link by hand.
+- Say honestly whether you opened the link. A link built from an id is not a link you tested.
+- The checklist has no address of its own: it is a panel in the drawer. Addresses, and what each does with a wrong id: `docs/console-links.md`.

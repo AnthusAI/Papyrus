@@ -357,14 +357,35 @@ class StaffFigureCommands:
             raise _errors().InvalidArgument("Give --design-system or --neutral-default, not both.", field="designSystem")
         if out and len(paths) > 1:
             raise _errors().InvalidArgument("--out takes one figure folder; render several figures without --out and each writes next to its source.", field="out")
+        computed: dict = {}
+
+        def receipt() -> str:   # read after the design system loads, so a site with none is refused as before, with the same words
+            computed["receipt"] = self._render_receipt(designSystem, bool(neutralDefault))
+            return computed["receipt"]
+
         try:
             design_system, results = render_folders(paths, design_system_dir=designSystem, neutral=bool(neutralDefault), out=out, check_only=bool(checkOnly),
-                                                    design_system_loader=lambda: self._design_system(False))
+                                                    design_system_loader=lambda: self._design_system(False), receipt=receipt)
         except _errors().ToolError:
             raise
         except (DesignSystemError, RendererUnavailable, ValueError) as error:
             raise _errors().InvalidArgument(str(error)) from error
-        return {"ok": all(item.ok for item in results), "designSystem": design_system.name, "figures": [item.as_dict() for item in results]}
+        return {"ok": all(item.ok for item in results), "designSystem": design_system.name, "figures": [item.as_dict() for item in results], "receipt": computed.get("receipt")}
+
+    def _render_receipt(self, folder: str | None, neutral: bool) -> str:
+        """The receipt of the guidance a render applies (PPY-66fe84): the site's rules and stored design system, or the packaged rules with the neutral default or a folder.
+        Only the site's own design system reads the site, as the render itself does."""
+        from .figures.design_system_bundle import stored_version
+        from .figures.renderer import packaged_text
+        from .guidelines.figure_rules import figure_rules
+        from .hints.receipts import Part, join
+
+        if folder or neutral:
+            return join([Part("figure-rules", "packaged"), Part("design", "folder" if folder else "neutral")])
+        client = self._site_client()
+        rules = (figure_rules(client, packaged_text("rules.md"))["reference"] or {}).get("versionNumber")
+        version = stored_version(client)
+        return join([Part("figure-rules", str(rules) if isinstance(rules, int) else "packaged"), Part("design", str(version) if version is not None else "none")])
 
     def figure_show_directive(self, principal, *, folder: str) -> dict:
         from .figures.cli import directive_for

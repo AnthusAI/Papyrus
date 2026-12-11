@@ -18,9 +18,9 @@ FEATURES_DIRECTORY = Path(__file__).resolve().parents[3] / "features_backend" / 
 BANNED_WORDS = ("consider", "you may want", "simply", "feel free", "desk")
 #: A value for each template field the packaged table uses, so a filled command can be parsed.
 SAMPLE_FIELDS = {"folder": "./flow", "story": "story-1", "slug": "flow", "version_id": "v-1", "revision": "2026-12-11T00:00:00Z", "image_type": "cover-photo",
-                 "use": "cover", "section": "news", "version": "1", "name": "figures", "file": "references/save.md"}
+                 "use": "cover", "section": "news", "version": "1", "name": "figures", "file": "references/save.md", "step": "fact_check", "stage": "illustration"}
 #: A value for a flag the caller adds (``needs``); a flag not listed gets a plain word.
-SAMPLE_FLAGS = {"--stars": "3", "--rung": "1", "--limit": "5", "--version": "1"}
+SAMPLE_FLAGS = {"--stars": "3", "--rung": "1", "--limit": "5", "--version": "1"}   # any other flag gets a plain word
 
 
 def _parse(command: str, body: bool):
@@ -64,7 +64,7 @@ def _wording(entry: Entry, label: str, text: str | None) -> list[str]:
 
 
 def _has_example(entry: Entry, features: str) -> bool:
-    return re.search(rf"^\s*\|\s*{re.escape(entry.id)}\s*\|", features, re.MULTILINE) is not None
+    return re.search(rf"^\s*\|.*\|\s*{re.escape(entry.id)}\s*\|", features, re.MULTILINE) is not None or re.search(rf"^\s*\|\s*{re.escape(entry.id)}\s*\|", features, re.MULTILINE) is not None
 
 
 def entry_problems(entry: Entry, *, conditions: Mapping[str, object], features: str) -> list[str]:
@@ -72,8 +72,9 @@ def entry_problems(entry: Entry, *, conditions: Mapping[str, object], features: 
     from ..command_registry import BY_PATH
 
     problems: list[str] = []
-    if tuple(entry.after.split()) not in BY_PATH:
-        problems.append(f"hint {entry.id}: after names {entry.after!r}, which is not a command")
+    for after in ((entry.after,) if isinstance(entry.after, str) else entry.after):
+        if tuple(after.split()) not in BY_PATH:
+            problems.append(f"hint {entry.id}: after names {after!r}, which is not a command")
     if entry.when not in conditions:
         problems.append(f"hint {entry.id}: when names {entry.when!r}, which is not a condition")
     if entry.command:

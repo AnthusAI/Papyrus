@@ -52,7 +52,7 @@ NOT_RUN = {
     "A14": "a person decides", "S3": "needs the decision model", "S8": "needs the rest of the site", "S9": "needs the decision model",
     "S10": "needs the decision model", "S11": "needs the decision model", "S12": "after publishing", "S13": "Papyrus has no view of what search engines have indexed",
     "S14": "a person decides", "C8": "needs the decision model", "C9": "needs the decision model",
-    "C10": "needs the decision model", "C11": "drawn in the final review", "C12": "after publishing: fetch the live page and compare its og:image and twitter:image (src/papyrus_content/data/agent-cli-guide.md)", "C13": "a person decides",
+    "C10": "needs the decision model", "C11": "drawn in the final review", "C12": "after publishing: fetch the live page and compare its og:image and twitter:image (papyrus guide publish)", "C13": "a person decides",
 }
 
 

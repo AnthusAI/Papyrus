@@ -6,6 +6,7 @@ They are reached by their words. ``check`` and the two ``show-`` commands that r
 from __future__ import annotations
 
 from ..command_registry import STAFF, STRING, RegisteredCommand
+from ..hints.receipts import FLAG_RULE as GUIDANCE   # a picture write quotes the guidance receipts it holds (PPY-66fe84)
 
 BOOL = {"type": "boolean"}
 DESIGN = {"designSystem": STRING, "neutralDefault": BOOL}
@@ -29,6 +30,7 @@ COMMANDS: tuple[RegisteredCommand, ...] = (
     _command("directive-show", "figure_show_directive", {"folder": STRING}),
     _command("variants-create", "figure_localize", {"folder": STRING, "story": STRING, "language": STRING},
              {**DESIGN, "out": STRING, "checkOnly": BOOL, "save": BOOL, "reason": STRING, "original": STRING, "authorLabel": STRING, "dryRun": BOOL}, writes="dry-run"),
-    _command("variants-save-revision", "figure_save_variant", {"story": STRING, "language": STRING, "original": STRING, "light": STRING, "reason": STRING}, {"dark": STRING, "alt": STRING, "caption": STRING, "authorLabel": STRING, "dryRun": BOOL},
+    _command("variants-save-revision", "figure_save_variant", {"story": STRING, "language": STRING, "original": STRING, "light": STRING, "reason": STRING}, {"dark": STRING, "alt": STRING, "caption": STRING, "authorLabel": STRING, "dryRun": BOOL,
+                                                                                                                                                         "guidance": GUIDANCE},
              writes="dry-run"),
 )
