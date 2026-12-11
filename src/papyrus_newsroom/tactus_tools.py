@@ -34,6 +34,7 @@ STORY_WRITE_OPERATIONS = {
     "papyrus_check_story_version": "stories_check_version",
     "papyrus_localize_story": "translations_save",
     "papyrus_curate_reference": "references_curate",
+    "papyrus_suggest_story_rating": "ratings_suggest",
 }
 #: The stage move a tool makes when it is given a stage: asked in addition to its own operation.
 STORY_STAGE_OPERATION = "stories_set_stage"
@@ -53,6 +54,9 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "papyrus_story_version": "reads",
     "papyrus_story_versions": "reads",
     "papyrus_editor_review_inputs": "reads",
+    "papyrus_reference": "reads",
+    "papyrus_reference_associations": "reads",
+    "papyrus_find_story": "reads",
 }
 
 
@@ -179,21 +183,25 @@ def papyrus_assemble_issue(story: str = "", version: str = "", change: str = "",
     return assemble_issue(story, version, change, what, stage)
 
 
-def papyrus_create_story(title: str, section: str, author_label: str, stage: str = "reporting", summary: str = "", based_on_references: str = "") -> dict:
+def papyrus_create_story(title: str, section: str, author_label: str, stage: str = "reporting", summary: str = "", based_on_references: str = "",
+                         story_type: str = "") -> dict:
     """Create a story (a new item lineage) in a section at the idea, assignment or reporting stage.
+    story_type is one of the site's Story types (the site's storyTypes in its projection.json, for example release, article or post); empty takes the site's default.
     Pass the Reference ids the story is based on, comma separated, in based_on_references: each is linked to the story.
-    Returns its lineage id and first version id."""
+    Returns its lineage id, first version id, stage and type."""
 
     _ask_the_gate("papyrus_create_story")
 
     from papyrus_content.graphql_authoring import create_authoring_client
     from papyrus_content.story_reporting import create_story, link_reference_to_story
+    from papyrus_content.story_types import checked_story_type
 
+    item_type = checked_story_type(story_type.strip()) if story_type and story_type.strip() else None
     client, _ = create_authoring_client()
-    item = create_story(client, title=title, section_key=section or None, stage=stage, summary=summary or None, actor=author_label)
+    item = create_story(client, title=title, section_key=section or None, stage=stage, summary=summary or None, actor=author_label, item_type=item_type)
     for reference_id in [value.strip() for value in based_on_references.split(",") if value.strip()]:
         link_reference_to_story(client, item["lineageId"], reference_id, role="based_on", actor=author_label)
-    return {"lineageId": item["lineageId"], "versionId": item["id"], "stage": item.get("stage")}
+    return {"lineageId": item["lineageId"], "versionId": item["id"], "stage": item.get("stage"), "type": item.get("type")}
 
 
 def papyrus_save_story_version(story: str, body_markus: str, reason: str, author_label: str, front_matter_yaml: str = "", stage: str = "") -> dict:
@@ -574,3 +582,88 @@ def papyrus_localize_story(story: str, language: str, ceiling_usd: float = 0.0, 
     client, _ = create_authoring_client()
     return localize_story(client, story=story, language=language, ceiling_usd=ceiling_usd or None, source_version=source_version or None,
                           automation_id=automation_id or None, procedure_key=procedure_key or None, deadline=deadline_from_environment(os.environ))
+
+
+REFERENCE_TEXT_CHARACTERS = 6000
+
+
+def papyrus_reference(reference_id: str, max_characters: int = REFERENCE_TEXT_CHARACTERS) -> dict:
+    """Read one Reference: its title, address, source, published date, corpus, curation status and stars, the curation summary, and the first max_characters of its
+    captured text (textTruncated says when there is more). Read only. A Reference whose text was never captured has an empty text."""
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.priming_export import reference_content
+    from papyrus_content.story_reporting import current_reference
+
+    client, _ = create_authoring_client()
+    row = current_reference(client, reference_id)
+    if row is None:
+        raise ValueError(f"Reference not found: {reference_id}")
+    try:
+        content = reference_content(client, row, None)
+    except Exception:  # noqa: BLE001 - a Reference whose stored text cannot be read is read without it, and says so
+        content = {"summary": "", "body": ""}
+    limit = max(0, int(max_characters or REFERENCE_TEXT_CHARACTERS))
+    body = str(content.get("body") or "")
+    fields = ("id", "lineageId", "title", "sourceUri", "sourceName", "sourcePublishedAt", "corpusId", "curationStatus", "starRating", "section", "createdAt")
+    return {**{field: row.get(field) for field in fields}, "summary": str(content.get("summary") or ""), "text": body[:limit], "textTruncated": len(body) > limit}
+
+
+def papyrus_reference_associations(reference_id: str, limit: int = 8) -> dict:
+    """Read only, from the knowledge base: the accepted Concepts a Reference names (makers, models, tasks) and the published Stories and References that share
+    them, best first, each with its type. Use it to find the Stories a Reference may already be about. No model call."""
+
+    from papyrus_content.association_suggestions import suggest_associations
+    from papyrus_content.graphql_authoring import create_authoring_client
+
+    client, _ = create_authoring_client()
+    found = suggest_associations(client, "reference", reference_id, kinds=("articles", "posts", "references"), limit=int(limit or 8))
+    stories = [entry for kind in ("articles", "posts") for entry in found["candidates"].get(kind, [])]
+    return {"reference": found["item"], "concepts": [{key: concept.get(key) for key in ("lineageId", "name", "nodeKey", "score", "reason")} for concept in found["concepts"]],
+            "stories": sorted(stories, key=lambda entry: -float(entry.get("score") or 0)), "references": found["candidates"].get("references", []), "notes": found["notes"]}
+
+
+def papyrus_find_story(story: str) -> dict:
+    """Read only. Find a Story by its lineage id or its slug, in any stage, published or not. Returns found false when there is none; otherwise its lineage id,
+    type, section, stage, status, slug, current version id and that version's YAML front matter."""
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_links import resolve_story
+
+    client, _ = create_authoring_client()
+    try:
+        current = resolve_story(client, story)
+    except ValueError:
+        return {"found": False, "story": story}
+    metadata = current.get("metadata")
+    metadata = json.loads(metadata) if isinstance(metadata, str) and metadata else (metadata or {})
+    fields = ("lineageId", "type", "section", "stage", "status", "slug")
+    return {"found": True, **{field: current.get(field) for field in fields}, "versionId": current.get("id"), "frontMatterYaml": metadata.get("frontMatterYaml") or ""}
+
+
+def papyrus_suggest_story_rating(story: str, stars: int, author_label: str) -> dict:
+    """Suggest stars for a Story nobody has rated: 3 or 4, or 5 for a five-star candidate a person decides. The suggestion sits beside the rating and is never the
+    rating; a Story a person rated is refused, because a person's rating always wins. A person confirms it. Returns the Story, the stars and whether it is a candidate."""
+
+    _ask_the_gate("papyrus_suggest_story_rating")
+
+    import os
+    from datetime import datetime, timezone
+
+    from papyrus_content import rating_suggestions
+    from papyrus_content.agent_gate import run_context
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_reporting import current_story_version
+
+    run = run_context.from_environment(os.environ)
+    client, _ = create_authoring_client()
+    current = current_story_version(client, story)
+    by = f"agent:{author_label}"
+    try:
+        row = rating_suggestions.read_suggestion_row(client, current["id"])
+        suggestion = rating_suggestions.write_suggestion(client, row, int(stars), by=by, run=run.run_id if run else None,
+                                                         now=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"))
+    except rating_suggestions.SuggestionError as error:
+        raise ValueError(str(error)) from error
+    return {"lineageId": current.get("lineageId") or story, "stars": int(stars), "candidate": bool(suggestion.get("candidate")), "suggestedBy": by,
+            "run": run.run_id if run else None}
