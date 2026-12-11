@@ -30,7 +30,7 @@ Feature: Tactus tools a site's cataloging procedure uses
   Scenario: A procedure finds a Story by its slug in any stage
     Given a draft Story at reporting with the slug "acme-voice-2-0"
     When a procedure looks for the Story "acme-voice-2-0"
-    Then it finds the Story with its type, stage and front matter
+    Then it finds the Story with its type, stage, body and front matter, also as a JSON object
     When a procedure looks for the Story "acme-voice-3-0"
     Then it is told no Story was found
 

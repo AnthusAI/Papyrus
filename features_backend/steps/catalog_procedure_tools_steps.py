@@ -131,11 +131,13 @@ def find_story(context, story):
         context.found = tactus_tools.papyrus_find_story(story)
 
 
-@then("it finds the Story with its type, stage and front matter")
+@then("it finds the Story with its type, stage, body and front matter, also as a JSON object")
 def found_story(context):
     assert context.found["found"] is True, context.found
     assert context.found["lineageId"] == LINEAGE and context.found["type"] == "release" and context.found["stage"] == "reporting"
     assert "maker: Acme" in context.found["frontMatterYaml"]
+    assert json.loads(context.found["frontMatterJson"]) == {"maker": "Acme", "version": "2.0"}
+    assert context.found["bodyMarkus"] == "First draft."
 
 
 @then("it is told no Story was found")

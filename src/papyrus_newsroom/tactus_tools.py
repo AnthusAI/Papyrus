@@ -625,7 +625,8 @@ def papyrus_reference_associations(reference_id: str, limit: int = 8) -> dict:
 
 def papyrus_find_story(story: str) -> dict:
     """Read only. Find a Story by its lineage id or its slug, in any stage, published or not. Returns found false when there is none; otherwise its lineage id,
-    type, section, stage, status, slug, current version id and that version's YAML front matter."""
+    type, section, stage, status, slug, current version id, that version's YAML front matter, the same front matter as a JSON object in frontMatterJson (decode it
+    with tactus.io.json to change fields and save it back as front matter: JSON is YAML), and its Markus body."""
 
     from papyrus_content.graphql_authoring import create_authoring_client
     from papyrus_content.story_links import resolve_story
@@ -637,8 +638,13 @@ def papyrus_find_story(story: str) -> dict:
         return {"found": False, "story": story}
     metadata = current.get("metadata")
     metadata = json.loads(metadata) if isinstance(metadata, str) and metadata else (metadata or {})
+    import yaml
+
     fields = ("lineageId", "type", "section", "stage", "status", "slug")
-    return {"found": True, **{field: current.get(field) for field in fields}, "versionId": current.get("id"), "frontMatterYaml": metadata.get("frontMatterYaml") or ""}
+    front_matter_yaml = metadata.get("frontMatterYaml") or ""
+    parsed = yaml.safe_load(front_matter_yaml) if front_matter_yaml.strip() else {}
+    return {"found": True, **{field: current.get(field) for field in fields}, "versionId": current.get("id"), "frontMatterYaml": front_matter_yaml,
+            "frontMatterJson": json.dumps(parsed if isinstance(parsed, dict) else {}, default=str, ensure_ascii=False), "bodyMarkus": current.get("bodyMarkus") or ""}
 
 
 def papyrus_suggest_story_rating(story: str, stars: int, author_label: str) -> dict:
