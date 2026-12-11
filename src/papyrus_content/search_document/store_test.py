@@ -156,3 +156,18 @@ def test_the_command_line_reader_turns_an_s3_refusal_into_a_sentence(monkeypatch
 
     with pytest.raises(ToolForbidden, match="editors and admins"):
         checked.entries("stories")
+
+
+def test_the_content_actions_writer_uses_the_storage_bucket_it_already_names(monkeypatch):
+    # content-actions holds the storage bucket's name once (PAPYRUS_MEDIA_BUCKET_NAME); the search document lives in that bucket.
+    monkeypatch.delenv(store.BUCKET_ENV, raising=False)
+    monkeypatch.setenv(store.STORAGE_BUCKET_ENV, "site-storage")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    assert store.SearchDocumentWriter.in_storage_bucket().bucket == "site-storage"
+
+
+def test_the_content_actions_writer_refuses_without_the_storage_bucket(monkeypatch):
+    monkeypatch.delenv(store.STORAGE_BUCKET_ENV, raising=False)
+    monkeypatch.setenv(store.BUCKET_ENV, "not-read-here")
+    with pytest.raises(RuntimeError, match="PAPYRUS_MEDIA_BUCKET_NAME"):
+        store.SearchDocumentWriter.in_storage_bucket()

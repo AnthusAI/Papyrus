@@ -1,0 +1,20 @@
+{
+  "id": "PPY-a1861cea-f8d5-42ae-9c00-5eb9f001d69b",
+  "title": "Search document per tenant on shared stacks",
+  "description": "Ryan, Dec 10, 10:50 PM ET: \"do it properly now\". Every site has search, whatever its tenancy (decision 1 of PPY-27f8fb). #2454 built the search document only on dedicated stacks, because a shared stack serves several publications from one table and one document would mix them.\n\nWhy per tenant (design reasoning):\n- A shared stack's rows are one table for every tenant; isolation is the row's tenantId and tenant-prefixed keys (docs/multi-tenancy.md). The search document is a derived copy of rows, so it must keep the same boundary: one document per tenant, never one filtered at read time (a filter bug would leak another publication's unpublished Stories).\n- The tenant comes from the call's tenant context (build_tenant_context / current_tenant_context), never the request body or the environment; on a dedicated stack the context is the fixed tenant (or none), so the dedicated path's keys do not change and no live site rebuilds.\n- Shared stacks have no rows yet (docs/multi-tenancy.md), so there is no backfill or dual read.\n\nScope:\n1. Store: the document's key carries the tenant on a shared stack (search/v1/<tenant>/...); dedicated keeps search/v1/ exactly. A shared-stack read or write that names no tenant raises; no default tenant.\n2. Stream consumer: each record goes to its own tenant's document, Stories by the row's tenantId, References by their tenant-prefixed feed key; a record with no tenant on a shared stack is logged and skipped, never written to another tenant's document.\n3. Hosted tools function: the reader is the caller's tenant's document; search on a shared stack works for an editor of that tenant and never returns another tenant's rows.\n4. `system search-document rebuild` takes the tenant on a shared stack (refuses without one), rebuilds only that tenant.\n5. Wiring: itemStreamPlan gives the shared stack the Item stream, consumer and bucket env; the shared bootstrap create still fits CloudFormation's per-operation resource limit (features_backend/platform/shared-stack-bootstrap.feature) and every function env stays inside the 3,500-byte budget (content-actions hit 3,519 on Shipped in 6.7.2).\n6. hosted_commands: search offered on shared stacks where the bucket is wired.\n\nAcceptance:\n- Gherkin: two tenants on one shared stack each search and see only their own Stories and References; a stream record of tenant A never appears in B's document; a shared-stack rebuild without a tenant is refused; the dedicated document key is unchanged.\n- CDK assertion: shared stack has the stream, consumer and bucket env; bootstrap resource count and env budgets pass.\n- docs/search-document.md and docs/multi-tenancy.md updated.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T03:50:42.822945Z",
+  "updated_at": "2026-12-11T03:50:46.837274Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
