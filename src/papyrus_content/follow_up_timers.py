@@ -181,13 +181,12 @@ def site_follow_ups(environment: Mapping[str, str], *, appsync_endpoint: str, pr
     """The follow-up timers of the site this process works for, and the base of the runner request each wake carries, named as the site's functions name them.
 
     ``PAPYRUS_AGENT_PUBLICATION_ID``, ``PAPYRUS_AWS_ACCOUNT_ID`` and ``AWS_REGION`` are required; ``PAPYRUS_AWS_PARTITION`` defaults to ``aws``. The tenant
-    (``PAPYRUS_AGENT_TENANT_ID``, else ``PAPYRUS_TENANT_ID``) and the site bucket (``PAPYRUS_SITE_BUCKET``) say where the run finds the site's agent policy. With
-    ``require_policy_location`` they are required too, because the runner refuses a wake that does not name them. ``needed_for`` says in words what needs the timers.
-    A function that must not read and write as a tenant carries the tenant as ``PAPYRUS_AGENT_TENANT_ID`` (the image service)."""
+    (``PAPYRUS_TENANT_ID``) and the site bucket (``PAPYRUS_SITE_BUCKET``) say where the run finds the site's agent policy. With
+    ``require_policy_location`` they are required too, because the runner refuses a wake that does not name them. ``needed_for`` says in words what needs the timers."""
     def value(name: str) -> str:
         return str(environment.get(name) or "").strip()
 
-    tenant = value("PAPYRUS_AGENT_TENANT_ID") or value("PAPYRUS_TENANT_ID")
+    tenant = value("PAPYRUS_TENANT_ID")
     names = ["PAPYRUS_AGENT_PUBLICATION_ID", "PAPYRUS_AWS_ACCOUNT_ID", "AWS_REGION"]
     missing = [name for name in names if not value(name)]
     if require_policy_location:
