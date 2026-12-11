@@ -19,10 +19,17 @@
       "text": "Started 2026-12-11 3:20 PM Eastern by a Sonnet implementer in its own worktree. First step per the story: confirm the tools function can call the projector's single-Story render; stop and bring the choice to Ryan if not.",
       "created_at": "2026-12-11T20:19:08.879185Z",
       "comment_type": "default"
+    },
+    {
+      "id": "34f95523-5b8a-4ff3-99b2-21382149f328",
+      "author": "home",
+      "text": "Render-path finding (stopped before building, per the ticket's first step). The tools function cannot call the projector's single-Story render as deployed. (1) amplify/mcp-tools/resource.ts bundles only src/papyrus_content: no site files, so no site projector module, static directory, hooks, templates or stylesheet set (content-actions gets them via siteFiles: setSiteFilesForContentActionsBundle in amplify/site-backend.ts:189). (2) Its env has none of PAPYRUS_SITE_PROJECTOR, PAPYRUS_SITE_STATIC_DIR, PAPYRUS_SITE_BUCKET (load_projector and context_from_environment in projection/runtime.py read them), and no S3 grant for the rendition store the projector reads. (3) The single-Story render that update-live uses (page_refresh/service.py run_rerender -> projection/engine.py project) renders only the PUBLISHED item (source.published_item), takes a projection lease and WRITES pages to S3; nothing renders a saved draft version to markup without writing. Needs a Ryan choice: (a) bundle site files + projector env + bucket read into the tools function (env budget and bundle size cost, plus a new non-writing draft render in the projector), or (b) have the tools function invoke content-actions for a new read-only draft-render operation (content-actions already holds the projector; adds an invoke grant and one operation). (b) avoids a second bundle of site files. No code written.",
+      "created_at": "2026-12-11T20:21:02.520631Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:22:58.780543Z",
-  "updated_at": "2026-12-11T20:19:08.881110Z",
+  "updated_at": "2026-12-11T20:21:02.521027Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
