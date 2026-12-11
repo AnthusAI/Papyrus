@@ -53,3 +53,46 @@ def test_the_backfill_plans_without_writing_and_never_overwrites():
     written = run_backfill(client, apply=True)
     assert written["claimed"] == 1 and [clash["publicId"] for clash in written["clashes"]] == ["0c0c0c0c"]
     assert client.tables["PublicIdClaim"]["0c0c0c0c"]["languageGroupId"] == "s1"
+
+
+def test_a_new_story_claims_its_computed_id_when_it_is_created():
+    from .public_id_claims import claim_new_story
+    from .story_public_id import computed_public_id
+
+    client = FakeAuthoringClient()
+    assert claim_new_story(client, {"id": "s1-v1", "lineageId": "s1"}) is None
+    claim = client.tables["PublicIdClaim"][computed_public_id("s1")]
+    assert (claim["languageGroupId"], claim["itemLineageId"]) == ("s1", "s1")
+
+
+def test_a_new_story_whose_computed_id_is_taken_is_given_a_fresh_one():
+    from .public_id_claims import claim_new_story
+    from .story_public_id import computed_public_id
+
+    client = FakeAuthoringClient()
+    claim_public_id(client, computed_public_id("s1"), "someone-else")
+    fresh = iter(["0d0d0d0d"])
+    assert claim_new_story(client, {"id": "s1-v1", "lineageId": "s1"}, fresh_id=lambda: next(fresh)) == "0d0d0d0d"
+    assert client.tables["PublicIdClaim"]["0d0d0d0d"]["languageGroupId"] == "s1"
+
+
+def test_a_new_story_that_pins_a_taken_id_is_refused():
+    from .public_id_claims import claim_new_story
+
+    client = FakeAuthoringClient()
+    claim_public_id(client, "0e0e0e0e", "someone-else")
+    with pytest.raises(PublicIdTaken):
+        claim_new_story(client, {"id": "s1-v1", "lineageId": "s1"}, {"publicId": "0e0e0e0e"})
+
+
+def test_the_backfill_claims_stories_that_were_never_published():
+    from .story_public_id import computed_public_id
+
+    client = FakeAuthoringClient()
+    client.tables["Item"] = {
+        "draft-v2": {"id": "draft-v2", "lineageId": "draft", "type": "article", "stage": "copywriting", "headStageKey": "copywriting", "versionState": "current"},
+        "step-1": {"id": "step-1", "lineageId": "step", "type": "sub-task", "stage": "idea", "headStageKey": "idea", "versionState": "current"},
+    }
+    report = run_backfill(client, apply=True)
+    assert report["claimed"] == 1 and list(client.tables["PublicIdClaim"]) == [computed_public_id("draft")]
+    assert run_backfill(client, apply=True)["present"] == 1

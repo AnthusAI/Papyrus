@@ -1,12 +1,16 @@
 """One row per public id: the owner of a Story's address segment (``/<type base>/<public id>/<slug>/``) is the Story's language group.
 
-Publishing a Story claims its public id, computed or pinned, with a conditional create (``create_record_if_absent``), so two Stories can never hold one
-id and no publish ever reads the published Stories to find out. Republishing the Story that owns the id succeeds; a Story that changes its pinned id
-releases the old claim. A claim is a catalog row (ids only, no text). ``backfill_public_id_claims`` writes the claims of the Stories published before
-claims existed and reports a clash instead of overwriting it; a site's publish refusal can be trusted once that has run.
+A Story claims its public id when it is created (``claim_new_story``; Ryan, 2026-12-11), so a draft has a stable newsroom link
+(``/newsroom/stories/<public id>/``) and preview address from its first day, and no two Stories ever share an id. A new Story whose computed id is
+already another Story's is given a fresh random id, pinned in ``metadata.publicId``, so creating a Story is never refused for a hash collision.
+Publishing claims the id again (computed or pinned) with the same conditional create (``create_record_if_absent``): republishing the Story that owns
+the id succeeds, a pinned id another Story holds is refused, and a Story that changes its pinned id releases the old claim. A claim is a catalog row
+(ids only, no text). ``backfill_public_id_claims`` writes the claims of the Stories created before claims existed, published or not, and reports a
+clash instead of overwriting it; a site's uniqueness can be trusted once that has run.
 """
 from __future__ import annotations
 
+import secrets
 from typing import Any
 
 from .item_language import item_language_group
@@ -81,9 +85,46 @@ def claim_for_publish(client, item: dict, metadata: dict, previous_published: di
     return public_id
 
 
+#: How many random ids a new Story tries when its computed id is taken. Eight hex characters give four billion ids, so a second collision in a row
+#: means something other than chance; the Story is then refused rather than looping.
+FRESH_ID_ATTEMPTS = 5
+
+
+def story_group(row: dict) -> str:
+    """The bare language group a claim names for an Item row: its group, else its lineage (a new primary Story is its own group)."""
+    return str(row.get("languageGroupId") or row.get("lineageId") or row.get("id") or "").split("#")[-1]
+
+
+def claim_new_story(client, item: dict, metadata: dict | None = None, *, now: str | None = None, fresh_id=None) -> str | None:
+    """Claim the public id of a Story that is being created, before its first row is written. Returns the id to pin in ``metadata.publicId`` when the
+    computed one was already another Story's (the caller writes it with the row), else None.
+
+    A pinned id (``metadata.publicId``) that another Story holds is refused (``PublicIdTaken``), as at publish; a malformed one raises ``PublicIdError``.
+    A translation never comes here: it shares its group's claim."""
+    pinned = checked_override((metadata or {}).get(PUBLIC_ID_KEY))
+    group = story_group(item)
+    lineage = item.get("lineageId") or item.get("id")
+    try:
+        claim_public_id(client, public_id_for(group, pinned), group, lineage_id=lineage, now=now)
+        return None
+    except PublicIdTaken:
+        if pinned is not None:
+            raise
+    make = fresh_id or (lambda: secrets.token_hex(4))
+    for _ in range(FRESH_ID_ATTEMPTS):
+        candidate = make()
+        try:
+            claim_public_id(client, candidate, group, lineage_id=lineage, now=now)
+            return candidate
+        except PublicIdTaken:
+            continue
+    raise PublicIdTaken(public_id_for(group, None), None, lineage)
+
+
 def backfill_public_id_claims(flags: list[str]) -> None:
-    """``papyrus system content backfill-public-id-claims [--dry-run] [--json]``: claim the public id of every currently published Story. Writes unless --dry-run;
-    a clash is reported and never overwritten."""
+    """``papyrus system content backfill-public-id-claims [--dry-run] [--json]``: claim the public id of every Story: the published ones, then every
+    Story on the board that was never published (drafts claim their id at creation from 2026-12-11, so this catches the ones made before). Writes unless
+    --dry-run; a clash is reported and never overwritten."""
     from .graphql_authoring import create_authoring_client
     from .operator_errors import require_operator_lane
     from .options import resolve_mutation_apply
@@ -100,12 +141,27 @@ def backfill_public_id_claims(flags: list[str]) -> None:
         raise SystemExit(1)
 
 
+def _unpublished_story_heads(client) -> list[dict[str, Any]]:
+    """The current row of every Story at a stage before or beside publication, read through the head stage index (one partition per stage, then the rows
+    by id for their metadata and group): no table is scanned."""
+    from .content_item_lifecycle import CONTENT_ITEM_STAGES, is_story_item_type
+
+    rows: list[dict[str, Any]] = []
+    for stage in [name for name in CONTENT_ITEM_STAGES if name != "published"]:
+        heads = client.list_by_index("itemsByHeadStage", stage)
+        found = client.get_records_by_id("Item", [row["id"] for row in heads if row.get("id")])
+        rows.extend(row for row in found.values() if is_story_item_type(row.get("type")))
+    return rows
+
+
 def run_backfill(client, *, apply: bool) -> dict[str, Any]:
     from .request_meter import sweep
 
     summaries = []
     with sweep("public-id-claims"):
         summaries = list(client.list_published_item_summaries())
+    # Published Stories first: when a draft and a published Story share an id, the published one keeps it and the draft is the clash to fix.
+    summaries += [{**row, "itemLineageId": row.get("lineageId") or row.get("id")} for row in _unpublished_story_heads(client)]
     report: dict[str, Any] = {"claimed": 0, "present": 0, "clashes": []}
     seen: set[tuple[str, str]] = set()
     planned_owner: dict[str, str] = {}   # who a dry run would make the owner of each id, so it can see a clash between two Stories it has not claimed yet

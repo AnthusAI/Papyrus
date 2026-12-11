@@ -268,6 +268,10 @@ def create_research_assignment(client: PapyrusGraphQLAuthoringClient, options: d
         {"modelName": "AssignmentEvent", "expected": event},
     ]
     if new_content_item_version:
+        if apply:
+            from .story_reporting import with_claimed_public_id
+
+            new_content_item_version = with_claimed_public_id(client, new_content_item_version, now)
         records.append({"modelName": "Item", "expected": new_content_item_version})
     changes = build_record_changes(client, records)
     result = {
@@ -413,6 +417,10 @@ def create_reporting_assignment(client: PapyrusGraphQLAuthoringClient, options: 
         {"modelName": "AssignmentEvent", "expected": event},
     ]
     if new_content_item_version:
+        if apply:
+            from .story_reporting import with_claimed_public_id
+
+            new_content_item_version = with_claimed_public_id(client, new_content_item_version, now)
         records.append({"modelName": "Item", "expected": new_content_item_version})
     changes = build_record_changes(client, records)
     result = {

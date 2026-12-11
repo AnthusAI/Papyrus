@@ -225,8 +225,8 @@ VERBS += (
                  options={"dry-run": SWITCH, "json": SWITCH, "output": TEXT}),
     _maintenance("content", "backfill-feed-fields", f"{_NEWSROOM}newsroom_backfill_feed_fields", "Write the feed keys on records that predate them.",
                  f"Run once after the deploy that adds the feeds. {_DRY_RUN} A write needs AWS credentials (papyrus --auth iam); a dry run works signed in.", "--dry-run", writes=True, options=DRY_RUN_AND_JSON),
-    _maintenance("content", "backfill-public-id-claims", "public_id_claims:backfill_public_id_claims", "Claim the public id of every published Story.",
-                 f"Writes the PublicIdClaim row of each published Story's public id, computed or pinned, so a publish can refuse an id another Story holds without reading the published Stories. Run once on each site after the deploy that adds the PublicIdClaim table; a clash (two Stories with one public id) is reported and never overwritten, and the command exits 1. {_DRY_RUN}", "--dry-run", writes=True,
+    _maintenance("content", "backfill-public-id-claims", "public_id_claims:backfill_public_id_claims", "Claim the public id of every Story, published or not.",
+                 f"Writes the PublicIdClaim row of each Story's public id, computed or pinned: the published Stories, then every Story that was never published (a Story claims its id when it is created; this catches the ones made before). Run on each site after the deploy that adds the PublicIdClaim table, and again after the release that claims at creation; a clash (two Stories with one public id) is reported and never overwritten, and the command exits 1. {_DRY_RUN}", "--dry-run", writes=True,
                  options=DRY_RUN_AND_JSON),
     wrapped("system", "verify-addresses", "verify_addresses:verify_addresses_command", "Inspect", "Check that every Story is served at its id address.",
             "Reads the site's sitemap and, for every Story at an id address (/<base>/<id>/<slug>/), fetches that address, the bare id address and the id with "
