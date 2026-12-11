@@ -1,7 +1,8 @@
 """The ``papyrus guidelines`` commands (PPY-9ee137): guidelines, editorial checks and the site's languages."""
 from . import tolerant
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb
-from ._wrapped import TAKES_ITS_FLAGS, wrapped
+from ._wrapped import wrapped
+from .knowledge import _options
 
 GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True, sub_nouns={"versions": "Saved versions of a guideline.", "drafts": "Drafts of a guideline.", "checks": "Editorial checks.", "rewrites": "Suggested rewrites.", "languages": "The site's languages.", "files": "Guidelines kept as files.", "context": "The editorial context an agent reads."})
 
@@ -78,15 +79,39 @@ VERBS: tuple[Verb, ...] = (
 # --- guidelines operator commands (legacy-routes slice): the old editorial commands, now words of guidelines --------------------------------------------
 _EDITORIAL = "editorial_commands:"
 VERBS += (
-    wrapped("guidelines", "show-policy-pack", _EDITORIAL + "editorial_pack", "Policies", "Print the site's effective policy pack for a desk.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=False),
-    wrapped("guidelines", "import-style-profile", _EDITORIAL + "editorial_import", "Policies", "Add a style profile's controls as editorial policies.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=True),
-    wrapped("guidelines", "list-policies", _EDITORIAL + "editorial_policies_list", "Policies", "List the site's editorial policies.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=False),
-    wrapped("guidelines", "import-starter-policies", _EDITORIAL + "editorial_policies_import_starter", "Policies", "Add a starter pack's policies the site does not have.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=True),
-    wrapped("guidelines", "ensure-default-policies", _EDITORIAL + "editorial_policies_ensure_defaults", "Policies", "Import the starter packs of every enabled language once.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=True),
-    wrapped("guidelines", "add-policies", _EDITORIAL + "editorial_policies_add", "Policies", "Create or version policies from a policy pack file.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=True),
-    wrapped("guidelines", "export-policies", _EDITORIAL + "editorial_policies_export", "Policies", "Write the site's policies as a policy pack file.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=False),
-    wrapped("guidelines", "apply-copy-edits", "copy_edit:run_command", "Policies", "Apply a policy's mechanical fixes to a Story version.", TAKES_ITS_FLAGS, "--help", lane=CLI_ANY, writes=True),
-    wrapped("guidelines", "check-unchecked-drafts", _EDITORIAL + "editorial_check_drafts", "Policies", "Check every unpublished draft that has no stored check.", TAKES_ITS_FLAGS, "--help", lane=OPERATOR_WRITE, writes=True),
+    wrapped("guidelines", "show-policy-pack", _EDITORIAL + "editorial_pack", "Policies", "Print the site's effective policy pack for a desk.",
+            "Print the site's effective policy pack: --section narrows it to one section (its policies replace the publication's with the same key), --language names the language of the text the pack checks "
+            "(the default is the site's primary language), and --output writes it to a file instead of printing it. It reads only.",
+            "--section news --language es-419", lane=CLI_ANY, writes=False, options=_options(text="section language output"), note=""),
+    wrapped("guidelines", "import-style-profile", _EDITORIAL + "editorial_import", "Policies", "Add a style profile's controls as editorial policies.",
+            "Add a style profile's controls to the site as editorial policies. --profile is a style profile file (YAML or JSON); --replace overwrites policies that already exist with the same key. "
+            "To keep the checks in step with the writing guidelines instead, save them with guidelines save-revision --kind writing. It writes at once: it has no --dry-run.",
+            "--profile publications/anthus/style-profile.yml", lane=CLI_ANY, writes=True, options=_options(text="profile", switch="replace"), required=("profile",), note=""),
+    wrapped("guidelines", "list-policies", _EDITORIAL + "editorial_policies_list", "Policies", "List the site's editorial policies.",
+            "List the site's editorial policies: scope, language, key, severity, whether enabled and source. --json prints them as JSON. It reads only.",
+            "--json", lane=CLI_ANY, writes=False, options=_options(switch="json"), note=""),
+    wrapped("guidelines", "import-starter-policies", _EDITORIAL + "editorial_policies_import_starter", "Policies", "Add a starter pack's policies the site does not have.",
+            "Add a starter pack's policies that the site does not have yet. Name the pack: ai-writing-tells, plain-language, asd-ste100, typography-es, ai-writing-tells-zh-hans and the others Humanus ships. It writes at once.",
+            "plain-language", lane=CLI_ANY, writes=True, options=_options(text="name"), positionals=(Positional("name", "pack"),), required=("name",), note=""),
+    wrapped("guidelines", "ensure-default-policies", _EDITORIAL + "editorial_policies_ensure_defaults", "Policies", "Import the starter packs of every enabled language once.",
+            "Write the language of older policies, then import the starter packs of every enabled language once (what a deploy does). It takes no flags and writes at once.",
+            "", lane=CLI_ANY, writes=True, options={}, note=""),
+    wrapped("guidelines", "add-policies", _EDITORIAL + "editorial_policies_add", "Policies", "Create or version policies from a policy pack file.",
+            "Create or version policies (with classifier questions) from a policy-pack-v1 file (--file, JSON or YAML). --dry-run prints the plan and writes nothing. --publication refuses unless the site's "
+            "publication key is that one. --actor says who ran it, recorded in each policy's source.",
+            "--file pack.yml --dry-run", lane=CLI_ANY, writes=True, options=_options(text="file publication actor", switch="dry-run"), required=("file",), note=""),
+    wrapped("guidelines", "export-policies", _EDITORIAL + "editorial_policies_export", "Policies", "Write the site's policies as a policy pack file.",
+            "Write the site's publication policies as a policy-pack-v1 file (--file, ending .json, .yml or .yaml). --language is the pack's language (the policies written for exactly it, or * for the neutral ones; "
+            "the default is the site's primary language). --pack-id names the pack (site-policies by default), --pack-version its version (the highest policy version by default), and --publication refuses unless "
+            "the site's publication key is that one. It reads only.",
+            "--file policies.yml --language es-419", lane=CLI_ANY, writes=False, options=_options(text="file language pack-id pack-version publication"), required=("file",), note=""),
+    wrapped("guidelines", "apply-copy-edits", "copy_edit:run_command", "Policies", "Apply a policy's mechanical fixes to a Story version.",
+            "Apply a policy's mechanical fixes to a Story version as a new version by AI, attach rewrite options for the rest, and raise a review request when an error finding survives. It never publishes. "
+            "--story is the Story's lineage id and --version a version id (the newest by default). --no-suggest skips the rewrite options (no model call). --dry-run prints the mechanical fixes and writes nothing.",
+            "--story story-1 --dry-run", lane=CLI_ANY, writes=True, options=_options(text="story version", switch="no-suggest dry-run json"), required=("story",), note=""),
+    wrapped("guidelines", "check-unchecked-drafts", _EDITORIAL + "editorial_check_drafts", "Policies", "Check every unpublished draft that has no stored check.",
+            "Check every unpublished draft version that has no stored check yet. --limit stops after that many (0, the default, is all of them); --dry-run lists what would be checked and writes nothing.",
+            "--limit 20 --dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(whole="limit", switch="dry-run"), note=""),
 )
 # --- end guidelines operator commands ---
 

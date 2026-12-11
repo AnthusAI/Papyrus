@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 from papyrus import cli
-from papyrus.operator.command_usage import _ENTRIES, usage_for_path
 from papyrus.operator.help_dispatch import all_routes, answer_help, route_tree
 from papyrus_content import agent_guide
 
@@ -82,10 +81,9 @@ def usage_text(path: list[str]) -> str:
 
     if path == ["guide"]:
         return GUIDE_USAGE
-    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH and (not BY_PATH[tuple(path)].cli_function or BY_PATH[tuple(path)].options is not None):
+    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH:
         return usage_line(BY_PATH[tuple(path)], True)
-    entry = usage_for_path(path)
-    return entry.render() if entry is not None else ""
+    return ""
 
 
 def flags_of(tokens: list[str]) -> list[str]:
@@ -154,11 +152,12 @@ def test_pending_marks_and_the_pending_list_agree():
 def test_every_task_section_is_listed_and_every_recipe_pointer_exists():
     names = {name for name, _, _ in agent_guide.sections()}
     assert {"find", "write-story", "publish", "checks", "ideas", "announcement-commands", "troubleshooting", "not-built"} <= names
+    from papyrus_content.command_registry import GRAMMAR
     from papyrus_content.grammar_help import guide_topics
 
     every = names | {topic["name"] for topic in guide_topics()}
-    for path, entry in _ENTRIES.items():
-        assert not entry.guide or entry.guide in every, f"{path} points at a guide that does not exist: {entry.guide}"
+    for verb in GRAMMAR:
+        assert not verb.guide or verb.guide in every, f"papyrus {verb.words} points at a guide that does not exist: {verb.guide}"
 
 
 def run_help(args: list[str]) -> tuple[int, str, str]:
@@ -186,14 +185,6 @@ def test_every_route_prints_real_help(route):
     elif route[0] not in {"images", "monitors"}:
         assert "Lane:" in out and "Writes:" in out, f"papyrus {' '.join(route)} --help does not say its lane and whether it writes"
         assert len(out.strip().splitlines()) >= 3
-
-
-def test_the_usage_table_names_only_real_routes():
-    from papyrus_content.command_registry import BY_PATH
-
-    leaves = {" ".join(route) for route in ROUTES}
-    for path in _ENTRIES:
-        assert path in leaves or path in {"guide"} or tuple(path.split()) in BY_PATH, f"command_usage.py describes `papyrus {path}`, which is not a route"
 
 
 def test_the_priority_commands_document_their_real_flags():

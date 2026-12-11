@@ -9,7 +9,6 @@ from dataclasses import replace
 
 import pytest
 
-from papyrus.operator.command_usage import usage_for_path
 from papyrus_content.images import cli as images_cli
 from papyrus_content.guidelines import register_kind, unregister_kind, KindSpec, Field
 from papyrus_content.guidelines.document import PROSE, texts

@@ -35,7 +35,7 @@ Feature: The remaining stories commands run on the unified grammar
 
     Examples:
       | target                                          | line                                                    | words                       |
-      | story_commands:stories_pull                     | stories export-files --story story-1 --body-file b.md   | --story story-1 --body-file b.md |
+      | story_commands:stories_pull                     | stories export-files --story story-1 --body-file b.md --front-matter-file f.yml   | --story story-1 --body-file b.md --front-matter-file f.yml |
       | story_commands:stories_measure                  | stories measure-text --story story-1 --json             | --story story-1 --json      |
       | story_commands:stories_repair_versions          | stories repair-versions --story story-1 --dry-run       | --story story-1 --dry-run   |
       | story_commands:stories_localize_all_command     | stories localize-all --language es-419 --dry-run        | --language es-419 --dry-run |
