@@ -1,8 +1,8 @@
 Feature: A deployment account gets the shared services a Papyrus site's backend needs, from its own pipeline
   From Papyrus 5.144 every site's wake queue maps to the Lambda papyrus-procedure-runner, and the runner and the site's functions use the account's
   monitoring table. Papyrus's release deploys those only in papyrus-production. Humorus, in another organisation's account, could not build 5.144
-  ("Function does not exist", PPY-31e4dd). Ryan's rule: shared services run inside the deployment's own account, applied by a pipeline from Git, and
-  a deployment in another organisation needs nothing from ours (PPY-1a6aa6). So the deployment repository's account pipeline deploys them, from the
+  ("Function does not exist"). Ryan's rule: shared services run inside the deployment's own account, applied by a pipeline from Git, and
+  a deployment in another organisation needs nothing from ours. So the deployment repository's account pipeline deploys them, from the
   papyrus: templates of its pinned Papyrus, with roles that trust only that repository. These scenarios are checked by
   procedures/newsroom/tests/test_account_shared_services.py; nothing calls AWS.
 
@@ -24,7 +24,7 @@ Feature: A deployment account gets the shared services a Papyrus site's backend 
 
   Scenario: An account shared with a product is refused until the runner role carries the boundary
     Given an account baseline with AllowSharedServices true and a ZoneId
-    Then a template rule refuses the apply and names PPY-f09f5d
+    Then a template rule refuses the apply and names the work that lifts it
 
   Scenario: The runner's API ids are discovered, never written in Git
     Given an app shell stack whose CmsAppId output names the site's Amplify app
