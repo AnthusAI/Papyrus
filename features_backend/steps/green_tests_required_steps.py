@@ -180,6 +180,27 @@ def tests_workflow_loaded(context):
     context.workflow = _workflow('tests.yml')
 
 
+@then('its ts and python jobs run unless the run is cancelled')
+def tests_aggregates_never_skipped(context):
+    for name in ('ts', 'python'):
+        assert context.workflow['jobs'][name]['if'] == '${{ !cancelled() }}', f"{name}: a skipped check passes a required check"
+
+
+@then('they pass only when every test job passed or an earlier green run on the same code tree was reused')
+def tests_aggregates_pass_on_green_or_reuse(context):
+    import os
+    for name in ('ts', 'python'):
+        step = context.workflow['jobs'][name]['steps'][0]
+        script = step['run']
+        def outcome(reuse, reused, results):
+            env = {**os.environ, 'REUSE': reuse, 'REUSED': reused, 'RESULTS': results}
+            return subprocess.run(['bash', '-ec', script], env=env, capture_output=True).returncode
+        assert outcome('success', 'true', 'success skipped skipped') == 0
+        assert outcome('success', 'false', 'success success success') == 0
+        assert outcome('success', 'false', 'success failure success') != 0
+        assert outcome('failure', '', 'failure skipped skipped') != 0
+
+
 @then('a newer push cancels an older run except on a pull request into main')
 def tests_concurrency_keeps_release_runs(context):
     assert context.workflow['concurrency']['cancel-in-progress'] == "${{ github.base_ref != 'main' }}"

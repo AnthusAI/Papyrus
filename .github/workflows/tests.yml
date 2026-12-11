@@ -183,13 +183,18 @@ jobs:
 
   ts:
     needs: [reuse, ts-check, ts-build, ts-misc, ts-test]
-    if: ${{ !cancelled() && needs.reuse.result == 'success' && needs.reuse.outputs.reused != 'true' }}
+    # Never skipped (PPY-173f00): GitHub counts a skipped check as passing a required one, so a failed `reuse` used to skip this job
+    # and pass the ruleset with nothing tested. It passes only when every job passed or `reuse` succeeded and vouched for an earlier green run.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
-      - name: Every ts job passed
+      - name: Every ts job passed, or an earlier green run on the same code tree was reused
         env:
+          REUSE: ${{ needs.reuse.result }}
+          REUSED: ${{ needs.reuse.outputs.reused }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
+          if [ "$REUSE" = success ] && [ "$REUSED" = true ]; then echo "Reused an earlier green run on the same code tree (see the reuse job's summary)."; exit 0; fi
           echo "$RESULTS"
           for r in $RESULTS; do [ "$r" = success ] || { echo "a ts job did not succeed: $r"; exit 1; }; done
 
@@ -271,12 +276,17 @@ jobs:
 
   python:
     needs: [reuse, python-checks, python-unit, python-behave]
-    if: ${{ !cancelled() && needs.reuse.result == 'success' && needs.reuse.outputs.reused != 'true' }}
+    # Never skipped (PPY-173f00): GitHub counts a skipped check as passing a required one, so a failed `reuse` used to skip this job
+    # and pass the ruleset with nothing tested. It passes only when every job passed or `reuse` succeeded and vouched for an earlier green run.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
-      - name: Every python job passed
+      - name: Every python job passed, or an earlier green run on the same code tree was reused
         env:
+          REUSE: ${{ needs.reuse.result }}
+          REUSED: ${{ needs.reuse.outputs.reused }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
+          if [ "$REUSE" = success ] && [ "$REUSED" = true ]; then echo "Reused an earlier green run on the same code tree (see the reuse job's summary)."; exit 0; fi
           echo "$RESULTS"
           for r in $RESULTS; do [ "$r" = success ] || { echo "a python job did not succeed: $r"; exit 1; }; done

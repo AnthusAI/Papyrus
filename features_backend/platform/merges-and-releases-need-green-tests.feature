@@ -51,6 +51,11 @@ Feature: A red change cannot be merged to the release branches or published as a
     Then no job that carries the name ts or python can be skipped
     And on a pull request that also changes code its jobs are named "ts (not board-only)" and "python (not board-only)"
 
+  Scenario: The test workflow's ts and python checks are never skipped
+    Given the workflow tests.yml
+    Then its ts and python jobs run unless the run is cancelled
+    And they pass only when every test job passed or an earlier green run on the same code tree was reused
+
   Scenario: Board-only pushes to develop do not cancel the release pull request's tests
     Given the workflow tests.yml
     Then a newer push cancels an older run except on a pull request into main

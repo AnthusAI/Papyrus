@@ -136,7 +136,11 @@ def test_workflow_wiring():
     assert set(jobs["ts"]["needs"]) == {"reuse", "ts-check", "ts-build", "ts-misc", "ts-test"}
     assert set(jobs["python"]["needs"]) == {"reuse", "python-checks", "python-unit", "python-behave"}
     for name in ("ts", "python"):
-        assert "needs.reuse.outputs.reused != 'true'" in jobs[name]["if"] and "!cancelled()" in jobs[name]["if"]
+        # Never skipped: a skipped check passes a required one (PPY-173f00). A reuse passes the job; a failed reuse fails it.
+        assert jobs[name]["if"] == "${{ !cancelled() }}"
+        step = jobs[name]["steps"][0]
+        assert step["env"]["REUSE"] == "${{ needs.reuse.result }}" and step["env"]["REUSED"] == "${{ needs.reuse.outputs.reused }}"
+        assert 'if [ "$REUSE" = success ] && [ "$REUSED" = true ]; then' in step["run"]
     assert set(jobs["record"]["needs"]) == {"reuse", "ts", "python"}
     assert jobs["record"]["name"].startswith("tested-tree ")
     assert jobs["reuse"]["permissions"] == {"contents": "read", "actions": "read"}
