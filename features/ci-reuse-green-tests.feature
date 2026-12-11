@@ -11,7 +11,7 @@ Feature: A green tests run is reused when the code is identical
     When the release pull request or the push to main is tested on tree T
     Then the ts and python jobs are skipped and the summary links the earlier run
 
-  Scenario: A board-only change keeps the reuse key (PPY-173f00)
+  Scenario: A board-only change keeps the reuse key
     Given a successful tests run whose code tree, the tree without project/, is T
     When only files under project/ change and the release pull request is tested again
     Then the code tree is still T and the earlier run is reused
