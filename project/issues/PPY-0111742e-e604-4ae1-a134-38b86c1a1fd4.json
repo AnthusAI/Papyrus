@@ -29,10 +29,17 @@
       "text": "Restructured 2026-11-07 after Ryan approved the image toolchain design (project/wiki/image-toolchain.md). This epic is now the shared service: the single operation table that generates the CLI, the MCP tools, the TypeScript types, the skill reference and the docs. Epics around it: PPY-1f68bf (style profiles and how they reach agents, with PPY-e4bdd0), PPY-3ec25c (papyrus images CLI, with PPY-40b7a4), PPY-dbfcbc (MCP image tools, with PPY-8ea0f1). Linked rather than rebuilt: PPY-956dff (the newsroom picker) and PPY-ff3780 (generated images) must use these operations, not their own. Build steps: 1 PPY-1232dc, 2 PPY-6e05fd, 3 PPY-6d878b, 4 PPY-8553c6, 5 PPY-6f9fb9 (with PPY-c101a6), 6 PPY-9087be, 7 PPY-a52989 and PPY-956dff, 8 PPY-8ea0f1, 9 PPY-c7a616, 10 PPY-876957.",
       "created_at": "2026-11-07T18:39:21.647680Z",
       "comment_type": "default"
+    },
+    {
+      "id": "eef6db4a-d0ad-4529-8b44-09475ac84a74",
+      "author": "home",
+      "text": "2026-12-11: epic PPY-83bba1 (editor work with sign-in only) plans how picture bytes reach storage and how a Story with pictures is saved, from the CLI and MCP with no AWS credentials. It adds two operations to this epic's table (image_upload_create, image_candidate_add), gives image_figure_add and image_unapply their commands, and delivers the server-side image_apply of design step 4 and the image-safe conditional Story save of step 8 (stories PPY-819381, PPY-99b0d1, PPY-24a00d, PPY-c0f89e). Search, generation and review stay here.",
+      "created_at": "2026-12-11T09:41:08.245616Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-06T14:41:50.042100Z",
-  "updated_at": "2026-11-07T18:39:21.647929Z",
+  "updated_at": "2026-12-11T09:41:08.245926Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -13,9 +13,17 @@
     "figures"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "aebf974e-70d9-4b70-8808-0feee63c96d5",
+      "author": "home",
+      "text": "2026-12-11: planned as PPY-beea64 in epic PPY-83bba1 (the folder command on the editorial lane, through upload slots and a server-side save). The epic asks Ryan whether to restore the signed-in upload at once as an interim fix (open question 1).",
+      "created_at": "2026-12-11T09:41:09.146720Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T15:12:40.567182Z",
-  "updated_at": "2026-12-09T15:12:47.080613Z",
+  "updated_at": "2026-12-11T09:41:09.147057Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

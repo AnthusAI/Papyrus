@@ -19,10 +19,17 @@
       "text": "Ryan Dec 11: 'go'. Open questions settled on the recommended defaults: (1) views ship whether or not the side panel is on in his org; (2) editor/agent/repository skill split as listed; (3) TI produce-video moves to the site repo, the general one ships; (4) guides and skills both kept; (5) a widget click is recorded like the same command in chat; (6) Shipped first, then the other sites; (7) no embedded console now; (8) Skills extension later. The old interactive MCP App plan (PPY-adf93b, PPY-ac5b41) closed as replaced. First slice starts: PPY-41bb26, then PPY-f0510e, then PPY-42cd42.",
       "created_at": "2026-12-11T09:32:01.497245Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3112b27f-10c3-44ae-ad57-5bc4ec1be2b0",
+      "author": "home",
+      "text": "2026-12-11: the picture contact sheet (use case 7) is unblocked by PPY-c0f89e in epic PPY-83bba1, which puts images apply on the hosted tools. Two points to settle with this epic, both written as open questions there: candidate previews are short-lived signed addresses on the storage host, which resourceDomains (site origin only) does not allow, so previews need a route on the site's origin or that host listed; and a file upload from the widget needs the view to PUT to an upload address, which connectDomains (empty) rules out today, so it is a later slice.",
+      "created_at": "2026-12-11T09:41:08.805794Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:22:53.211272Z",
-  "updated_at": "2026-12-11T09:32:01.709349Z",
+  "updated_at": "2026-12-11T09:41:08.806379Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

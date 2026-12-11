@@ -13,9 +13,17 @@
     "stories"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ffa23fb9-e41f-4350-af04-3f4ff7e73da5",
+      "author": "home",
+      "text": "2026-12-11: same defect as PPY-4c219d; planned as PPY-819381 in epic PPY-83bba1.",
+      "created_at": "2026-12-11T09:41:09.640224Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T17:38:43.990347Z",
-  "updated_at": "2026-12-09T17:38:57.387100Z",
+  "updated_at": "2026-12-11T09:41:09.642313Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
