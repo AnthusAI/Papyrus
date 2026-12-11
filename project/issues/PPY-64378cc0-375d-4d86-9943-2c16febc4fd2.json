@@ -3,7 +3,7 @@
   "title": "Draft announcement text from the Story and check it automatically",
   "description": "Part of the scheduled publishing and announcements epic. Design: docs/plans/scheduled-publishing-and-announcements.md (\"Who writes the post\").\n\nGoal: each announcement's text is drafted by the LLM default (GPT-6 Luna) from the Story's title, dek and summary only, under the site's announcement voice rules held as guidelines-as-data, passes the layered fact check against the Story and the editorial rule lane, and fits X's length rule; then it is posted at once. There is no approval step (Ryan, 2026-11-12).\n\nShape: a guideline kind `announcement` (PPY-2a2a8a); draft text in S3; checks: fact check with the Story text as the only source, `papyrus editorial check` rule lane, 280 weighted characters with the link counted as X counts it; a failed check blocks posting (`blocked: check failed`), shows the failure and tells editors; editors can always withdraw (delete) a post or pause announcements.\n\nDepends on: the eligibility story. Relates to PPY-2a2a8a (guidelines as data).\n\n```gherkin\nFeature: Announcement text says only what the Story says\n  A post on X speaks for the publication. It must be in the site's voice and must\n  not claim anything the Story does not.\n\n  Scenario: A draft is written from the Story\n    Given a 5-star Article \"Can a system keep a secret from itself?\"\n    When it becomes eligible\n    Then a draft post is written from its title, dek and summary in MoM's voice\n    And it carries the Article's link\n\n  Scenario: A draft that adds a claim is stopped\n    Given a draft says \"the first proof ever\"\n    And the Article never says so\n    Then the draft is not posted\n    And editors see \"This claim is not in the Story: the first proof ever\"\n\n  Scenario: A passing draft is posted without waiting\n    When a draft passes every check\n    Then it is posted at once\n    And no one is asked to approve it\n\n  Scenario: A post can be withdrawn\n    When a post goes out and an editor chooses \"Withdraw announcement\"\n    Then the post is deleted from X and recorded as withdrawn\n\n  Scenario: Too long is not posted\n    Given a draft longer than X allows\n    Then it is not posted and editors see \"Too long for X by 12 characters\"\n```\n\nOpen questions: none.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,18 @@
       "text": "Audit: drafting and checks met; unmet: withdraw handler (fold into bf9d26), production notify wiring (efd06c).",
       "created_at": "2026-11-18T16:59:13.665844Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0377de15-a179-42e6-a54c-36cb62ec73b2",
+      "author": "home",
+      "text": "Verified and closed 2026-12-11. Drafting from title, dek and summary under the writing guidelines, the checks (length as X counts it, markup, facts against the Story, invented mentions and links, editorial rules), blocking with the reason, and withdraw are built and live. Specs on develop: announcements-x-drafting.feature (19 scenarios, including \"This claim is not in the Story\" and \"Too long for X by\"), announcements-withdraw.feature (14), announcement-retire-withdraws.feature (4), announcements-x-rules.feature (20). The audit comment unmet items are done: withdraw (PPY-bf9d26, closed) and production wiring (PPY-efd06c, closed). Live on MoM (read-only): deliveries preview shows the length and rules checks with the guideline version; blocked list shows two Deliveries \"Blocked: check failed\" with a next step. One scenario was superseded by later decisions: \"posted at once, no one asked to approve\" became the publication review policy (none / soft / hard, PPY-a36492); MoM runs soft by default with per-Delivery hard holds.",
+      "created_at": "2026-12-11T20:56:23.605029Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T18:41:39.013170Z",
-  "updated_at": "2026-11-18T16:59:13.666652Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T20:56:25.512033Z",
+  "closed_at": "2026-12-11T20:56:25.511156Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

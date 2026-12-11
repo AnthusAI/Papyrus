@@ -26,10 +26,17 @@
       "text": "Not touched: p.apyr.us is a private repo. When its page is written it can describe: account status shows our post count and the budget suggestion; announcements blocked lists waiting Stories with reasons; announcements retry and account connect (PR #1714).",
       "created_at": "2026-11-19T10:21:54.925273Z",
       "comment_type": "default"
+    },
+    {
+      "id": "8b8c7824-4a80-412b-b9af-1c0674b84c4a",
+      "author": "home",
+      "text": "Checked 2026-12-11, left open. p.apyr.us (Papyrus-web, main) already covers announcements: content/announcements.md, announcement-rules.md, announcements-and-deliveries.md and x-threads.md explain what qualifies, the owner's own X account, review, budget, spacing, pause and hand-written threads. Missing: (1) scheduled publishing itself (choosing a Story's publish time, suggested times, the schedule view by day, week and month) has no page; (2) no screenshots from MoM's newsroom; (3) those four pages still use the old command names (start-thread, show-thread, save-thread, preview-delivery, list-scheduled, list-blocked, show-budget, ...): rename to threads create, threads show, threads save-revision, deliveries preview, scheduled list, blocked list, budget show. Papyrus-web PR #83 (open, docs/x-thread-agent-handoff) edits x-threads.md, so do the rename after it merges or inside it. Screenshots need a signed-in newsroom capture with account names hidden.",
+      "created_at": "2026-12-11T20:57:14.332261Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T18:41:39.705946Z",
-  "updated_at": "2026-11-19T10:21:54.926002Z",
+  "updated_at": "2026-12-11T20:57:14.332625Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

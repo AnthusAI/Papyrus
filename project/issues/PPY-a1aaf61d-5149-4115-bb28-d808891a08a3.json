@@ -3,7 +3,7 @@
   "title": "Attach validated Story covers to single-Story X announcements",
   "description": "Carry a verified Story cover image through Papyrus scheduled and manual single-Story announcements into Caducus, upload via X media.write, attach the media ID, and fail closed when cover/auth/billing validation fails. No text-only fallback when required. Reuse the existing settings JSON with requireNativeImage default off; preserve the shared-collector transient descriptor contract. Cross-repo implementation: Caducus PR #26 and Papyrus PR #2203; Papyrus PR depends on Caducus support. Before enabling: both releases available, existing account has media.write, owner has explicitly configured checked upload price. No live X call or production writes in local verification.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -50,11 +50,18 @@
       "text": "2026-12-09: the X connection now holds the media permission (PPY-8a0543 closed). Native covers are unblocked; the remaining blocker for threads is PPY-dc0ae8 (status reports the sender's thread support) and a checked mediaUpload price.",
       "created_at": "2026-12-09T21:12:41.928990Z",
       "comment_type": "default"
+    },
+    {
+      "id": "c6578fb0-fcc2-4d77-ae84-a3dd68fc1cbc",
+      "author": "home",
+      "text": "Verified and closed 2026-12-11. Code: Caducus PR #26 (in Caducus 0.6.0/0.7.0: required cover uploaded via POST /2/media/upload, media id attached, fail closed with no text-only post when the cover, price or upload fails) and Papyrus PR #2203 (verified share image carried through the link guard to Caducus as shareImage with shareImageRequired, x_runner._GuardedTransport); PR #2339 (PPY-8a0543) for the renamed media scope. In 6.11.0 (MoM) and 6.12.0. Specs pass: native-cover-announcement.feature (3), link_guard_test.py (native image transport, fail closed), settings_rules_test.py, actions_test.py. Live on MoM (read-only): the connection holds the media scope, capabilities.nativeImageUpload is true, the price list holds mediaUpload 0.015 (asOf 2026-12-10), requireNativeImage is false. Every precondition in the description is met. Left to Ryan: turning requireNativeImage on (console Administration > Announcements, or after PR #2529 `papyrus announcements settings update --require-native-image`) and watching the first covered post. Not done here: no settings were changed.",
+      "created_at": "2026-12-11T20:55:51.920223Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-08T04:31:44.791698Z",
-  "updated_at": "2026-12-09T21:12:41.929247Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T20:55:52.085136Z",
+  "closed_at": "2026-12-11T20:55:52.085093Z",
   "agent": {
     "platform": "codex",
     "model": "gpt-6.2-sol",
