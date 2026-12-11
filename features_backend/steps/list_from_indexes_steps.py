@@ -1,6 +1,8 @@
 """Steps for features_backend/search/list-from-indexes.feature: the lists through the papyrus tool on a site with no search document (PPY-27f8fb)."""
 from __future__ import annotations
 
+import os
+
 from behave import given, then, when
 
 from features_backend.fixtures.tool_session import call_tool as call_unified_tool
@@ -134,3 +136,32 @@ def _(context):
 @then('the first page holds "{first}" and the next page holds "{second}"')
 def _(context, first, second):
     assert [[row["lineageId"] for row in page["stories"]] for page in context.pages] == [first.split(", "), second.split(", ")], context.pages
+
+
+@given("a site in New York at 10 PM on 10 December with a Reference from that afternoon and one from the day before")
+def _(context):
+    from datetime import datetime, timezone
+    from unittest import mock
+
+    from papyrus_content import story_reference_list
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 11, 3, 0, tzinfo=timezone.utc)   # 10 PM in New York, already 11 December in UTC
+
+    patch = mock.patch.object(story_reference_list, "datetime", Clock)
+    patch.start()
+    context.add_cleanup(patch.stop)
+    rows = [reference("afternoon", "2026-12-10T20:00:00.000Z"), reference("day-before", "2026-12-10T04:00:00.000Z")]
+    staff = StaffReads(IndexOnlyClient({("referencesByNewsroomFeedForList", "references"): rows}, CORPUS, time_zone="America/New_York"), single_publication=True)
+    staff.available_commands = hosted_commands({"PAPYRUS_SEARCH_DOCUMENT_BUCKET": ""}, tenant=None, single_publication=True)
+    staff.site_names = frozenset({"x"})
+    context.staff = staff
+
+
+@when("a signed-in editor lists the References since today from the papyrus command line with no local time zone")
+def _(context):
+    os.environ.pop("PAPYRUS_PUBLICATION_TIME_ZONE", None)
+    assert context.staff.groups is None   # the command line carries no groups
+    context.answer = _ask(context, "references list --since today")["result"]
