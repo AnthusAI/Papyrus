@@ -58,6 +58,12 @@
   needs: {"--image-type": "the kind of picture, one of the availableTypes the answer lists"}
   why: "This site's visual style differs by section and image type; read it before choosing a picture."
 
+- id: images.candidates-create.no-style
+  after: images candidates create
+  when: site_has_no_image_style
+  kind: related
+  why: "This site stores no visual style: say so in your note to the person, and do not make up style rules."
+
 - id: images.candidates-create.style
   after: images candidates create
   when: candidate_with_image_type

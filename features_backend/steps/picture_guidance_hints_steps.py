@@ -124,3 +124,29 @@ def lists_flag(context, hint_id, flag):
 @then('no hint is "{hint_id}"')
 def no_hint(context, hint_id):
     assert not [hint for hint in context.found if hint["id"] == hint_id], context.found
+
+
+@given("a site for candidates that stores {what}")
+def site_that_stores(context, what):
+    from papyrus_content.images.profile_fakes import FakeBackend, profile_copy
+
+    if what not in ("no image guidelines", "image guidelines"):
+        raise NotImplementedError(what)
+    context.image_client = FakeBackend("ours", profile=profile_copy() if what == "image guidelines" else None)
+
+
+@when('an agent adds a candidate picture to the Story "{story}" under the image type "{image_type}"')
+def add_candidate(context, story, image_type):
+    staff = command_runner.StaffReads(context.image_client)
+    started = patch.object(command_runner.StaffReads, "image_add_candidate", lambda self, principal, **arguments: {"ok": True, "op": "image_candidate_add", "result": {"candidate": {"id": "c-1"}}})
+    started.start()
+    context.add_cleanup(started.stop)
+    result = command_runner.run_command(command_runner.Principal("staff", "someone"), "images candidates create",
+                                        {"story": story, "imageType": image_type, "upload": "picture-upload-1"}, staff=staff)
+    context.found = select(Facts("images candidates create", {"story": story, "imageType": image_type}, result=result, surface="mcp", runnable=lambda verb: True))
+
+
+@then('a hint "{hint_id}" has no command and says not to make up style rules')
+def no_style(context, hint_id):
+    hint = _hint(context, hint_id)
+    assert "command" not in hint and "do not make up style rules" in hint["why"], hint

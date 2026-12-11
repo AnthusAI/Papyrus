@@ -3,7 +3,7 @@
   "title": "Skill and guide checks read inline commands and say what needs the command line",
   "description": "## What\nPhase 0 of epic PPY-439a1a: make what exists true. `skills.skill_problems` reads only lines that start with `papyrus ` inside fenced blocks, and most skills name their commands in inline code, so served skills teach commands the hosted tools cannot run and name tools that no longer exist. Evidence: section 6.1 and gaps 1 to 4 of ~/Projects/Papyrus-worktrees/_briefs/agent-guidance-design.md.\n\nExtend the check, and run it over the guides in `data/guides/` and the step notes in `newsroom_process.py` too:\n- an inline code span that starts `papyrus ` must be a verb of the grammar (removed names such as `show-design-system`, `save-version`, `localize`, `pull`, `push` fail);\n- in an editor skill or a guide, a verb the hosted tools do not serve must be followed by the fixed words \"(command line only)\";\n- no link to `agent-cli-guide.md` and no `../` link in an editor skill; point to `papyrus guide NAME`;\n- no MCP tool name other than `papyrus` and `papyrus_write` (so `site_*` and `image_*` fail).\nThen fix every skill and guide the check names. Also move the 8 sections of `data/agent-cli-guide.md` into `data/guides/` so every recipe is served over MCP, if Ryan agrees (decision 8 of the study); until then a pointer to an older recipe in an editor skill fails the check.\n\n## Acceptance\n```gherkin\nFeature: Skills and guides teach only what exists, and say what needs the command line\n  An agent connected only over MCP reads the same skills. A skill that sends it to a command it cannot run, without saying so, misleads it.\n\n  Scenario: A removed command name in inline code fails\n    Given a packaged skill contains the words \"If `papyrus figures show-design-system` says the site has none\"\n    When the skill checks run\n    Then they fail and name the skill and the command\n\n  Scenario: A command the hosted tools cannot run must be marked\n    Given a skill whose audience is editor contains \"run `papyrus figures render ./flow`\" with no mark\n    When the skill checks run\n    Then they fail and name the skill and the command\n    When the words become \"run `papyrus figures render ./flow` (command line only)\"\n    Then the skill checks pass\n\n  Scenario: An editor skill cannot name a tool that does not exist\n    Given a skill whose audience is editor contains \"the `site_update_live` MCP tool\"\n    When the skill checks run\n    Then they fail and name the skill and the tool name\n\n  Scenario: An editor skill cannot point to a file an MCP agent cannot open\n    Given a skill whose audience is editor links to \"../../agent-cli-guide.md\"\n    When the skill checks run\n    Then they fail and name the skill and the link\n\n  Scenario: A guide is checked the same way\n    Given a packaged guide contains \"`pull DIR` writes the stored files\"\n    When the guide checks run\n    Then they fail and name the guide and the words\n\n  Scenario: A Story procedure step's note is checked the same way\n    Given a step's note points to \"papyrus guide figures\" and that guide is not served over MCP\n    When the checks run\n    Then they fail and name the step\n\n  Scenario: Every packaged skill and guide passes\n    When the checks run on every packaged skill, guide and step note\n    Then they find nothing wrong\n```",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -14,10 +14,18 @@
     "guidance"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2388576c-9581-4269-957b-781c8494d3d3",
+      "author": "home",
+      "text": "Built in #2499 (stacked; merged to develop in order by the coordinator's loop). Verified: unit suite, behave features_backend/guidance and the touched areas locally; CI tests ts and python green on each head. Not released.",
+      "created_at": "2026-12-11T18:09:39.201127Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T13:29:19.189078Z",
-  "updated_at": "2026-12-11T14:27:39.376711Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T18:09:39.597946Z",
+  "closed_at": "2026-12-11T18:09:39.597565Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
