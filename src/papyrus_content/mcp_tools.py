@@ -219,4 +219,7 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
         raise
     if meta is not None and verb.view:
         meta["papyrus"] = {"view": verb.view, "availableCommands": view_commands(staff)}
-    return {"ok": True, "result": result}
+    from .hints import Facts, attach
+
+    return attach({"ok": True, "result": result}, Facts(verb.words, parsed.arguments, result=result, surface="mcp", runnable=lambda found: _runnable(found, staff),
+                                                         is_agent=principal.is_agent, staff=staff))

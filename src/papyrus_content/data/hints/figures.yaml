@@ -1,0 +1,10 @@
+# Hints after the figures commands. One entry a hint; the fields are described in src/papyrus_content/hints/select.py and docs/mcp.md (Hints).
+# A command is a full papyrus line; {name} fields are filled by the condition named in `when`. `elsewhere` is what a caller who cannot run the command reads.
+
+- id: figures.check.render
+  after: figures check
+  when: figure_check_passed
+  kind: recommended
+  command: "papyrus figures render {folder}"
+  why: "The check reads only the text; rendering draws the light and dark pictures and measures them."
+  elsewhere: "This connection cannot draw the pictures: a person runs papyrus figures render on a machine with Chrome."
