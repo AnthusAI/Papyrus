@@ -30,9 +30,17 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2d8a136d-b0b9-4e9c-a89f-09253e7b7553",
+      "author": "home",
+      "text": "Built in PR #2537 (open, CI running): new image operation image_story_save runs in the image function; the CLI plans locally, takes a slot per new picture and saves once (one version, all pictures or none); --dry-run asks for no slot; help has no AWS; verb is command-line only on the hosted tools; story_commands.save_version and the direct bucket upload for this command are gone. Also fixed: a Story with only its first draft row could not be saved through TransactionalStoryVersions (affected images apply too), and rendition paths in front matter were refused as missing pictures. Not done here: papyrus --auth iam cannot use the image door (filed PPY-7ddedb); PPY-cfcc83 defect 1 (carry-forward by local name). Stage triggers still need operator credentials signed in (logged and skipped, as before). Live check after release.",
+      "created_at": "2026-12-11T22:44:56.975822Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T09:40:41.008586Z",
-  "updated_at": "2026-12-11T09:40:53.797625Z",
+  "updated_at": "2026-12-11T22:44:56.976200Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

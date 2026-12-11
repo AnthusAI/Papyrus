@@ -39,10 +39,17 @@
       "text": "Merged to develop via #2479; ships next release.",
       "created_at": "2026-12-11T11:14:47.140669Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f1569e9e-8154-4198-beb6-fd7579e38e45",
+      "author": "home",
+      "text": "Live verification 2026-12-11 on Machines on Machines (CLI 6.12.0, sign-in only, AWS_PROFILE unset, agent provenance, throwaway draft): images candidates create --file test-cover.png --dark-file test-cover.dark.png --ours made candidate-upload-679059f505c3 with format, decodes, size and dark-shape checks passed. Note: a wrong --image-type is refused only after both slots were taken and the bytes put, which leaves slot rows behind (PPY-38723e).",
+      "created_at": "2026-12-11T22:44:56.258957Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:40:40.427288Z",
-  "updated_at": "2026-12-11T11:14:47.590479Z",
+  "updated_at": "2026-12-11T22:44:56.259332Z",
   "closed_at": "2026-12-11T11:14:47.590167Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
