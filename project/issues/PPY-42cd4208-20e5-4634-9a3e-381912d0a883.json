@@ -26,10 +26,17 @@
       "text": "Render-path finding (stopped before building, per the ticket's first step). The tools function cannot call the projector's single-Story render as deployed. (1) amplify/mcp-tools/resource.ts bundles only src/papyrus_content: no site files, so no site projector module, static directory, hooks, templates or stylesheet set (content-actions gets them via siteFiles: setSiteFilesForContentActionsBundle in amplify/site-backend.ts:189). (2) Its env has none of PAPYRUS_SITE_PROJECTOR, PAPYRUS_SITE_STATIC_DIR, PAPYRUS_SITE_BUCKET (load_projector and context_from_environment in projection/runtime.py read them), and no S3 grant for the rendition store the projector reads. (3) The single-Story render that update-live uses (page_refresh/service.py run_rerender -> projection/engine.py project) renders only the PUBLISHED item (source.published_item), takes a projection lease and WRITES pages to S3; nothing renders a saved draft version to markup without writing. Needs a Ryan choice: (a) bundle site files + projector env + bucket read into the tools function (env budget and bundle size cost, plus a new non-writing draft render in the projector), or (b) have the tools function invoke content-actions for a new read-only draft-render operation (content-actions already holds the projector; adds an invoke grant and one operation). (b) avoids a second bundle of site files. No code written.",
       "created_at": "2026-12-11T20:21:02.520631Z",
       "comment_type": "default"
+    },
+    {
+      "id": "8e450926-e82f-4916-ab15-1f68f2d4cb62",
+      "author": "home",
+      "text": "**Decision (Ryan, 2026-12-11):** the preview is drawn by the existing page publisher (content-actions), not by the tools function. The tools function invokes content-actions for a new read-only operation that renders one saved Story version to article markup through the projector's own single-Story render, taking no projection lease and writing nothing to S3. **Why:** one drawing path and one copy of the site's templates, hooks and styles; the tools function stays small and inside its env budget. Rejected: bundling site files, projector env and a bucket read into the tools function (a second copy of the site files, bigger bundle, more env).",
+      "created_at": "2026-12-11T20:26:42.299073Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:22:58.780543Z",
-  "updated_at": "2026-12-11T20:21:02.521027Z",
+  "updated_at": "2026-12-11T20:26:42.299625Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
