@@ -55,7 +55,8 @@
       "corpusId": "knowledge-corpus-shipped",
       "criteriaSince": "4",
       "publicationId": "shipped",
-      "site": "shipped.anth.us"
+      "site": "shipped.anth.us",
+      "tenantId": "shipped"
     }
   ]
 }
