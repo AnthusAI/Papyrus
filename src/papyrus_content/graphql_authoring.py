@@ -997,6 +997,15 @@ TRANSIENT_ERROR_TYPES = ("DynamoDB:SdkClientException", "DynamoDB:ProvisionedThr
                          "DynamoDB:InternalServerError")
 
 
+SMALLEST_LIST_PAGE = 50
+DATA_SOURCE_TIMEOUT_TEXT = "did not complete before the specified timeout"
+
+
+def _is_data_source_timeout(error: Exception) -> bool:
+    """Whether AppSync answered that its data store ran out of time on the request (a page too large to read in its limit), not that the request was wrong."""
+    return DATA_SOURCE_TIMEOUT_TEXT in str(error)
+
+
 def _only_transient_errors(errors: list[Any]) -> bool:
     """Whether every error of an answer is one of the data store's transient kinds (so the same read may succeed a moment later)."""
     return bool(errors) and all(isinstance(entry, dict) and entry.get("errorType") in TRANSIENT_ERROR_TYPES for entry in errors)
@@ -1234,8 +1243,14 @@ class PapyrusGraphQLAuthoringClient:
         items: list[dict[str, Any]] = []
         next_token = None
         while True:
-            with request_meter.model(model_name):
-                result = self.graphql(query, {"limit": page_size, "nextToken": next_token})
+            try:
+                with request_meter.model(model_name):
+                    result = self.graphql(query, {"limit": page_size, "nextToken": next_token})
+            except GraphQLRequestError as error:
+                if page_size <= SMALLEST_LIST_PAGE or not _is_data_source_timeout(error):
+                    raise
+                page_size = max(SMALLEST_LIST_PAGE, page_size // 2)   # the store could not read that many rows in its time limit: read fewer from the same place
+                continue
             connection = result.get(definition["field"]) or {}
             items.extend(entry for entry in connection.get("items") or [] if entry)
             next_token = connection.get("nextToken")

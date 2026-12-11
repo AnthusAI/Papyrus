@@ -36,6 +36,7 @@ Editors and agents reach Stories through one command grammar, and the lists matc
 - [stories list lists the same Stories the board shows](stories-list-board-parity.feature)
 - [A Story keeps its star rating through every new version](story-stars.feature)
 - [Editors find Stories by star rating from the command line](story-stars-cli.feature)
+- [A rating whose page rewrite fails is rewritten on the retry](story-stars-retry.feature)
 - [Rating is part of publishing](story-rated.feature)
 - [People write notes on a Story as themselves, agents write agent notes](story-notes.feature)
 - [Machine processes write no Messages](messages-only-from-people-writers.feature)
