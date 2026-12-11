@@ -34,6 +34,7 @@ export const editorialChecksSchemaDefinitions = {
       .authorization((allow) => [allow.group("editor").to(["read"]), allow.group("admin")]),
     EditorialCheckSettings: a
       .model({
+        updatedAt: a.datetime(),
         id: a.id().required(),
         tenantId: a.string(),
         settings: a.json().required(),

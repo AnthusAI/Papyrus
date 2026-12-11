@@ -365,8 +365,3 @@ def nothing_refused(context):
 @given('the site holds the procedure run "{run_id}" written without a tenant and last updated at "{stamp}"')
 def run_without_tenant(context, run_id, stamp):
     context.api.tables.setdefault("ProcedureRun", {})[run_id] = {"id": run_id, "runStatus": "completed", "updatedAt": stamp}
-
-
-@then('the backfill report names {model} as a model whose last-updated time it could not keep')
-def timestamp_not_kept(context, model):
-    assert context.plan.to_dict()["timestampNotKept"] == [model], context.plan.to_dict()["timestampNotKept"]

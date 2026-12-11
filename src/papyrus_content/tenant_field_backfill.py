@@ -12,9 +12,8 @@ lists none. This command writes the tenant on those rows, once.
   ``assignmentsByAssigneeKeyAndStatusAndUpdatedAt``). So the sweep also reads each row's ``updatedAt`` and the other fields of every composite
   sort key that holds it (``kept_fields``), and each write sends them back unchanged: the row's timestamp and its place in every index stay as
   they were (PPY-b1edf1; the first stamp of Distinctive Mark, 2026-12-10, rewrote ``updatedAt`` on every row and failed on Assignment). Only a
-  model that declares ``updatedAt`` in the data schema accepts it in its update input (``UPDATED_AT_IN_UPDATE_INPUT``); on the others a write
-  through the API always takes the time of the write, and the report names them (``timestampNotKept``). Running it again writes nothing, and
-  its dry run is the health check.
+  model that declares ``updatedAt`` in the data schema accepts it in its update input, so every model it writes declares it (a test holds that).
+  Running it again writes nothing, and its dry run is the health check.
 * A row that already names this tenant is left; a row that names another tenant is never touched and is listed.
 * It reaches the models the authoring client can list and update. The others (``unreachable_models``) are written by the backend's own
   functions and cannot be listed by this client; they are named in the report so the gap is never silent, and need their own backfill.
@@ -40,23 +39,10 @@ COMPOSITE_SORT_KEY_PARTNERS: dict[str, tuple[str, ...]] = {
 }
 
 
-#: The models whose update input accepts ``updatedAt``: the ones that declare it as a field in the data schema. A model that leaves it implicit
-#: has no ``updatedAt`` in its update input (the API refuses the field), so its resolver always gives a write the time of the write and a stamp
-#: through the API cannot keep it. ``tenant_field_backfill_test.py`` holds this set against every schema for the models the backfill and the
-#: adoption write.
-UPDATED_AT_IN_UPDATE_INPUT = frozenset({
-    "Assignment", "Automation", "Category", "CategoryKeyword", "EntityLabel", "Item", "KnowledgeCorpus", "KnowledgeRawPayload",
-    "LocalizationRequest", "Message", "MessageThread", "ModelAttachment", "NewsroomSection", "ProcedureDefinition", "ProcedureVersion",
-    "Reference", "ReviewRecipientRule", "ReviewRequest", "SemanticNode", "SemanticRelation", "SemanticRelationType", "SteeringProposal",
-    "StoryVariation",
-})
-
-
 def kept_fields(model_name: str) -> tuple[str, ...]:
-    """What each stamp of ``model_name`` sends back as it was, so the write changes ``tenantId`` only: ``updatedAt`` where the update input
-    accepts it, and its composite sort key partners."""
-    if model_name not in UPDATED_AT_IN_UPDATE_INPUT:
-        return ()
+    """What each stamp of ``model_name`` sends back as it was, so the write changes ``tenantId`` only: ``updatedAt`` and its composite sort key
+    partners. Every model this command and the adoption write declares ``updatedAt`` in the data schema, so its update input accepts it (a model
+    that left it implicit would refuse the field); tenant_field_backfill_test.py fails for a model that does not."""
     return (UPDATED_AT, *COMPOSITE_SORT_KEY_PARTNERS.get(model_name, ()))
 
 
@@ -96,8 +82,7 @@ class BackfillPlan:
 
     def to_dict(self) -> dict[str, Any]:
         return {"tenant": self.tenant_id, "pendingWrites": self.pending_writes,
-                "models": {model.model_name: model.to_dict() for model in self.models}, "notReached": unreachable_models(),
-                "timestampNotKept": sorted(model.model_name for model in self.models if model.stamp and not kept_fields(model.model_name))}
+                "models": {model.model_name: model.to_dict() for model in self.models}, "notReached": unreachable_models()}
 
 
 def plan_model(model_name: str, tenant_id: str, owners: list[dict[str, Any]]) -> ModelBackfill:
