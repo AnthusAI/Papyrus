@@ -201,6 +201,14 @@ Feature: Shared stacks deploy from the release, never by hand
     And say that a person deletes an empty leftover or imports one that holds data, because the pipeline never deletes data
     And if the events cannot be read the original reason is still shown
 
+  Scenario: A release stores a template and parameter change that changes no resource
+    Given a stack whose resources are unchanged but whose stored template or parameter values differ from the commit
+    When the release creates its change set and CloudFormation reports no resource changes
+    Then the deployer compares the stored template (get-template) and parameters (describe-stacks) with the new ones
+    And when they differ the change set runs the normal Remove and Replace review and executes, its summary saying no resource changes and listing what the stored template and parameters change
+    And when they are identical it is nothing to deploy and the change set is deleted
+    And when CloudFormation refuses the change set although a parameter's definition or stored value differs, the run stops instead of reporting nothing to deploy
+
   Scenario: A change set with no changes asks nobody for approval
     Given the pipeline role template differs from the deployed text only in a comment or a blank line
     When role-stack-deploy plans it

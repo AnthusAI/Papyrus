@@ -331,6 +331,57 @@ def diff_templates(live: dict, new: dict) -> dict:
             "parameters_added": sorted(set(new_p) - set(old_p)), "parameters_removed": sorted(set(old_p) - set(new_p))}
 
 
+# What a parameter is, as CloudFormation checks a value against it. Description is left out: it is text for people, not part of the definition.
+PARAMETER_DEFINITION = ("Type", "Default", "AllowedPattern", "AllowedValues", "MinLength", "MaxLength", "MinValue", "MaxValue", "NoEcho")
+NO_ECHO_MASK = "****"   # what DescribeStacks shows for a NoEcho value; the stored value itself cannot be read
+
+
+def _same(a, b) -> bool:
+    return json.dumps(a, sort_keys=True, default=str) == json.dumps(b, sort_keys=True, default=str)
+
+
+def _shown(value) -> str:
+    return "(none)" if value is None else json.dumps(value, default=str)
+
+
+def stored_changes(live_text: str, new_text: str, live_values: dict[str, str] | None, plan: list[dict]) -> tuple[list[str], list[str], list[str]]:
+    """What executing a change set with no resource changes would still change in what the stack stores: (parameter changes, other template
+    changes, parameter values that cannot be compared). Never prints a parameter value: a value that changes is named, not shown.
+
+    PPY-9d5663: a change set can change no resource yet replace the stored template and parameters (a parameter's type migrated from an SSM name
+    to the value itself). Deleting that change set as "nothing to deploy" left the old definition and value stored, and the next apply that kept the
+    previous value failed the new definition."""
+    live, new = parse_template(live_text) or {}, parse_template(new_text) or {}
+    old_p, new_p = live.get("Parameters") or {}, new.get("Parameters") or {}
+    parameters, template, unknown = [], [], []
+    for name in sorted(set(old_p) | set(new_p)):
+        if name not in old_p:
+            parameters.append(f"parameter {name} is added")
+        elif name not in new_p:
+            parameters.append(f"parameter {name} is removed")
+        else:
+            parameters += [f"parameter {name}: {field} {_shown(old_p[name].get(field))} -> {_shown(new_p[name].get(field))}"
+                           for field in PARAMETER_DEFINITION if not _same(old_p[name].get(field), new_p[name].get(field))]
+    given = {p["ParameterKey"]: p for p in plan}
+    for name in sorted(new_p):
+        current = (live_values or {}).get(name)
+        entry = given.get(name, {})
+        if current is None or entry.get("UsePreviousValue"):
+            continue
+        value = entry.get("ParameterValue", new_p[name].get("Default"))
+        if value is None:
+            continue
+        value = ",".join(map(str, value)) if isinstance(value, list) else str(value)
+        if current == NO_ECHO_MASK:
+            unknown.append(f"parameter {name}: NoEcho, so CloudFormation does not show the stored value to compare")
+        elif value != current:
+            parameters.append(f"parameter {name}: the stored value changes")
+    template += [f"{key} changes" for key in sorted((set(live) | set(new)) - {"Parameters"}) if not _same(live.get(key), new.get(key))]
+    if live_text != new_text and not template and not parameters:
+        template.append("the template's text changes (comments, layout or parameter descriptions)")
+    return parameters, template, unknown
+
+
 # ------------------------------------------------------------------------------------------------------------------ AWS access
 
 
@@ -881,9 +932,12 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
         cloud.create_change_set(name, change_set, kind, f"https://{bucket}.s3.{cloud.region}.amazonaws.com/{key}", plan, cfg.get("capabilities", []), cfg.get("tags", {}), role,
                                 **({"resources": resources} if resources else {}))
     described = wait_for_change_set(ctx, name, change_set)
+    reason = described.get("StatusReason", "")
+    nothing = described["Status"] == "FAILED" and ("didn't contain changes" in reason or "No updates are to be performed" in reason)
+    if stack is not None and kind == "update" and (nothing or (described["Status"] == "CREATE_COMPLETE" and not described.get("Changes"))):
+        # No resource changes. That is "nothing to deploy" only when the stored template and parameters are the same too (PPY-9d5663).
+        return no_resource_changes(ctx, name, change_set, described, nothing, stored_changes(cloud.get_template(name), text, param_map(stack), plan))
     if described["Status"] == "FAILED":
-        reason = described.get("StatusReason", "")
-        nothing = "didn't contain changes" in reason or "No updates are to be performed" in reason
         detail = []
         if not nothing:
             # Early validation says only "validation failed" in the reason; the events say which resource. Read them before the change set goes.
@@ -904,12 +958,53 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
     return gate_and_execute(ctx, name, change_set, described, importing=kind == "import")
 
 
-def gate_and_execute(ctx: Context, name: str, change_set: str, described: dict, importing: bool = False) -> str:
+def no_resource_changes(ctx: Context, name: str, change_set: str, described: dict, refused: bool, changes: tuple[list[str], list[str], list[str]]) -> str:
+    """An update whose change set changes no resource (PPY-9d5663). CloudFormation either refuses it ("didn't contain changes", `refused`) or
+    creates it with an empty Changes list. Which one it does is CloudFormation's choice: the Humorus budget's parameter-type migration was refused
+    on 2026-12-11 although its template differed, and a comment-only edit of the pipeline roles was created empty (run 42066386724).
+
+      * Nothing differs from the stored template and parameters: nothing to deploy, the change set is deleted (as before).
+      * Created, and the stored template or parameters differ: it is shown for what it is and goes through the same gate as any change set
+        (the typed name in local-apply; the normal checks in the pipeline), then executes, so the new template and parameters are stored.
+      * Refused, and a parameter's definition or stored value differs: STOP. The stack still holds the old definition and value, and a later apply
+        that keeps the previous value would send the old value under the new definition. Never reported as "nothing to deploy".
+      * Refused, and only other template text differs (comments, descriptions): nothing to deploy, saying that the stack keeps its older text."""
+    cloud = ctx.cloud
+    parameters, template, unknown = changes
+    if not refused and (parameters or template or unknown):
+        listed = "\n".join(f"- {line}" for line in parameters + template + unknown)
+        note = f"No resource changes; the stored template and parameters change:\n{listed}"
+        return gate_and_execute(ctx, name, change_set, described, note=note)
+    cloud.delete_change_set(name, change_set)
+    if refused and parameters:
+        listed = "\n".join(f"- {line}" for line in parameters + template)
+        ctx.write_summary(f"### {name}: STOPPED, nothing executed\nCloudFormation refused the change set (\"{described.get('StatusReason', '')}\") because no resource "
+                          f"changes, but the stored template and parameters differ from this template:\n{listed}\n\n"
+                          "The stack still holds its old template and parameters, so this is not \"nothing to deploy\".")
+        raise Stop(f"{name}: no resource changes, but the stored template and parameters differ and CloudFormation refused to store them "
+                   f"({'; '.join(parameters + template)}). The stack keeps its old definition and value; a later apply that keeps the previous value "
+                   "would send the old value under the new definition")
+    if template and refused:
+        ctx.write_summary(f"### {name}\nNothing to deploy: no resource or parameter changes. CloudFormation did not store this template's other differences "
+                          f"({'; '.join(template)}), so the stack keeps its older text.")
+    else:
+        ctx.write_summary(f"### {name}\nNothing to deploy: the template and parameters match the live stack.")
+    if ctx.confirm is not None:
+        ctx.out(f"{name}: no changes (change set deleted)")
+    return "unchanged"
+
+
+def gate_and_execute(ctx: Context, name: str, change_set: str, described: dict, importing: bool = False, note: str = "") -> str:
     """What happens to a created change set, in one place for every deploy path (a stack template, the app-shell CDK stack): the Remove/Replace
-    review (a violation deletes the change set unexecuted and stops), the typed confirmation in local mode (a refusal deletes it too), then execute and watch."""
+    review (a violation deletes the change set unexecuted and stops), the typed confirmation in local mode (a refusal deletes it too), then execute and watch.
+    `note` says what an empty table cannot: what else the change set changes (the stored template and parameters); it is printed before the question."""
     cloud = ctx.cloud
     violations, lines = review_changes(name, described.get("Changes", []), ctx.allowed, importing=importing)
     table = "| Action | Logical id | Type | Replacement |\n| --- | --- | --- | --- |\n" + "\n".join(lines)
+    if note:
+        table = f"{note}\n\n{table}"
+        if ctx.confirm is not None:
+            ctx.out(f"\n{name}: {note}")
     if violations:
         cloud.delete_change_set(name, change_set)
         ctx.write_summary(f"### {name}: STOPPED, nothing executed\n{table}\n\n" + "\n".join(f"- {v}" for v in violations) +
