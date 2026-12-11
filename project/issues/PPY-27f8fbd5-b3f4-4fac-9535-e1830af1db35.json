@@ -48,10 +48,17 @@
       "text": "Ryan Dec 10: search on shared stacks too, done properly now. Tracked as PPY-a1861c (one search document per tenant).",
       "created_at": "2026-12-11T03:50:46.981182Z",
       "comment_type": "default"
+    },
+    {
+      "id": "a10fab78-7d38-4a73-bd58-ee3e0c745a84",
+      "author": "home",
+      "text": "6.8.0 live on all five sites by 11:57 PM ET Dec 10 (#2463 included). CLI verified on TI and MoM: --limit 3 returns 3 rows, footer '3 shown'. Remaining for close: Ryan's connector check over MCP (and CLI on Shipped/Anth.us once signed in). #2468 (per-tenant search, PPY-a1861c) ships next release.",
+      "created_at": "2026-12-11T04:58:08.532214Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T20:48:35.325114Z",
-  "updated_at": "2026-12-11T03:50:46.981416Z",
+  "updated_at": "2026-12-11T04:58:08.532476Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
