@@ -352,7 +352,7 @@ A site's own procedure that turns an accepted Reference into a Story of the site
   name is checked against the site's list where the list can be read (`PAPYRUS_SITE_STATIC_DIR`), and otherwise only checked as a type name. An empty type takes the site's default.
 * `papyrus_reference(reference_id, max_characters)` reads one Reference: title, address, source, dates, corpus, curation status, stars, the curation summary and the first
   part of its captured text (`textTruncated` says when there is more). It is a read.
-* `papyrus_find_story(story)` finds a Story by lineage id or slug, in any stage, through the slug index (no scan), with its type, stage and front matter, or `found: false`.
+* `papyrus_find_story(story)` finds a Story by lineage id or slug, in any stage, through the slug index (no scan), with its type, stage, body and front matter (also as a JSON object, `frontMatterJson`, which a procedure decodes, changes and saves back: JSON is YAML), or `found: false`.
   A procedure that gives each Story a slug made from what identifies it (Shipped: maker, product and version) dedupes with one lookup, drafts included.
 * `papyrus_reference_associations(reference_id)` reads the knowledge base: the accepted Concepts a Reference names and the published Stories (every type) and References that share them, best first.
 * `papyrus_suggest_story_rating(story, stars, author_label)` suggests three or four stars, or five as a candidate, beside a Story's rating, and asks the gate for `ratings_suggest`
