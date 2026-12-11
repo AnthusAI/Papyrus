@@ -32,24 +32,33 @@ class StaffDiscovery:
     #: A ``SearchDocumentReader`` (or a stand-in), set by the hosted tools function; None reads the signed-in person's storage bucket (the command line).
     search_store: Any = None
 
-    def story_list(self, principal, *, stage=None, status=None, type=None, section=None, minStars=None, since=None, includeArchived=False, language=None,
-                   sort="quality", limit=20, nextToken=None) -> dict:
-        return self._discover(principal, "stories", None, dict(stage=stage, status=status, type=type, section=section, minStars=minStars, since=since,
-                                                             includeArchived=includeArchived, language=language), sort, limit, nextToken)
+    def story_list(self, principal, *, stage=None, status=None, type=None, since=None, limit=20, nextToken=None) -> dict:
+        from .story_reference_list import story_list_page
+
+        self._require_staff(principal)
+        return story_list_page(self.client, stage=stage, status=status, type=type, since=since, limit=limit, next_token=nextToken)
 
     def story_search(self, principal, *, query, stage=None, status=None, type=None, section=None, minStars=None, since=None, includeArchived=False,
                      language=None, sort="quality", limit=20, nextToken=None) -> dict:
         return self._discover(principal, "stories", query, dict(stage=stage, status=status, type=type, section=section, minStars=minStars, since=since,
                                                               includeArchived=includeArchived, language=language), sort, limit, nextToken)
 
-    def reference_list(self, principal, *, status=None, section=None, minStars=None, minPrediction=None, since=None, sort="quality", limit=20,
-                       nextToken=None, backend=None) -> dict:
+    def reference_list(self, principal, *, status=None, since=None, sort=None, limit=20, nextToken=None, backend=None) -> dict:
+        from .story_reference_list import reference_list_page
+
         if backend is not None:   # --backend is the command line's choice of where to list from; the grammar takes it out before the tool runs
             from .command_runner import InvalidArgument
 
             raise InvalidArgument("Invalid argument: backend. It is only available on the command line.", field="backend")
-        return self._discover(principal, "references", None, dict(status=status, section=section, minStars=minStars, minPrediction=minPrediction, since=since),
-                              sort, limit, nextToken)
+        self._require_staff(principal)
+        self._reference_scope()
+        return reference_list_page(self.client, status=status, since=since, sort=sort, limit=limit, next_token=nextToken)
+
+    def _require_staff(self, principal) -> None:
+        from .command_runner import ToolForbidden
+
+        if not principal.is_operator and not ({group.lower() for group in claim_groups(self.groups)} & STAFF_GROUPS):
+            raise ToolForbidden("Finding Stories and References is for editors and admins.")
 
     def reference_search(self, principal, *, query, status=None, section=None, minStars=None, minPrediction=None, since=None, sort="quality", limit=20,
                          nextToken=None) -> dict:

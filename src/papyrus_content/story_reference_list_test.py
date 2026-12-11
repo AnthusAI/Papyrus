@@ -1,0 +1,96 @@
+import pytest
+
+from features_backend.fixtures.tool_session import call_tool
+from .command_runner import InvalidArgument, Principal, StaffReads, ToolForbidden, run_command
+from .hosted_commands import hosted_commands
+from .list_index_fakes import IndexOnlyClient, TrapSearchDocument
+
+EDITOR = Principal("staff", "someone", is_agent=True)
+
+
+def story(lineage, updated, **fields):
+    return {"id": f"{lineage}-v1", "lineageId": lineage, "versionState": "current", "type": "article", "stage": "published", "status": "published", "title": lineage,
+            "updatedAt": updated, "publishedAt": updated, **fields}
+
+
+def reference(lineage, arrived, **fields):
+    return {"id": f"{lineage}-v1", "lineageId": lineage, "versionState": "current", "title": lineage, "curationStatus": "pending", "feedArrivalAt": arrived, "updatedAt": arrived,
+            "sourceUri": f"https://example.org/{lineage}", **fields}
+
+
+def site(partitions, groups=("editor",)):
+    staff = StaffReads(IndexOnlyClient(partitions), single_publication=True)
+    staff.search_store, staff.groups = TrapSearchDocument(), frozenset(groups)
+    staff.available_commands = hosted_commands({"PAPYRUS_SEARCH_DOCUMENT_BUCKET": ""}, tenant=None, single_publication=True)
+    staff.site_names = frozenset({"x"})
+    return staff
+
+
+def test_stories_list_reads_only_the_version_state_index_and_never_the_search_document():
+    staff = site({("itemsByVersionStateForList", "current"): [story("b", "2026-12-02T00:00:00.000Z"), story("a", "2026-12-01T00:00:00.000Z"), story("page", "2026-11-01T00:00:00.000Z", type="page")]})
+    answer = call_tool(EDITOR, "papyrus", {"command": "stories list"}, staff=staff)["result"]
+    assert [row["lineageId"] for row in answer["stories"]] == ["b", "a"] and answer["sort"] == "recent"
+    assert [call[0] for call in staff.client.index_calls] == ["itemsByVersionStateForList"] and staff.client.other_calls == []
+
+
+def test_stories_list_reads_the_stage_index_and_the_type_status_index_and_pages_with_the_cursor():
+    rows = [story(f"s{n}", f"2026-12-0{9 - n}T00:00:00.000Z") for n in range(5)]
+    staff = site({("itemsByStageForList", "reporting"): rows, ("itemsByTypeStatusForList", "article#published"): rows})
+    first = run_command(EDITOR, "stories list", {"stage": "reporting", "limit": 2}, staff=staff)
+    second = run_command(EDITOR, "stories list", {"stage": "reporting", "limit": 2, "nextToken": first["nextToken"]}, staff=staff)
+    assert [row["lineageId"] for row in first["stories"] + second["stories"]] == ["s0", "s1", "s2", "s3"]
+    typed = run_command(EDITOR, "stories list", {"type": "article", "status": "published", "since": "2026-12-01"}, staff=staff)
+    assert typed["index"] == "itemsByTypeStatusForList" and staff.client.index_calls[-1][1:] == ("article#published", 20, None, "2026-12-01T00:00:00.000Z")
+
+
+def test_a_story_filter_no_index_serves_is_refused_and_points_to_search():
+    staff = site({})
+    for arguments in ({"stage": "reporting", "status": "draft"}, {"type": "article"}, {"status": "draft"}):
+        with pytest.raises(InvalidArgument, match="search"):
+            run_command(EDITOR, "stories list", arguments, staff=staff)
+    assert staff.client.index_calls == []
+
+
+def test_references_list_reads_the_feed_status_and_prediction_indexes_and_never_the_search_document():
+    feed, corpus = "references", "knowledge-corpus-site"
+    staff = site({("referencesByNewsroomFeedForList", feed): [reference("new", "2026-12-02T00:00:00.000Z"), reference("old", "2026-12-01T00:00:00.000Z", versionState="superseded")],
+                  ("referencesByCurationStatusKeyForList", f"{corpus}#accepted"): [reference("yes", "2026-12-02T00:00:00.000Z", curationStatus="accepted")],
+                  ("referencesByFeedStateAndPredictionForList", f"{corpus}#unrated"): [reference("likely", "2026-12-02T00:00:00.000Z", predictedAcceptProbability=0.9)]})
+    assert [row["lineageId"] for row in run_command(EDITOR, "references list", {}, staff=staff)["references"]] == ["new"]
+    assert [row["lineageId"] for row in run_command(EDITOR, "references list", {"status": "accepted"}, staff=staff)["references"]] == ["yes"]
+    answer = run_command(EDITOR, "references list", {"sort": "prediction"}, staff=staff)
+    assert [(row["lineageId"], row["prediction"]) for row in answer["references"]] == [("likely", 0.9)]
+    assert [call[0] for call in staff.client.index_calls] == ["referencesByNewsroomFeedForList", "referencesByCurationStatusKeyForList", "referencesByFeedStateAndPredictionForList"]
+
+
+def test_a_reference_filter_no_index_serves_is_refused_and_a_list_is_for_editors():
+    staff = site({})
+    with pytest.raises(InvalidArgument, match="search"):
+        run_command(EDITOR, "references list", {"sort": "prediction", "status": "accepted"}, staff=staff)
+    with pytest.raises(InvalidArgument, match="search"):
+        run_command(EDITOR, "references list", {"sort": "prediction", "since": "7d"}, staff=staff)
+    with pytest.raises(ToolForbidden, match="editors and admins"):
+        run_command(EDITOR, "stories list", {}, staff=site({}, groups=("reader",)))
+
+
+def test_the_list_queries_are_index_queries_never_a_scan():
+    from .graphql_authoring import LIST_INDEX_DEFINITIONS as INDEX_DEFINITIONS
+
+    for name in ("itemsByVersionStateForList", "itemsByStageForList", "itemsByTypeStatusForList", "referencesByNewsroomFeedForList", "referencesByCurationStatusKeyForList",
+                 "referencesByFeedStateAndPredictionForList"):
+        definition = INDEX_DEFINITIONS[name]
+        assert definition["field"].startswith(("listItemsBy", "listReferencesBy")) and definition["partitionKey"] and definition["sortKey"]
+
+
+def test_the_client_sends_one_newest_first_key_condition_query_and_returns_the_cursor():
+    from .graphql_authoring import PapyrusGraphQLAuthoringClient
+
+    sent = []
+    client = PapyrusGraphQLAuthoringClient.__new__(PapyrusGraphQLAuthoringClient)
+    client.tenant_id = None
+    client.graphql = lambda query, variables=None: sent.append((query, variables)) or {"listItemsByVersionStateAndUpdatedAt": {"items": [{"lineageId": "a"}, None], "nextToken": "next"}}
+    rows, token = client.index_page_newest_first("itemsByVersionStateForList", "current", limit=5, next_token="cursor", sort_at_least="2026-12-01T00:00:00.000Z")
+    assert rows == [{"lineageId": "a"}] and token == "next" and len(sent) == 1
+    query, variables = sent[0]
+    assert "listItemsByVersionStateAndUpdatedAt(versionState: $versionState, updatedAt: $sortBound, sortDirection: DESC" in query
+    assert variables == {"versionState": "current", "limit": 5, "nextToken": "cursor", "sortBound": {"ge": "2026-12-01T00:00:00.000Z"}}

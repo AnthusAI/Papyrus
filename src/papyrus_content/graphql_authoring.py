@@ -500,6 +500,11 @@ HEAD_INDEX_ROW_FIELDS = "id tenantId lineageId versionNumber versionState versio
 ITEM_DECK_ROW_FIELDS = "id tenantId lineageId versionNumber versionState type updatedAt deck metadata"
 ITEM_LANGUAGE_ROW_FIELDS = "id tenantId lineageId versionNumber versionState type updatedAt language languageGroupId"
 
+LIST_STORY_ROW_FIELDS = ("id tenantId lineageId versionNumber versionState type stage status section slug title headline deck language sourceLineageId "
+                         "starRating starRevision starRatedBy updatedAt publishedAt")
+LIST_REFERENCE_ROW_FIELDS = ("id tenantId lineageId versionNumber versionState corpusId title sourceUri medium curationStatus curationSectionId starRating starRatedBy "
+                             "feedArrivalAt createdAt predictedAcceptProbability predictionDecidedAt sourcePublishedAt captureState cardSummary updatedAt")
+
 INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     # A signed-in person's identity by their token's subject, to read their own profile's display name (signed_in_person.py). Global, never tenant-scoped.
     "userIdentitiesByCognitoSub": {"field": "userIdentityByCognitoSub", "partitionKey": "cognitoSub", "fields": "id userProfileId cognitoSub status"},
@@ -807,6 +812,20 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
         "fields": REFERENCE_ATTACHMENT_FIELDS,
         "partitionType": "ID",
     },
+}
+
+
+# The indexes `stories list` and `references list` page newest first (src/papyrus_content/story_reference_list.py), each with only the fields a list row shows. They are kept
+# apart from INDEX_DEFINITIONS so that no query field has two definitions there.
+LIST_INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
+    "itemsByVersionStateForList": {"field": "listItemsByVersionStateAndUpdatedAt", "partitionKey": "versionState", "sortKey": "updatedAt", "fields": LIST_STORY_ROW_FIELDS},
+    "itemsByStageForList": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "sortKey": "updatedAt", "fields": LIST_STORY_ROW_FIELDS},
+    "itemsByTypeStatusForList": {"field": "listItemsByTypeStatusAndPublishedAt", "partitionKey": "typeStatus", "sortKey": "publishedAt", "fields": LIST_STORY_ROW_FIELDS},
+    "referencesByNewsroomFeedForList": {"field": "listReferencesByNewsroomFeedAndCreatedAt", "partitionKey": "newsroomFeedKey", "sortKey": "createdAt", "fields": LIST_REFERENCE_ROW_FIELDS},
+    "referencesByCurationStatusKeyForList": {"field": "listReferencesByCurationStatusKeyAndUpdatedAt", "partitionKey": "curationStatusKey", "sortKey": "updatedAt",
+                                            "fields": LIST_REFERENCE_ROW_FIELDS},
+    "referencesByFeedStateAndPredictionForList": {"field": "listReferencesByFeedStateAndPrediction", "partitionKey": "feedStateKey", "sortKey": "predictionSortKey",
+                                                  "fields": LIST_REFERENCE_ROW_FIELDS},
 }
 
 
@@ -1455,6 +1474,21 @@ class PapyrusGraphQLAuthoringClient:
             next_token = connection.get("nextToken")
             if not next_token:
                 return
+
+    def index_page_newest_first(self, index_name: str, key_value: str, *, limit: int, next_token: str | None = None,
+                                sort_at_least: str | None = None) -> tuple[list[dict[str, Any]], str | None]:
+        """One page of an index partition by its sort key, newest (largest) first, and the cursor of the next page (None at the end). ``sort_at_least`` keeps
+        only the rows whose sort value is at or after it, a key condition: no row before it is read."""
+        definition = LIST_INDEX_DEFINITIONS[index_name]
+        bounded = sort_at_least is not None
+        query = _newest_first_query(
+            definition["field"], definition["partitionKey"], definition["fields"], definition.get("partitionType", "String"), definition["sortKey"] if bounded else None
+        )
+        variables: dict[str, Any] = {definition["partitionKey"]: key_value, "limit": limit, "nextToken": next_token}
+        if bounded:
+            variables["sortBound"] = {"ge": sort_at_least}
+        connection = self.graphql(query, variables).get(definition["field"]) or {}
+        return [entry for entry in connection.get("items") or [] if entry], connection.get("nextToken")
 
     def list_assignments_by_queue_status_and_priority(self, queue_status_key: str) -> list[dict[str, Any]]:
         return self.list_by_index("assignmentsByQueueStatusAndPriority", queue_status_key)

@@ -1,6 +1,6 @@
 @backend @search
 Feature: Editors list and search Stories and References best first from the site's search document
-  `papyrus stories list`, `stories search`, `references list` and `references search` answer from a per-site document in the storage bucket, kept current by a
+  `papyrus stories search` and `references search` answer from a per-site document (the lists read table indexes: list-from-indexes.feature; the steps here ask for "the list" with a search for the word every fixture title has) in the storage bucket, kept current by a
   stream consumer. They rank by what people and the Cyclotron think of an item and by how fresh it is, never show the text, and never scan a table. Everything
   here runs against an in-memory bucket and the real consumer, reader and command line; nothing reaches a real site.
 

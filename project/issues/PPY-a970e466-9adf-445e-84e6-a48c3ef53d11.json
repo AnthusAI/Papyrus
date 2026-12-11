@@ -3,7 +3,7 @@
   "title": "Anth.us: bump to Papyrus 6.6.2 and turn on the newsroom MCP server",
   "description": "Ryan needs to write Anth.us articles from an AI client over MCP. Bring AnthusAI/Anth.us-web from Papyrus 5.167.0 to 6.6.2 and enable cms.mcp (four public clients: antigravity, claude, claude-code, codex; renewableStaff as on MoM, Shipped, Distinctive). This deploy also closes the Anth.us side of PPY-2b04f9 (backend predates 5.176, so agent star and source-role writes fail).\n\nGherkin:\n  Scenario: A staff identity connects Claude to the Anth.us newsroom\n    Given the Anth.us app shell and backend are deployed with cms.mcp enabled\n    When an MCP client fetches https://newsroom.anth.us/.well-known/oauth-authorization-server\n    Then it gets the OAuth metadata for https://newsroom.anth.us/api/mcp\n    And an unauthenticated POST to /api/mcp is challenged with 401 and a resource metadata pointer\n  Scenario: The bump changes no published page set\n    When the site is rendered with 6.6.2 from the published content\n    Then it writes the same 410 files as 5.167 (162 sitemap URLs, 113 article pages)\n\nSite PR into develop, then release develop -> main (merge is deploy). App-shell change set applied by a person (typed confirmation).",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -25,8 +25,8 @@
     }
   ],
   "created_at": "2026-12-10T22:54:03.920827Z",
-  "updated_at": "2026-12-10T22:59:59.487366Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T00:09:01.170156Z",
+  "closed_at": "2026-12-11T00:09:01.169751Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",

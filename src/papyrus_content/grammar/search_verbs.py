@@ -4,6 +4,7 @@ This module has VERBS only (no GROUP): the verbs belong to the stories and refer
 document (``papyrus_content.search_document``); none scans a table.
 """
 from ..command_registry import PAGE_HELP, QUERY, Verb
+from ..story_reference_list import REFERENCE_LIST_HELP, STORY_LIST_HELP
 
 _STORY_HELP = ("By default human star ratings and freshness count together: a Story loses half its freshness every 7 days, and Stories rated 1 or 2 stars come "
                "after unrated ones. --sort recent, stars or quality picks one order. Spiked and retired Stories are left out unless --include-archived (or "
@@ -20,16 +21,17 @@ _REFERENCE_BACKEND_HELP = (" On the command line --backend local|cloud picks whe
 _FOUND = "Every word must appear; each row says whether it matched in the title or the text. "
 
 VERBS: tuple[Verb, ...] = (
-    Verb("stories:list", "stories", "list", "Discover", "List Stories best first.",
-         "List Stories best first. " + _STORY_HELP,
-         ("papyrus stories list --type post --min-stars 3 --since 7d", "papyrus stories list --stage reporting --sort recent")),
+    Verb("stories:list", "stories", "list", "Discover", "List Stories newest first.",
+         "List Stories newest first, read from the table indexes. " + STORY_LIST_HELP + " --since takes a date (2026-12-01) or a span (7d, 36h, 2w). " + PAGE_HELP,
+         ("papyrus stories list --stage reporting --since 7d", "papyrus stories list --type post --status published")),
     Verb("stories:search", "stories", "search", "Discover", "Find Stories by the words in any text field, best first.",
          "Find Stories by the words in their title, headline, dek, subtitle, blurb, address or text, best first. " + _FOUND + _STORY_HELP,
          ("papyrus stories search budget --sort recent", 'papyrus stories search "school board" --include-archived --language es-419'),
          positionals=(QUERY,)),
-    Verb("references:list", "references", "list", "Discover", "List References best first.",
-         "List References best first. " + _REFERENCE_HELP + _REFERENCE_BACKEND_HELP,
-         ("papyrus references list --status pending --min-prediction 0.7", "papyrus references list --sort prediction --limit 10"),
+    Verb("references:list", "references", "list", "Discover", "List References newest first.",
+         "List References newest first, read from the table indexes. " + REFERENCE_LIST_HELP + " --since takes a date (2026-12-01) or a span (7d, 36h, 2w). " + PAGE_HELP
+         + _REFERENCE_BACKEND_HELP,
+         ("papyrus references list --since 1d", "papyrus references list --sort prediction --limit 10"),
          cli_flags={"backend": "backend"}),
     Verb("references:search", "references", "search", "Discover", "Find References by the words in any text field, best first.",
          "Find References by the words in their title, authors, address, summary or captured text, best first. " + _FOUND + _REFERENCE_HELP,
@@ -40,8 +42,19 @@ VERBS: tuple[Verb, ...] = (
 #: Flags the old commands had that no longer exist, by the words of the verb that replaced them: the unknown-flag error says so.
 RETIRED_FLAGS = {
     ("stories list", "bucket"): "is not available; see papyrus stories list --help.",
-    ("stories list", "max-stars"): "is not available; see papyrus stories list --help (--min-stars is the floor).",
-    ("stories list", "stars"): "is not available; see papyrus stories list --help (--min-stars is the floor).",
+    ("stories list", "max-stars"): "is not available; see papyrus stories search --help (--min-stars filters a search).",
+    ("stories list", "stars"): "is not available; see papyrus stories search --help (--min-stars filters a search).",
+    ("stories search", "bucket"): "is not available; see papyrus stories search --help.",
+    ("stories search", "max-stars"): "is not available; see papyrus stories search --help (--min-stars is the floor).",
+    ("stories search", "stars"): "is not available; see papyrus stories search --help (--min-stars is the floor).",
+    ("stories list", "min-stars"): "is not available on a list; ranked or multi-field discovery is papyrus stories search.",
+    ("stories list", "section"): "is not available on a list; ranked or multi-field discovery is papyrus stories search.",
+    ("stories list", "sort"): "is not available on a list (it is newest first); ranked discovery is papyrus stories search.",
+    ("stories list", "language"): "is not available on a list; ranked or multi-field discovery is papyrus stories search.",
+    ("stories list", "include-archived"): "is not available on a list; ranked or multi-field discovery is papyrus stories search.",
+    ("references list", "section"): "is not available on a list; ranked or multi-field discovery is papyrus references search.",
+    ("references list", "min-stars"): "is not available on a list; ranked or multi-field discovery is papyrus references search.",
+    ("references list", "min-prediction"): "is not available on a list; ranked or multi-field discovery is papyrus references search.",
     ("references search", "show"): "is not available; see papyrus references search --help (--status picks pending, accepted or rejected).",
     ("references search", "cursor"): "is not available; see papyrus references search --help (pass --next-token).",
     ("references create", "rating"): "is not available; see papyrus references create --help (--stars rates it, as in references set-rating).",

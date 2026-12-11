@@ -2,7 +2,7 @@
 
 Specifications: [the search chapter](../features_backend/search/README.md) lists the features that prove what this page describes, in reading order.
 
-`papyrus stories list`, `stories search`, `references list` and `references search` (on the hosted `papyrus` tool as well) answer from one
+`papyrus stories search` and `references search` (on the hosted `papyrus` tool as well) answer from one
 derived document per site, kept in the site's storage bucket. They do not scan a table, and they have no time budget to run out of. This page describes the
 document, how it is ranked, how fresh it is, how to build it, and who may read and write it (PPY-388a28, step c of PPY-6326a5).
 

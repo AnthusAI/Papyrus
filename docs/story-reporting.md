@@ -449,8 +449,8 @@ The other writers that still create Messages without a person (research and repo
 ## Reading it back
 
 ```bash
-papyrus stories list [--stage STAGE] [--section ID|SLUG|NAME] [--type article|post] [--min-stars N] [--since DATE|7d] [--include-archived] [--sort quality|recent|stars] [--limit N]
-papyrus stories search <words> [the same flags]
+papyrus stories list [--stage STAGE | --type article|post --status STATUS] [--since DATE|7d] [--limit N] [--next-token TOKEN]
+papyrus stories search <words> [--stage STAGE] [--status STATUS] [--type article|post] [--section ID|SLUG|NAME] [--min-stars N] [--since DATE|7d] [--include-archived] [--language CODE|all] [--sort quality|recent|stars] [--limit N]
 papyrus stories show <lineage> [--bucket day|week|none]
 papyrus stories set-rating <lineage> --version-id <version-id> --revision <revision> --stars <1-5> [--agent NAME] [--dry-run]
 papyrus stories clear-rating <lineage> --version-id <version-id> --revision <revision>
@@ -458,7 +458,7 @@ papyrus references show <reference lineage id or record id> [--corpus-key KEY]
 papyrus assignments show --assignment <id>
 ```
 
-`stories list` and `stories search` read the site's [search document](search-document.md), which holds one entry for each Story: its head version (`draft` until the Story is first published, then `current`; a replaced version is never a Story of its own), the same Stories the Stories board shows. Each row has the lineage id that `stories show` takes, the star rating, stage, status, section, type and dates, and never the text; the last line says `total N` and, while more remain, the `--next-token` that continues. They rank best first (star rating and freshness together; `--sort recent` or `stars` picks one), leave out spiked and retired Stories unless `--include-archived`, and list only originals in the site's main language unless `--language` says otherwise. The old `--stars`, `--max-stars`, `--bucket` and `--sort rank` are gone. The lineage ids of the References a Story cites are in `stories show`, which `references show` accepts.
+`stories list` reads the table indexes, newest first, and works on a site without a search document: every current Story, one `--stage`, or one `--type` with its `--status`. Ranked or multi-field discovery (section, stars, language, archived Stories) is `stories search`, which reads the site's [search document](search-document.md), which holds one entry for each Story: its head version (`draft` until the Story is first published, then `current`; a replaced version is never a Story of its own), the same Stories the Stories board shows. Each row has the lineage id that `stories show` takes, the star rating, stage, status, section, type and dates, and never the text; the last line says `total N` and, while more remain, the `--next-token` that continues. They rank best first (star rating and freshness together; `--sort recent` or `stars` picks one), leave out spiked and retired Stories unless `--include-archived`, and list only originals in the site's main language unless `--language` says otherwise. The old `--stars`, `--max-stars`, `--bucket` and `--sort rank` are gone. The lineage ids of the References a Story cites are in `stories show`, which `references show` accepts.
 
 `stories show` prints the latest version, how many versions exist, each stage move, every attached reference with its role, each Message on the Story's threads (`message`, time, `<author> (<kind>)`, summary; oldest first, active ones only) and each agent note (labelled `AI agent <name>`).
 

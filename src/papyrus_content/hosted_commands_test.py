@@ -61,8 +61,13 @@ def test_the_operator_commands_of_references_and_guidelines_are_offered_and_the_
 
 def test_the_search_commands_need_the_search_document_bucket():
     assert DISCOVERY <= offered()
-    assert not DISCOVERY & offered(bucket=False)
-    assert not DISCOVERY & offered(bucket=False, tenant="t", single=True, switch=True)
+    assert not {"stories search", "references search"} & offered(bucket=False)
+    assert not {"stories search", "references search"} & offered(bucket=False, tenant="t", single=True, switch=True)
+
+
+def test_the_lists_read_table_indexes_and_stay_offered_without_the_search_document_bucket():
+    assert {"stories list", "references list"} <= offered(bucket=False)
+    assert {"stories list", "references list"} <= offered(bucket=False, tenant="t", single=True, switch=True)
 
 
 def test_save_and_request_publish_need_their_switches_and_request_needs_no_tenant():

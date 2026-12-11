@@ -32,6 +32,8 @@ STORY_DISCOVERY = {"stage": STAGE, "status": STRING, "type": {"type": "string", 
 REFERENCE_DISCOVERY = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "section": STRING, "minStars": STARS,
                        "minPrediction": {"type": "number", "minimum": 0, "maximum": 1}, "since": STRING,
                        "sort": {"type": "string", "enum": ["quality", "recent", "stars", "prediction"]}, **PAGE}
+STORY_LIST = {"stage": STAGE, "status": STRING, "type": {"type": "string", "enum": ["article", "post"]}, "since": STRING, **PAGE}
+REFERENCE_LIST = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "since": STRING, "sort": {"type": "string", "enum": ["recent", "prediction"]}, **PAGE}
 # --- end ranked discovery ---
 
 STORY_FLAG = {"lineageId": "story"}
@@ -207,8 +209,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              {"state": {"type": "string", "enum": ["proposed", "accepted", "rejected", "all"]}, "concept": STRING, **PAGE}, operator_extra={"all": {"type": "boolean"}}),
     # --- end references and knowledge ---
     # --- ranked discovery (PPY-388a28): reached only through the grammar ---
-    _command("stories", "list", STAFF, "story_list", None, STORY_DISCOVERY),
-    _command("references", "list", STAFF, "reference_list", None, REFERENCE_DISCOVERY,
+    _command("stories", "list", STAFF, "story_list", None, STORY_LIST),
+    _command("references", "list", STAFF, "reference_list", None, REFERENCE_LIST,
              operator_extra={"backend": STRING}),   # command line only: --backend local lists the local pod (legacy-routes slice)
     # --- end ranked discovery ---
     _command("reader", "comment", READER, "reader_comment", {"subject": STRING, "body": STRING}, {"parent": STRING, "ratingContext": {"type": "object"}}, cli_available=False, writes="writes", description="Comment on a subject under the site's reader policy."),
