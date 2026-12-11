@@ -78,6 +78,7 @@ class Services:
     dynamodb: Any = None
     item_table: str = ""
     activity_table: str = ""
+    media_table: str = ""
     suppression_refresh: Callable[[str], dict] | None = None
     invalidation_complete: Callable[[str, str], bool] | None = None
     media_bucket: str | None = None
@@ -142,6 +143,7 @@ def _refusal(code: str, message: str, details: dict | None = None) -> dict:
 
 
 def _from_exception(error: Exception) -> dict:
+    from .mcp_story_transaction import MISSING_PICTURE, TOO_MANY_PICTURES
     from .publishing import PublishError
 
     if isinstance(error, PublishError):
@@ -152,8 +154,9 @@ def _from_exception(error: Exception) -> dict:
         text = str(error)
         if text.startswith(STALE_VERSION) or text.startswith("stale_revision"):
             return _refusal(STALE_VERSION, "The Story changed since you read it. Read it again and retry with the new version-id and revision.")
-        if "Drafts with images" in text:
-            return _refusal("has-images", "This Story's text has pictures, which cannot be revised through this command yet.")
+        for code, marker in (("picture-not-stored", MISSING_PICTURE), ("too-many-pictures", TOO_MANY_PICTURES)):
+            if text.startswith(marker):
+                return _refusal(code, text.split(": ", 1)[1])
         return _refusal("refused", text)
     raise error
 
@@ -413,7 +416,7 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
     def persist(lineage_id: str, current_id: str, record: dict) -> None:
         try:
             persist_agent_story_version(client, services.item_table, services.dynamodb, lineage_id, current_id, updated_at, record,
-                                       activity_table=services.activity_table)
+                                       activity_table=services.activity_table, media_table=services.media_table)
         except ValueError as error:
             if str(error).startswith(STALE_VERSION):
                 raise Refused(STALE_VERSION, "The Story changed since you read it. Read it again and retry with the new version-id and revision.") from error
@@ -421,7 +424,7 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
 
     record = save_story_version(client, lineage, front_matter_yaml=front_matter, body_markus=row.get("bodyMarkus") or "", actor=caller.actor,
                                 change_reason=arguments.get("reason") or "metadata updated", item_type=item_type, overrides=overrides,
-                                expected_current_id=row["id"], atomic_persist=persist, skip_media=True, now=_now(services))
+                                expected_current_id=row["id"], atomic_persist=persist, now=_now(services))
     published = _is_published(client, lineage)
     answer = {"changed": True, "lineageId": lineage, "versionId": record["id"], "versionNumber": record["versionNumber"], "revision": _revision_after(client, record["id"])}
     if published and ("slug" in overrides and overrides["slug"] != row.get("slug") or section != row.get("section") or item_type):

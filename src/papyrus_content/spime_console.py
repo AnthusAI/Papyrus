@@ -38,7 +38,7 @@ def save_console_revision(client, existing, fields: ItemFields, *, actor, reason
     def persist(lineage, previous, following):
         persist_agent_story_version(client, os.environ["PAPYRUS_ITEM_TABLE"], boto3.client("dynamodb"), lineage, previous,
                                     existing["updatedAt"], following, activity_table=os.environ["PAPYRUS_STORY_ACTIVITY_TABLE"],
-                                    carry_media_after_commit=True)
+                                    media_table=os.environ.get("PAPYRUS_MEDIA_ASSET_TABLE", ""))
     return save_story_version(client, lineage, front_matter_yaml=fields.front_matter_yaml, body_markus=fields.body_markus,
                               actor=actor, change_reason=reason, item_type=fields.type, overrides={"section": fields.section,
                               "slug": fields.slug, "aliases": fields.aliases}, expected_current_id=existing["id"], atomic_persist=persist)

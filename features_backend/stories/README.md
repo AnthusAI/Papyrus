@@ -41,6 +41,7 @@ Editors and agents reach Stories through one command grammar, and the lists matc
 - [Machine processes write no Messages](messages-only-from-people-writers.feature)
 - [A Story can hold several variations to choose from](story-variations.feature)
 - [Basic content measurements of a Story](story-measurements.feature)
+- [A Story with pictures is saved through the site](story-save-keeps-pictures.feature)
 
 ## Assignments hand work between responsibilities
 
