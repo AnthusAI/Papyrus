@@ -288,7 +288,12 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     except ToolForbidden as error:
         raise _failure("forbidden", str(error), verb) from None
     except ToolError as error:
-        raise _failure(error.code, error.message, verb) from None
+        failure = _failure(error.code, error.message, verb)
+        if hasattr(error, "finding"):   # the guidance tripwire's refusal carries the hint that names what to read (PPY-c2747f)
+            from .hints import Facts, select
+
+            failure.hints = select(Facts(verb.words, parsed.arguments, result=error.finding, error=error.code, surface="cli", is_agent=principal.is_agent))
+        raise failure from None
     except GraphQLRequestError as error:
         raise _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1) from None
     from .hints import Facts, select
@@ -305,6 +310,7 @@ class _Failure(Exception):
     def __init__(self, error: CommandLineError, exit_code: int):
         super().__init__(error.message)
         self.error, self.exit_code = error, exit_code
+        self.hints: list[dict] = []
 
 
 def _failure(code: str, message: str, verb: Verb, *, exit_code: int = 1) -> _Failure:
@@ -354,12 +360,15 @@ def run(args: list[str], *, enforce_root_guard: Callable[[list[str]], None] | No
     except CommandLineError as error:
         return _report(error, 2, as_json, out, err)
     except _Failure as failure:
-        return _report(failure.error, failure.exit_code, as_json, out, err)
+        return _report(failure.error, failure.exit_code, as_json, out, err, failure.hints)
 
 
-def _report(error: CommandLineError, code: int, as_json: bool, out: TextIO, err: TextIO) -> int:
+def _report(error: CommandLineError, code: int, as_json: bool, out: TextIO, err: TextIO, hints: list[dict] | None = None) -> int:
+    """A refusal: the envelope (with its hints) on --json, else the message, the usage line and one hint line each, on standard error."""
+    from .hints import text_lines
+
     if as_json:
-        print(json.dumps(error.envelope(), indent=2, ensure_ascii=False), file=out)
+        print(json.dumps({**error.envelope(), **({"hints": hints} if hints else {})}, indent=2, ensure_ascii=False), file=out)
     else:
-        print(f"{error.message}\nUsage: {error.usage}", file=err)
+        print("\n".join([error.message, f"Usage: {error.usage}", *text_lines(hints or [])]), file=err)
     return code

@@ -64,3 +64,31 @@
   kind: recommended
   command: "papyrus images style resolve --story {story} --use cover --image-type {image_type}"
   why: "The visual style for this image type in this Story's section; the picture should follow it."
+
+# The tripwire (hints/tripwire.py): a picture put on a Story without the guidance for it. One required hint, on the write's answer or on its refusal.
+- id: tripwire.figure
+  after: [images candidates create, images apply, stories save-revision, stories save-revision-from-files, figures variants save-revision]
+  "on": either
+  error: guidance_required
+  when: figure_guidance_not_read
+  kind: required
+  command: "papyrus figures rules show --with-design-system"
+  why: "This figure was saved without a check against this site's figure rules (version {rules}) and design system (version {design})."
+
+- id: tripwire.design-changed
+  after: [images candidates create, images apply, stories save-revision, stories save-revision-from-files, figures variants save-revision]
+  "on": either
+  error: guidance_required
+  when: design_system_changed
+  kind: required
+  command: "papyrus figures rules show --with-design-system"
+  why: "The design system changed since you read it (version {read}, now {design})."
+
+- id: tripwire.image
+  after: [images candidates create, images apply, stories save-revision, stories save-revision-from-files, figures variants save-revision]
+  "on": either
+  error: guidance_required
+  when: image_guidance_not_read
+  kind: required
+  command: "papyrus images style resolve --story {story} --use cover"
+  why: "This picture was saved without the visual style for this Story's section (image guidelines version {image})."

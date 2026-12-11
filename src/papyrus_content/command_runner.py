@@ -57,6 +57,17 @@ class SearchNotBuilt(Unavailable):
     """The site has no search document yet (``mcp_discovery``): an operator builds it once."""
 
 
+class GuidanceRequired(ToolError):
+    """The site's ``requireGuidanceReceipt`` setting refused an agent's picture write that quoted no receipt for the current guidance (hints/tripwire.py).
+    ``finding`` holds the facts the refusal's hint is built from; nothing was written."""
+    code = "guidance_required"
+
+    def __init__(self, finding: dict):
+        super().__init__("This site requires a receipt for the current picture guidance before an agent puts a picture on a Story; nothing was saved. "
+                         "Read the guidance the hint names, then quote its receipt with --guidance.", field="guidance")
+        self.finding = finding
+
+
 class StaleRevision(ToolError):
     code = "stale_revision"
 
@@ -181,7 +192,18 @@ def run_command(principal: Principal, verb: "Verb | str", arguments: dict, *, st
         staff.guidance_receipts = tuple(quoted)
     except AttributeError:   # a test's stand-in staff that takes no attributes
         pass
+    # --- the picture-guidance tripwire (PPY-c2747f): an agent's write that puts a picture on a Story without its guidance warns, or is refused where the site says so ---
+    from .hints import tripwire
+
+    try:
+        missing = tripwire.check(principal, found.words, arguments, list(quoted), staff)
+    except Exception:   # noqa: BLE001 - the tripwire is advice unless the site makes it a rule; a site fact it cannot read leaves the write alone
+        missing = None
+    if missing is not None and tripwire.required(staff):
+        raise GuidanceRequired(missing)
     result = _dispatch(principal, found.command, {**arguments, **found.fixed}, staff=staff, words=found.words)
+    if missing is not None:
+        result = tripwire.with_warning(result, missing)
     return with_receipt(found.words, arguments, result)
 
 
