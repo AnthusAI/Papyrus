@@ -41,6 +41,11 @@ Feature: The time-bucketed quality ranking is one specified module
     When the ranking is made today and the day before
     Then it follows every newer Reference today and precedes the older window the day before
 
+  Scenario: An updated Story counts as new
+    Given a Story first published three weeks ago and updated today, and a four-star Story published two days ago
+    When the Stories are listed newest first and ranked with day windows
+    Then the updated Story comes first both times
+
   Scenario: A subset keeps the order
     Given a ranked list of Stories
     When a section filter is applied to it

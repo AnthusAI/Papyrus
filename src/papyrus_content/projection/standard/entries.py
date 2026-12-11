@@ -123,8 +123,13 @@ class StandardEntry:
         return self.key is not None and not self.noindex and not self.below_floor and (self.section is None or self.section.sitemap)
 
     @property
+    def recency(self) -> str:
+        """The day every listing orders and buckets by: the last update (Ryan, 2026-12-11: an updated Story counts as new), else the publish date."""
+        return max(self.updated or "", self.date or "")
+
+    @property
     def sort_key(self) -> tuple:
-        return (self.date, self.updated, self.slug)
+        return (self.recency, self.date, self.slug)
 
     def fingerprint(self, *, full: bool = False) -> list:
         """What a listing card renders from. ``full`` is for pages a hook composes: every field, plus the raw front matter."""
@@ -164,6 +169,13 @@ def is_id_addressed(summary: ItemSummary, section: SectionConfig | None, setting
         and is_story_item_type(summary.type)
         and summary.type not in settings.wiki.types
     )
+
+
+def updated_day(front_matter: Mapping, summary: ItemSummary, date: str) -> str:
+    """The day the Story last changed: an ``updated`` the author wrote, else when its live version was published (``versionPublishedAt``), else its first
+    publication, else its ``date``."""
+    return (calendar_date(first_text(front_matter, UPDATED_FIELDS)) or calendar_date(getattr(summary, "version_published_at", None))
+            or calendar_date(summary.published_at) or date)
 
 
 def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: UrlPolicy, derive=None, accept=None) -> StandardEntry | None:
@@ -206,7 +218,7 @@ def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: 
         and key is not None
     )
     date = calendar_date(front_matter.get("date")) or calendar_date(summary.published_at)
-    updated = calendar_date(first_text(front_matter, UPDATED_FIELDS)) or calendar_date(summary.published_at) or date
+    updated = updated_day(front_matter, summary, date)
     details = authors_of(front_matter)
     image = first_text(front_matter, IMAGE_FIELDS) or None
     return StandardEntry(
@@ -242,17 +254,18 @@ def order_of(entry: "StandardEntry") -> tuple:
 
 
 def newest_first(entries) -> list[StandardEntry]:
-    return sorted(entries, key=lambda entry: (entry.date, entry.updated, entry.slug), reverse=True)
+    """The most recently updated first (``StandardEntry.recency``), then the newest publish date, then the slug."""
+    return sorted(entries, key=lambda entry: (entry.recency, entry.date, entry.slug), reverse=True)
 
 
 def sorted_by(entries, sort: str = "date", ties: str = "slug-desc") -> list[StandardEntry]:
-    """``entries`` in a collection's or include's order: newest first (equal dates by slug), by front matter ``order``, or by title."""
+    """``entries`` in a collection's or include's order: most recently updated first (equal days by slug), by front matter ``order``, or by title."""
     if sort == "order":
         return sorted(entries, key=order_of)
     if sort == "title":
         return sorted(entries, key=lambda entry: entry.title.casefold())
-    if ties == "slug-asc":  # the date alone decides; a stable sort keeps the slug order among equal dates, also when reversed
-        return sorted(sorted(entries, key=lambda entry: entry.slug), key=lambda entry: entry.date, reverse=True)
+    if ties == "slug-asc":  # the day alone decides; a stable sort keeps the slug order among equal days, also when reversed
+        return sorted(sorted(entries, key=lambda entry: entry.slug), key=lambda entry: entry.recency, reverse=True)
     return newest_first(entries)
 
 

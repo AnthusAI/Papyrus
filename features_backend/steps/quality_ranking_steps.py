@@ -161,3 +161,23 @@ def one_implementation(context):
     own = {"rank", "rank_in_buckets", "in_windows", "rolling_age", "valid_stars", "utc_today", "_tier"}
     for module in (story_order, ordering, home_page_blocks):
         assert not own & defined_functions(module), (module.__name__, own & defined_functions(module))
+
+
+@given("a Story first published three weeks ago and updated today, and a four-star Story published two days ago")
+def updated_and_newer(context):
+    from papyrus_content.projection.standard import recency_test
+    context.updated_story = recency_test.entry("updated", "2026-11-20T09:00:00Z", "2026-12-11T08:00:00Z")
+    context.newer_story = recency_test.entry("newer", "2026-12-09T09:00:00Z")
+
+
+@when("the Stories are listed newest first and ranked with day windows")
+def list_and_rank_by_day(context):
+    from papyrus_content.projection.standard import entries, recency_test
+    stories = [context.newer_story, context.updated_story]
+    context.orders = [[found.slug for found in entries.newest_first(stories)],
+                      [found.slug for found in story_order.rank_entries(stories, {"newer": 4}, "day", recency_test.AS_OF)]]
+
+
+@then("the updated Story comes first both times")
+def updated_first(context):
+    assert all(order[0] == "updated" for order in context.orders), context.orders

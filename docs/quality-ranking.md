@@ -10,7 +10,7 @@ For each item: its **stars** (a whole number 1 to 5, anything else is unrated), 
 
 Rolling, in UTC, counted back from the as-of day. `week` is the last seven days, the seven before that, and so on; `day` is the last day, the day before, and so on (`rolling_age` gives the window number, 0 the newest). The newest window comes first and every item of an older window follows every item of a newer one. An item dated after the as-of day is in window 0; an item with no usable date is in the oldest window.
 
-**The bucket date** is the date the consumer already orders by: for a Story its front-matter date, else when it was published (`entry.date`); for a Reference when it was accepted, and for one with no accepted time (a recommended one) its arrival, and with neither the oldest window (`home_page/ordering.bucket_moment`).
+**The bucket date** is the date the consumer already orders by: for a Story the day it last changed (`entry.recency`: an `updated` the author wrote, else when its live version was published, else its front-matter date or first publication), so an updated Story counts as new (Ryan, 2026-12-11); for a Reference when it was accepted, and for one with no accepted time (a recommended one) its arrival, and with neither the oldest window (`home_page/ordering.bucket_moment`).
 
 ## Order inside a window
 
