@@ -116,6 +116,26 @@ def step_drain(context) -> None:
     handler.handler({"projectionTask": {"task": "drain"}}, None)
 
 
+@when("the pass's own task runs")
+def step_pass_task(context) -> None:
+    handler.handler({"projectionTask": context.pass_task}, None)
+
+
+@given("the next item-pages part fails")
+def step_part_fails(context) -> None:
+    patcher = mock.patch.object(handler, "project_item_pages", side_effect=RuntimeError("GraphQL request failed: 10000 millis"))
+    patcher.start()
+    context.add_cleanup(patcher.stop)
+    context.tasks_before = len(context.parts_case.scheduled)
+
+
+@then("the pass is asked for again as an item-pages task, never as a story")
+def step_retried_as_pass(context) -> None:
+    retries = context.parts_case.scheduled[context.tasks_before:]
+    assert {"task": "item-pages"} in retries, retries
+    assert not any(task.get("itemId") == PASS for task in retries), retries
+
+
 @then("the story is built first and the pass after it")
 def step_story_first(context) -> None:
     assert context.parts_case.projected == ["story-2", PASS], context.parts_case.projected

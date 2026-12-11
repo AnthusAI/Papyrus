@@ -379,6 +379,24 @@ class AsynchronousPublishTest(LockTableCase):
         handler.handler({"projectionTask": {"task": "drain"}}, None)
         self.assertEqual(self.projected, ["story-2", "__item-pages__"])
 
+    def test_the_item_pages_task_builds_queued_stories_before_its_part(self) -> None:
+        self.fake_item_pages()
+        published_story(self.client, "story-2")
+        handler.schedule_item_pages(None)
+        task = self.scheduled[0]
+        self.queue("story-2")
+        handler.handler({"projectionTask": task}, None)
+        self.assertEqual(self.projected, ["story-2", "__item-pages__"])
+
+    def test_a_failed_item_pages_part_in_a_drain_is_retried_as_the_pass(self) -> None:
+        handler.schedule_item_pages(None)
+        before = len(self.scheduled)
+        with mock.patch.object(handler, "project_item_pages", side_effect=RuntimeError("timeout")):
+            handler.handler({"projectionTask": {"task": "drain"}}, None)
+        retries = self.scheduled[before:]
+        self.assertIn({"task": "item-pages"}, retries)
+        self.assertFalse([task for task in retries if task.get("itemId") == "__item-pages__"])
+
     def test_an_item_pages_part_out_of_time_lets_go_and_the_next_part_goes_on_where_it_stopped(self) -> None:
         self.fake_item_pages(stop_at="story-5")
         handler.schedule_item_pages(None)
