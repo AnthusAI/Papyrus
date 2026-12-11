@@ -151,6 +151,14 @@
     {
       "fingerprint": "ca01fdc83989",
       "reason": "PPY-df594e: the asset bucket is versioned and CloudFormation's AWS::BedrockAgentCore::Runtime create handler asks for s3:GetObjectVersion; same prefix, read only."
+    },
+    {
+      "fingerprint": "9c992fb54631",
+      "reason": "PPY-df594e: CreateAgentRuntime authorizes its dependent CreateAgentRuntimeEndpoint (the DEFAULT endpoint) in the same request, against runtime/* before the runtime has an id; the first create rolled back on it (stack-deploy run 48844161043). Held to the Papyrus request tag like CreateAgentRuntime."
+    },
+    {
+      "fingerprint": "26158df12b0e",
+      "reason": "PPY-df594e: CloudFormation's AWS::BedrockAgentCore::Runtime create handler lists CreateWorkloadIdentity; a workload identity not yet named is allowed under the default directory only with the Papyrus request tag."
     }
   ]
 }
