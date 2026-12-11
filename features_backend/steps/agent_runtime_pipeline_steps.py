@@ -127,6 +127,11 @@ def step_cloudformation_reads_versions(context):
     checks.test_cloudformation_may_read_any_version_of_the_zips()
 
 
+@then("every call CloudFormation's runtime handler makes on create, update and delete is allowed, and one on a runtime with no id yet only with the Papyrus tag")
+def step_runtime_handler_calls_allowed(context):
+    checks.test_every_call_the_runtime_handler_makes_is_allowed_and_a_create_only_with_the_papyrus_tag()
+
+
 @given("the release configuration for the runtime")
 def step_release_configuration_for_the_runtime(context):
     assert (checks.PIPELINE / "stacks.json").is_file()

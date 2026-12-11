@@ -37,6 +37,7 @@ Feature: The agent runtime is packaged, described in Git and created by the rele
   Scenario: The pipeline may manage that one runtime and no other
     Given the pipeline's roles
     Then CloudFormation may manage the runtime by its name and create one only with the Papyrus tag
+    And every call CloudFormation's runtime handler makes on create, update and delete is allowed, and one on a runtime with no id yet only with the Papyrus tag
 
   Scenario: The release creates the runtime's stack and moves no site by itself
     Given the release configuration for the runtime
