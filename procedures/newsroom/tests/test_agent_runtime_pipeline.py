@@ -182,6 +182,67 @@ def test_the_pipeline_may_manage_that_one_runtime_and_its_stack():
     assert roles_text.count("stack/papyrus-agent-runtime/*") == 3
 
 
+ASSET_BUCKET = "arn:${AWS::Partition}:s3:::cdk-*-assets-${AWS::AccountId}-${AWS::Region}"
+ZIP_PREFIX = "papyrus-monitoring/"
+
+
+def role_that_runs_the_builds() -> str:
+    """The role the stack-deploy job assumes before it runs stack_deploy.py deploy, which runs each stack's build script with --upload."""
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "stack-deploy.yml").read_text(encoding="utf-8"))
+    for job in workflow["jobs"].values():
+        steps = job.get("steps", [])
+        if any("stack_deploy.py deploy" in step.get("run", "") for step in steps):
+            roles = [step["with"]["role-to-assume"] for step in steps if "role-to-assume" in step.get("with", {})]
+            assert len(roles) == 1, roles
+            return roles[0].rsplit("role/", 1)[1]
+    raise AssertionError("no job of stack-deploy.yml runs stack_deploy.py deploy")
+
+
+def statements_of_the_role_named(name: str) -> list[dict]:
+    for resource in template(PIPELINE_ROLES_TEMPLATE)["Resources"].values():
+        if resource["Type"] == "AWS::IAM::Role" and resource["Properties"].get("RoleName") == name:
+            return [statement for policy in resource["Properties"].get("Policies", []) for statement in policy["PolicyDocument"]["Statement"]]
+    raise AssertionError(f"no pipeline role is named {name}")
+
+
+def test_the_role_that_uploads_the_zips_may_list_their_prefix_and_no_more():
+    # Without ListBucket, S3 answers a HeadObject on a key that is not there with 403, not 404, so build_package.already_uploaded() refused the
+    # first upload of every new zip (the first create of papyrus-agent-runtime, stack-deploy run 48788500149). It must stay a 403 for anything else.
+    statements = statements_of_the_role_named(role_that_runs_the_builds())
+    listing = [statement for statement in statements if "s3:ListBucket" in _as_actions(statement)]
+    assert len(listing) == 1
+    assert listing[0]["Effect"] == "Allow" and _as_actions(listing[0]) == ["s3:ListBucket"]
+    assert listing[0]["Resource"] == {"Sub": ASSET_BUCKET}
+    assert listing[0]["Condition"] == {"StringLike": {"s3:prefix": f"{ZIP_PREFIX}*"}}
+    writes = [statement for statement in statements if "s3:PutObject" in _as_actions(statement)]
+    assert [statement["Resource"] for statement in writes] == [{"Sub": f"{ASSET_BUCKET}/{ZIP_PREFIX}*"}]
+
+
+def test_a_check_that_is_refused_is_never_taken_for_a_missing_zip():
+    class Forbidden:
+        returncode = 254
+        stdout = ""
+        stderr = "An error occurred (403) when calling the HeadObject operation: Forbidden"
+
+    try:
+        build_package.already_uploaded("bucket", "key", run=lambda command, **kw: Forbidden())
+    except build_package.BuildRefused:
+        return
+    raise AssertionError("a 403 on the upload check was taken for a zip that is not there")
+
+
+def test_cloudformation_may_read_any_version_of_the_zips():
+    policy = template(PIPELINE_ROLES_TEMPLATE)["Resources"]["ComputeAndIdentityPolicy"]["Properties"]["PolicyDocument"]
+    by_sid = {statement["Sid"]: statement for statement in policy["Statement"]}
+    assert _as_actions(by_sid["ReadTheZipsTheFunctionsRunFrom"]) == ["s3:GetObject", "s3:GetObjectVersion"]
+    assert by_sid["ReadTheZipsTheFunctionsRunFrom"]["Resource"] == {"Sub": f"{ASSET_BUCKET}/{ZIP_PREFIX}*"}
+
+
+def _as_actions(statement: dict) -> list[str]:
+    actions = statement["Action"]
+    return actions if isinstance(actions, list) else [actions]
+
+
 def test_the_release_feeds_the_runtime_from_the_runner_and_monitoring_stacks_and_names_no_site():
     stacks = {stack["name"]: stack for stack in json.loads((PIPELINE / "stacks.json").read_text(encoding="utf-8"))["stacks"]}
     names = list(stacks)

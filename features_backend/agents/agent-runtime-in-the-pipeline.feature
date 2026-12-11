@@ -19,6 +19,12 @@ Feature: The agent runtime is packaged, described in Git and created by the rele
     Then an upload from another account is refused
     And a zip that is already uploaded is not built again
 
+  Scenario: The first upload of a new zip finds it missing, and a refused check is still a failure
+    Given the pipeline's roles
+    Then the role that runs the release's builds may list the asset bucket under the zips' prefix and nowhere else
+    And a check that S3 refuses with 403 stops the build instead of counting as a missing zip
+    And CloudFormation may read any version of the zips
+
   Scenario: The runtime is the runner under another roof
     Given the runtime stack template
     Then the runtime runs as the runner's role from the uploaded zip
