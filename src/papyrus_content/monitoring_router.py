@@ -197,6 +197,13 @@ LAB_BACKOFF_SK = "STATE#labBackoff"
 LAB_REQUESTS_PER_SECOND = 4
 LAB_THROTTLE_WAIT, LAB_THROTTLE_RETRIES, LAB_THROTTLE_SLOWEST_INTERVAL = (1.0, 2.0), 3, 2.0
 LAB_BACKOFF_FIRST, LAB_BACKOFF_MAX, LAB_RETRY_AFTER_MAX = 60, 1800, 3600
+#: A 409 whose detail ends "retry the same request id" (Cyclotron's "catalog changed": its catalog write lost to another writer's, so
+#: nothing was queued) asks for the very same POST again. The client repeats it at once, after the lab's Retry-After (else
+#: LAB_SAME_REQUEST_WAIT seconds, at most LAB_SAME_REQUEST_WAIT_MAX) jittered to half or all of it so monitors that collided spread
+#: out, up to LAB_SAME_REQUEST_RETRIES times: at most about 30 seconds an item, well inside the MIN_REMAINING_SECONDS the router keeps
+#: before each item. Still refused after that, the item backs off to a later pass as any 409 does (PPY-e8c737).
+SAME_REQUEST_DETAIL = "retry the same request id"
+LAB_SAME_REQUEST_RETRIES, LAB_SAME_REQUEST_WAIT, LAB_SAME_REQUEST_WAIT_MAX = 4, 5, 10
 #: The Decision Ready doorbell is how a finished decision reaches the router, and it is immediate. The scheduled collect is only the safety
 #: net for a job whose bell never came, so it asks about a job only once the job is OVERDUE: posted longer ago than a healthy decision takes.
 #: A healthy decision answers inside the router's own wait for it (`cyclotron.pollSeconds`, 150 s in router-config/hn.json) and rings the bell
@@ -742,7 +749,7 @@ def default_http(method: str, url: str, headers: dict, body: bytes | None, timeo
     except ValueError:
         payload = {"unparsed": True}
     payload = payload if isinstance(payload, dict) else {"unparsed": True}
-    if retry_after and status in LAB_OVERLOAD_STATUSES:
+    if retry_after and (status in LAB_OVERLOAD_STATUSES or status == 409):
         payload = {**payload, "_retryAfter": retry_after}   # the transport has no headers channel: carry the one we honour
     return status, payload
 
@@ -824,6 +831,7 @@ class CyclotronClient:
         self.refusals: list[dict] = []   # every non-2xx the lab answered, for the run receipt's errors list
         self.rate_limited: dict | None = None   # the first 429/503 this run: {"status", "retryAfter"}; the monitor backs off
         self.answered = 0                        # calls the lab answered below 400 this run
+        self.same_request_retries = 0            # POSTs repeated because the lab asked for the same request id again (409)
 
     def _pace(self):
         """Waits for this call's slot: one call per `interval`, however the calls are spread over POST/GET/feedback."""
@@ -886,11 +894,31 @@ class CyclotronClient:
             return ItemRetryLater(body_excerpt(status, payload))   # a definite refusal the contract does not call permanent
         return ItemUncertain(code)
 
+    @staticmethod
+    def asks_same_request(status: int, payload: dict) -> bool:
+        """The lab refused before queueing anything and asks for the same request again (Cyclotron's 409 "catalog changed")."""
+        detail = payload.get("detail")
+        return status == 409 and isinstance(detail, str) and detail.rstrip(". ").endswith(SAME_REQUEST_DETAIL)
+
+    def _post(self, path: str, body: dict):
+        """One POST, repeated only when the lab answered that nothing was queued and the same request id should be sent again.
+        The body (and so its requestId) is the same each time, so a repeat can never queue a second job."""
+        for attempt in range(LAB_SAME_REQUEST_RETRIES + 1):
+            status, payload = self._call("POST", path, body)
+            if not self.asks_same_request(status, payload) or attempt == LAB_SAME_REQUEST_RETRIES:
+                return status, payload
+            self.same_request_retries += 1
+            print(json.dumps({"cyclotron": "same_request_retry", "attempt": attempt + 1, "detail": str(payload.get("detail"))[:120]}))
+            wait = min(parse_retry_after(payload.get("_retryAfter")) or LAB_SAME_REQUEST_WAIT, LAB_SAME_REQUEST_WAIT_MAX)
+            self.sleep(wait * self.jitter(0.5, 1.0))
+        return status, payload
+
     def post(self, publication_id: str, body: dict) -> tuple[str | None, dict | None]:
         """Returns (jobId, None) for an accepted job, or (None, completed response) for a synchronous result.
-        A POST is never repeated: a transport failure or ambiguous answer raises ItemUncertain."""
+        A POST is repeated only when the lab says nothing was queued and asks for the same request id (`_post`); a transport
+        failure or other ambiguous answer raises ItemUncertain and is never repeated."""
         try:
-            status, payload = self._call("POST", f"/machine/bindings/{quote(publication_id)}/operations", body)
+            status, payload = self._post(f"/machine/bindings/{quote(publication_id)}/operations", body)
         except (OSError, TimeoutError) as error:
             raise ItemUncertain(f"no answer: {type(error).__name__}") from error
         if status in (200, 201, 202) and isinstance(payload.get("jobId"), str) and payload["jobId"]:
@@ -906,9 +934,10 @@ class CyclotronClient:
 
     def post_combined(self, body: dict) -> tuple[str | None, dict | None]:
         """POST /machine/decisions. (jobId, None) for an accepted job, (None, response) for a synchronous result.
-        404 raises CombinedUnavailable. Never repeated: an ambiguous answer raises ItemUncertain."""
+        404 raises CombinedUnavailable. Repeated only when the lab asks for the same request id (`_post`); an ambiguous answer
+        raises ItemUncertain."""
         try:
-            status, payload = self._call("POST", "/machine/decisions", body)
+            status, payload = self._post("/machine/decisions", body)
         except (OSError, TimeoutError) as error:
             raise ItemUncertain(f"no answer: {type(error).__name__}") from error
         if status in (200, 201, 202) and isinstance(payload.get("jobId"), str) and payload["jobId"]:
