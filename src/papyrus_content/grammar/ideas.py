@@ -4,34 +4,37 @@ Every command is a command-line command that passes the words after it, unparsed
 files with ``--store json``); an editor accepts one by moving it forward and declines it by spiking it with a reason.
 """
 from ..command_registry import CLI_ANY, Group
+from ._flag_types import NUMBER, POSITIVE_COUNT, REPEATED_TEXT, SWITCH, TEXT, WHOLE_NUMBER
 from ._wrapped import wrapped
 
 GROUP = Group("ideas", "Automation", "Generate story ideas and export what editors decided.", ("Generate", "Review & Export"), cli_migrated=True)
 
 _IDEAS = "ideas.commands:"
 _MODEL = "Needs a model key (OPENAI_API_KEY)."
+STORE = {"type": "string", "enum": ["items", "json"]}
+GENERATION_OPTIONS = {"model": TEXT, "dedupe-threshold": NUMBER, "max-cost-usd": NUMBER, "story-days": POSITIVE_COUNT, "out": TEXT, "report": TEXT, "json": SWITCH}
 _STORE = "--store items (the default) files the ideas as Stories at the idea stage; --store json keeps them as local files only."
 
 VERBS = (
     wrapped("ideas", "write-digest", f"{_IDEAS}digest_command", "Generate", "Digest recent References by section and label into a local file.",
-            "Usage: --publication KEY [--since 7d] [--status accepted[,pending]] [--max-references N] [--excerpts] [--out DIR] [--json]. Digests recent References by section and "
-            "Cyclotron label (not by concept cluster or link) and writes a local file; it changes nothing on the site.", "--publication shipped --since 7d", lane=CLI_ANY, writes=False),
+            "Digests recent References by section and "
+            "Cyclotron label (not by concept cluster or link) and writes a local file; it changes nothing on the site.", "--publication shipped --since 7d", lane=CLI_ANY, writes=False, options={"publication": TEXT, "since": TEXT, "status": TEXT, "max-references": POSITIVE_COUNT, "excerpts": SWITCH, "out": TEXT, "json": SWITCH}, required=("publication",)),
     wrapped("ideas", "generate-from-digest", f"{_IDEAS}synthesize_command", "Generate", "Write private story ideas from a digest and file them.",
-            "Usage: --publication KEY [--digest ID|PATH | --since 7d [--status ...] [--excerpts]] [--max 5] [--store items|json] [--feedback FILE] [--model NAME] "
-            f"[--dedupe-threshold X] [--max-cost-usd 0.50] [--story-days N] [--out DIR] [--report FILE] [--json]. {_STORE} {_MODEL}", "--publication shipped --since 7d --max 5", lane=CLI_ANY, writes=True),
+            "Takes a digest by --digest, or builds one from --since, --status and --excerpts. --max is how many ideas to write (default 5). "
+            f"{_STORE} {_MODEL}", "--publication shipped --since 7d --max 5", lane=CLI_ANY, writes=True, options={"publication": TEXT, "digest": TEXT, "since": TEXT, "status": TEXT, "excerpts": SWITCH, "max-references": POSITIVE_COUNT, "max": POSITIVE_COUNT, "store": STORE, "feedback": TEXT, **GENERATION_OPTIONS}, required=("publication",)),
     wrapped("ideas", "generate-from-trends", f"{_IDEAS}trends_command", "Generate", "File ideas from a weekly knowledge snapshot's trends.",
-            "Usage: --site KEY --snapshot PATH|URL [--store items|json] [--dry-run] [--max 3] [--trend-config FILE] [--model NAME] [--dedupe-threshold X] [--max-cost-usd 0.50] "
-            f"[--story-days N] [--exclude-host HOST ...] [--out DIR] [--report FILE] [--json]. It writes unless --dry-run. {_STORE} {_MODEL}",
-            "--site shipped --snapshot knowledge/index.json --dry-run", lane=CLI_ANY, writes=True),
+            "--exclude-host skips a source host and may be repeated. It writes unless --dry-run. "
+            f"{_STORE} {_MODEL}",
+            "--site shipped --snapshot knowledge/index.json --dry-run", lane=CLI_ANY, writes=True, options={"site": TEXT, "snapshot": TEXT, "store": STORE, "dry-run": SWITCH, "max": POSITIVE_COUNT, "trend-config": TEXT, "exclude-host": REPEATED_TEXT, **GENERATION_OPTIONS}, required=("site", "snapshot")),
     wrapped("ideas", "generate-from-monitors", f"{_IDEAS}monitor_stories_command", "Generate", "File a cited idea for monitored References that have none.",
-            "Usage: --site KEY [--corpus-key KEY] [--limit 3] [--since 7d] [--status accepted[,pending]] [--store items|json] [--dry-run] [--model NAME] [--dedupe-threshold X] "
-            f"[--max-cost-usd 0.50] [--story-days N] [--exclude-host HOST ...] [--out DIR] [--report FILE] [--json] [--packs-only | --single-only]. {_STORE} {_MODEL}",
-            "--site shipped --limit 3 --dry-run", lane=CLI_ANY, writes=True),
+            "--packs-only and --single-only cannot be used together. It writes unless --dry-run. "
+            f"{_STORE} {_MODEL}",
+            "--site shipped --limit 3 --dry-run", lane=CLI_ANY, writes=True, options={"site": TEXT, "corpus-key": TEXT, "limit": POSITIVE_COUNT, "since": TEXT, "status": TEXT, "store": STORE, "dry-run": SWITCH, "exclude-host": REPEATED_TEXT, "packs-only": SWITCH, "single-only": SWITCH, **GENERATION_OPTIONS}, required=("site",)),
     wrapped("ideas", "convert-old-proposals", f"{_IDEAS}migrate_proposals_command", "Generate", "Move open story-draft Proposals to Stories at the idea stage.",
-            "Usage: [--write] [--json]. A dry run unless --write; it needs an editor session (papyrus login).", "--json", lane=CLI_ANY, writes=False),
+            "A dry run unless --write; it needs an editor session (papyrus login).", "--json", lane=CLI_ANY, writes=False, options={"write": SWITCH, "json": SWITCH}),
     wrapped("ideas", "export-decisions", f"{_IDEAS}labels_command", "Review & Export", "Export editors' accept and decline decisions as JSON Lines.",
-            "Usage: [--out FILE]. The decisions editors made on generated ideas, as JSON Lines for a Cyclotron's priming import. It reads only.", "--out ideas-decisions.jsonl", lane=CLI_ANY, writes=False),
+            "The decisions editors made on generated ideas, as JSON Lines for a Cyclotron's priming import. It reads only.", "--out ideas-decisions.jsonl", lane=CLI_ANY, writes=False, options={"out": TEXT}),
     wrapped("ideas", "choose-for-sections", f"{_IDEAS}select_command", "Review & Export", "Select Stories for a feed or page by the site's signals.",
-            "Takes the flags it always took; the idea pipeline guide (docs/idea-selection.md) lists them.", lane=CLI_ANY, writes=True),
+            "Pick the best ideas of one section (--section) or of every section (--all-sections) for research; --dry-run calls the model and writes nothing. docs/idea-selection.md explains the choice.", lane=CLI_ANY, writes=True, options={"section": TEXT, "all-sections": SWITCH, "recent-section": TEXT, "recent-site": TEXT, "max-new-stories": WHOLE_NUMBER, "per-days": WHOLE_NUMBER, "again": SWITCH, "model": TEXT, "dry-run": SWITCH, "json": SWITCH}),
 )
 

@@ -475,7 +475,7 @@ class CommandTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 code, output = self.run_cli([*command, "--store", "proposals", "--out", directory], FakeClient(), model=FakeModel([]))
             self.assertEqual(code, 2, command)
-            self.assertIn("--store must be items or json", output)
+            self.assertIn("--store must be one of items, json", output)
 
     def test_a_site_that_has_not_migrated_still_dedupes_against_its_story_draft_proposals(self) -> None:
         earlier = {"id": "prop-" + "c" * 32, "kind": "story_draft", "title": "Cloud key rotation", "summary": "Rotating access keys after an incident.", "state": "draft",

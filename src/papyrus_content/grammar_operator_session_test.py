@@ -65,8 +65,9 @@ def test_a_session_verb_runs_before_the_root_guard_and_the_site_check(monkeypatc
     monkeypatch.setattr(grammar_cli, "_call_function", lambda verb, argv: seen.append((verb.words, argv)) or 0)
     monkeypatch.setenv("PAPYRUS_SITE", "unknown.example")
     guard = lambda args: (_ for _ in ()).throw(AssertionError("the root guard ran"))
-    assert run(name, "shipped.anth.us", enforce_root_guard=guard)[0] == 0
-    assert seen == [(name, ["shipped.anth.us"])]
+    words = {"doctor": ["--offline"], "links": ["--story", "story-1"]}.get(name, ["shipped.anth.us"])
+    assert run(name, *words, enforce_root_guard=guard)[0] == 0
+    assert seen == [(name, words)]
     # a verb that is not a session verb still meets the guard
     with pytest.raises(AssertionError, match="root guard"):
         run("pods", "load", "folder", enforce_root_guard=guard)
