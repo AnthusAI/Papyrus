@@ -168,6 +168,18 @@ def step_english(context, slug):
     site.project(f"{slug}-v1")
 
 
+@when('the folder of content with the article "{path}" titled "{title}" is projected')
+def step_folder(context, path, title):
+    from papyrus_content.projection.directory_source import DirectoryContentSource
+
+    site = _built(context)
+    target = site.work / "content" / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(f"---\ntype: article\ntitle: {title}\ndate: 2026-11-01\n---\n\n{title}.\n", encoding="utf-8")
+    report = project_all(ProjectionContext(source=DirectoryContentSource(site.work / "content"), projector=site.context.projector, writer=site.store))
+    assert report.ok, report.errors
+
+
 @given('the English article "{slug}" is published with the alias "{alias}"')
 def step_english_alias(context, slug, alias):
     site = _built(context)
