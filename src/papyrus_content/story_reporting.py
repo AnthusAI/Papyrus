@@ -183,7 +183,6 @@ def save_story_version(
     metadata_updates: dict[str, Any] | None = None,
     expected_current_id: str | None = None,
     atomic_persist: Callable[[str, str, dict[str, Any]], None] | None = None,
-    skip_media: bool = False,
 ) -> dict[str, Any]:
     """Records the next draft version of a story and marks the previous latest version superseded.
 
@@ -195,9 +194,9 @@ def save_story_version(
 
     When supplied, ``expected_current_id`` requires ``atomic_persist``. The hook must
     atomically check the exact lineage and current state, require the new ID to be
-    absent, and create the draft while superseding the expected version. It must
-    raise if any condition fails. Media copying still happens after that transaction;
-    a caller must account for that before exposing this path as a public operation.
+    absent, and create the draft with its carried MediaAsset rows (``carried_media_rows``)
+    while superseding the expected version. It must raise if any condition fails, and
+    nothing is written after it returns.
     """
     now = now or utc_now_iso()
     versions = story_versions(client, lineage_id)
@@ -273,11 +272,9 @@ def save_story_version(
         atomic_persist(lineage_id, expected_current_id, compact_dict(record))
     else:
         client.create_record("Item", compact_dict(record))
-    if not skip_media:
         for row in (media_rows(record_id) if media_rows else []):
             client.upsert("MediaAsset", media_change(row))
         _carry_media_forward(client, record_id, envelope, fields.front_matter_yaml, versions)
-    if atomic_persist is None:
         for row in versions:
             if row.get("versionState") == "current" or row["id"] == latest["id"]:
                 client.update_record("Item", superseding_update(row))
@@ -311,18 +308,20 @@ def referenced_media_paths(envelope: dict[str, Any], front_matter_yaml: str | No
     return paths
 
 
-def _carry_media_forward(client, new_item_id: str, envelope: dict[str, Any], front_matter_yaml: str | None, earlier_versions: list[dict[str, Any]]) -> None:
-    """Gives the new version the MediaAsset rows for every stored picture it names (see ``referenced_media_paths``): both files of a Day and Night pair.
+def carried_media_rows(client, new_item_id: str, envelope: dict[str, Any], front_matter_yaml: str | None,
+                       earlier_versions: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
+    """The MediaAsset rows the new version needs for every stored picture it names (see ``referenced_media_paths``), both files of a Day and Night pair,
+    and the named paths no version of the Story stores.
 
-    Media is keyed by item version id, so a saved version starts with none and would fail the publish check
-    ``image-missing``. Each missing path is copied from the most recent earlier version that has a row for it.
+    Media is keyed by item version id, so a saved version starts with none and would fail the publish check ``image-missing``. Each missing path is copied
+    from the most recent earlier version that has a row for it; no bytes move. Nothing is written.
     """
     from .markus_import import media_id_for
     from .story_illustration import normalize_path
 
     wanted = referenced_media_paths(envelope, front_matter_yaml)
     if not wanted:
-        return
+        return [], []
 
     def src_path_of(row: dict[str, Any]) -> str | None:
         metadata = row.get("metadata")
@@ -335,6 +334,7 @@ def _carry_media_forward(client, new_item_id: str, envelope: dict[str, Any], fro
 
     have = {src_path_of(row) for row in client.list_by_index("mediaAssetsByItemAndSortKey", new_item_id)}
     pending = [src for src in wanted if src not in have]
+    rows: list[dict[str, Any]] = []
     for version in sorted(earlier_versions, key=lambda row: int(row.get("versionNumber") or 0), reverse=True):
         if not pending:
             break
@@ -343,8 +343,16 @@ def _carry_media_forward(client, new_item_id: str, envelope: dict[str, Any], fro
             row = {k: v for k, v in _without_server_fields(by_src[src]).items()}
             row["id"] = media_id_for(new_item_id, src)
             row["itemId"] = new_item_id
-            client.upsert("MediaAsset", media_change(row))
+            rows.append(media_change(row))
             pending.remove(src)
+    return rows, pending
+
+
+def _carry_media_forward(client, new_item_id: str, envelope: dict[str, Any], front_matter_yaml: str | None, earlier_versions: list[dict[str, Any]]) -> None:
+    """Writes the rows ``carried_media_rows`` finds, one by one, for a version saved outside a transaction or repaired after one."""
+    rows, _ = carried_media_rows(client, new_item_id, envelope, front_matter_yaml, earlier_versions)
+    for row in rows:
+        client.upsert("MediaAsset", row)
 
 
 def create_story(client, *, title: str, section_key: str | None, stage: str = "idea", summary: str | None = None,

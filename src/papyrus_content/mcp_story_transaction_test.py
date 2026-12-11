@@ -27,7 +27,7 @@ def draft():
 
 def test_atomic_request_binds_current_lineage_revision_tenant_and_new_id():
     dynamo = Dynamo()
-    persist_agent_story_version(Client(), "table", dynamo, "story", "story-v1", "old-revision", draft(), activity_table="Activity")
+    persist_agent_story_version(Client(), "table", dynamo, "story", "story-v1", "old-revision", draft(), activity_table="Activity", media_table="Media")
     update, put, activity = dynamo.calls[0]["TransactItems"]
     assert activity["Put"]["TableName"] == "Activity" and activity["Put"]["Item"]["kind"] == {"S": "revision_saved"}
     assert update["Update"]["Key"] == {"id": {"S": "story-v1"}}
@@ -44,14 +44,61 @@ def test_atomic_request_binds_current_lineage_revision_tenant_and_new_id():
 def test_transaction_collision_is_reported_as_stale():
     failure = ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "cancelled"}, "CancellationReasons": [{"Code": "ConditionalCheckFailed"}]}, "TransactWriteItems")
     with pytest.raises(ValueError, match="stale_version"):
-        persist_agent_story_version(Client(), "table", Dynamo(failure), "story", "story-v1", "rev", draft(), activity_table="Activity")
+        persist_agent_story_version(Client(), "table", Dynamo(failure), "story", "story-v1", "rev", draft(), activity_table="Activity", media_table="Media")
 
 
-def test_images_are_refused_before_transaction():
-    item = draft(); item["bodyIr"] = json.dumps({"papyrus": {"images": {"one": {"src": "image.png"}}}})
+PICTURE_BODY = 'Text.\n\n::image{src="assets/budget/chart.png" alt="Chart"}\n'
+
+
+def story_with_picture():
+    from papyrus_content.publishing import ItemFields, save_item
+    from papyrus_content.story_operations_test import Site
+    client = Site()
+    first = save_item(client, ItemFields(id="story-v1", type="article", slug="story", section="articles", body_markus=PICTURE_BODY, front_matter_yaml="title: Story\n", aliases=[]), actor="AI", now="2026-01-01T00:00:00Z")
+    client.upsert("MediaAsset", {"id": "media-v1-chart", "itemId": first["id"], "type": "image", "role": "inline", "sortKey": "1", "alt": "Chart", "storagePath": "stories/story-v1/chart.png",
+                                 "metadata": json.dumps({"srcPath": "assets/budget/chart.png"})})
+    client.update_record("Item", {"id": first["id"], "lineageId": "story", "versionState": "current", "updatedAt": "revision"})
+    return client
+
+
+def second_version(client, body):
+    from papyrus_content.story_reporting import save_story_version
+    captured = {}
+    save_story_version(client, "story", front_matter_yaml="title: Story\n", body_markus=body, actor="AI", change_reason="Edit", expected_current_id="story-v1",
+                       atomic_persist=lambda lineage, current, record: captured.update(record=record))
+    return captured["record"]
+
+
+def test_the_version_and_its_media_rows_are_one_transaction():
+    client = story_with_picture()
+    record = second_version(client, PICTURE_BODY + "More.\n")
     dynamo = Dynamo()
-    with pytest.raises(ValueError, match="images"):
-        persist_agent_story_version(Client(), "table", dynamo, "story", "story-v1", "rev", item, activity_table="Activity")
+    persist_agent_story_version(client, "table", dynamo, "story", "story-v1", "revision", record, activity_table="Activity", media_table="Media")
+    assert len(dynamo.calls) == 1
+    puts = [item["Put"] for item in dynamo.calls[0]["TransactItems"] if "Put" in item and item["Put"]["TableName"] == "Media"]
+    assert len(puts) == 1 and puts[0]["Item"]["itemId"] == {"S": record["id"]}
+    assert puts[0]["ConditionExpression"] == "attribute_not_exists(id)"
+
+
+def test_a_picture_that_is_not_stored_is_refused_before_the_transaction():
+    client = story_with_picture()
+    record = second_version(client, PICTURE_BODY + '::image{src="assets/budget/missing.png" alt="Gone"}\n')
+    dynamo = Dynamo()
+    with pytest.raises(ValueError, match="assets/budget/missing.png"):
+        persist_agent_story_version(client, "table", dynamo, "story", "story-v1", "revision", record, activity_table="Activity", media_table="Media")
+    assert not dynamo.calls
+
+
+def test_more_pictures_than_one_transaction_holds_are_refused_in_words():
+    client = story_with_picture()
+    names = [f"assets/budget/p{number}.png" for number in range(98)]
+    for number, name in enumerate(names):
+        client.upsert("MediaAsset", {"id": f"media-v1-{number}", "itemId": "story-v1", "type": "image", "role": "inline", "sortKey": str(number + 2), "alt": "p",
+                                     "metadata": json.dumps({"srcPath": name})})
+    record = second_version(client, "".join(f'::image{{src="{name}" alt="p"}}\n\n' for name in names))
+    dynamo = Dynamo()
+    with pytest.raises(ValueError, match="at most 97"):
+        persist_agent_story_version(client, "table", dynamo, "story", "story-v1", "revision", record, activity_table="Activity", media_table="Media")
     assert not dynamo.calls
 
 

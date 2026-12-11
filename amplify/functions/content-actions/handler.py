@@ -1305,13 +1305,13 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
         dynamodb = boto3.client("dynamodb")
     def persist(lineage_id, current_id, record):
         persist_agent_story_version(client, os.environ.get("PAPYRUS_ITEM_TABLE", ""), dynamodb, lineage_id, current_id, current["updatedAt"], record,
-                                    activity_table=os.environ.get("PAPYRUS_STORY_ACTIVITY_TABLE", ""))
+                                    activity_table=os.environ.get("PAPYRUS_STORY_ACTIVITY_TABLE", ""), media_table=os.environ.get("PAPYRUS_MEDIA_ASSET_TABLE", ""))
     from papyrus_content.story_provenance import editing_as, verified_declaration
     who = story_command_caller(identity, client)
     actor = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
     with editing_as(actor):
         record = save_story_version(client, lineage, front_matter_yaml=front, body_markus=body, actor="AI" if actor["actorKind"] == "agent" else who.draft_actor, change_reason=reason,
-                                expected_current_id=expected, atomic_persist=persist, skip_media=True)
+                                expected_current_id=expected, atomic_persist=persist)
     # A successful transaction must always be reported as saved even if the subsequent check fails.
     try:
         from papyrus_content.editorial_commands import check_saved_version_best_effort
@@ -1358,7 +1358,7 @@ def story_command_services(client) -> "Services":
     return Services(
         publish=publish_item_action, unpublish=unpublish_item_action, project=lambda c, item_id: project_item_action(c, item_id, unpublished=True),
         schedule=schedule_service, projector=lambda c: load_projector(os.environ), dynamodb=boto3.client("dynamodb"), item_table=os.environ.get("PAPYRUS_ITEM_TABLE", ""),
-        activity_table=os.environ.get("PAPYRUS_STORY_ACTIVITY_TABLE", ""),
+        activity_table=os.environ.get("PAPYRUS_STORY_ACTIVITY_TABLE", ""), media_table=os.environ.get("PAPYRUS_MEDIA_ASSET_TABLE", ""),
         suppression_refresh=lambda lineage: refresh_service(client).rerender("story", lineage=lineage, confirm=True),
         invalidation_complete=lambda distribution, request: boto3.client("cloudfront").get_invalidation(
             DistributionId=distribution, Id=request)["Invalidation"]["Status"] == "Completed",

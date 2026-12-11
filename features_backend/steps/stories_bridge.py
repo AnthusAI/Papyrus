@@ -81,7 +81,7 @@ class SiteOverFake:
             metadata = current.get("metadata") or {}
             front = (json.loads(metadata) if isinstance(metadata, str) and metadata else metadata).get("frontMatterYaml")
         record = save_story_version(self.client, arguments["lineageId"], front_matter_yaml=front, body_markus=arguments["body"], actor=self.actor,
-                                    change_reason=arguments["reason"], skip_media=True)
+                                    change_reason=arguments["reason"])
         return {"ok": True, "item": {"id": record["id"], "lineageId": arguments["lineageId"], "versionNumber": record["versionNumber"]}}
 
     def _set_step(self, arguments: dict) -> dict:
