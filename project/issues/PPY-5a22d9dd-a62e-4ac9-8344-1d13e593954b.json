@@ -24,10 +24,17 @@
       "text": "PR https://github.com/AnthusAI/Papyrus/pull/2554 (branch fix/PPY-5a22d9-picture-tenant): image-service gets PAPYRUS_TENANT_ID on a dedicated tenant site, none on a shared stack. Gherkin image-picture-tenant.feature, unit and CDK wire tests added. Not merged or released.",
       "created_at": "2026-12-11T23:44:28.731145Z",
       "comment_type": "default"
+    },
+    {
+      "id": "8da8e7f5-470e-420f-a982-604dfe22306e",
+      "author": "home",
+      "text": "Fixed on develop by 485c89902 (another session, 3:31 PM Eastern, with a scenario in image-apply-signed-in.feature); our PR #2554 closed as a duplicate. Closes after the next release reaches Machines on Machines and the checkers-photo trial on the Arthur Samuel draft succeeds.",
+      "created_at": "2026-12-11T23:45:49.180626Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T21:12:25.754964Z",
-  "updated_at": "2026-12-11T23:44:28.732255Z",
+  "updated_at": "2026-12-11T23:45:49.180941Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
