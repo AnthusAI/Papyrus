@@ -1,0 +1,20 @@
+{
+  "id": "PPY-98c76743-a428-4090-9bb6-42241317cb36",
+  "title": "Procedures keep State and policy history across wakes with tactus.session",
+  "description": "Ryan, 2026-12-11: Papyrus adopts Tactus's tactus.session for a procedure's State, agent history and policy history across wakes, once Tactus can run a short-run session from procedure source the host loads itself (Tactus tcts-273ceb; today ShortRunHost takes only a file path, and Papyrus loads procedures as data per run).\n\nWhy: Papyrus already runs one wake per event (per-site FIFO wake queue, one run per message), which is the short-run shape tactus.session is built for. It gives policy rules that count across wakes (Dogwood temporal rules) and carried State without moving progress into a model transcript; Papyrus records stay the source of truth for work done.\n\nDepends on: Tactus tcts-273ceb, and the AgentCore move (PPY-bdeb90), since AgentCore is how Tactus procedures run (Ryan, 2026-12-11).\n\nAcceptance: a procedure run on AgentCore keeps State and policy history between two wakes of the same agent; a temporal policy rule counts an action from an earlier wake; the session is pruned to the policy window; Gherkin covers both.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T22:02:00.137296Z",
+  "updated_at": "2026-12-11T22:02:00.137667Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
