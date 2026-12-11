@@ -418,9 +418,9 @@ def test_the_family_footer_lists_the_registry_in_the_packages_order_and_only_liv
     page = family_page(family={})
     names = re.findall(r'<div class="papyrus-family-footer-item"><a href="[^"]+">([^<]+)</a>', page)
     assert names == [
-        "Cyclotron", "Chatticus", "Papyrus", "Auritus", "Tactus", "Kanbus", "Biblicus", "Markus", "Hard Decisions", "Biased Decisions",
+        "Cyclotron", "Chatticus", "Papyrus", "Babulus", "Tactus", "Kanbus", "Biblicus", "Markus", "Hard Decisions", "Biased Decisions",
     ]
-    for hidden in ("Primus", "Korporus", "Babulus", "Caducus", "Virtuus"):
+    for hidden in ("Primus", "Korporus", "Auritus", "Caducus", "Virtuus"):
         assert hidden not in page
     assert "Durable runtime for agent procedures." in page
     assert '<h2 class="papyrus-family-footer-title">Example Site</h2>' in page and "powerful, AI-native solutions" in page
@@ -442,7 +442,8 @@ def test_the_company_site_gets_the_anthus_column_and_no_made_by():
 def test_registry_filtering_matches_status_and_visibility():
     sites = REGISTRY["sites"]
     assert not sites["virtuus"]["showInFooter"] and sites["virtuus"]["status"] != "live"
-    assert all(sites[key]["status"] == "live" and sites[key]["showInFooter"] for key in ("cyclotron", "chatticus", "papyrus", "auritus"))
+    assert all(sites[key]["status"] == "live" and sites[key]["showInFooter"] for key in ("cyclotron", "chatticus", "papyrus", "babulus"))
+    assert not sites["auritus"]["showInFooter"]
     assert not sites["primus"]["showInFooter"]
     live = [label for label, _href in platform_links()]
     assert live == [sites[key]["label"] for key in REGISTRY["platformSiteIds"] if sites[key]["href"] and sites[key]["showInFooter"] and sites[key]["status"] == "live"]
