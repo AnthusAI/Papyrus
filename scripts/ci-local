@@ -12,7 +12,7 @@ worker counts below keep the heavy ones (unit tests, behave, node tests) from ov
 or CI_LOCAL_WORKERS="python-unit=4,...". Logs go to one temporary directory per run, whose path is printed.
 
 Works from any worktree: it uses the shared Poetry virtualenv, links node_modules from the main checkout when the worktree has
-none (CI_LOCAL_NODE_MODULES=clone makes a copy-on-write clone instead of a symlink), and never runs npm install or poetry install.
+none (a copy-on-write clone by default; CI_LOCAL_NODE_MODULES=link makes a symlink instead), and never runs npm install or poetry install.
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ import glob
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -56,7 +57,7 @@ VENV = shared_virtualenv()
 CORES = os.cpu_count() or 1
 
 # Worker counts, tuned by measurement on a 10-core Mac (PPY-a429d2). A group with no entry is single-process.
-DEFAULT_WORKERS = {"python-unit": 3, "python-behave": 3, "ts-test": 2}
+DEFAULT_WORKERS = {"python-unit": 3, "python-behave": 3, "ts-test": 3}
 
 
 @dataclass
@@ -65,6 +66,7 @@ class Step:
     command: str  # run by bash -e
     cwd: str = "."
     env: dict[str, str] = field(default_factory=dict)
+    after_group: str | None = None  # wait for that group to finish first (pass or fail) when it is running
     once: str | None = None  # steps sharing a key run once for all the groups that name it (the job copies each run on its own runner)
 
 
@@ -133,7 +135,8 @@ def build_groups(workers: dict[str, int]) -> list[Group]:
         ], "python-checks"),
         # The ts-check job's two CDK synths run as groups of their own: they are the longest steps and nothing orders them after the rest.
         Group("ts-check", [
-            Step("typecheck", "npm run typecheck"),
+            # next build rewrites .next/types, which the type check reads; the rest of ts-check is far shorter than ts-policy, so this costs no wall clock.
+            Step("typecheck", "npm run typecheck", after_group="ts-build"),
             Step("lint", "npm run lint"),
             Step("tenant key inventory", "npm run check:tenant-key-inventory"),
             APP_SHELL_BUILD,
@@ -200,10 +203,13 @@ def prepare_workspace() -> dict[str, str]:
         if REPO == MAIN_CHECKOUT or not source.is_dir():
             problems.append(f"{relative} is missing here and the main checkout has none to link ({source})")
             continue
-        if os.environ.get("CI_LOCAL_NODE_MODULES") == "clone":
+        if os.environ.get("CI_LOCAL_NODE_MODULES", "clone") == "clone":
             # An APFS copy-on-write clone: no disk used, and real paths stay inside the worktree. Through a symlink, tests that synthesize
             # CDK stacks fail with PathNotUnderRoot, because the dependencies' real paths are in the main checkout.
-            subprocess.run(["cp", "-cR", str(source), str(target)], check=True)
+            partial = target.with_name(target.name + ".ci-local-partial")  # renamed only when whole, so an interrupted clone never passes for node_modules
+            shutil.rmtree(partial, ignore_errors=True)
+            subprocess.run(["cp", "-cR", str(source), str(partial)], check=True)
+            partial.rename(target)
             print(f"cloned {relative} from {source}")
         else:
             target.symlink_to(source)
@@ -226,6 +232,9 @@ def prepare_workspace() -> dict[str, str]:
     }
 
 
+FINISHED: dict[str, threading.Event] = {}
+
+
 def run_group(group: Group, environment: dict[str, str], log_directory: Path, once: OnceResults, results: dict) -> None:
     log_path = log_directory / f"{group.name}.log"
     started = time.monotonic()
@@ -234,6 +243,8 @@ def run_group(group: Group, environment: dict[str, str], log_directory: Path, on
     with log_path.open("w", encoding="utf-8") as log:
         for step in group.steps:
             def run_step(step=step) -> tuple[bool, str]:
+                if step.after_group in FINISHED:
+                    FINISHED[step.after_group].wait()
                 log.write(f"\n=== [{group.name}] {step.label}\n$ {step.command[:600]}\n")
                 log.flush()
                 step_started = time.monotonic()
@@ -254,6 +265,7 @@ def run_group(group: Group, environment: dict[str, str], log_directory: Path, on
             if not step_ok:
                 ok = False
                 break
+    FINISHED[group.name].set()
     results[group.name] = {"ok": ok, "seconds": time.monotonic() - started, "log": log_path, "steps": step_seconds}
 
 
@@ -297,6 +309,7 @@ def main() -> int:
     sampler = threading.Thread(target=sample_load, args=(stop, peaks), daemon=True)
     sampler.start()
     started = time.monotonic()
+    FINISHED.update({group.name: threading.Event() for group in groups})
     threads = [threading.Thread(target=run_group, args=(group, environment, log_directory, once, results)) for group in groups]
     for thread in threads:
         thread.start()
