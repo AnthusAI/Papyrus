@@ -24,10 +24,17 @@
       "text": "2026-12-11: built on branch feat/PPY-afcd94-draft-previews. Setting urls.draftPreviews (on by default on an id site; false = no draft page, the next full render takes them down, address 404s). Trigger: the Item table stream asks for a draft-preview task (content-actions on sites without agent feeds; the Item change feed invokes content-actions on sites with them); the task builds the Story's page with the existing item build only when it has no published version. Page at <base>/<id>/index.html with a DRAFT overlay, noindex, no canonical, no twin, in no sitemap/feed/llms.txt/listing. Spec features_backend/site/draft-previews.feature. A live Story's next version is not previewed.",
       "created_at": "2026-12-11T22:57:52.849543Z",
       "comment_type": "default"
+    },
+    {
+      "id": "fe263e20-e698-48f3-a102-36daed4205e0",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2544 (feat, to develop). Local: features_backend/site 960 scenarios pass; projection unit tests pass.",
+      "created_at": "2026-12-11T22:58:21.334868Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T15:24:33.772352Z",
-  "updated_at": "2026-12-11T22:57:52.849869Z",
+  "updated_at": "2026-12-11T22:58:21.335148Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
