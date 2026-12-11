@@ -51,6 +51,14 @@ def test_the_address_is_a_noecho_string_and_no_ssm_parameter_is_involved():
     assert "AWS::SSM" not in text and "ssm" not in text.lower()
 
 
+def test_the_budget_carries_the_prospectus_cost_tags():
+    """PPY-25e0d7 cost tags on the account's budget (owner account, the papyrus app, no deployment: it watches the whole account). The tags are
+    ResourceTags, which CloudFormation updates in place, so adding them is a Modify that also lets an adopted stack store a newer template."""
+    tags = {t["Key"]: t["Value"] for t in template()["Resources"]["MonthlyBudget"]["Properties"]["ResourceTags"]}
+    assert tags == {"anthus:account": "owner", "anthus:app": "papyrus", "anthus:cost-key": "owner/papyrus/"}
+    assert tags["anthus:cost-key"] == f"{tags['anthus:account']}/{tags['anthus:app']}/"
+
+
 def test_the_pattern_accepts_an_address_and_refuses_the_old_ssm_name_and_other_shapes():
     ok = pattern()
     assert ok.match(ADDRESS) and ok.match("a.b+c@sub.example.invalid")

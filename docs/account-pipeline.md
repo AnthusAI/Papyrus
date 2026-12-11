@@ -188,6 +188,8 @@ Signing in with Google also needs a person once: the Cognito domain prefix, the 
 
 For an adopted budget the typed value must equal the live subscriber: `NotificationsWithSubscribers` and `BudgetName` are create-only properties of `AWS::Budgets::Budget`, so a difference would replace the budget and the deployer refuses any Replace.
 
+The budget carries the Prospectus cost tags as `ResourceTags` (`anthus:account=owner`, `anthus:app=papyrus`, `anthus:cost-key=owner/papyrus/`; no deployment, since it watches the whole account). Resource tags update in place, so a stack applied before the tags existed sees one Modify of `MonthlyBudget` (Replacement False). CloudFormation refuses a change set that changes only parameters or the stored template, so that Modify is also what let the Humorus budget, imported with the old SSM-name template, store the new template and a typed address (PPY-2ffab8).
+
 **Local operator**: type it without echo, never on the command line or in shell history, then apply:
 
 ```bash
