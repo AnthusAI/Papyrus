@@ -500,6 +500,14 @@ class StandardMarkusProjector(MarkusSiteProjector):
         own = dict(self._editions_of(site))[edition]
         return edition._own_item_pages(item, own)
 
+    def item_article(self, item: ProjectedItem, site: SiteIndex) -> dict | None:
+        """The article of one item on ``site``, drawn by the same build as its public page (``{"markup", "bodyClass", "stylesheets"}``), or None when the site has no page for it. Nothing is written."""
+        edition = self._edition_for(item.summary)
+        if edition is None:
+            return None
+        own = dict(self._editions_of(site))[edition]
+        return edition._own_item_article(item, own)
+
     _is_edition = False
     _primary_edition: "StandardMarkusProjector | None" = None
     #: The whole site (every language) of the projection call being answered, set by ``_editions_of``.
@@ -1317,12 +1325,15 @@ class StandardMarkusProjector(MarkusSiteProjector):
         twin = md_key(keys[0]) if self.standard.agents.markdown and not noindex else None
         return keys + ((twin,) if twin else ())
 
-    def _own_item_pages(self, item: ProjectedItem, site: SiteIndex) -> dict[str, bytes]:
+    def _item_page(self, item: ProjectedItem, site: SiteIndex):
+        """The page of one item as the projector draws it, before it is rendered: ``(paths, page, spime, entry, head)``, or None when the item has no page here.
+        The publish path renders it into the page files (``_own_item_pages``) and the draft preview takes its article (``_own_item_article``): one build, so both
+        use the same templates and hooks."""
         self._use_site(site)
         summary = item.summary
         paths = self._own_item_page_paths(summary)
         if not paths:
-            return {}
+            return None
         key = paths[0]
         text = item.source_text if self.hooks.source is None else self.hooks.source(summary, item.source_text, self._hook_site(site))
         transform = self.hooks.item_transform(summary) if self.hooks.item_transform is not None else None
@@ -1370,23 +1381,42 @@ class StandardMarkusProjector(MarkusSiteProjector):
                 description=clipped(first_text(summary.front_matter, self.standard.summary_fields or SUMMARY_FIELDS), 300) or lede_of(fragment) or self.standard.identity.description,
                 image=first_image_of(fragment),
             )
-            page = self._page("home", head, site, entries=entries, fragment=fragment)
-            pages = {key: self._render(page)}
-            if len(paths) > 1:
-                pages[paths[1]] = self._home_markdown(title, head.description, item.source_text, page, summary.output_path).encode("utf-8")
-            return pages
+            return paths, self._page("home", head, site, entries=entries, fragment=fragment), spime, None, head
         entry = self._entry(summary)
         head = item_share_preview(entry, self.standard, self.policy, opening=lede_of(fragment), body_image=first_image_of(fragment)).head
         crumbs = head.breadcrumbs
         concept_links = () if is_wiki else self._concept_links(site, summary)
         page = self._page("item", head, site, entry=entry, entries=entries, fragment=fragment, crumbs=crumbs, spime_presentation=spime, concept_links=concept_links, related_stories=() if is_wiki else self._related_stories(site, summary), related_references=() if is_wiki else self._related_references(site, summary))
-        pages = {key: self._render(page)}
+        return paths, page, spime, entry, head
+
+    def _own_item_pages(self, item: ProjectedItem, site: SiteIndex) -> dict[str, bytes]:
+        built = self._item_page(item, site)
+        if built is None:
+            return {}
+        paths, page, spime, entry, head = built
+        pages = {paths[0]: self._render(page)}
+        if entry is None:
+            if len(paths) > 1:
+                pages[paths[1]] = self._home_markdown(head.title, head.description, item.source_text, page, item.summary.output_path).encode("utf-8")
+            return pages
         if len(paths) > 1:
             canonical = entry.canonical or self.head.absolute(entry.url)
             pages[paths[1]] = self._item_twin(entry, item.source_text, canonical).encode("utf-8")
         if spime is not None:
             pages.update(spime.files)
         return pages
+
+    def _own_item_article(self, item: ProjectedItem, site: SiteIndex) -> dict | None:
+        """The article of an item: what the page holds inside ``<main>`` (breadcrumbs and the item's own markup), and the stylesheets the page loads with their versions."""
+        built = self._item_page(item, site)
+        if built is None:
+            return None
+        page = built[1]
+        chrome = self._chrome(page)
+        own_versions = dict(chrome.stylesheet_versions)
+        suffix = f"?v={components.esc(self.version)}"
+        return {"markup": "\n".join(part for part in (self._breadcrumbs_html(page), self._main_html(page)) if part), "bodyClass": chrome.body_class,
+                "stylesheets": [f"{chrome.asset_root}{sheet}" + (f"?v={components.esc(own_versions[sheet])}" if sheet in own_versions else suffix) for sheet in chrome.stylesheets]}
 
     def _without_notice_home_markdown(self, title: str, description: str, source_text: str, page: StandardPage, source: str = "") -> str:
         """The home twin: the home source with its page directives rendered as the page shows them (see :meth:`_page_twin`)."""

@@ -114,6 +114,12 @@ def _open(facts: Facts, key: str) -> dict | None:
     return None
 
 
+def story_saved(facts: Facts) -> dict | None:
+    """The answer names the Story whose text was just saved (the preview of that text is the next thing a person looks at)."""
+    story = _story(facts)
+    return {"story": story["lineageId"]} if story else None
+
+
 def draft_step_open(facts: Facts) -> dict | None:
     return _open(facts, "draft")
 
@@ -156,6 +162,7 @@ def site_has_no_image_style(facts: Facts) -> bool:
 
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
     "site_has_no_image_style": site_has_no_image_style,
+    "story_saved": story_saved,
     "draft_step_open": draft_step_open,
     "rated_step_open": rated_step_open,
     "publish_step_open": publish_step_open,

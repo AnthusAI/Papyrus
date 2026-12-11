@@ -1,6 +1,13 @@
 # The next step of a Story, as hints (decision 3 of epic PPY-439a1a: nextSteps.suggest folded in, a clean break). They fire after stories procedure show
 # and after the writes that change a Story's text or stage; the facts come from story_next_commands.hint_facts. Fields: hints/select.py, docs/agent-guidance.md.
 
+- id: stories.preview.after-save
+  after: [stories save-revision, stories save-revision-from-files]
+  when: story_saved
+  kind: recommended
+  command: "papyrus stories preview show {story}"
+  why: "Show the saved text in the site's layout; run it again after each saved revision."
+
 - id: stories.next.draft
   after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
   when: draft_step_open

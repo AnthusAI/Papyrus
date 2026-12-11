@@ -111,6 +111,13 @@ def replace_item(site: SiteIndex, item_id: str, summary: ItemSummary | None) -> 
     return dataclasses.replace(site, items=ordered)
 
 
+def with_saved_version(site: SiteIndex, summary: ItemSummary) -> SiteIndex:
+    """The site as it would be with ``summary`` drawn in place of the version of its Story that is published (or added, when none is): what a draft preview is drawn against."""
+    remaining = [existing for existing in site.items if existing.lineage_id != summary.lineage_id or existing.item_id == summary.item_id]
+    ordered = tuple(sorted([*(item for item in remaining if item.item_id != summary.item_id), summary], key=lambda existing: existing.output_path))
+    return dataclasses.replace(site, items=ordered)
+
+
 class PublishedContentSource:
     """Published items of one site, read through an authoring (IAM) GraphQL client."""
 
@@ -201,6 +208,10 @@ class PublishedContentSource:
 
     def _projected(self, row: dict) -> ProjectedItem:
         return ProjectedItem(summary=self._summary(row), source_text=projected_item_from_row(row).source_text)
+
+    def saved_version_item(self, row: dict) -> ProjectedItem:
+        """A saved version (an Item row, published or not) as the item the projector draws: its own id, its own text."""
+        return ProjectedItem(summary=self._summary(row, item_id=row["id"]), source_text=projected_item_from_row(row).source_text)
 
     def item_summary(self, item_id: str) -> ItemSummary:
         item = self._client.get_record("Item", item_id)

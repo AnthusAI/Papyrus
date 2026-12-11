@@ -50,6 +50,7 @@ OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation
     _operation("suppress_history", ("correctionId",), ("assetSha256",)),
     _operation("localize", ("language",)),
     _operation("list_localizations", (), writes=False),
+    _operation("preview", (), ("version",), writes=False),
     _operation("link_reference", ("reference", "role"), ("note", "citationKey")),
     _operation("unlink_reference", ("reference",)),
     _operation("link_concept", ("concept",), ("note",)),
@@ -84,6 +85,7 @@ class Services:
     media_bucket: str | None = None
     s3: Any = None
     rerender: Callable[[Any, list[str]], Any] | None = None
+    preview: Callable[[Any, dict], dict] | None = None   # draws one saved version row as its article, writing nothing (projection/draft_preview.py)
     tenant_id: str | None = None
     clock: Callable[[], str] | None = None
 
@@ -594,6 +596,34 @@ def _list_localizations(client: Any, arguments: dict, caller: Caller, services: 
     return {"lineageId": lineage, "published": live is not None, "languages": rows}
 
 
+def _preview(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
+    """One saved version of a Story drawn as its article by the site's projector: the Story's working version, or ``version``. Reads and draws; nothing is written."""
+    from .projection.draft_preview import PreviewUnavailable
+    from .story_reporting import working_rows
+
+    lineage = arguments["lineageId"]
+    owned = [row for row in _versions(client, lineage) if (row.get("tenantId") or None) == (getattr(client, "tenant_id", None) or None)]
+    if not owned:
+        raise Refused("not-found", f"Story {lineage!r} was not found.")
+    wanted = arguments.get("version")
+    if wanted is None:
+        row = (working_rows(owned) or owned)[0]
+    else:
+        if not wanted.isdigit():
+            raise Refused("invalid-input", "Invalid argument: version is a whole number.")
+        found = [candidate for candidate in owned if int(candidate.get("versionNumber") or 0) == int(wanted)]
+        if not found:
+            raise Refused("not-found", f"Version {wanted} of Story {lineage!r} was not found.")
+        row = found[0]
+    if services.preview is None:
+        raise Refused("unavailable", "This site does not draw previews.")
+    try:
+        drawn = services.preview(client, row)
+    except PreviewUnavailable as error:
+        raise Refused("unavailable", str(error)) from None
+    return {"lineageId": lineage, "versionNumber": int(row.get("versionNumber") or 0), "versionId": row["id"], **drawn}
+
+
 def _link_reference(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
     from .story_reporting import link_reference_to_story
 
@@ -771,7 +801,7 @@ from .spime_suppression import suppress_history
 _RUNNERS: dict[str, Callable[[Any, dict, Caller, Services], dict]] = {
     "suppress_history": suppress_history,
     "create": _create, "update": _update, "move_stage": _move_stage, "spike": _spike, "retire": _retire, "delete": _delete, "publish": _publish,
-    "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "link_reference": _link_reference,
+    "unpublish": _unpublish, "localize": _localize, "list_localizations": _list_localizations, "preview": _preview, "link_reference": _link_reference,
     "unlink_reference": _unlink_reference, "link_concept": _link_concept, "unlink_concept": _unlink_concept, "link_story": _link_story,
     "unlink_story": _unlink_story,
 }

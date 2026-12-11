@@ -4,6 +4,7 @@ import { reviewAnswerScript } from "./review-answer";
 import { storyScript } from "./story";
 import { referenceScript } from "./reference";
 import { queueScript } from "./queue";
+import { previewScript } from "./preview";
 
 const styles = `
 :root{color-scheme:light dark;
@@ -12,8 +13,8 @@ const styles = `
 --ink:var(--color-background-inverse,light-dark(#1f1e1d,#faf9f5));--onink:var(--color-text-inverse,light-dark(#faf9f5,#1f1e1d));--danger:var(--color-text-danger,light-dark(#b3261e,#f2958f));--good:var(--color-text-success,light-dark(#2d6a3e,#8fd4a2));--warn:var(--color-text-warning,light-dark(#8a5a00,#f0c36d));
 --ring:var(--color-ring-primary,light-dark(#2f6fe4,#7aa7ff));--radius:var(--border-radius-md,8px);--radius-lg:var(--border-radius-lg,12px);--radius-full:var(--border-radius-full,999px);
 --font:var(--font-sans,system-ui,-apple-system,"Segoe UI",sans-serif);--size:var(--font-text-md-size,14px);--size-sm:var(--font-text-sm-size,12.5px);--size-h:var(--font-heading-md-size,16px)}
-[hidden]{display:none !important}*{box-sizing:border-box}body{margin:0;padding:12px 16px;background:var(--bg);color:var(--fg);font:var(--size)/1.45 var(--font)}main{max-width:44rem;margin:0 auto}body.wide main{max-width:60rem}
-header{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:4px}header h1{flex:1;min-width:0;margin:0;font-size:var(--size-h);font-weight:600;overflow-wrap:anywhere}
+[hidden]{display:none !important}:not(.draft-article *){box-sizing:border-box}body{margin:0;padding:12px 16px;background:var(--bg);color:var(--fg);font:var(--size)/1.45 var(--font)}main{max-width:44rem;margin:0 auto}body.wide main{max-width:60rem}
+#app>header{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:4px}#app>header h1{flex:1;min-width:0;margin:0;font-size:var(--size-h);font-weight:600;overflow-wrap:anywhere}
 .icon{display:inline-flex;flex:none;line-height:0}.icon svg{display:block}
 .btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:var(--size);padding:5px 12px;border-radius:var(--radius);border:1px solid var(--line2);background:var(--bg);color:var(--fg);cursor:pointer;line-height:1.3}
 .btn:hover{background:var(--bg2)}.btn:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
@@ -28,14 +29,15 @@ header{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:4px
 .block{margin-top:14px}.heading{display:flex;align-items:baseline;gap:8px;padding-bottom:4px;border-bottom:1px solid var(--line)}.heading h2{margin:0;font-size:var(--size);font-weight:600}.count{color:var(--fg2);font-size:var(--size-sm)}
 .item{padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border-bottom:0}.item strong{display:block;font-weight:600;overflow-wrap:anywhere}.empty{color:var(--fg2);margin:8px 0 0}
 .notebox{margin-top:8px}.note,textarea{display:block;width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line2);border-radius:var(--radius);padding:8px 10px;resize:vertical;margin-top:8px}
-dl{display:grid;grid-template-columns:minmax(6rem,auto) 1fr;gap:4px 12px;margin:8px 0;font-size:var(--size-sm)}dt{color:var(--fg2)}dd{margin:0;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg2);padding:8px 10px;border-radius:var(--radius);font-size:var(--size-sm)}
+dl:not(.draft-article *){display:grid;grid-template-columns:minmax(6rem,auto) 1fr;gap:4px 12px;margin:8px 0;font-size:var(--size-sm)}dt:not(.draft-article *){color:var(--fg2)}dd:not(.draft-article *){margin:0;overflow-wrap:anywhere}pre:not(.draft-article *){white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg2);padding:8px 10px;border-radius:var(--radius);font-size:var(--size-sm)}
 #status{min-height:1.4em;margin:4px 0;color:var(--fg2);font-size:var(--size-sm)}#extra h2{font-size:var(--size);margin:14px 0 4px}
-body.compact{padding:8px 10px}body.compact main{max-width:none}body.compact .btn{padding:5px 10px}body.compact dl{grid-template-columns:1fr}body.compact .meta{flex-direction:column}
+body.compact{padding:8px 10px}body.compact main{max-width:none}body.compact .btn{padding:5px 10px}body.compact dl:not(.draft-article *){grid-template-columns:1fr}body.compact .meta{flex-direction:column}
+.draft-article{margin-top:8px;overflow-wrap:anywhere}.draft-article img,.draft-article video{max-width:100%;height:auto}
 `;
 
 const markup = `<main id="app" hidden><header><button id="back" hidden></button><h1 id="title"></h1><button id="refresh" hidden></button><button id="expand" hidden></button></header><p id="status" role="status" aria-live="polite"></p><section id="details" aria-label="Details"></section><section id="actions" aria-label="Actions"></section><section id="extra" aria-label="Additional information"></section><section id="queue" aria-label="Queue"></section></main>`;
 
-const script = [bridgeScript, reviewAnswerScript, recordScript, storyScript, referenceScript, queueScript].join("\n");
+const script = [bridgeScript, reviewAnswerScript, recordScript, storyScript, referenceScript, queueScript, previewScript].join("\n");
 
 /** The app, one HTML page served as `ui://papyrus/app`: the bridge, then each view registers itself by name. It is a string in a module so the route bundles it with no file read. */
 export const appHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${styles}</style></head><body>${markup}<script>

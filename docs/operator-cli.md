@@ -463,6 +463,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
 | `papyrus stories show <id> [--version N] [--bucket day|week|none]` | Read a Story's current version, or one saved version. | editorial | MCP and CLI |
+| `papyrus stories preview show <id> [--version N] [--full]` | Draw a saved version of a Story in the site's layout. | editorial | MCP and CLI |
 | `papyrus stories versions list <id>` | List a Story's saved versions without their text. | editorial | MCP and CLI |
 | `papyrus stories localizations list <id>` | List a Story's translations, one row for each enabled language. | editorial | MCP and CLI |
 | `papyrus stories create --title VALUE [--type VALUE] [--section VALUE] [--stage idea|assignment|reporting] [--summary VALUE] [--reference VALUE] [--with-assignment]` | Create a Story at the idea, assignment or reporting stage. | editorial | MCP and CLI |
