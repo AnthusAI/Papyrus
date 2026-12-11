@@ -11,3 +11,4 @@ Guide: `papyrus guide getting-started`
 - [The hint table is checked against the grammar](hint-table-checks.feature)
 - [Skills and guides teach only what exists, and say what needs the command line](skill-and-guide-checks.feature)
 - [An answer names the skill that covers this moment](skill-hints.feature)
+- [Hints lead an agent to the picture guidance before it draws](picture-guidance-hints.feature)

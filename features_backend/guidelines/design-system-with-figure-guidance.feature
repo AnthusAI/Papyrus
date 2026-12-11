@@ -49,9 +49,9 @@ Feature: Figure guidance hands the agent the site's design system when it asks
     Then the printed text contains "This site stores no design system for figures. Never invent a brand"
     And the printed text contains "--neutral-default"
 
-  Scenario: Without the option the figure rules point at the design system in one line
+  Scenario: Without the option the figure rules end with a hint that names the option
     Given a design system folder "native" in the native layout titled "Machines on Machines Figures", with a brand book and one component's guidelines
     And the folder "native" has been pushed with the reason "Native layout"
     When an agent runs "figures rules show" on the command line
-    Then the printed text contains "design system: This site has a design system for figures (version 1). Add --with-design-system"
+    Then the printed text contains "hint	recommended	papyrus figures rules show --with-design-system	This site has a design system for figures (version 1)"
     And the printed text does not contain "===== design system ====="
