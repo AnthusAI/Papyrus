@@ -1,0 +1,25 @@
+{
+  "id": "PPY-270284cf-4bc0-454b-8bd8-59b22d2b3939",
+  "title": "Runner can run a site's wakes on AgentCore (lift, synchronous hold)",
+  "description": "The runner Lambda stays the wake queue's consumer; for a site named in PAPYRUS_AGENTCORE_SITES it forwards the queue event to the AgentCore runtime in one synchronous InvokeAgentRuntime and answers the queue with the runtime's answer. The runtime application runs the same run_wake. Inert until the runtime stack and the two settings exist. Follow-ups: the runtime stack and package in the release pipeline, the switch as a papyrus command, the host on the run record, a light dispatcher in place of the 1 GB Lambda hold.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-df594e8c-a364-4838-9598-8d6daa315935",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T00:34:13.854266Z",
+  "updated_at": "2026-12-11T00:34:14.388282Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Papyrus project thread"
+  }
+}

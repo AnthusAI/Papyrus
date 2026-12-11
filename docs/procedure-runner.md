@@ -166,6 +166,27 @@ holds `lambda:InvokeFunction` on the runner any more.
 (`startFailed`, with the queue's name). Release order: the runner and monitoring stacks (role statements, consumer, router) go in one quiet window with the sites'
 bumps, as in [releasing](releasing.md); the queue's duplicate drop is shown once on a real site before the queue is used there (PPY-817340 proves the run record's once-only create).
 
+## Running on AgentCore
+
+A site's wakes can run in an Amazon Bedrock AgentCore runtime instead of inside the runner Lambda (`src/papyrus_content/agentcore_host.py`,
+`agentcore_runtime.py`; spec `features_backend/agents/agentcore-host.feature`). This is the first step of moving agent runs to AgentCore; nothing
+about a wake, its key, its run record, the policy, the spend brake or settling changes.
+
+* **The switch** is two settings of the runner Lambda: `PAPYRUS_AGENTCORE_RUNTIME_ARN`, the runtime, and `PAPYRUS_AGENTCORE_SITES`, a comma-separated
+  list of publication ids. A site that is not named, and every site when no runtime is set, runs in the Lambda exactly as before. Removing a site
+  from the list moves it back.
+* **The Lambda still consumes the queue and holds the message.** For a switched site it does no work: it sends the queue's event to the runtime in
+  one synchronous `InvokeAgentRuntime` request and answers the queue with the runtime's answer. It makes one attempt, because a second would run the
+  procedure's actions again.
+* **The runtime runs the same code.** Its application (`papyrus_content.agentcore_runtime:app`) calls `procedure_runner.run_wake`, the function the
+  Lambda runs, in a worker thread. A run that raises there raises in the Lambda, and a runtime that does not answer raises too, so the message stays on
+  the queue and its second delivery settles the wake as it does today.
+* **One wake is one session.** The session id is the SHA-256 of the wake key, so the delivery that settles a wake reaches the session that ran it.
+* **Time.** The Lambda tells the runtime the moment it must be done, 20 seconds before the Lambda's own end, so the answer always arrives and no run
+  outlives its message. The limit of about 14 minutes still holds in this step, because the request is synchronous.
+
+Not in this step: the runtime's stack and its package in the release pipeline, the switch set by a `papyrus` command, and runs longer than 15 minutes.
+
 ## The Item change feed
 
 A DynamoDB stream on the Item table (switched on with the `agents` stack that reads it, never in a new site's first deploy) invokes the feed function
