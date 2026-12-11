@@ -73,6 +73,7 @@ A run has a status and one of five outcomes. This group covers how an outcome is
 - [A run's input, output and error are kept in S3](run-bodies-in-s3.feature)
 - [The runs that need a person are one sparse index](run-indexes.feature)
 - [The runner tells every run when it will be stopped](procedure-run-time-window.feature)
+- [A site's wakes can run on AgentCore, and the queue is answered the same way](agentcore-host.feature)
 
 ## Spend and cost
 

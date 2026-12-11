@@ -1,0 +1,25 @@
+{
+  "id": "PPY-df594e8c-a364-4838-9598-8d6daa315935",
+  "title": "Move agent runs to Amazon Bedrock AgentCore",
+  "description": "Plan: https://claude.ai/artifact/QGcwRBLkSiNWxWUNfbmMfE. One shared AgentCore runtime behind the wake queue. Phase 0 measure and prove, phase 1 lift one site (Machines on Machines) with a synchronous hold, phase 2 every site, phase 3 Tactus-native host (checkpoints, runs up to 8 hours, resume instead of unknown).",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T00:34:13.169089Z",
+  "updated_at": "2026-12-11T00:34:13.170036Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Papyrus project thread"
+  }
+}

@@ -620,7 +620,17 @@ def start_next_deferred(table, client, trigger: dict | None, *, send: Callable[[
 
 @request_meter.metered_handler("procedure-runner")
 def handler(event, context):
-    """Lambda entry point: the consumer of the site's wake queue (docs/procedure-runner.md), one message at a time. The message stays on the
+    """Lambda entry point: the consumer of the site's wake queue. A site switched to AgentCore has its wake run there (agentcore_host.py) while this
+    function holds the message; every other site's wake runs here. Either way the answer to the queue is `run_wake`'s."""
+    from . import agentcore_host
+
+    if agentcore_host.runs_on_agentcore(event, os.environ):
+        return agentcore_host.forward(event, context, environment=os.environ)
+    return run_wake(event, context)
+
+
+def run_wake(event, context):
+    """One wake from the site's wake queue (docs/procedure-runner.md), one message at a time. The message stays on the
     queue, hidden, for the whole run. Returning deletes it, and this returns only once the wake's run record exists and is finished, or is the
     record of an earlier delivery of the same wake. Raising leaves it: the queue delivers it once more, then moves it to the dead-letter queue."""
     import boto3  # provided by the Lambda image
