@@ -48,6 +48,11 @@ Feature: Skills and guides teach only what exists, and say what needs the comman
     When the step note checks run
     Then they fail, naming the step and "papyrus guide figures"
 
+  Scenario: A served skill is a short spine with its long parts in references
+    Given a packaged skill whose audience is editor has a SKILL.md of 200 lines
+    When the skill checks run
+    Then they fail, naming the skill and "references/*.md"
+
   Scenario: Every packaged skill, guide and step note passes
     When the checks run on every packaged skill, guide and step note
     Then the checks find nothing wrong
