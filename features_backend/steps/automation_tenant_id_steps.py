@@ -32,18 +32,51 @@ NOW = "2026-11-17T04:00:00Z"
 LIST_FIELDS = {definition["field"]: model for model, definition in LIST_DEFINITIONS.items()}
 
 
+RESOLVER_NOW = "2026-12-10T23:00:00.000Z"
+
+
+def declares_updated_at() -> set[str]:
+    """The models whose update input has updatedAt: those that declare it in the data schema."""
+    import re
+    from papyrus_content.tenant_field_backfill_test import schema_models
+
+    return {name for name, body in schema_models() if re.search(r"^\s+updatedAt: a\.", body, re.M)}
+
+
 class SiteApi(InMemoryGraphQLBackend):
-    """The in-memory API with the whole-table list queries the backfill reads, and every request kept."""
+    """The in-memory API with the whole-table list queries the backfill reads, and every request kept. Its updates follow Amplify's update
+    resolver: an input that does not name `updatedAt` gets the time of the write, and an input that sets one part of a composite index sort key
+    must set every part (the composite keys read from the data schema, as tenant_field_backfill_test.py reads them)."""
 
     def __init__(self):
         super().__init__()
-        self.requests, self.mutations = [], 0
+        self.requests, self.mutations, self.refused = [], 0, []
 
     def __call__(self, query, variables=None):
         self.requests.append({"query": query, "variables": variables or {}})
         if "mutation " in query:
             self.mutations += 1
+            variables = self._as_the_resolver_would(query, variables or {})
         return super().__call__(query, variables)
+
+    def _as_the_resolver_would(self, query, variables):
+        import re
+        from papyrus_content.tenant_field_backfill_test import composite_sort_keys_with_updated_at
+
+        update = re.search(r"\bupdate([A-Z][A-Za-z]+)\(", query)
+        if not update or not isinstance(variables.get("input"), dict):
+            return variables
+        given = {**variables["input"]}
+        if "updatedAt" in given and update.group(1) not in declares_updated_at():
+            self.refused.append(update.group(1))
+            raise RuntimeError(f"The variables input contains a field that is not defined for input object type 'Update{update.group(1)}Input'")
+        given.setdefault("updatedAt", RESOLVER_NOW)
+        partners = composite_sort_keys_with_updated_at().get(update.group(1), ())
+        missing = [name for name in partners if name not in given]
+        if partners and missing:
+            self.refused.append(update.group(1))
+            raise RuntimeError(f"When updating any part of the composite sort key, you must provide all fields for the key. Missing key: '{missing[0]}'")
+        return {**variables, "input": given}
 
     def _read(self, field, variables):
         if field in LIST_FIELDS:
@@ -300,3 +333,40 @@ def listeners_skipped(context):
     assert context.listeners_out["result"] == {"action": "skipped", "index": None}, context.listeners_out
     assert context.store_reads == [], context.store_reads
     assert "run on a tenanted site" in context.listeners_out["warnings"][0], context.listeners_out
+
+
+@given('the site holds the automation "{automation_id}" written without a tenant and last updated at "{stamp}"')
+def automation_without_tenant_at(context, automation_id, stamp):
+    context.api.tables.setdefault("Automation", {})[automation_id] = {**stored_automation(automation_id), "updatedAt": stamp}
+
+
+@given('the site holds the assignment "{assignment_id}" written without a tenant, status "{status}", last updated at "{stamp}"')
+def assignment_without_tenant(context, assignment_id, status, stamp):
+    context.api.tables.setdefault("Assignment", {})[assignment_id] = {
+        "id": assignment_id, "status": status, "updatedAt": stamp, "assigneeKey": "agent:reporter", "title": assignment_id}
+
+
+@then('the {model} row "{row_id}" now names the tenant "{tenant}" and still says it was last updated at "{stamp}"')
+def stamped_and_unchanged(context, model, row_id, tenant, stamp):
+    row = table(context, model)[row_id]
+    assert row.get("tenantId") == tenant and row.get("updatedAt") == stamp, row
+
+
+@then('the stored assignment "{assignment_id}" still has the status "{status}"')
+def assignment_status(context, assignment_id, status):
+    assert table(context, "Assignment")[assignment_id]["status"] == status
+
+
+@then("the site refused no write")
+def nothing_refused(context):
+    assert context.api.refused == [], context.api.refused
+
+
+@given('the site holds the procedure run "{run_id}" written without a tenant and last updated at "{stamp}"')
+def run_without_tenant(context, run_id, stamp):
+    context.api.tables.setdefault("ProcedureRun", {})[run_id] = {"id": run_id, "runStatus": "completed", "updatedAt": stamp}
+
+
+@then('the backfill report names {model} as a model whose last-updated time it could not keep')
+def timestamp_not_kept(context, model):
+    assert context.plan.to_dict()["timestampNotKept"] == [model], context.plan.to_dict()["timestampNotKept"]
