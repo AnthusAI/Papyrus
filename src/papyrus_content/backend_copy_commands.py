@@ -167,6 +167,10 @@ def content_copy_backend(flags: list[str], session_factory: Callable[[str | None
     if tenant_id:
         validate_tenant_id(tenant_id)
 
+    # Read before the copy: a source held now stays held through it (a hold is lifted only by an operator), so "held" here means nothing can
+    # land in the source after the rows below are read. Not held, partial or unreadable: said so, never assumed held (PPY-5dc555).
+    source_hold = read_source_hold(source_spec, source_session, session_factory)
+
     source = GraphQLRowBackend(source_location.endpoint, read_only=True, session=source_session)
     target = GraphQLRowBackend(target_location.endpoint, read_only=False, session=target_session)
     source_store = target_store = None
@@ -214,9 +218,10 @@ def content_copy_backend(flags: list[str], session_factory: Callable[[str | None
         write_manifests(Path(manifest_directory), manifest_plan)
 
     if options.get("json"):
-        print(json.dumps(plan.to_dict(), indent=2))
+        print(json.dumps({**plan.to_dict(), "sourceHold": source_hold}, indent=2))
     else:
         print(f"content copy-backend ({'applied' if apply else 'dry run, nothing written'}): ok={plan.ok}")
+        print(describe_source_hold(source_hold))
         print(render_table(plan))
         for message in plan.errors:
             print(f"  error: {message}")

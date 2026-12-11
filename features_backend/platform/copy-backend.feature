@@ -194,3 +194,12 @@ Feature: Copying content from one Papyrus backend to another
     Then there are no prefixes and the keys are "corpora/papyrus-steering.yml"
     When I resolve the S3 selection for no prefixes option and no keys option
     Then the prefixes are "media/" and there are no keys
+
+  Scenario: Every copy says whether the source newsroom is on hold (PPY-5dc555)
+    The final copy before a cutover is only final if nothing can be written to the source after it. The command reads the source's hold
+    before it reads any row and says it in its header and its JSON; a source it cannot read is reported as unknown, never assumed held.
+    Given a source session and a target session in different accounts
+    When I run a dry run of copy-backend as JSON
+    Then the plan's JSON carries the source hold state
+    When I run a dry run of copy-backend as text
+    Then the second line of its output says whether the source newsroom is on hold
