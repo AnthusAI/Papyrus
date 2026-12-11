@@ -195,8 +195,11 @@ about a wake, its key, its run record, the policy, the spend brake or settling c
 * **The pipeline** may create a runtime only with the `anthus:app=papyrus` tag and may change only the one named `papyrus_agent_runtime`
   (`AgentRuntimePolicy` in `infra/pipeline/papyrus-stack-pipeline.yaml`). Spec: `features_backend/agents/agent-runtime-in-the-pipeline.feature`.
 
-Not yet: the runtime's stack in the release list (it is added on hold once the pipeline's roles above are applied, and the hold comes out on Ryan's go),
-and runs longer than 15 minutes.
+* **The stack** is `papyrus-agent-runtime` in `infra/pipeline/stacks.json`, after the runner stack it reads the role from. It is on hold: a pull request
+  prints its dry run, and no release creates it until the `hold` line is taken out in a reviewed pull request, which is Ryan's go. Its `Sites`
+  parameter is empty, so creating the runtime moves no site; a site moves when a pull request adds its publication id there.
+
+Not yet: runs longer than 15 minutes.
 
 ## The Item change feed
 

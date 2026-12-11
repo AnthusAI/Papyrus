@@ -31,3 +31,8 @@ Feature: The agent runtime is packaged and described in Git, and waits for a go
   Scenario: The pipeline may manage that one runtime and no other
     Given the pipeline's roles
     Then CloudFormation may manage the runtime by its name and create one only with the Papyrus tag
+
+  Scenario: The release knows the runtime's stack and holds it
+    Given the release configuration for the runtime
+    Then the runtime stack comes after the runner stack and is fed from the runner and monitoring stacks
+    And it is on hold and names no site

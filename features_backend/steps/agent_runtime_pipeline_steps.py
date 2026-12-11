@@ -110,3 +110,18 @@ def step_pipeline_roles(context):
 @then("CloudFormation may manage the runtime by its name and create one only with the Papyrus tag")
 def step_pipeline_manages_runtime(context):
     checks.test_the_pipeline_may_manage_that_one_runtime_and_its_stack()
+
+
+@given("the release configuration for the runtime")
+def step_release_configuration_for_the_runtime(context):
+    assert (checks.PIPELINE / "stacks.json").is_file()
+
+
+@then("the runtime stack comes after the runner stack and is fed from the runner and monitoring stacks")
+def step_runtime_stack_is_fed(context):
+    checks.test_the_release_feeds_the_runtime_from_the_runner_and_monitoring_stacks_and_holds_it()
+
+
+@then("it is on hold and names no site")
+def step_runtime_stack_is_held(context):
+    checks.test_the_release_feeds_the_runtime_from_the_runner_and_monitoring_stacks_and_holds_it()
