@@ -22,12 +22,19 @@
       "id": "ab4fcefd-7e5a-414b-8a22-d443c0f4aaac",
       "author": "claude",
       "text": "Moved back from in progress in the sweep: no child is in progress and no activity since 2026-11-05; paused.",
-      "created_at": "2026-11-20T13:52:20.000000Z",
+      "created_at": "2026-11-20T13:52:20Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4bca7526-fa3e-4be5-9d85-df9e0b356ad9",
+      "author": "home",
+      "text": "2026-12-11: superseded by epic PPY-1f0013 (skills, view registry, side panel). The card this epic and PPY-ac5b41 describe is on develop (ui://papyrus/card); PPY-1f0013 carries it forward as the first views of a registry. Suggest closing both as superseded once Ryan has read PPY-1f0013; left open until then.",
+      "created_at": "2026-12-11T09:23:05.367300Z",
       "comment_type": "default"
     }
   ],
   "created_at": "2026-11-05T20:04:41.466311Z",
-  "updated_at": "2026-11-20T13:52:20.000000Z",
+  "updated_at": "2026-12-11T09:23:05.367727Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
