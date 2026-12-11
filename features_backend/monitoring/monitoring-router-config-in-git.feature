@@ -47,6 +47,12 @@ Feature: The router's configuration is files in Git, written to the monitoring t
     When they are applied to an empty monitoring table
     Then the ttab monitor's Distinctive publication starts its ruling analysis as tenant distinctive with the site's storage bucket
 
+  Scenario: Shipped's publication files its Items as tenant shipped, in every monitor that carries it
+    The router builds a publication's client as its tenant, so an entry with no tenantId would file Items without one once the site is adopted onto
+    tenant shipped. The entry that also runs monitor stories names the site's storage bucket with it (a tenant without a bucket stops them).
+    Given the router config files in Git
+    Then every router entry for the publication "shipped" names the tenant "shipped", and the one that runs monitor stories names its storage bucket
+
   Scenario Outline: A publication with procedure triggers and no <missing> is refused
     Given a router publication with a procedure trigger and a model key parameter but no <missing>
     When the router checks its config

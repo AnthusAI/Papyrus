@@ -188,6 +188,17 @@ def step_ttab_located(context):
     assert "papyrusmediabucket" in publication["siteBucket"] and "sitebucket" not in publication["siteBucket"]
 
 
+@then('every router entry for the publication "{publication_id}" names the tenant "{tenant}", and the one that runs monitor stories names its storage bucket')
+def step_publication_tenanted(context, publication_id, tenant):
+    entries = [p for path in sorted(t.DIRECTORY.glob("*.json"))
+               for p in json.loads(path.read_text(encoding="utf-8")).get("publications", []) if p["publicationId"] == publication_id]
+    assert entries, publication_id
+    for entry in entries:
+        assert entry.get("tenantId") == tenant, entry
+        if entry.get("monitorStories"):
+            assert entry["siteBucket"] == entry["monitorStories"]["storageBucketName"], entry
+
+
 @given("a router publication with a procedure trigger and a model key parameter but no {missing}")
 def step_unlocated_publication(context, missing):
     context.missing = missing

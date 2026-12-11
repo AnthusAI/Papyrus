@@ -36,7 +36,9 @@
         "vectorIndexArn": "arn:aws:s3vectors:us-east-1:${AccountId}:bucket/amplify-dkycd9pntgo6d-mai-papyrusknowledgevectorbu-pfhixotw1soz/index/papyrus-knowledge-shipped"
       },
       "publicationId": "shipped",
-      "site": "shipped.anth.us"
+      "site": "shipped.anth.us",
+      "siteBucket": "amplify-dkycd9pntgo6d-mai-papyrusmediabucket0dab24-nari6bccwvpf",
+      "tenantId": "shipped"
     },
     {
       "appsyncEndpoint": "${AppSyncEndpoint:ThreatIntel}",
