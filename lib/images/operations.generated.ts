@@ -74,6 +74,16 @@ export type ImageOperationName =
   | "ratings_suggestions_review"
   | "translations_save"
   | "handoffs_request"
+  | "stories_create"
+  | "stories_save_version"
+  | "stories_set_slug"
+  | "stories_set_stage"
+  | "stories_register_source"
+  | "stories_link_reference"
+  | "stories_link_related"
+  | "stories_link_concepts"
+  | "stories_record_review"
+  | "stories_check_version"
   | "agents_pause"
   | "agents_resume"
   | "agents_pauses"
@@ -2217,6 +2227,171 @@ export type HandoffsRequestResult = {
   created: boolean;
 };
 
+/** Create a Story at the idea, assignment or reporting stage, with its first draft version. */
+export type StoriesCreateInput = {
+  title: string;
+  /** The section's id, slug or name. */
+  section: string;
+  stage?: "idea" | "assignment" | "reporting";
+  /** The name recorded on what is written. */
+  authorLabel: string;
+  /** Reference ids the Story is based on; each is linked. */
+  basedOnReferences?: string[];
+};
+
+export type StoriesCreateResult = {
+  lineageId: string;
+  versionId: string;
+  stage?: string;
+};
+
+/** Save the next draft version of a Story: its front matter and Markus body. It never publishes. */
+export type StoriesSaveVersionInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  bodyMarkus: string;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+  /** The name recorded on what is written. */
+  authorLabel: string;
+  frontMatterYaml?: string;
+};
+
+export type StoriesSaveVersionResult = {
+  versionId: string;
+  versionNumber: number;
+  status?: string;
+};
+
+/** Give a Story's draft its page address: lowercase letters, digits and single hyphens. */
+export type StoriesSetSlugInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  slug: string;
+  /** The name recorded on what is written. */
+  authorLabel: string;
+};
+
+export type StoriesSetSlugResult = {
+  slug: string;
+};
+
+/** Move a Story to another board stage before publication. It never publishes. */
+export type StoriesSetStageInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  stage: "idea" | "assignment" | "reporting" | "copywriting" | "illustration" | "typesetting" | "held" | "spiked";
+  /** Why, in plain words. It is recorded with who and when. */
+  reason?: string;
+};
+
+export type StoriesSetStageResult = {
+  changed: boolean;
+  stage: string;
+  from?: string;
+};
+
+/** Find the publication's Reference for a source address, registering it as pending in a corpus when it is new. */
+export type StoriesRegisterSourceInput = {
+  url: string;
+  title: string;
+  /** The id of the KnowledgeCorpus. */
+  corpus: string;
+  /** The name recorded on what is written. */
+  authorLabel: string;
+  mediaType?: string;
+  rationale?: string;
+};
+
+export type StoriesRegisterSourceResult = {
+  id: string;
+};
+
+/** Attach a Reference to a Story as consulted, cited or based_on. */
+export type StoriesLinkReferenceInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  reference: string;
+  role: "consulted" | "cited" | "based_on";
+  /** The name recorded on what is written. */
+  authorLabel: string;
+  note?: string;
+  citationKey?: string;
+};
+
+export type StoriesLinkReferenceResult = {
+  story?: string;
+  reference?: string;
+  role: string;
+};
+
+/** Link a Story to other Stories, and to References to read too, for its See also block. */
+export type StoriesLinkRelatedInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  seeAlsoStories?: string[];
+  seeAlsoReferences?: string[];
+  /** The name recorded on what is written. */
+  authorLabel: string;
+  note?: string;
+};
+
+export type StoriesLinkRelatedResult = {
+  story: string;
+  links: {
+    outcome?: string;
+  }[];
+};
+
+/** Tag a Story or a Reference with existing accepted Concepts. A Concept is never created. */
+export type StoriesLinkConceptsInput = {
+  targetKind: "story" | "reference";
+  target: string;
+  concepts: string[];
+  /** The name recorded on what is written. */
+  authorLabel: string;
+  note?: string;
+};
+
+export type StoriesLinkConceptsResult = {
+  target: string;
+  concepts: {
+    outcome?: string;
+  }[];
+};
+
+/** Record an editor's review on the Story version it reviewed. It writes the version's metadata only: never a stage change, never publishing. */
+export type StoriesRecordReviewInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  /** The id of a saved version of the Story. */
+  version: string;
+  review: Record<string, unknown>;
+  model: string;
+  contextHash: string;
+};
+
+export type StoriesRecordReviewResult = {
+  version: string;
+  hold: boolean;
+  verdict?: string;
+};
+
+/** Run the editorial checks on one saved version of a Story and read the findings. */
+export type StoriesCheckVersionInput = {
+  /** The lineage id of the Story. */
+  story?: string;
+  /** The id of a saved version of the Story. */
+  version?: string;
+  versionNumber?: number;
+};
+
+export type StoriesCheckVersionResult = {
+  versionId: string;
+  status: "checked" | "skipped" | "pending";
+  clean: boolean;
+};
+
 /** Pause one agent, or every agent on the site, with a reason: its next run starts nothing and its run record says why. */
 export type AgentsPauseInput = {
   /** The agent's name in the agent policy (its responsibility, such as announce). Leave it out for every agent on the site. */
@@ -2477,6 +2652,16 @@ export interface ImageOperations {
   ratings_suggestions_review: { input: RatingsSuggestionsReviewInput; result: RatingsSuggestionsReviewResult };
   translations_save: { input: TranslationsSaveInput; result: TranslationsSaveResult };
   handoffs_request: { input: HandoffsRequestInput; result: HandoffsRequestResult };
+  stories_create: { input: StoriesCreateInput; result: StoriesCreateResult };
+  stories_save_version: { input: StoriesSaveVersionInput; result: StoriesSaveVersionResult };
+  stories_set_slug: { input: StoriesSetSlugInput; result: StoriesSetSlugResult };
+  stories_set_stage: { input: StoriesSetStageInput; result: StoriesSetStageResult };
+  stories_register_source: { input: StoriesRegisterSourceInput; result: StoriesRegisterSourceResult };
+  stories_link_reference: { input: StoriesLinkReferenceInput; result: StoriesLinkReferenceResult };
+  stories_link_related: { input: StoriesLinkRelatedInput; result: StoriesLinkRelatedResult };
+  stories_link_concepts: { input: StoriesLinkConceptsInput; result: StoriesLinkConceptsResult };
+  stories_record_review: { input: StoriesRecordReviewInput; result: StoriesRecordReviewResult };
+  stories_check_version: { input: StoriesCheckVersionInput; result: StoriesCheckVersionResult };
   agents_pause: { input: AgentsPauseInput; result: AgentsPauseResult };
   agents_resume: { input: AgentsResumeInput; result: AgentsResumeResult };
   agents_pauses: { input: AgentsPausesInput; result: AgentsPausesResult };
@@ -2560,6 +2745,16 @@ export const IMAGE_OPERATIONS = {
   ratings_suggestions_review: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus stories raise-rating-review" },
   translations_save: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "translations", command: "papyrus translations save" },
   handoffs_request: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "handoffs", command: "papyrus assignments create --kind handoff" },
+  stories_create: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories create" },
+  stories_save_version: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories save-revision" },
+  stories_set_slug: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories update" },
+  stories_set_stage: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories set-stage" },
+  stories_register_source: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
+  stories_link_reference: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories references link" },
+  stories_link_related: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories related link" },
+  stories_link_concepts: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories concepts link" },
+  stories_record_review: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
+  stories_check_version: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
   agents_pause: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures pause" },
   agents_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures resume" },
   agents_pauses: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures pauses list" },
@@ -2570,12 +2765,12 @@ export const IMAGE_OPERATIONS = {
   agents_undo: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runs undo" },
 } as const;
 
-/** `group` says which door: images go through imageRead and imageWrite, guidelines through guidelinesRead and guidelinesWrite; announcements, ratings, handoffs and translations have no door yet (the console reads and writes their models directly); agents go through agentPolicyChange (pause, resume, pauses) and agentWake (wake). */
+/** `group` says which door: images go through imageRead and imageWrite, guidelines through guidelinesRead and guidelinesWrite; announcements, ratings, handoffs, translations and stories have no door yet (the console reads and writes their models directly); agents go through agentPolicyChange (pause, resume, pauses) and agentWake (wake). */
 export type ImageTransport = (request: {
   op: ImageOperationName;
   input: unknown;
   effect: "read" | "write" | "spend";
-  group: "images" | "guidelines" | "announcements" | "ratings" | "handoffs" | "agents" | "translations";
+  group: "images" | "guidelines" | "announcements" | "ratings" | "handoffs" | "agents" | "translations" | "stories";
 }) => Promise<unknown>;
 
 export async function callImageOperation<Name extends ImageOperationName>(
