@@ -370,13 +370,24 @@ def test_a_stage_runs_own_story_is_left_to_the_engine_but_another_story_is_not(c
     own = {"event": st.STAGE_ENTERED, "story": LINEAGE}
     assert deliver_after(world, completed(), own) == [] and world.invoked == []
     assert capsys.readouterr().out == ""
-    deliver_after(world, completed("another-story"), own)   # attempted (and, with no such story, logged)
-    assert "not delivered after the run" in capsys.readouterr().out
+    deliver_after(world, completed("another-story"), own)   # attempted (with no such story, flagged on the story the run saved)
+    assert len(world.reviews()) == 1
 
 
-def test_a_delivery_failure_never_raises(capsys):
+def test_a_run_that_names_a_story_that_does_not_exist_flags_the_story_it_saved(capsys):
+    world = World(stage_automation("distinctive.ruling.fact-check", "reporting", "copywriting"), stage="reporting")
+    assert deliver_after(world, completed("content-item-board-re-refuses-1"), RUN_TRIGGER) == [] and world.invoked == []
+    (review,) = world.reviews()
+    assert review["mode"] == "flag" and json.loads(review["subject"]) == {"type": "story", "id": LINEAGE}
+    assert "content-item-board-re-refuses-1" in review["reason"] and "does not exist" in review["reason"]
+    deliver_after(world, completed("content-item-board-re-refuses-1"), RUN_TRIGGER)
+    assert len(world.reviews()) == 1   # the same run flags once
+
+
+def test_a_run_whose_story_and_version_are_both_unknown_is_logged(capsys):
     world = World(stage="copywriting")
-    assert deliver_after(world, completed("missing-story"), RUN_TRIGGER) == []
+    result = {"runStatus": "completed", "output": {"story": "missing-story", "version_id": "missing-version"}}
+    assert deliver_after(world, result, RUN_TRIGGER) == [] and world.reviews() == []
     assert "not delivered after the run" in capsys.readouterr().out
 
 
