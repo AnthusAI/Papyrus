@@ -165,9 +165,13 @@ const puts = toolsS3.filter((statement) => statement.Action === "s3:PutObject");
 assert.equal(puts.length, 1);
 assert.ok(JSON.stringify(puts[0].Resource).includes("/search/v1/stories/*") && !JSON.stringify(puts[0].Resource).includes("/search/v1/*\""), "the tools function writes only the Stories' shards");
 
-// The post-deploy step: content-actions gets the bucket, the document's prefix, the right to start the build as itself and a timeout to build in; one resource asks for it.
+// The post-deploy step: content-actions gets the document's prefix, the right to start the build as itself and a timeout to build in; one resource asks for it. It gets no
+// variable: the document lives in the storage bucket, whose name content-actions already holds (PAPYRUS_MEDIA_BUCKET_NAME), and its environment is near the 4 KB cap.
 const contentTemplate = Template.fromStack(contentStack);
-contentTemplate.hasResourceProperties("AWS::Lambda::Function", { Handler: "handler.handler", Timeout: SEARCH_DOCUMENT_BUILD_TIMEOUT_SECONDS, Environment: { Variables: { [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
+contentTemplate.hasResourceProperties("AWS::Lambda::Function", { Handler: "handler.handler", Timeout: SEARCH_DOCUMENT_BUILD_TIMEOUT_SECONDS });
+for (const fn of Object.values(contentTemplate.findResources("AWS::Lambda::Function")) as Array<{ Properties: { Environment?: { Variables?: Record<string, unknown> } } }>) {
+  assert.ok(!(SEARCH_DOCUMENT_BUCKET_ENV in (fn.Properties.Environment?.Variables ?? {})), "content-actions carries no second copy of the storage bucket's name");
+}
 const contentStatements = (Object.values(contentTemplate.findResources("AWS::IAM::Policy")) as Array<{ Properties: { PolicyDocument: { Statement: Array<Record<string, unknown>> } } }>)
   .flatMap((policy) => policy.Properties.PolicyDocument.Statement);
 assert.ok(contentStatements.some((statement) => JSON.stringify(statement.Action) === JSON.stringify(["s3:GetObject", "s3:PutObject"]) && JSON.stringify(statement.Resource).includes("/search/v1/*")));
