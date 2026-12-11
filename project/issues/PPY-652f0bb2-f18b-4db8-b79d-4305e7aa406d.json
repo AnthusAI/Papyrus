@@ -10,9 +10,17 @@
   "parent": "PPY-1f1489f6-e3bf-4564-83b8-4e0f9513f545",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "98287e67-c0c4-473f-83d8-4c163d4249a0",
+      "author": "home",
+      "text": "Merged to develop: AnthusAI/Papyrus#2538 (cms.stagingSiteOrigin) and #2539 (local-apply callerCredentials). Not released yet. p.apyr.us draft PR AnthusAI/p.apyr.us#131 (edge certificate, alias and DNS; site.json; redirect URLs; infra/edge/stacks.json); needs a pin bump to the release with #2538 and must merge only after Ryan runs Papyrus-worktrees/_briefs/papyrus-web-staging-host.sh (edge then app-shell typed change sets). Then: merge #131, main build deploys backend, rebuild staging once (PPY-a70cae).",
+      "created_at": "2026-12-11T23:03:47.270146Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T22:21:59.922366Z",
-  "updated_at": "2026-12-11T22:22:05.109510Z",
+  "updated_at": "2026-12-11T23:03:47.270673Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
