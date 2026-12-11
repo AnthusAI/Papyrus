@@ -28,7 +28,8 @@ Safety, in this file and nowhere else:
 
 A deployment repository (another organisation, a client account) uses the same file with its own config: `--config PATH`, optional
 `--allowed PATH`. The config may set `root` (where templates and paths resolve; a template `papyrus:<path>` resolves in this repository),
-`pipelineCheck`, `changeSetPrefix`; omit `templateBucketFrom` to pass templates inline; and per stack `enabled`/`reason`, parameters from the
+`pipelineCheck`, `changeSetPrefix`; omit `templateBucketFrom` to pass templates inline; and per stack `enabled`/`reason`, `callerCredentials` (local-apply
+only: no service role, CloudFormation acts with the operator's credentials, for a stack another deployer runs without one; see service_role()), parameters from the
 environment (`fromEnv`; with `"keepPrevious": true` a later apply without the variable keeps the stack's stored value), another stack's output (`fromStackOutput`), a value read from the account (`fromDiscovery`, account_discovery.py)
 or several of those joined with commas (`join`, for a CommaDelimitedList), `import` (adopt a hand-made resource by CloudFormation IMPORT, then
 update, never replace) and `checks` (name servers of a zone against an expected file) and `when` (see below). A build script `papyrus:<path>` runs from
@@ -455,12 +456,13 @@ class AwsCli:
     def list_change_sets(self, name: str) -> list[dict]:
         return self._aws("cloudformation", "list-change-sets", "--stack-name", name)["Summaries"]
 
-    def create_change_set(self, stack: str, name: str, kind: str, template_url: str | None, parameters: list[dict], capabilities: list[str], tags: dict, role_arn: str,
+    def create_change_set(self, stack: str, name: str, kind: str, template_url: str | None, parameters: list[dict], capabilities: list[str], tags: dict, role_arn: str | None,
                           template_path: Path | None = None, resources: list[dict] | None = None) -> None:
-        """`template_url` for a template uploaded to S3; `template_path` (and no URL) passes the file as `--template-body`. `resources` is for kind 'import'."""
+        """`template_url` for a template uploaded to S3; `template_path` (and no URL) passes the file as `--template-body`. `resources` is for kind 'import'.
+        `role_arn` None (a `callerCredentials` stack, local mode only) passes no service role: CloudFormation acts with the caller's credentials."""
         source = ["--template-body", f"file://{template_path}"] if template_path is not None else ["--template-url", template_url]
         args = ["cloudformation", "create-change-set", "--stack-name", stack, "--change-set-name", name, "--change-set-type", kind.upper(),
-                *source, "--parameters", json.dumps(parameters), "--role-arn", role_arn]
+                *source, "--parameters", json.dumps(parameters), *(["--role-arn", role_arn] if role_arn else [])]
         if resources:
             args += ["--resources-to-import", json.dumps(resources)]
         if capabilities:
@@ -908,6 +910,22 @@ def import_template_text(text: str) -> str:
     return re.sub(r"(?ms)^Outputs:.*?(?=^[A-Za-z]|\Z)", "", text).rstrip() + "\n"
 
 
+def service_role(ctx: Context, cfg: dict) -> str | None:
+    """The CloudFormation service role a change set runs with: `--role-arn`, else the config's `serviceRoleName` in this account.
+
+    None for a stack with `"callerCredentials": true`: no role is passed, so CloudFormation acts with the operator's own credentials. That is for a
+    stack another deployer already runs without a service role (a site's edge stack, which its Amplify build updates with `papyrus-infra deploy-edge`):
+    a role passed once stays associated with the stack and every later update, that deployer's too, would run as it. Local operator mode only, where a
+    person reads and types back every change set; the GitHub Actions mode refuses it, and so does `--role-arn` beside it."""
+    if cfg.get("callerCredentials"):
+        if ctx.confirm is None:
+            raise Stop(f"stack {cfg['name']} runs with the caller's credentials (callerCredentials), which only local-apply allows")
+        if ctx.role_arn:
+            raise Stop(f"stack {cfg['name']} runs with the caller's credentials (callerCredentials); --role-arn would associate a service role with it")
+        return None
+    return ctx.role_arn or f"arn:aws:iam::{ctx.cloud.account()}:role/{cfg.get('serviceRoleName', ctx.config['serviceRoleName'])}"
+
+
 def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text: str, overrides: dict[str, str], bucket: str | None, suffix: str = "",
                    resources: list[dict] | None = None) -> str:
     """One change set, from creating it to watching its execution. kind: 'create' | 'update' | 'import'."""
@@ -922,7 +940,7 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
     validate_parameters({p["ParameterKey"]: p["ParameterValue"] for p in plan if "ParameterValue" in p})
 
     change_set = (f"{ctx.prefix}{ctx.run_tag}"[:128 - len(suffix)]) + suffix
-    role = ctx.role_arn or f"arn:aws:iam::{cloud.account()}:role/{cfg.get('serviceRoleName', ctx.config['serviceRoleName'])}"
+    role = service_role(ctx, cfg)
     if ctx.inline:
         cloud.create_change_set(name, change_set, kind, None, plan, cfg.get("capabilities", []), cfg.get("tags", {}), role, template_path=template_path,
                                 **({"resources": resources} if resources else {}))
@@ -1305,6 +1323,8 @@ def validate_config(config: dict) -> None:
             raise Stop(f"stack {stack['name']} has a `hold` that is not a non-empty reason")
         if "when" in stack:
             validate_when(stack["name"], stack["when"])
+        if "callerCredentials" in stack and (stack["callerCredentials"] is not True or "serviceRoleName" in stack):
+            raise Stop(f"stack {stack['name']}: callerCredentials is true or absent, and a stack with it names no serviceRoleName")
         for pname, spec in stack.get("parameters", {}).items():
             # A source stack in this config must come earlier; a stack outside the config (deployed by another workflow, e.g. the app shell)
             # is only read.

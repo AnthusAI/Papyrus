@@ -374,7 +374,7 @@ Review first with `--no-execute-changeset`. After that this stack is changed lik
   "capabilities": ["CAPABILITY_NAMED_IAM"], "serviceRoleName": "<prefix>-cloudformation-roles", "tags": {}, "parameters": {"Prefix": "<prefix>"} }
 ```
 
-The account stacks (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`, your own) use `"serviceRoleName": "<prefix>-cloudformation"` at the top of the config, exactly as in GitHub mode. `--role-arn <arn>` overrides the service role for every stack the run selects.
+The account stacks (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`, your own) use `"serviceRoleName": "<prefix>-cloudformation"` at the top of the config, exactly as in GitHub mode. `--role-arn <arn>` overrides the service role for every stack the run selects. A stack that another deployer already updates without a service role (a site's edge stack, which its Amplify build updates with `papyrus-infra deploy-edge`) sets `"callerCredentials": true` instead: its change set passes no role, so CloudFormation acts with the operator's own credentials and no role becomes associated with the stack. Only `local-apply` accepts it (the GitHub Actions mode and `--role-arn` beside it are refused).
 
 ### The commands
 
