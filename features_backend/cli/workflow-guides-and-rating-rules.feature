@@ -39,9 +39,10 @@ Feature: The workflow guides teach the whole job, and the help carries the rules
     When an agent runs "papyrus guide getting-started"
     Then the printed text contains "papyrus login --remote SITE"
 
-  Scenario: The group help ends with the guide that explains the group
+  Scenario: The group help ends with the guide that explains the group, and the skill that covers it
     When an agent runs "papyrus figures --help"
-    Then the printed text ends with "Recipe: papyrus guide check-a-figure"
+    Then the printed text contains "Recipe: papyrus guide check-a-figure"
+    And the printed text ends with "Skill: papyrus skills show figures"
     When an agent runs "papyrus references --help"
     Then the printed text ends with "Recipe: papyrus guide curate-references"
 
