@@ -171,6 +171,12 @@ editor's command that needs only the sign-in: its pictures go through upload slo
 version in one step ([story-reporting.md](story-reporting.md#saving-a-draft-with-its-pictures)). The hosted tools do not offer it, because it
 reads a folder.
 
+Picture work is sign-in only, for operators too (PPY-7ddedb). Every `images` command and `stories save-revision-from-files` is refused on the
+IAM lane before anything reaches the site: `papyrus --auth iam images apply ...` answers `forbidden` with the usage `papyrus login <site>`.
+The site's image door admits an editor's sign-in and records the client it came through; AWS credentials carry neither. Sign in with
+`papyrus login`, unset `PAPYRUS_GRAPHQL_AUTH`, and run the command without `--auth iam`. Each command's help says "sign-in only".
+[Operating without AWS](operating-without-aws.md#pictures). Executable spec: `features_backend/cli/picture-work-needs-sign-in.feature`.
+
 Run from inside a Papyrus checkout, an installed `papyrus` stops at `papyrus-root-guard`, because it is a different install from that
 checkout's. The message tells you to run it from another folder (any folder outside a Papyrus checkout) or to use the checkout's own
 `poetry run papyrus`. `--allow-cross-root` (or `PAPYRUS_ALLOW_CROSS_ROOT=1`) is an explicit choice to run the install there anyway; the
