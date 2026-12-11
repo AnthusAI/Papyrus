@@ -3,7 +3,7 @@
   "title": "Command-line --since today uses the UTC day, not the site's",
   "description": "Found in the 6.7.2 live check on TI (Dec 10, 10:40 PM ET): papyrus --site threat-intelligence.anth.us references list --since today returned nothing, though References arrived that evening Eastern.\n\nCause: story_reference_list._since_value reads site_time_zone(os.environ) (PAPYRUS_PUBLICATION_TIME_ZONE). The hosted tools function has that env (set in #2454); the command line runs the list locally and has no such env, so day_bounds falls back to UTC. After 7 PM Eastern the UTC day has already rolled over. papyrus today does not have this problem on the CLI because it asks the server (todayOverview), which reads the site's zone.\n\nFix direction: on the command line, get the site's publication.timeZone from the site (the one source scheduling and Today use), not from the local environment; keep the hosted path as is. Acceptance: a Gherkin scenario where the CLI, with no local zone env, lists a Reference that arrived earlier in the site's day after UTC midnight.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "Merged to develop via #2473 (635d95edf); ships next release. Live check after release: CLI references list --since today after 7 PM Eastern.",
       "created_at": "2026-12-11T09:26:41.931693Z",
       "comment_type": "default"
+    },
+    {
+      "id": "be22ca67-fc1f-46c3-a745-1c9e964fe88a",
+      "author": "home",
+      "text": "2026-12-11: fixed in #2473 (CLI --since today uses the site's day), shipped in 6.9.0 and every release since.",
+      "created_at": "2026-12-11T20:07:24.205325Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T03:41:19.775545Z",
-  "updated_at": "2026-12-11T09:26:41.937123Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T20:07:24.371790Z",
+  "closed_at": "2026-12-11T20:07:24.371734Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

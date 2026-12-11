@@ -17,10 +17,17 @@
       "text": "Design written on the epic PPY-9bd776 (2026-12-11): the deployment account's own pipeline (account-stacks.yml) deploys the monitoring table, the runner repository and the runner from the papyrus: templates of its pinned Papyrus; the baseline's AllowSharedServices (default false) gives its roles exactly those rights; the runner takes NewsroomApiIds (discovered in deployment accounts, joined from papyrus-monitoring outputs in papyrus-production). Follow-ups filed OPEN: PPY-f09f5d (shared-account boundary, needed for dataparade-prod), PPY-632cf4 (agent runtime in a deployment account), PPY-90d61a (model key parameter). Implementation in progress on branch fix/account-shared-services.",
       "created_at": "2026-12-11T13:13:35.795129Z",
       "comment_type": "default"
+    },
+    {
+      "id": "bd06d9bd-b92a-496d-91cf-16b7dbd4737e",
+      "author": "home",
+      "text": "2026-12-11: #2491 merged and released (6.11.0). Humorus PR AnthusAI/Humorus#69 turns the shared services on in its account pipeline at v6.12.0; Ryan's budget setup step found nothing to change. Rollout in progress (Humorus release, runner create, 5.144 rebuild, then 6.9 with MCP). Close when Humorus builds on 5.144+.",
+      "created_at": "2026-12-11T20:07:25.509066Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T12:42:17.509398Z",
-  "updated_at": "2026-12-11T13:13:35.795521Z",
+  "updated_at": "2026-12-11T20:07:25.509363Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
