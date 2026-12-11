@@ -146,47 +146,16 @@
             "output": "TableName"
           }
         },
-        "DistinctiveApiId": {
-          "fromStackOutput": {
-            "stack": "papyrus-monitoring",
-            "output": "ApiIdDistinctive"
-          }
-        },
-        "AnthUsApiId": {
-          "fromStackOutput": {
-            "stack": "papyrus-monitoring",
-            "output": "ApiIdAnthUs"
-          }
-        },
-        "MachinesOnMachinesApiId": {
-          "fromStackOutput": {
-            "stack": "papyrus-monitoring",
-            "output": "ApiIdMachinesOnMachines"
-          }
-        },
-        "ThreatIntelApiId": {
-          "fromStackOutput": {
-            "stack": "papyrus-monitoring",
-            "output": "ApiIdThreatIntel"
-          }
-        },
-        "DataParadeApiId": {
-          "fromStackOutput": {
-            "stack": "papyrus-monitoring",
-            "output": "ApiIdDataParade"
-          }
-        },
-        "PilobolusApiId": {
-          "fromStackOutput": {
-            "stack": "papyrus-monitoring",
-            "output": "ApiIdPilobolus"
-          }
-        },
-        "ShippedApiId": {
-          "fromStackOutput": {
-            "stack": "papyrus-monitoring",
-            "output": "ApiIdShipped"
-          }
+        "NewsroomApiIds": {
+          "join": [
+            { "fromStackOutput": { "stack": "papyrus-monitoring", "output": "ApiIdDistinctive" } },
+            { "fromStackOutput": { "stack": "papyrus-monitoring", "output": "ApiIdAnthUs" } },
+            { "fromStackOutput": { "stack": "papyrus-monitoring", "output": "ApiIdMachinesOnMachines" } },
+            { "fromStackOutput": { "stack": "papyrus-monitoring", "output": "ApiIdThreatIntel" } },
+            { "fromStackOutput": { "stack": "papyrus-monitoring", "output": "ApiIdDataParade" } },
+            { "fromStackOutput": { "stack": "papyrus-monitoring", "output": "ApiIdPilobolus" } },
+            { "fromStackOutput": { "stack": "papyrus-monitoring", "output": "ApiIdShipped" } }
+          ]
         }
       },
       "builds": [

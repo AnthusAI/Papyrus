@@ -69,8 +69,10 @@ def step_template(context):
 
 @then("its role may call every site's API")
 def step_apis(context):
-    for site in t.SITES:
-        assert f"${{{site}ApiId}}/types/Query/fields/*" in context.template_text and f"${{{site}ApiId}}/types/Mutation/fields/*" in context.template_text
+    ids = [f"id-{site.lower()}" for site in t.SITES]   # what the release passes: the seven ApiId outputs joined into NewsroomApiIds
+    assert t.granted_api_resources(ids) == t.expected_api_resources(ids)
+    assert t.stacks()["papyrus-procedure-runner"]["parameters"]["NewsroomApiIds"]["join"] == [
+        {"fromStackOutput": {"stack": "papyrus-monitoring", "output": f"ApiId{site}"}} for site in t.SITES]
 
 
 @then("the template names no API id")

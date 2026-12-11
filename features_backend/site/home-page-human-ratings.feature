@@ -7,7 +7,10 @@ Feature: Human ratings shape what the public home page features, and an accepted
   rated shows no stars. Who rated it and when are never published. Each record also carries a rank, its position in the shared order, which is how the build
   orders the page without reading anyone's rating. A rating that reorders the page, or only changes a count, changes the file and re-renders the pages that
   read it, through the same debounce as any other change. The "recent" selection with no bucket keeps its newest-accepted order.
-  The references include can also sort by time bucket: bucket="day" or bucket="week" puts the newest bucket first and the shared order inside each bucket.
+  The references include can also sort by age: bucket="week" or bucket="day" scores each Reference's stars (or, unrated, its confidence) times 0.5 to the power of its
+  age in whole UTC days over a seven-day or one-day half-life, the highest first (Ryan, 2026-12-11: a four-star Reference from today ranks above a five-star one
+  from three days ago; quality-ranking.feature). Only the gap between two dates decides their order, so time alone reorders nothing. What follows describes the
+  rolling windows this replaced, kept for history.
   A bucket is a ROLLING window counted back from the UTC day of the render, the same as for Stories (Ryan, 2026-11-05): "week" is the last seven days, the seven
   before that, and so on, and "day" is the last day, the day before, and so on. It is not a calendar day or a Monday week. The date is the one the selection
   already orders by: the accepted time, and for a Reference that has none (a recommended one) its arrival. A rating never moves a Reference to another
@@ -55,26 +58,26 @@ Feature: Human ratings shape what the public home page features, and an accepted
     When the home-page-snapshot task runs
     Then the "recent" grid on "newest/index.html" lists "Accepted eight", "Accepted seven", "Accepted six", "Accepted five", "Accepted four", "Accepted three, contact", "Accepted two", "Accepted one"
 
-  Scenario: A week bucket is the last seven days, then the seven before, and ranks by rating inside each window
+  Scenario: A week bucket ranks by stars or confidence decayed with a seven-day half-life
     Given editors rated these References: "Accepted one" 5, "Accepted eight" 1
     When the home-page-snapshot task runs
-    Then the "recent" grid on "weekly/index.html" lists "Accepted seven", "Accepted six", "Accepted eight", "Accepted one", "Accepted two", "Accepted four", "Accepted five", "Accepted three, contact"
+    Then the "recent" grid on "weekly/index.html" lists "Accepted one", "Accepted seven", "Accepted six", "Accepted three, contact", "Accepted five", "Accepted four", "Accepted two", "Accepted eight"
 
-  Scenario: Two days later a Reference has moved to the older window with time alone, and none is dropped
+  Scenario: Two days later the order is the same, because only the gap between two dates decides, and none is dropped
     Given editors rated these References: "Accepted one" 5, "Accepted eight" 1
     And the day of the render is 2026-11-02
     When the home-page-snapshot task runs
-    Then the "recent" grid on "weekly/index.html" lists "Accepted eight", "Accepted one", "Accepted two", "Accepted four", "Accepted seven", "Accepted five", "Accepted three, contact", "Accepted six"
+    Then the "recent" grid on "weekly/index.html" lists "Accepted one", "Accepted seven", "Accepted six", "Accepted three, contact", "Accepted five", "Accepted four", "Accepted two", "Accepted eight"
 
-  Scenario: A day bucket keeps every Reference in its own day, so a rating never moves it to another bucket
+  Scenario: A day bucket decays with a one-day half-life, so age outweighs stars within days
     Given editors rated these References: "Accepted one" 5, "Accepted eight" 1
     When the home-page-snapshot task runs
-    Then the "recent" grid on "daily/index.html" lists "Accepted eight", "Accepted seven", "Accepted six", "Accepted five", "Accepted four", "Accepted three, contact", "Accepted two", "Accepted one"
+    Then the "recent" grid on "daily/index.html" lists "Accepted seven", "Accepted eight", "Accepted six", "Accepted five", "Accepted four", "Accepted one", "Accepted three, contact", "Accepted two"
 
   Scenario: A bucket works with the confident selection too
     Given editors rated these References: "Accepted one" 5, "Accepted eight" 1
     When the home-page-snapshot task runs
-    Then the "confident" grid on "confident-weekly/index.html" lists "Accepted seven", "Accepted six", "Accepted eight", "Accepted one", "Accepted two", "Accepted four", "Accepted five", "Accepted three, contact"
+    Then the "confident" grid on "confident-weekly/index.html" lists "Accepted one", "Accepted seven", "Accepted six", "Accepted three, contact", "Accepted five", "Accepted four", "Accepted two", "Accepted eight"
 
   Scenario: An accepted Reference carries its stars, a pending one does not, and nobody's name or time is published
     Given editors rated these References: "Accepted one" 5, "Accepted three" 4, "Pending mid" 2

@@ -1,5 +1,8 @@
 # The time-bucketed quality ranking
 
+> **2026-12-11 (Ryan): the windows are replaced by a time decay.** A list is ordered by quality times `0.5 ** (age in whole UTC days / half-life)`, seven days for `week` and one for `day`: three, four and five stars count 3, 4 and 5, an unrated item 1 to 2.9 by confidence (0.9 unscored), one and two stars 0.25 and 0.5. A four-star item from today ranks above a five-star one from three days ago; a five-star one from two days ago still leads. Equal scores keep the order below. Where this page speaks of windows, read the decay (`quality_ranking.rank_by_decay`).
+
+
 One module, `src/papyrus_content/quality_ranking.py`, orders every list of Stories and References that ranks by quality. It knows nothing of pages, snapshots or records: it takes accessors for what it reads. Specified in `features_backend/references/quality-ranking.feature`, tested in `src/papyrus_content/quality_ranking_test.py` (including properties over seeded random inputs).
 
 ## Inputs
@@ -10,7 +13,7 @@ For each item: its **stars** (a whole number 1 to 5, anything else is unrated), 
 
 Rolling, in UTC, counted back from the as-of day. `week` is the last seven days, the seven before that, and so on; `day` is the last day, the day before, and so on (`rolling_age` gives the window number, 0 the newest). The newest window comes first and every item of an older window follows every item of a newer one. An item dated after the as-of day is in window 0; an item with no usable date is in the oldest window.
 
-**The bucket date** is the date the consumer already orders by: for a Story its front-matter date, else when it was published (`entry.date`); for a Reference when it was accepted, and for one with no accepted time (a recommended one) its arrival, and with neither the oldest window (`home_page/ordering.bucket_moment`).
+**The bucket date** is the date the consumer already orders by: for a Story the day it last changed (`entry.recency`: an `updated` the author wrote, else when its live version was published, else its front-matter date or first publication), so an updated Story counts as new (Ryan, 2026-12-11); for a Reference when it was accepted, and for one with no accepted time (a recommended one) its arrival, and with neither the oldest window (`home_page/ordering.bucket_moment`).
 
 ## Order inside a window
 

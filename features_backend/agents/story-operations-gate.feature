@@ -43,6 +43,7 @@ Feature: A Story-writing tool asks the gate, so an agent's rung says what its pr
     Then every Tactus tool is either asked about in the operation table or listed as writing no Story
     And every operation a Tactus tool asks about is in the operation table
     And the operations that write a Story need the rung "draft" and the check of a version is a read from "observe"
+    # Curating a Reference and suggesting stars change nothing a reader sees, so they need only the rung propose.
 
   Scenario: The engine's move after a stage bot run is limited by the rung the run was decided under
     Given a story-stage bot run that completed with a version

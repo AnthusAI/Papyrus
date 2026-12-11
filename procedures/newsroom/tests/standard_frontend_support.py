@@ -188,7 +188,13 @@ def validate_atom(data: bytes) -> list[str]:
     return problems
 
 
-def edit_item(site: "ProjectedSite", item_id: str, *, title: str | None = None, body: str | None = None, front_matter: dict | None = None):
+# An edit published with this clock is dated before every fixture Story, so it does not make the Story the newest by its last update
+# (``StandardEntry.recency``): the dependency tests edit Stories to watch which pages are rewritten, not to move them. Pass ``counts_as_update=True`` to test that.
+EDIT_BEFORE_EVERY_FIXTURE_DATE = "2000-01-01T00:00:00Z"
+
+
+def edit_item(site: "ProjectedSite", item_id: str, *, title: str | None = None, body: str | None = None, front_matter: dict | None = None,
+              counts_as_update: bool = False):
     """Re-save and re-publish one fixture item with a changed title or body, then project it; returns the report."""
     import dataclasses
 
@@ -204,8 +210,9 @@ def edit_item(site: "ProjectedSite", item_id: str, *, title: str | None = None, 
         fields = dataclasses.replace(fields, front_matter_yaml=yaml.safe_dump(data, sort_keys=False))
     if body is not None:
         fields = dataclasses.replace(fields, body_markus=body)
-    save_item(site.client, fields, actor=ACTOR, now=NOW)
-    publish_item(site.client, item_id, actor=ACTOR, now=NOW)
+    published_at = NOW if counts_as_update else EDIT_BEFORE_EVERY_FIXTURE_DATE
+    save_item(site.client, fields, actor=ACTOR, now=published_at)
+    publish_item(site.client, item_id, actor=ACTOR, now=published_at)
     site.writer.operations.clear()
     return project(site.context, item_id)
 

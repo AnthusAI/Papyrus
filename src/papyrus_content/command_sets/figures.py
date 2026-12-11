@@ -9,6 +9,8 @@ from ..command_registry import STAFF, STRING, RegisteredCommand
 
 BOOL = {"type": "boolean"}
 DESIGN = {"designSystem": STRING, "neutralDefault": BOOL}
+#: The figure-guidance option (PPY-f28b43): the site's design system handed back with the answer (figures/design_system_bundle.py).
+WITH_DESIGN_SYSTEM = {"withDesignSystem": BOOL}
 
 
 def _command(command: str, handler: str, required: dict | None = None, optional: dict | None = None, writes: str = "reads") -> RegisteredCommand:
@@ -16,9 +18,9 @@ def _command(command: str, handler: str, required: dict | None = None, optional:
 
 
 COMMANDS: tuple[RegisteredCommand, ...] = (
-    _command("check", "figure_check", {"body": STRING, "metadata": {"type": "object"}}, {"neutralDefault": BOOL}),
-    _command("rules-show", "figure_show_rules", {}, {"packaged": BOOL}),
-    _command("primitives-show", "figure_show_primitives"),
+    _command("check", "figure_check", {"body": STRING, "metadata": {"type": "object"}}, {"neutralDefault": BOOL, **WITH_DESIGN_SYSTEM}),
+    _command("rules-show", "figure_show_rules", {}, {"packaged": BOOL, **WITH_DESIGN_SYSTEM}),
+    _command("primitives-show", "figure_show_primitives", {}, WITH_DESIGN_SYSTEM),
     # --- operator and session groups (PPY-6326a5): the design system under figures ---
     _command("design-show", "figure_show_design_system", {},
              {"version": {"type": "integer", "minimum": 1}, "guide": BOOL}),

@@ -36,6 +36,48 @@ def stacks():
     return {s["name"]: s for s in json.loads((PIPELINE / "stacks.json").read_text())["stacks"]}
 
 
+def tagged_template():
+    """The runner template with each intrinsic function kept as a (name, argument) pair."""
+    class Loader(yaml.SafeLoader):
+        pass
+    Loader.add_multi_constructor("!", lambda loader, suffix, node: (
+        suffix, loader.construct_scalar(node) if isinstance(node, yaml.ScalarNode) else loader.construct_sequence(node)))
+    return yaml.load(template_text(), Loader=Loader)
+
+
+def evaluate(node, parameters):
+    """Fn::Split, Fn::Join and Ref the way CloudFormation resolves them; enough for the runner's API statement."""
+    if isinstance(node, str):
+        return node
+    if isinstance(node, list):
+        return [evaluate(item, parameters) for item in node]
+    name, argument = node
+    if name == "Ref":
+        return parameters[argument]
+    if name == "Join":
+        delimiter, items = argument
+        values = evaluate(items, parameters)
+        assert isinstance(delimiter, str), "a Join delimiter must be a literal string"
+        assert all(isinstance(value, str) for value in values)
+        return delimiter.join(values)
+    if name == "Split":
+        delimiter, value = argument
+        return evaluate(value, parameters).split(delimiter)
+    raise AssertionError(f"unexpected function {name}")
+
+
+def granted_api_resources(api_ids):
+    """The resources of the runner's PublicationNewsrooms statement once CloudFormation has resolved NewsroomApiIds to api_ids."""
+    statements = tagged_template()["Resources"]["RunnerRole"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"]
+    statement = next(s for s in statements if s["Sid"] == "PublicationNewsrooms")
+    assert statement["Action"] == "appsync:GraphQL"
+    return evaluate(statement["Resource"], {"NewsroomApiIds": list(api_ids)})
+
+
+def expected_api_resources(api_ids):
+    return [f"arn:aws:appsync:*:*:apis/{api}/types/Query/fields/*" for api in api_ids] + [f"arn:aws:appsync:*:*:apis/{api}/types/Mutation/fields/*" for api in api_ids]
+
+
 def test_the_image_tag_comes_from_the_inputs_so_it_cannot_go_stale(monkeypatch, tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "a.py").write_text("one")
@@ -55,11 +97,20 @@ def test_the_tag_covers_everything_the_dockerfile_copies():
 
 
 def test_the_role_may_call_every_site_api_and_the_template_names_no_api_id():
+    """One list parameter, NewsroomApiIds: the Query and Mutation fields of each API it names, and nothing else (PPY-31e4dd)."""
+    for api_ids in (["one"], [f"api{n}" for n in range(7)]):
+        assert granted_api_resources(api_ids) == expected_api_resources(api_ids)
+    parameters = tagged_template()["Parameters"]
+    assert parameters["NewsroomApiIds"]["Type"] == "CommaDelimitedList" and "Default" not in parameters["NewsroomApiIds"]
+    assert not [name for name in parameters if name.endswith("ApiId")]   # no site is named in the template
     text = template_text()
-    for site in SITES:
-        assert f"${{{site}ApiId}}/types/Query/fields/*" in text and f"${{{site}ApiId}}/types/Mutation/fields/*" in text, site
     assert not re.search(r"[a-z0-9]{26}", text)   # no API id literal: the release passes them from the monitoring stack's outputs
     assert "Default:" not in text.split("Resources:")[0].replace("Default: 0", "")
+
+
+def test_an_empty_api_list_is_refused_by_a_rule():
+    rule = tagged_template()["Rules"]["EveryNewsroomApiIdIsNamed"]["Assertions"][0]["Assert"]
+    assert rule == ("Not", [("Contains", [("Ref", "NewsroomApiIds"), ""])])
 
 
 def test_the_release_feeds_the_runner_from_the_monitoring_stack_and_builds_its_image():
@@ -67,10 +118,20 @@ def test_the_release_feeds_the_runner_from_the_monitoring_stack_and_builds_its_i
     names = list(stacks())
     assert names.index("papyrus-monitoring") < names.index("papyrus-procedure-runner-repository") < names.index("papyrus-procedure-runner")
     assert runner["builds"] == [{"parameter": "ImageUri", "script": "infra/procedures/build_image.py", "kind": "image", "args": []}]
-    for site in SITES:
-        assert runner["parameters"][f"{site}ApiId"] == {"fromStackOutput": {"stack": "papyrus-monitoring", "output": f"ApiId{site}"}}
+    assert runner["parameters"]["NewsroomApiIds"] == {"join": [{"fromStackOutput": {"stack": "papyrus-monitoring", "output": f"ApiId{site}"}} for site in SITES]}
     outputs = yaml.safe_load(re.sub(r"!\w+", "", (ROOT / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()))["Outputs"]
     assert all(f"ApiId{site}" in outputs for site in SITES)
+
+
+def test_the_release_resolves_the_seven_ids_into_one_value_in_order():
+    class Cloud:
+        def describe_stack(self, name):
+            assert name == "papyrus-monitoring"
+            return {"Outputs": [{"OutputKey": "TableName", "OutputValue": "table"},
+                                *({"OutputKey": f"ApiId{site}", "OutputValue": f"id-{site.lower()}"} for site in reversed(SITES))]}
+    ctx = sd.Context(Cloud(), {"stacks": []}, [], "t", out=lambda *_: None)
+    values, notes = sd.resolve_parameters(ctx, stacks()["papyrus-procedure-runner"], strict=True)
+    assert values["NewsroomApiIds"] == ",".join(f"id-{site.lower()}" for site in SITES) and notes == []
 
 
 def test_the_repository_is_imported_not_recreated():

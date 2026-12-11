@@ -58,8 +58,8 @@ def tier_of(stars: object) -> str:
 
 
 def published_day(entry) -> date | None:
-    """The UTC calendar day the entry was published (its ``date``), or None when it has no usable date."""
-    instant = instant_of(entry.date)
+    """The UTC calendar day the entry was last published (its ``recency``: an update counts as new), or None when it has no usable date."""
+    instant = instant_of(getattr(entry, "recency", None) or entry.date)
     return None if instant is None else instant.astimezone(timezone.utc).date()
 
 
@@ -86,8 +86,9 @@ def _stamp(value: object) -> float:
 
 
 def tie_break_key(entry) -> tuple:
-    """Smaller first: the newest date, the newest update, then the slug and the item id (both ascending)."""
-    return (-_stamp(entry.date), -_stamp(entry.updated), entry.slug, entry.item_id)
+    """Smaller first: the most recent day (``recency``: the last update, else the publish date), the newest update, then the slug and the item id (both
+    ascending)."""
+    return (-_stamp(getattr(entry, "recency", None) or entry.date), -_stamp(entry.updated), entry.slug, entry.item_id)
 
 
 @dataclass(frozen=True)

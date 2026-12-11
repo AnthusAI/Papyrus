@@ -1,0 +1,24 @@
+{
+  "id": "PPY-82167958-1407-4738-b4ab-7711ad53a790",
+  "title": "Before an agent draws: hints say which picture guidance exists and how it differs",
+  "description": "## What\nRyan, 2026-12-11: \"suggestions leading up to that point that looking at the guidelines is available as an option and that there are separate guidelines for different [sections] and types of image\".\n\nOne data file, `src/papyrus_content/data/hints/pictures.yaml`, holds what guidance exists for each kind of picture and the exact command for each (section 4.1 of ~/Projects/Papyrus-worktrees/_briefs/agent-guidance-design.md): figure rules, shape library, the site's design system, image guidelines by section, the visual style by use and image type, the context pack. Lead-up hints are built from it and fire from: the Story's illustration step becoming next; `guidelines context show`; `figures check` and `figures render`; `images uploads create` and `images candidates create`.\n\nTakes over the one-line design-system pointer of the `--with-design-system` work (branch feat/figures-design-system-option) once that is merged, words unchanged. Do not start before it merges. Depends on the hints field story.\n\n## Acceptance\n```gherkin\nFeature: Hints lead an agent to the picture guidance before it draws\n  Picture guidance differs by kind of picture, by section, by use and by image type. An agent is told what exists and the exact command for it.\n\n  Background:\n    Given a site that stores a design system at version 1 and image guidelines for the section \"news\"\n\n  Scenario: The figure rules say the site has a design system\n    When an agent runs \"figures rules show\"\n    Then a hint of kind \"recommended\" has the command \"papyrus figures rules show --with-design-system\"\n    And its why says the site has a design system for figures at version 1\n\n  Scenario: A site with no design system says so and gives no command\n    Given a site that stores no design system\n    When an agent runs \"figures rules show\"\n    Then a hint of kind \"required\" has no command\n    And its why says to tell the person, then use --neutral-default or ask for one\n\n  Scenario: The context pack points to the style for this Story\n    Given the Story \"story-1\" in the section \"news\"\n    When an agent runs \"guidelines context show --story story-1\"\n    Then a hint has the command \"papyrus images style resolve --story story-1 --use cover\"\n    And its why says image guidance differs by section, use and image type\n    And another hint has the command \"papyrus figures rules show --with-design-system\"\n\n  Scenario: Asking for an upload address for a photograph\n    When an agent runs \"images uploads create\" for a JPEG of the Story \"story-1\"\n    Then a hint of kind \"recommended\" has a command that starts \"papyrus images style resolve --story story-1\"\n    And the hint lists \"--image-type\" among the flags to add\n\n  Scenario: Creating a candidate names the style for its image type\n    When an agent runs \"images candidates create --story story-1 --image-type cover-photo\" with an upload\n    Then a hint has the command \"papyrus images style resolve --story story-1 --use cover --image-type cover-photo\"\n\n  Scenario: A site with no visual style\n    Given a site that stores no image style\n    When an agent runs \"images candidates create --story story-1 --image-type cover-photo\" with an upload\n    Then a hint with no command says the site stores no visual style and not to make up style rules\n\n  Scenario: No lead-up hint once the guidance is quoted\n    When an agent runs \"figures check\" quoting the guidance receipt for the current rules and design system\n    Then no hint names \"figures rules show\"\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-439a1a15-2e2c-4b1a-a515-fbd1ce484e36",
+  "labels": [
+    "mcp",
+    "cli",
+    "guidance"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:29:17.169050Z",
+  "updated_at": "2026-12-11T13:29:17.169122Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

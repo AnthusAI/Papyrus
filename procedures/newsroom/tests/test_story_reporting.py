@@ -51,6 +51,8 @@ class FakeAuthoringClient:
             return [row for row in self.tables.get("SemanticRelation", {}).values() if row["subjectStateKey"] == key_value]
         if index_name == "messagesByThreadAndSequence":
             return [row for row in self.tables.get("Message", {}).values() if row["threadId"] == key_value]
+        if index_name == "itemBySlug":
+            return [row for row in self.tables.get("Item", {}).values() if row.get("slug") == key_value]
         raise AssertionError(index_name)
 
 

@@ -214,7 +214,8 @@ def recorded_bytes(context) -> None:
     from procedures.newsroom.tests.test_section_fronts_off_by_default import FIXTURE_NAMES, MANIFEST, digests_of
 
     recorded = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    different = [name for name in FIXTURE_NAMES if digests_of(name) != recorded[name]]
+    different = {name: sorted(path for path, digest in digests_of(name).items() if recorded[name].get(path) != digest) for name in FIXTURE_NAMES}
+    different = {name: paths for name, paths in different.items() if paths or set(recorded[name]) - set(digests_of(name))}
     assert not different, different
 
 

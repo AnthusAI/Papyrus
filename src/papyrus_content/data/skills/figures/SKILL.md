@@ -18,9 +18,19 @@ This skill is the same for every Papyrus site and names no brand. Everything tha
 
 ## 1. Find the site's design system
 
+**The fastest way, and the only one an agent connected over MCP needs:** ask for the design system with your figure guidance. Add `--with-design-system` to the command you read guidance with (on the command line or in the command you send the hosted `papyrus` tool):
+
+```sh
+papyrus skills show figures --with-design-system
+papyrus figures rules show --with-design-system
+papyrus guidelines context show --story LINEAGE --with-design-system
+```
+
+The answer then carries the site's design system: its version, every figure role's colour in light and in dark, the type roles (`t-<role>` classes with family, size and weight), the canvas, the fonts by name, the brand book and component guidelines in full, and each worked example's `figure.json`. Font files, previews and example SVGs are named, not inlined. If the site stores none, the answer says so with the neutral-default rule below. Without the option, `figures rules show` and `figures check` still say in one line whether the site has a design system. `figures primitives show` and `figures check` take the same option.
+
 Sign in to the site (`papyrus login SITE_HOST`) and run `papyrus figures design show`. A site's design system is backend data, kept beside its mission and policy: a folder's worth of files (`mapping.json`, the tokens and fonts it names, and worked examples under `examples/NAME/`, each a `figure.svg` and `figure.json`; or the native layout a Claude design system is kept in, where `figures.json` maps the roles, `tokens.json` holds the tokens, and `README.md` and `components/NAME/README.md` are its guide). `design show` prints its version (it also runs on the hosted `papyrus` tool), the figure roles, the fonts, the worked examples and the files of its guide. **When it lists a guide, read it before you draw** with `papyrus figures design show --guide`: it says what each of the site's colors means and how its figures are composed. The rules still win where the two differ. Download it to a folder with `papyrus figures download-design-system ./design-system`, read its `mapping.json` (canvas sizes, role names), and open the example closest to what you will draw: copy its structure, not its content. `papyrus figures render` uses the signed-in site's design system when you give it no `--design-system`; a folder you pass with `--design-system DIR` overrides it.
 
-If `show-design-system` says the site has none (or you cannot sign in), stop and say: "This site has no design system I can read. I can draw with the neutral unbranded default, or you can point me to one." Then do what the person answers. Record which one you used in the Story's agent note. A site's repository publishes its design system with `papyrus figures publish-design-system` at deploy; you do not publish one yourself unless a person asks you to.
+If the design system answer says the site has none (or you cannot sign in), stop and say: "This site has no design system I can read. I can draw with the neutral unbranded default, or you can point me to one." Then do what the person answers. Record which one you used in the Story's agent note. A site's repository publishes its design system with `papyrus figures publish-design-system` at deploy; you do not publish one yourself unless a person asks you to.
 
 ## 2. Decide whether to draw
 

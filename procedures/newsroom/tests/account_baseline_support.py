@@ -27,6 +27,10 @@ def resolve(node, template: dict, params: dict):
             (key, arg), = n.items()
             if key == "Ref":
                 return NOVALUE if arg == "AWS::NoValue" else params.get(arg, PSEUDO.get(arg))
+            if key == "Fn::Sub" and isinstance(arg, list):   # [text, {name: value}]: the named values first, then parameters and pseudo parameters
+                text, names = arg
+                named = {k: ev(v) for k, v in names.items()}
+                return re.sub(r"\$\{([^}]+)\}", lambda m: str(named.get(m.group(1), params.get(m.group(1), PSEUDO.get(m.group(1))))), text)
             if key == "Fn::Sub":
                 return re.sub(r"\$\{([^}]+)\}", lambda m: str(params.get(m.group(1), PSEUDO.get(m.group(1)))), arg)
             if key == "Fn::If":

@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date
 from typing import Any
 
-from ..quality_ranking import in_windows, instant_of, rank, utc_today
+from ..quality_ranking import in_windows, instant_of, rank, rank_by_decay, utc_today
 
 RANK_FIELD = "rank"
 
@@ -54,6 +54,11 @@ def bucket_moment(record: Mapping[str, Any]) -> Any:
 
 
 def order_in_buckets(records: Iterable[Mapping[str, Any]], bucket: str, as_of: date | None = None) -> list[Mapping[str, Any]]:
-    """The records by rolling window (``quality_ranking.rolling_age``), the newest first, and inside each window their ranks. ``as_of`` is a UTC day, today when
-    absent."""
-    return in_windows(order_public_records(records), moment=bucket_moment, bucket=bucket, as_of=as_of or utc_today())
+    """The records by the time-decayed score (``quality_ranking.rank_by_decay``) of their stars or confidence and the age of ``bucket_moment``, equal scores in
+    their ranks. A snapshot whose records carry no ``stars`` field (a site that does not publish them) keeps the rolling windows. ``as_of`` is a UTC day, today
+    when absent."""
+    chosen = order_public_records(records)
+    day = as_of or utc_today()
+    if not any("stars" in record for record in chosen):
+        return in_windows(chosen, moment=bucket_moment, bucket=bucket, as_of=day)
+    return rank_by_decay(chosen, stars=lambda record: record.get("stars"), confidence=confidence_of, moment=bucket_moment, bucket=bucket, as_of=day)

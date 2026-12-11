@@ -29,8 +29,10 @@ Safety, in this file and nowhere else:
 A deployment repository (another organisation, a client account) uses the same file with its own config: `--config PATH`, optional
 `--allowed PATH`. The config may set `root` (where templates and paths resolve; a template `papyrus:<path>` resolves in this repository),
 `pipelineCheck`, `changeSetPrefix`; omit `templateBucketFrom` to pass templates inline; and per stack `enabled`/`reason`, parameters from the
-environment (`fromEnv`; with `"keepPrevious": true` a later apply without the variable keeps the stack's stored value), another stack's output (`fromStackOutput`) or a value read from the account (`fromDiscovery`, account_discovery.py), `import` (adopt a hand-made resource by CloudFormation IMPORT, then
-update, never replace) and `checks` (name servers of a zone against an expected file) and `when` (see below). Nothing here changes for a config without them.
+environment (`fromEnv`; with `"keepPrevious": true` a later apply without the variable keeps the stack's stored value), another stack's output (`fromStackOutput`), a value read from the account (`fromDiscovery`, account_discovery.py)
+or several of those joined with commas (`join`, for a CommaDelimitedList), `import` (adopt a hand-made resource by CloudFormation IMPORT, then
+update, never replace) and `checks` (name servers of a zone against an expected file) and `when` (see below). A build script `papyrus:<path>` runs from
+this repository (the procedure runner's image in a deployment account, PPY-31e4dd); an image build needs no `templateBucketFrom`. Nothing here changes for a config without them.
 
 A stack may be held: `"hold": "<reason>"`. A held stack is planned (a pull request still prints its dry run, headed "HELD") but never created or changed:
 `scope`, `changed` and `deploy` leave it out. Taking the line out of Git, in a reviewed pull request, is the go. The shared-tier stacks wait this way (PPY-daf673).
@@ -455,6 +457,10 @@ class AwsCli:
     def cognito_user_pool_tags(self, pool_id: str) -> dict[str, str]:
         return self._aws("cognito-idp", "describe-user-pool", "--user-pool-id", pool_id)["UserPool"].get("UserPoolTags") or {}
 
+    def appsync_apis(self) -> list[dict]:
+        """Every AppSync API in the account and region, with its tags (read-only; the CLI follows the pages)."""
+        return self._aws("appsync", "list-graphql-apis")["graphqlApis"]
+
     def ecr_repository(self, name: str) -> dict | None:
         """The ECR repository called `name`, or None when there is none (read-only)."""
         try:
@@ -536,12 +542,24 @@ def lookup_parameters(ctx: Context, cfg: dict) -> dict[str, str]:
     return values
 
 
-def build_keys(ctx: Context, cfg: dict, bucket: str) -> dict[str, str]:
-    """Run build.py for each configured zip (it asserts the account and uploads by content hash) and read back the printed key."""
+def build_script(ctx: Context, script: str) -> tuple[Path, Path]:
+    """(script, working directory). `papyrus:<path>` is a build script of this (the Papyrus) repository, run from it, as a deployment repository's
+    config names the procedure runner's image build; any other path resolves under the config's root."""
+    if script.startswith("papyrus:"):
+        return ROOT / script.removeprefix("papyrus:"), ROOT
+    return ctx.root / script, ctx.root
+
+
+def build_keys(ctx: Context, cfg: dict, bucket: str | None) -> dict[str, str]:
+    """Run build.py for each configured zip (it asserts the account and uploads by content hash) and read back the printed key. An image build
+    pushes to ECR itself and prints the image URI as its key, so it needs no bucket; a zip build does."""
     keys = {}
     for build in cfg.get("builds", []):
-        upload = [] if build.get("kind") == "image" else ["--upload", bucket]   # an image build pushes to ECR itself and prints the image URI as its key
-        done = ctx.runner([sys.executable, str(ctx.root / build["script"]), *build.get("args", []), *upload], capture_output=True, text=True, cwd=ctx.root)
+        if build.get("kind") != "image" and bucket is None:
+            raise Stop(f"{cfg['name']} has a zip build ({build['parameter']}), which needs templateBucketFrom in the config")
+        upload = [] if build.get("kind") == "image" else ["--upload", bucket]
+        script, cwd = build_script(ctx, build["script"])
+        done = ctx.runner([sys.executable, str(script), *build.get("args", []), *upload], capture_output=True, text=True, cwd=cwd)
         if done.returncode != 0:
             raise Failed(f"build for {build['parameter']} failed: {(done.stderr or done.stdout).strip()[-1500:]}")
         found = [line.split(None, 1)[1] for line in done.stdout.splitlines() if line.startswith("CodeKey ")]
@@ -611,7 +629,9 @@ def template_file(ctx: Context, cfg: dict) -> Path:
 
 
 def resolve_parameters(ctx: Context, cfg: dict, strict: bool) -> tuple[dict[str, str], list[str]]:
-    """Configured parameter values: a string, {"fromEnv": NAME} (add "keepPrevious": true to keep the stack's stored value when the variable is unset) or {"fromStackOutput": {"stack", "output", "default"?}}; with a "default" a missing stack or output yields the default instead of a Stop (a fresh account whose source stack is not deployed yet).
+    """Configured parameter values: a string, {"fromEnv": NAME} (add "keepPrevious": true to keep the stack's stored value when the variable is unset), {"fromStackOutput": {"stack", "output", "default"?}}
+    (with a "default" a missing stack or output yields the default instead of a Stop: a fresh account whose source stack is not deployed yet), {"fromDiscovery": {...}},
+    or {"join": [<string, fromStackOutput or fromDiscovery>, ...]}, the elements' values joined with commas (a CommaDelimitedList parameter).
     strict (deploy): an unset or empty variable, a missing stack or output is a Stop. Not strict (plan): it becomes a note and the parameter is left out."""
     values, notes = {}, []
     for name, spec in cfg.get("parameters", {}).items():
@@ -636,40 +656,68 @@ def resolve_parameters(ctx: Context, cfg: dict, strict: bool) -> tuple[dict[str,
                 notes.append(f"parameter `{name}`: environment variable `{var}` is unset")
                 continue
             values[name] = value
-        elif isinstance(spec, dict) and "fromStackOutput" in spec:
-            source = spec["fromStackOutput"]
-            stack = ctx.cloud.describe_stack(source["stack"])
-            if stack is None and "default" in source:
-                values[name] = str(source["default"])   # the source does not exist yet (a fresh account): use the stated default
-                continue
-            if stack is None:
-                if strict:
-                    raise Stop(f"parameter {name} comes from stack {source['stack']}, which does not exist")
-                notes.append(f"parameter `{name}`: stack `{source['stack']}` does not exist yet, so output `{source['output']}` is not known")
-                continue
-            found = [o["OutputValue"] for o in stack.get("Outputs", []) if o.get("OutputKey") == source["output"]]
-            if not found and "default" in source:
-                values[name] = str(source["default"])
-                continue
-            if not found:
-                if strict:
-                    raise Stop(f"parameter {name} comes from output {source['output']} of stack {source['stack']}, which has no such output")
-                notes.append(f"parameter `{name}`: stack `{source['stack']}` has no output `{source['output']}`")
-                continue
-            values[name] = found[0]
-        elif isinstance(spec, dict) and "fromDiscovery" in spec:
-            # A value read from the account at run time (account_discovery.py): a zone id, the product's distribution ids. Never written in Git.
-            discovery = account_discovery()
-            try:
-                found = discovery.discover(ctx.cloud, spec["fromDiscovery"])
-            except discovery.DiscoveryError as error:
-                raise Stop(f"parameter {name}: {error}")
-            values[name] = ",".join(found) if isinstance(found, list) else found
-        elif isinstance(spec, str):
-            values[name] = spec
+        elif isinstance(spec, dict) and "join" in spec:
+            # One comma-separated value from several sources, in order (a CommaDelimitedList parameter): the papyrus-monitoring stack's seven
+            # ApiId outputs become the runner's NewsroomApiIds. An element that is not known yet leaves the whole parameter out, with its note.
+            parts = [resolve_source(ctx, name, item, strict, notes) for item in join_items(name, spec)]
+            if all(part is not None for part in parts):
+                values[name] = ",".join(parts)
         else:
-            raise Stop(f"parameter {name} must be a string, {{\"fromEnv\": NAME}}, {{\"fromStackOutput\": {{...}}}} or {{\"fromDiscovery\": {{...}}}}")
+            value = resolve_source(ctx, name, spec, strict, notes)
+            if value is not None:
+                values[name] = value
     return values, notes
+
+
+def join_items(name: str, spec: dict) -> list:
+    """The elements of a {"join": [...]} parameter: a non-empty list of strings, fromStackOutput or fromDiscovery sources (never fromEnv or join)."""
+    items = spec["join"]
+    if set(spec) != {"join"} or not isinstance(items, list) or not items:
+        raise Stop(f"parameter {name}: `join` takes a non-empty list and nothing beside it")
+    for item in items:
+        if not (isinstance(item, str) or (isinstance(item, dict) and len(item) == 1 and next(iter(item)) in ("fromStackOutput", "fromDiscovery"))):
+            raise Stop(f"parameter {name}: each element of `join` is a string, {{\"fromStackOutput\": {{...}}}} or {{\"fromDiscovery\": {{...}}}}")
+    return items
+
+
+def stack_output_sources(spec) -> list[str]:
+    """The stacks whose outputs a parameter spec reads: its own fromStackOutput, or those of its `join` elements."""
+    specs = spec["join"] if isinstance(spec, dict) and isinstance(spec.get("join"), list) else [spec]
+    return [s["fromStackOutput"]["stack"] for s in specs if isinstance(s, dict) and "fromStackOutput" in s]
+
+
+def resolve_source(ctx: Context, name: str, spec, strict: bool, notes: list[str]) -> str | None:
+    """One value from a string, another stack's output or a discovery. None (with a note) when plan cannot know it yet; a Stop when deploy cannot."""
+    if isinstance(spec, dict) and "fromStackOutput" in spec:
+        source = spec["fromStackOutput"]
+        stack = ctx.cloud.describe_stack(source["stack"])
+        if stack is None and "default" in source:
+            return str(source["default"])   # the source does not exist yet (a fresh account): use the stated default
+        if stack is None:
+            if strict:
+                raise Stop(f"parameter {name} comes from stack {source['stack']}, which does not exist")
+            notes.append(f"parameter `{name}`: stack `{source['stack']}` does not exist yet, so output `{source['output']}` is not known")
+            return None
+        found = [o["OutputValue"] for o in stack.get("Outputs", []) if o.get("OutputKey") == source["output"]]
+        if not found and "default" in source:
+            return str(source["default"])
+        if not found:
+            if strict:
+                raise Stop(f"parameter {name} comes from output {source['output']} of stack {source['stack']}, which has no such output")
+            notes.append(f"parameter `{name}`: stack `{source['stack']}` has no output `{source['output']}`")
+            return None
+        return found[0]
+    if isinstance(spec, dict) and "fromDiscovery" in spec:
+        # A value read from the account at run time (account_discovery.py): a zone id, the product's distribution ids, a site's API id. Never written in Git.
+        discovery = account_discovery()
+        try:
+            found = discovery.discover(ctx.cloud, spec["fromDiscovery"])
+        except discovery.DiscoveryError as error:
+            raise Stop(f"parameter {name}: {error}")
+        return ",".join(found) if isinstance(found, list) else found
+    if isinstance(spec, str):
+        return spec
+    raise Stop(f"parameter {name} must be a string, {{\"fromEnv\": NAME}}, {{\"fromStackOutput\": {{...}}}}, {{\"fromDiscovery\": {{...}}}} or {{\"join\": [...]}}")
 
 
 def find_import(ctx: Context, imp: dict) -> str | None:
@@ -771,8 +819,7 @@ def skip_reason(ctx: Context, cfg: dict, dependents: bool = True) -> str | None:
     if dependents and ctx.cloud is not None:
         by_name = {s["name"]: s for s in ctx.config["stacks"]}
         for spec in cfg.get("parameters", {}).values():
-            if isinstance(spec, dict) and "fromStackOutput" in spec:
-                source = spec["fromStackOutput"]["stack"]
+            for source in stack_output_sources(spec):
                 if source in by_name and skip_reason(ctx, by_name[source]) is not None and ctx.cloud.describe_stack(source) is None:
                     return f"needs {source}"
     return None
@@ -904,8 +951,6 @@ def deploy_changes(ctx: Context, cfg: dict) -> str:
     overrides, _ = resolve_parameters(ctx, cfg, strict=True)
     overrides.update(lookup_parameters(ctx, cfg))
     if cfg.get("builds"):
-        if bucket is None:
-            raise Stop(f"{name} has builds, which need templateBucketFrom in the config")
         overrides.update(build_keys(ctx, cfg, bucket))
     if not ctx.inline:
         source = ctx.config["templateBucketFrom"]
@@ -1167,9 +1212,11 @@ def validate_config(config: dict) -> None:
         for pname, spec in stack.get("parameters", {}).items():
             # A source stack in this config must come earlier; a stack outside the config (deployed by another workflow, e.g. the app shell)
             # is only read.
-            source = spec["fromStackOutput"]["stack"] if isinstance(spec, dict) and "fromStackOutput" in spec else None
-            if source is not None and source in all_names and source not in seen:
-                raise Stop(f"parameter {pname} of {stack['name']} reads the output of {source}, which must come earlier in the config")
+            if isinstance(spec, dict) and "join" in spec:
+                join_items(pname, spec)
+            for source in stack_output_sources(spec):
+                if source in all_names and source not in seen:
+                    raise Stop(f"parameter {pname} of {stack['name']} reads the output of {source}, which must come earlier in the config")
         seen.add(stack["name"])
 
 

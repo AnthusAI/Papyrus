@@ -117,8 +117,9 @@ STEPS: tuple[Step, ...] = (
     Step("illustration", "illustration", "Editor, or an agent following the figures skill", "Illustrate",
          "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", LIVE, False,
          "Required for the Story types the site lists in its design-system setting illustrationRequiredTypes (articles by default). Done only when the records prove it: the current version has a cover "
-         "(front matter image) that is a stored asset (no approval is required; an approval is recorded as metadata in the front matter coverImage record, never as a credit line; papyrus guide figures, "
-         "src/papyrus_content/data/skills/figures/SKILL.md), with its dark picture where the site requires dark figures. It cannot be marked done by hand. A person can record an exception instead: "
+         "(front matter image) that is a stored asset (no approval is required; an approval is recorded as metadata in the front matter coverImage record, never as a credit line; papyrus guide check-a-figure, "
+         "src/papyrus_content/data/skills/figures/SKILL.md), with its dark picture where the site requires dark figures. Before drawing a figure, read the figures skill with the site's "
+         "design system: papyrus skills show figures --with-design-system. It cannot be marked done by hand. A person can record an exception instead: "
          "papyrus stories steps complete {story} --step illustration --state skipped --reason <why>.", versioned=True),
     Step("rated", "illustration", "An editor", "Rate the Story",
          "papyrus stories set-rating {story} --version-id <version-id> --revision <revision> --stars <1-5>", LIVE, False,
