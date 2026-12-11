@@ -1,0 +1,25 @@
+{
+  "id": "PPY-aa47599e-95fd-46e0-8711-1f7313d40ca0",
+  "title": "stories show prints a revision that stories update rejects as stale",
+  "description": "Papyrus 6.7.2. stories show prints revision [\"2026-12-09T18:01:48.456Z\",\"rating:35c26dc1-...\"] for content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204 (also in --json). Passing it to stories update --revision is refused as 'The Story changed since you read it', repeatedly, with nothing changing. Passing [\"2026-12-09T18:01:48.456Z\",null] passes the check. The rating token in the shown revision does not match what require_current compares (_revision of the current version row). Expected: the revision show prints is the one update accepts.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T04:10:29.533151Z",
+  "updated_at": "2026-12-11T04:10:29.732641Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1152,7 +1152,7 @@ def _corpus_text_from_environment() -> CorpusTextProvider | None:
         return LocalCorpusTextProvider(local_root)
     bucket = (
         os.environ.get("PAPYRUS_STORAGE_BUCKET_NAME")
-        or os.environ.get("papyrusMedia_BUCKET_NAME")
+        or os.environ.get("PAPYRUS_MEDIA_BUCKET_NAME")
         or _bucket_from_amplify_outputs()
     )
     if bucket:

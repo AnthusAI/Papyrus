@@ -18,6 +18,15 @@ Feature: A site finds out at synth, not at deploy, that a function's environment
     And no function's environment holds the snapshot settings or the live page prefixes
     And every function's environment in that backend is under the environment budget
 
+  Scenario: content-actions holds the site storage bucket's name once, though the search document lives in that bucket
+    # Shipped's deploy of Papyrus 6.7.2 failed the synth check at about 3,519 bytes: every site gained the search document, and
+    # content-actions gained the storage bucket's name a third time (PAPYRUS_SEARCH_DOCUMENT_BUCKET, beside PAPYRUS_MEDIA_BUCKET_NAME
+    # and papyrusMedia_BUCKET_NAME). It now reads the document's bucket from PAPYRUS_MEDIA_BUCKET_NAME and carries no other copy.
+    Given a site backend config with the reader-steering plugin and the live page prefix "conversations/"
+    When that site backend is synthesized without bundling
+    Then the search document consumer is in that backend
+    And the content-actions environment names the storage bucket only as PAPYRUS_MEDIA_BUCKET_NAME
+
   Scenario: A function under the environment budget synthesizes
     Given a function whose environment holds two short names
     When its stack is synthesized with the environment budget check

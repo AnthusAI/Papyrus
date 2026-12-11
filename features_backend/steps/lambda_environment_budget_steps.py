@@ -89,6 +89,22 @@ def every_function_under_budget(context):
     assert len(content_actions) == 1 and content_actions[0]["total"] > 0, content_actions
 
 
+@then("the search document consumer is in that backend")
+def search_document_consumer_present(context):
+    names = [variables for _, variables in function_environments(context) if "PAPYRUS_SEARCH_DOCUMENT_BUCKET" in variables]
+    assert names, "no function holds the search document's bucket: the backend was synthesized without the search document"
+
+
+@then("the content-actions environment names the storage bucket only as PAPYRUS_MEDIA_BUCKET_NAME")
+def content_actions_names_bucket_once(context):
+    found = [(logical_id, variables) for logical_id, variables in function_environments(context) if logical_id.startswith("papyruscontentactions")]
+    assert len(found) == 1, [logical_id for logical_id, _ in found]
+    logical_id, variables = found[0]
+    assert "PAPYRUS_MEDIA_BUCKET_NAME" in variables, (logical_id, sorted(variables))
+    for duplicate in ("papyrusMedia_BUCKET_NAME", "PAPYRUS_SEARCH_DOCUMENT_BUCKET"):
+        assert duplicate not in variables, (logical_id, duplicate)
+
+
 def probe(context, spec):
     context.probe = last_json_line(run_tsx("scripts/lambda-environment-budget-probe.mts", json.dumps(spec)))
 

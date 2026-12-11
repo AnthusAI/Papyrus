@@ -572,10 +572,12 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     resource.addEnvironment("PAPYRUS_MEDIA_BUCKET_NAME", mediaBucketName);
     resource.addEnvironment("papyrusMedia_BUCKET_NAME", mediaBucketName);
   };
+  // content-actions, the function nearest Lambda's 4 KB environment cap, holds the storage bucket's name once: its Python reads PAPYRUS_MEDIA_BUCKET_NAME, and the
+  // search document lives in the same bucket (amplify/functions/search-document/build-on-deploy.ts).
+  backend.contentActions.addEnvironment("PAPYRUS_MEDIA_BUCKET_NAME", mediaBucketName);
   for (const resource of [
     backend.assignmentAction,
     backend.categoryAction,
-    backend.contentActions,
     backend.emailSubmissionProcessor,
     backend.knowledgeQuery,
     backend.modelAttachmentUpload,

@@ -20,6 +20,8 @@ from typing import Any, Callable, Mapping
 from . import BUCKET_ENV, KINDS, PREFIX, SHARDS, call_tenant, document_prefix
 from .entries import SCHEMA, shard_of
 
+STORAGE_BUCKET_ENV = "PAPYRUS_MEDIA_BUCKET_NAME"   # the site storage bucket's name in the content-actions function
+
 LOGGER = logging.getLogger(__name__)
 LOGGER.setLevel(logging.INFO)
 
@@ -124,6 +126,17 @@ class SearchDocumentWriter:
         if not bucket:
             raise RuntimeError(f"{BUCKET_ENV} is not set; the search document is not deployed to this site.")
         return cls(boto3.client("s3"), bucket, tenant=tenant)
+
+    @classmethod
+    def in_storage_bucket(cls) -> "SearchDocumentWriter":
+        """The content-actions function's writer: the document lives in the site's storage bucket, which that function names once, as
+        ``PAPYRUS_MEDIA_BUCKET_NAME`` (its environment is near Lambda's 4 KB cap, so it carries no second copy of the name)."""
+        import boto3
+
+        bucket = (os.environ.get(STORAGE_BUCKET_ENV) or "").strip()
+        if not bucket:
+            raise RuntimeError(f"{STORAGE_BUCKET_ENV} is not set; this function does not know the site's storage bucket, where the search document lives.")
+        return cls(boto3.client("s3"), bucket)
 
     @classmethod
     def available(cls, tenant: str | None = None) -> "SearchDocumentWriter | None":

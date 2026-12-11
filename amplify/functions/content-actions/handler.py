@@ -455,7 +455,7 @@ def run_search_document_ensure() -> dict:
     from papyrus_content.search_document.ensure import ensure_search_document
     from papyrus_content.search_document.store import SearchDocumentWriter
 
-    result = ensure_search_document(SearchDocumentWriter.from_environment(), lambda task: schedule_projection_task(task, "the search document is not built"))
+    result = ensure_search_document(SearchDocumentWriter.in_storage_bucket(), lambda task: schedule_projection_task(task, "the search document is not built"))
     print(json.dumps(result))
     return result
 
@@ -465,7 +465,7 @@ def run_search_document_build(client) -> dict:
     from papyrus_content.search_document.ensure import build_search_document
     from papyrus_content.search_document.store import SearchDocumentWriter
 
-    result = build_search_document(client, SearchDocumentWriter.from_environment(), echo=lambda line: print(f"search-document\t{line}"))
+    result = build_search_document(client, SearchDocumentWriter.in_storage_bucket(), echo=lambda line: print(f"search-document\t{line}"))
     print(json.dumps(result))
     return result
 

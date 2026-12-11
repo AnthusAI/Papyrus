@@ -1,0 +1,25 @@
+{
+  "id": "PPY-7d3bc8b6-beee-47d9-b6d6-93894fe23685",
+  "title": "CLI 6.7.2: --site after the subcommand is refused as an unknown flag (it worked in 6.6.0)",
+  "description": "papyrus announcements threads save-revision <delivery> --replaces 3 --agent Claude --body-file t.yaml --site newsroom.machines-on-machines.anth.us fails with \"Unknown flag '--site newsroom.machines-on-machines.anth.us'\"; same for announcements deliveries preview. papyrus --site SITE announcements ... and PAPYRUS_SITE work. The x-threads guide and announcement notes give --site at the end of each command, so following them fails. Expected: --site accepted anywhere, as in 6.6.0.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T04:00:34.805986Z",
+  "updated_at": "2026-12-11T04:00:34.924309Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Opus 5.5",
+    "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
