@@ -702,7 +702,7 @@ def test_the_argv_the_card_sends_parse_in_the_grammar():
     from .command_grammar import Run, parse_command
 
     sent = [["stories", "show", "s1"], ["stories", "evidence", "list", "s1"], ["stories", "procedure", "show", "s1"], ["references", "show", "r1"],
-            ["reviews", "list", "--subject-type=story", "--subject-id=s1", "--state=open"], ["reviews", "show", "r1"],
+            ["reviews", "list", "--subject-type=story", "--subject-id=s1", "--state=open"],
             ["reviews", "answer", "r1", "--revision=2026-12-08T00:00:00Z", "--decision=approve", "--feedback=-starts with a dash"],
             ["references", "approve", "r1", "--version-id=v1", "--revision=t", "--note=-starts with a dash"],
             ["references", "reject", "r1", "--version-id=v1", "--revision=t", "--note=No"],

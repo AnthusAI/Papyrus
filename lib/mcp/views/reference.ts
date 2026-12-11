@@ -5,11 +5,12 @@ export const commands = ["references show", "references approve", "references re
 export const referenceScript = String.raw`
 views.reference = {
   draw: data => renderRecord(data.reference,'reference'),
+  refresh: () => refreshRecord(),
   actions: (record, lineageId, versionId) => {
     if (!(available.has('references approve') && available.has('references reject') && versionId && record.updatedAt)) return;
-    const noteLabel = document.createElement('label'); noteLabel.textContent = 'Decision note (required to reject)'; const note = document.createElement('textarea'); noteLabel.append(note); actions.append(noteLabel);
-    const decide = decision => { const words = note.value.trim(); if (decision === 'reject' && !words) { status.textContent = 'Enter a reason to reject.'; return; } mutate(['references',decision === 'accept' ? 'approve' : 'reject',lineageId,'--version-id=' + versionId,'--revision=' + record.updatedAt,...(words ? ['--note=' + words] : [])]); };
-    button('Accept', () => decide('accept')); button('Reject', () => decide('reject'));
+    const bar = row(actions,'line buttons'); const note = noteBox(actions,'Decision note (required to reject)');
+    const decide = decision => { const reason = note.value.trim(); if (decision === 'reject' && !reason) { status.textContent = 'Enter a reason to reject.'; note.focus(); return; } mutate(['references',decision === 'accept' ? 'approve' : 'reject',lineageId,'--version-id=' + versionId,'--revision=' + record.updatedAt,...(reason ? ['--note=' + reason] : [])]); };
+    button('Accept',() => decide('accept'),bar,{kind:'primary',icon:'check'}); button('Reject',() => decide('reject'),bar,{kind:'danger',icon:'x'});
   },
 };
 `;

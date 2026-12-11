@@ -164,7 +164,7 @@ def _normal_site(name: str) -> str:
 
 #: The views an MCP Apps host can draw (the files of lib/mcp/views) and the command words each may send. A verb that names a view (``Verb.view``) has its result drawn by it.
 VIEW_COMMANDS = {
-    "story": ("stories show", "stories evidence list", "stories procedure show", "stories set-rating", "references show", "reviews list", "reviews show", "reviews answer"),
+    "story": ("stories show", "stories evidence list", "stories procedure show", "stories set-rating", "references show", "reviews list", "reviews answer"),
     "reference": ("references show", "references approve", "references reject", "references set-rating", "stories show"),
     "queue": ("today", "reviews list", "reviews answer", "stories list", "stories show", "references show"),
 }

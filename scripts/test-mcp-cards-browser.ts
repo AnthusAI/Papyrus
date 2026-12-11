@@ -111,15 +111,15 @@ async function main() {
       }); frame.srcdoc = source;
     }, storyHtml);
     const reviewFrame = reviewPage.frameLocator('iframe');
-    await reviewFrame.getByLabel('Stars (1–5)').fill('4');
-    await reviewFrame.getByRole('button',{name:'Save stars'}).click();
+    await reviewFrame.getByRole('button',{name:'Rate 4 stars'}).click();
     await reviewFrame.getByText('Saved.').waitFor();
     await reviewFrame.getByRole('button',{name:'Reviews'}).click();
     await reviewFrame.getByRole('heading',{name:'Reviews'}).waitFor();
     assert.equal(await reviewFrame.getByRole('button',{name:'Accept'}).count(), 1);
     await reviewFrame.getByRole('button',{name:'Accept'}).click();
     await reviewFrame.getByText(/This review changed/).waitFor();
-    await reviewFrame.getByLabel('Feedback (optional)').fill('Looks good');
+    await reviewFrame.getByRole('button',{name:'Add a note'}).click();
+    await reviewFrame.getByLabel('Add a note for the requester (optional)').fill('Looks good');
     await reviewFrame.getByRole('button',{name:'Accept'}).click();
     await reviewFrame.getByText('Saved.').waitFor();
     const reviewCalls = await reviewPage.evaluate(() => (window as any).calls);

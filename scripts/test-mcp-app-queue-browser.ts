@@ -42,26 +42,28 @@ async function main() {
     // The view declared the modes it can be drawn in, and shows the three sections.
     const initialize = (await host.calls()).find(message => message.method === "ui/initialize");
     assert.deepEqual(initialize.params.appCapabilities, { availableDisplayModes: ["inline", "fullscreen"] });
-    await frame.getByRole("heading", { name: "Needs you (1)" }).waitFor();
-    await frame.getByRole("heading", { name: "Publish approvals (1)" }).waitFor();
-    await frame.getByRole("heading", { name: "Drafts in progress (2)" }).waitFor();
+    await frame.getByRole("heading", { name: "Needs you" }).waitFor();
+    await frame.getByRole("heading", { name: "Publish approvals" }).waitFor();
+    await frame.getByRole("heading", { name: "Drafts in progress" }).waitFor();
     await frame.getByText("Budget draft").waitFor();
     await frame.getByText("Council vote report").waitFor();
     // A publish approval is read here, never answered here.
     assert.equal(await frame.getByRole("button", { name: "Accept" }).count(), 1);
-    await frame.getByText("A person approves publishing in the newsroom.").waitFor();
+    await frame.getByText(/approve publishing in the newsroom/).waitFor();
     // The expand button shows because the host offers fullscreen, and asks for it from the click.
     await frame.getByRole("button", { name: "Expand" }).click();
     await frame.getByRole("button", { name: "Expand" }).waitFor({ state: "hidden" });
     assert.deepEqual((await host.calls()).find(message => message.method === "ui/request-display-mode").params, { mode: "fullscreen" });
     assert.equal(await frame.locator("body").evaluate(body => body.classList.contains("compact")), false);
     // An answer on a review that changed is refused as stale; the queue refreshes and says so; the second answer quotes the new revision.
-    await frame.getByLabel("Feedback (optional)").fill("Ready");
+    await frame.getByRole("button", { name: "Add a note" }).click();
+    await frame.getByLabel("Add a note for the requester (optional)").fill("Ready");
     await frame.getByRole("button", { name: "Accept" }).click();
     await frame.getByText(/This review changed/).waitFor();
-    await frame.getByLabel("Feedback (optional)").fill("Ready");
+    await frame.getByRole("button", { name: "Add a note" }).click();
+    await frame.getByLabel("Add a note for the requester (optional)").fill("Ready");
     await frame.getByRole("button", { name: "Accept" }).click();
-    await frame.getByText("Answered: approve.").waitFor();
+    await frame.getByText("Answered: Accepted").waitFor();
     assert.deepEqual(fullscreen.written, [
       ["reviews", "answer", "review-1", "--revision=r1", "--decision=approve", "--feedback=Ready"],
       ["reviews", "answer", "review-1", "--revision=r2", "--decision=approve", "--feedback=Ready"],
@@ -100,9 +102,9 @@ async function main() {
     // A site that does not serve "reviews answer" draws no answer control, and no drafts section without "stories list".
     const without = queueHost({ hostContext: {} });
     const limited = await openHost(browser, html, { toolInput: { command: "today" }, toolResult: { ...today("r1"), _meta: queueMeta(["today", "stories show"]) }, onToolCall: without.toolCall });
-    await limited.frame.getByRole("heading", { name: "Needs you (1)" }).waitFor();
+    await limited.frame.getByRole("heading", { name: "Needs you" }).waitFor();
     assert.equal(await limited.frame.getByRole("button", { name: "Accept" }).count(), 0);
-    assert.equal(await limited.frame.getByLabel("Feedback (optional)").count(), 0);
+    assert.equal(await limited.frame.getByRole("button", { name: "Add a note" }).count(), 0);
     assert.equal(await limited.frame.getByRole("heading", { name: /Drafts in progress/ }).count(), 0);
     await limited.page.close();
 
@@ -110,7 +112,7 @@ async function main() {
     const listing = queueHost({ hostContext: {} });
     const listed = await openHost(browser, html, { toolInput: { argv: ["reviews", "list", "--subject-type=story", "--subject-id=s1", "--state=open"] }, onToolCall: listing.toolCall,
       toolResult: { structuredContent: { ok: true, result: { reviews: [{ id: "review-9", state: "open", mode: "soft_review", raisedBy: "editor", reason: "Check", subject: { type: "story", id: "s1" }, updatedAt: "u1" }] } }, _meta: queueMeta() } });
-    await listed.frame.getByRole("heading", { name: "Needs you (1)" }).waitFor();
+    await listed.frame.getByRole("heading", { name: "Needs you" }).waitFor();
     assert.equal(await listed.frame.getByRole("button", { name: "Accept" }).count(), 1);
     await listed.page.close();
   } finally { await browser.close(); }

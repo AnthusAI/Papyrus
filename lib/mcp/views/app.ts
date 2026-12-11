@@ -6,14 +6,34 @@ import { referenceScript } from "./reference";
 import { queueScript } from "./queue";
 
 const styles = `
-:root{color-scheme:light dark;font:15px system-ui,sans-serif}body{margin:0;padding:16px}main{max-width:48rem}body.wide main{max-width:64rem}header{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}header h1{flex:1;min-width:8rem}
-h1{font-size:1.25rem;margin:.2em 0}h2{font-size:1rem}button,input,textarea{font:inherit}button{margin:.25rem .4rem .25rem 0;padding:.4rem .7rem}dl{display:grid;grid-template-columns:minmax(8rem,auto) 1fr;gap:.4rem}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}
-pre{white-space:pre-wrap;overflow-wrap:anywhere}label{display:block;margin:.5rem 0}textarea{display:block;width:100%;max-width:32rem;box-sizing:border-box}#status{min-height:1.5em}
-#queue ul{list-style:none;margin:0;padding:0}#queue li{padding:.6rem 0;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent)}#queue li p{margin:.2rem 0;opacity:.8}
-body.compact{padding:8px}body.compact dl{grid-template-columns:1fr}body.compact main{max-width:none}body.compact button{margin:.2rem .3rem .2rem 0;padding:.35rem .55rem}body.compact textarea{max-width:none}
+:root{color-scheme:light dark;
+--bg:var(--color-background-primary,light-dark(#ffffff,#262624));--bg2:var(--color-background-secondary,light-dark(#f5f4ee,#30302e));--bg3:var(--color-background-tertiary,light-dark(#ece9df,#3a3a37));
+--fg:var(--color-text-primary,light-dark(#1f1e1d,#faf9f5));--fg2:var(--color-text-secondary,light-dark(#5e5d59,#c2c0b6));--line:var(--color-border-secondary,light-dark(#e4e1d6,#43423e));--line2:var(--color-border-primary,light-dark(#cfcbbd,#5a5954));
+--ink:var(--color-background-inverse,light-dark(#1f1e1d,#faf9f5));--onink:var(--color-text-inverse,light-dark(#faf9f5,#1f1e1d));--danger:var(--color-text-danger,light-dark(#b3261e,#f2958f));--good:var(--color-text-success,light-dark(#2d6a3e,#8fd4a2));--warn:var(--color-text-warning,light-dark(#8a5a00,#f0c36d));
+--ring:var(--color-ring-primary,light-dark(#2f6fe4,#7aa7ff));--radius:var(--border-radius-md,8px);--radius-lg:var(--border-radius-lg,12px);--radius-full:var(--border-radius-full,999px);
+--font:var(--font-sans,system-ui,-apple-system,"Segoe UI",sans-serif);--size:var(--font-text-md-size,14px);--size-sm:var(--font-text-sm-size,12.5px);--size-h:var(--font-heading-md-size,16px)}
+[hidden]{display:none !important}*{box-sizing:border-box}body{margin:0;padding:12px 16px;background:var(--bg);color:var(--fg);font:var(--size)/1.45 var(--font)}main{max-width:44rem;margin:0 auto}body.wide main{max-width:60rem}
+header{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:4px}header h1{flex:1;min-width:0;margin:0;font-size:var(--size-h);font-weight:600;overflow-wrap:anywhere}
+.icon{display:inline-flex;flex:none;line-height:0}.icon svg{display:block}
+.btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:var(--size);padding:5px 12px;border-radius:var(--radius);border:1px solid var(--line2);background:var(--bg);color:var(--fg);cursor:pointer;line-height:1.3}
+.btn:hover{background:var(--bg2)}.btn:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+.btn.primary{background:var(--ink);color:var(--onink);border-color:var(--ink)}.btn.primary:hover{opacity:.9;background:var(--ink)}
+.btn.danger{color:var(--danger)}.btn.quiet{border-color:transparent;background:transparent;color:var(--fg2)}.btn.quiet:hover{background:var(--bg2);color:var(--fg)}
+.btn.icon-only{padding:6px}.btn.star{padding:4px;border-color:transparent;background:transparent;color:var(--fg2)}.btn.star.on,.btn.star:hover{color:var(--warn)}.buttons .btn.quiet:first-child{padding-left:0}
+.stars{display:flex;align-items:center;gap:2px;margin:8px 0}.stars .label{color:var(--fg2);margin-right:6px}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.buttons{margin-top:8px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:var(--radius-full);background:var(--bg2);border:1px solid var(--line);font-size:var(--size-sm);color:var(--fg2)}.chip.good{color:var(--good)}.chip.stage{color:var(--fg)}
+.meta{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--fg2);font-size:var(--size-sm);margin-top:2px}.fact{display:inline-flex;align-items:center;gap:5px;min-width:0}.fact.good{color:var(--good);margin-top:6px}.fact span:not(.icon){overflow-wrap:anywhere}
+.summary{margin:4px 0 8px;overflow-wrap:anywhere}.link{color:var(--fg);text-decoration:underline;text-underline-offset:2px;text-decoration-color:var(--line2);overflow-wrap:anywhere}.link:hover{text-decoration-color:currentColor}
+.block{margin-top:14px}.heading{display:flex;align-items:baseline;gap:8px;padding-bottom:4px;border-bottom:1px solid var(--line)}.heading h2{margin:0;font-size:var(--size);font-weight:600}.count{color:var(--fg2);font-size:var(--size-sm)}
+.item{padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border-bottom:0}.item strong{display:block;font-weight:600;overflow-wrap:anywhere}.empty{color:var(--fg2);margin:8px 0 0}
+.notebox{margin-top:8px}.note,textarea{display:block;width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line2);border-radius:var(--radius);padding:8px 10px;resize:vertical;margin-top:8px}
+dl{display:grid;grid-template-columns:minmax(6rem,auto) 1fr;gap:4px 12px;margin:8px 0;font-size:var(--size-sm)}dt{color:var(--fg2)}dd{margin:0;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg2);padding:8px 10px;border-radius:var(--radius);font-size:var(--size-sm)}
+#status{min-height:1.4em;margin:4px 0;color:var(--fg2);font-size:var(--size-sm)}#extra h2{font-size:var(--size);margin:14px 0 4px}
+body.compact{padding:8px 10px}body.compact main{max-width:none}body.compact .btn{padding:5px 10px}body.compact dl{grid-template-columns:1fr}body.compact .meta{flex-direction:column}
 `;
 
-const markup = `<main id="app" hidden><header><button id="back" hidden>Back</button><h1 id="title"></h1><button id="expand" hidden>Expand</button></header><p id="status" role="status" aria-live="polite"></p><section id="details" aria-label="Details"></section><section id="actions" aria-label="Actions"></section><section id="extra" aria-label="Additional information"></section><section id="queue" aria-label="Queue"></section></main>`;
+const markup = `<main id="app" hidden><header><button id="back" hidden></button><h1 id="title"></h1><button id="refresh" hidden></button><button id="expand" hidden></button></header><p id="status" role="status" aria-live="polite"></p><section id="details" aria-label="Details"></section><section id="actions" aria-label="Actions"></section><section id="extra" aria-label="Additional information"></section><section id="queue" aria-label="Queue"></section></main>`;
 
 const script = [bridgeScript, reviewAnswerScript, recordScript, storyScript, referenceScript, queueScript].join("\n");
 

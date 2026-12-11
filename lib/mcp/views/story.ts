@@ -1,14 +1,17 @@
 /** The Story view: a Story's fields, its evidence, the next step of its procedure, its open reviews (answered in place) and its star rating. */
 export const viewName = "story";
-export const commands = ["stories show", "stories evidence list", "stories procedure show", "stories set-rating", "references show", "reviews list", "reviews show", "reviews answer"] as const;
+export const commands = ["stories show", "stories evidence list", "stories procedure show", "stories set-rating", "references show", "reviews list", "reviews answer"] as const;
 
 export const storyScript = String.raw`
 views.story = {
   draw: data => renderRecord(data.story,'story'),
+  refresh: () => refreshRecord(),
   actions: (record, lineageId) => {
-    if (available.has('stories evidence list')) button('Evidence', () => show(["stories", "evidence", "list",lineageId],'Evidence'));
-    if (available.has('stories procedure show')) button('Next step', () => show(["stories", "procedure", "show",lineageId],'Next step'));
-    if (available.has('reviews list')) button('Reviews', () => storyReviews(lineageId));
+    const bar = row(actions,'line buttons');
+    if (available.has('stories evidence list')) button('Evidence', () => show(["stories", "evidence", "list",lineageId],'Evidence'),bar,{icon:'file-text'});
+    if (available.has('stories procedure show')) button('Next step', () => show(["stories", "procedure", "show",lineageId],'Next step'),bar,{icon:'arrow-right'});
+    if (available.has('reviews list')) button('Reviews', () => storyReviews(lineageId),bar,{icon:'message-square'});
+    if (!bar.childNodes.length) bar.remove();
   },
 };
 async function storyReviews(lineageId, propagate = false) {
@@ -18,12 +21,14 @@ async function storyReviews(lineageId, propagate = false) {
     if (token !== selection) return;
     extra.replaceChildren(); text('h2','Reviews',extra);
     const rows = result.data?.reviews || [];
-    if (!rows.length) { print('No open reviews.',extra); return; }
-    for (const row of rows) {
-      const section = document.createElement('section'); extra.append(section); print(row,section);
-      if (available.has('reviews show') && row.id) button('Open review',() => show(['reviews','show',row.id],'Review'),section);
+    if (!rows.length) { text('p','No open reviews.',extra,'empty'); return; }
+    for (const found of rows) {
+      const item = document.createElement('div'); item.className = 'item'; extra.append(item);
+      text('strong',found.reason || 'Review request',item);
+      const meta = row(item,'meta'); const raised = row(meta,'fact'); raised.append(icon('clock')); text('span',[found.raisedBy ? 'Asked by ' + found.raisedBy : null,words(found.raisedAt)].filter(Boolean).join(' · '),raised);
+      if (found.state && found.state !== 'open') { const done = row(item,'fact good'); done.append(icon('circle-check')); text('span','Answered',done); }
       const hooks = {answered: () => storyReviews(lineageId,true), changed: () => storyReviews(lineageId,true)};
-      answerControls(section,{...row,revision:row.updatedAt},hooks);
+      answerControls(item,{...found,revision:found.updatedAt},hooks);
     }
   } catch (error) { if (propagate) throw error; if (token === selection) status.textContent = error.message; }
 }
