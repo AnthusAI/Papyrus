@@ -160,6 +160,7 @@
     "AWS::CloudFormation::CustomResource": {
       "actions": [],
       "foundIn": [
+        "backend:defaults",
         "backend:features"
       ]
     },
