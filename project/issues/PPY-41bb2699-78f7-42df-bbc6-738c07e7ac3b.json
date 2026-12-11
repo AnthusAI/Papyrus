@@ -12,9 +12,17 @@
     "mcp"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b553cd0a-2cce-42d7-a56f-ef13280c6c7a",
+      "author": "home",
+      "text": "Implemented on branch feat/skills-live-once-ppy-41bb26, PR https://github.com/AnthusAI/Papyrus/pull/2478 (not merged, not released). Skills moved into src/papyrus_content/data/skills, skills list and skills show added on the CLI and papyrus tool, skills-one-source.feature passes, registry tests green. Open: the p.apyr.us page 'Skills your agent can load' (papyrus-web), and the Threat Intelligence site repository must take its own produce-video skill (text in git history at f269daebf). PPY-049870 calls skill_directory(name) in papyrus_content/skills.py.",
+      "created_at": "2026-12-11T10:01:44.505401Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T09:22:58.386511Z",
-  "updated_at": "2026-12-11T09:32:01.917549Z",
+  "updated_at": "2026-12-11T10:01:44.506093Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
