@@ -580,3 +580,57 @@ def test_a_log_line_cut_off_mid_write_is_left_out(tmp_path):
     log = tmp_path / "usage.jsonl"
     log.write_text('{"agent": "a"}\n{"agent": "b"', encoding="utf-8")
     assert model_usage.read_log(str(log)) == [{"agent": "a"}] and model_usage.read_log(str(tmp_path / "none")) == []
+
+
+# --- a Story write the gate refused inside the run is settled with the gate when the run ends (PPY-0b0f90) ---------------------------------
+
+class AgentStart:
+    """A gate that decided an agent's run at one rung, with the policy document the run's tools are asked under."""
+
+    def __init__(self, rung):
+        from papyrus_content.agent_policy.resolve import PolicyState
+
+        self.rung = rung
+        self.state = PolicyState(4, {"schemaVersion": 1, "site": {}, "agents": {"research": {"rung": rung}}})
+
+    def decide(self, request):
+        return pr.RunDecision(True, "research", self.rung, 4, state=self.state)
+
+
+def run_whose_tool_asks_to_save(rung, tmp_path, monkeypatch):
+    from papyrus_content.agent_gate import story_write_gate
+
+    monkeypatch.setattr(pr.run_end.review_requests, "raise_review", lambda client, **kwargs: {"id": "rr-gate-1"})
+    client = NewsroomClient()
+
+    def execute(workdir, source_path, inputs, *, timeout_seconds, environment):
+        try:
+            story_write_gate.ask_before_writing("stories_save_version", environment)
+            saved = True
+        except story_write_gate.StoryWriteRefused:
+            saved = False
+        return {"success": True, "output": {"story": "story-1", "saved": saved}, "seconds": 1}
+
+    result = pr.run_procedure_request(REQUEST, policy=AgentStart(rung), client=client, execute=execute, seconds_available=900, environment={}, workroot=tmp_path)
+    return result, client
+
+
+def test_a_run_above_its_rung_ends_asked_and_the_refusal_is_on_the_run_record(tmp_path, monkeypatch):
+    result, client = run_whose_tool_asks_to_save("observe", tmp_path, monkeypatch)
+    assert result["output"]["saved"] is False
+    assert result["outcome"] == "asked" and result["outcomeReason"] == "human_required"
+    answers = result["output"]["gate"]["gate"]
+    assert [(answer["operation"], answer["answer"], answer["neededRung"]) for answer in answers] == [("stories_save_version", "human_required", "draft")]
+    assert result["output"]["gate"]["reviewRequestId"] == "rr-gate-1"
+    assert client.updates[0]["outcomeReason"] == "human_required"
+
+
+def test_a_run_whose_agent_is_off_fails_blocked_and_says_so_on_the_run_record(tmp_path, monkeypatch):
+    result, _ = run_whose_tool_asks_to_save("off", tmp_path, monkeypatch)
+    assert result["runStatus"] != "completed" and result["outcomeReason"] == "gate_blocked"
+    assert result["output"]["gate"]["gate"][0]["answer"] == "blocked"
+
+
+def test_a_run_at_draft_saves_and_records_no_refusal(tmp_path, monkeypatch):
+    result, _ = run_whose_tool_asks_to_save("draft", tmp_path, monkeypatch)
+    assert result["output"]["saved"] is True and "gate" not in result["output"] and result["outcome"] == "acted"

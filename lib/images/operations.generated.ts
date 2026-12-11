@@ -84,6 +84,7 @@ export type ImageOperationName =
   | "stories_link_concepts"
   | "stories_record_review"
   | "stories_check_version"
+  | "references_curate"
   | "agents_pause"
   | "agents_resume"
   | "agents_pauses"
@@ -2392,6 +2393,19 @@ export type StoriesCheckVersionResult = {
   clean: boolean;
 };
 
+/** Curate one Reference before an editor is asked about it: capture its text, store the completeness facts, and write a summary (and, for a paper, its structure). */
+export type ReferencesCurateInput = {
+  /** The Reference id. */
+  reference: string;
+  /** Curate again a Reference whose curation is finished. */
+  force?: boolean;
+};
+
+export type ReferencesCurateResult = {
+  outcome: string;
+  stages?: Record<string, unknown>;
+};
+
 /** Pause one agent, or every agent on the site, with a reason: its next run starts nothing and its run record says why. */
 export type AgentsPauseInput = {
   /** The agent's name in the agent policy (its responsibility, such as announce). Leave it out for every agent on the site. */
@@ -2662,6 +2676,7 @@ export interface ImageOperations {
   stories_link_concepts: { input: StoriesLinkConceptsInput; result: StoriesLinkConceptsResult };
   stories_record_review: { input: StoriesRecordReviewInput; result: StoriesRecordReviewResult };
   stories_check_version: { input: StoriesCheckVersionInput; result: StoriesCheckVersionResult };
+  references_curate: { input: ReferencesCurateInput; result: ReferencesCurateResult };
   agents_pause: { input: AgentsPauseInput; result: AgentsPauseResult };
   agents_resume: { input: AgentsResumeInput; result: AgentsResumeResult };
   agents_pauses: { input: AgentsPausesInput; result: AgentsPausesResult };
@@ -2755,6 +2770,7 @@ export const IMAGE_OPERATIONS = {
   stories_link_concepts: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories concepts link" },
   stories_record_review: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
   stories_check_version: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
+  references_curate: { effect: "spend", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "references", command: "papyrus references curate" },
   agents_pause: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures pause" },
   agents_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures resume" },
   agents_pauses: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures pauses list" },
@@ -2765,12 +2781,12 @@ export const IMAGE_OPERATIONS = {
   agents_undo: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runs undo" },
 } as const;
 
-/** `group` says which door: images go through imageRead and imageWrite, guidelines through guidelinesRead and guidelinesWrite; announcements, ratings, handoffs, translations and stories have no door yet (the console reads and writes their models directly); agents go through agentPolicyChange (pause, resume, pauses) and agentWake (wake). */
+/** `group` says which door: images go through imageRead and imageWrite, guidelines through guidelinesRead and guidelinesWrite; announcements, ratings, handoffs, translations and stories and references have no door yet (the console reads and writes their models directly); agents go through agentPolicyChange (pause, resume, pauses) and agentWake (wake). */
 export type ImageTransport = (request: {
   op: ImageOperationName;
   input: unknown;
   effect: "read" | "write" | "spend";
-  group: "images" | "guidelines" | "announcements" | "ratings" | "handoffs" | "agents" | "translations" | "stories";
+  group: "images" | "guidelines" | "announcements" | "ratings" | "handoffs" | "agents" | "translations" | "stories" | "references";
 }) => Promise<unknown>;
 
 export async function callImageOperation<Name extends ImageOperationName>(

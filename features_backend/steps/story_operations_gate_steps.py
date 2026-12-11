@@ -102,7 +102,98 @@ def every_operation_in_table(context):
 
 @then('the operations that write a Story need the rung "{rung}" and the check of a version is a read from "observe"')
 def rungs_are_right(context, rung):
-    for name in {*tactus_tools.STORY_WRITE_OPERATIONS.values(), tactus_tools.STORY_STAGE_OPERATION} - {"translations_save", "stories_check_version"}:
+    for name in {*tactus_tools.STORY_WRITE_OPERATIONS.values(), tactus_tools.STORY_STAGE_OPERATION} - {"translations_save", "stories_check_version", "references_curate"}:
         assert BY_NAME[name].agent_rung == rung, name
+    assert BY_NAME["references_curate"].agent_rung == "propose"
     check = BY_NAME["stories_check_version"]
     assert check.effect == "read" and check.agent_rung == "observe"
+
+
+@given("a story-stage bot run that completed with a version")
+def stage_bot_run(context):
+    from test_story_triggers import World
+
+    context.stage_world = World(stage="copywriting")
+    context.stage_world.deliver()
+    context.stage_moves = []
+
+
+@when('the engine finishes the run at the rung "{rung}"')
+def engine_finishes(context, rung):
+    from papyrus_content import story_triggers
+    from papyrus_content.automations import MonitoringReader, MonitoringWriter
+
+    world = context.stage_world
+    context.stage_result = story_triggers.finish_stage_run(
+        world.client, world.invoked[0]["trigger"],
+        {"runStatus": "completed", "output": {"version": LINEAGE}, "responsibility": "improve", "rung": rung, "policyVersion": 1, "runId": "run-1"},
+        reader=MonitoringReader(world.table), writer=MonitoringWriter(world.table), invoke=world.invoked.append, now="2026-10-18T15:00:00Z")
+
+
+@then("the Story stays in its stage and a review request says the move was refused")
+def story_stays(context):
+    assert context.stage_result["status"] == "stayed" and context.stage_result["gate"]["answer"] == "human_required", context.stage_result
+    assert context.stage_world.stage() == "copywriting"
+
+
+@then("the Story is moved to the next stage")
+def story_moves(context):
+    assert context.stage_result["status"] == "moved" and context.stage_world.stage() == "typesetting", context.stage_result
+
+
+@given('an automation whose trigger starts it when a Story enters "{stage}" and moves it to "{next_stage}"')
+def stage_automation_given(context, stage, next_stage):
+    import shutil
+
+    from papyrus_content.agent_definitions import definition
+    from papyrus_content.agent_definitions.release_test import STAGE_TRIGGER, site_with_stage_bot
+
+    context.release_tmp = Path(tempfile.mkdtemp(prefix="wakes-"))
+    core = context.release_tmp / "core"
+    shutil.copytree(definition.CORE_DIRECTORY, core, ignore=shutil.ignore_patterns(".*"))
+    context.release_core = core
+    context.release_site = site_with_stage_bot(core, context.release_tmp)
+    context.release_trigger_ok = STAGE_TRIGGER["config"]["onStage"] == stage
+
+
+@when("a definition names that automation and says the same stage wake")
+def definition_same(context):
+    from papyrus_content.agent_definitions.release_test import run
+
+    context.release_code, context.release_body = run([], context.release_site, context.release_core, context.release_tmp)
+
+
+@then("the definition is registered onto that automation and not onto a new one")
+def registered_onto(context):
+    assert context.release_code == 0, context.release_body
+    assert context.release_site.rows["bot.one"]["definitionId"] == "bot-one" and "bot-one" not in context.release_site.rows
+
+
+@then("the site's listener index has no entry for the definition")
+def no_listener(context):
+    from papyrus_content import agent_listeners
+    from papyrus_content.agent_definitions import definition
+
+    loaded = definition.load_sets(context.release_tmp / "papyrus-site-agents", context.release_core)
+    assert not any(agent["agent"] == "bot-one" for entries in agent_listeners.build(loaded.definitions)["changes"].values() for agent in entries)
+
+
+@when("a definition names that automation but says another stage")
+def definition_other(context):
+    import yaml
+
+    from papyrus_content.agent_definitions.release_test import run
+
+    path = context.release_tmp / "papyrus-site-agents" / "bot-one.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["wakes"] = {"stage": {"on": "copywriting", "next": "typesetting"}}
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    context.release_site.rows["bot.one"].pop("definitionId", None)
+    context.release_site.rows["bot.one"].pop("definitionDigest", None)
+    context.release_writes = context.release_site.writes
+    context.release_code, context.release_body = run([], context.release_site, context.release_core, context.release_tmp)
+
+
+@then("the definition is refused and nothing is written")
+def refused_nothing(context):
+    assert context.release_code == 2 and context.release_site.writes == context.release_writes, context.release_body

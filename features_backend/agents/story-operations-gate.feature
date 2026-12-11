@@ -43,3 +43,18 @@ Feature: A Story-writing tool asks the gate, so an agent's rung says what its pr
     Then every Tactus tool is either asked about in the operation table or listed as writing no Story
     And every operation a Tactus tool asks about is in the operation table
     And the operations that write a Story need the rung "draft" and the check of a version is a read from "observe"
+
+  Scenario: The engine's move after a stage bot run is limited by the rung the run was decided under
+    Given a story-stage bot run that completed with a version
+    When the engine finishes the run at the rung "observe"
+    Then the Story stays in its stage and a review request says the move was refused
+    When the engine finishes the run at the rung "draft"
+    Then the Story is moved to the next stage
+
+  Scenario: A definition's stage wake is checked against the automation's trigger and adds no second listener
+    Given an automation whose trigger starts it when a Story enters "reporting" and moves it to "copywriting"
+    When a definition names that automation and says the same stage wake
+    Then the definition is registered onto that automation and not onto a new one
+    And the site's listener index has no entry for the definition
+    When a definition names that automation but says another stage
+    Then the definition is refused and nothing is written

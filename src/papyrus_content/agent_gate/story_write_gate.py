@@ -63,3 +63,19 @@ def with_refusals(output: Any, log_path: str | Path) -> Any:
         return output
     asked = [str(name) for name in output.get("gate_operations") or []]
     return {**output, "gate_operations": [*asked, *[name for name in names if name not in asked]]}
+
+
+def ask_for_finished_run(result: Mapping[str, Any], operation: str) -> GateAnswer | None:
+    """Ask the gate for ``operation`` on behalf of a run that has ended, with the rung the runner decided that run under (``responsibility``, ``rung`` and ``policyVersion`` of
+    its result): the engine's own act after a run, such as moving a Story on after a stage bot, is limited by the same rung. None for a person's own run, which has no
+    responsibility. A result that names a responsibility but no rung is an error: the gate is never skipped for want of it."""
+    responsibility = result.get("responsibility")
+    if not responsibility:
+        return None
+    rung = result.get("rung")
+    if not rung:
+        raise ValueError(f"The run's result names the responsibility {responsibility} but no rung, so the gate cannot be asked about {operation}.")
+    from papyrus_content.agent_policy.resolve import PolicyState
+
+    state = PolicyState(int(result.get("policyVersion") or 0), {"schemaVersion": 1, "site": {}, "agents": {responsibility: {"rung": rung}}})
+    return GateRun(state, str(responsibility), str(result.get("runId") or "")).ask(operation)
