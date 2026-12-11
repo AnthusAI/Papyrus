@@ -19,6 +19,7 @@ on:
     branches: [develop, main]
     paths:
       - ".github/workflows/stack-deploy.yml"
+      - "infra/agent-runtime/**"
       - "infra/email/papyrus-dmarc.yaml"
       - "infra/email/papyrus-dkim.yaml"
       - "infra/monitoring/**"
