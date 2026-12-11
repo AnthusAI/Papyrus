@@ -121,7 +121,7 @@
       "footerGroup": "products",
       "description": "Just-in-time narration for the web.",
       "status": "live",
-      "showInFooter": true
+      "showInFooter": false
     },
     "primus": {
       "id": "primus",
@@ -175,10 +175,11 @@
       "id": "babulus",
       "label": "Babulus",
       "href": "https://babul.us/",
-      "kind": "platform",
+      "kind": "product",
+      "footerGroup": "products",
       "description": "Marketing automation built around VideoML.",
-      "status": "held-back",
-      "showInFooter": false
+      "status": "live",
+      "showInFooter": true
     },
     "kanbus": {
       "id": "kanbus",
@@ -239,7 +240,7 @@
     "cyclotron",
     "chatticus",
     "papyrus",
-    "auritus",
+    "babulus",
     "primus",
     "tactus",
     "kanbus",
@@ -248,7 +249,7 @@
     "hardDecisions",
     "biasedDecisions",
     "korporus",
-    "babulus",
+    "auritus",
     "caducus",
     "virtuus"
   ]
