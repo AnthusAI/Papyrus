@@ -39,7 +39,7 @@ Feature: Editors list Stories and References from the table indexes, with no sea
 
   Scenario: Every list bounds the sort key its index declares in the data schema
     # `references list --status accepted --since 3d` failed on every site with "Unknown field argument updatedAt": the status index sorts by
-    # curationStatusUpdatedAt, and the list named updatedAt (PPY-6326a5).
+    # curationStatusUpdatedAt, and the list named updatedAt.
     When the list indexes are compared with the data schema
     Then each list bounds the sort key the schema declares for its query field
     And a References list in one status since a date bounds the time its status last changed
