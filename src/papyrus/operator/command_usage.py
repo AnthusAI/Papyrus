@@ -147,34 +147,6 @@ _ENTRIES.update(dict([
   _e("stories raise-rating-review", "Raise the day's one review of suggested ratings, or add Stories to it while it is open.",
      "--day TEXT --suggestions JSON [--input-file PATH] [--dry-run]", "both", _DRY, ""),
   _e("stories backfill-reference-links", "Operator backfill: link each Story to the References it used.", "--site KEY [--role consulted|cited|based_on] [--json] [--dry-run]", "operator", _DRY, ""),
-  _e("ideas write-digest", "Digest recent References by section and Cyclotron label (not by concept cluster or link); writes a local file.",
-     "--publication KEY [--since 7d] [--status accepted[,pending]] [--max-references N] [--excerpts] [--out DIR] [--json]", "both", "local", "ideas"),
-  _e("ideas generate-from-digest", "Write private story ideas from a digest and file them at the idea stage. Needs a model key (OPENAI_API_KEY).",
-     "--publication KEY [--digest ID|PATH | --since 7d [--status ...] [--excerpts]] [--max 5] [--store items|json] [--feedback FILE] [--model NAME] [--dedupe-threshold X] "
-     "[--max-cost-usd 0.50] [--story-days N] [--out DIR] [--report FILE] [--json]  (--store json keeps the ideas as local files only)", "both", "writes", "ideas"),
-  _e("ideas generate-from-trends", "File ideas from a weekly knowledge snapshot's trends. Needs a model key.",
-     "--site KEY --snapshot PATH|URL [--store items|json] [--dry-run] [--max 3] [--trend-config FILE] [--model NAME] [--dedupe-threshold X] [--max-cost-usd 0.50] "
-     "[--story-days N] [--exclude-host HOST ...] [--out DIR] [--report FILE] [--json]", "both", _DRY, "ideas"),
-  _e("ideas generate-from-monitors", "File a cited story idea for accepted, monitored References that have none. Needs a model key.",
-     "--site KEY [--corpus-key KEY] [--limit 3] [--since 7d] [--status accepted[,pending]] [--store items|json] [--dry-run] [--model NAME] [--dedupe-threshold X] "
-     "[--max-cost-usd 0.50] [--story-days N] [--exclude-host HOST ...] [--out DIR] [--report FILE] [--json] [--packs-only | --single-only]", "both", _DRY, "ideas"),
-  _e("ideas convert-old-proposals", "Move open story_draft Proposals to Stories at the idea stage; a dry run unless --write (needs an editor session).",
-     "[--write] [--json]", "both", "reads", ""),
-  _e("ideas export-decisions", "Editors' accept and decline decisions on generated ideas as JSON Lines for a Cyclotron (read only).", "[--out FILE]", "both", "reads", ""),
-  _e("ideas choose-for-sections", "Select Stories for a feed or page by the site's signals.", "[options]  (see `docs/idea-selection.md`)", "both", "unknown", ""),
-  _e("editions plan", "Plan an edition from the section budgets and the signals; prints the plan and writes nothing to the site.",
-     "--date YYYY-MM-DD [--slug SLUG] [--section-budgets a:2,b:1] [--section-targets a,b] [--top-desks N] [--slots N] [--ratio X] [--max-assignments N] [--rotating-sections N] "
-     "[--focus-categories a,b] [--context-profile NAME] [--target-system-type TYPE] [--category-key KEY] [--corpus-key KEY] [--signal-report FILE] [--json]", "both", "reads", ""),
-  _e("editions dispatch-research", "Create research Assignments for an edition; writes unless --dry-run.",
-     "--date YYYY-MM-DD [--section-budgets a:2,b:1] [--signal-report FILE] [--dry-run] [--json]  (the same planning flags as editions plan)", "both", _DRY, ""),
-  _e("editions dispatch-reporting", "Create reporting Assignments for an edition; writes unless --dry-run.",
-     "--date YYYY-MM-DD [--section-budgets a:2,b:1] [--signal-report FILE] [--dry-run] [--json]  (the same planning flags as editions plan)", "both", _DRY, ""),
-  _e("editions purge", "Delete one edition or all of them, with or without their items; writes unless --dry-run.",
-     "--mode edition-only|edition-and-items (--edition ID|SLUG|DATE | --all) [--dry-run] [--json]", "both", _DRY, ""),
-  _e("videos render", "Render one article's narrated video in the dark and light themes.",
-     "--article SLUG [--theme dark|light|both] [--from-article] [--provider openai] [--probe-only] [--edition-overview]", "both", "local", ""),
-  _e("videos render-lead-stories", "Render the videos of the site's lead stories.", "[--slug SLUG] [--theme dark|light|both] [--jobs 3] [--from-article] [--dry-run] [--probe-only]", "both", "local", ""),
-  _e("videos attach", "Upload a rendered video and attach it to its article.", "--article SLUG", "both", "writes", ""),
   _e("readers file-proposal", "File a proposal readers can vote on (it starts as a draft).",
      "--kind KIND --title TEXT (--body TEXT | --body-file FILE) [--summary LINE] [--target TYPE:ID ...] [--signals N --source TEXT] [--json]  (kinds: story_draft, new_concept, rename, merge, split, new_column, element_symbol)",
      "both", "writes", ""),
@@ -198,17 +170,6 @@ _ENTRIES.update(dict([
 _PLAN = ("--profile KEY [--config STEERING.yml] [--corpus-key KEY] [--mode MODE] [--category-set ID] [--category-key KEY] [--full-corpus] [--override key=value ...] "
          "[--run-id ID] [--biblicus-workdir DIR] [--profiles FILE]")
 _ENTRIES.update(dict([
-  _e("login", "Sign in with Google in a browser; prints nothing secret. Runs ahead of the checkout guard and any --site check. "
-     "On a machine with no browser (a headless or agent session) use --remote: it prints an approval address and a short code and waits up to 10 minutes while a person opens the address on another device, signs in with Google and approves; "
-     "--expect-email EMAIL refuses, and stores nothing, unless that person approved; the site must publish a remote sign-in broker. "
-     "--print-client only prints which sign-in client the site names (the last four characters of its id), its callback and whether remote login is offered, and signs in to nothing.",
-     "SITE_HOST [--remote [--expect-email EMAIL]] [--print-client] [--all] [--config FILE] [--publication KEY]", "editor", "writes", "getting-started"),
-  _e("logout", "Remove the local session and attempt provider revocation.", "[SITE_HOST ...] [--all] [--config FILE] [--publication KEY]", "editor", "writes", "getting-started"),
-  _e("whoami", "Renew and print every signed-in site's session as JSON (or one site's). --no-renew prints what is stored locally, with no renewal and no call to the site.",
-     "[SITE_HOST ...] [--all] [--no-renew] [--config FILE] [--publication KEY]", "editor", "reads", "getting-started"),
-  _e("doctor", "Check the install, the sign-in and the site connection.", "[--offline]", "both", "reads", "getting-started"),
-  _e("links", "Print the console link of a Story (one version, or the drawer), Reference, Concept, Assignment or review item. Hand the editor these links.",
-     "[--story LINEAGE|SLUG [--version N|VERSION_ID]] [--reference REFERENCE_ID|LINEAGE] [--concept NAME|NODEKEY] [--assignment ID] [--review ID] [--console-url URL] [--json]", "both", "reads", "write-story"),
   # ---- pods (a folder of Markdown notes; src/papyrus/pod/) ---------------------------------------------------------------
   # ---- system account (infra/account.yaml; src/papyrus/account/, infra/pipeline/account_definition.py) ------------------------------
   # ---- system site: the Google sign-in secrets of a site repository (src/papyrus/operator/site_google_secrets.py) ----------------
@@ -217,12 +178,6 @@ _ENTRIES.update(dict([
   # ---- figures: the site's design system (tokens, fonts, mapping and worked examples, kept in the backend) -------------------------
   _e("figures design show", "Show the design system the site stores: its version, roles, fonts, worked examples and figure settings (or that it has none). Also on the hosted papyrus tool.",
      "[--version N] [--json]", "both", "reads", "check-a-figure"),
-  _e("figures download-design-system", "Write the stored design system into a folder, exactly as it was published (text verbatim, fonts as files, settings.json when set).",
-     "DIR [--version N] [--force]  (DIR must be new or empty unless --force; the folder works as `figures render --design-system DIR`)", "both", "local", "check-a-figure"),
-  _e("figures publish-design-system", "Publish a design system folder as the site's next design system version (a site repository does this at deploy). Checks it first; an unchanged folder makes no version.",
-     "DIR --reason TEXT [--author-label NAME] [--dry-run]  (DIR holds mapping.json, its tokens file, the fonts it names, examples/NAME/figure.svg + figure.json, and an optional "
-     "settings.json such as {\"requireDarkFigures\": true}; a folder with no settings.json keeps the site's settings; signed in the author is the person; "
-     "--author-label is required on the operator lane)", "both", _DRY, "check-a-figure"),
 ]))
 LANE_TEXT["aws-profile"] = ("none of the site lanes: no Papyrus site and no `papyrus login`; it uses your AWS CLI profile for the site repository's account.")
 # --- end operator and session groups ---

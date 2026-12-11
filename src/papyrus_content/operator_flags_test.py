@@ -30,6 +30,6 @@ def test_a_typed_verb_has_a_usage_line_with_its_flags_and_names_each_positional_
         if verb.options is None:
             continue
         line = usage_line(verb, True)
-        assert all(f"<{item.label}>" in line or f"[<{item.label}>]" in line for item in verb.positionals), words
+        assert all(f"<{item.label}>" in line or f"<{item.label}...>" in line for item in verb.positionals), words
         assert all(name in verb.options for name in verb.required), words
         assert all(rule.get("type") in ("string", "integer", "number", "boolean") for rule in verb.options.values()), words

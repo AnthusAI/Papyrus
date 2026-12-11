@@ -1,54 +1,4 @@
 {
- "announcements": [
-  "announcements save-x-app-keys"
- ],
- "assignments": [
-  "assignments apply-reporting-packet",
-  "assignments apply-research-packet",
-  "assignments backfill-content-items",
-  "assignments backfill-section-indexes",
-  "assignments build-assignment-agent-context",
-  "assignments build-context",
-  "assignments cancel",
-  "assignments claim",
-  "assignments cleanup-automatic",
-  "assignments complete",
-  "assignments context-pack",
-  "assignments copywriting-output",
-  "assignments demote-undrafted-content-items",
-  "assignments events",
-  "assignments fact-check",
-  "assignments for-object",
-  "assignments migrate-content-item-stages",
-  "assignments orphan-research-packets",
-  "assignments poll-tavily-deep-research",
-  "assignments process-proposals",
-  "assignments process-queue",
-  "assignments process-research-now",
-  "assignments release",
-  "assignments reopen",
-  "assignments research-multi",
-  "assignments research-packets",
-  "assignments review-reporting-packet",
-  "assignments run",
-  "assignments run-copywriting",
-  "assignments run-story-cycle",
-  "assignments run-tavily-deep-research",
-  "assignments story-cycle-output"
- ],
- "doctor": [
-  "doctor"
- ],
- "editions": [
-  "editions dispatch-reporting",
-  "editions dispatch-research",
-  "editions plan",
-  "editions purge"
- ],
- "figures": [
-  "figures download-design-system",
-  "figures publish-design-system"
- ],
  "guidelines": [
   "guidelines add-policies",
   "guidelines apply-copy-edits",
@@ -59,32 +9,6 @@
   "guidelines import-style-profile",
   "guidelines list-policies",
   "guidelines show-policy-pack"
- ],
- "ideas": [
-  "ideas choose-for-sections",
-  "ideas convert-old-proposals",
-  "ideas export-decisions",
-  "ideas generate-from-digest",
-  "ideas generate-from-monitors",
-  "ideas generate-from-trends",
-  "ideas write-digest"
- ],
- "links": [
-  "links"
- ],
- "login": [
-  "login"
- ],
- "logout": [
-  "logout"
- ],
- "monitors": [
-  "monitors backfill-decision-relations",
-  "monitors backfill-history",
-  "monitors collect-local",
-  "monitors draft-web-queries",
-  "monitors run-worker",
-  "monitors show-checkpoint"
  ],
  "procedures": [
   "procedures acknowledge-run",
@@ -161,13 +85,5 @@
   "stories suggest-associations",
   "stories write-draft",
   "stories write-outline"
- ],
- "videos": [
-  "videos attach",
-  "videos render",
-  "videos render-lead-stories"
- ],
- "whoami": [
-  "whoami"
  ]
 }

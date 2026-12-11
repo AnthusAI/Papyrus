@@ -3,6 +3,7 @@
 Every verb here runs one row of the operation table (``images/operations.py``), so a person at a terminal, an agent's tool and the newsroom console reach the same code and the same
 gates. A verb that only a person may run is refused an agent with ``human_required``.
 """
+from ._flag_types import SWITCH, TEXT
 from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Group, Positional, Verb
 
@@ -130,7 +131,7 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements connection show",)),
     wrapped("announcements", "save-x-app-keys", "announcements.cli:save_app_keys_command", "Control & Budget", "Save the X app's client ID and secret.",
             "Save the X app's client ID and secret together (admins; a person only). At a terminal it asks for the ID and the hidden secret; otherwise the secret is read from PAPYRUS_X_CLIENT_SECRET or "
-            "standard input, never a flag. Usage: [--client-id ID] [--dry-run].", lane=CLI_ANY, writes=True, note=""),
+            "standard input, never a flag.", lane=CLI_ANY, writes=True, note="", options={"client-id": TEXT, "dry-run": SWITCH, "input-file": TEXT}),
 )
 
 def _thread_yaml(result: dict, arguments: dict) -> list[str]:

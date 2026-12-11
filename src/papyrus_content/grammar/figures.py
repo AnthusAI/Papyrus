@@ -1,5 +1,6 @@
 """The ``papyrus figures`` commands (PPY-9ee137): design-system charts and diagrams, drawn in light and dark."""
 from . import tolerant
+from ._flag_types import POSITIVE_COUNT, SWITCH, TEXT
 from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Group, Positional, Verb
 
@@ -45,7 +46,7 @@ VERBS: tuple[Verb, ...] = (
          "Write the stored design system into a folder, exactly as it was published: text verbatim, fonts as files and settings.json when set. DIR must be new or empty unless --force; "
          "the folder works as figures render --design-system DIR. --version picks one saved version. Command line only.",
          examples=("papyrus figures download-design-system ./design-system", "papyrus figures download-design-system ./design-system --version 2 --force"),
-         lane=CLI_ANY, writes=False, note=""),
+         lane=CLI_ANY, writes=False, note="", options={"dir": TEXT, "version": POSITIVE_COUNT, "force": SWITCH}, positionals=(Positional("dir", "dir"),), required=("dir",)),
     wrapped("figures", "publish-design-system", "figures.design_system_cli:publish_command", "Design system", "Publish a design system folder as the site's next version.",
          "Publish a design system folder as the site's next design system version; a site repository does this at deploy. The folder holds mapping.json, its tokens file, the fonts it names, "
          "examples/NAME/figure.svg and figure.json, and an optional settings.json (for example one that requires dark figures); a folder with no settings.json keeps the site's settings. "
@@ -53,7 +54,7 @@ VERBS: tuple[Verb, ...] = (
          "It is checked first and an unchanged folder makes no version. --reason is required; --dry-run shows what would be saved; --author-label names the author on the operator lane. "
          "Signed in, the author is the person. Command line only.",
          examples=('papyrus figures publish-design-system ./design-system --reason "New display font" --dry-run',),
-         lane=CLI_ANY, writes=True, note=""),
+         lane=CLI_ANY, writes=True, note="", options={"dir": TEXT, "reason": TEXT, "author-label": TEXT, "dry-run": SWITCH}, positionals=(Positional("dir", "dir"),), required=("dir", "reason")),
     # --- end operator and session groups ---
 )
 

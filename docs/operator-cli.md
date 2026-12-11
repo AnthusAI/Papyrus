@@ -533,38 +533,38 @@ Work handed to people and agents.
 | `papyrus assignments list [--story VALUE] [--queue VALUE] [--status VALUE] [--type VALUE] [--section VALUE] [--limit N] [--next-token VALUE]` | List the Assignments for one Story. | editorial | MCP and CLI |
 | `papyrus assignments show <id>` | Read one Assignment. | editorial | MCP and CLI |
 | `papyrus assignments create <story> --kind research|reporting|handoff [--title VALUE] [--direction VALUE] [--section VALUE] [--type VALUE] [--priority N] [--responsibility VALUE]` | Create research, reporting or handoff work on a Story. | editorial | MCP and CLI |
-| `papyrus assignments run [FLAGS...]` | Run one research or reporting Assignment. | operator | CLI only |
-| `papyrus assignments research-multi [FLAGS...]` | Run the multi-search research for an Assignment. | operator | CLI only |
-| `papyrus assignments run-tavily-deep-research [FLAGS...]` | Start Tavily deep research for an Assignment. | operator | CLI only |
-| `papyrus assignments poll-tavily-deep-research [FLAGS...]` | Poll a Tavily deep research request and collect its packet. | operator | CLI only |
-| `papyrus assignments apply-research-packet [FLAGS...]` | Apply a finished research packet to its Story. | operator | CLI only |
-| `papyrus assignments apply-reporting-packet [FLAGS...]` | Apply a finished reporting packet to its Story. | operator | CLI only |
-| `papyrus assignments review-reporting-packet [FLAGS...]` | Review a reporting packet with a model before it is applied. | operator | CLI only |
-| `papyrus assignments run-copywriting [FLAGS...]` | Run the copywriting step of an Assignment. | operator | CLI only |
-| `papyrus assignments copywriting-output [FLAGS...]` | Show what a copywriting run produced. | operator | CLI only |
-| `papyrus assignments fact-check [FLAGS...]` | Check the claims of a research packet against its sources (read only). | operator | CLI only |
-| `papyrus assignments context-pack [FLAGS...]` | Build the context pack an agent reads for a Story (read only). | operator | CLI only |
-| `papyrus assignments process-proposals [FLAGS...]` | Turn accepted proposals into research Assignments. | operator | CLI only |
-| `papyrus assignments process-research-now [FLAGS...]` | Process the research intake queue now. | operator | CLI only |
-| `papyrus assignments run-story-cycle [FLAGS...]` | Run one Story through the assignment cycle. | operator | CLI only |
-| `papyrus assignments story-cycle-output [FLAGS...]` | Show what a Story cycle produced. | operator | CLI only |
-| `papyrus assignments build-assignment-agent-context [FLAGS...]` | Build the context an agent reads for an Assignment. | operator | CLI only |
-| `papyrus assignments orphan-research-packets [FLAGS...]` | List research packets whose Assignment is gone. | operator | CLI only |
-| `papyrus assignments backfill-section-indexes [FLAGS...]` | Write the section index keys on older Assignments. | operator | CLI only |
-| `papyrus assignments backfill-content-items [FLAGS...]` | Create the Story each older Assignment should have had. | operator | CLI only |
-| `papyrus assignments demote-undrafted-content-items [FLAGS...]` | Move Stories that were never drafted back to the idea stage. | operator | CLI only |
-| `papyrus assignments cleanup-automatic [FLAGS...]` | Delete automatic Assignments that nobody used. | operator | CLI only |
-| `papyrus assignments migrate-content-item-stages [FLAGS...]` | Move Stories to the current stage names. | operator | CLI only |
-| `papyrus assignments for-object [FLAGS...]` | List the Assignments that name one record. | operator | CLI only |
-| `papyrus assignments build-context [FLAGS...]` | Build the context a research or reporting run reads. | operator | CLI only |
-| `papyrus assignments research-packets [FLAGS...]` | List the research packets of an Assignment. | operator | CLI only |
-| `papyrus assignments events [FLAGS...]` | List an Assignment's events, oldest first. | operator | CLI only |
-| `papyrus assignments process-queue [FLAGS...]` | Process the open Assignments of a queue. | operator | CLI only |
-| `papyrus assignments claim [FLAGS...]` | Claim an Assignment for yourself. | cli | CLI only |
-| `papyrus assignments release [FLAGS...]` | Give a claimed Assignment back to its queue. | cli | CLI only |
-| `papyrus assignments complete [FLAGS...]` | Mark an Assignment complete. | cli | CLI only |
-| `papyrus assignments cancel [FLAGS...]` | Cancel an Assignment. | cli | CLI only |
-| `papyrus assignments reopen [FLAGS...]` | Reopen a completed or cancelled Assignment. | cli | CLI only |
+| `papyrus assignments run <assignment> [--research-mode VALUE] [--corpus-key VALUE] [--actor-label VALUE] [--model VALUE] [--leave-status] [--intake-proposals 1|true|yes|on|0|false|no|off] [--config VALUE] [--status VALUE] [--cited-only] [--url-text 1|true|yes|on|0|false|no|off] [--metadata-from-text 1|true|yes|on|0|false|no|off] [--dry-run] [--json] [--wait] [--input VALUE] [--research-questions VALUE] [--tavily-model VALUE] [--tavily-output-length VALUE] [--tavily-include-domains VALUE] [--tavily-exclude-domains VALUE] [--research-mode VALUE] [--run-id VALUE] [--question VALUE] [--context-profile VALUE] [--max-evidence-items N] [--actor VALUE] [--knowledge-include-kinds VALUE] [--knowledge-exclude-kinds VALUE] [--knowledge-include-message-kinds VALUE] [--knowledge-exclude-message-kinds VALUE] [--knowledge-include-assignment-types VALUE] [--knowledge-exclude-assignment-types VALUE] [--source-research-assignment-id VALUE] [--source-research-packet-id VALUE]` | Run one research or reporting Assignment. | operator | CLI only |
+| `papyrus assignments research-multi <assignment> [--research-mode VALUE] [--corpus-key VALUE] [--actor-label VALUE] [--model VALUE] [--leave-status] [--intake-proposals 1|true|yes|on|0|false|no|off] [--config VALUE] [--status VALUE] [--cited-only] [--url-text 1|true|yes|on|0|false|no|off] [--metadata-from-text 1|true|yes|on|0|false|no|off] [--dry-run] [--json]` | Run the multi-search research for an Assignment. | operator | CLI only |
+| `papyrus assignments run-tavily-deep-research --assignment VALUE [--research-mode VALUE] [--corpus-key VALUE] [--actor-label VALUE] [--intake-proposals 1|true|yes|on|0|false|no|off] [--config VALUE] [--status VALUE] [--url-text 1|true|yes|on|0|false|no|off] [--metadata-from-text 1|true|yes|on|0|false|no|off] [--wait] [--input VALUE] [--research-questions VALUE] [--tavily-model VALUE] [--tavily-output-length VALUE] [--tavily-include-domains VALUE] [--tavily-exclude-domains VALUE] [--dry-run] [--json]` | Start Tavily deep research for an Assignment. | operator | CLI only |
+| `papyrus assignments poll-tavily-deep-research --assignment VALUE [--request-id VALUE] [--task-message-id VALUE] [--max-wait-seconds N] [--actor-label VALUE] [--dry-run] [--json]` | Poll a Tavily deep research request and collect its packet. | operator | CLI only |
+| `papyrus assignments apply-research-packet --assignment VALUE --research-json VALUE [--research-mode VALUE] [--id VALUE] [--actor-label VALUE] [--dry-run] [--json]` | Apply a finished research packet to its Story. | operator | CLI only |
+| `papyrus assignments apply-reporting-packet --assignment VALUE --reporting-json VALUE [--id VALUE] [--actor-label VALUE] [--dry-run] [--json]` | Apply a finished reporting packet to its Story. | operator | CLI only |
+| `papyrus assignments review-reporting-packet --assignment VALUE --message VALUE [--target-item VALUE] [--actor-label VALUE] [--decision VALUE] [--note VALUE] [--dry-run]` | Review a reporting packet with a model before it is applied. | operator | CLI only |
+| `papyrus assignments run-copywriting --assignment VALUE [--message VALUE] [--actor-label VALUE] [--dry-run]` | Run the copywriting step of an Assignment. | operator | CLI only |
+| `papyrus assignments copywriting-output [--assignment VALUE] [--json]` | Show what a copywriting run produced. | operator | CLI only |
+| `papyrus assignments fact-check --message VALUE [--judge 1|true|yes|on|0|false|no|off] [--format text|json]` | Check the claims of a research packet against its sources (read only). | operator | CLI only |
+| `papyrus assignments context-pack [--story VALUE] [--section VALUE] [--assignment VALUE] [--direction VALUE] [--profile VALUE] [--format text|json] [--max-characters N]` | Build the context pack an agent reads for a Story (read only). | operator | CLI only |
+| `papyrus assignments process-proposals --assignment VALUE [--corpus-key VALUE] [--cited-only] [--message VALUE] [--run-id VALUE] [--config VALUE] [--status VALUE] [--reason-code VALUE] [--note VALUE] [--actor VALUE] [--actor-label VALUE] [--url-text 1|true|yes|on|0|false|no|off] [--url-text-max-count N] [--url-text-force] [--metadata-from-text 1|true|yes|on|0|false|no|off] [--metadata-max-count N] [--metadata-model VALUE] [--bucket VALUE] [--dry-run] [--json]` | Turn accepted proposals into research Assignments. | operator | CLI only |
+| `papyrus assignments process-research-now --assignment VALUE --corpus-key VALUE --config VALUE [--cited-only] [--message VALUE] [--run-id VALUE] [--status VALUE] [--reason-code VALUE] [--note VALUE] [--actor VALUE] [--actor-label VALUE] [--url-text 1|true|yes|on|0|false|no|off] [--url-text-max-count N] [--url-text-force] [--metadata-from-text 1|true|yes|on|0|false|no|off] [--metadata-max-count N] [--metadata-model VALUE] [--bucket VALUE] [--dry-run] [--json] [--research-mode VALUE]` | Process the research intake queue now. | operator | CLI only |
+| `papyrus assignments run-story-cycle --date VALUE --topic VALUE [--category VALUE] [--category-key VALUE] [--corpus-key VALUE] [--coverage-key VALUE] [--sections VALUE] [--section-budgets VALUE] [--run-id VALUE] [--through plan|rotating-desk|research|reporting] [--research-mode VALUE] [--max-parallel-research N] [--max-parallel-reporting N] [--allow-fallback] [--require-agent-success] [--refresh-packets] [--dry-run] [--refresh-forum-kickoff] [--refresh-forum] [--skip-rotating-desk] [--select-rotating-desk] [--selected-optional-desk VALUE] [--include-optional-desks] [--rotating-desk-steering-notes VALUE] [--json]` | Run one Story through the assignment cycle. | operator | CLI only |
+| `papyrus assignments story-cycle-output [--run-id VALUE] [--edition VALUE] [--edition-id VALUE] [--coverage-key VALUE] [--section VALUE] [--input VALUE] [--json]` | Show what a Story cycle produced. | operator | CLI only |
+| `papyrus assignments build-assignment-agent-context --assignment-id VALUE [--context-profile VALUE] [--max-tokens N] [--recent-days N]` | Build the context an agent reads for an Assignment. | operator | CLI only |
+| `papyrus assignments orphan-research-packets [--json]` | List research packets whose Assignment is gone. | operator | CLI only |
+| `papyrus assignments backfill-section-indexes [--section VALUE] [--dry-run]` | Write the section index keys on older Assignments. | operator | CLI only |
+| `papyrus assignments backfill-content-items [--actor VALUE] [--dry-run]` | Create the Story each older Assignment should have had. | operator | CLI only |
+| `papyrus assignments demote-undrafted-content-items [--dry-run]` | Move Stories that were never drafted back to the idea stage. | operator | CLI only |
+| `papyrus assignments cleanup-automatic [--dry-run]` | Delete automatic Assignments that nobody used. | operator | CLI only |
+| `papyrus assignments migrate-content-item-stages [--dry-run]` | Move Stories to the current stage names. | operator | CLI only |
+| `papyrus assignments for-object --kind VALUE --lineage VALUE` | List the Assignments that name one record. | operator | CLI only |
+| `papyrus assignments build-context --assignment VALUE [--output VALUE] [--context-profile VALUE] [--max-tokens N] [--recent-days N]` | Build the context a research or reporting run reads. | operator | CLI only |
+| `papyrus assignments research-packets --assignment VALUE [--json]` | List the research packets of an Assignment. | operator | CLI only |
+| `papyrus assignments events --assignment VALUE` | List an Assignment's events, oldest first. | operator | CLI only |
+| `papyrus assignments process-queue [--profile VALUE] [--config VALUE] [--corpus-key VALUE] [--mode VALUE] [--category-set VALUE] [--category-key VALUE] [--full-corpus] [--override VALUE] [--run-id VALUE] [--biblicus-workdir VALUE] [--profiles VALUE] [--actor VALUE] [--assignee-key VALUE] [--max-runtime-seconds N] [--sync-from-cloud] [--skip-sync-from-cloud] [--dry-run] [--force] [--include-analysis] [--delete] [--sync-s3] [--sync-s3-apply] [--stage VALUE] [--configuration VALUE] [--max-workers VALUE] [--types VALUE] [--use-llm] [--only-missing] [--persist-sidecars 1|true|yes|on|0|false|no|off] [--llm-model VALUE] [--llm-reasoning-effort VALUE] [--progress-every VALUE] [--write-chunk-size N] [--max-count N] [--scan-limit N] [--model VALUE] [--summary-max-tokens N] [--type VALUE] [--queue VALUE] [--section VALUE] [--status VALUE] [--assignee VALUE] [--stop-on-error 1|true|yes|on|0|false|no|off]` | Process the open Assignments of a queue. | operator | CLI only |
+| `papyrus assignments claim --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Claim an Assignment for yourself. | cli | CLI only |
+| `papyrus assignments release --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Give a claimed Assignment back to its queue. | cli | CLI only |
+| `papyrus assignments complete --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Mark an Assignment complete. | cli | CLI only |
+| `papyrus assignments cancel --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Cancel an Assignment. | cli | CLI only |
+| `papyrus assignments reopen --assignment VALUE [--assignee-key VALUE] [--assignee VALUE] [--actor VALUE] [--note VALUE] [--claim-ttl-seconds N] [--json]` | Reopen a completed or cancelled Assignment. | cli | CLI only |
 <!-- /generated:commands:assignments -->
 
 ### procedures
@@ -620,12 +620,12 @@ What monitors collect.
 | --- | --- | --- | --- |
 | `papyrus monitors list [--section feeds|runs|router-runs|items|email-submissions|classifier-status] [--cursor VALUE] [--held] [--scope publication|all]` | List the site's monitoring feeds, or one page of a monitoring list. | editorial | MCP and CLI |
 | `papyrus monitors show <id>` | Read one monitoring feed. | editorial | MCP and CLI |
-| `papyrus monitors run-worker [FLAGS...]` | Collect one due Hacker News batch through the worker intake. | operator | CLI only |
-| `papyrus monitors show-checkpoint [FLAGS...]` | Read the worker's local checkpoint. | operator | CLI only |
-| `papyrus monitors collect-local [FLAGS...]` | Collect public Hacker News RSS into private review files. | operator | CLI only |
-| `papyrus monitors backfill-history [FLAGS...]` | Load a Hugging Face monitor's history for its configured filters. | operator | CLI only |
-| `papyrus monitors backfill-decision-relations [FLAGS...]` | Write the relevance-decision relations the router left out. | operator | CLI only |
-| `papyrus monitors draft-web-queries [FLAGS...]` | Draft one web-search query for each enabled section and for the site. | operator | CLI only |
+| `papyrus monitors run-worker --config VALUE --auth iam [--watch] [--max-runs N] [--force]` | Collect one due Hacker News batch through the worker intake. | operator | CLI only |
+| `papyrus monitors show-checkpoint --config VALUE` | Read the worker's local checkpoint. | operator | CLI only |
+| `papyrus monitors collect-local --directory VALUE [--interval-seconds N] [--shown-records VALUE]` | Collect public Hacker News RSS into private review files. | operator | CLI only |
+| `papyrus monitors backfill-history --monitor VALUE --since VALUE [--until VALUE] [--apply]` | Load a Hugging Face monitor's history for its configured filters. | operator | CLI only |
+| `papyrus monitors backfill-decision-relations [--monitor VALUE] [--publication VALUE] [--since VALUE] [--apply] [--dry-run]` | Write the relevance-decision relations the router left out. | operator | CLI only |
+| `papyrus monitors draft-web-queries [--publication VALUE] [--all] [--execute] [--approved-by VALUE] [--retire-editor] [--out VALUE]` | Draft one web-search query for each enabled section and for the site. | operator | CLI only |
 <!-- /generated:commands:monitors -->
 
 ### knowledge
@@ -765,7 +765,7 @@ Social announcements.
 | `papyrus announcements set-review --approval none|soft|hard|inherit --reason VALUE [--channel VALUE] [--kind VALUE] [--list VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Set the announcement review. | editorial | MCP and CLI |
 | `papyrus announcements set-delivery-review <delivery> --approval none|soft|hard [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Change the review of one Delivery that has not gone. | editorial | MCP and CLI |
 | `papyrus announcements connection show` | Print the page where the X account is connected. | editorial | MCP and CLI |
-| `papyrus announcements save-x-app-keys [FLAGS...]` | Save the X app's client ID and secret. | cli | CLI only |
+| `papyrus announcements save-x-app-keys [--client-id VALUE] [--dry-run] [--input-file VALUE]` | Save the X app's client ID and secret. | cli | CLI only |
 <!-- /generated:commands:announcements -->
 
 ### pods
@@ -825,8 +825,8 @@ Charts and diagrams, in light and dark.
 | `papyrus figures variants create <folder> --story VALUE --language VALUE [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only] [--save] [--reason VALUE] [--original VALUE] [--author-label VALUE] [--dry-run]` | Make a language variant of a figure (optional). | editorial | CLI only |
 | `papyrus figures variants save-revision --story VALUE --language VALUE --original VALUE --light VALUE --reason VALUE [--dark VALUE] [--alt VALUE] [--caption VALUE] [--author-label VALUE] [--dry-run]` | Save picture files as a figure's language variant. | editorial | CLI only |
 | `papyrus figures design show [--version N] [--guide]` | Read the site's stored design system. | editorial | MCP and CLI |
-| `papyrus figures download-design-system [FLAGS...]` | Write the stored design system into a folder. | cli | CLI only |
-| `papyrus figures publish-design-system [FLAGS...]` | Publish a design system folder as the site's next version. | cli | CLI only |
+| `papyrus figures download-design-system <dir> [--version N] [--force]` | Write the stored design system into a folder. | cli | CLI only |
+| `papyrus figures publish-design-system <dir> --reason VALUE [--author-label VALUE] [--dry-run]` | Publish a design system folder as the site's next version. | cli | CLI only |
 <!-- /generated:commands:figures -->
 
 ### guidelines
@@ -886,7 +886,7 @@ Sign in to a site with Google newsroom sign-in, in a browser.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus login [FLAGS...]` | Sign in to a site with Google newsroom sign-in, in a browser. | cli | CLI only |
+| `papyrus login [<site-host...>] [--all] [--config VALUE] [--publication VALUE] [--remote] [--expect-email VALUE] [--print-client]` | Sign in to a site with Google newsroom sign-in, in a browser. | cli | CLI only |
 <!-- /generated:commands:login -->
 
 ### logout
@@ -898,7 +898,7 @@ Sign out of a site and remove its local session.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus logout [FLAGS...]` | Sign out of a site and remove its local session. | cli | CLI only |
+| `papyrus logout [<site-host...>] [--all] [--config VALUE] [--publication VALUE]` | Sign out of a site and remove its local session. | cli | CLI only |
 <!-- /generated:commands:logout -->
 
 ### whoami
@@ -910,7 +910,7 @@ Show who you are signed in as on each site.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus whoami [FLAGS...]` | Show who you are signed in as on each site. | cli | CLI only |
+| `papyrus whoami [<site-host...>] [--all] [--config VALUE] [--publication VALUE] [--no-renew]` | Show who you are signed in as on each site. | cli | CLI only |
 <!-- /generated:commands:whoami -->
 
 ### doctor
@@ -922,7 +922,7 @@ Check the install, the sign-in and the site connection.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus doctor [FLAGS...]` | Check the install, the sign-in and the site connection. | cli | CLI only |
+| `papyrus doctor [--offline]` | Check the install, the sign-in and the site connection. | cli | CLI only |
 <!-- /generated:commands:doctor -->
 
 ### links
@@ -934,7 +934,7 @@ Console addresses of a Story, Reference, Concept, Assignment or review.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus links [FLAGS...]` | Console addresses of a Story, Reference, Concept, Assignment or review. | cli | CLI only |
+| `papyrus links [--story VALUE] [--version VALUE] [--reference VALUE] [--concept VALUE] [--assignment VALUE] [--review VALUE] [--console-url VALUE] [--json]` | Console addresses of a Story, Reference, Concept, Assignment or review. | cli | CLI only |
 <!-- /generated:commands:links -->
 
 ### system
@@ -1027,13 +1027,13 @@ Generate story ideas and export what editors decided.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus ideas write-digest [FLAGS...]` | Digest recent References by section and label into a local file. | cli | CLI only |
-| `papyrus ideas generate-from-digest [FLAGS...]` | Write private story ideas from a digest and file them. | cli | CLI only |
-| `papyrus ideas generate-from-trends [FLAGS...]` | File ideas from a weekly knowledge snapshot's trends. | cli | CLI only |
-| `papyrus ideas generate-from-monitors [FLAGS...]` | File a cited idea for monitored References that have none. | cli | CLI only |
-| `papyrus ideas convert-old-proposals [FLAGS...]` | Move open story-draft Proposals to Stories at the idea stage. | cli | CLI only |
-| `papyrus ideas export-decisions [FLAGS...]` | Export editors' accept and decline decisions as JSON Lines. | cli | CLI only |
-| `papyrus ideas choose-for-sections [FLAGS...]` | Select Stories for a feed or page by the site's signals. | cli | CLI only |
+| `papyrus ideas write-digest --publication VALUE [--since VALUE] [--status VALUE] [--max-references N] [--excerpts] [--out VALUE] [--json]` | Digest recent References by section and label into a local file. | cli | CLI only |
+| `papyrus ideas generate-from-digest --publication VALUE [--digest VALUE] [--since VALUE] [--status VALUE] [--excerpts] [--max-references N] [--max N] [--store items|json] [--feedback VALUE] [--model VALUE] [--dedupe-threshold N] [--max-cost-usd N] [--story-days N] [--out VALUE] [--report VALUE] [--json]` | Write private story ideas from a digest and file them. | cli | CLI only |
+| `papyrus ideas generate-from-trends --site VALUE --snapshot VALUE [--store items|json] [--dry-run] [--max N] [--trend-config VALUE] [--exclude-host VALUE] [--model VALUE] [--dedupe-threshold N] [--max-cost-usd N] [--story-days N] [--out VALUE] [--report VALUE] [--json]` | File ideas from a weekly knowledge snapshot's trends. | cli | CLI only |
+| `papyrus ideas generate-from-monitors --site VALUE [--corpus-key VALUE] [--limit N] [--since VALUE] [--status VALUE] [--store items|json] [--dry-run] [--exclude-host VALUE] [--packs-only] [--single-only] [--model VALUE] [--dedupe-threshold N] [--max-cost-usd N] [--story-days N] [--out VALUE] [--report VALUE] [--json]` | File a cited idea for monitored References that have none. | cli | CLI only |
+| `papyrus ideas convert-old-proposals [--write] [--json]` | Move open story-draft Proposals to Stories at the idea stage. | cli | CLI only |
+| `papyrus ideas export-decisions [--out VALUE]` | Export editors' accept and decline decisions as JSON Lines. | cli | CLI only |
+| `papyrus ideas choose-for-sections [--section VALUE] [--all-sections] [--recent-section VALUE] [--recent-site VALUE] [--max-new-stories N] [--per-days N] [--again] [--model VALUE] [--dry-run] [--json]` | Select Stories for a feed or page by the site's signals. | cli | CLI only |
 <!-- /generated:commands:ideas -->
 
 ### editions
@@ -1045,10 +1045,10 @@ Plan an edition, dispatch its work and purge old ones.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus editions plan [FLAGS...]` | Plan an edition from the section budgets and the signals. | cli | CLI only |
-| `papyrus editions dispatch-research [FLAGS...]` | Create research Assignments for an edition. | cli | CLI only |
-| `papyrus editions dispatch-reporting [FLAGS...]` | Create reporting Assignments for an edition. | cli | CLI only |
-| `papyrus editions purge [FLAGS...]` | Delete one edition or all of them, with or without their items. | cli | CLI only |
+| `papyrus editions plan --date VALUE [--slug VALUE] [--section-budgets VALUE] [--section-targets VALUE] [--top-desks VALUE] [--slots N] [--ratio VALUE] [--max-assignments N] [--rotating-sections VALUE] [--focus-categories VALUE] [--track-lenses VALUE] [--context-profile VALUE] [--target-system-type VALUE] [--category-key VALUE] [--corpus-key VALUE] [--output VALUE] [--signal-report VALUE] [--dry-run] [--json]` | Plan an edition from the section budgets and the signals. | cli | CLI only |
+| `papyrus editions dispatch-research --date VALUE [--slug VALUE] [--section-budgets VALUE] [--section-targets VALUE] [--top-desks VALUE] [--slots N] [--ratio VALUE] [--max-assignments N] [--rotating-sections VALUE] [--focus-categories VALUE] [--track-lenses VALUE] [--context-profile VALUE] [--target-system-type VALUE] [--category-key VALUE] [--corpus-key VALUE] [--output VALUE] [--signal-report VALUE] [--dry-run] [--json]` | Create research Assignments for an edition. | cli | CLI only |
+| `papyrus editions dispatch-reporting --date VALUE [--slug VALUE] [--section-budgets VALUE] [--section-targets VALUE] [--top-desks VALUE] [--slots N] [--ratio VALUE] [--max-assignments N] [--rotating-sections VALUE] [--focus-categories VALUE] [--track-lenses VALUE] [--context-profile VALUE] [--target-system-type VALUE] [--category-key VALUE] [--corpus-key VALUE] [--output VALUE] [--signal-report VALUE] [--dry-run] [--json]` | Create reporting Assignments for an edition. | cli | CLI only |
+| `papyrus editions purge --mode edition-only|edition-and-items [--edition VALUE] [--all] [--dry-run] [--json]` | Delete one edition or all of them, with or without their items. | cli | CLI only |
 <!-- /generated:commands:editions -->
 
 ### videos
@@ -1060,9 +1060,9 @@ Render narrated videos from articles and attach them.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus videos render [FLAGS...]` | Render one article's video, in the dark and light themes. | cli | CLI only |
-| `papyrus videos render-lead-stories [FLAGS...]` | Render the videos of the site's lead stories. | cli | CLI only |
-| `papyrus videos attach [FLAGS...]` | Upload a rendered video and attach it to its article. | cli | CLI only |
+| `papyrus videos render --article VALUE [--theme VALUE] [--from-article] [--provider VALUE] [--probe-only] [--edition-overview]` | Render one article's video, in the dark and light themes. | cli | CLI only |
+| `papyrus videos render-lead-stories [--slug VALUE] [--theme VALUE] [--jobs N] [--from-article] [--provider VALUE] [--dry-run] [--probe-only]` | Render the videos of the site's lead stories. | cli | CLI only |
+| `papyrus videos attach --article VALUE` | Upload a rendered video and attach it to its article. | cli | CLI only |
 <!-- /generated:commands:videos -->
 
 ### readers

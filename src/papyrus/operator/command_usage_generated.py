@@ -34,11 +34,7 @@ GENERATED: dict[str, tuple[str | None, str]] = {
   'system corpora bootstrap-worker': (None, '?'),
   'system site copy': (None, '?'),
   'auth': (None, '?'),
-  'doctor': (None, '?'),
   'guidelines check-unchecked-drafts': (None, 'reads'),
   'help': (None, '?'),
-  'login': (None, '?'),
-  'logout': (None, '?'),
   'references request-delegation': ('--agent <your name> [--hours N] [--wait] [--token-file <path>]', '?'),
-  'whoami': (None, '?'),
 }
