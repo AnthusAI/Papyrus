@@ -47,10 +47,17 @@
       "text": "Decision for the draft preview (Ryan, 2026-12-11): the publisher draws it. Claude's tools ask content-actions for a read-only render of a saved version; no second renderer and no copy of the site files in the tools function. Details on PPY-42cd42.",
       "created_at": "2026-12-11T20:26:43.396154Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d195defe-695a-4aa3-8b20-6af0ee86aea7",
+      "author": "home",
+      "text": "2026-12-11: Ryan saw the queue widgets render in Claude on Machines on Machines. No expand button appeared: by design the views show it only when the host lists 'fullscreen' in availableDisplayModes (lib/mcp/views/bridge.ts), and Ryan's Claude does not offer the side panel yet. Rollout scope per Ryan: Papyrus and Machines on Machines only for now; other sites later.",
+      "created_at": "2026-12-11T20:56:49.243043Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:22:53.211272Z",
-  "updated_at": "2026-12-11T20:26:43.396711Z",
+  "updated_at": "2026-12-11T20:56:49.243368Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
