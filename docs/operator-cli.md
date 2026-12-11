@@ -466,8 +466,8 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories versions list <id>` | List a Story's saved versions without their text. | editorial | MCP and CLI |
 | `papyrus stories localizations list <id>` | List a Story's translations, one row for each enabled language. | editorial | MCP and CLI |
 | `papyrus stories create --title VALUE [--type VALUE] [--section VALUE] [--stage idea|assignment|reporting] [--summary VALUE] [--reference VALUE] [--with-assignment]` | Create a Story at the idea, assignment or reporting stage. | editorial | MCP and CLI |
-| `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
-| `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | operator | MCP and CLI |
+| `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE] [--guidance VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
+| `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE] [--guidance VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | operator | MCP and CLI |
 | `papyrus stories update <id> --version-id VALUE --revision VALUE [--title VALUE] [--subtitle VALUE] [--blurb VALUE] [--slug VALUE] [--section VALUE] [--type VALUE] [--reason VALUE]` | Change a Story's title, blurb, slug, section or type. | editorial | MCP and CLI |
 | `papyrus stories set-rating <id> --version-id VALUE --revision VALUE --stars N [--dry-run] [--agent VALUE]` | Rate a Story from 1 to 5 stars. | editorial | MCP and CLI |
 | `papyrus stories clear-rating <id> --version-id VALUE --revision VALUE` | Remove a Story's star rating. | editorial | MCP and CLI |
@@ -803,7 +803,7 @@ Cover art and the publication's visual style.
 | `papyrus images candidates list <round-id>` | List the pictures of a round and say whether they are done. | editorial | MCP and CLI |
 | `papyrus images candidates show <candidate-id>` | Read one picture's record with a preview address. | editorial | MCP and CLI |
 | `papyrus images candidates select <candidate-id> --reason VALUE` | Record a picture as the pick of its round. | editorial | MCP and CLI |
-| `papyrus images apply <candidate-id> --use cover|inline|social --alt VALUE --version-id VALUE [--story VALUE] [--reference VALUE] [--image-type VALUE] [--caption VALUE] [--reviewed]` | Put a candidate picture on a Story as its cover or an inline picture. | editorial | MCP and CLI |
+| `papyrus images apply <candidate-id> --use cover|inline|social --alt VALUE --version-id VALUE [--story VALUE] [--reference VALUE] [--image-type VALUE] [--caption VALUE] [--reviewed] [--guidance VALUE]` | Put a candidate picture on a Story as its cover or an inline picture. | editorial | MCP and CLI |
 | `papyrus images unapply --media-asset VALUE --reason VALUE --version-id VALUE [--story VALUE] [--reference VALUE]` | Take an applied picture off a Story. | editorial | MCP and CLI |
 | `papyrus images candidates discard [<candidate-id>] --reason VALUE [--round VALUE]` | Reject a picture, or a whole round. | editorial | MCP and CLI |
 | `papyrus images style resolve --use cover|inline|social [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE]` | Show the style that applies to a Story, section and use. | editorial | MCP and CLI |
@@ -811,7 +811,7 @@ Cover art and the publication's visual style.
 | `papyrus images examples create --attachment-id VALUE --kind exemplar|negative --image-type VALUE --note VALUE --reason VALUE --version-id VALUE [--send-to-provider]` | Add an example or avoid-this picture to the visual style. | editorial | MCP and CLI |
 | `papyrus images examples delete <attachment-id> --reason VALUE --version-id VALUE [--image-type VALUE]` | Remove an example picture from the visual style. | editorial | MCP and CLI |
 | `papyrus images uploads create --filename VALUE --media-type VALUE --bytes N --sha256 VALUE [--story VALUE] [--reference VALUE]` | Ask for an upload address for one picture. | editorial | MCP and CLI |
-| `papyrus images candidates create --image-type VALUE [--story VALUE] [--reference VALUE] [--upload VALUE] [--dark-upload VALUE] [--url VALUE] [--dark-url VALUE] [--credit VALUE] [--licence VALUE] [--source-url VALUE] [--ours] [--dry-run]` | Bring a picture in as a candidate, with its dark twin and its credit. | editorial | MCP and CLI |
+| `papyrus images candidates create --image-type VALUE [--story VALUE] [--reference VALUE] [--upload VALUE] [--dark-upload VALUE] [--url VALUE] [--dark-url VALUE] [--credit VALUE] [--licence VALUE] [--source-url VALUE] [--ours] [--dry-run] [--guidance VALUE]` | Bring a picture in as a candidate, with its dark twin and its credit. | editorial | MCP and CLI |
 | `papyrus images pictures create <path> --kind exemplar|negative` | Upload an example picture from a file on this machine. | editorial | CLI only |
 <!-- /generated:commands:images -->
 
@@ -830,7 +830,7 @@ Charts and diagrams, in light and dark.
 | `papyrus figures render <folders...> [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only]` | Check figure folders and draw their light and dark pictures. | editorial | CLI only |
 | `papyrus figures directive show <folder>` | Print the ::image line for a figure's Story. | editorial | CLI only |
 | `papyrus figures variants create <folder> --story VALUE --language VALUE [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only] [--save] [--reason VALUE] [--original VALUE] [--author-label VALUE] [--dry-run]` | Make a language variant of a figure (optional). | editorial | CLI only |
-| `papyrus figures variants save-revision --story VALUE --language VALUE --original VALUE --light VALUE --reason VALUE [--dark VALUE] [--alt VALUE] [--caption VALUE] [--author-label VALUE] [--dry-run]` | Save picture files as a figure's language variant. | editorial | CLI only |
+| `papyrus figures variants save-revision --story VALUE --language VALUE --original VALUE --light VALUE --reason VALUE [--dark VALUE] [--alt VALUE] [--caption VALUE] [--author-label VALUE] [--dry-run] [--guidance VALUE]` | Save picture files as a figure's language variant. | editorial | CLI only |
 | `papyrus figures design show [--version N] [--guide]` | Read the site's stored design system. | editorial | MCP and CLI |
 | `papyrus figures download-design-system <dir> [--version N] [--force]` | Write the stored design system into a folder. | cli | CLI only |
 | `papyrus figures publish-design-system <dir> --reason VALUE [--author-label VALUE] [--dry-run]` | Publish a design system folder as the site's next version. | cli | CLI only |

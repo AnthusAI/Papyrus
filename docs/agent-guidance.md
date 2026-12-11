@@ -99,3 +99,19 @@ metadata:
 An answer then carries a hint of kind `skill` with `skill`, `command` (the one command that loads it), `file` when it points at one part, and `why`, which is the skill's `summary` (at most 140 characters). The server cannot know a skill was read, so a skill hint fires only where a job starts and counts toward the three. Over MCP only skills whose audience is `editor` are named. Help ends a group's page, and the page of a command a skill names in `after`, with `Skill: papyrus skills show NAME`.
 
 The skill checks fail on an entry that names no step, group, command, condition or file in the skill's folder, and on a summary that is missing, too long or padded. The code is `src/papyrus_content/hints/skill_hints.py`.
+
+## Guidance receipts
+
+The hosted server keeps no session, so it cannot know what an agent read. A guidance read returns `receipt` in its result, naming what was read and at which version, and a write that puts a picture on a Story can quote it with `--guidance RECEIPT` (repeatable), the way a write quotes the `--version-id` it read. A receipt is plain text, not a secret and not signed: it stops a forgetful agent, not a dishonest one.
+
+| Read | Receipt |
+| --- | --- |
+| `figures rules show` | `figure-rules@4` (`figure-rules@packaged` when the site saved none); with `--with-design-system`, `+design@3` |
+| `figures check` | `figure-rules@4+design@3`, or `+design@neutral` with `--neutral-default` |
+| `figures render` | the same, written into each `SLUG.figure.json` under `guidance` |
+| `figures design show` | `design@3`, or `design@none` |
+| `guidelines show` and `guidelines resolve` with `--kind image` | `image@7:news` (the section after the colon) |
+| `images style resolve` | `style@7:news:cover-photo` (section, then image type) |
+| `guidelines context show` | the design system and visual style the pack held: `design@3+image@7:news` |
+
+The writes that take `--guidance` are `images candidates create`, `images apply`, `stories save-revision`, `stories save-revision-from-files` and `figures variants save-revision`. A malformed receipt is refused with `invalid_argument` and the write's usage line; a well-formed one changes nothing about the write. The code is `src/papyrus_content/hints/receipts.py`; `command_runner.run_command` adds the receipt to a read and takes `--guidance` off a write before its handler runs.

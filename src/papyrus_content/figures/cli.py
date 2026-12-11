@@ -99,7 +99,7 @@ def resolve_design_system(options: dict[str, str | bool]) -> DesignSystem:
 
 
 def render_folders(folders: list[str], *, design_system_dir: str | None = None, neutral: bool = False, out: str | None = None, check_only: bool = False,
-                   design_system_loader=None) -> tuple[DesignSystem, list[FigureResult]]:
+                   design_system_loader=None, receipt=None) -> tuple[DesignSystem, list[FigureResult]]:
     """Check each figure folder and, unless ``check_only``, write its light and dark pictures. ``design_system_loader`` reads the site's stored design system
     when neither a folder nor ``neutral`` names one (the default is the signed-in site's). Raises ``DesignSystemError`` or ``RendererUnavailable``."""
     if design_system_dir and neutral:
@@ -110,12 +110,13 @@ def render_folders(folders: list[str], *, design_system_dir: str | None = None, 
         design_system = neutral_design_system()
     else:
         design_system = (design_system_loader or stored_design_system)()
+    receipt = receipt() if callable(receipt) else receipt   # the guidance receipt is known once the design system is (PPY-66fe84)
     results: list[FigureResult] = []
     out_dir = Path(out) if out else None
     with open_browser() as browser:
         for folder in folders:
             try:
-                results.append(render_figure(browser, Path(folder), design_system, out_dir, write_pictures=not check_only))
+                results.append(render_figure(browser, Path(folder), design_system, out_dir, write_pictures=not check_only, receipt=receipt))
             except ValueError as error:
                 results.append(FigureResult(Path(folder).name, problems=[str(error)]))
     return design_system, results
