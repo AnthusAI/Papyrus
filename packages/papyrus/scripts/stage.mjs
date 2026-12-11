@@ -142,6 +142,8 @@ compileList.push("amplify/functions/shared/tenant-context.ts");
 compileList.push("amplify/functions/shared/caducus-requirement.ts");
 // category-action's Story-source role route repeats the editor/admin check with the one staff-group list (story-reference-role.ts).
 compileList.push("lib/staff-groups.ts");
+// model-attachment-upload/rules.ts takes the one picture size limit from lib/images/picture-limits.ts (PPY-99b0d1).
+compileList.push("lib/images/picture-limits.ts");
 const compiled = new Set(compileList.map((r) => r.replace(/\.ts$/, ".js")));
 const writeCompiled = (rel) => {
   const file = path.join(stage, rel);
