@@ -228,3 +228,56 @@ def test_folded_by_is_agent_and_only_for_a_paid_agent():
     for change in ({"foldedBy": "subject"}, {"paid": False}):
         refused = agent_definition.validate_definition("assembler", {**data, **change})
         assert [problem.line for problem in refused] == ["foldedBy"], refused
+
+
+STAGE_TRIGGER = {"kind": "event", "config": {"event": "story.stage_entered", "onStage": "reporting", "nextStage": "copywriting", "monitorId": "ttab", "publicationId": "distinctive"}}
+
+
+def site_with_stage_bot(core, tmp_path, trigger=None, automation="bot.one"):
+    from papyrus_content.automations import build_record, stored_payload
+
+    data = yaml.safe_load((core / "rate.yaml").read_text(encoding="utf-8"))
+    data.update(id="bot-one", responsibility="improve", procedure="rate_items", wakes={"stage": {"on": "reporting", "next": "copywriting"}}, automation=automation,
+                operations={"stories_save_version": "draft"})
+    folder = tmp_path / "papyrus-site-agents"
+    folder.mkdir()
+    (folder / "bot-one.yaml").write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    site = Site()
+    record = build_record({"id": "bot.one", "title": "Bot", "enabled": True, "trigger": trigger or STAGE_TRIGGER, "procedureKey": "rate_items"}, actor="test", now="2026-12-11T00:00:00Z")
+    site.rows["bot.one"] = stored_payload(record)
+    return site
+
+
+def test_a_definition_registers_onto_the_automation_it_names_and_adds_no_listener(core, tmp_path):
+    from papyrus_content import agent_listeners
+
+    site = site_with_stage_bot(core, tmp_path)
+    code, body = run([], site, core, tmp_path)
+    assert code == 0, body
+    entry = next(item for item in body["result"]["definitions"] if item["definitionId"] == "bot-one")
+    assert entry["automationId"] == "bot.one" and entry["applied"] is True
+    assert "bot-one" not in site.rows and site.rows["bot.one"]["definitionId"] == "bot-one"
+    loaded = definition.load_sets(tmp_path / "papyrus-site-agents", core)
+    assert not any("bot-one" == agent["agent"] for entries in agent_listeners.build(loaded.definitions)["changes"].values() for agent in entries)
+
+
+def test_a_definition_whose_wakes_disagree_with_the_automations_trigger_is_refused(core, tmp_path):
+    other = {"kind": "event", "config": {**STAGE_TRIGGER["config"], "onStage": "copywriting", "nextStage": "typesetting"}}
+    site = site_with_stage_bot(core, tmp_path, trigger=other)
+    writes = site.writes
+    code, body = run([], site, core, tmp_path)
+    assert code == 2 and "entering reporting" in body["error"]["message"] and site.writes == writes
+
+
+def test_a_definition_never_creates_the_automation_it_names(core, tmp_path):
+    site = site_with_stage_bot(core, tmp_path, automation="missing.one")
+    code, body = run([], site, core, tmp_path)
+    assert code == 2 and "missing.one, which the site does not have" in body["error"]["message"] and "missing.one" not in site.rows and "bot-one" not in site.rows
+
+
+def test_wakes_that_name_a_stage_need_the_automation_they_are_checked_against():
+    data = yaml.safe_load((definition.CORE_DIRECTORY / "rate.yaml").read_text(encoding="utf-8"))
+    data.update(id="bot-one", wakes={"stage": {"on": "reporting"}})
+    assert [problem.line for problem in definition.validate_definition("bot-one", data)] == ["automation"]
+    data.update(automation="bot.one", wakes={"monitor": {"id": "TTAB"}})
+    assert [problem.line for problem in definition.validate_definition("bot-one", data)] == ["wakes.monitor"]

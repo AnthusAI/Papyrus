@@ -242,6 +242,13 @@ def finish_stage_run(client, trigger: dict[str, Any], result: dict[str, Any], *,
         return {"status": "stayed", "version": version, **extra}
     if (current_story_version(client, story).get("stage") or "idea") != stage:
         return {"status": "stayed", "version": version, "reason": "the story was moved by someone else while the bot ran", **extra}
+    from .agent_gate.story_write_gate import ask_for_finished_run
+
+    answer = ask_for_finished_run(result, "stories_set_stage")   # the engine's own move is limited by the rung the run was decided under
+    if answer is not None and not answer.allowed:
+        raise_run_flag(client, story=story, automation_id=automation_id, key=key,
+                       reason=f"{automation_id} finished on {stage} but the story was not moved to {target}: {answer.reason} ({answer.answer})")
+        return {"status": "stayed", "version": version, "reason": answer.reason, "gate": answer.as_record(), **extra}
     outcome = "no changes" if unchanged else f"new version v{(version_row or {}).get('versionNumber') or '?'}"
     move_story_stage(client, story, target, actor=bot_label(automation_id), reason=f"moved to {target} by {bot_label(automation_id)} ({outcome})", now=now)
     chained = deliver_stage_entered(client, story=story, reader=reader, writer=writer, invoke=invoke, now=now)

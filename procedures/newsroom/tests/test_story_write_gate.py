@@ -53,6 +53,7 @@ class EveryStoryWritingToolAsksTheGateTests(unittest.TestCase):
             "papyrus_record_editor_review": {"story": LINEAGE, "version": "v", "review": {}, "model": "m", "context_hash": "h"},
             "papyrus_check_story_version": {"story": LINEAGE},
             "papyrus_localize_story": {"story": LINEAGE, "language": "es"},
+            "papyrus_curate_reference": {"reference_id": "reference-1"},
         }
         self.assertEqual(set(arguments), set(tactus_tools.STORY_WRITE_OPERATIONS))
         import tempfile

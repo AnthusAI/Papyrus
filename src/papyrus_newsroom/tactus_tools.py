@@ -33,6 +33,7 @@ STORY_WRITE_OPERATIONS = {
     "papyrus_record_editor_review": "stories_record_review",
     "papyrus_check_story_version": "stories_check_version",
     "papyrus_localize_story": "translations_save",
+    "papyrus_curate_reference": "references_curate",
 }
 #: The stage move a tool makes when it is given a stage: asked in addition to its own operation.
 STORY_STAGE_OPERATION = "stories_set_stage"
@@ -41,7 +42,6 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "execute_tactus": "runs a procedure; the procedure's own tools ask the gate",
     "papyrus_editorial_context": "reads the editorial guidance",
     "papyrus_fetch_pdf_text": "reads a PDF",
-    "papyrus_curate_reference": "writes a Reference, not a Story",
     "papyrus_rate_items": "the rating agent asks the gate for ratings_suggest itself",
     "papyrus_review_deadline": "writes a review request's deadline, not a Story",
     "papyrus_deliver_due": "writes a Delivery's due time, not a Story",
@@ -119,6 +119,8 @@ def papyrus_curate_reference(reference_id: str, force: bool = False) -> dict:
     """Curate one Reference before an editor reviews it: capture its full text, store the completeness signals,
     write a summary and, for a research paper, GROBID fields. Safe to run twice (a finished Reference is left alone).
     Returns the outcome and the status of each stage."""
+
+    _ask_the_gate("papyrus_curate_reference")
 
     from papyrus_content.reference_curation import curate_reference_by_id
 

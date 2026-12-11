@@ -142,7 +142,7 @@ class Operation:
     picture_field: str | None = None       # the property the CLI fills by uploading the picture --file names (an id the upload step returns)
     notes: str = ""                        # anything a reader needs that the schemas cannot say
     delegable: bool = False                # an agent working in a person's own signed-in session (no run gate) may call it on that person's named instruction; a gated run never may
-    group: Literal["images", "guidelines", "announcements", "ratings", "handoffs", "agents", "translations", "stories"] = "images"   # the CLI group (papyrus <group> ...) and the door family the operation is run through
+    group: Literal["images", "guidelines", "announcements", "ratings", "handoffs", "agents", "translations", "stories", "references"] = "images"   # the CLI group (papyrus <group> ...) and the door family the operation is run through
     command_line: str = ""                 # the command that runs it when it is not ``papyrus <group> <cli>`` (the style profile is read and saved with ``papyrus guidelines ... --kind image``)
 
     def __post_init__(self) -> None:
@@ -1351,6 +1351,21 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
 )
 
 OPERATIONS = OPERATIONS + STORY_OPERATIONS
+
+REFERENCE_OPERATIONS: tuple[Operation, ...] = (
+    Operation(
+        "references_curate", ("curate",), "Curate one Reference before an editor is asked about it: capture its text, store the completeness facts, and write a summary (and, for a paper, its structure).", "spend",
+        obj({"reference": text("The Reference id."), "force": flag("Curate again a Reference whose curation is finished.")}, ("reference",)),
+        record({"outcome": text(), "stages": {"type": "object"}}, ("outcome",)),
+        ("not_found",),
+        (Example({"reference": "reference-1"}, {"outcome": "ready", "stages": {"capture": "done", "summary": "done"}}),),
+        positional=("reference",), group="references", command_line="papyrus references curate",
+        notes="It writes the Reference's curation card beside the Reference and calls a model for the summary. It never accepts, rejects or changes the Reference, and a person can run it again. "
+              "The rung is propose: like a rating suggestion it adds facts beside a record for a person's decision and changes nothing a reader sees.", agent_rung="propose",
+    ),
+)
+
+OPERATIONS = OPERATIONS + REFERENCE_OPERATIONS
 
 # The poke-in operations (PPY-e6f31e, slice H3; agent_poke_in.py). The newsroom's Automation page and `papyrus procedures pause|resume|list-pauses|wake` run the same code.
 PAUSE_AGENT = text("The agent's name in the agent policy (its responsibility, such as announce). Leave it out for every agent on the site.")
