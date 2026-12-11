@@ -85,40 +85,25 @@ def unrated_first(context):
     assert keys(context.ranked) == ["unrated", "one-star"]
 
 
-@given("References dated across three weeks")
-def across_weeks(context):
-    context.items = [item(f"r{n}", moment=(AS_OF - timedelta(days=days)).isoformat()) for n, days in enumerate([1, 3, 8, 10, 16, 20, 40])]
+@given("a five-star Reference from three days ago, a five-star one from two days ago and a four-star one from today")
+def decay_trio(context):
+    context.items = [item("five-old", stars=5, moment=(AS_OF - timedelta(days=3)).isoformat()), item("five-recent", stars=5, moment=(AS_OF - timedelta(days=2)).isoformat()),
+                     item("four-today", stars=4, moment=AS_OF.isoformat())]
 
 
-@when("every Reference is rated and ranked")
-def rate_all_and_rank(context):
-    context.before = {i["key"]: quality_ranking.rolling_age(i["moment"], "week", AS_OF) for i in context.items}
-    context.items = [{**i, "stars": 5 - n % 5} for n, i in enumerate(context.items)]
-    context.ranked = ranked(context.items)
+@then("the order is the two-day-old five-star, the four-star, then the three-day-old five-star")
+def decay_order(context):
+    assert keys(context.ranked) == ["five-recent", "four-today", "five-old"], keys(context.ranked)
 
 
-@then("each Reference is in the window its date gives and the windows come newest first")
-def windows_hold(context):
-    assert {i["key"]: quality_ranking.rolling_age(i["moment"], "week", AS_OF) for i in context.ranked} == context.before
-    ages = [quality_ranking.rolling_age(i["moment"], "week", AS_OF) for i in context.ranked]
-    assert ages == sorted(ages)
+@when("the ranking is made today and a week later")
+def today_and_week_later(context):
+    context.orders = [keys(ranked(context.items)), keys(ranked(context.items, as_of=AS_OF + timedelta(days=7)))]
 
 
-@given("a Reference that turns seven days old today")
-def turns_seven(context):
-    context.items = [item("turning", stars=5, moment=(AS_OF - timedelta(days=7)).isoformat()), item("newer", moment=(AS_OF - timedelta(days=2)).isoformat()), item("older", moment=(AS_OF - timedelta(days=12)).isoformat())]
-
-
-@when("the ranking is made today and the day before")
-def today_and_before(context):
-    context.today = keys(ranked(context.items))
-    context.yesterday = keys(ranked(context.items, as_of=AS_OF - timedelta(days=1)))
-
-
-@then("it follows every newer Reference today and precedes the older window the day before")
-def crossing(context):
-    assert context.today == ["newer", "turning", "older"], context.today
-    assert context.yesterday == ["turning", "newer", "older"], context.yesterday
+@then("both orders are the same")
+def same_orders(context):
+    assert context.orders[0] == context.orders[1], context.orders
 
 
 @given("a ranked list of Stories")
@@ -163,7 +148,7 @@ def one_implementation(context):
         assert not own & defined_functions(module), (module.__name__, own & defined_functions(module))
 
 
-@given("a Story first published three weeks ago and updated today, and a four-star Story published two days ago")
+@given("a four-star Story first published three weeks ago and updated today, and a four-star Story published two days ago")
 def updated_and_newer(context):
     from papyrus_content.projection.standard import recency_test
     context.updated_story = recency_test.entry("updated", "2026-11-20T09:00:00Z", "2026-12-11T08:00:00Z")
@@ -175,7 +160,7 @@ def list_and_rank_by_day(context):
     from papyrus_content.projection.standard import entries, recency_test
     stories = [context.newer_story, context.updated_story]
     context.orders = [[found.slug for found in entries.newest_first(stories)],
-                      [found.slug for found in story_order.rank_entries(stories, {"newer": 4}, "day", recency_test.AS_OF)]]
+                      [found.slug for found in story_order.rank_entries(stories, {"newer": 4, "updated": 4}, "day", recency_test.AS_OF)]]
 
 
 @then("the updated Story comes first both times")

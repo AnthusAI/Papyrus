@@ -1,5 +1,8 @@
 # The time-bucketed quality ranking
 
+> **2026-12-11 (Ryan): the windows are replaced by a time decay.** A list is ordered by quality times `0.5 ** (age in whole UTC days / half-life)`, seven days for `week` and one for `day`: three, four and five stars count 3, 4 and 5, an unrated item 1 to 2.9 by confidence (0.9 unscored), one and two stars 0.25 and 0.5. A four-star item from today ranks above a five-star one from three days ago; a five-star one from two days ago still leads. Equal scores keep the order below. Where this page speaks of windows, read the decay (`quality_ranking.rank_by_decay`).
+
+
 One module, `src/papyrus_content/quality_ranking.py`, orders every list of Stories and References that ranks by quality. It knows nothing of pages, snapshots or records: it takes accessors for what it reads. Specified in `features_backend/references/quality-ranking.feature`, tested in `src/papyrus_content/quality_ranking_test.py` (including properties over seeded random inputs).
 
 ## Inputs

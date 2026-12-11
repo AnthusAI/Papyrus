@@ -124,8 +124,9 @@ class StandardEntry:
 
     @property
     def recency(self) -> str:
-        """The day every listing orders and buckets by: the last update (Ryan, 2026-12-11: an updated Story counts as new), else the publish date."""
-        return max(self.updated or "", self.date or "")
+        """The day every listing orders and ranks by (Ryan, 2026-12-11: an updated Story counts as new): the latest of its date, an ``updated`` the author
+        wrote, and, from its second version on, the day the live version was published (``versionPublishedAt``, which an unchanged republish keeps)."""
+        return recency_day(self.date, self.summary.front_matter, self.summary)
 
     @property
     def sort_key(self) -> tuple:
@@ -171,11 +172,12 @@ def is_id_addressed(summary: ItemSummary, section: SectionConfig | None, setting
     )
 
 
-def updated_day(front_matter: Mapping, summary: ItemSummary, date: str) -> str:
-    """The day the Story last changed: an ``updated`` the author wrote, else when its live version was published (``versionPublishedAt``), else its first
-    publication, else its ``date``."""
-    return (calendar_date(first_text(front_matter, UPDATED_FIELDS)) or calendar_date(getattr(summary, "version_published_at", None))
-            or calendar_date(summary.published_at) or date)
+def recency_day(date: str, front_matter: Mapping, summary: ItemSummary) -> str:
+    """See ``StandardEntry.recency``. A first version's publish time is not an update, so a Story never changed keeps its date."""
+    days = [date or "", calendar_date(first_text(front_matter, UPDATED_FIELDS)) or ""]
+    if (summary.version_number or 1) > 1:
+        days.append(calendar_date(getattr(summary, "version_published_at", None)) or "")
+    return max(days)
 
 
 def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: UrlPolicy, derive=None, accept=None) -> StandardEntry | None:
@@ -218,7 +220,7 @@ def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: 
         and key is not None
     )
     date = calendar_date(front_matter.get("date")) or calendar_date(summary.published_at)
-    updated = updated_day(front_matter, summary, date)
+    updated = calendar_date(first_text(front_matter, UPDATED_FIELDS)) or calendar_date(summary.published_at) or date
     details = authors_of(front_matter)
     image = first_text(front_matter, IMAGE_FIELDS) or None
     return StandardEntry(

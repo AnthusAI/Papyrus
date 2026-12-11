@@ -127,7 +127,7 @@ def test_the_twin_lists_the_same_stories_as_the_page(site):
 def entry(slug, topic, kind, day, lineage=None):
     return SimpleNamespace(
         fingerprint=lambda full=False: [slug],
-        summary=SimpleNamespace(lineage_id=lineage or slug), item_id=slug, slug=slug, topic=topic, type=kind, tags=(), draft=False, listed=True, date=day, updated=day,
+        summary=SimpleNamespace(lineage_id=lineage or slug), item_id=slug, slug=slug, topic=topic, type=kind, tags=(), draft=False, listed=True, date=day, updated=day, recency=day,
     )
 
 

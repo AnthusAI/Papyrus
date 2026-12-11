@@ -1,11 +1,12 @@
 @backend @quality-ranking
-Feature: The time-bucketed quality ranking is one specified module
+Feature: The time-decayed quality ranking is one specified module
   Every list of Stories and References that ranks by quality does it with one module, src/papyrus_content/quality_ranking.py, written down in
-  docs/quality-ranking.md. The newest window comes first, and inside a window the human rating comes before the Cyclotron's guess. Windows are rolling and
-  counted back from a UTC day, so a rating never moves an item to another window and only time does. Nothing is ever dropped: an older window follows the
-  newer ones, each ranked inside itself. The Stories listings, the References includes, the Worth Watching row and the home page all call it.
+  docs/quality-ranking.md. Each item scores its quality (the human rating before the Cyclotron's guess) times 0.5 to the power of its age in whole UTC days over a
+  seven-day half-life, and the highest score comes first (Ryan, 2026-12-11: a four-star item from today ranks above a five-star item from three days ago, and a
+  five-star item keeps its lead over a newer four-star one for two days). Only the gap between two items' dates decides their order, so building the page a
+  week later does not reorder them. Nothing is ever dropped: an item with no date scores 0 and follows every dated one. The Stories listings, the References includes, the Worth Watching row and the home page all call it.
 
-  Inside a window the order is three, four and five stars (the most stars first), then items nobody rated by Cyclotron confidence with the unscored last,
+  Before the age, the order is three, four and five stars (the most stars first), then items nobody rated by Cyclotron confidence with the unscored last,
   then one and two stars. Equal items go to the newest arrival and then the key. A missing confidence is not a number: it ranks below every scored item.
 
   With the site's quality floor on (three-star-floor.feature) the unrated and one-to-two-star tiers cannot reach a public page, so the public order is the
@@ -31,18 +32,18 @@ Feature: The time-bucketed quality ranking is one specified module
     When they are ranked
     Then the unrated Reference comes first
 
-  Scenario: A rating does not move windows
-    Given References dated across three weeks
-    When every Reference is rated and ranked
-    Then each Reference is in the window its date gives and the windows come newest first
+  Scenario: Today's four stars beat five stars from three days ago
+    Given a five-star Reference from three days ago, a five-star one from two days ago and a four-star one from today
+    When they are ranked
+    Then the order is the two-day-old five-star, the four-star, then the three-day-old five-star
 
-  Scenario: Time moves windows
-    Given a Reference that turns seven days old today
-    When the ranking is made today and the day before
-    Then it follows every newer Reference today and precedes the older window the day before
+  Scenario: Only the gap between two items decides, not the day the page is built
+    Given a five-star Reference from three days ago, a five-star one from two days ago and a four-star one from today
+    When the ranking is made today and a week later
+    Then both orders are the same
 
   Scenario: An updated Story counts as new
-    Given a Story first published three weeks ago and updated today, and a four-star Story published two days ago
+    Given a four-star Story first published three weeks ago and updated today, and a four-star Story published two days ago
     When the Stories are listed newest first and ranked with day windows
     Then the updated Story comes first both times
 
