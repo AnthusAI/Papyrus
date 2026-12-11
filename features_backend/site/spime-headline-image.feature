@@ -6,7 +6,7 @@ Feature: A headline picture change shows both pictures in the story history
   The history reads a version's pictures only from that version's own tenant's MediaAsset rows, and checks the stored bytes against the digest the row
   records. A new version takes its tenant from the version it follows, so its picture rows take the same tenant, even when the client that saved it had no
   tenant scope of its own. Machines on Machines, 2026-12-11: a cover saved that way had a row with no tenant, and the history showed a blank Before and
-  "Historical picture unavailable." After (PPY-716252).
+  "Historical picture unavailable." After.
 
   Background:
     Given I am signed in as an editor of the site holding no AWS credentials

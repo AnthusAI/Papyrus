@@ -44,7 +44,7 @@ Feature: One backend serving several tenants
 
   Scenario: The adoption can be limited to the picture rows a version saved without a tenant
     Machines on Machines holds Items that must stay without a tenant, and a few MediaAsset rows that a client with no tenant scope saved on its
-    Stories' versions (PPY-716252). Only those picture rows are adopted.
+    Stories' versions. Only those picture rows are adopted.
     Given a backend holding rows written before tenant scoping
     When the adoption for tenant "alpha" is applied to the models "MediaAsset"
     Then the MediaAsset row carries the tenant "alpha" and its storage path is unchanged
