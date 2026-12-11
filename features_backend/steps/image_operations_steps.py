@@ -55,9 +55,9 @@ def step_cover(context):
     assert re.findall(r"^## (image_[a-z_]+)$", generate.DOCS.read_text(encoding="utf-8"), re.M) == NAMES
 
 
-@then("the table has the 27 operations the design describes")
+@then("the table has the 28 operations the design describes")
 def step_count(context):
-    assert len(NAMES) == 27
+    assert len(NAMES) == 28
 
 
 @then("the generate operation offers a speed of auto, standard or batch")

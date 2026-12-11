@@ -53,7 +53,8 @@ class TransactionalStoryVersions:
     def save(self, *, lineage: str, expected_current_version_id: str, front_matter_yaml: str, body_markus: str, actor: str, reason: str,
              added_rows: Callable[[str], list[dict]], stage: str | None = None, measurements: dict | None = None) -> dict:
         current = self.client.get_record("Item", expected_current_version_id)
-        if not current or current.get("lineageId") != lineage or current.get("versionState") != "current" or not current.get("updatedAt"):
+        # A Story created and never saved has only its first row, written as ``draft`` (story_reporting.working_rows); the transaction's condition takes either.
+        if not current or current.get("lineageId") != lineage or current.get("versionState") not in ("current", "draft") or not current.get("updatedAt"):
             raise ValueError("stale_version: The Story changed; reload it before saving.")
         updated_at = current["updatedAt"]
 
