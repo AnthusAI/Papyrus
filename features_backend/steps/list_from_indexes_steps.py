@@ -116,3 +116,21 @@ def _(context):
     message = str(context.refusal) if context.refusal else str(context.answer)
     assert "section" in message and "papyrus stories search" in message, message
     assert context.staff.client.index_calls == []
+
+
+@given("a site with no search document and Stories with pages among them")
+def _(context):
+    rows = [story("a", "2026-12-05T00:00:00.000Z"), story("p1", "2026-12-04T00:00:00.000Z", type="page"), story("p2", "2026-12-03T00:00:00.000Z", type="page"),
+            story("b", "2026-12-02T00:00:00.000Z"), story("c", "2026-12-01T00:00:00.000Z"), story("d", "2026-11-30T00:00:00.000Z")]
+    _site(context, {("itemsByVersionStateForList", "current"): rows})
+
+
+@when("an editor lists the Stories three at a time through the papyrus tool")
+def _(context):
+    first = _ask(context, "stories list --limit 3")["result"]
+    context.pages = [first, _ask(context, f"stories list --limit 3 --next-token {first['nextToken']}")["result"]]
+
+
+@then('the first page holds "{first}" and the next page holds "{second}"')
+def _(context, first, second):
+    assert [[row["lineageId"] for row in page["stories"]] for page in context.pages] == [first.split(", "), second.split(", ")], context.pages

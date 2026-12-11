@@ -119,3 +119,21 @@ def test_the_command_line_has_no_groups_and_lists_without_the_hosted_staff_check
     staff = StaffReads(IndexOnlyClient(rows), single_publication=True)
     assert staff.groups is None
     assert [row["lineageId"] for row in run_command(EDITOR, "stories list", {}, staff=staff)["stories"]] == ["b"]
+
+
+def test_a_page_is_filled_to_the_limit_past_rows_the_list_drops():
+    rows = [story("a", "2026-12-05T00:00:00.000Z"), story("p1", "2026-12-04T00:00:00.000Z", type="page"), story("p2", "2026-12-03T00:00:00.000Z", type="page"),
+            story("b", "2026-12-02T00:00:00.000Z"), story("c", "2026-12-01T00:00:00.000Z"), story("d", "2026-11-30T00:00:00.000Z")]
+    staff = site({("itemsByVersionStateForList", "current"): rows})
+    first = run_command(EDITOR, "stories list", {"limit": 3}, staff=staff)
+    assert [row["lineageId"] for row in first["stories"]] == ["a", "b", "c"]
+    assert [call[2] for call in staff.client.index_calls] == [3, 2]   # each read asks only for the rows still missing
+    second = run_command(EDITOR, "stories list", {"limit": 3, "nextToken": first["nextToken"]}, staff=staff)
+    assert [row["lineageId"] for row in second["stories"]] == ["d"] and second["nextToken"] is None
+
+
+def test_a_list_footer_counts_the_rows_shown_and_search_counts_every_match():
+    from .grammar.search_verbs import _footer
+
+    assert _footer({"stories": [], "nextToken": "t"}, 3) == "3 shown; more: add --next-token t"
+    assert _footer({"total": 9}, 3) == "total 9"

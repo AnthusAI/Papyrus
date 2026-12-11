@@ -34,10 +34,17 @@
       "text": "6.7.1 live check found a CLI bug: the new staff check refused every command-line caller (StaffDiscovery.groups defaulted to an empty set). Fixed in #2460 (b65db8f63): None now means the command line and the data API's rules decide; hosted path unchanged. #2454 (PR 2) and #2460 released in 6.7.2 (#2461, 9:37 PM ET). Live check of stories list / references list follows each 6.7.2 rollout.",
       "created_at": "2026-12-11T02:37:49.224215Z",
       "comment_type": "default"
+    },
+    {
+      "id": "5d075e1b-17b9-42c7-80ee-ab0077841ba3",
+      "author": "home",
+      "text": "6.7.2 live (CLI): stories list and references list answer on Distinctive, MoM and TI (Anth.us: CLI not signed in; Shipped held on 6.7.1 until 6.7.3). Short pages and the 'total 0' footer fixed in #2463 (31d4874b9), shipping in 6.7.3. CLI --since today uses the UTC day: filed PPY-5efa87.",
+      "created_at": "2026-12-11T03:41:24.789034Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T20:48:35.325114Z",
-  "updated_at": "2026-12-11T02:37:49.224436Z",
+  "updated_at": "2026-12-11T03:41:24.789264Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
