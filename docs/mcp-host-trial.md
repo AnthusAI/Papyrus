@@ -36,7 +36,7 @@ Do not include a client secret, bearer token, or account credentials in the pack
 
 ## Checks available without a site
 
-Run `npm run test:mcp-integration`, `npx cucumber-js --profile mcpTransport`, `npx cucumber-js --profile mcpOAuth`, and `npx cucumber-js --profile mcpCards`. The integration harness uses real HTTP Request/Response objects with a fake OAuth verifier and fake private tool service. The card profile runs a local Playwright host fixture. These checks cover protocol, authorization boundaries, optional Apps and browser origins, card navigation, stale updates and failure responses; they do not prove ChatGPT interoperability or exercise AWS, real consent, or real publication data. The focused CI job runs these profiles with the Python grant and domain tests. Bundling can be synthesized without AWS using `scripts/verify-mcp-bundle.ts` with `MCP_TEST_OUTPUT` set; test both checkout and installed-wheel modes on Linux ARM64 to execute the actual native dependencies.
+Run `npm run test:mcp-integration`, `npx cucumber-js --profile mcpTransport`, `npx cucumber-js --profile mcpOAuth`, and `npx cucumber-js --profile mcpCards`. The integration harness uses real HTTP Request/Response objects with a fake OAuth verifier and fake private tool service. The card profile runs a local Playwright host fixture (`scripts/mcp-app-host-fixture.ts`), which offers display modes and answers `ui/request-display-mode` and `ui/update-model-context`. These checks cover protocol, authorization boundaries, optional Apps and browser origins, card navigation, stale updates and failure responses; they do not prove ChatGPT interoperability or exercise AWS, real consent, or real publication data. The focused CI job runs these profiles with the Python grant and domain tests. Bundling can be synthesized without AWS using `scripts/verify-mcp-bundle.ts` with `MCP_TEST_OUTPUT` set; test both checkout and installed-wheel modes on Linux ARM64 to execute the actual native dependencies.
 
 ## Trial on a configured HTTPS site
 
@@ -48,6 +48,24 @@ Run `npm run test:mcp-integration`, `npx cucumber-js --profile mcpTransport`, `n
 
 The local fixture covers a subset of MCP Apps bridge messages. Real ChatGPT initialization, tool metadata interpretation, authorization redirects, OAuth refresh, and iframe behavior remain unverified until this trial is actually run. `resources/read` and rendering alone do not establish that a particular host accepts the package or selects the App.
 
+## Trial of the newsroom queue beside the chat
+
+The queue is the `queue` view of the app ([App views](mcp.md#app-views)). Run it once on Shipped, the first site with Apps on, and record on the Kanbus issue whether the side panel opened or the view stayed inline. Nothing here is verified until it is run.
+
+**Claude on the web** (claude.ai):
+1. Settings, Connectors: confirm the Shipped connector is connected (remove it and add it again if the host says the app could not be verified). Start a new chat so the tool list is fresh.
+2. Ask "What needs me today?" Claude calls `papyrus` with `today`. The queue draws under the answer.
+3. If the expand button shows, click it: the queue opens beside the chat in the side panel. If the button is missing, or the view opens full screen, or stays inline, record which; the commands and results are the same in all three.
+4. In the panel, answer an open review with Accept and a note. Check that the row reads Answered, that the chat shows the agent was told which review was answered and how, and that the Story still shows the review answered after Back.
+5. Answer a review that someone else answered meanwhile: the view says the review changed and refreshes.
+6. A publish approval shows no Accept or Reject.
+
+**Claude Desktop**: the same steps in the desktop app. The side panel needs the combined chat and Cowork experience.
+
+**ChatGPT** (web): add the connector as in the first trial, ask the same question, and use the expand control the host offers. Record which display mode the host reports.
+
+**Compact layout**: with the panel narrow, the queue lists one row to a line with no horizontal scrolling.
+
 ## Live verification after the release that removes the named tools
 
 Run this once on the MoM site after the release, in each of Antigravity, ChatGPT and Claude, and record the results without tokens. Nothing here is verified until it is run.
@@ -56,7 +74,7 @@ Run this once on the MoM site after the release, in each of Antigravity, ChatGPT
 2. `tools/list` for a staff identity shows exactly `papyrus` (with `readOnlyHint`) and `papyrus_write`. A reader identity shows exactly `reader_comment` and `reader_submit`, or nothing when the reader plugin is off.
 3. In each host run `help`, `stories show <id>`, `references show <id>`, one write on `papyrus_write` (`references set-rating` or `reviews answer`), a stale-revision retry, and a write sent to `papyrus`, which must come back as `wrong_tool`.
 4. `stories procedure show <id>`: every `command` and every `suggest` line runs as given, and none names a tool.
-5. With Apps on, in Claude and ChatGPT: the card renders for `stories show` and `references show`; Accept, Reject and Stars go through `papyrus_write` with `argv`; a refresh after a stale revision works. `help` or `stories list` renders no visible card, or only an empty frame of zero height. If a host draws a frame for every `papyrus` call and that is not acceptable, put it to the product owner (turn Apps off for that host, or reconsider one tool with one UI resource); do not add a named tool to work around it.
+5. With Apps on, in Claude and ChatGPT: the Story or Reference view renders for `stories show` and `references show`, and the queue for `today`; Accept, Reject and Stars go through `papyrus_write` with `argv`; a refresh after a stale revision works. `help` or `stories list` renders no visible card, or only an empty frame of zero height. If a host draws a frame for every `papyrus` call and that is not acceptable, put it to the product owner (turn Apps off for that host, or reconsider one tool with one UI resource); do not add a named tool to work around it.
 6. Tenant behaviour is unchanged: on a tenant-scoped backend, `references --help` lists only what the switches allow.
 7. `system config show` (an admin) works and no longer reports the old unified-tools setting under `mcp`.
 8. In the Amplify branch variables the old unified-tools variable is gone, and the tools function role carries the system-read statements.

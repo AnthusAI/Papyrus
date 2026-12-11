@@ -51,7 +51,7 @@ Set these site-specific values in the appropriate backend build and CMS runtime 
 - `PAPYRUS_SITE_ORIGIN`: the exact HTTPS public site origin. When reader steering is enabled, its host identifies the publication sent to reader actions. A missing or invalid public origin leaves reader tools unavailable. This origin can differ from the console origin.
 - `PAPYRUS_MCP_INVOKER_ROLE_ARN`: the IAM role ARN of this site's CMS compute role. Only that role is granted permission to invoke the private grant and tools functions. The tools function can invoke the reader-actions function only when the reader-steering plugin and a public origin are configured.
 - `PAPYRUS_PROSPECTUS_SESSION_SECRET_PARAMETER`: the SSM SecureString parameter containing the site's sealing secret (the app shell creates it whenever MCP or Prospectus reader accounts are on); the runtime must be able to read it. Never put the value in configuration files or a repository.
-- Optional `PAPYRUS_MCP_APPS=true` exposes the one Papyrus card resource (`ui://papyrus/card`, attached to `papyrus`). It defaults to false; ordinary text and structured tool results remain available.
+- Optional `PAPYRUS_MCP_APPS=true` exposes the one Papyrus app resource (`ui://papyrus/app`, attached to `papyrus`). It defaults to false; ordinary text and structured tool results remain available.
 - Optional `PAPYRUS_MCP_ALLOWED_ORIGINS` is a comma-separated list of exact HTTPS browser origins, for example `https://client.example,https://another.example`. There are no browser origins by default; wildcards, paths and HTTP are rejected. Native clients without an Origin header do not need this list.
 - Optional `PAPYRUS_TENANT_ID` scopes the user-pool client to the site's tenant. The Reference commands are hidden for tenant-scoped sites that do not declare one publication. `PAPYRUS_MCP_REFERENCE_SINGLE_TENANT=true` enables Reference decisions; see [Reference decisions](#reference-decisions) for what a tenant-scoped backend also needs. Leave it off otherwise.
 
@@ -203,9 +203,28 @@ Every command is defined once in `src/papyrus_content/command_registry.py`. A co
 
 Most writes run in the site's content-actions function through the `storyCommand` mutation, because the editor's token cannot reach storage, the scheduler or the append-only relation updates. The function decides who is acting from the token's sign-in client: the Newsroom's own session is a person and may approve a publish; a CLI or MCP session may be driven by an agent, so `publish` from either answers `approval-required` and names `stories request-publish`. `delete` writes a record of who deleted the Story and why to the media bucket (`audit/story-deletions/`) before it removes anything. A backend that holds more than one publication does not offer the commands that link References and Concepts.
 
-## App cards
+## App views
 
-With `PAPYRUS_MCP_APPS=true` there is one App resource, `ui://papyrus/card`, attached to the `papyrus` tool (a tool points to one resource only). It draws a Story card or a Reference card when a `papyrus` result holds a `story` or a `reference`, and nothing for any other result, so help text and lists show no card. The card reads through `papyrus` and changes records through `papyrus_write`, both with `argv` (user text goes in the `--flag=value` form), for example `references approve <id> --version-id=... --revision=...` or `reviews answer <id> --revision=... --decision=...`. It only offers the commands the site runs: the tools function returns their words in `_meta.papyrus.availableCommands` on a successful `stories show` or `references show`, and the CMS removes that key when Apps are off, so the tool result is then unchanged. Code: `lib/mcp/cards.ts` (`cardCommands`), `mcp_tools.CARD_COMMANDS`.
+With `PAPYRUS_MCP_APPS=true` there is one App resource, `ui://papyrus/app`, attached to the `papyrus` tool (a tool points to one resource only). The app holds a small registry of views, one file each in `lib/mcp/views`, and draws the one the result names. A verb names the view that draws its result (`view=` on the verb in the grammar), and the tools function adds the name to the result: `_meta.papyrus.view`, beside `_meta.papyrus.availableCommands`. The text and the structured content of the result are the command's own answer and never change. A result that names no view draws nothing, so help text and plain lists show no view.
+
+| View | Named by | Draws |
+| --- | --- | --- |
+| `story` | `stories show` | A Story's fields, evidence, next step, open reviews (answered in place) and star rating. |
+| `reference` | `references show` | A Reference's fields, accept or reject with a note, and star rating. |
+| `queue` | `today`, `reviews list` | What needs a person: open review requests (answered in place), publish approvals (read only) and the drafts in progress, which are the Stories at the copywriting stage (`stories list --stage=copywriting`). A row opens its Story or Reference in the same view, with Back. |
+
+A view reads through `papyrus` and changes records through `papyrus_write`, both with `argv` (user text goes in the `--flag=value` form), for example `references approve <id> --version-id=... --revision=...` or `reviews answer <id> --revision=... --decision=...`. A click in a view is recorded like the same command typed in chat: the server cannot tell where a call came from, so the staff checks, the tenant scope and the write hold that govern a typed command govern a click. A view only offers the commands the site runs: `availableCommands` lists their words, and the CMS removes the `papyrus` key from `_meta` when Apps are off, so the tool result is then unchanged. A publish approval never gets an answer control; a review answer quotes the revision the row carries and a stale one is refused, after which the view refreshes. After a person answers a review the view sends `ui/update-model-context` with the review id and the decision, so the agent does not act on a stale picture.
+
+Each view file exports `viewName` and `commands` (the grammar words it may send); `mcp_tools.VIEW_COMMANDS` holds the same lists, and `features_backend/mcp/mcp-views.feature` checks that every exported command parses through the grammar, that every view a verb names has a file and the reverse, and that the two lists agree. `today` rows carry `revision` (the review's last change) so the queue can quote it.
+
+**Display modes and what each host does.** The app declares `availableDisplayModes: ["inline", "fullscreen"]` when it starts, and its resource content sets `preferredDisplayMode: "fullscreen"` (a Claude extension other hosts ignore). The layout follows the host: an expand button shows only when `hostContext.availableDisplayModes` has `fullscreen`, and it asks for it from the click (`ui/request-display-mode`); the layout is compact when the container is under 600 pixels wide (Claude's side panel can be 320).
+
+- Claude on the web and in Desktop (the combined chat and Cowork experience): fullscreen opens the side panel beside the chat, so the queue stays in view while the editor answers. Where the organization does not offer the panel, the view stays inline or opens full screen; the commands and results are the same.
+- ChatGPT: inline, fullscreen and picture in picture; the expand button asks for fullscreen.
+- A host that offers only inline draws the compact layout and no expand button.
+- A host without Apps (Claude Code, Codex and other command-line hosts) gets the command's text result.
+
+One resource serves every view, so a host that honours `preferredDisplayMode` also opens a Story or a Reference card in fullscreen. Code: `lib/mcp/apps.ts`, `lib/mcp/views/`, `mcp_tools.VIEW_COMMANDS` and `mcp_tools.VIEW_COMMAND_WORDS`.
 
 ## Upgrading from named tools
 

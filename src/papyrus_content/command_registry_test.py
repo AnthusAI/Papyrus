@@ -77,11 +77,11 @@ def test_no_staff_command_is_a_named_tool():
 def test_every_gating_word_is_a_grammar_verb():
     from . import hosted_commands as hosted
     from .command_registry import BY_PATH
-    from .mcp_tools import CARD_COMMANDS
+    from .mcp_tools import VIEW_COMMAND_WORDS
 
     words = {verb.words for verb in GRAMMAR}
     sets = {f"hosted_commands.{name}": value for name, value in vars(hosted).items() if name.isupper() and isinstance(value, frozenset)}
-    sets.update({"StaffReads._STEP_COMMANDS": set(StaffReads._STEP_COMMANDS.values()), "CARD_COMMANDS": set(CARD_COMMANDS), "STAFF_COMMAND_WORDS": STAFF_COMMAND_WORDS})
+    sets.update({"StaffReads._STEP_COMMANDS": set(StaffReads._STEP_COMMANDS.values()), "VIEW_COMMAND_WORDS": set(VIEW_COMMAND_WORDS), "STAFF_COMMAND_WORDS": STAFF_COMMAND_WORDS})
     assert sets["hosted_commands.HOSTED_UNAVAILABLE_COMMANDS"] and sets["hosted_commands.VISUAL_COMMANDS"] and sets["hosted_commands.SYSTEM_READ_COMMANDS"]
     for name, found in sets.items():
         assert found <= words, (name, sorted(found - words))
@@ -707,14 +707,15 @@ def test_the_argv_the_card_sends_parse_in_the_grammar():
             ["references", "approve", "r1", "--version-id=v1", "--revision=t", "--note=-starts with a dash"],
             ["references", "reject", "r1", "--version-id=v1", "--revision=t", "--note=No"],
             ["references", "set-rating", "r1", "--version-id=v1", "--revision=t", "--stars=4"],
-            ["stories", "set-rating", "s1", "--version-id=v1", "--revision=[\"t\",null]", "--stars=4"]]
+            ["stories", "set-rating", "s1", "--version-id=v1", "--revision=[\"t\",null]", "--stars=4"],
+            ["today"], ["stories", "list", "--status=draft", "--limit=20"]]
     for argv in sent:
         parsed = parse_command(argv)
         assert isinstance(parsed, Run), argv
     words = {parse_command(argv).verb.words for argv in sent}
-    from .mcp_tools import CARD_COMMANDS
+    from .mcp_tools import VIEW_COMMAND_WORDS
 
-    assert words == set(CARD_COMMANDS)
+    assert words == set(VIEW_COMMAND_WORDS)
 
 
 def test_no_product_text_names_a_removed_tool():

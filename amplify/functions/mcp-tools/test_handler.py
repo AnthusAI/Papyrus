@@ -246,7 +246,7 @@ def test_a_removed_named_tool_is_forbidden_and_names_the_two_tools(monkeypatch):
     assert "papyrus and papyrus_write" in result["structuredContent"]["message"]
 
 
-def test_stories_show_and_references_show_return_the_card_commands_in_meta(monkeypatch):
+def test_a_verb_that_names_a_view_returns_the_view_and_its_commands_in_meta(monkeypatch):
     monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     monkeypatch.setattr(module.StaffReads, "story_get", lambda self, principal, **arguments: {"story": {"lineageId": "s1"}})
@@ -254,7 +254,8 @@ def test_stories_show_and_references_show_return_the_card_commands_in_meta(monke
     for command in ("stories show s1", "references show r1"):
         answer = unified_call("papyrus", command=command)
         offered = answer["_meta"]["papyrus"]["availableCommands"]
-        assert {"stories show", "references show", "reviews list"} <= set(offered) and all(isinstance(word, str) and " " in word for word in offered)
+        assert answer["_meta"]["papyrus"]["view"] == ("story" if command.startswith("stories") else "reference")
+        assert {"stories show", "references show", "reviews list"} <= set(offered) and all(isinstance(word, str) and word for word in offered)
     assert "_meta" not in unified_call("papyrus", command="help")
 
 
