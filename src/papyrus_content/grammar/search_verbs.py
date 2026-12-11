@@ -70,18 +70,20 @@ def _day(value) -> str:
 def _story_lines(result: dict, arguments: dict) -> list[str]:
     lines = ["\t".join([str(row["starRating"] or "-"), str(row["stage"] or ""), str(row["status"] or ""), _day(row["publishedAt"] or row["updatedAt"]),
                         str(row["title"] or row["headline"] or ""), str(row["lineageId"]), ",".join(row.get("matchedIn") or [])]) for row in result.get("stories") or []]
-    return [*lines, _footer(result)]
+    return [*lines, _footer(result, len(lines))]
 
 
 def _reference_lines(result: dict, arguments: dict) -> list[str]:
     lines = ["\t".join([str(row["starRating"] or "-"), str(row["status"] or ""), "-" if row["prediction"] is None else f"{row['prediction']:.2f}",
                         _day(row["arrivedAt"] or row["publishedAt"] or row["updatedAt"]), str(row["title"] or ""), str(row["lineageId"]),
                         str(row["sourceUri"] or ""), ",".join(row.get("matchedIn") or [])]) for row in result.get("references") or []]
-    return [*lines, _footer(result)]
+    return [*lines, _footer(result, len(lines))]
 
 
-def _footer(result: dict) -> str:
-    return f"total {result.get('total', 0)}" + (f"; more: add --next-token {result['nextToken']}" if result.get("nextToken") else "")
+def _footer(result: dict, shown: int) -> str:
+    """Search counts every match (``total``); a list reads an index page by page and knows only how many rows it shows."""
+    count = f"total {result['total']}" if "total" in result else f"{shown} shown"
+    return count + (f"; more: add --next-token {result['nextToken']}" if result.get("nextToken") else "")
 
 
 TEXT_RENDERERS = {"stories list": _story_lines, "stories search": _story_lines, "references list": _reference_lines, "references search": _reference_lines}
