@@ -631,19 +631,14 @@ def test_clear_rating_is_an_editorial_write_that_quotes_the_version_and_revision
 
 
 
-def test_the_operator_commands_of_references_knowledge_and_guidelines_keep_every_flag_of_their_old_usage_line():
-    from papyrus.operator.command_usage import usage_for_path
+def test_the_operator_commands_of_references_knowledge_and_guidelines_declare_their_flags():
     from .command_registry import CLI_ANY, GRAMMAR, OPERATOR_WRITE
 
     wrapped = [verb for verb in GRAMMAR if verb.cli_function and verb.noun in ("references", "knowledge", "guidelines")]
     assert len(wrapped) >= 130
     for verb in wrapped:
         assert verb.lane in (OPERATOR_WRITE, CLI_ANY) and not verb.route
-        if verb.options is not None:
-            continue
-        entry = usage_for_path(list(verb.path))
-        assert entry is not None and "papyrus " + verb.words in entry.render(), verb.words
-        assert (entry.lane in ("editor", "both")) == (verb.lane == CLI_ANY) or entry.lane == "unverified", (verb.words, entry.lane)
+        assert verb.options is not None, verb.words
 # --- end references, knowledge and editorial operator commands ---
 
 

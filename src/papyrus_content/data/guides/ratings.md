@@ -38,10 +38,10 @@ papyrus stories rating confirm story-1 --stars 4
 - `suggest-rating` takes 3 or 4, or 5 for a five-star candidate. The suggestion sits beside the rating and is never the rating. A Story somebody has rated is refused, because a person's rating always wins.
 - `confirm-rating` makes the suggested stars the person's rating, or `--stars N` gives other stars instead. Only a person may confirm: an agent is refused and should ask a person. A Story with no suggestion has nothing to confirm (rate it with `set-rating`), and one that is already rated is refused (rate it again with `set-rating` to change it).
 - The rating agent that does this on its own (`rate`) reads the published Stories nobody has rated and asks one question about each. **Three stars is the default**: a sound Story that does what the publication publishes. Four only when the Story is clearly better than the usual one, in the reporting, the evidence or the writing. Five is never a rating a machine gives; it flags a five-star candidate for a person, and is used sparingly. It never suggests one or two stars. What it may write is the site's agent policy: at `observe` it records what it would suggest and writes nothing.
-- `raise-rating-review` puts a day's suggestions in front of people as one review request, "N ratings suggested, M five-star candidates". A second run the same day adds its Stories to the review while it is open, and never raises a second one. Each row is answered in the console: use the suggested stars, choose others, or leave it. It takes `--day YYYY-MM-DD` and `--suggestions` (a JSON list of `{story, title, stars, reason}`, or `--input-file PATH`) and `--dry-run`.
+- `raise-rating-review` puts a day's suggestions in front of people as one review request, "N ratings suggested, M five-star candidates". A second run the same day adds its Stories to the review while it is open, and never raises a second one. Each row is answered in the console: use the suggested stars, choose others, or leave it. It takes `--day YYYY-MM-DD`, the suggestions in a JSON file named by `--input-file PATH` (a list of `{story, title, stars, reason}`), and `--dry-run`.
 
 ```sh
-papyrus stories raise-rating-review --day 2026-12-08 --suggestions suggestions.json --dry-run
+papyrus stories raise-rating-review --day 2026-12-08 --input-file suggestions.json --dry-run
 ```
 
 ## Whose decision wins

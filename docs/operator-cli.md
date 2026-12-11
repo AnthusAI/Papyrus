@@ -2,7 +2,7 @@
 
 Specifications: [the cli chapter](../features_backend/cli/README.md) and [the pods chapter](../features_backend/pods/README.md) list the features that prove what this page describes, in reading order.
 
-> **Agents and anyone using the CLI for editing work:** start with `papyrus guide --list` and the [agent CLI guide](../src/papyrus_content/data/agent-cli-guide.md): task-first recipes with exact syntax and what each prints, the two lanes (signed-in editor and IAM operator) and which commands write by default (`papyrus guide getting-started`), and a troubleshooting table. `papyrus <group> <command> --help` prints each command's usage, lane and write behaviour from `src/papyrus/operator/command_usage.py`. This page is the reference for operators.
+> **Agents and anyone using the CLI for editing work:** start with `papyrus guide --list` and the [agent CLI guide](../src/papyrus_content/data/agent-cli-guide.md): task-first recipes with exact syntax and what each prints, the two lanes (signed-in editor and IAM operator) and which commands write by default (`papyrus guide getting-started`), and a troubleshooting table. `papyrus <group> <command> --help` prints each command's usage, lane and write behaviour from the command declarations in `src/papyrus_content/grammar/`. This page is the reference for operators.
 
 One `papyrus` command against a local pod or the cloud newsroom. Executable spec: `features_backend/cli/operator-cli.feature`.
 
@@ -437,16 +437,16 @@ Requests for a person's judgment, and the answers.
 | `papyrus reviews list [--subject-type VALUE] [--subject-id VALUE] [--state VALUE] [--mode VALUE] [--kind flag|soft-review|hard-gate|publish-approval|handoff] [--limit N] [--next-token VALUE]` | List review requests about one record, or of one kind. | editorial | MCP and CLI |
 | `papyrus reviews show <id>` | Read one review request with its revision. | editorial | MCP and CLI |
 | `papyrus reviews answer <id> --revision VALUE --decision VALUE [--feedback VALUE] [--steer VALUE]` | Answer a review request. | editorial | MCP and CLI |
-| `papyrus reviews raise [FLAGS...]` | Raise a review request. | operator | CLI only |
-| `papyrus reviews withdraw [FLAGS...]` | Withdraw an open review request. | operator | CLI only |
-| `papyrus reviews wait [FLAGS...]` | Wait for a review request to be answered. | operator | CLI only |
-| `papyrus reviews list-steering [FLAGS...]` | List the steering that answers gave and nothing has applied yet. | operator | CLI only |
-| `papyrus reviews mark-applied [FLAGS...]` | Record that a run applied an answer's steering. | operator | CLI only |
-| `papyrus reviews show-recipients [FLAGS...]` | Show who is told about a review. | operator | CLI only |
-| `papyrus reviews set-recipients [FLAGS...]` | Set who is told about reviews. | operator | CLI only |
-| `papyrus reviews backfill-state-index [FLAGS...]` | Write the state key on review requests that predate the state index. | operator | CLI only |
-| `papyrus reviews list-submissions [FLAGS...]` | List the form submissions readers sent. | operator | CLI only |
-| `papyrus reviews mark-submission-handled [FLAGS...]` | Mark a form submission handled. | operator | CLI only |
+| `papyrus reviews raise --subject-type VALUE --subject-id VALUE --mode VALUE --reason VALUE [--ask VALUE] [--raised-by VALUE] [--deadline VALUE] [--links VALUE] [--id VALUE] [--wait] [--json] [--deadline-days N] [--poll-seconds N] [--max-wait-seconds N]` | Raise a review request. | operator | CLI only |
+| `papyrus reviews withdraw --id VALUE [--note VALUE] [--json]` | Withdraw an open review request. | operator | CLI only |
+| `papyrus reviews wait --id VALUE [--json] [--poll-seconds N] [--max-wait-seconds N]` | Wait for a review request to be answered. | operator | CLI only |
+| `papyrus reviews list-steering [--raised-by VALUE] [--all] [--json]` | List the steering that answers gave and nothing has applied yet. | operator | CLI only |
+| `papyrus reviews mark-applied --id VALUE --run VALUE [--json]` | Record that a run applied an answer's steering. | operator | CLI only |
+| `papyrus reviews show-recipients [--mode VALUE] [--automation VALUE] [--json]` | Show who is told about a review. | operator | CLI only |
+| `papyrus reviews set-recipients --scope VALUE [--key VALUE] [--roles VALUE] [--emails VALUE] [--json]` | Set who is told about reviews. | operator | CLI only |
+| `papyrus reviews backfill-state-index [--apply] [--json]` | Write the state key on review requests that predate the state index. | operator | CLI only |
+| `papyrus reviews list-submissions --kind VALUE [--form VALUE] [--json] [--limit N] [--status open|handled|all]` | List the form submissions readers sent. | operator | CLI only |
+| `papyrus reviews mark-submission-handled --message-id VALUE [--note VALUE] [--author-label VALUE] [--dry-run] [--json]` | Mark a form submission handled. | operator | CLI only |
 <!-- /generated:commands:reviews -->
 
 ### stories
@@ -492,33 +492,33 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories links suggest <id> [--kinds VALUE] [--limit N] [--min-score N] [--include-linked]` | Rank related articles, posts and References for a Story. | editorial | MCP and CLI |
 | `papyrus stories scheduled list [--story VALUE] [--from VALUE] [--to VALUE] [--states VALUE]` | List scheduled, overdue and blocked versions, soonest first. | editorial | MCP and CLI |
 | `papyrus stories times suggest [--story VALUE]` | Suggest the next time to schedule a Story. | editorial | MCP and CLI |
-| `papyrus stories export-files [FLAGS...]` | Write a Story's stored text and front matter to two files. | cli | CLI only |
-| `papyrus stories suggest-associations [FLAGS...]` | Suggest related content for a Story or a Reference. | cli | CLI only |
-| `papyrus stories list-link-problems [FLAGS...]` | List Story links and concept tags that are not the official shape. | cli | CLI only |
-| `papyrus stories backfill-checklists [FLAGS...]` | Add the procedure checklist to Stories that lack one. | operator | CLI only |
-| `papyrus stories check-lenses [FLAGS...]` | Check a Story's audience lenses. | cli | CLI only |
-| `papyrus stories check-facts [FLAGS...]` | Print or record the fact-check worklist of a Story. | cli | CLI only |
-| `papyrus stories measure-text [FLAGS...]` | Measure a Story's text: size, structure and sourcing. | cli | CLI only |
-| `papyrus stories write-outline [FLAGS...]` | Outline a Story with the writing model. | operator | CLI only |
-| `papyrus stories write-draft [FLAGS...]` | Draft a Story's body with the writing model. | operator | CLI only |
-| `papyrus stories fire-triggers [FLAGS...]` | Deliver the stage-entry triggers of a Story's current stage. | operator | CLI only |
-| `papyrus stories assign-research [FLAGS...]` | Open a research assignment for an idea Story. | operator | CLI only |
-| `papyrus stories repair-versions [FLAGS...]` | Repair a Story's version records. | operator | CLI only |
-| `papyrus stories backfill-head-index [FLAGS...]` | Fill in and check the head stage key of every Story. | cli | CLI only |
-| `papyrus stories backfill-languages [FLAGS...]` | Write the language and language group on older Item rows. | cli | CLI only |
-| `papyrus stories backfill-decks [FLAGS...]` | Bring every deck column to the dek its front matter holds. | cli | CLI only |
-| `papyrus stories correct-translation [FLAGS...]` | Save a correction of a translation as a new version. | cli | CLI only |
-| `papyrus stories import-translation [FLAGS...]` | Attach finished copy as a published Story's translation. | cli | CLI only |
-| `papyrus stories import-edition [FLAGS...]` | Save separately written copy as a companion edition. | cli | CLI only |
-| `papyrus stories backfill-published-dates [FLAGS...]` | Give published Stories their first publication time. | cli | CLI only |
-| `papyrus stories repair-image-paths [FLAGS...]` | Repair image paths in a Story's versions. | operator | CLI only |
-| `papyrus stories localize-all [FLAGS...]` | Translate every published Story that lacks an up-to-date translation. | cli | CLI only |
+| `papyrus stories export-files --story VALUE --body-file VALUE --front-matter-file VALUE [--version VALUE] [--json]` | Write a Story's stored text and front matter to two files. | cli | CLI only |
+| `papyrus stories suggest-associations [--story VALUE] [--reference VALUE] [--kinds VALUE] [--json] [--limit N]` | Suggest related content for a Story or a Reference. | cli | CLI only |
+| `papyrus stories list-link-problems [--story VALUE] [--legacy-only] [--json]` | List Story links and concept tags that are not the official shape. | cli | CLI only |
+| `papyrus stories backfill-checklists [--dry-run] [--page-size N] [--stage VALUE]` | Add the procedure checklist to Stories that lack one. | operator | CLI only |
+| `papyrus stories check-lenses --story VALUE [--static VALUE] [--no-network] [--json] [--lens people|agents|search|social]` | Check a Story's audience lenses. | cli | CLI only |
+| `papyrus stories check-facts --story VALUE [--worklist-file VALUE] [--record VALUE] [--agent VALUE] [--actor-label VALUE] [--dry-run] [--json] [--version N]` | Print or record the fact-check worklist of a Story. | cli | CLI only |
+| `papyrus stories measure-text [--story VALUE] [--body TEXT] [--body-file VALUE] [--front-matter VALUE] [--front-matter-file VALUE] [--language VALUE] [--json]` | Measure a Story's text: size, structure and sourcing. | cli | CLI only |
+| `papyrus stories write-outline --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Outline a Story with the writing model. | operator | CLI only |
+| `papyrus stories write-draft --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Draft a Story's body with the writing model. | operator | CLI only |
+| `papyrus stories fire-triggers --story VALUE` | Deliver the stage-entry triggers of a Story's current stage. | operator | CLI only |
+| `papyrus stories assign-research --story VALUE [--direction VALUE] [--direction-file VALUE] [--type VALUE] [--title VALUE] [--actor-label VALUE] [--dry-run]` | Open a research assignment for an idea Story. | operator | CLI only |
+| `papyrus stories repair-versions --story VALUE [--dry-run]` | Repair a Story's version records. | operator | CLI only |
+| `papyrus stories backfill-head-index [--apply] [--dry-run] [--rate N] [--stage VALUE]` | Fill in and check the head stage key of every Story. | cli | CLI only |
+| `papyrus stories backfill-languages [--dry-run] [--rate N]` | Write the language and language group on older Item rows. | cli | CLI only |
+| `papyrus stories backfill-decks [--dry-run] [--rate N]` | Bring every deck column to the dek its front matter holds. | cli | CLI only |
+| `papyrus stories correct-translation --story VALUE --language VALUE --edits-file VALUE --edited-by VALUE --reason VALUE [--approved-by VALUE] [--dry-run] [--publish] [--verify] [--json] [--author-kind person|agent]` | Save a correction of a translation as a new version. | cli | CLI only |
+| `papyrus stories import-translation --story VALUE --language VALUE --body-file VALUE --written-by VALUE --reason VALUE [--front-matter-file VALUE] [--drafting-by-ai] [--dry-run] [--json]` | Attach finished copy as a published Story's translation. | cli | CLI only |
+| `papyrus stories import-edition --story VALUE --language VALUE --body-file VALUE --front-matter-file VALUE --written-by VALUE --reason VALUE --author-kind person|agent [--dry-run]` | Save separately written copy as a companion edition. | cli | CLI only |
+| `papyrus stories backfill-published-dates [--apply] [--dry-run] [--rate N]` | Give published Stories their first publication time. | cli | CLI only |
+| `papyrus stories repair-image-paths --story VALUE [--bucket VALUE] [--identity-pool-id VALUE] [--write]` | Repair image paths in a Story's versions. | operator | CLI only |
+| `papyrus stories localize-all [--language VALUE] [--procedure VALUE] [--automation VALUE] [--openai-key-parameter VALUE] [--updated-since VALUE] [--updated-before VALUE] [--all-languages] [--publish-clean] [--dry-run] [--json] [--concurrency N] [--ceiling-usd N]` | Translate every published Story that lacks an up-to-date translation. | cli | CLI only |
 | `papyrus stories list [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type article|post] [--since VALUE] [--limit N] [--next-token VALUE]` | List Stories newest first. | editorial | MCP and CLI |
 | `papyrus stories search <query...> [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type article|post] [--section VALUE] [--min-stars N] [--since VALUE] [--include-archived] [--language VALUE] [--sort quality|recent|stars] [--limit N] [--next-token VALUE]` | Find Stories by the words in any text field, best first. | editorial | MCP and CLI |
 | `papyrus stories rating suggest <id> --stars N` | Suggest stars for a Story nobody has rated. | editorial | MCP and CLI |
 | `papyrus stories rating confirm <id> [--stars N]` | Make a Story's suggested stars your rating. | editorial | MCP and CLI |
-| `papyrus stories raise-rating-review [FLAGS...]` | Raise the day's one review of suggested ratings. | cli | CLI only |
-| `papyrus stories backfill-reference-links [FLAGS...]` | Link each Story to the References it used (operator backfill). | operator | CLI only |
+| `papyrus stories raise-rating-review --day VALUE [--input-file VALUE] [--dry-run]` | Raise the day's one review of suggested ratings. | cli | CLI only |
+| `papyrus stories backfill-reference-links --site VALUE [--json] [--dry-run] [--role consulted|cited|based_on]` | Link each Story to the References it used (operator backfill). | operator | CLI only |
 <!-- /generated:commands:stories -->
 
 ### assignments
@@ -588,25 +588,25 @@ Procedures, their runs and agents.
 | `papyrus procedures pause [<agent>] --reason VALUE` | Pause one agent, or every agent on the site. | editorial | MCP and CLI |
 | `papyrus procedures resume [<agent>] --reason VALUE` | Resume one agent, or the site. | editorial | MCP and CLI |
 | `papyrus procedures runs undo <run> --reason VALUE` | Undo what one run wrote. | editorial | MCP and CLI |
-| `papyrus procedures validate-definitions [FLAGS...]` | Check a folder of agent definition files offline. | cli | CLI only |
-| `papyrus procedures apply-definitions [FLAGS...]` | Apply the agent definitions to the site, as its deploy does. | operator | CLI only |
-| `papyrus procedures sync-schedules [FLAGS...]` | Make the site's schedule group agree with the applied definitions. | operator | CLI only |
-| `papyrus procedures write-listeners [FLAGS...]` | Write the site's listener index from the agent definitions. | operator | CLI only |
-| `papyrus procedures set-rung [FLAGS...]` | Set how far one agent may go on this site. | cli | CLI only |
-| `papyrus procedures set-budget [FLAGS...]` | Set the site's AI budget, or one agent's budget for a run. | cli | CLI only |
-| `papyrus procedures show-evidence [FLAGS...]` | Show the evidence for raising an agent's rung. | cli | CLI only |
-| `papyrus procedures seed-required [FLAGS...]` | Register the procedures every site needs. | operator | CLI only |
-| `papyrus procedures register [FLAGS...]` | Register a Tactus procedure file on the site. | operator | CLI only |
-| `papyrus procedures check-wake-guard [FLAGS...]` | Check that every procedure that wakes an agent has its wake guard. | operator | CLI only |
-| `papyrus procedures convert-run-bodies [FLAGS...]` | Move old run bodies to the stored form. | operator | CLI only |
-| `papyrus procedures execute-tactus [FLAGS...]` | Run a Tactus procedure here. | operator | CLI only |
-| `papyrus procedures check-backend-node-scripts [FLAGS...]` | Check the backend's Node scripts against the policy. | operator | CLI only |
-| `papyrus procedures check-reference-action-contract [FLAGS...]` | Check the Reference action contract. | operator | CLI only |
-| `papyrus procedures create-automation [FLAGS...]` | Create an automation record. | operator | CLI only |
-| `papyrus procedures update-automation [FLAGS...]` | Change an automation record. | operator | CLI only |
-| `papyrus procedures adopt [FLAGS...]` | Name the standing responsibility an automation fills. | cli | CLI only |
-| `papyrus procedures list-attention [FLAGS...]` | List the runs that need a person. | cli | CLI only |
-| `papyrus procedures acknowledge-run [FLAGS...]` | Take one run off the attention list. | cli | CLI only |
+| `papyrus procedures validate-definitions --dir VALUE [--core VALUE]` | Check a folder of agent definition files offline. | cli | CLI only |
+| `papyrus procedures apply-definitions [--dir VALUE] [--core VALUE] [--root VALUE] [--site-registry VALUE] [--dry-run] [--check]` | Apply the agent definitions to the site, as its deploy does. | operator | CLI only |
+| `papyrus procedures sync-schedules --brand VALUE [--dry-run] [--check]` | Make the site's schedule group agree with the applied definitions. | operator | CLI only |
+| `papyrus procedures write-listeners [--dir VALUE] [--core VALUE] [--root VALUE] [--dry-run] [--check]` | Write the site's listener index from the agent definitions. | operator | CLI only |
+| `papyrus procedures set-rung --id VALUE --rung VALUE --reason VALUE [--dir VALUE] [--core VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE] [--apply] [--scope VALUE]` | Set how far one agent may go on this site. | cli | CLI only |
+| `papyrus procedures set-budget --reason VALUE [--period VALUE] [--agent VALUE] [--apply] [--amount N] [--per-run N]` | Set the site's AI budget, or one agent's budget for a run. | cli | CLI only |
+| `papyrus procedures show-evidence --id VALUE [--dir VALUE] [--core VALUE] [--all-rungs] [--target N]` | Show the evidence for raising an agent's rung. | cli | CLI only |
+| `papyrus procedures seed-required [--site-registry VALUE] [--root VALUE] [--dry-run] [--check] [--json]` | Register the procedures every site needs. | operator | CLI only |
+| `papyrus procedures register --file VALUE --key VALUE [--root VALUE] [--title VALUE] [--description VALUE] [--dry-run] [--json]` | Register a Tactus procedure file on the site. | operator | CLI only |
+| `papyrus procedures check-wake-guard --procedure-key VALUE [--request-id VALUE] [--dry-run] [--json]` | Check that every procedure that wakes an agent has its wake guard. | operator | CLI only |
+| `papyrus procedures convert-run-bodies [--json]` | Move old run bodies to the stored form. | operator | CLI only |
+| `papyrus procedures execute-tactus [<tactus>] [--file VALUE] [--harness VALUE] [--assignment-id VALUE] [--assignment-item-json VALUE] [--corpus-key VALUE] [--research-mode VALUE] [--max-evidence-items N]` | Run a Tactus procedure here. | operator | CLI only |
+| `papyrus procedures check-backend-node-scripts` | Check the backend's Node scripts against the policy. | operator | CLI only |
+| `papyrus procedures check-reference-action-contract` | Check the Reference action contract. | operator | CLI only |
+| `papyrus procedures create-automation [--id VALUE] [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--dry-run] [--json]` | Create an automation record. | operator | CLI only |
+| `papyrus procedures update-automation --id VALUE [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--dry-run] [--json]` | Change an automation record. | operator | CLI only |
+| `papyrus procedures adopt --id VALUE --responsibility VALUE [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE] [--dry-run] [--json]` | Name the standing responsibility an automation fills. | cli | CLI only |
+| `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
+| `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
 <!-- /generated:commands:procedures -->
 
 ### monitors
@@ -854,15 +854,15 @@ Writing, image and video guidelines.
 | `papyrus guidelines files save-revision <dir> --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE]` | Save a folder of guideline files as the next version. | editorial | CLI only |
 | `papyrus guidelines files export <dir> --kind VALUE [--section VALUE] [--language VALUE] [--version N]` | Write a kind's guideline files to a folder. | editorial | CLI only |
 | `papyrus guidelines context show [--section VALUE] [--story VALUE] [--assignment VALUE] [--max-characters N]` | Read the editorial context pack for a section, Story or assignment. | editorial | MCP and CLI |
-| `papyrus guidelines show-policy-pack [FLAGS...]` | Print the site's effective policy pack for a desk. | cli | CLI only |
-| `papyrus guidelines import-style-profile [FLAGS...]` | Add a style profile's controls as editorial policies. | cli | CLI only |
-| `papyrus guidelines list-policies [FLAGS...]` | List the site's editorial policies. | cli | CLI only |
-| `papyrus guidelines import-starter-policies [FLAGS...]` | Add a starter pack's policies the site does not have. | cli | CLI only |
-| `papyrus guidelines ensure-default-policies [FLAGS...]` | Import the starter packs of every enabled language once. | cli | CLI only |
-| `papyrus guidelines add-policies [FLAGS...]` | Create or version policies from a policy pack file. | cli | CLI only |
-| `papyrus guidelines export-policies [FLAGS...]` | Write the site's policies as a policy pack file. | cli | CLI only |
-| `papyrus guidelines apply-copy-edits [FLAGS...]` | Apply a policy's mechanical fixes to a Story version. | cli | CLI only |
-| `papyrus guidelines check-unchecked-drafts [FLAGS...]` | Check every unpublished draft that has no stored check. | operator | CLI only |
+| `papyrus guidelines show-policy-pack [--section VALUE] [--language VALUE] [--output VALUE]` | Print the site's effective policy pack for a desk. | cli | CLI only |
+| `papyrus guidelines import-style-profile --profile VALUE [--replace]` | Add a style profile's controls as editorial policies. | cli | CLI only |
+| `papyrus guidelines list-policies [--json]` | List the site's editorial policies. | cli | CLI only |
+| `papyrus guidelines import-starter-policies <pack>` | Add a starter pack's policies the site does not have. | cli | CLI only |
+| `papyrus guidelines ensure-default-policies` | Import the starter packs of every enabled language once. | cli | CLI only |
+| `papyrus guidelines add-policies --file VALUE [--publication VALUE] [--actor VALUE] [--dry-run]` | Create or version policies from a policy pack file. | cli | CLI only |
+| `papyrus guidelines export-policies --file VALUE [--language VALUE] [--pack-id VALUE] [--pack-version VALUE] [--publication VALUE]` | Write the site's policies as a policy pack file. | cli | CLI only |
+| `papyrus guidelines apply-copy-edits --story VALUE [--version VALUE] [--no-suggest] [--dry-run] [--json]` | Apply a policy's mechanical fixes to a Story version. | cli | CLI only |
+| `papyrus guidelines check-unchecked-drafts [--dry-run] [--limit N]` | Check every unpublished draft that has no stored check. | operator | CLI only |
 <!-- /generated:commands:guidelines -->
 
 ### sites
@@ -1074,21 +1074,21 @@ Reader proposals, the votes on them and reader feedback.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus readers file-proposal [FLAGS...]` | File a proposal readers can vote on. | cli | CLI only |
-| `papyrus readers list-proposals [FLAGS...]` | List proposals, newest first. | cli | CLI only |
-| `papyrus readers show-proposal [FLAGS...]` | Read one proposal with its history and flags. | cli | CLI only |
-| `papyrus readers move-proposal [FLAGS...]` | Move a proposal to another state. | cli | CLI only |
-| `papyrus readers approve-proposal [FLAGS...]` | Approve a proposal that is in editor review. | cli | CLI only |
-| `papyrus readers decline-proposal [FLAGS...]` | Decline a draft or a proposal in editor review. | cli | CLI only |
-| `papyrus readers override-proposal [FLAGS...]` | Decide against the community's vote, with a public reason. | cli | CLI only |
-| `papyrus readers pin-proposal [FLAGS...]` | Pin a proposal so it is shown first. | cli | CLI only |
-| `papyrus readers unpin-proposal [FLAGS...]` | Unpin a proposal. | cli | CLI only |
-| `papyrus readers hold-proposal [FLAGS...]` | Hold a proposal so it cannot move. | cli | CLI only |
-| `papyrus readers release-proposal [FLAGS...]` | Release a held proposal. | cli | CLI only |
-| `papyrus readers exclude-votes [FLAGS...]` | Leave a group of votes out of a proposal's count. | cli | CLI only |
-| `papyrus readers restore-votes [FLAGS...]` | Count the votes an exclusion left out again. | cli | CLI only |
-| `papyrus readers list-vote-alerts [FLAGS...]` | List proposals whose votes need an editor's look. | cli | CLI only |
-| `papyrus readers publish-proposals [FLAGS...]` | Run the reader snapshot that publishes the proposals. | cli | CLI only |
-| `papyrus readers export-feedback [FLAGS...]` | Export reader comments and their ratings as JSON Lines. | cli | CLI only |
+| `papyrus readers file-proposal --kind VALUE --title VALUE [--body TEXT] [--body-file VALUE] [--summary VALUE] [--source VALUE] [--json] [--signals N] [--target VALUE]` | File a proposal readers can vote on. | cli | CLI only |
+| `papyrus readers list-proposals [--state VALUE] [--json]` | List proposals, newest first. | cli | CLI only |
+| `papyrus readers show-proposal <proposal-id> [--json]` | Read one proposal with its history and flags. | cli | CLI only |
+| `papyrus readers move-proposal <proposal-id> --to VALUE [--reason VALUE] [--result VALUE] [--json]` | Move a proposal to another state. | cli | CLI only |
+| `papyrus readers approve-proposal <proposal-id> [--reason VALUE] [--json]` | Approve a proposal that is in editor review. | cli | CLI only |
+| `papyrus readers decline-proposal <proposal-id> [--reason VALUE] [--json]` | Decline a draft or a proposal in editor review. | cli | CLI only |
+| `papyrus readers override-proposal <proposal-id> --reason VALUE --result approved|declined [--json]` | Decide against the community's vote, with a public reason. | cli | CLI only |
+| `papyrus readers pin-proposal <proposal-id> [--json]` | Pin a proposal so it is shown first. | cli | CLI only |
+| `papyrus readers unpin-proposal <proposal-id> [--json]` | Unpin a proposal. | cli | CLI only |
+| `papyrus readers hold-proposal <proposal-id> [--json]` | Hold a proposal so it cannot move. | cli | CLI only |
+| `papyrus readers release-proposal <proposal-id> [--json]` | Release a held proposal. | cli | CLI only |
+| `papyrus readers exclude-votes <proposal-id> --rule VALUE [--json]` | Leave a group of votes out of a proposal's count. | cli | CLI only |
+| `papyrus readers restore-votes <proposal-id> --exclusion VALUE [--json]` | Count the votes an exclusion left out again. | cli | CLI only |
+| `papyrus readers list-vote-alerts [--json]` | List proposals whose votes need an editor's look. | cli | CLI only |
+| `papyrus readers publish-proposals [--json]` | Run the reader snapshot that publishes the proposals. | cli | CLI only |
+| `papyrus readers export-feedback [--since VALUE] [--out VALUE]` | Export reader comments and their ratings as JSON Lines. | cli | CLI only |
 <!-- /generated:commands:readers -->
 

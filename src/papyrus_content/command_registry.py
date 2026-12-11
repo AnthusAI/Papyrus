@@ -314,7 +314,7 @@ class Verb:
     # An operator CLI-only verb that wraps an existing CLI function, "package.module:function" (relative to papyrus_content, or absolute). It has route="" (no
     # registered command) and lane OPERATOR_WRITE. The CLI passes the words after the verb, unparsed, to the function as a list; it returns an int or None.
     cli_function: str = ""
-    # A wrapped (cli_function) verb states whether it can change the site: the Writes line of its entry in papyrus.operator.command_usage (grammar/_wrapped.py requires it).
+    # A wrapped (cli_function) verb states whether it can change the site: what the command's help says under Writes (grammar/_wrapped.py requires it).
     # None, only for a verb built by hand in a test, is treated as a write.
     writes: bool | None = None
     # --- PPY-9ee137 (added to the CLI front end; named in the PR) ---
@@ -335,7 +335,7 @@ class Verb:
     # A wrapped (cli_function) verb states the flags its function takes: flag spelling (no dashes) -> a JSON-schema rule ({"type": "string" | "integer" | "number" | "boolean",
     # "enum": [...], "repeatable": True}); a positional is named here too (see ``positionals``) and ``required`` lists the ones that must be given. The grammar checks the
     # line against it (an unknown flag, a missing required one or a bad value answers with the usage line and runs nothing) and then hands the words to the function unchanged.
-    # None: the verb is not typed yet (its help says "Flags: run with --help"); {} is a verb that takes no flag.
+    # {} is a verb that takes no flag. None is only for a verb built by hand in a test: grammar/_wrapped.py requires every wrapped verb to declare its flags.
     options: dict[str, Any] | None = None
 
     def runs_locally(self, argv) -> bool:

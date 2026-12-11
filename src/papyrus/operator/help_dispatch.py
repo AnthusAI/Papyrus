@@ -70,16 +70,21 @@ def _resolve(words: list[str]) -> tuple[list[str], str | None]:
     return resolved, None
 
 
+def _summary(path: list[str]) -> str:
+    """The one-line summary of the command the grammar names by `path`, or an empty string for a group or a word the grammar does not know."""
+    from papyrus_content.command_registry import BY_PATH
+
+    verb = BY_PATH.get(tuple(path))
+    return verb.summary if verb is not None else ""
+
+
 def group_text(path: list[str], node: Tree) -> str:
     """`papyrus <group> [<subgroup>]`: its commands, each with a one-line description, the useful ones first."""
-    from papyrus.operator.command_usage import GROUP_ORDER, summary_for_path
-
-    order = {name: index for index, name in enumerate(GROUP_ORDER.get(" ".join(path), ()))}
-    names = sorted(node, key=lambda name: (order.get(name, len(order)), not summary_for_path([*path, name]), name))
+    names = sorted(node, key=lambda name: (not _summary([*path, name]), name))
     width = max((len(name) for name in names), default=0)
     lines = [f"Usage: papyrus {' '.join(path)} <command> [options]", "", "Commands:"]
     for name in names:
-        summary = summary_for_path([*path, name])
+        summary = _summary([*path, name])
         if node[name]:
             summary = summary or f"({', '.join(node[name])})"
         lines.append(f"  {name.ljust(width)}  {summary}".rstrip())
@@ -102,16 +107,10 @@ def _top_level_line(group: str) -> str:
 
 
 def _command_text(path: list[str]) -> str:
-    from papyrus.operator.command_usage import usage_for_path
-
-    entry = usage_for_path(path)
-    if entry is not None:
-        return entry.render()
-
     from papyrus_content.command_registry import BY_PATH
 
     verb = BY_PATH.get(tuple(path))
-    if verb is not None and verb.cli_function and verb.options is not None:
+    if verb is not None and verb.cli_function:
         from papyrus_content.grammar_help import render_help
         from papyrus_content.grammar_cli import cli_runnable
 
@@ -183,19 +182,6 @@ def _leaf_path(args: list[str]) -> list[str] | None:
     return resolved if not node else None
 
 
-def bare_invocation_error(args: list[str]) -> str | None:
-    """A message when `args` is a command that cannot work without arguments, named with nothing after it."""
-    path = _leaf_path(args)
-    if path is None or len(path) < 2 or len(args) != len(path):
-        return None
-    from papyrus.operator.command_usage import usage_for_path
-
-    entry = usage_for_path(path)
-    if entry is None or not entry.usage.strip() or entry.usage.lstrip().startswith("["):
-        return None
-    return f"papyrus {' '.join(path)} needs arguments."
-
-
 _USAGE_SHOWN: list[tuple[str, ...]] = []
 
 
@@ -219,9 +205,9 @@ def _grammar_wrapped_path(args: list[str]) -> list[str] | None:
 # --- end operator and session groups ---
 
 
-def print_usage_for_error(args: list[str], error: BaseException, *, force: bool = False) -> None:
+def print_usage_for_error(args: list[str], error: BaseException) -> None:
     """Print the command's usage to standard error (once per run) when it is about to fail, or has failed, for missing or wrong arguments."""
-    if not force and not REQUIRED_ARGUMENT_ERROR.search(str(error)):
+    if not REQUIRED_ARGUMENT_ERROR.search(str(error)):
         return
     path = _leaf_path(args) or _grammar_wrapped_path(args)
     if path is None or tuple(path) in _USAGE_SHOWN:
