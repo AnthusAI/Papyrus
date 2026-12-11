@@ -10,6 +10,13 @@ papyrus figures primitives show
 papyrus figures design show
 ```
 
+Or get the design system with the guidance in one answer: add `--with-design-system` to `figures rules show`, `figures primitives show`, `figures check`, `guidelines context show` or `skills show figures`. The answer carries the version, every role's colour in light and dark, the type roles, canvas and fonts (by name), the brand book and component guidelines in full and each worked example's `figure.json`, or says the site stores none (then never invent a brand). This is all an agent connected over MCP needs to draw in the house style:
+
+```
+papyrus figures rules show --with-design-system
+papyrus skills show figures --with-design-system
+```
+
 Check the source without drawing it. Give the SVG as the body and the JSON as `--metadata`. The answer lists problems, warnings, the `::image` line for the Story and which rules applied; it works on the hosted tools too. With no stored design system it stops: add `--neutral-default` only for the unbranded default and say so in your note.
 
 ```

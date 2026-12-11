@@ -291,8 +291,9 @@ class StaffFigureCommands:
         except ValueError as error:   # the site stores none, or could not be read: the message says what to do, and that no brand is invented
             raise _errors().NotFound(str(error)) from error
 
-    def figure_check(self, principal, *, body: str, metadata: dict, neutralDefault: bool | None = None) -> dict:
+    def figure_check(self, principal, *, body: str, metadata: dict, neutralDefault: bool | None = None, withDesignSystem: bool | None = None) -> dict:
         from .figures.checks import image_directive, source_problems
+        from .figures.design_system_bundle import attach
         from .figures.design_system import THEME_IDS
         from .figures.renderer import packaged_text
         from .guidelines.figure_rules import figure_rules
@@ -311,17 +312,20 @@ class StaffFigureCommands:
             result["directive"] = image_directive(metadata)
         if not design_system.embeds_fonts:
             result["warnings"].append("this design system names a generic font and embeds none, so the pictures use the drawing machine's own font")
-        return result
+        return attach(result, self.client, withDesignSystem, point=True)
 
-    def figure_show_rules(self, principal, *, packaged: bool | None = None) -> dict:
+    def figure_show_rules(self, principal, *, packaged: bool | None = None, withDesignSystem: bool | None = None) -> dict:
+        from .figures.design_system_bundle import attach
         from .figures.renderer import packaged_text
         from .guidelines.figure_rules import figure_rules
 
         text = packaged_text("rules.md")
-        if packaged:
-            return {"source": "packaged", "version": None, "text": text}
-        found = figure_rules(self._site_client(), text)
-        return {"source": found["source"], "version": (found["reference"] or {}).get("versionNumber"), "text": found["text"]}
+        if packaged:   # the general rules need no site; only the option reads one
+            result = {"source": "packaged", "version": None, "text": text}
+            return attach(result, self._site_client(), True) if withDesignSystem else result
+        client = self._site_client()
+        found = figure_rules(client, text)
+        return attach({"source": found["source"], "version": (found["reference"] or {}).get("versionNumber"), "text": found["text"]}, client, withDesignSystem, point=True)
 
     # --- operator and session groups (PPY-6326a5): an agent reads the design system before it draws, so this is a typed read on the hosted tool too ---
     def figure_show_design_system(self, principal, *, version: int | None = None, guide: bool | None = None) -> dict:
@@ -335,10 +339,12 @@ class StaffFigureCommands:
         return {"designSystem": describe_stored(stored, guide=bool(guide)) if stored is not None else None, "next": NEXT}
     # --- end operator and session groups ---
 
-    def figure_show_primitives(self, principal) -> dict:
+    def figure_show_primitives(self, principal, *, withDesignSystem: bool | None = None) -> dict:
+        from .figures.design_system_bundle import attach
         from .figures.renderer import packaged_text
 
-        return {"text": packaged_text("primitives.svg")}
+        result = {"text": packaged_text("primitives.svg")}   # the shape library is packaged and reads no site; only the option reads one
+        return attach(result, self._site_client(), True) if withDesignSystem else result
 
     def figure_render(self, principal, *, folders: str, designSystem: str | None = None, neutralDefault: bool | None = None, out: str | None = None,
                       checkOnly: bool | None = None) -> dict:

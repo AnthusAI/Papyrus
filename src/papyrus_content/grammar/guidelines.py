@@ -2,6 +2,7 @@
 from . import tolerant
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb
 from ._wrapped import wrapped
+from ..figures.design_system_bundle import HELP as WITH_DESIGN_SYSTEM
 from .knowledge import _options
 
 GROUP = Group("guidelines", "Editorial & Visuals", "Writing, image and video guidelines.", ("Read", "Check", "Change", "Languages", "Policies"), cli_migrated=True, sub_nouns={"versions": "Saved versions of a guideline.", "drafts": "Drafts of a guideline.", "checks": "Editorial checks.", "rewrites": "Suggested rewrites.", "languages": "The site's languages.", "files": "Guidelines kept as files.", "context": "The editorial context an agent reads."})
@@ -70,8 +71,8 @@ VERBS: tuple[Verb, ...] = (
     Verb("guidelines:context-show", "guidelines", "show", "Policies", "Read the editorial context pack for a section, Story or assignment.",
          "Read the editorial context pack: the publication's mission and policy, the section's and the assignment's laid over them, each entry with where it came from, and a pointer "
          "to every writing and image guideline and the design system the site stores. --section, --story and --assignment narrow it to what applies there; --max-characters cuts the text. "
-         "The text is what an agent reads; --json prints the whole pack with its hash.",
-         ("papyrus guidelines context show", "papyrus guidelines context show --section news --assignment assignment-7 --max-characters 20000"),
+         f"The text is what an agent reads; --json prints the whole pack with its hash. {WITH_DESIGN_SYSTEM} Use it when the work includes a figure.",
+         ("papyrus guidelines context show", "papyrus guidelines context show --section news --assignment assignment-7 --max-characters 20000", "papyrus guidelines context show --story story-1 --with-design-system"),
          flags={"maxCharacters": "max-characters"}, sub_noun="context"),
     # --- end guidelines operator commands ---
 )
@@ -154,8 +155,10 @@ def _version_check(result: dict, arguments: dict) -> list[str]:
 
 @tolerant
 def _editorial_context(result: dict, arguments: dict) -> list[str]:
-    """The pack's text, which is what an agent reads."""
-    return str(result["text"]).splitlines()
+    """The pack's text, which is what an agent reads, then the design system when --with-design-system asked for it."""
+    from ..figures.design_system_bundle import bundle_lines, KEY
+
+    return str(result["text"]).splitlines() + bundle_lines(result.get(KEY))
 
 
 TEXT_RENDERERS = {"guidelines context show": _editorial_context, "guidelines versions check": _version_check, "guidelines languages list": _languages, "guidelines set-languages": _language_edit}

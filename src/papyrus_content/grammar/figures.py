@@ -3,10 +3,12 @@ from . import tolerant
 from ._flag_types import POSITIVE_COUNT, SWITCH, TEXT
 from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Group, Positional, Verb
+from ..figures.design_system_bundle import HELP as WITH_DESIGN_SYSTEM
 
 GROUP = Group("figures", "Editorial & Visuals", "Charts and diagrams, in light and dark.", ("Check", "Render", "Design system"), cli_migrated=True, sub_nouns={"rules": "The figure rules.", "primitives": "The shape library.", "directive": "The figure directive.", "variants": "A figure's language variants.", "design": "The site's stored design system."})
 
 FOLDER = Positional("folder", "folder")
+POINTER = " Without it, the answer still says in one line whether the site has a design system and how to fetch it."
 DESIGN = ("--design-system DIR draws with the design system in that folder; --neutral-default uses the unbranded default and you must say so in your note to the person; with neither, "
           "the site's stored design system is used, and if the site stores none the command stops rather than invent a house style.")
 
@@ -14,13 +16,13 @@ VERBS: tuple[Verb, ...] = (
     Verb("figures:check", "figures", "check", "Check", "Check a figure's source against the site's design system and rules.",
          "Check the text of a figure (figure.svg in the body, figure.json in --metadata as JSON) against the site's stored design system in both themes and against the figure rules. "
          "Nothing is drawn: use figures render on a machine with a browser for the pictures. The answer lists problems, warnings, the ::image directive the Story needs and which rules applied. "
-         "--neutral-default checks against the unbranded default design system when the site stores none.",
+         f"--neutral-default checks against the unbranded default design system when the site stores none. {WITH_DESIGN_SYSTEM}{POINTER}",
          ("papyrus figures check --metadata '{\"slug\":\"flow\",\"kind\":\"diagram\",\"alt\":\"A flow\",\"caption\":\"The flow\",\"layout\":\"wide\"}'",), body="body"),
     Verb("figures:rules-show", "figures", "show", "Check", "Print the figure rules for this site.",
          "Print the figure rules: the site's own text when it saved figure rules (guidelines save-revision --kind figure-rules), otherwise the general rules, where light and dark are both mandatory. "
-         "--packaged prints the general rules only.", ("papyrus figures rules show", "papyrus figures rules show --packaged"), local=True, sub_noun="rules"),
+         f"--packaged prints the general rules only. {WITH_DESIGN_SYSTEM}{POINTER}", ("papyrus figures rules show", "papyrus figures rules show --with-design-system", "papyrus figures rules show --packaged"), local=True, sub_noun="rules"),
     Verb("figures:primitives-show", "figures", "show", "Check", "Print the shape library every figure can use.",
-         "Print the shape library (glyphs, arrowhead, patterns) every figure can use.", ("papyrus figures primitives show",), local=True, sub_noun="primitives"),
+         f"Print the shape library (glyphs, arrowhead, patterns) every figure can use. {WITH_DESIGN_SYSTEM}", ("papyrus figures primitives show", "papyrus figures primitives show --with-design-system"), local=True, sub_noun="primitives"),
     Verb("figures:render", "figures", "render", "Render", "Check figure folders and draw their light and dark pictures.",
          f"Check each figure folder (figure.svg and figure.json) and draw its light and dark pictures next to it. Needs Playwright and Chromium or Chrome on this machine, so it runs on the command line only. "
          f"--out writes to one other folder (one figure only); --check-only draws nothing. Exits 1 when any figure has a problem. {DESIGN} Folder names must not contain spaces.",
@@ -60,7 +62,9 @@ VERBS: tuple[Verb, ...] = (
 
 
 def _text(result: dict, arguments: dict) -> list[str]:
-    return result["text"].splitlines()
+    from ..figures.design_system_bundle import added_lines
+
+    return result["text"].splitlines() + added_lines(result)
 
 
 @tolerant
@@ -88,7 +92,9 @@ def _drawn(result: dict, arguments: dict) -> list[str]:
 def _checked(result: dict, arguments: dict) -> list[str]:
     lines = [f"note: {note}" for note in result["warnings"]] + [f"PROBLEM: {problem}" for problem in result["problems"]]
     lines.append(f"{'ok' if result['ok'] else 'FAILED'} against {result['designSystem']}, with the {result['rules']['source']} figure rules")
-    return lines + ([result["directive"]] if result.get("directive") else [])
+    from ..figures.design_system_bundle import added_lines
+
+    return lines + ([result["directive"]] if result.get("directive") else []) + added_lines(result)
 
 
 @tolerant

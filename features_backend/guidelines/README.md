@@ -44,6 +44,7 @@ Sections and languages add to the publication's rules.
 - [A site's brand pack and notice are applied by the standard front end](brand-pack-applied.feature)
 - [A brand pack is checked against platform policy before a shared-tier site uses it](brand-pack-validator.feature)
 - [A site's design system is backend data read through the signed-in CLI](design-system-records.feature)
+- [Figure guidance hands the agent the site's design system when it asks (`--with-design-system`)](design-system-with-figure-guidance.feature)
 - [The front end's sizes are design tokens written at the sizes people see](front-end-tokens.feature)
 
 ## Migrations and seeds
