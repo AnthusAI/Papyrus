@@ -3,7 +3,7 @@
   "title": "Connect a site's MCP server from Claude, Codex and Antigravity; MCP OAuth routes on shared edges",
   "description": "Docs (docs/mcp.md 'Connect a site's MCP server') and edge templates (infra/edge/s3-projection-cms.yaml, threat-intelligence.yaml) forwarding /.well-known/oauth-* and /mcp/* to the CMS, so sites whose console shares the public host (Threat Intelligence, Distinctive Mark) serve OAuth metadata and consent pages instead of S3 404s. Merged via #2407. Remaining: apply the edge change sets for papyrus-edge-threat-intelligence and papyrus-edge-distinctive-mark (Ryan types the change-set confirmation). Note: those live stacks lag the templates (redirect store, viewer functions, CORS policy), so a full-template change set carries more than the two MCP behaviors; review the change-set diff before applying. Then connect one client per site and record the result.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -45,11 +45,18 @@
         "model": "claude-opus-5-5",
         "name": "Papyrus epic session"
       }
+    },
+    {
+      "id": "d694721e-5dd5-43b1-aec3-37f29defc6c8",
+      "author": "home",
+      "text": "Verified 2026-12-11 3:20 PM Eastern: all five sites' connectors (Machines on Machines, Shipped, Threat Intelligence, Distinctive Mark, Anth.us) connect from Claude and answer `sites list` signed in as admin; Ryan reconnected Shipped and MoM in Claude and uses them. Codex and Antigravity are documented in docs/mcp-connect.md as expected to work but were not tried live; a client trial there is not blocking.",
+      "created_at": "2026-12-11T21:08:00.162882Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T16:46:31.346902Z",
-  "updated_at": "2026-12-11T20:35:48.286230Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T21:08:01.255801Z",
+  "closed_at": "2026-12-11T21:08:01.255447Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
