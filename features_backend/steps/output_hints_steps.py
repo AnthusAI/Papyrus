@@ -72,10 +72,10 @@ def usual_result(context):
     assert context.envelope["result"]["designSystem"] and context.envelope["result"]["rules"]["source"] == "packaged", context.out
 
 
-@then('the envelope\'s hints hold one hint of kind "{kind}" whose command is "{command}"')
-def one_hint(context, kind, command):
+@then('the envelope\'s hints hold one hint "{hint_id}" of kind "{kind}" whose command is "{command}"')
+def one_hint(context, hint_id, kind, command):
     found = context.envelope["hints"]
-    assert len(found) == 1 and found[0]["kind"] == kind and found[0]["command"] == command, found
+    assert len(found) == 1 and found[0]["id"] == hint_id and found[0]["kind"] == kind and found[0]["command"] == command, found
 
 
 @then("the hint has a why of one sentence")

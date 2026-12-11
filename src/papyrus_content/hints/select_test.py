@@ -123,3 +123,10 @@ def test_a_malformed_row_is_refused_on_load(tmp_path, row):
     (tmp_path / "bad.yaml").write_text(yaml.safe_dump([row]))
     with pytest.raises(ValueError):
         load_table(tmp_path)
+
+
+def test_the_packaged_table_passes_its_checks():
+    from .checks import table_problems
+    from . import packaged_table
+
+    assert table_problems(packaged_table()) == []

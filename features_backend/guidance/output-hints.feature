@@ -3,12 +3,16 @@ Feature: An answer can carry hints about what to do next
   in one sentence why. It never runs anything, it never changes the answer it follows, and over the hosted tools it names only what this
   connection can run: a step that needs a person or another machine is said in words.
 
-  Scenario: A successful command carries a hint in JSON
+  Scenario Outline: A successful command carries a hint in JSON
     Given a figure that passes its check
     When an agent runs "figures check" on the figure as JSON on the command line
     Then the envelope has "ok" true and its usual result
-    And the envelope's hints hold one hint of kind "recommended" whose command is "papyrus figures render ./flow"
+    And the envelope's hints hold one hint "<id>" of kind "<kind>" whose command is "<command>"
     And the hint has a why of one sentence
+
+    Examples: the hints of the packaged table
+      | id                   | kind        | command                       |
+      | figures.check.render | recommended | papyrus figures render ./flow |
 
   Scenario: The same hint in text mode
     Given a figure that passes its check

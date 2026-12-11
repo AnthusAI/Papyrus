@@ -58,3 +58,7 @@ A pipe that reads text can drop the lines that start with `hint`.
 - `src/papyrus_content/hints/select.py`: loads the table, runs the conditions, fills the commands, applies the surface filter and the limits.
 
 No hint text is written in a command's handler.
+
+### The checks on the table
+
+`src/papyrus_content/hints/checks.py` runs with the unit tests and the guidance features. For every entry: `after` is a command; `when` is a condition; the command, filled with sample values and with a value for each flag in `needs`, parses in the grammar (so an unknown command, an unknown flag or a required flag that is neither given nor listed fails); `learn` is a packaged guide or a skill served to editors; `why` and `elsewhere` are at most 140 characters and say none of "consider", "you may want", "simply", "feel free" or "desk"; and an example row in `features_backend/guidance/` names the entry's id. A new template field needs a sample value in `SAMPLE_FIELDS`.
