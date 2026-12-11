@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Mapping
 
 from .command_registry import STAFF_COMMAND_WORDS, verb_words
+from .tenancy import is_shared_stack
 from .staff_system import SYSTEM_READ_COMMANDS, configured_system_commands
 from .staff_visuals import HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS
 
@@ -32,6 +33,9 @@ REFERENCE_WRITES = verb_words("references create", "references clear-rating", "r
 COMMAND_LINE_ONLY = verb_words("knowledge concepts merge")
 #: Served from the site's search document; offered only where the site has the document's bucket.
 DISCOVERY_COMMANDS = verb_words("stories list", "stories search", "references list", "references search")
+#: Answered from the search document alone. A shared stack keeps one document per tenant (search_document.document_prefix), so these read only the caller's
+#: tenant's rows and are offered wherever the bucket is wired, though the Reference rows themselves carry no tenant key.
+TENANT_DOCUMENT_SEARCH = verb_words("stories search", "references search")
 #: The pauses are read from S3 through the signed-in identity pool, and a Story's draft post needs the site's origin and a model key; neither is in the function.
 NOT_IN_THIS_FUNCTION = verb_words("procedures pauses list", "announcements preview")
 #: References and Concepts carry no tenant key, so a tenant-scoped backend links and unlinks them only where it declares one publication.
@@ -44,14 +48,15 @@ STORY_PUBLISH_REQUESTS = verb_words("stories request-publish")
 READ_TEXT = verb_words("references text show")
 
 #: Every set this module names, for the test that each word is a grammar verb.
-ALL_SETS = (REFERENCE_READS, REFERENCE_DECISIONS, TENANT_UNKEYED, KNOWLEDGE_COMMANDS, REFERENCE_WRITES, COMMAND_LINE_ONLY, DISCOVERY_COMMANDS,
+ALL_SETS = (REFERENCE_READS, REFERENCE_DECISIONS, TENANT_UNKEYED, KNOWLEDGE_COMMANDS, REFERENCE_WRITES, COMMAND_LINE_ONLY, DISCOVERY_COMMANDS, TENANT_DOCUMENT_SEARCH,
             NOT_IN_THIS_FUNCTION, STORY_LINKS, TENANT_NEVER, STORY_DRAFTS, STORY_PUBLISH_REQUESTS, READ_TEXT, HOSTED_UNAVAILABLE_COMMANDS, VISUAL_COMMANDS,
             SYSTEM_READ_COMMANDS)
 
 
-def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_publication: bool) -> frozenset[str]:
-    """The words of the verbs this site's tools function runs. ``tenant`` is the backend's tenant key (None when it has none); ``single_publication`` is its
-    own declaration that it serves one publication (docs/multi-tenancy.md)."""
+def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_publication: bool, shared_stack: bool | None = None) -> frozenset[str]:
+    """The words of the verbs this site's tools function runs. ``tenant`` is the backend's tenant key (None when it has none), or on a shared stack the
+    caller's tenant; ``single_publication`` is its own declaration that it serves one publication (docs/multi-tenancy.md). ``shared_stack`` defaults to
+    ``is_shared_stack()``."""
     available = set(STAFF_COMMAND_WORDS)
     # A backend with no tenant key serves one publication by construction; one that carries a tenant says so with its declaration. Where neither holds, a row
     # that has no tenant key cannot be shown to be this site's, so the commands that read or write such rows are not offered.
@@ -87,4 +92,6 @@ def hosted_commands(environ: Mapping[str, str], *, tenant: str | None, single_pu
     if tenant and not single_publication:
         available -= VISUAL_COMMANDS   # guideline and candidate rows need a one-publication backend
     available -= SYSTEM_READ_COMMANDS - configured_system_commands(environ)
+    if (is_shared_stack() if shared_stack is None else shared_stack) and tenant and environ.get("PAPYRUS_SEARCH_DOCUMENT_BUCKET"):
+        available |= TENANT_DOCUMENT_SEARCH   # the caller's tenant's own document
     return frozenset(available)

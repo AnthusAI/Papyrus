@@ -105,3 +105,13 @@ def test_a_publish_request_needs_the_switch_and_a_backend_that_owns_its_rows():
     assert "stories request-publish" not in offered(tenant="t", single=False)
     assert "stories request-publish" in offered(tenant="t", single=True, request=True)
     assert "stories request-publish" not in offered(tenant="t", single=True)
+
+
+def test_a_shared_stack_offers_search_of_the_tenants_own_document_where_the_bucket_is_wired():
+    from .hosted_commands import TENANT_DOCUMENT_SEARCH, hosted_commands
+
+    wired = hosted_commands({"PAPYRUS_SEARCH_DOCUMENT_BUCKET": "bucket"}, tenant="alpha", single_publication=False, shared_stack=True)
+    assert TENANT_DOCUMENT_SEARCH <= wired and "references list" not in wired and "references show" not in wired
+    assert "references search" not in hosted_commands({}, tenant="alpha", single_publication=False, shared_stack=True)
+    # a dedicated tenant backend that declares no publication is unchanged
+    assert "references search" not in hosted_commands({"PAPYRUS_SEARCH_DOCUMENT_BUCKET": "bucket"}, tenant="alpha", single_publication=False, shared_stack=False)

@@ -1205,23 +1205,31 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // --- Ranked discovery (PPY-388a28): the search document ---
   // `stories list/search` and `references list/search` read per-site derived objects under `search/v1/` in the storage bucket. A stream consumer keeps them current from the
   // Item stream (a second reader there, with the Item change feed) and from the Reference stream (through the word index's consumer: no new reader). The tools function reads
-  // them. Every dedicated site gets it, whatever its agents flag and tenant id (PPY-27f8fb); the first deploy leaves it out and a site without it answers "not built yet".
+  // them. Every site gets it, whatever its tenancy, agents flag and tenant id (PPY-27f8fb); the first deploy leaves it out and a site without it answers "not built yet".
+  // A shared stack keeps one document per tenant (PPY-a1861c): the consumer routes each record by its own tenant, and the tools function reads the caller's tenant's.
   if (itemStreamArn !== undefined) {
+    const sharedSearch = tenancyMode === "shared";
     const referenceStreamArn = tableStream(backend, "Reference", FEED_STREAM_VIEW);
-    wireSearchDocument(backend, {
+    const searchDocument = wireSearchDocument(backend, {
       brandId: siteBackendIdentity.brandId,
-      tenantId: backendTenantId,
+      tenantId: sharedSearch ? "" : backendTenantId,
       bucketName: storageBucket.bucketName,
       bucketArn: storageBucket.bucketArn,
       itemStreamArn,
       apiId: backend.data.resources.graphqlApi.apiId as string,
       graphqlUrl: backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string,
     });
-    // A deploy never leaves the document unbuilt: the post-deploy step builds it in the background when its marker is missing (search_document/ensure.py).
-    allowSearchDocumentBuild(contentActionsLambda, storageBucket);
-    addSearchDocumentOnDeploy(backend.createStack("search-document-build"), contentActionsLambda);
-    if (referenceStreamArn !== undefined) allowSearchDocumentRelay(referenceWordIndex.consumer, siteBackendIdentity.brandId, [referenceStreamArn]);
-    if (mcpTools) allowSearchDocumentRead(mcpTools.fn, storageBucket, { removeStories: true });
+    // A deploy never leaves the document unbuilt: the post-deploy step builds it in the background when its marker is missing (search_document/ensure.py). A shared
+    // stack has no such step: its stream is wired before it holds any tenant's rows, so each tenant's document is built by the stream from its first row (stream.py
+    // `_mark_built`), and content-actions gains no setting there.
+    if (!sharedSearch) {
+      allowSearchDocumentBuild(contentActionsLambda, storageBucket);
+      addSearchDocumentOnDeploy(backend.createStack("search-document-build"), contentActionsLambda);
+    }
+    if (referenceStreamArn !== undefined) {
+      allowSearchDocumentRelay(referenceWordIndex.consumer, sharedSearch ? searchDocument.fn.functionName : searchDocument.functionName, [referenceStreamArn]);
+    }
+    if (mcpTools) allowSearchDocumentRead(mcpTools.fn, storageBucket, { removeStories: true, tenantDocuments: sharedSearch });
   }
   // `--since today` on the lists starts the day in the site's own time zone, the one `papyrus today` reads.
   if (mcpTools && publication?.timeZone !== undefined) mcpTools.fn.addEnvironment(PUBLICATION_TIME_ZONE_ENV, publication.timeZone);

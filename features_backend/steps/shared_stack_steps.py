@@ -203,6 +203,13 @@ def step_optional(context):
     assert models and not (models & stacks), models & stacks
 
 
+@then('the search document consumer and its Item stream mapping are left for the second deploy')
+def step_search_document_later(context):
+    # The search document is one per tenant on a shared stack (features_backend/search/tenant-search-document.feature); the first create leaves it out for its resource budget.
+    consumers = [key for _, key, value in _resources(context.templates, 'AWS::Lambda::Function') if 'Item and Reference streams' in str(value['Properties'].get('Description', ''))]
+    assert consumers == [], consumers
+
+
 # --- names and the pipeline ----------------------------------------------------------------------------------------------------------
 
 
