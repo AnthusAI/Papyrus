@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { App, Stack } from "aws-cdk-lib";
+import { Template } from "aws-cdk-lib/assertions";
+import { Bucket } from "aws-cdk-lib/aws-s3";
+import { Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import { schema } from "../amplify/data/schema";
 import { IMAGE_SERVICE_TIMEOUT_SECONDS } from "../amplify/functions/image-service/resource";
-import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX } from "../amplify/functions/image-service/wire";
+import { wireImageService, IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX } from "../amplify/functions/image-service/wire";
 import { imageFunctionStorage } from "./picture-storage-grants";
 
 const text = schema.transform().schema;
@@ -84,7 +88,29 @@ assert.match(readFileSync(join(process.cwd(), "src/papyrus_content/guidelines/s3
 const wire = readFileSync(join(process.cwd(), "amplify/functions/image-service/wire.ts"), "utf8");
 assert.match(wire, /allowFollowUpTimers\(lambda, followUps\.brandId\)/, "the write door may set the site's follow-up timers");
 for (const name of ["PAPYRUS_AGENT_PUBLICATION_ID", "PAPYRUS_AGENT_TENANT_ID", "PAPYRUS_SITE_BUCKET", "PAPYRUS_AWS_ACCOUNT_ID"]) assert.match(wire, new RegExp(`"${name}"`), `the function is told ${name}`);
-assert.ok(!/"PAPYRUS_TENANT_ID"/.test(wire), "the function does not read and write as the tenant");
+assert.match(wire, /addEnvironment\("PAPYRUS_TENANT_ID", followUps\.tenantId\)/, "the function reads and writes as the dedicated site's tenant (PPY-5a22d9)");
 assert.match(python, /DeliveryTimers\.from_environment/, "the write door builds the site's Delivery timers");
+
+// The function acts as the site's tenant (PPY-5a22d9): a dedicated site with a tenant sets PAPYRUS_TENANT_ID from the same value the tools function gets, and a shared stack, whose one
+// function serves many tenants, never holds a fixed one. The environment stays far under Lambda's 4 KB limit (budget 3,500 bytes; it was 854 before the tenant variable).
+const ENVIRONMENT_BYTE_BUDGET = 3500;
+const wiredEnvironment = (followUps?: { brandId: string; tenantId: string }) => {
+  const stack = new Stack(new App(), "ImageService", { env: { account: "123456789012", region: "us-east-1" } });
+  const lambda = new LambdaFunction(stack, "ImageServiceFunction", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: Code.fromInline("def handler(event, context): pass") });
+  const backend = { imageService: { resources: { lambda } }, data: { resources: { cfnResources: { cfnGraphqlApi: { attrGraphQlUrl: "https://graphql.example/graphql" } } } }, storage: { resources: { bucket: new Bucket(stack, "Bucket") } } };
+  wireImageService(backend, followUps, { openAiKeyParameter: "/papyrus/site/openai-key", siteOrigin: "https://site.example" });
+  const functions = Object.values(Template.fromStack(stack).findResources("AWS::Lambda::Function")) as Array<{ Properties: { Environment: { Variables: Record<string, unknown> } } }>;
+  return functions[0].Properties.Environment.Variables;
+};
+const environmentBytes = (variables: Record<string, unknown>) => Object.entries(variables).reduce((total, [name, value]) => total + Buffer.byteLength(name) + Buffer.byteLength(JSON.stringify(value)), 0);
+const dedicated = wiredEnvironment({ brandId: "machines-on-machines-site", tenantId: "machines-on-machines" });
+assert.equal(dedicated.PAPYRUS_TENANT_ID, "machines-on-machines", "a dedicated tenant site's image function acts as the tenant");
+assert.equal(dedicated.PAPYRUS_AGENT_TENANT_ID, dedicated.PAPYRUS_TENANT_ID, "the wake and the client name the same tenant");
+assert.equal(wiredEnvironment({ brandId: "site", tenantId: "" }).PAPYRUS_TENANT_ID, undefined, "a site with no tenant sets none");
+assert.equal(wiredEnvironment(undefined).PAPYRUS_TENANT_ID, undefined, "a shared stack's image function holds no fixed tenant");
+assert.equal(wiredEnvironment(undefined).PAPYRUS_AGENT_TENANT_ID, undefined, "nor does it name one for wakes");
+const dedicatedBytes = environmentBytes(dedicated);
+assert.ok(dedicatedBytes < ENVIRONMENT_BYTE_BUDGET, `the image function's environment is ${dedicatedBytes} bytes, over the ${ENVIRONMENT_BYTE_BUDGET} budget`);
+console.log(`image service environment: ${dedicatedBytes} bytes on a dedicated tenant site, ${environmentBytes(wiredEnvironment(undefined))} on a shared stack`);
 
 console.log("image service backend: ok");

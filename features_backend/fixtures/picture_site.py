@@ -9,14 +9,16 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from unittest.mock import patch
 
 from boto3.dynamodb.types import TypeDeserializer
 from botocore.exceptions import ClientError
 
 from papyrus_content.appsync_event import amplify_function_event
-from papyrus_content.image_service import handle
+from papyrus_content.image_service import default_client_factory, handle
 from papyrus_content.images.apply_server import TransactionalStoryVersions
 from papyrus_content.images.generation_fakes import FakePlacer
 from papyrus_content.images.profile_fakes import FakeBackend
@@ -91,6 +93,14 @@ class PictureSite(FakeBackend):
         super().__init__(*args, **kwargs)
         self.slots, self.aborted, self.lane, self.groups, self.person = {}, [], "mcp", ["editor"], "Edie Editor"
         self.placer, self.dynamodb, self.door_requests = FakePlacer(), ItemTransactions(self), []
+        self.function_tenant_environment, self.picture_fetcher = None, None
+
+    def _function_tenant(self):
+        """The tenant the image function's own client takes from its environment (``PAPYRUS_TENANT_ID``), built by the function's real client factory; None when the environment names none."""
+        environment = {key: value for key, value in os.environ.items() if key != "PAPYRUS_TENANT_ID"}
+        environment.update({**FUNCTION_ENVIRONMENT, "PAPYRUS_GRAPHQL_ENDPOINT": "https://example.org/graphql", **self.function_tenant_environment})
+        with patch.dict(os.environ, environment, clear=True):
+            return default_client_factory(os.environ)().tenant_id
 
     def get_record(self, model, record_id):
         if model == "Item":
@@ -119,7 +129,14 @@ class PictureSite(FakeBackend):
         identity = {"claims": {"sub": "editor-sub", "name": self.person, "aud": CLIENTS[self.lane], "token_use": "id", "cognito:groups": self.groups}, "groups": self.groups}
         event = amplify_function_event("Mutation", "imageWrite", {key: variables.get(key) for key in ("op", "input", "requestId", "actorKind")}, identity)
         versions = TransactionalStoryVersions(self, self.dynamodb, item_table="Item", activity_table="StoryActivity", media_table="MediaAsset")
-        answer = handle(event, env=FUNCTION_ENVIRONMENT, client_factory=lambda: self, files_factory=lambda client: self.document_files, apply_collaborators={"placer": self.placer, "versions": versions})
+        site_tenant = self.tenant_id
+        if self.function_tenant_environment is not None:
+            self.tenant_id = self._function_tenant()
+        try:
+            answer = handle(event, env=FUNCTION_ENVIRONMENT, client_factory=lambda: self, files_factory=lambda client: self.document_files, picture_fetcher=self.picture_fetcher,
+                            apply_collaborators={"placer": self.placer, "versions": versions})
+        finally:
+            self.tenant_id = site_tenant
         return {"imageWrite": json.dumps(answer)}
 
     def create_model_attachment_upload(self, attachment):

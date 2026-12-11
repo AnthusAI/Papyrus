@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 from papyrus_content.appsync_event import NO_OPERATION_MESSAGE, amplify_function_event
 from papyrus_content.image_service import caller_from_identity, handle
@@ -126,3 +127,39 @@ def test_the_door_is_the_field_amplify_names_and_a_request_naming_none_says_so()
     del sent["fieldName"]
     answer = handle(sent, client_factory=lambda: backend, files_factory=lambda built: built.document_files)
     assert answer["error"]["code"] == "invalid_input" and answer["error"]["message"] == NO_OPERATION_MESSAGE
+
+
+def _function_client(monkeypatch, tenant):
+    from papyrus_content.image_service import default_client_factory
+
+    monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
+    if tenant:
+        monkeypatch.setenv("PAPYRUS_TENANT_ID", tenant)
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    return default_client_factory(os.environ)()
+
+
+def test_the_functions_client_acts_as_the_tenant_its_environment_names(monkeypatch):
+    assert _function_client(monkeypatch, "machines-on-machines").tenant_id == "machines-on-machines"
+    assert _function_client(monkeypatch, None).tenant_id is None
+
+
+def test_every_row_the_function_writes_is_stamped_with_that_tenant(monkeypatch):
+    client = _function_client(monkeypatch, "machines-on-machines")
+    for model, record in (("Item", {"id": "item-1", "lineageId": "item-1", "type": "image-candidate", "slug": "image-candidate-x"}),
+                          ("ModelAttachment", {"id": "attachment-1", "ownerKind": "item", "ownerId": "item-1", "role": "image_candidate_file", "sortKey": "file"}),
+                          ("MediaAsset", {"id": "media-1", "itemId": "item-1", "storagePath": "media/assets/story-1/cover.png"})):
+        assert client._prepared_payload(model, record)["tenantId"] == "machines-on-machines", model
+
+
+def test_a_row_of_another_tenant_is_still_refused(monkeypatch):
+    import pytest
+
+    from papyrus_content.editorial_context import _check_tenant
+
+    client = _function_client(monkeypatch, "machines-on-machines")
+    _check_tenant(client, {"tenantId": "machines-on-machines"})
+    with pytest.raises(ValueError, match="tenant"):
+        _check_tenant(client, {"tenantId": "someone-else"})
+    with pytest.raises(ValueError, match="tenant"):
+        _check_tenant(_function_client(monkeypatch, None), {"tenantId": "machines-on-machines"})

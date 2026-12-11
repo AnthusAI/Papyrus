@@ -129,8 +129,11 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     const stack = Stack.of(lambda);
     allowFollowUpTimers(lambda, followUps.brandId);
     lambda.addEnvironment("PAPYRUS_AGENT_PUBLICATION_ID", followUps.brandId);
-    // The tenant goes on each wake only: PAPYRUS_TENANT_ID would make the function read and write as that tenant, which it does not today.
     lambda.addEnvironment("PAPYRUS_AGENT_TENANT_ID", followUps.tenantId);
+    // The function also reads and writes as the site's tenant (PPY-5a22d9), as content-actions and the tools function do: a dedicated site's Story, Reference and doctrine rows carry the
+    // tenant, and the editorial tenant check refuses a row whose tenant differs from the client's, so without it every picture command answered not_found. Set here, inside the dedicated-site
+    // guard, so a shared stack's function (which serves many tenants and gets no follow-ups) never holds one fixed tenant; its rows are read and written as each caller's tenant.
+    lambda.addEnvironment("PAPYRUS_TENANT_ID", followUps.tenantId);
     lambda.addEnvironment("PAPYRUS_SITE_BUCKET", bucket.bucketName);
     lambda.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
     lambda.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);
