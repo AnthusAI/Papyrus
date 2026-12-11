@@ -144,7 +144,7 @@ def main() -> int:
         feature_files = deal_out_evenly(feature_files, options.shard_count, seconds_by_feature_file)[options.shard]
         print(f"shard {options.shard} of {options.shard_count} runs {len(feature_files)} feature files:")
         print("\n".join(sorted(feature_files)))
-    return run_side_by_side(feature_files, behave_arguments, os.cpu_count() or 1, seconds_by_feature_file, options.record_seconds)
+    return run_side_by_side(feature_files, behave_arguments, int(os.environ.get("BEHAVE_PROCESSES") or 0) or os.cpu_count() or 1, seconds_by_feature_file, options.record_seconds)
 
 
 if __name__ == "__main__":
