@@ -14,6 +14,7 @@ import { resolveSitePublication } from "./publication/default-publication";
 import { REPROJECT_ON_DEPLOY_TIMEOUT_SECONDS, addReprojectOnDeploy, reprojectDeployToken } from "./publication/reproject-on-deploy";
 import { contentActionsCodeFingerprint, renderFingerprint } from "./publication/render-fingerprint";
 import { addProjectionRetries, addS3ProjectionPublication, type S3ProjectionPublication } from "./publication/s3-projection";
+import { addProjectionDeadLetterGrowthAlarm, addPublishedPagesFreshness } from "./publication/freshness-alarms";
 import { addScheduledPublishing, MAXIMUM_SITE_ID_LENGTH, PUBLICATION_TIME_ZONE_ENV } from "./publication/scheduled-publishing";
 import { planRenditions } from "./publication/renditions-settings";
 import { addProjectionLeaseAccess } from "./publication/projection-lease";
@@ -759,6 +760,10 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   if (s3ProjectionPublication !== undefined) {
     addProjectionRetries(contentActionsLambda, s3ProjectionPublication.deadLetterQueue);
     addProjectionLeaseAccess(contentActionsLambda);
+    // Production breaks and somebody is told (PPY-2d24fe): no actions; the operator listener hears every alarm in the account.
+    const freshnessSiteId = siteBackendIdentity.brandId;
+    addProjectionDeadLetterGrowthAlarm(Stack.of(s3ProjectionPublication.deadLetterQueue), s3ProjectionPublication.deadLetterQueue, freshnessSiteId);
+    addPublishedPagesFreshness(backend.createStack("site-freshness"), contentActionsLambda, freshnessSiteId);
     if (publication?.timeZone !== undefined) {
       addScheduledPublishing(contentActionsLambda, { siteId: sanitizeAwsName(siteBackendIdentity.brandId, MAXIMUM_SITE_ID_LENGTH), timeZone: publication.timeZone });
     }

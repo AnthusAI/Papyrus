@@ -13,6 +13,7 @@ from papyrus_content.tenant_context import acting_for, build_event_tenant_contex
 from papyrus_content.markus_renderer.body_features import install_body_features
 from papyrus_content.markus_renderer.derive import derive_body
 from papyrus_content.projection.deploy_render import deploy_render_shell, drift_metric_line, skipped_metric_line
+from papyrus_content.projection.freshness import FRESHNESS_TASK, check as freshness_check, metric_line as freshness_metric_line
 from papyrus_content.projection.lease import ProjectionLeaseHeld
 from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED, RESUME_AFTER, RUNNING, publish_jobs_from_environment
 from papyrus_content.projection.engine import project, project_all, project_item_pages
@@ -542,6 +543,17 @@ def run_home_page_snapshot_task(client, task: dict | None = None) -> dict:
     if dirty_store is not None and batch is not None:
         dirty_store.acknowledge(batch)  # only after the run succeeded: a failed run is read again from the same list
     return {"ok": True, **report}
+
+
+def run_freshness_check() -> dict:
+    """The scheduled freshness check (PPY-2d24fe): how long the site's oldest unfinished build has waited, as the metric its alarm watches.
+    Reads the lock table by key only. A failure raises, so the invocation is dead-lettered and the dead-letter alarm says so."""
+    jobs = publish_jobs_from_environment()
+    if jobs is None:
+        return {"ok": True, "skipped": "no projection lock table"}
+    result = freshness_check(jobs)
+    print(freshness_metric_line(result))
+    return {"ok": True, **result}
 
 
 def run_projection_task(task: dict, lambda_context=None) -> dict:
@@ -1426,6 +1438,8 @@ def _handle(event, context=None):
                                           schedule=schedule_projection_task, projects=projection_configured)
     if PROJECTION_TASK_KEY in event:   # a task the platform invoked: on a shared stack it names its tenant, like any IAM-signed call
         task = event[PROJECTION_TASK_KEY]
+        if task.get("task") == FRESHNESS_TASK:   # the scheduled freshness check reads only the lock table, for no tenant
+            return run_freshness_check()
         with acting_for(build_invocation_tenant_context(task.get("tenantId"))):
             return run_projection_task(task, context)
     if "refreshSitePages" in event:   # a direct invocation by an operator's profile: the operator lane needs no CloudFront rights of its own
