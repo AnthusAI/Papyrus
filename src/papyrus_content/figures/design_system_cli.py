@@ -23,8 +23,6 @@ from .design_system import DesignSystemError, DirectorySource
 
 NONE_SAYS = ("figures\tdesign-show\tnone\tThis site has no design system. Draw with `papyrus figures render FOLDER --neutral-default` and tell the person you did, or ask for one. "
              "A site repository publishes one with `papyrus figures publish-design-system DIR --reason TEXT`.")
-NEXT = "`papyrus figures download-design-system DIR` writes these files to a folder; `papyrus figures render FOLDER` draws with this design system."
-GUIDE_NEXT = "Read the guide before you draw: `papyrus figures design show --guide` prints the brand book and the component guidelines."
 
 
 def _folder_and_flags(tokens: list[str], command: str) -> tuple[str, dict]:
@@ -81,7 +79,6 @@ def show_lines(info: dict | None) -> list[str]:
         f"figures\tdesign-show\texamples\t{', '.join(info['examples']) or 'none'}",
         f"figures\tdesign-show\tsettings\t{', '.join(f'{key} = {str(value).lower()}' for key, value in info['settings'].items()) or 'none set'}",
         f"figures\tdesign-show\tguide\t{', '.join(info.get('guide') or []) or 'none (a design system in the mapping layout has no guide)'}",
-        f"figures\tdesign-show\tnext\t{NEXT if not info.get('guide') or info.get('guideText') else NEXT + ' ' + GUIDE_NEXT}",
     ] + [line for name, text in (info.get("guideText") or {}).items() for line in (f"", f"===== {name} =====", *text.splitlines())]
 
 

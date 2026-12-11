@@ -1,0 +1,23 @@
+{
+  "id": "PPY-9d3f7c7c-55b6-44c3-bfac-1a35c08eb324",
+  "title": "figures design show over MCP pointed to download-design-system and render, which MCP does not offer",
+  "description": "Ryan, 2026-12-11, testing 6.12.0 over MCP: figures design show returned next: download-design-system and render, which figures --help over MCP does not list. Cause: the answer carried a hand-written next string (one of the six pre-hint shapes, figures/design_system_cli.NEXT), not a hint, so the surface filter of the hint selector never saw it. Fix: the next string is gone; three hints in data/hints/figures.yaml (read the guide, check a figure, download for a person's machine with words over MCP); the hint checks now build every entry on both surfaces and fail when a hint would name a command that surface's help does not list, or names a command MCP does not run with no words for a person. Names were not stale.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-439a1a15-2e2c-4b1a-a515-fbd1ce484e36",
+  "labels": [
+    "mcp",
+    "guidance"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T20:18:14.030709Z",
+  "updated_at": "2026-12-11T20:20:08.256641Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

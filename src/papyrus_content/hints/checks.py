@@ -20,7 +20,7 @@ BANNED_WORDS = ("consider", "you may want", "simply", "feel free", "desk")
 SAMPLE_FIELDS = {"folder": "./flow", "story": "story-1", "slug": "flow", "version_id": "v-1", "revision": "2026-12-11T00:00:00Z", "image_type": "cover-photo",
                  "use": "cover", "section": "news", "version": "1", "name": "figures", "file": "references/save.md", "step": "fact_check", "stage": "illustration"}
 #: A value for a flag the caller adds (``needs``); a flag not listed gets a plain word.
-SAMPLE_FLAGS = {"--stars": "3", "--rung": "1", "--limit": "5", "--version": "1"}   # any other flag gets a plain word
+SAMPLE_FLAGS = {"--metadata": '{"slug": "flow"}', "--stars": "3", "--rung": "1", "--limit": "5", "--version": "1"}   # any other flag gets a plain word
 
 
 def _parse(command: str, body: bool):
@@ -87,6 +87,7 @@ def entry_problems(entry: Entry, *, conditions: Mapping[str, object], features: 
             failure = _parse(f"{filled} {needs}".strip(), entry.body)
             if failure is not None:
                 problems.append(f"hint {entry.id}: `{filled}` does not parse: {failure.message}")
+        problems += surface_problems(entry)
     elif entry.needs or entry.body:
         problems.append(f"hint {entry.id}: needs and body describe a command, and this hint has none")
     if entry.learn:
@@ -96,6 +97,38 @@ def entry_problems(entry: Entry, *, conditions: Mapping[str, object], features: 
     problems += _wording(entry, "why", entry.why) + _wording(entry, "elsewhere", entry.elsewhere)
     if not _has_example(entry, features):
         problems.append(f"hint {entry.id}: no example row names it in features_backend/guidance")
+    return problems
+
+
+def surface_runnable(surface: str):
+    """What a surface's help lists: on the command line every group's verbs; over MCP what the hosted tools run on some site (``guidance_checks.served_anywhere``)."""
+    from ..command_registry import CLI_GROUPS
+    from ..guidance_checks import served_anywhere
+
+    if surface == "cli":
+        return lambda verb: verb.noun in CLI_GROUPS
+    return lambda verb: verb.words in served_anywhere()
+
+
+def surface_problems(entry: Entry) -> list[str]:
+    """On each surface, the hint names only a command that surface's help lists; over MCP a command the hosted tools do not run must become words for a
+    person (``elsewhere``), never a command to try and never silence."""
+    from .select import Facts, build, verb_of
+
+    if any(name not in SAMPLE_FIELDS for name in template_fields(entry.command or "")):
+        return []
+    problems: list[str] = []
+    after = entry.after if isinstance(entry.after, str) else entry.after[0]
+    words = {name: "1" for name in [*template_fields(entry.why), *template_fields(entry.elsewhere or "")]}
+    for surface in ("cli", "mcp"):
+        runnable = surface_runnable(surface)
+        hint = build(entry, {**words, **SAMPLE_FIELDS}, Facts(after, surface=surface, runnable=runnable))
+        if hint is None:
+            problems.append(f"hint {entry.id}: on {surface} it names {fill_command(entry.command, SAMPLE_FIELDS)!r}, which that surface does not offer, and has no elsewhere words for a person")
+            continue
+        verb = verb_of(hint["command"]) if hint.get("command") else None
+        if hint.get("command") and (verb is None or not runnable(verb)):
+            problems.append(f"hint {entry.id}: on {surface} it names {hint['command']!r}, which that surface's help does not list")
     return problems
 
 
