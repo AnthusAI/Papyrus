@@ -494,3 +494,93 @@ def one_limit(context):
     assert "Why 10 MB" in typescript and "Why 10 MB" in (root / "src/papyrus_content/picture_limits.py").read_text()
     for path in ("lib/newsroom-media.ts", "amplify/functions/model-attachment-upload/rules.ts", "lib/images/visual-style-admin.ts"):
         assert "picture-limits" in (root / path).read_text(), path
+
+
+def _file_rows(world):
+    """The catalog rows of picture files (the Items an upload slot makes)."""
+    return [row for row in world.backend.items if row.get("type") == "image-file"]
+
+
+@then('it is refused naming the image type "{key}" and its choices')
+def refused_naming_image_type(context, key):
+    world = _world(context)
+    answer = json.dumps(world.answer)
+    assert world.status != 0 and key in answer and "cover-illustration" in answer, (world.status, world.answer)
+
+
+@then("no upload slot was asked for and no catalog row was written")
+def no_slot_no_row(context):
+    world = _world(context)
+    assert world.backend.slot_requests == 0 and not world.backend.slots, world.backend.slots
+    assert not _file_rows(world) and not _candidates(world), _file_rows(world)
+    assert not [path for path in world.backend.document_bodies if "/image-candidate-file/" in path]
+
+
+@when('the hosted tools ask for a slot for "{name}" under the image type "{key}"')
+def hosted_slot_with_type(context, name, key):
+    world = _hosted(context)
+    ask(context, "papyrus_write", _slot_command(world, name, world.light_bytes, "image/png") + f" --image-type {key}")
+
+
+def _stamp_seconds():
+    return int(datetime.strptime(STAMP, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp())
+
+
+@then("the slot's catalog row expires a day after it was issued and holds no file")
+def row_expires_in_a_day(context):
+    world = _world(context)
+    assert world.answer["ok"], world.answer
+    [row] = _file_rows(world)
+    assert row["expiresAt"] == _stamp_seconds() + 24 * 60 * 60, row
+    assert json.loads(row["metadata"])["waitingForUpload"] is True
+    assert not [attachment for attachment in world.backend.document_attachments if attachment.get("ownerId") == row["id"]], "an unused slot stores no record or file"
+
+
+@then("the site's Item table removes a row by itself once its expiry has passed")
+def table_has_ttl(context):
+    import subprocess
+
+    root = Path(__file__).resolve().parents[2]
+    done = subprocess.run([str(root / "node_modules/.bin/tsx"), str(root / "scripts/test-data-table-expiry.ts")], cwd=root, text=True, capture_output=True, check=False)
+    assert done.returncode == 0 and "item expiry: ok" in done.stdout, (done.stdout, done.stderr)
+
+
+@then("the slot's catalog row no longer expires")
+def row_kept(context):
+    world = _world(context)
+    assert world.answer["ok"], world.answer
+    [row] = _file_rows(world)
+    assert row.get("expiresAt") is None and "waitingForUpload" not in json.loads(row["metadata"]), row
+
+
+@then("the slot's catalog row expires at once")
+def row_expires_now(context):
+    world = _world(context)
+    [row] = _file_rows(world)
+    assert row["expiresAt"] == _stamp_seconds(), row
+
+
+@when("the slot expires and the table removes its catalog row")
+def slot_expires(context):
+    world = _world(context)
+    world.backend.items = [row for row in world.backend.items if row.get("type") != "image-file"]
+
+
+@when('the bytes are put to that address and the hosted tools try "images candidates create --upload"')
+def put_and_try(context):
+    world = _world(context)
+    world.backend.put(world.slot["uploadUrl"], world.light_bytes, world.slot["requiredHeaders"])
+    ask(context, "papyrus_write", f"images candidates create --story story-1 --image-type cover-illustration --upload {world.slot['uploadId']} --ours")
+
+
+@then('the hosted tools answer "{code}" saying the upload slot has expired')
+def answer_expired(context, code):
+    world = _world(context)
+    assert not world.answer["ok"] and world.answer["error"]["code"] == code and "expired" in world.answer["error"]["message"], world.answer
+    assert "images uploads create" in world.answer["error"]["message"]
+
+
+@then("no candidate exists and no catalog row was written again")
+def nothing_again(context):
+    world = _world(context)
+    assert not _candidates(world) and not _file_rows(world), _file_rows(world)
