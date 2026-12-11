@@ -24,10 +24,17 @@
       "text": "6.7.1 live on all five sites (ET): Shipped 9:05 PM (job 146), TI 9:07 (job 119), MoM 9:09 (job 221, also carried MoM #505/#498), Anth.us 9:21 (job 99), Distinctive 9:23 (job 103). backfill-public-id-claims written with 0 clashes: Shipped 475, TI 17 (+1 held), MoM 288 (+48 held), Anth.us 130, Distinctive 39. App-shell change sets (drop PAPYRUS_MCP_OAUTH_CLIENTS, buildspec pin): MoM, Shipped, TI waiting for Ryan's typed names; Distinctive, Anth.us pending a free terminal tab. Next: 6.7.2 after Papyrus #2460.",
       "created_at": "2026-12-11T02:28:12.476661Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f9622c03-796d-4654-87b8-bd8fda88fbb3",
+      "author": "home",
+      "text": "6.7.2 (#2461): live MoM 10:18 PM, Anth.us 10:20, Distinctive 10:17, TI 10:37; Shipped job 147 FAILED the synth env budget (content-actions ~3519/3500 est; #2454 added a third copy of the storage bucket name). Fix #2464: content-actions names the bucket once (search document writer reads PAPYRUS_MEDIA_BUCKET_NAME; no papyrusMedia_BUCKET_NAME there), Gherkin + tests, budget unchanged. Released as 6.8.0 (#2465, also #2463, #2457). 6.8.0 bumps and releases merged on all five at 11:25-11:28 PM; builds running. 6.7.1 app-shell change sets for MoM/Shipped/TI still await typed names; Distinctive/Anth.us app-shell not yet run (no free terminal tab).",
+      "created_at": "2026-12-11T04:31:56.694049Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T00:21:23.700276Z",
-  "updated_at": "2026-12-11T02:28:12.476921Z",
+  "updated_at": "2026-12-11T04:31:56.694384Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
