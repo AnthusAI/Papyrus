@@ -52,10 +52,17 @@
       "text": "Verified 2026-12-11 3:20 PM Eastern: all five sites' connectors (Machines on Machines, Shipped, Threat Intelligence, Distinctive Mark, Anth.us) connect from Claude and answer `sites list` signed in as admin; Ryan reconnected Shipped and MoM in Claude and uses them. Codex and Antigravity are documented in docs/mcp-connect.md as expected to work but were not tried live; a client trial there is not blocking.",
       "created_at": "2026-12-11T21:08:00.162882Z",
       "comment_type": "default"
+    },
+    {
+      "id": "b82af492-e119-4b93-a0d1-5c52118158a1",
+      "author": "home",
+      "text": "2026-12-11: done. Verified on Shipped from all three clients: Claude (custom connector, all five sites), Codex (codex mcp add then codex mcp login: 'Successfully logged in'; Codex identifies with a client ID metadata document at chatgpt.com/oauth/codex/...), and the Antigravity local app (serverUrl entry in ~/.gemini/config/mcp_config.json, restart, sign in; connector works). Live on all five sites: both /.well-known/oauth-* routes and /api/mcp/oauth/resource answer 200, issuer is the site origin, client_id_metadata_document_supported true, unsigned POST /api/mcp is 401. docs/mcp-connect.md marks Codex and Antigravity verified.",
+      "created_at": "2026-12-11T21:20:58.698192Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T16:46:31.346902Z",
-  "updated_at": "2026-12-11T21:08:01.255801Z",
+  "updated_at": "2026-12-11T21:20:58.707308Z",
   "closed_at": "2026-12-11T21:08:01.255447Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
