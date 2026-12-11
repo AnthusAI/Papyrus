@@ -25,6 +25,7 @@ What a site gets from Papyrus once it declares a site object, and how it is conf
 - [A site's settings, brand and navigation are versioned documents](site-documents.feature)
 - [Images and citations are on for every site](images-citations-default.feature)
 - [A site's type decides where its Stories are published](urls-by-type.feature)
+- [A site moves its published Stories in some sections to a new Story type, in place, without moving a page](story-type-migration.feature)
 - [A site settings file turns each section into a front page](section-fronts.feature)
 - [A listing can show just one Story type](standard-listing-story-types.feature)
 - [A Story saved with a newsroom section's whole id lists in that section](section-id-topic.feature)
