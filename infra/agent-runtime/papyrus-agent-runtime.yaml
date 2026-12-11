@@ -1,0 +1,73 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Papyrus agent runtime (PPY-df594e): one Amazon Bedrock AgentCore runtime that runs a site's wakes with the same code and the same role as the
+  procedure runner Lambda, and the one switch that says which sites run there. The runner Lambda stays the consumer of every wake queue and sends a
+  switched site's wake here (src/papyrus_content/agentcore_host.py). See docs/procedure-runner.md, "Running on AgentCore".
+
+Parameters:
+  CodeBucket:
+    Type: String
+    Description: The bucket the release uploads the runtime's zip to. The release reads it from the papyrus-monitoring stack's CodeBucketName output.
+  CodeKey:
+    Type: String
+    Description: S3 key of the runtime's zip, named by a hash of its inputs. The release builds it from this commit (infra/agent-runtime/build_package.py); nobody builds or uploads by hand.
+  RunnerRoleArn:
+    Type: String
+    Description: The procedure runner's role, which the runtime runs as. The release reads it from the papyrus-procedure-runner stack's RunnerRoleArn output.
+  MonitoringTableName:
+    Type: String
+    Description: The monitoring table, where a run's outcome is recorded on its TRIGGER# row, as the runner Lambda records it.
+  Sites:
+    Type: CommaDelimitedList
+    Description: >-
+      The publication ids whose wakes run in this runtime, in Git (infra/pipeline/stacks.json). Empty: no site runs here and every wake runs in
+      the runner Lambda. Taking a site out of the list moves it back.
+
+Resources:
+  Runtime:
+    Type: AWS::BedrockAgentCore::Runtime
+    Properties:
+      AgentRuntimeName: papyrus_agent_runtime
+      Description: Runs Papyrus agent wakes (procedure_runner.run_wake) for the sites named in the switch.
+      RoleArn: !Ref RunnerRoleArn
+      AgentRuntimeArtifact:
+        CodeConfiguration:
+          Code:
+            S3:
+              Bucket: !Ref CodeBucket
+              Prefix: !Ref CodeKey
+          Runtime: PYTHON_3_13
+          EntryPoint: [main.py]
+      CpuConfigurations:
+        - Architecture: ARM64
+      NetworkConfiguration:
+        NetworkMode: PUBLIC
+      ProtocolConfiguration: HTTP
+      EnvironmentVariables:
+        TRIGGER_TABLE_NAME: !Ref MonitoringTableName
+        PAPYRUS_AWS_ACCOUNT_ID: !Ref AWS::AccountId
+        PAPYRUS_AWS_PARTITION: !Ref AWS::Partition
+      Tags:
+        "anthus:account": shared
+        "anthus:app": papyrus
+        "anthus:cost-key": shared/papyrus/
+
+  Switch:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /papyrus/agent-runtime/switch
+      Description: Which sites' wakes run on AgentCore, and in which runtime. Read by the procedure runner Lambda; written only by this stack.
+      Type: String
+      Value: !Sub
+        - '{"runtimeArn": "${Runtime.AgentRuntimeArn}", "sites": "${SiteList}"}'
+        - SiteList: !Join [",", !Ref Sites]
+      Tags:
+        "anthus:account": shared
+        "anthus:app": papyrus
+        "anthus:cost-key": shared/papyrus/
+
+Outputs:
+  RuntimeArn:
+    Value: !GetAtt Runtime.AgentRuntimeArn
+  RuntimeId:
+    Value: !GetAtt Runtime.AgentRuntimeId

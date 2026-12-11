@@ -475,7 +475,7 @@ def test_the_bootstrap_template_trusts_only_this_repos_main_and_its_pull_request
     assert '"Action": "*"' not in everything and not re.search(r"\b\d{12}\b", everything)
     deploy = json.dumps(resources["DeployRole"]["Properties"]["Policies"])
     assert "cloudformation:RoleArn" in deploy and "iam:PassedToService" in deploy
-    for policy in ("ComputeAndIdentityPolicy", "DataAndMailPolicy"):
+    for policy in ("ComputeAndIdentityPolicy", "DataAndMailPolicy", "AgentRuntimePolicy"):
         assert len(json.dumps(resources[policy]["Properties"]["PolicyDocument"], separators=(",", ":"))) < 6144  # managed policy size limit
 
 

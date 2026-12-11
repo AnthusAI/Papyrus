@@ -624,8 +624,9 @@ def handler(event, context):
     function holds the message; every other site's wake runs here. Either way the answer to the queue is `run_wake`'s."""
     from . import agentcore_host
 
-    if agentcore_host.runs_on_agentcore(event, os.environ):
-        return agentcore_host.forward(event, context, environment=os.environ)
+    runtime_arn = agentcore_host.runtime_for(event, os.environ)
+    if runtime_arn:
+        return agentcore_host.forward(event, context, runtime_arn=runtime_arn)
     return run_wake(event, context)
 
 

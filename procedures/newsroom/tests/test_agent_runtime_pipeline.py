@@ -1,0 +1,182 @@
+"""The agent runtime (AgentCore) is packaged and described in Git: a zip named by a hash of its inputs, one runtime that runs as the runner's role,
+and one switch the runner Lambda reads.
+
+Nothing here calls AWS or installs anything. features_backend/agents/agent-runtime-in-the-pipeline.feature tells the same story in prose.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+PIPELINE = ROOT / "infra" / "pipeline"
+RUNTIME_TEMPLATE = ROOT / "infra" / "agent-runtime" / "papyrus-agent-runtime.yaml"
+RUNNER_TEMPLATE = ROOT / "infra" / "procedures" / "papyrus-procedure-runner.yaml"
+MONITORING_TEMPLATE = ROOT / "infra" / "monitoring" / "papyrus-monitoring.yaml"
+PIPELINE_ROLES_TEMPLATE = PIPELINE / "papyrus-stack-pipeline.yaml"
+RUNTIME_NAME = "papyrus_agent_runtime"
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+build_package = load("build_agent_runtime_package", ROOT / "infra" / "agent-runtime" / "build_package.py")
+stack_deploy = load("stack_deploy_for_agent_runtime", PIPELINE / "stack_deploy.py")
+sys.path.insert(0, str(ROOT / "src"))
+from papyrus_content import agentcore_host  # noqa: E402
+
+
+class Tagged(yaml.SafeLoader):
+    pass
+
+
+def keep_the_tag(loader, suffix, node):
+    if isinstance(node, yaml.ScalarNode):
+        return {suffix: loader.construct_scalar(node)}
+    if isinstance(node, yaml.SequenceNode):
+        return {suffix: loader.construct_sequence(node, deep=True)}
+    return {suffix: loader.construct_mapping(node, deep=True)}
+
+
+Tagged.add_multi_constructor("!", keep_the_tag)
+
+
+def template(path: Path) -> dict:
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=Tagged)
+
+
+def statements_of_the_runner_role() -> list[dict]:
+    role = template(RUNNER_TEMPLATE)["Resources"]["RunnerRole"]["Properties"]
+    return [statement for policy in role["Policies"] for statement in policy["PolicyDocument"]["Statement"]]
+
+
+def test_the_zip_is_named_by_a_hash_of_what_it_is_built_from(tmp_path, monkeypatch):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("one")
+    monkeypatch.setattr(build_package, "ROOT", tmp_path)
+    first = build_package.code_key(["src/a.py"])
+    assert build_package.code_key(["src/a.py"]) == first
+    (tmp_path / "src" / "a.py").write_text("two")
+    assert build_package.code_key(["src/a.py"]) != first
+    assert stack_deploy.CODE_KEY.match(first)
+
+
+def test_the_package_installs_what_the_runner_image_installs_with_the_agentcore_adapter():
+    dockerfile_text = (ROOT / build_package.DOCKERFILE).read_text(encoding="utf-8")
+    requirements = build_package.package_requirements(dockerfile_text)
+    from_the_image = build_package.dockerfile_requirements(dockerfile_text)
+    assert from_the_image, "the runner image's requirements could not be read"
+    tactus_in_the_image = [requirement for requirement in from_the_image if re.fullmatch(r"tactus\b.*", requirement)]
+    assert len(tactus_in_the_image) == 1
+    tactus_range = tactus_in_the_image[0][len("tactus"):].strip()
+    assert f"tactus[agentcore] {tactus_range}".strip() in requirements
+    assert all(requirement in requirements for requirement in from_the_image if requirement not in tactus_in_the_image)
+    assert requirements[0].endswith("[markus]")
+
+
+def test_a_dockerfile_without_tactus_is_refused():
+    try:
+        build_package.package_requirements('RUN pip install "boto3" && true')
+    except build_package.BuildRefused:
+        return
+    raise AssertionError("a package without a known Tactus version was not refused")
+
+
+def test_the_package_is_built_for_arm64_and_the_runtime_is_arm64():
+    command = build_package.install_command(Path("/tmp/target"), ["x"])
+    assert "--only-binary=:all:" in command and all("aarch64" in tag for tag in build_package.PLATFORM_TAGS)
+    assert command[command.index("--python-version") + 1] == "3.13"
+    runtime = template(RUNTIME_TEMPLATE)["Resources"]["Runtime"]["Properties"]
+    assert runtime["CpuConfigurations"] == [{"Architecture": "ARM64"}]
+    assert runtime["AgentRuntimeArtifact"]["CodeConfiguration"]["Runtime"] == "PYTHON_3_13"
+    assert runtime["AgentRuntimeArtifact"]["CodeConfiguration"]["EntryPoint"] == ["main.py"]
+    assert "papyrus_content.agentcore_runtime import app" in build_package.MAIN_SOURCE
+
+
+def test_an_upload_from_another_account_is_refused():
+    class Answer:
+        returncode = 0
+        stdout = "111111111111\n"
+        stderr = ""
+
+    commands = []
+    assert build_package.main(["--upload", "bucket"], run=lambda command, **kw: (commands.append(command), Answer())[1]) == 2
+    assert len(commands) == 1 and commands[0][:3] == ["aws", "sts", "get-caller-identity"]
+
+
+def commands_of_an_upload_that_is_already_there() -> list[list[str]]:
+    class Answer:
+        returncode = 0
+        stdout = build_package.ACCOUNT + "\n"
+        stderr = ""
+
+    commands = []
+    assert build_package.main(["--upload", "bucket"], run=lambda command, **kw: (commands.append(command), Answer())[1]) == 0
+    return commands
+
+
+def assert_nothing_was_built_and_one_key_was_printed(commands: list[list[str]], printed_text: str) -> None:
+    assert [command[:3] for command in commands] == [["aws", "sts", "get-caller-identity"], ["aws", "s3api", "head-object"]]
+    printed = [line for line in printed_text.splitlines() if line.startswith("CodeKey ")]
+    assert len(printed) == 1 and stack_deploy.CODE_KEY.match(printed[0].split(None, 1)[1])
+
+
+def test_a_zip_already_uploaded_is_not_built_again(capsys):
+    commands = commands_of_an_upload_that_is_already_there()
+    assert_nothing_was_built_and_one_key_was_printed(commands, capsys.readouterr().out)
+
+
+def test_the_runtime_runs_as_the_runner_role_from_the_uploaded_zip():
+    resources = template(RUNTIME_TEMPLATE)["Resources"]
+    runtime = resources["Runtime"]["Properties"]
+    assert runtime["AgentRuntimeName"] == RUNTIME_NAME and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,47}", RUNTIME_NAME)
+    assert runtime["RoleArn"] == {"Ref": "RunnerRoleArn"}
+    assert runtime["AgentRuntimeArtifact"]["CodeConfiguration"]["Code"]["S3"] == {"Bucket": {"Ref": "CodeBucket"}, "Prefix": {"Ref": "CodeKey"}}
+    assert runtime["NetworkConfiguration"] == {"NetworkMode": "PUBLIC"} and runtime["ProtocolConfiguration"] == "HTTP"
+    assert runtime["Tags"]["anthus:app"] == "papyrus"
+    assert not re.search(r"\b\d{12}\b", RUNTIME_TEMPLATE.read_text(encoding="utf-8"))
+    assert "RunnerRoleArn" in template(RUNNER_TEMPLATE)["Outputs"] and "CodeBucketName" in template(MONITORING_TEMPLATE)["Outputs"]
+
+
+def test_the_switch_the_stack_writes_is_the_switch_the_runner_reads():
+    switch = template(RUNTIME_TEMPLATE)["Resources"]["Switch"]["Properties"]
+    assert switch["Name"] == agentcore_host.SWITCH_PARAMETER
+    pattern, values = switch["Value"]["Sub"]
+    assert values == {"SiteList": {"Join": [",", {"Ref": "Sites"}]}}
+    arn = "arn:aws:bedrock-agentcore:us-east-1:000000000000:runtime/papyrus_agent_runtime-abcdefghij"
+    written = pattern.replace("${Runtime.AgentRuntimeArn}", arn).replace("${SiteList}", "site-one,site-two")
+    assert json.loads(written) == {"runtimeArn": arn, "sites": "site-one,site-two"}
+    read_switch = agentcore_host.Switch(read=lambda: written, now=lambda: 0.0)
+    assert read_switch.current({"AWS_LAMBDA_FUNCTION_NAME": "papyrus-procedure-runner"}) == (arn, frozenset({"site-one", "site-two"}))
+
+
+def test_the_runner_role_may_be_the_runtime_read_the_switch_and_send_wakes_to_that_runtime_only():
+    role = template(RUNNER_TEMPLATE)["Resources"]["RunnerRole"]["Properties"]
+    trusted = json.dumps(role["AssumeRolePolicyDocument"])
+    assert "bedrock-agentcore.amazonaws.com" in trusted and "aws:SourceAccount" in trusted and f"runtime/{RUNTIME_NAME}-*" in trusted
+    by_sid = {statement.get("Sid"): statement for statement in statements_of_the_runner_role()}
+    assert by_sid["AgentRuntimeSwitch"]["Action"] == "ssm:GetParameter"
+    assert json.dumps(by_sid["AgentRuntimeSwitch"]["Resource"]).count(f"parameter{agentcore_host.SWITCH_PARAMETER}") == 1
+    invoke = by_sid["RunWakesOnTheAgentRuntime"]
+    assert invoke["Action"] == "bedrock-agentcore:InvokeAgentRuntime"
+    assert all(f"runtime/{RUNTIME_NAME}-*" in json.dumps(resource) for resource in invoke["Resource"])
+
+
+def test_the_pipeline_may_manage_that_one_runtime_and_its_stack():
+    resources = template(PIPELINE_ROLES_TEMPLATE)["Resources"]
+    assert {"Ref": "AgentRuntimePolicy"} in resources["CloudFormationRole"]["Properties"]["ManagedPolicyArns"]
+    for statement in resources["AgentRuntimePolicy"]["Properties"]["PolicyDocument"]["Statement"]:
+        named = f"runtime/{RUNTIME_NAME}-*" in json.dumps(statement["Resource"]) or f"workload-identity/{RUNTIME_NAME}-*" in json.dumps(statement["Resource"])
+        held_by_tag = statement.get("Condition") == {"StringEquals": {"aws:RequestTag/anthus:app": "papyrus"}}
+        assert named or held_by_tag, statement["Sid"]
+    roles_text = PIPELINE_ROLES_TEMPLATE.read_text(encoding="utf-8")
+    assert roles_text.count("stack/papyrus-agent-runtime/*") == 3

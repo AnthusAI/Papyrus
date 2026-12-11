@@ -47,6 +47,7 @@ Resources:
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-monitoring/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-procedure-runner/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-procedure-runner-repository/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-agent-runtime/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-newsletter-sending-operators/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-dmarc-*/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-dkim-*/*
@@ -103,6 +104,7 @@ Resources:
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-monitoring/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-procedure-runner/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-procedure-runner-repository/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-agent-runtime/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-newsletter-sending-operators/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-dmarc-*/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-dkim-*/*
@@ -113,6 +115,7 @@ Resources:
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-monitoring/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-procedure-runner/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-procedure-runner-repository/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-agent-runtime/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-newsletter-sending-operators/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-dmarc-*/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/papyrus-dkim-*/*
@@ -172,6 +175,7 @@ Resources:
       ManagedPolicyArns:
         - !Ref ComputeAndIdentityPolicy
         - !Ref DataAndMailPolicy
+        - !Ref AgentRuntimePolicy
 
   ComputeAndIdentityPolicy:
     Type: AWS::IAM::ManagedPolicy
@@ -254,6 +258,35 @@ Resources:
             Resource:
               - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/papyrus-monitoring-*
               - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/papyrus-newsletter-sending-*
+
+  AgentRuntimePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: The one AgentCore runtime that runs agent wakes, by name, and the workload identity AgentCore makes for it.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          # The agent runtime (papyrus-agent-runtime, PPY-df594e). It runs as the runner's role, which ComputeAndIdentityPolicy already lets this role pass.
+          # A runtime has no id before it exists, so creating one is checked against every runtime name and is held to ours by the tag it must carry.
+          - Sid: TheAgentRuntime
+            Effect: Allow
+            Action: [bedrock-agentcore:GetAgentRuntime, bedrock-agentcore:UpdateAgentRuntime, bedrock-agentcore:DeleteAgentRuntime, bedrock-agentcore:ListAgentRuntimeVersions, bedrock-agentcore:GetAgentRuntimeEndpoint, bedrock-agentcore:CreateAgentRuntimeEndpoint, bedrock-agentcore:UpdateAgentRuntimeEndpoint, bedrock-agentcore:DeleteAgentRuntimeEndpoint, bedrock-agentcore:TagResource, bedrock-agentcore:UntagResource, bedrock-agentcore:ListTagsForResource]
+            Resource:
+              - !Sub arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/papyrus_agent_runtime-*
+              - !Sub arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/papyrus_agent_runtime-*/*
+          - Sid: CreateTheAgentRuntimeTaggedAsPapyrus
+            Effect: Allow
+            Action: [bedrock-agentcore:CreateAgentRuntime, bedrock-agentcore:TagResource]
+            Resource: !Sub arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/*
+            Condition:
+              StringEquals:
+                "aws:RequestTag/anthus:app": papyrus
+          - Sid: TheAgentRuntimesWorkloadIdentity
+            Effect: Allow
+            Action: [bedrock-agentcore:CreateWorkloadIdentity, bedrock-agentcore:GetWorkloadIdentity, bedrock-agentcore:DeleteWorkloadIdentity, bedrock-agentcore:TagResource]
+            Resource:
+              - !Sub arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default
+              - !Sub arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default/workload-identity/papyrus_agent_runtime-*
 
   DataAndMailPolicy:
     Type: AWS::IAM::ManagedPolicy
