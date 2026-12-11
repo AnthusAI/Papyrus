@@ -12,9 +12,17 @@
     "mcp"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "551f09c4-4ee9-4f1b-938d-eb5621d672ed",
+      "author": "home",
+      "text": "Started 2026-12-11 3:20 PM Eastern by a Sonnet implementer in its own worktree. First step per the story: confirm the tools function can call the projector's single-Story render; stop and bring the choice to Ryan if not.",
+      "created_at": "2026-12-11T20:19:08.879185Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T09:22:58.780543Z",
-  "updated_at": "2026-12-11T09:22:58.780592Z",
+  "updated_at": "2026-12-11T20:19:08.881110Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
