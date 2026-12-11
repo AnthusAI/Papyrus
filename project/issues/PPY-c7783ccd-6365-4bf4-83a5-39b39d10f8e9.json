@@ -26,10 +26,17 @@
       "text": "Merged to develop via #2441 (2ee8dc528); released in 6.7.1. Live CIMD discovery check per site follows as each site deploys.",
       "created_at": "2026-12-11T00:25:10.949832Z",
       "comment_type": "default"
+    },
+    {
+      "id": "aa69b9b9-fe72-49cf-83f1-e77a964f2212",
+      "author": "home",
+      "text": "Live on 6.7.1 (Dec 10, 9:05–9:23 PM ET): OAuth discovery on all five sites (Shipped via newsroom.shipped.anth.us, TI, MoM, Anth.us, Distinctive Mark) advertises client_id_metadata_document_supported: true and no registration_endpoint. Remaining: Ryan reconnects a Claude connector to confirm an end-to-end CIMD sign-in.",
+      "created_at": "2026-12-11T02:37:48.780029Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T20:21:38.007181Z",
-  "updated_at": "2026-12-11T00:25:10.950060Z",
+  "updated_at": "2026-12-11T02:37:48.780312Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -27,10 +27,17 @@
       "text": "PR (1) merged via #2449 (63ed6bd95); released in 6.7.1. Lists read table GSIs, newest first. PR (2) (search document on every site, unavailable error for search, --since today) in progress.",
       "created_at": "2026-12-11T00:25:11.085158Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e0d7b369-252f-420d-8876-05dabf7e63f6",
+      "author": "home",
+      "text": "6.7.1 live check found a CLI bug: the new staff check refused every command-line caller (StaffDiscovery.groups defaulted to an empty set). Fixed in #2460 (b65db8f63): None now means the command line and the data API's rules decide; hosted path unchanged. #2454 (PR 2) and #2460 released in 6.7.2 (#2461, 9:37 PM ET). Live check of stories list / references list follows each 6.7.2 rollout.",
+      "created_at": "2026-12-11T02:37:49.224215Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T20:48:35.325114Z",
-  "updated_at": "2026-12-11T00:25:11.085405Z",
+  "updated_at": "2026-12-11T02:37:49.224436Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
