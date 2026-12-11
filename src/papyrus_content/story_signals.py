@@ -41,24 +41,30 @@ def validated_stars(value: Any, label: str = "--stars") -> int:
     return number
 
 
-def _front_matter_date(item: dict) -> str:
+def _front_matter(item: dict) -> dict:
     metadata = item.get("metadata")
     try:
         metadata = json.loads(metadata) if isinstance(metadata, str) and metadata else (metadata or {})
         import yaml
 
-        from .projection.standard.entries import calendar_date
+        return yaml.safe_load(metadata.get("frontMatterYaml") or "") or {}
+    except Exception:  # an unreadable front matter means "no date", never a failed list
+        return {}
 
-        return calendar_date((yaml.safe_load(metadata.get("frontMatterYaml") or "") or {}).get("date"))
-    except Exception:  # an unreadable date means "no date", never a failed list
-        return ""
+
+def _front_matter_date(item: dict) -> str:
+    from .projection.standard.entries import calendar_date
+
+    return calendar_date(_front_matter(item).get("date"))
 
 
 def story_moment(item: dict) -> str:
-    """The date a Story is bucketed and ordered by, as the page does: its front-matter date, else when it was published; empty when it has neither."""
-    from .projection.standard.entries import calendar_date
+    """The date a Story is ordered by, as the page does (``StandardEntry.recency``): the latest of its front-matter date (else when it was first published),
+    an ``updated`` the author wrote, and from its second version on the day its live version was published; empty when it has none."""
+    from .projection.standard.entries import calendar_date, recency_day
 
-    return _front_matter_date(item) or calendar_date(item.get("publishedAt"))
+    published = SimpleNamespace(version_number=int(item.get("versionNumber") or 1), version_published_at=item.get("versionPublishedAt"))
+    return recency_day(_front_matter_date(item) or calendar_date(item.get("publishedAt")), _front_matter(item), published)
 
 
 def signals(item: dict, bucket: str, as_of: date) -> dict[str, Any]:
@@ -125,7 +131,7 @@ def list_stories(client, *, stage: str | None = None, section: str | None = None
         stories.sort(key=lambda story: story["stars"] or -1, reverse=True)   # stable: equal ratings stay newest change first; unrated last
     elif sort == "rank":
         stories.sort(key=lambda story: story["date"], reverse=True)   # the page's input: newest first
-        entries = [SimpleNamespace(summary=SimpleNamespace(lineage_id=story["lineageId"]), date=story["date"], story=story) for story in stories]
+        entries = [SimpleNamespace(summary=SimpleNamespace(lineage_id=story["lineageId"]), date=story["date"], recency=story["date"], story=story) for story in stories]
         rated = {story["lineageId"]: story["stars"] for story in stories if story["stars"]}
         stories = [entry.story for entry in rank_entries(entries, rated, bucket, day)]
     return stories[:max(limit, 1)], len(stories)

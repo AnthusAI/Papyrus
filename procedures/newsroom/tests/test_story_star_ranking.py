@@ -120,24 +120,23 @@ def test_a_five_star_story_stays_the_hero_above_six_newer_lower_rated_stories(si
     assert lead_of(site.text("posts/index.html")) == "star", "the five-star Story, inside its dwell window, takes the lead slot of the Story-type listing page (prominence.py)"
 
 
-def test_inside_a_bucket_stories_rank_five_four_three_then_unrated_then_two_and_one(site):
+def test_stars_rank_first_decayed_by_age_with_unrated_stories_above_the_low_ratings(site):
     rate(site, "three", 1)
     rate(site, "four", 2)
     rate(site, "five", 3)
     rate(site, "six", 4)
     rate(site, "seven", 5)
     reproject(site)
-    assert listing(site)[:7] == ["seven", "six", "five", "eight", "star", "four", "three"]
+    assert listing(site) == ["seven", "six", "five", "eight", "star", "old-a", "four", "old-b", "three"]
 
 
-def test_older_stories_are_not_dropped_they_follow_in_earlier_buckets_each_ranked_inside_itself(site):
+def test_a_five_star_story_from_last_week_still_leads_newer_unrated_ones_and_nothing_is_dropped(site):
     rate(site, "old-b", 5)
     rate(site, "eight", 1)
     reproject(site)
     ranked = listing(site)
     assert sorted(ranked) == sorted(newest_first()), "every Story is still listed"
-    assert ranked[-2:] == ["old-b", "old-a"], "last week's Stories follow this week's, the five-star one first inside its own bucket"
-    assert ranked.index("eight") < ranked.index("old-b"), "a five-star Story of an earlier bucket never rises above a newer bucket"
+    assert ranked == ["old-b", "seven", "six", "five", "four", "three", "star", "old-a", "eight"], "five stars nine days old (2.2) still outrank unrated Stories (0.9)"
 
 
 def test_the_section_listing_pages_and_a_collection_rank_the_same_way(site):
@@ -149,10 +148,10 @@ def test_the_section_listing_pages_and_a_collection_rank_the_same_way(site):
     assert site.text("feed.xml").index("/eight") <site.text("feed.xml").index("/three")
 
 
-def test_bucket_day_ranks_inside_a_day_and_bucket_none_keeps_newest_first(site):
+def test_bucket_day_decays_with_a_one_day_half_life_and_bucket_none_keeps_newest_first(site):
     rate(site, "three", 5)
     reproject(site)
-    assert listing(site, "days") == newest_first(), "each day holds one Story, so a day bucket changes nothing here"
+    assert listing(site, "days") == ["eight", "seven", "six", "three", "five", "four", "star", "old-a", "old-b"], "five stars five days old (0.16) fall below unrated Stories one and two days old"
     assert listing(site, "plain") == newest_first(), "bucket none is the plain newest-first list"
     assert listing(site)[0] == "three"
 
@@ -161,9 +160,8 @@ def test_unrated_stories_sort_sensibly_between_high_and_low_ratings(site):
     rate(site, "eight", 2)
     rate(site, "three", 4)
     reproject(site)
-    this_week = listing(site)[:7]
-    assert this_week[0] == "three" and this_week[-1] == "eight"
-    assert this_week[1:-1] == ["seven", "six", "five", "four", "star"], "unrated Stories keep newest-first order between them"
+    assert listing(site)[:7] == ["three", "seven", "six", "five", "four", "eight", "star"], (
+        "four stars lead; unrated Stories keep newest-first order; two stars today (0.5) sit just above an unrated Story six days old (0.49)")
 
 
 def test_stars_never_appear_in_any_public_file(site):
@@ -177,10 +175,10 @@ def test_stars_never_appear_in_any_public_file(site):
 
 
 def test_a_rating_that_moves_nothing_rewrites_no_page(site):
-    rate(site, "eight", 2)
+    rate(site, "old-b", 2)
     reproject(site)
     store = site.context.source.star_store
-    store.record({"item-posts-eight": 1})
+    store.record({"item-posts-old-b": 1})
     site.writer.operations.clear()
     report = project_stale_listings(site.context)
     assert report.ok and not report.written, "two stars or one, the order is the same and neither is featured, so nothing is written"
@@ -194,7 +192,7 @@ def test_a_rating_that_moves_a_story_rewrites_only_the_listings_that_show_the_mo
     report = project_stale_listings(site.context)
     assert report.ok
     changed = {key for key in report.written if key.endswith(".html")}
-    assert changed == {"index.html", "latest/index.html", "hero/index.html", "posts/index.html", "everything/index.html"}, "the days and plain listings keep their order and are not touched"
+    assert changed == {"index.html", "latest/index.html", "hero/index.html", "posts/index.html", "everything/index.html", "days/index.html"}, "the plain listing keeps its order and is not touched"
     assert listing(site)[0] == "three"
     assert not any(key.startswith(("posts/three", "posts/eight")) for key in report.written), "no Story page is rendered again"
 
@@ -257,29 +255,27 @@ def test_the_markdown_twin_lists_stories_in_the_page_order_and_carries_no_star(s
     assert [name for name in ("starRating", "stars", "data-stars", "an editor") if name in twin] == []
 
 
-# ------------------------------------------------------------------ rolling windows
+# ------------------------------------------------------------------ the decay
 
 
-def test_a_week_is_the_last_seven_days_counted_back_from_the_day_of_the_projection(site):
+def test_two_days_later_the_order_is_the_same_because_only_the_gap_between_dates_decides(site):
     rate(site, "star", 5)
     rate(site, "three", 1)
-    site.projector.clock = lambda: date(2026, 2, 10)   # two days later: the 2nd and 3rd have fallen out of the last seven days
+    site.projector.clock = lambda: date(2026, 2, 10)
     reproject(site)
-    assert listing(site) == ["eight", "seven", "six", "five", "four", "star", "old-a", "old-b", "three"]
+    assert listing(site) == ["star", "eight", "seven", "six", "five", "four", "old-a", "old-b", "three"]
 
 
-def test_a_story_changes_bucket_with_time_alone_and_only_a_later_pass_corrects_the_pages(site):
+def test_time_alone_never_reorders_a_listing(site):
     rate(site, "star", 5)
     reproject(site)
     assert listing(site)[0] == "star"
     site.projector.clock = lambda: date(2026, 2, 10)
-    assert listing(site)[0] == "star", "nothing re-rendered, so the page still holds the old order"
-    site.writer.operations.clear()
     report = project_stale_listings(site.context)
-    assert report.ok and {"latest/index.html", "posts/index.html", "index.html"} <= set(report.written)
-    assert listing(site)[0] == "eight"
+    assert report.ok
+    assert listing(site)[0] == "star"
     again = project_stale_listings(site.context)
-    assert not again.written, "once corrected, nothing is rewritten until the day changes again"
+    assert not again.written
 
 
 def test_the_order_depends_on_the_day_and_never_on_the_time():
