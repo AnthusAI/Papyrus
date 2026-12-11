@@ -54,10 +54,17 @@
       "text": "PR #2530 open, CI green. Screenshots shown to Ryan 2026-12-11 (test site's plain stylesheet). Proposed before release: drop the page-action buttons (View/Copy as Markdown) from the preview since they do nothing there, close the gap above the headline, and take one shot drawn with Machines on Machines' own stylesheet. Render route as built: a read-only 'preview' operation on content-actions' existing storyCommand route (staff token), not a direct Lambda invoke, so the CLI's --full uses the same path; the publisher still does the drawing per Ryan's decision.",
       "created_at": "2026-12-11T22:21:23.725248Z",
       "comment_type": "default"
+    },
+    {
+      "id": "8b9ecc32-6491-449e-8319-2415c567a266",
+      "author": "home",
+      "text": "Ryan 2026-12-11: MoM-styled screenshots reviewed. Decision: Papyrus gives site hooks a 'this is a preview' signal set only on the draft render, and Machines on Machines' article_actions hook leaves its Markdown/X/Reddit/Share icons out when it is set (public page unchanged). Why: those icons are drawn by the site's own hook, so the engine cannot remove them and must not reach into site markup; one documented signal lets each site decide. Also: the view spans full width with the site's article column inside, and the gap above the headline closes. New shots go to Ryan before release.",
+      "created_at": "2026-12-11T22:55:01.499664Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:22:58.780543Z",
-  "updated_at": "2026-12-11T22:21:23.725812Z",
+  "updated_at": "2026-12-11T22:55:01.500700Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
