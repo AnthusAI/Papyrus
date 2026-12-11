@@ -35,7 +35,7 @@ papyrus images candidates create --story story-1 --image-type cover-illustration
 
 ## A drawn figure
 
-Render the figure first (`papyrus figures render`, which writes the light and the dark picture), then record it. `figure.json` holds the acceptance fields `audience`, `shows` and `complements`, and optionally `approvedBy`. The image type must allow the figure system as a source. A figure is ours, so it carries no credit:
+Render the figure first (`papyrus figures render` (command line only), which writes the light and the dark picture), then record it. `figure.json` holds the acceptance fields `audience`, `shows` and `complements`, and optionally `approvedBy`. The image type must allow the figure system as a source. A figure is ours, so it carries no credit:
 
 ```
 papyrus images candidates create --story story-1 --image-type cover-diagram --file figure.png --dark-file figure.dark.png --figure figure.json

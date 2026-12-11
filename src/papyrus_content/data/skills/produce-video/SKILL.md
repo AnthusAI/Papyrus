@@ -8,9 +8,9 @@ metadata:
 
 # Produce Video (generic Papyrus pipeline)
 
-> **CLI syntax:** the exact `papyrus` commands, with the flags each takes, are in [agent-cli-guide.md](../../agent-cli-guide.md) (or run `papyrus guide --list`). Do not guess a flag.
+> **CLI syntax:** the exact `papyrus` commands, with the flags each takes, are in each command's help: `papyrus videos --help`. Do not guess a flag.
 
-Use this skill when generating or updating narrated MP4 videos for a publication's articles. Commands, config and content model: [docs/video-pipeline.md](../../../../../docs/video-pipeline.md). A publication's own produce-video skill adds its voice, palette and pictogram rules and links here.
+Use this skill when generating or updating narrated MP4 videos for a publication's articles. Commands and flags: `papyrus videos --help`. A publication's own produce-video skill adds its voice, palette and pictogram rules and links here.
 
 ## Purpose
 
@@ -21,10 +21,10 @@ An article video is the article in video form: the same argument adapted for the
 ## Pipeline stages
 
 1. Author `editorial.video.scenes` on the article `Item` (or let the fallback structure generate one).
-2. `papyrus videos render-lead-stories --dry-run` (or `render --probe-only`) to check the config, the scripts and the key without rendering.
-3. `papyrus videos render --article <slug>` renders dark and light MP4s into the configured output directory.
+2. `papyrus videos render-lead-stories --dry-run` (command line only) (or `render --probe-only`) to check the config, the scripts and the key without rendering.
+3. `papyrus videos render --article <slug>` (command line only) renders dark and light MP4s into the configured output directory.
 4. Inspect a frame (not black, components visible) and measure the duration with `ffprobe`.
-5. `papyrus videos attach --article <slug>`, then publish the item so the video reaches the reader.
+5. `papyrus videos attach --article <slug>` (command line only), then publish the item so the video reaches the reader.
 
 ## Scenes
 

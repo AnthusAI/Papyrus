@@ -70,17 +70,17 @@ STEPS: tuple[Step, ...] = (
          "The research packet is stored on the Assignment."),
     Step("outline", "reporting", "Editor agent", "Write the outline after the research",
          "papyrus stories write-outline --story {story}", LIVE, False,
-         "A person can save their own with stories save-version --outline. A later version counts as the draft."),
+         "A person can save their own with papyrus stories save-revision. A later version counts as the draft."),
     Step("draft", "copywriting", "Copywriter", "Write the draft",
          "papyrus stories write-draft --story {story}", LIVE, False,
-         "A version newer than the outline; a person can save their own with stories save-version. Share a review link: after each save, show the editor the console link of the exact version (the console row of stories save-version, or papyrus links --story LINEAGE --version N), before asking for anything."),
+         "A version newer than the outline; a person can save their own with papyrus stories save-revision. Share a review link: after each save, show the editor the console link of the exact version (the console row of stories save-revision, or papyrus links --story LINEAGE --version N on the command line), before asking for anything."),
     Step("fact_check", "copywriting", "Fact-check agent", "Fact-check the draft",
          "papyrus stories check-facts --story {story}", LIVE, False,
-         "Every citation, by an agent following src/papyrus_content/data/skills/citation-check/SKILL.md, proved by code (docs/story-procedure.md, The Fact-check step): confirm each cited source exists, quote the line in it that "
+         "Every citation, by an agent following the citation-check skill (papyrus skills show citation-check), proved by code: confirm each cited source exists, quote the line in it that "
          "supports each passage citing it, and replace a blog or news write-up with the most primary source there is (official transcript, government record, "
          "original paper, the organization's own report). A claim no source supports is fixed or cut. `papyrus stories check-facts --story {story}` prints the "
          "worklist; `--record answers.yaml` checks the answers against the text and the sources and closes the step only when every one holds. It cannot be "
-         "marked done by hand; a person can record an exception with a reason.",
+         "marked done by hand; a person can record an exception with a reason. Recording the answers runs on the command line only.",
          versioned=True),
     Step("copy_edit", "copywriting", "Copywriter with Humanus", "Copy-edit the draft",
          "papyrus guidelines versions check --item <current version id>", LIVE, False,
@@ -107,18 +107,18 @@ STEPS: tuple[Step, ...] = (
     Step("concepts", "copywriting", "Editor or reviewing agent", "Associate with relevant Concepts",
          "papyrus stories concepts link {story} --concept \"Name\" --note <why>", LIVE, False,
          "Tag the Story with the existing accepted Concepts it is about (stories concepts link: exact names, never creates one). No Story command creates a Concept: make a missing one from a Reference "
-         "(references link --reference <id> --concept NAME --create) or in the newsroom. Then mark this step done with a findings note that names the Concepts added and any considered and left out "
+         "or in the newsroom. Then mark this step done with a findings note that names the Concepts added and any considered and left out "
          "(papyrus stories steps complete {story} --step concepts --state done --note <findings>), or skipped with a reason.", True),
     Step("related_content", "copywriting", "Editor or reviewing agent", "Add related associations",
          "papyrus stories links suggest {story}", LIVE, False,
          "Read only: ranked related articles, posts and References from the Story's concepts, other than what the Story already links or cites. Add the good ones as see-also associations "
-         "(stories related link --story <lineage> --to <lineage>, and --reference <id> for a Reference). Then mark this step done with a findings note that says what was linked and what was left out and why "
+         "(papyrus stories related link <lineage> --to <lineage or Reference id>). Then mark this step done with a findings note that says what was linked and what was left out and why "
          "(papyrus stories steps complete {story} --step related_content --state done --note <findings>), or skipped with a reason.", True),
     Step("illustration", "illustration", "Editor, or an agent following the figures skill", "Illustrate",
          "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", LIVE, False,
          "Required for the Story types the site lists in its design-system setting illustrationRequiredTypes (articles by default). Done only when the records prove it: the current version has a cover "
-         "(front matter image) that is a stored asset (no approval is required; an approval is recorded as metadata in the front matter coverImage record, never as a credit line; papyrus guide check-a-figure, "
-         "src/papyrus_content/data/skills/figures/SKILL.md), with its dark picture where the site requires dark figures. Before drawing a figure, read the figures skill with the site's "
+         "(front matter image) that is a stored asset (no approval is required; an approval is recorded as metadata in the front matter coverImage record, never as a credit line; papyrus skills show figures and papyrus guide add-a-picture), "
+         "with its dark picture where the site requires dark figures. Before drawing a figure, read the figures skill with the site's "
          "design system: papyrus skills show figures --with-design-system. It cannot be marked done by hand. A person can record an exception instead: "
          "papyrus stories steps complete {story} --step illustration --state skipped --reason <why>.", versioned=True),
     Step("rated", "illustration", "An editor", "Rate the Story",

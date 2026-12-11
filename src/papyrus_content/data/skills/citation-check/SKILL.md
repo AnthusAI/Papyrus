@@ -1,13 +1,13 @@
 ---
 name: citation-check
-description: Do the Fact-check step of a Papyrus Story — for every citation, confirm the source exists, quote the line that supports the sentence citing it, and swap in the most primary source available — then record it with `papyrus stories check-facts --record`, which proves the quotes and closes the publish gate. Use when `papyrus stories procedure show` names `fact_check`, when someone asks to fact-check, source-check or verify a draft's citations, or before handing any draft to an editor to publish.
+description: Do the Fact-check step of a Papyrus Story — for every citation, confirm the source exists, quote the line that supports the sentence citing it, and swap in the most primary source available — then record it with `papyrus stories check-facts --record` (command line only), which proves the quotes and closes the publish gate. Use when `papyrus stories procedure show` names `fact_check`, when someone asks to fact-check, source-check or verify a draft's citations, or before handing any draft to an editor to publish.
 metadata:
   audience: editor
 ---
 
 # Citation check
 
-> **CLI syntax:** the exact commands are in [agent-cli-guide.md](../../agent-cli-guide.md) (section "Fact-check the citations"; or run `papyrus guide checks`). The rules are in [docs/story-procedure.md](../../../../../docs/story-procedure.md#the-fact-check-step). Do not guess a flag.
+> **CLI syntax:** the exact commands are in `papyrus guide checks` (section "Fact-check the citations"). `papyrus stories procedure show LINEAGE` says what the fact-check step needs. Do not guess a flag.
 
 Every Story publishes only after every citation has been checked. You do the reading and the judging; the command proves what code can (the source answers at its address, each quote is in its source, every source and passage is answered) and refuses anything less. It never judges support for you, so the honesty of the answers is yours.
 
@@ -22,10 +22,10 @@ A Story cites a source in either of two ways, and both are checked: a `[@key]` m
 ## Steps
 
 1. `papyrus stories procedure show LINEAGE` shows whether `fact_check` is open. Pull the version you are checking (`papyrus stories versions list`, then `stories export-files --version N` if the current one is not the one to publish).
-2. Get the worklist: `papyrus stories check-facts --story LINEAGE --worklist-file answers.yaml`.
+2. Get the worklist: `papyrus stories check-facts --story LINEAGE --worklist-file answers.yaml` (command line only).
 3. Read every source and fix the draft before answering: rewrite or cut unsupported claims, swap in primary sources (in the front matter `citations`, or in the inline link's address), and save the new version with `stories save-revision`. Every edit makes a new version, so get a fresh worklist after the last edit and fill that one in.
 4. Fill in each source: `exists: confirmed`, `sourceKind`, `primary: true|false`, and `primarySearch` for any source that is not primary. Fill in each passage's `support.KEY` with the exact line. A site that will not give its text to a program (paywall, bot block, a PDF behind a form) needs its text saved from a browser to a file beside the answers, named in `sourceTextFile`.
-5. Dry run, then record: `papyrus stories check-facts --story LINEAGE --record answers.yaml --agent "YOUR NAME" --dry-run`, fix every `finding` row, and run it again without `--dry-run`. The step closes with your quotes in its note.
+5. Dry run, then record: `papyrus stories check-facts --story LINEAGE --record answers.yaml --agent "YOUR NAME" --dry-run` (command line only), fix every `finding` row, and run it again without `--dry-run`. The step closes with your quotes in its note.
 
 ## Rules
 

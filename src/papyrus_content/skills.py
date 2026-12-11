@@ -101,36 +101,10 @@ class StaffSkillCommands:
         return attach(result, self._site_client(), True)
 
 
-_FENCED = re.compile(r"```[^\n]*\n(.*?)```", re.S)
-
-
-def command_lines(text: str) -> list[str]:
-    """The ``papyrus ...`` commands inside the fenced blocks of a skill's text: a command that runs on over several lines is joined, a trailing shell comment dropped."""
-    lines = []
-    for block in _FENCED.findall(text):
-        joined = re.sub(r"\\\n\s*", "", block)
-        lines.extend(re.sub(r"\s+#.*$", "", line) for line in joined.splitlines() if line.startswith("papyrus "))
-    return lines
-
-
 def skill_problems(name: str, audience: str, text: str) -> list[str]:
-    """What is wrong with the commands a skill teaches, one sentence each, naming the skill and the line: a line that is not a command of the grammar, and, for an
-    ``editor`` skill, a command that is not in the editorial lane (an operator command needs AWS credentials, and the papyrus tools never serve it)."""
-    from .command_grammar import CommandLineError, Run, parse_command, tokenize
-    from .grammar_cli import _strip_cli_flags
+    """What is wrong with what a skill teaches, one sentence each, naming the skill and the words (``guidance_checks``): a command that does not exist, and, for
+    an ``editor`` skill (served over MCP), a command the hosted tools never run without the words "(command line only)", a link to a file an MCP agent cannot
+    open, or a tool that does not exist."""
+    from .guidance_checks import text_problems
 
-    problems = []
-    for line in command_lines(text):
-        parsed, failure = None, None
-        for body in (None, "Text"):   # a command that takes its text in the body parses once a body is given
-            try:
-                words = _strip_cli_flags(tokenize(line))[0]
-                parsed = parse_command(words, body=body, cli=True)
-                break
-            except CommandLineError as error:
-                failure = error
-        if parsed is None:
-            problems.append(f"Skill {name}: `{line}` is not a papyrus command ({failure.message})")
-        elif audience == "editor" and isinstance(parsed, Run) and (parsed.verb.lane != "editorial" or parsed.verb.cli_function):
-            problems.append(f"Skill {name}: `{line}` is an operator command, and an editor skill may teach only editorial-lane commands")
-    return problems
+    return text_problems(f"Skill {name}", text, served=audience == "editor")

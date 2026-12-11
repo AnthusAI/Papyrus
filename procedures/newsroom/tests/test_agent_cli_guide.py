@@ -1,6 +1,6 @@
-"""The agent CLI guide cannot drift from the CLI (features_backend/cli/agent-cli-guide.feature).
+"""The guides cannot drift from the CLI (features_backend/cli/agent-cli-guide.feature).
 
-Every fenced `papyrus ...` command in src/papyrus_content/data/agent-cli-guide.md must name a command in the CLI's route table, and every `--flag` it uses must
+Every fenced `papyrus ...` command in the packaged guides (src/papyrus_content/data/guides/) must name a command in the CLI's route table, and every `--flag` it uses must
 appear in that command's `--help` usage. Every route must print real usage for `--help`. A recipe for a pull request that has not merged is
 marked `pending` in its fence and listed in PENDING below, so the day it merges the mark must come off (this test fails until it does).
 """
@@ -16,11 +16,9 @@ import pytest
 
 from papyrus import cli
 from papyrus.operator.help_dispatch import all_routes, answer_help, route_tree
-from papyrus_content import agent_guide
 
 REPO = Path(__file__).resolve().parents[3]
-GUIDE = REPO / "src" / "papyrus_content" / "data" / "agent-cli-guide.md"
-GUIDES = sorted((REPO / "src" / "papyrus_content" / "data" / "guides").glob("*.md"))   # the workflow guides: their ```sh fences are checked like the task recipes'
+GUIDES = sorted((REPO / "src" / "papyrus_content" / "data" / "guides").glob("*.md"))
 
 # Flags that exist only in a pull request that has not merged: flag -> the pull request. Recipes that use them sit in ```sh pending fences.
 PENDING = {
@@ -33,9 +31,9 @@ FENCE = re.compile(r"^```(\S*)\s*(\S*)\s*$")
 
 
 def fenced_commands() -> list[tuple[str, int, bool, str]]:
-    """(file, line number, in a pending fence, command line) for every `papyrus ...` line in a fenced shell block of the agent CLI guide and of the workflow guides."""
+    """(file, line number, in a pending fence, command line) for every `papyrus ...` line in a fenced shell block of the guides."""
     found: list[tuple[str, int, bool, str]] = []
-    for path in (GUIDE, *GUIDES):
+    for path in GUIDES:
         inside = False
         shell = False
         pending = False
@@ -150,12 +148,11 @@ def test_pending_marks_and_the_pending_list_agree():
 
 
 def test_every_task_section_is_listed_and_every_recipe_pointer_exists():
-    names = {name for name, _, _ in agent_guide.sections()}
-    assert {"find", "write-story", "publish", "checks", "ideas", "announcement-commands", "troubleshooting", "not-built"} <= names
     from papyrus_content.command_registry import GRAMMAR
     from papyrus_content.grammar_help import guide_topics
 
-    every = names | {topic["name"] for topic in guide_topics()}
+    every = {topic["name"] for topic in guide_topics()}
+    assert {"find", "write-story", "publish", "checks", "ideas", "announcement-commands", "troubleshooting", "not-built"} <= every
     for verb in GRAMMAR:
         assert not verb.guide or verb.guide in every, f"papyrus {verb.words} points at a guide that does not exist: {verb.guide}"
 
@@ -243,10 +240,10 @@ def test_papyrus_guide_lists_and_prints_tasks():
     assert status == 0 and "curate-references" in out and "troubleshooting" in out
     status, out, _ = run_main(["guide", "curate-references"])
     assert status == 0 and out.startswith("# Curate References") and "references concepts link" in out
-    status, out, _ = run_main(["guide"])   # a bare guide lists the workflow guides and the older task recipes
-    assert status == 0 and "Workflow guides" in out and "Older task recipes" in out and "curate-references" in out
+    status, out, _ = run_main(["guide"])   # a bare guide lists the guides, the same ones the hosted tools serve
+    assert status == 0 and "Workflow guides" in out and "Older task recipes" not in out and "curate-references" in out and "write-story" in out
     status, out, err = run_main(["guide", "no-such-task"])
-    assert status != 0 and "curate-references" in err
+    assert status != 0 and "No guide named 'no-such-task'" in err
 
 
 def test_top_level_help_and_group_help_point_to_the_guide():
@@ -258,12 +255,7 @@ def test_top_level_help_and_group_help_point_to_the_guide():
     assert "Not yet in the new grammar" not in out and "Intake" in out and "list-duplicates" in out   # an operator command is listed under its stage, none is left in the old dispatch
 
 
-def test_the_docs_and_skills_point_to_the_guide():
-    pointers = [
-        REPO / "AGENTS.md",
-        REPO / "docs" / "operator-cli.md",
-        *(path for path in sorted((REPO / ".claude" / "skills").glob("*/SKILL.md")) if "`papyrus " in path.read_text(encoding="utf-8")),   # a skill that teaches papyrus commands
-    ]
-    for path in pointers:
+def test_the_docs_point_to_the_guides():
+    for path in (REPO / "AGENTS.md", REPO / "docs" / "operator-cli.md"):
         text = path.read_text(encoding="utf-8")
-        assert "agent-cli-guide" in text, f"{path.relative_to(REPO)} does not point at src/papyrus_content/data/agent-cli-guide.md"
+        assert "papyrus guide --list" in text and "agent-cli-guide" not in text, f"{path.relative_to(REPO)} must point at papyrus guide --list and the packaged guides"

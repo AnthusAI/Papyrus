@@ -29,21 +29,21 @@ Every failure returns `{ok: false, error: {code, message, usage}}`, and `usage` 
 
 ```sh
 papyrus --version
-papyrus login newsroom.machines-on-machines.anth.us
-papyrus whoami --no-renew
+papyrus login newsroom.machines-on-machines.anth.us  # (command line only)
+papyrus whoami --no-renew  # (command line only)
 export PAPYRUS_SITE=newsroom.machines-on-machines.anth.us
 export PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300
 ```
 
-- `papyrus login SITE` opens a browser once (Google sign-in only). **In a headless or agent session, with no browser, run `papyrus login --remote SITE`** (add `--expect-email EMAIL` when you know who approves): it prints an approval address and a short code and waits up to 10 minutes while a person opens the address on another device, signs in with Google and approves; with `--expect-email` it refuses, and stores nothing, if anyone else approved. The site must have turned remote sign-in on, or the command says so and starts nothing. `papyrus login --print-client SITE` only reads which client the site names and whether remote login is offered. `papyrus whoami` renews and prints every signed-in site's session as JSON; a site you are not signed in to prints `No session; run papyrus login SITE`.
+- `papyrus login SITE` opens a browser once (Google sign-in only). **In a headless or agent session, with no browser, run `papyrus login --remote SITE`** (add `--expect-email EMAIL` when you know who approves): it prints an approval address and a short code and waits up to 10 minutes while a person opens the address on another device, signs in with Google and approves; with `--expect-email` it refuses, and stores nothing, if anyone else approved. The site must have turned remote sign-in on, or the command says so and starts nothing. `papyrus login --print-client SITE` only reads which client the site names and whether remote login is offered. `papyrus whoami` (command line only) renews and prints every signed-in site's session as JSON; a site you are not signed in to prints `No session; run papyrus login SITE`.
 - `papyrus today [--day YYYY-MM-DD] [--time-zone ZONE] [--runs] [--attention-limit N] [--attention-next-token T] [--json]` answers "what did the system do today?": first what only a person can move (Waiting for you, Needs attention, each with its one action and the command for it) and what is due today in the site's time zone, then runs per responsibility by outcome (each a mark and words), the reasons for nothing to do, the agents that did not run, and cost. Read only; editors and admins. `--runs` lists each run; Needs attention shows its first 10 items with `attentionCount` the total, and `--attention-limit` and `--attention-next-token` page through the rest; `--json` prints `{ok, result}`, the envelope the hosted `papyrus` tool returns. With several signed-in sites name one with `--site`; `papyrus sites list` shows them. See `docs/automations.md`, "Today".
-- `papyrus whoami --no-renew` and `papyrus whoami` always list every signed-in site, whatever `PAPYRUS_SITE` says.
+- `papyrus whoami --no-renew` (command line only) and `papyrus whoami` (command line only) always list every signed-in site, whatever `PAPYRUS_SITE` says.
 - Choose the site for a command with `PAPYRUS_SITE=host`, or a leading `papyrus --site host <group> <command>` (only the leading position; a trailing `--site` means something else for several commands). With several sites signed in and none chosen, the CLI lists them and stops; it never guesses.
 - A signed-in editor needs no `amplify_outputs.json`, no `AWS_PROFILE` and no endpoint variable. Run from any folder outside a Papyrus checkout (inside one, the root guard stops a different install; `--allow-cross-root` overrides it on purpose).
 - Set `PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300` before any write. The default is 30 seconds, and a write that times out has an unknown outcome (see the safe re-run rule below).
 
 ## The two lanes
-| | Editor lane (signed in with `papyrus login`; the default) | Operator lane (AWS credentials, named with `papyrus --auth iam` or `PAPYRUS_GRAPHQL_AUTH=iam`) |
+| | Editor lane (signed in with `papyrus login` (command line only); the default) | Operator lane (AWS credentials, named with `papyrus --auth iam` or `PAPYRUS_GRAPHQL_AUTH=iam`) |
 | --- | --- | --- |
 | Who | A person or an agent working inside a person's session | Operators and scheduled jobs |
 | Needs | `papyrus login SITE` | `AWS_PROFILE`, an `amplify_outputs.json` or `PAPYRUS_GRAPHQL_ENDPOINT` |
@@ -56,11 +56,13 @@ The editor lane is the default. The operator lane is used only when named: `papy
 When the operator lane fails with `Error when retrieving token from sso: Token has expired and refresh failed` while `aws sts get-caller-identity` works for the same profile, the CLI and the AWS library this tool uses keep their SSO tokens in different files under `~/.aws/sso/cache`. Fix it on the machine, in the profile, not in the tool: add `credential_process = aws configure export-credentials --profile <profile>` under `[profile <profile>]` in `~/.aws/config`, or sign in again with `aws sso login --profile <profile>`. The tool prints both when it hits this.
 
 ## Write by default, and which commands cannot dry-run
-Mutation commands **write unless you pass `--dry-run`**. `--apply` is rejected ("no longer accepts --apply"). `--help` never writes: it is answered before anything runs.
+Mutation commands **write unless you pass `--dry-run`**, and refuse `--apply` ("no longer accepts --apply"). `--help` never writes: it is answered before anything runs.
 
-Commands that write with **no `--dry-run`** (their `--help` says `Writes: yes, immediately`): `papyrus knowledge concepts import-relation-types`, `papyrus system deployments start-rebuild`, `papyrus system deployments upload-preview`, `papyrus system pages project` (only `--reconcile` takes `--dry-run`), `papyrus stories fire-triggers`, `papyrus guidelines versions check` (it stores its result with the version), `papyrus ideas generate-from-digest` (it files the ideas it makes), `papyrus references add-to-local-pod`, `papyrus login` and `papyrus logout`. Never run one to see what it does. `--help` prints `Writes:` for every command; when it says `not stated`, assume the command writes immediately.
+The exception: a few command-line commands that change how far agents may go, or that undo or rewrite many records, are **a dry run unless you pass `--apply`**, and their `--help` says so. They are `papyrus procedures set-rung` (command line only), `papyrus procedures set-budget` (command line only), `papyrus knowledge runs undo` (command line only), `papyrus knowledge runs restore` (command line only), `papyrus knowledge concepts migrate-tags` (command line only), `papyrus knowledge concepts backfill-labels` (command line only) and the backfills that say so in their help. Run one without `--apply`, read what it would change, then repeat it with `--apply`.
 
-`papyrus system pages rerender --no-invalidate --dry-run` was seen to re-render the story's pages anyway on 5.100.0 (the flag is sent to the site's function, which acted on it). Preview a re-render with `papyrus system pages update-live --story LINEAGE --dry-run` instead.
+Commands that write with **no `--dry-run`** (their `--help` says `Writes: yes, immediately`): `papyrus knowledge concepts import-relation-types` (command line only), `papyrus system deployments start-rebuild` (command line only), `papyrus system deployments upload-preview` (command line only), `papyrus system pages project` (command line only) (only `--reconcile` takes `--dry-run`), `papyrus stories fire-triggers` (command line only), `papyrus guidelines versions check` (it stores its result with the version), `papyrus ideas generate-from-digest` (command line only) (it files the ideas it makes), `papyrus references add-to-local-pod` (command line only), `papyrus login` (command line only) and `papyrus logout` (command line only). Never run one to see what it does. `--help` prints `Writes:` for every command; when it says `not stated`, assume the command writes immediately.
+
+`papyrus system pages rerender --no-invalidate --dry-run` (command line only) was seen to re-render the story's pages anyway on 5.100.0 (the flag is sent to the site's function, which acted on it). Preview a re-render with `papyrus system pages update-live --story LINEAGE --dry-run` (command line only) instead.
 
 ## Timeouts and the safe re-run rule
 A write that prints `timed out` or `The read operation timed out` has an **unknown outcome**. Re-run the same command: `references create-from-catalog` derives the Reference id from the canonical URL, so a source already recorded is returned unchanged (printed as `already-existed` with its current status) and is not re-curated; links and stars are idempotent (the same link is reported, not duplicated). Do not change arguments between attempts. Do not re-run `stories create` blindly: it makes a new Story each time, so list first (`papyrus stories list --limit 5`).
@@ -74,7 +76,7 @@ Only these names exist; never invent one:
 | `tagged_with` | Story or Reference to a concept (`stories concepts link`, `references concepts link`) |
 | `uses_evidence` | Story to the Reference it uses (`stories references link`; roles `consulted`, `cited`, `based_on`) |
 
-Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`, `contradicts`) and A Reference's or Story's tag on a concept is always written as `tagged_with`. Rows written before 2026-11-09 may still carry the legacy name `related_to` (`stories list-link-problems` reports them as "legacy: migrate"; an operator moves them with `papyrus knowledge concepts migrate-tags`).
+Reference-to-Reference links take a predicate (`related_to`, `cites`, `supports`, `contradicts`) and A Reference's or Story's tag on a concept is always written as `tagged_with`. Rows written before 2026-11-09 may still carry the legacy name `related_to` (`stories list-link-problems` reports them as "legacy: migrate"; an operator moves them with `papyrus knowledge concepts migrate-tags` (command line only)).
 
 ## When in doubt
 1. Add `--dry-run` if the usage shows it.

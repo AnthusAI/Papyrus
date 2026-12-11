@@ -2,7 +2,7 @@
 name: editorial-copyedit-cycle
 description: >
   Copy-edit Papyrus articles against the site's editorial policies with Humanus:
-  `papyrus guidelines checks run` (rule and judgment lanes), `papyrus guidelines rewrites suggest`
+  `papyrus guidelines checks run` (command line only) (rule and judgment lanes), `papyrus guidelines rewrites suggest` (command line only)
   (rewrite options), a person's choice, then a new Papyrus version and, when
   authorized, a publish. Use when someone asks to check, lint, proofread or
   copy-edit a draft or recently published articles, to find AI-writing tells or
@@ -14,7 +14,7 @@ metadata:
 
 # Editorial copy-edit cycle
 
-> **CLI syntax:** the exact `papyrus` commands for this work, with the flags each takes, are in [agent-cli-guide.md](../../agent-cli-guide.md) (or run `papyrus guide`). `papyrus <group> <command> --help` prints a command's real usage, its lane and whether it writes. Do not guess a flag.
+> **CLI syntax:** the exact `papyrus` commands for this work, with the flags each takes, are in the guides: `papyrus guide --list`, then `papyrus guide check-a-draft`. `papyrus <group> <command> --help` prints a command's real usage, its lane and whether it writes. Do not guess a flag.
 
 Articles live in the site's **newsroom backend** (AppSync and DynamoDB in AWS),
 not in Git. A site repository holds settings only. If a site repository still
@@ -153,12 +153,12 @@ article editor.
    `humanus check --draft draft.md --pack candidate.json --language en` (the pack needs
    `language` too) and show the person the
    hits. Only after approval, add it to the site:
-   `papyrus guidelines add-policies --file candidate.json --dry-run`, then without
+   `papyrus guidelines add-policies --file candidate.json --dry-run` (command line only), then without
    `--dry-run`.
 
 ## Save and publish
 
-**Required:** after each `save-version`, show the editor the console link of the version you saved (the `console ... story` row, or `papyrus links --story LINEAGE --version N`) before you ask to publish. Say so if the link is unavailable or unopened; never guess one. See [docs/console-links.md](../../../../../docs/console-links.md).
+**Required:** after each `papyrus stories save-revision`, show the editor the console link of the version you saved (the `console ... story` row, or `papyrus links --story LINEAGE --version N`) before you ask to publish. Say so if the link is unavailable or unopened; never guess one.
 
 - **Save** each edited article as a new version. The original version is kept,
   and the front matter carries over:
@@ -168,7 +168,7 @@ article editor.
     --reason "<what changed; who approved>" --author-label "AI" --dry-run
   ```
 
-  `save-version` writes unless `--dry-run` is passed. Run the dry run first, then
+  `papyrus stories save-revision` writes unless `--dry-run` is passed. Run the dry run first, then
   the real save. Every save checks the new version. If that check fails (for
   example an authorization error under IAM), the save still stands. Re-run
   `papyrus guidelines versions check --item <lineage>-vN` from a signed-in session.
@@ -189,12 +189,12 @@ article editor.
 
 ## Policies
 
-- `papyrus guidelines show-policy-pack [--section <section>]` prints the composed policy pack.
-- `papyrus guidelines import-style-profile --profile publications/<pub>/style-profile.yml`
+- `papyrus guidelines show-policy-pack [--section <section>]` (command line only) prints the composed policy pack.
+- `papyrus guidelines import-style-profile --profile publications/<pub>/style-profile.yml` (command line only)
   turns a legacy style profile's lexicon, banned phrases, patterns, checks and
   guidance into publication policies (`--replace` overwrites policies with the
   same key).
-- `papyrus guidelines add-policies --file pack.json [--dry-run]` creates or
+- `papyrus guidelines add-policies --file pack.json [--dry-run]` (command line only) creates or
   versions policies from a policy pack, including judgment questions.
 - New policies, the AI-writing tells starter pack, drafted judgment questions and
   recalibration from editors' decisions are also in Administration → Editorial

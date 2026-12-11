@@ -2,7 +2,7 @@ Feature: Skills come from one place
   Each skill exists once, in the Papyrus package: `src/papyrus_content/data/skills/<name>/SKILL.md` and its supporting files. An editor's agent reads it with
   `skills list` and `skills show` on the papyrus tool or on the command line, a procedure agent loads the same folder, and the repository's own agents reach
   the editors' skills through links into it. A skill's front matter says who it is for: `editor` skills are served to connected agents, `agent` skills are
-  loaded by procedure agents and never served. The checks that read every skill fail on a command it teaches that does not exist.
+  loaded by procedure agents and never served. The checks that read every skill fail on a command it teaches that does not exist (the guidance chapter has the rest of those checks).
 
   Scenario: An editor's agent lists the skills over MCP
     Given a staff member is connected to a site's MCP server
@@ -44,7 +44,7 @@ Feature: Skills come from one place
     When the skill checks run
     Then they fail and name the skill and the line
 
-  Scenario: An editor skill cannot use an operator command
+  Scenario: An editor skill must say when a command runs only on the command line
     Given a skill whose audience is editor contains a "papyrus system" command that MCP does not serve
     When the skill checks run
     Then they fail and name the skill and the command
