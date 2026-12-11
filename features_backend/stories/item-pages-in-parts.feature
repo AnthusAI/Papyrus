@@ -49,3 +49,15 @@ Feature: The item-pages pass is done in parts, so no publish waits behind it
     When the first story's build runs in a fifteen-minute function
     Then it builds the first two stories and leaves the third queued
     And a fresh function is asked to go on with it
+
+  Scenario: The pass's own task builds the stories already queued before it
+    Given a site that keeps build records, with an item-pages pass waiting
+    And a story queued after it
+    When the pass's own task runs
+    Then the story is built first and the pass after it
+
+  Scenario: A part that fails is asked for again as the pass
+    Given a site that keeps build records, with an item-pages pass waiting
+    And the next item-pages part fails
+    When the queue is built
+    Then the pass is asked for again as an item-pages task, never as a story

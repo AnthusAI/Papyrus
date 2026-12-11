@@ -655,7 +655,9 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
             raise
         except Exception as error:  # noqa: BLE001 - one story that fails must not stop the others; its job says why, and it is retried
             print(json.dumps({"event": "papyrus_publish_drain_failed", "itemId": item_id, "error": f"{type(error).__name__}: {error}"[:500]}))
-            schedule_projection_task({"task": "item", "itemId": item_id}, f"drain: {error}")
+            # The pass is retried as the pass: as a story task it would "build" an item named __item-pages__ and drop the rest of the pass.
+            retry = {"task": "item-pages"} if item_id == ITEM_PAGES_JOB else {"task": "item", "itemId": item_id}
+            schedule_projection_task(retry, f"drain: {error}")
     return built
 
 
@@ -710,14 +712,16 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
             done: set[str] = set()
             longest = 0.0
             if kind == "item-pages":
-                report = build_item_pages_job(client, context, jobs, job_id, task.get("exceptItemId"), deadline=deadline)
+                # Stories already queued are built first, as a drain builds them: a part runs to the deadline, so a publish queued behind it waits a part.
                 done.add(ITEM_PAGES_JOB)
+                built = drain_queue(client, context, jobs, deadline, done=done)
+                report = build_item_pages_job(client, context, jobs, job_id, task.get("exceptItemId"), deadline=deadline)
             elif kind == "item":
                 started = time.monotonic()
                 report = build_item_job(client, context, jobs, item_id, job_id, unpublished=bool(task.get("unpublished")), published=task.get(PUBLISHED_TASK_KEY))
                 longest = time.monotonic() - started
                 done.add(item_id)
-            built = drain_queue(client, context, jobs, deadline, done=done, longest=longest)
+            built += drain_queue(client, context, jobs, deadline, done=done, longest=longest)
     except ProjectionLeaseHeld:
         if jobs is not None and item_id:
             jobs.enqueue(item_id)   # whoever holds the lease builds it before letting go; this task's retry is the backstop
