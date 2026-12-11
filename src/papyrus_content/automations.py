@@ -282,6 +282,7 @@ def read_record(row: dict[str, Any]) -> dict[str, Any]:
         "supportNote": None if supported else NOT_SUPPORTED,
         "procedureKey": row.get("procedureKey"),
         "responsibility": row.get("responsibility") or registered_responsibility(row),
+        "adopted": bool(row.get("responsibility")),
         "definitionId": row.get("definitionId"), "definitionVersion": row.get("definitionVersion"), "definitionDigest": row.get("definitionDigest"), "definitionRetiredAt": row.get("definitionRetiredAt"),
         "definition": _parse(row.get("definition"), None),
         "inputTemplate": _parse(row.get("inputTemplate"), {}),

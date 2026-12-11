@@ -50,3 +50,10 @@ Feature: Adopting an automation onto a standing responsibility
     Given "distinctive.ttab" is adopted as "accept"
     When an admin changes the title of "distinctive.ttab"
     Then the automation's responsibility is "accept"
+
+  Scenario: An automation a definition registered, but nobody adopted, is adopted for real
+    Given "distinctive.ttab" was registered from an agent definition naming "research" and was never adopted
+    Then the automation is shown with responsibility "research" but not adopted
+    When an admin adopts "distinctive.ttab" as "research"
+    Then the automation's responsibility is "research"
+    And the automation is shown as adopted
