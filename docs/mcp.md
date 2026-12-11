@@ -33,13 +33,15 @@ Tenant-scoped sites (`PAPYRUS_TENANT_ID` set in `cms.environment`) get a narrowe
 
 ## Connect a site's MCP server
 
-Each site has its own MCP server and its own connector; there is no shared connector across sites. The server is `<console origin>/api/mcp`, over Streamable HTTP, with OAuth (authorization code and PKCE).
+Editors add a site's server to an AI tool by following [Connect your newsroom to Claude and other AI tools](mcp-connect.md), which has the steps for each tool, what is verified and what is not, and troubleshooting.
 
-**Any standard client: paste the server URL.** There are no client IDs to copy and nothing to register. A client that supports client ID metadata documents (CIMD, the registration method in MCP authorization 2026-07-28) identifies itself with an HTTPS URL it hosts, and the site reads its name and callbacks from there. In the client, add a remote MCP server (a custom connector in Claude, `claude mcp add --transport http papyrus-<site> https://<console origin>/api/mcp` in Claude Code, `url = "https://<console origin>/api/mcp"` in Codex, `serverUrl` in Antigravity) and sign in when it asks. Do not enter a client ID or secret. Papyrus has no dynamic client registration either, so a client that supports neither a metadata URL nor a pre-registered ID of its own cannot connect; ask its maker for CIMD support.
+Operator facts:
 
-Sign-in opens the site's consent page. It shows the app's name and the host its metadata document came from (the app describes itself, and the page says it is not verified), the callback address, and a warning when the callback is an app on your computer. Sign in to the newsroom with Google, check those, and Allow. A staff identity then lists exactly `papyrus` and `papyrus_write`; run `help` on `papyrus` first. A client the site cannot verify (no reachable document, a document that does not match, a callback it does not list) gets "This app could not be verified" and nothing is sent to it. The details are in [MCP OAuth](mcp-oauth.md#client-id-metadata-documents). A site whose console shares the public host forwards `/.well-known/oauth-*` and `/mcp/*` to the CMS at its edge ([infra/edge](../infra/edge/README.md)).
-
-**Existing connections** made under the earlier fixed client IDs (`claude`, `claude-code`, `codex`, `antigravity`) cannot refresh after this release. Remove the connector and add it again once; do not enter the old client ID.
+- Each site has its own server and its own connector; there is no shared connector across sites. The server is `<console origin>/api/mcp`, over Streamable HTTP, with OAuth (authorization code and PKCE).
+- Clients identify themselves with client ID metadata documents (CIMD) only. Papyrus has no dynamic client registration and no list of client IDs, so a client that supports neither a metadata URL nor a pre-registered ID of its own cannot connect. Details are in [MCP OAuth](mcp-oauth.md#client-id-metadata-documents).
+- Sign-in opens the site's consent page. A staff identity then lists exactly `papyrus` and `papyrus_write`. A client the site cannot verify gets "This app could not be verified" and nothing is sent to it.
+- A site whose console shares the public host forwards `/.well-known/oauth-*` and `/mcp/*` to the CMS at its edge ([infra/edge](../infra/edge/README.md)).
+- Connections made under the earlier fixed client IDs (`claude`, `claude-code`, `codex`, `antigravity`) cannot refresh. Remove the connection and add it again once.
 
 ## Configuration
 
