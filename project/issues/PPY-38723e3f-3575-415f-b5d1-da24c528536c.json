@@ -1,0 +1,20 @@
+{
+  "id": "PPY-38723e3f-3575-415f-b5d1-da24c528536c",
+  "title": "Abandoned picture upload slots leave a catalog row that nothing removes",
+  "description": "From #2479 (PPY-99b0d1): asking for an upload slot writes a small private catalog Item row (a storage path, no bytes) because the upload function accepts a file only for an Item that exists. If the person never uploads, nothing removes the row: Item has no TTL attribute. A failed check already deletes the file and marks the attachment deleted. Fix needs either a TTL on the slot row (schema change, release-order plan) or removal when the slot is used or expires, decided with the image epic. No sweep that scans the table (indexes over scans).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T10:17:14.409056Z",
+  "updated_at": "2026-12-11T10:17:14.409122Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

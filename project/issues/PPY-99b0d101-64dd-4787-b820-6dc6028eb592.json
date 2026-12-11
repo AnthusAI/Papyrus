@@ -18,9 +18,24 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e3798777-7552-4eac-815b-787c4023b7b8",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2479 (branch feature/PPY-99b0d1-picture-upload-candidates, commit 6b24f9f30). Not merged, not released. Both operations in the table, handlers, grammar verbs, Gherkin through grammar_cli and the tools function, docs and guide add-a-picture. 10 MB stays; reason and measurement beside the constant, plus a 100 MP pixel cap the measurement called for. No CDK or IAM change.",
+      "created_at": "2026-12-11T10:14:28.377670Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f5b78100-26a7-4fb6-8c6f-fa0a799de6a3",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2479 (branch feature/PPY-99b0d1-picture-upload-candidates, commit 6b24f9f30). Not merged, not released. Both operations in the table, handlers, grammar verbs, Gherkin through grammar_cli and the tools function, docs and guide add-a-picture. 10 MB stays; reason and measurement beside the constant, plus a 100 MP pixel cap the measurement called for. No CDK or IAM change.",
+      "created_at": "2026-12-11T10:14:36.661092Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T09:40:40.427288Z",
-  "updated_at": "2026-12-11T09:42:41.098775Z",
+  "updated_at": "2026-12-11T10:14:36.661464Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
