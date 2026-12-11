@@ -19,10 +19,17 @@
       "text": "Ryan 2026-12-10: 'we can also parallelize our test suite to aggressively compute it as quickly as possible in wall clock time.' Decision: the local run optimizes for wall-clock time. All groups run at once (pytest -n auto, behave one process per core through behave_side_by_side, npm test with concurrency = cores, typecheck and checks jobs alongside), sized so the machine isn't oversubscribed (first local run hit load 94 on 10 cores with unit and behave both at full width). Measure and tune worker counts per group, and report the wall-clock time against hosted CI. Each worktree needs node_modules linked from the main checkout and the shared venv; the script sets that up itself.",
       "created_at": "2026-12-10T23:13:13.470720Z",
       "comment_type": "default"
+    },
+    {
+      "id": "918dc973-3a81-4a98-ba7c-5b5bef0c2902",
+      "author": "home",
+      "text": "Measured Dec 11 (112 finished tests runs since Dec 9): wall clock 8 min when runners are idle; median 18, p90 45, max 77 min. 86 more runs were cancelled by newer pushes. Each run is ~12 jobs, so two or three concurrent PRs fill the hosted runner allowance and the rest queue. Next: scripts/ci-local (local wall-clock measurement), then the option for Ryan.",
+      "created_at": "2026-12-11T09:13:28.315652Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T23:12:33.071141Z",
-  "updated_at": "2026-12-11T09:08:10.380571Z",
+  "updated_at": "2026-12-11T09:13:28.315898Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
