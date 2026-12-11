@@ -1,0 +1,24 @@
+{
+  "id": "PPY-2381360e-140a-4319-a45d-ec11b4c4a4bd",
+  "title": "Refusals for provenance, lane and sign-in carried the command's usage, not how to fix them",
+  "description": "Ryan, 2026-12-11, 6.12.0: with PAPYRUS_PROVENANCE missing modelVersionStatus the message is clear but usage repeats the command's syntax. Cause: every refusal took usage_line(verb) (grammar_cli._failure; mcp_tools for invalid_provenance), which fixes a call that is wrong in itself, not a refusal of something else. Fix: invalid_provenance usage is the full agent declaration (CLI export; hosted: provenance argument or X-Papyrus-Provenance header) with papyrus guide provenance; an operator command without --auth iam gets papyrus --auth iam <usage>; a directory's unsigned site gets papyrus login HOST; no site at all is now a not_signed_in envelope (it was plain text even with --json) with papyrus login <site>.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-439a1a15-2e2c-4b1a-a515-fbd1ce484e36",
+  "labels": [
+    "mcp",
+    "cli",
+    "guidance"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T20:33:47.199742Z",
+  "updated_at": "2026-12-11T20:33:47.365824Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

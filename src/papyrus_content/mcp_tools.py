@@ -204,7 +204,9 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
         try:
             actor = declaration(arguments.get("provenance"), agent_only=principal.is_agent)
         except ValueError as error:
-            return CommandLineError("invalid_provenance", str(error), usage_line(verb)).envelope()
+            from .story_provenance import provenance_usage
+
+            return CommandLineError("invalid_provenance", str(error), provenance_usage("mcp")).envelope()   # the usage says how to fix the declaration
         if actor["actorKind"] == "agent" and not principal.is_agent:
             from dataclasses import replace
 
