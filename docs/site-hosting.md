@@ -811,7 +811,7 @@ hand-written `amplify.yml` must export it (`-e '^PAPYRUS_SITE_ORIGIN='`, as the 
 headers. Unset, the routes answer `503 site_origin_not_configured`, except under `next dev`
 (SITE_ENV development, NODE_ENV not production) on a loopback host, which uses the request origin.
 
-Sites behind their own edge (an own CloudFront distribution, no Amplify domain association) set `cms.siteOrigin` in `site.json` so the app shell exports their public origin, for example `https://shipped.anth.us`; it is rejected together with `cms.domainName`.
+Sites behind their own edge (an own CloudFront distribution, no Amplify domain association) set `cms.siteOrigin` in `site.json` so the app shell exports their public origin, for example `https://shipped.anth.us`; it is rejected together with `cms.domainName`. A staging host on that edge is `cms.stagingSiteOrigin` (for example `https://staging.p.apyr.us`): the staging branch's `PAPYRUS_SITE_ORIGIN`, `NEXT_PUBLIC_PAPYRUS_STAGING_URL` and the `StagingOrigin` output use it, and it joins the OAuth redirect list. Without it, staging is the Amplify default domain. The edge stack owns that host's certificate, alias and DNS records; a staging rebuild after the next production backend deploy picks up the new sign-in callback (PPY-a70cae).
 
 Moving a site off the old Secrets Manager sealing secret (`ProspectusSessionSealingSecret`,
 variable `PAPYRUS_PROSPECTUS_SESSION_SECRET_ARN`) is a one-time sign-out: there is no
