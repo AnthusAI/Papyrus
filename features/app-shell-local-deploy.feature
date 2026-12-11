@@ -13,6 +13,12 @@ Feature: Deploy the app-shell stack from a local checkout behind the typed chang
     And nothing executes until the operator types the change set name back exactly
     And afterwards only the names of the stack outputs are printed, never their values
 
+  Scenario: The site's private chat data stack goes through the same gate
+    Given a site whose site.json has an enabled chat block
+    When they run the app-shell-local command with --part chat and the chat stack's name
+    Then the chat stack is synthesized with papyrus-infra synth --part chat and deployed through the same change set table and typed name
+    And without --part the command synthesizes the app shell as before
+
   Scenario: A wrong entry, an empty answer or end of input aborts
     Given the change set is printed and waiting for the operator
     When the operator types any other text, presses return with nothing, or the input ends

@@ -1095,8 +1095,9 @@ def discard_change_set(ctx: Context, stack: str, change_set: str) -> None:
         pass
 
 
-def app_shell_local(ctx: Context, stack_name: str, site: str, out_dir: Path, cwd: Path | None = None) -> str:
+def app_shell_local(ctx: Context, stack_name: str, site: str, out_dir: Path, cwd: Path | None = None, part: str = "shell") -> str:
     """The app-shell CDK stack, deployed by a person at a terminal through a CloudFormation change set that is shown and typed back.
+    `part="chat"` deploys the site's private chat data stack (`papyrus-infra synth --part chat`) through the same gate instead.
 
     The caller has already done the local preflight (terminal, account, fresh checkout). Order: synthesize with `papyrus-infra synth` (no AWS), refuse any
     assembly that is not exactly the one expected stack, let the CDK publish its assets and create the change set WITHOUT executing it
@@ -1105,7 +1106,7 @@ def app_shell_local(ctx: Context, stack_name: str, site: str, out_dir: Path, cwd
     if ctx.confirm is None:
         raise Stop("the app-shell deploy has no confirmation to ask: it never runs without a person typing the change set name")
     cloud, run = ctx.cloud, ctx.runner
-    synth = run(["npx", "papyrus-infra", "synth", "--site", site, "--out", str(out_dir)], cwd=cwd)
+    synth = run(["npx", "papyrus-infra", "synth", "--site", site, *(["--part", "chat"] if part == "chat" else []), "--out", str(out_dir)], cwd=cwd)
     if synth.returncode != 0:
         raise Stop(f"papyrus-infra synth failed (exit {synth.returncode}); nothing was deployed")
     problem = manifest_checker().check(out_dir, stack_name)
@@ -1417,7 +1418,7 @@ def app_shell_local_command(args, root: Path) -> int:
     scratch = None if args.out else Path(tempfile.mkdtemp(prefix="app-shell-cdk-out-"))
     out_dir = Path(args.out).resolve() if args.out else scratch
     try:
-        app_shell_local(ctx, args.stack_name, str(site), out_dir, cwd=root)
+        app_shell_local(ctx, args.stack_name, str(site), out_dir, cwd=root, part=args.part)
     except Stop as stop:
         print(f"::error::STOPPED, nothing executed: {stop}")
         return 2
@@ -1472,6 +1473,7 @@ def main(argv: list[str] | None = None) -> int:
     shell.add_argument("--region", help="default: aws.region of the site file, then us-east-1")
     shell.add_argument("--allowed", type=Path, default=None, help="allowed-changes.json (default: the one next to this script)")
     shell.add_argument("--out", help="keep the synthesized cloud assembly here (default: a temporary directory that is removed)")
+    shell.add_argument("--part", choices=["shell", "chat"], default="shell", help="chat: the site's private chat data stack (its chat block's stack name) instead of the app shell")
     args = parser.parse_args(argv)
     if args.command == "app-shell-local":
         return app_shell_local_command(args, Path.cwd().resolve())

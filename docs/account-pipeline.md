@@ -434,7 +434,7 @@ The app-shell CDK stack is deployed by the same gate (story PPY-c22f15). It is a
 python $PAPYRUS/infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name <the app-shell stack> --profile <profile>
 ```
 
-`--stack-name` is the CloudFormation stack name `infra/site.json` produces, the same value the workflow's `stack-name` input takes. There is no `--yes`, no `--force` and no non-interactive path, and the command is not an `npm` script or a `papyrus-infra` command: `papyrus-infra deploy` is the unattended deploy of an Amplify build, and keeping one implementation of the review and the confirmation means the Python deployer is the only entry point. `npm run deploy` in `infra/amplify-app-shell` now refuses and points here.
+`--stack-name` is the CloudFormation stack name `infra/site.json` produces, the same value the workflow's `stack-name` input takes. `--part chat` deploys the site's private chat data stack (`papyrus-infra synth --part chat`, the stack named by its `chat` block) through the same gate; see `docs/private-newsroom-chat-per-site.md`. There is no `--yes`, no `--force` and no non-interactive path, and the command is not an `npm` script or a `papyrus-infra` command: `papyrus-infra deploy` is the unattended deploy of an Amplify build, and keeping one implementation of the review and the confirmation means the Python deployer is the only entry point. `npm run deploy` in `infra/amplify-app-shell` now refuses and points here.
 
 In order:
 
