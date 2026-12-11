@@ -118,6 +118,13 @@ Feature: Bots act as a story moves between stages
     And a second look at the same completed run starts nothing more
     And a run that failed fires no trigger
 
+  Scenario: A completed run that names a story that does not exist raises a flag on the story it saved
+    Given a story in the reporting stage and the fact-check and copy-edit bots
+    And a procedure run started by a monitor created that story through a tool, so nothing delivered its triggers
+    When the run completes naming a story that does not exist
+    Then no bot procedure starts
+    And exactly one flag review request on the story says "does not exist"
+
   Scenario: At the hop limit nothing starts and a hard gate is raised once
     Given a story in the copywriting stage and a copywriting bot limited to 2 hops
     When the story has already had 2 bot hops
