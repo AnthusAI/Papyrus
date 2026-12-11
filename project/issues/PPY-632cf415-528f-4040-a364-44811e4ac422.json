@@ -1,0 +1,20 @@
+{
+  "id": "PPY-632cf415-528f-4040-a364-44811e4ac422",
+  "title": "A site in a deployment account that moves to AgentCore gets the agent runtime in its own account",
+  "description": "Left open by PPY-31e4dd. A deployment account (another organisation, a client) now gets the procedure runner and the monitoring table from its own account pipeline. The agent runtime (infra/agent-runtime, PPY-7657b1) is not deployed there: the runner reads /papyrus/agent-runtime/switch, and while it does not exist every wake runs in the Lambda (agentcore_host.py), so no site needs it until it moves. Needed before a site in such an account moves: the runtime template as an account stack (its CodeBucket is the papyrus-monitoring bucket today; a deployment account needs a bucket of its own or the CDK assets bucket), the zip build as a papyrus: build, the baseline rights for bedrock-agentcore under AllowSharedServices, and the Sites list in the deployment's config.\n\n```gherkin\nFeature: A deployment account runs its switched sites on its own agent runtime\n  Scenario: A site in a deployment account moves to AgentCore\n    Given a deployment account with the runner from its own pipeline\n    When its config names the site in the runtime stack's Sites\n    Then its pipeline creates the runtime in that account and writes the switch\n    And the site's wakes run there, and nothing is read from another account\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-9bd776ab-8690-4a0a-8007-ad062adbefa8",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T12:58:13.525297Z",
+  "updated_at": "2026-12-11T12:58:13.525341Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
