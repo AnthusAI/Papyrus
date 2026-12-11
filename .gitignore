@@ -2,7 +2,7 @@
 .env*
 !.env.example
 .next/
-node_modules/
+node_modules
 .npm/
 out/
 dist/
@@ -49,7 +49,7 @@ dist-packages/
 
 .next-3001/
 cdk.out/
-infra/amplify-app-shell/node_modules/
+infra/amplify-app-shell/node_modules
 infra/amplify-app-shell/cdk.out/
 infra/scheduled-jobs/node_modules
 infra/scheduled-jobs/cdk.out/
