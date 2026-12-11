@@ -205,9 +205,9 @@ Feature: A site's design system is backend data, published from the site's repos
   Scenario: The commands document themselves
     When an agent runs "papyrus figures publish-design-system --help"
     Then the command succeeded
-    And the printed text contains "--reason TEXT"
+    And the printed text contains "--reason VALUE"
     And the printed text contains "--dry-run"
-    And the printed text contains "requireDarkFigures"
+    And the printed text contains "requires dark figures"
     When an agent runs "papyrus figures --help"
     Then the printed text contains "design show"
     And the printed text contains "download-design-system"
