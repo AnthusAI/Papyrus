@@ -277,14 +277,14 @@ def test_a_staff_call_to_a_removed_named_tool_is_forbidden_and_names_the_two_too
         call_tool(PRINCIPAL, "stories_show", {"lineageId": "s1"}, staff=Recorder())
 
 
-def test_meta_carries_the_runnable_card_commands_for_stories_show_and_references_show_only():
-    from .mcp_tools import CARD_COMMANDS
+def test_meta_names_the_view_and_carries_the_runnable_view_commands_for_the_verbs_that_name_one():
+    from .mcp_tools import VIEW_COMMAND_WORDS
 
     staff = Recorder()
-    for command in ("stories show s1", "references show r1"):
+    for command, view in (("stories show s1", "story"), ("references show r1", "reference"), ("today", "queue"), ("reviews list --subject-type story --subject-id s1", "queue")):
         meta = {}
-        assert call_tool(PRINCIPAL, "papyrus", {"command": command}, staff=staff, meta=meta)["ok"] is True
-        assert meta == {"papyrus": {"availableCommands": list(CARD_COMMANDS)}}
+        assert call_tool(PRINCIPAL, "papyrus", {"command": command}, staff=staff, meta=meta)["ok"] is True, command
+        assert meta == {"papyrus": {"view": view, "availableCommands": list(VIEW_COMMAND_WORDS)}}, command
     for command in ("stories evidence list s1", "stories versions list s1", "help"):
         meta = {}
         call_tool(PRINCIPAL, "papyrus", {"command": command}, staff=staff, meta=meta)
@@ -327,7 +327,8 @@ def test_the_write_tools_description_names_only_verbs_that_exist_and_write():
     assert all(BY_PATH[tuple(words.split())].access == "write" for words in examples)
 
 
-def test_a_card_command_is_a_verb_marked_card():
-    from .mcp_tools import CARD_COMMANDS
+def test_a_verb_that_names_a_view_names_one_the_registry_serves():
+    from .mcp_tools import VIEW_COMMANDS, VIEW_VERBS
 
-    assert CARD_COMMANDS == tuple(verb.words for verb in GRAMMAR if verb.card) and len(CARD_COMMANDS) == 11
+    assert {" ".join(path): view for path, view in VIEW_VERBS.items()} == {"stories show": "story", "references show": "reference", "today": "queue", "reviews list": "queue"}
+    assert set(VIEW_VERBS.values()) == set(VIEW_COMMANDS)

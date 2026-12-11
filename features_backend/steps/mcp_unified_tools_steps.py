@@ -206,19 +206,20 @@ def unknown_site(context):
     assert error(context)["code"] == "unknown_site"
 
 
-@then("the result carries the commands the card may offer, in the site's words")
-def card_commands(context):
+@then('the result names the view "story" and carries the commands the view may offer, in the site\'s words')
+def story_view_commands(context):
+    assert context.result["_meta"]["papyrus"]["view"] == "story"
     offered = context.result["_meta"]["papyrus"]["availableCommands"]
     assert {"stories show", "stories procedure show", "references approve", "references reject", "references set-rating", "reviews answer"} <= set(offered), offered
 
 
 @then("a result that is not a Story or a Reference carries none")
-def no_card_commands(context):
+def no_view_commands(context):
     call(context, "papyrus", command="help")
     assert "_meta" not in context.result
 
 
-@then("the card commands include no Reference or review command")
-def tenant_card_commands(context):
+@then("the view commands include no Reference or review command")
+def tenant_view_commands(context):
     offered = context.result["_meta"]["papyrus"]["availableCommands"]
     assert "stories show" in offered and not [words for words in offered if words.startswith(("references ", "reviews "))], offered

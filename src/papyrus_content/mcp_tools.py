@@ -162,14 +162,19 @@ def _normal_site(name: str) -> str:
     return name.strip().lower().rstrip(".")
 
 
-#: The verbs whose result the MCP Apps card renders, and the commands the card may offer (the verbs marked ``card``).
-CARD_VERBS = {("stories", "show"), ("references", "show")}
-CARD_COMMANDS = tuple(verb.words for verb in GRAMMAR if verb.card)
+#: The views an MCP Apps host can draw (the files of lib/mcp/views) and the command words each may send. A verb that names a view (``Verb.view``) has its result drawn by it.
+VIEW_COMMANDS = {
+    "story": ("stories show", "stories evidence list", "stories procedure show", "stories set-rating", "references show", "reviews list", "reviews answer"),
+    "reference": ("references show", "references approve", "references reject", "references set-rating", "stories show"),
+    "queue": ("today", "reviews list", "reviews answer", "stories list", "stories show", "references show"),
+}
+VIEW_VERBS = {verb.path: verb.view for verb in GRAMMAR if verb.view}
+VIEW_COMMAND_WORDS = tuple(dict.fromkeys(words for words_of_view in VIEW_COMMANDS.values() for words in words_of_view))
 
 
-def card_commands(staff: Any) -> list[str]:
-    """The card commands this site runs, for the card to decide which buttons to draw."""
-    return [words for words in CARD_COMMANDS if _runnable(BY_PATH[tuple(words.split())], staff)]
+def view_commands(staff: Any) -> list[str]:
+    """The view commands this site runs, for a view to decide which controls to draw."""
+    return [words for words in VIEW_COMMAND_WORDS if _runnable(BY_PATH[tuple(words.split())], staff)]
 
 
 def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff: Any, meta: dict | None = None) -> dict:
@@ -212,6 +217,6 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
         except AttributeError:
             pass
         raise
-    if meta is not None and verb.path in CARD_VERBS:
-        meta["papyrus"] = {"availableCommands": card_commands(staff)}
+    if meta is not None and verb.view:
+        meta["papyrus"] = {"view": verb.view, "availableCommands": view_commands(staff)}
     return {"ok": True, "result": result}

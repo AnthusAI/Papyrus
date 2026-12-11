@@ -30,6 +30,7 @@ Two tools, one command grammar, acting with the person's authority.
 - [One command line gives the same result on the command line and on the papyrus tool](cli-mcp-parity.feature)
 - [Site tools act with the authority of the person behind them](mcp-domain-tools.feature)
 - [Agents ask which site they are on and what needs a person today](mcp-sites-and-today.feature)
+- [The papyrus tool names the view that draws its result](mcp-views.feature)
 - [Agents run automation and distribution through the grammar](mcp-unified-automation.feature)
 - [Agents work with pictures, figures and guidelines](mcp-visual-commands.feature)
 - [Skills come from one place](skills-one-source.feature)

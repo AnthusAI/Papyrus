@@ -110,7 +110,7 @@ def review_line(request: Mapping[str, Any], time_zone: str, day: str) -> dict[st
         "kind": "review", "id": request["id"], "mode": mode, "modeWords": MODE_WORDS.get(str(mode), str(mode)),
         "mark": FLAG_MARK if mode == "flag" else QUESTION_MARK, "reason": request.get("reason") or "", "ask": request.get("ask") or None,
         "subject": dict(request.get("subject") or {}), "subjectWords": _rating_rows_words(request) or _subject_words(request.get("subject") or {}),
-        "raisedBy": request.get("raisedBy"), "raisedAt": request.get("raisedAt"),
+        "raisedBy": request.get("raisedBy"), "raisedAt": request.get("raisedAt"), "revision": request.get("updatedAt"),
         "deadline": request.get("deadline") or None, "deadlineLocal": local_time(request.get("deadline"), time_zone, day),
         "action": {"kind": action, "words": ACTIONS[action], "requestId": request["id"],
                    "command": f"papyrus reviews show --id {request['id']}" if action == "open" else f"papyrus reviews answer --id {request['id']} --decision approve|reject"},

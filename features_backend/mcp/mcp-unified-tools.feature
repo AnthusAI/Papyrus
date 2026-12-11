@@ -87,13 +87,13 @@ Feature: Agents use one command grammar through two tools
     When the editor runs "help --site other.example" on papyrus
     Then the answer is the error "unknown_site"
 
-  Scenario: A Story read tells the card which commands the site runs
+  Scenario: A Story read tells the view which commands the site runs
     Given an editor connected to a site with MCP
     When the editor runs "stories show story-1" on papyrus
-    Then the result carries the commands the card may offer, in the site's words
+    Then the result names the view "story" and carries the commands the view may offer, in the site's words
     And a result that is not a Story or a Reference carries none
 
-  Scenario: A site that does not offer a command does not let the card offer it
+  Scenario: A site that does not offer a command does not let a view offer it
     Given an editor connected to a tenant-scoped site without a single-publication declaration
     When the editor runs "stories show story-1" on papyrus
-    Then the card commands include no Reference or review command
+    Then the view commands include no Reference or review command
