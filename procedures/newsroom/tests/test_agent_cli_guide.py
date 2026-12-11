@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 from papyrus import cli
-from papyrus.operator.command_usage import _ENTRIES, usage_for_path
 from papyrus.operator.help_dispatch import all_routes, answer_help, route_tree
 from papyrus_content import agent_guide
 
@@ -82,10 +81,9 @@ def usage_text(path: list[str]) -> str:
 
     if path == ["guide"]:
         return GUIDE_USAGE
-    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH and (not BY_PATH[tuple(path)].cli_function or BY_PATH[tuple(path)].options is not None):
+    if path[0] in CLI_GROUPS and tuple(path) in BY_PATH:
         return usage_line(BY_PATH[tuple(path)], True)
-    entry = usage_for_path(path)
-    return entry.render() if entry is not None else ""
+    return ""
 
 
 def flags_of(tokens: list[str]) -> list[str]:
@@ -124,8 +122,8 @@ def test_every_fenced_command_exists_with_the_flags_it_uses(name, number, pendin
     assert usage, f"line {number}: `{' '.join(path)}` prints no usage"
     from papyrus_content.command_registry import BY_PATH
 
-    if path[0] in {verb.noun for verb in BY_PATH.values() if verb.cli_function} and BY_PATH.get(tuple(path)) is not None and BY_PATH[tuple(path)].cli_function:
-        return   # a command-line command passes its words through to the function it wraps; its flags are in its help text
+    if path[0] in {verb.noun for verb in BY_PATH.values() if verb.cli_function} and BY_PATH.get(tuple(path)) is not None and BY_PATH[tuple(path)].cli_function and BY_PATH[tuple(path)].options is None:
+        return   # a command-line command that is not typed yet passes its words through to the function it wraps; its flags are in its help text
     for flag in flags_of(tokens[len(path):]):
         if flag in GLOBAL_FLAGS:
             continue
@@ -154,11 +152,12 @@ def test_pending_marks_and_the_pending_list_agree():
 def test_every_task_section_is_listed_and_every_recipe_pointer_exists():
     names = {name for name, _, _ in agent_guide.sections()}
     assert {"find", "write-story", "publish", "checks", "ideas", "announcement-commands", "troubleshooting", "not-built"} <= names
+    from papyrus_content.command_registry import GRAMMAR
     from papyrus_content.grammar_help import guide_topics
 
     every = names | {topic["name"] for topic in guide_topics()}
-    for path, entry in _ENTRIES.items():
-        assert not entry.guide or entry.guide in every, f"{path} points at a guide that does not exist: {entry.guide}"
+    for verb in GRAMMAR:
+        assert not verb.guide or verb.guide in every, f"papyrus {verb.words} points at a guide that does not exist: {verb.guide}"
 
 
 def run_help(args: list[str]) -> tuple[int, str, str]:
@@ -188,14 +187,6 @@ def test_every_route_prints_real_help(route):
         assert len(out.strip().splitlines()) >= 3
 
 
-def test_the_usage_table_names_only_real_routes():
-    from papyrus_content.command_registry import BY_PATH
-
-    leaves = {" ".join(route) for route in ROUTES}
-    for path in _ENTRIES:
-        assert path in leaves or path in {"guide"} or tuple(path.split()) in BY_PATH, f"command_usage.py describes `papyrus {path}`, which is not a route"
-
-
 def test_the_priority_commands_document_their_real_flags():
     required = {
         "references make-catalog": ["--input", "--output"],
@@ -218,7 +209,9 @@ def test_the_priority_commands_document_their_real_flags():
 
 
 def test_a_command_with_no_dry_run_says_it_writes_immediately():
-    text = usage_text("knowledge concepts import-relation-types".split())
+    from papyrus_content.grammar_help import render_help
+
+    text = render_help(("knowledge", "concepts", "import-relation-types"), lambda verb: True, surface="cli")
     assert "NO --dry-run" in text
     assert "NO --dry-run" not in usage_text(["stories", "create"])
 

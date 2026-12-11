@@ -488,11 +488,10 @@ def test_the_command_takes_only_its_flags(site):
 
 
 def test_the_group_is_routed_and_documented():
-    from papyrus.operator.command_usage import GROUP_ORDER
     from papyrus.operator.help_dispatch import route_tree
 
     from papyrus_content.command_registry import BY_PATH
 
     assert "account" not in route_tree()   # it is the grammar's, under system
-    assert set(GROUP_ORDER["system account"]) == {"plan", "apply", "write-stacks-file"}
-    assert all(("system", "account", name) in BY_PATH for name in GROUP_ORDER["system account"])
+    account_commands = {words[2] for words in BY_PATH if words[:2] == ("system", "account")}
+    assert account_commands == {"plan", "apply", "write-stacks-file"}

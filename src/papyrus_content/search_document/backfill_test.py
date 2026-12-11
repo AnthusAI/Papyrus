@@ -71,3 +71,16 @@ def test_rebuild_writes_the_built_marker_last_and_a_second_run_writes_nothing():
     s3.puts.clear()
     counts = rebuild(client, w, dry_run=False, corpus_ids=["knowledge-corpus-x"], reference_text=lambda row: "text")
     assert counts["storiesWritten"] == 0 and counts["referencesWritten"] == 0 and s3.puts == [store.BUILT_KEY]
+
+
+def test_a_site_with_no_tenant_id_rebuilds_and_its_stream_consumer_takes_a_story_with_no_tenant():
+    from .fakes import record
+    from .stream import stream_handler
+
+    client = fixture()
+    assert getattr(client, "tenant_id", None) is None   # the rebuild asks for the stage and status partitions as they are, with no tenant prefix
+    w, _ = writer()
+    counts = rebuild(client, w, dry_run=False, corpus_ids=["knowledge-corpus-x"], reference_text=lambda row: "text")
+    assert counts["stories"] == 3 and counts["references"] == 2
+    assert stream_handler({"Records": [record("Item", None, story_row("s9", title="New"), "1")]}, writer=w, tenant="", text_reader=lambda row: None) == {"batchItemFailures": []}
+    assert w.stored("stories", shard_of("stories", "s9"))["s9"]["title"] == "New"

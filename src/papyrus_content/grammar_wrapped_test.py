@@ -4,15 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from papyrus.operator.command_usage import usage_for_path
-
 from .command_registry import CLI_ANY, GRAMMAR, OPERATOR_WRITE
 from .grammar import _wrapped
 from .grammar_help import render_help
 
 WRAPPED = [verb for verb in GRAMMAR if verb.cli_function]
-ONLY_READS = {"reads", "local"}
-CAN_WRITE = {"dry-run", "writes", "apply", "write-flag"}
 
 
 def test_every_wrapped_verb_declares_whether_it_writes_and_its_help_tag_follows_it():
@@ -22,24 +18,15 @@ def test_every_wrapped_verb_declares_whether_it_writes_and_its_help_tag_follows_
         assert verb.access == ("write" if verb.writes else "read"), verb.words
 
 
-@pytest.mark.parametrize("verb", WRAPPED, ids=lambda verb: verb.words)
-def test_the_tag_of_a_wrapped_verb_matches_the_writes_line_of_its_usage_entry(verb):
-    entry = usage_for_path(list(verb.path))
-    if entry is None or entry.writes == "unknown":
-        pytest.skip("no usage entry states what it writes")
-    assert entry.writes in ONLY_READS | CAN_WRITE, entry.writes
-    assert (entry.writes in CAN_WRITE) == verb.writes, f"{verb.words}: usage says {entry.writes}"
-
-
 def test_the_group_help_tags_a_reading_wrapped_verb_read_and_a_writing_one_write():
     out = render_help(("stories",), lambda verb: True, surface="cli")
     assert "  list-link-problems  [read]" in out and "  backfill-checklists  [write]" in out
     assert "[read] Reads only." in render_help(("stories", "list-link-problems"), lambda verb: True, surface="cli")
 
 
-def test_the_shared_helper_has_no_default_lane_and_no_default_writes():
+def test_the_shared_helper_has_no_default_lane_no_default_writes_and_no_default_flags():
     parameters = inspect.signature(_wrapped.wrapped).parameters
-    for name in ("lane", "writes"):
+    for name in ("lane", "writes", "options"):
         assert parameters[name].default is inspect.Parameter.empty and parameters[name].kind is inspect.Parameter.KEYWORD_ONLY
     assert {verb.lane for verb in WRAPPED} <= {CLI_ANY, OPERATOR_WRITE}
 
@@ -77,6 +64,10 @@ def test_a_site_set_in_the_environment_that_is_not_signed_in_does_not_refuse_a_v
         arguments = ["./notes", "--id-base", "https://example.org/id/"]
     if verb.words == "pods generate-ids":
         arguments = ["./notes", "3"]
+    if verb.words == "procedures check-wake-guard":
+        arguments = ["--procedure-key", "digest"]
+    if verb.words == "procedures validate-definitions":
+        arguments = ["--dir", "definitions"]
     if verb.words == "system newsroom hold":
         arguments = ["status", "--outputs", "stack:example"]
     status = grammar_cli.run([*verb.path, *arguments], out=io.StringIO(), err=err)

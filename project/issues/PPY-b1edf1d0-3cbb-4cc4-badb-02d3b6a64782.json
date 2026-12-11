@@ -34,10 +34,22 @@
         "model": "claude-opus-5-5",
         "name": "TTAB fix agent"
       }
+    },
+    {
+      "id": "c26e16da-5c89-4738-8b5f-add06c1c9ac4",
+      "author": "home",
+      "text": "Merged to develop (not released): #2451 (14efc99), backfill-tenant-id and adopt-tenant-data send each row's updatedAt and Assignment's composite partner; #2452 (f1c612f0c), updatedAt declared on the 19 models that left it implicit, and the tools always send it (a test fails for an undeclared model). After the release carrying #2452 and Distinctive's bump to it, the remaining Distinctive stamps run with the fixed tool (Assignment 15, Reference 216, ReferenceAttachment 2,485, SemanticRelation 1,892, SemanticNode 1, ReviewRequest 8, ReviewReadMark 1), dry run first.",
+      "created_at": "2026-12-11T01:16:19.433400Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "TTAB fix agent"
+      }
     }
   ],
   "created_at": "2026-12-10T23:14:49.226943Z",
-  "updated_at": "2026-12-10T23:48:32.635476Z",
+  "updated_at": "2026-12-11T01:16:19.433755Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

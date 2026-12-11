@@ -1,7 +1,7 @@
 """The operator commands of ``papyrus system`` (PPY-7f1d9e): each is a CLI-only verb that hands the words after it, unparsed, to the command it replaced.
 
 ``Verb.cli_function`` names one function here (``system_cli:pages_rerender``). It takes the argument list and returns an exit code. ``--help`` is answered from
-the command's usage entry (``papyrus.operator.command_usage``) and runs nothing. The commands themselves are the ones the removed ops group ran; only
+the command's typed help in the grammar (``papyrus_content.grammar.system``) and runs nothing. The commands themselves are the ones the removed ops group ran; only
 their words changed (docs/operator-cli.md lists each).
 """
 from __future__ import annotations
@@ -40,10 +40,12 @@ HELP_WORDS = ("--help", "-h")
 
 
 def _answer_help(key: str) -> int:
-    from papyrus.operator.command_usage import usage_for_path
+    from .command_registry import BY_PATH
+    from .grammar_cli import cli_runnable
+    from .grammar_help import render_help
 
-    entry = usage_for_path(key.split())
-    print(entry.render() if entry is not None else f"Usage: papyrus {key} [FLAGS...]")
+    path = tuple(key.split())
+    print("Usage: " + render_help(path, cli_runnable, surface="cli") if path in BY_PATH else f"Usage: papyrus {key} [FLAGS...]")
     return 0
 
 

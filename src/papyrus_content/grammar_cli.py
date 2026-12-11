@@ -253,14 +253,8 @@ def _list_from_operator_backend(arguments: dict[str, Any], noun: str = "assignme
 
 
 def _wrapped_help(verb: Verb) -> str:
-    """The help of a verb that wraps a command-line function: that command's own usage entry (every flag it takes, under the new words) where it has one (PPY-7f1d9e),
-    else the verb's help. It never runs the function."""
-    from papyrus.operator.command_usage import usage_for_path
-
-    if verb.options is not None:
-        return "Usage: " + render_help(verb.path, cli_runnable, surface="cli")
-    entry = usage_for_path(list(verb.path))
-    return entry.render() if entry is not None else render_help(verb.path, cli_runnable, surface="cli")
+    """The help of a verb that wraps a command-line function: its usage line, lane and the flags the grammar declares for it. It never runs the function."""
+    return "Usage: " + render_help(verb.path, cli_runnable, surface="cli")
 
 
 def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_guard, client, as_json: bool, out: TextIO) -> int:

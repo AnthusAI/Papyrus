@@ -6,6 +6,7 @@ combine several fields belong to ``stories search`` and ``references search``.
 """
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
@@ -31,6 +32,11 @@ def _invalid(message: str, field: str | None = None) -> Exception:
 def _since_value(since: str | None) -> str | None:
     if not since:
         return None
+    if str(since).strip().lower() == "today":   # the start of the site's day, in the zone `papyrus today` uses (the publication's time zone, else its default)
+        from .today import day_bounds
+        from .today_attention import site_time_zone
+
+        return day_bounds(None, site_time_zone(os.environ), datetime.now(timezone.utc))["start"]
     moment = search_query.since_moment(str(since), datetime.now(timezone.utc))
     return search_query.iso(moment).replace("Z", ".000Z")
 

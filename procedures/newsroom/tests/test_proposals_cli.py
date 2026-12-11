@@ -74,7 +74,7 @@ class ProposalsCliTests(unittest.TestCase):
 
     def test_create_needs_a_kind_a_title_and_a_body_and_a_well_formed_target(self) -> None:
         for argv, message in (
-            (["create", "--title", "T", "--body", "b"], "requires --kind and --title"),
+            (["create", "--title", "T", "--body", "b"], "Missing --kind"),
             (["create", "--kind", "merge", "--title", "T"], "requires --body"),
             (["create", "--kind", "merge", "--title", "T", "--body", "b", "--target", "nonsense"], "TYPE:ID"),
         ):
@@ -152,15 +152,15 @@ class ProposalsCliTests(unittest.TestCase):
                 code, output = run([command, ROW["id"], "--reason", "Clear."], client)
                 self.assertEqual(client.calls[0][1], {"proposalId": ROW["id"], "state": state, "reason": "Clear.", "result": None})
                 self.assertEqual((code, output.strip()), (0, f"proposals\t{command}\t{ROW['id']}\t{state}"))
-        fails(self, ["approve"], FakeClient(), "requires a proposal id")
+        fails(self, ["approve"], FakeClient(), "Missing <proposal-id>")
 
     def test_override_needs_a_result_and_a_public_reason_before_it_asks(self) -> None:
         client = FakeClient({"transitionProposal": {"status": "ok", "id": ROW["id"]}})
         code, output = run(["override", ROW["id"], "--result", "declined", "--reason", "Coordinated votes."], client)
         self.assertEqual(client.calls[0][1], {"proposalId": ROW["id"], "state": "overridden_by_editor", "reason": "Coordinated votes.", "result": "declined"})
         self.assertEqual((code, output.strip()), (0, f"proposals\toverride\t{ROW['id']}\tdeclined"))
-        fails(self, ["override", ROW["id"], "--result", "declined"], FakeClient(), "requires --reason: the reason is public")
-        fails(self, ["override", ROW["id"], "--reason", "R"], FakeClient(), "--result approved or --result declined")
+        fails(self, ["override", ROW["id"], "--result", "declined"], FakeClient(), "Missing --reason")
+        fails(self, ["override", ROW["id"], "--reason", "R"], FakeClient(), "Missing --result")
         refused = FakeClient({"transitionProposal": {"status": "refused", "error": "not_staff", "message": "Only editors."}})
         fails(self, ["override", ROW["id"], "--result", "approved", "--reason", "R"], refused, "not_staff: Only editors")
 
@@ -182,8 +182,8 @@ class ProposalsCliTests(unittest.TestCase):
         code, output = run(["undo-exclusion", ROW["id"], "--exclusion", "exc-0123456789ab", "--json"], client)
         self.assertEqual(client.calls[1][1], {"proposalId": ROW["id"], "action": "undo_exclusion", "exclusionId": "exc-0123456789ab"})
         self.assertEqual(json.loads(output)["exclusion"], "exc-0123456789ab")
-        fails(self, ["exclude-votes", ROW["id"]], FakeClient(), "requires --rule")
-        fails(self, ["undo-exclusion", ROW["id"]], FakeClient(), "requires --exclusion")
+        fails(self, ["exclude-votes", ROW["id"]], FakeClient(), "Missing --rule")
+        fails(self, ["undo-exclusion", ROW["id"]], FakeClient(), "Missing --exclusion")
 
     def test_needs_a_look_lists_only_proposals_with_reasons(self) -> None:
         reasons = [{"code": "vote_spike", "label": "Vote spike", "detail": "12 votes in the last hour, against 0 votes in the 23 hours before"}]

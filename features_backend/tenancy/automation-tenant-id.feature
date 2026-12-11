@@ -4,7 +4,7 @@ Feature: Every automation carries its site's tenant, and rows written without on
   client that has the site's tenant always stamps it, on a create and on an update, with no setting a deploy must turn on first. The writes made
   before that (on Machines on Machines the `rate` and `story-localize` automations, and in fact every row of the other tenant-owned models) carry
   none, so the index lists nothing and `agents apply` called `rate` missing. `papyrus content backfill-tenant-id --tenant ID` stamps those rows
-  once: a dry run unless `--apply`, it writes the tenant and nothing else, never touches a row that names another tenant, and a second run writes
+  once: a dry run unless `--apply`, it changes the tenant and nothing else (each write sends the row's own `updatedAt` and its composite key partners back), never touches a row that names another tenant, and a second run writes
   nothing. Until the backfill has run, `agents apply` refuses an agent whose automation exists without a tenant, naming the command, instead of
   failing the deploy on a create of a row that is already there.
 
@@ -55,6 +55,30 @@ Feature: Every automation carries its site's tenant, and rows written without on
     And each stamped row's other fields are as they were
     When the backfill runs for the tenant "machines-on-machines" with --apply
     Then no write was sent
+
+  Scenario: The backfill changes the tenant and nothing else, not even the row's last-updated time
+    The site's update resolver gives a write the time of the write unless the write names updatedAt, so the backfill sends each row's own
+    updatedAt back. Lists sorted by updatedAt keep their order, and nothing looks freshly edited because it was stamped.
+    Given the site holds the automation "rate" written without a tenant and last updated at "2026-11-01T09:00:00.000Z"
+    When the backfill runs for the tenant "machines-on-machines" with --apply
+    Then the Automation row "rate" now names the tenant "machines-on-machines" and still says it was last updated at "2026-11-01T09:00:00.000Z"
+    And each stamped row's other fields are as they were
+
+  Scenario: A row whose updatedAt is part of a composite index key is stamped with the whole key
+    Assignment sorts its assignee index by status and updatedAt together; the resolver refuses a write that names one part without the other.
+    Given the site holds the assignment "a-1" written without a tenant, status "open", last updated at "2026-10-21T01:10:55.647Z"
+    When the backfill runs for the tenant "machines-on-machines" with --apply
+    Then the site refused no write
+    And the Assignment row "a-1" now names the tenant "machines-on-machines" and still says it was last updated at "2026-10-21T01:10:55.647Z"
+    And the stored assignment "a-1" still has the status "open"
+    And each stamped row's other fields are as they were
+
+  Scenario: A procedure run, whose model once left updatedAt implicit, keeps its time too
+    Only a declared updatedAt is in a model's update input. Every model the stamp writes declares it now, so no stamp moves a row's time.
+    Given the site holds the procedure run "run-1" written without a tenant and last updated at "2026-11-01T09:00:00.000Z"
+    When the backfill runs for the tenant "machines-on-machines" with --apply
+    Then the site refused no write
+    And the ProcedureRun row "run-1" now names the tenant "machines-on-machines" and still says it was last updated at "2026-11-01T09:00:00.000Z"
 
   Scenario: After the backfill the deploy finds the agent's automation and creates nothing
     Given the site holds the automation "rate" written without a tenant

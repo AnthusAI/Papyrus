@@ -185,11 +185,6 @@ def _run_with_arguments(argv: list[str] | None) -> int:
     help_status = answer_help(args)
     if help_status is not None:
         return help_status
-    from papyrus.operator.help_dispatch import bare_invocation_error, print_usage_for_error
-
-    if bare_invocation_error(args):
-        # A command that cannot work without arguments, run with none: show how to use it, then let it report its own specific error.
-        print_usage_for_error(args, ValueError("requires arguments"), force=True)
     if args[0] == "--version":
         from papyrus import __version__
 
