@@ -51,11 +51,31 @@ Parameters:
       "*" (the default) keeps the SES identity rights on every identity. A domain name limits them to that one sending
       identity (one domain today).
 
+  AllowSharedServices:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      "true" lets the service role create the shared services a Papyrus site's backend needs in its own account (PPY-31e4dd): the monitoring
+      table and its name parameter, the procedure runner's ECR repository, its function, log group and dead-letter queue, and its role (named
+      <Prefix>-procedure-runner-*, inline policies only). "false" (the default) leaves every policy exactly as it was. Only for an account the
+      deployment owns (ZoneId "*"): an account shared with a product needs the runner role under the boundary first (PPY-f09f5d).
+
 Conditions:
   ZoneIsAny: !Equals [!Ref ZoneId, "*"]
   SharedAccount: !Not [!Equals [!Ref ZoneId, "*"]]
   WithPlaceholderSite: !Equals [!Ref AllowPlaceholderSite, "true"]
   SesIdentitiesAny: !Equals [!Ref SesIdentityDomains, "*"]
+  WithSharedServices: !Equals [!Ref AllowSharedServices, "true"]
+
+Rules:
+  SharedServicesOnlyInAnAccountTheDeploymentOwns:
+    RuleCondition: !Equals [!Ref AllowSharedServices, "true"]
+    Assertions:
+      - Assert: !Equals [!Ref ZoneId, "*"]
+        AssertDescription: >-
+          AllowSharedServices is for an account the deployment owns (ZoneId "*"). In an account shared with a product the procedure runner's
+          role must carry the permissions boundary first (PPY-f09f5d).
 
 Resources:
   # ---------------------------------------------------------------------------
@@ -67,7 +87,10 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub "${Prefix}-cloudformation"
-      Description: Assumed by CloudFormation when it executes the app stacks (DNS, budget, certificate, SES, CloudTrail). No IAM permissions.
+      Description: !If
+        - WithSharedServices
+        - Assumed by CloudFormation when it executes the app stacks (DNS, budget, certificate, SES, CloudTrail) and the shared services (monitoring table, procedure runner). IAM only on the runner's role.
+        - Assumed by CloudFormation when it executes the app stacks (DNS, budget, certificate, SES, CloudTrail). No IAM permissions.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -280,7 +303,142 @@ Resources:
                   - sns:UntagResource
                   - sns:ListTagsForResource
                 Resource: !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${Prefix}-*"
-
+        - !If
+          - WithSharedServices
+          # The shared services of a Papyrus site's backend in its own account (PPY-31e4dd; docs/account-pipeline.md, "Shared services in a deployment
+          # account"): the stacks <Prefix>-monitoring-table, <Prefix>-procedure-runner-repository and <Prefix>-procedure-runner. Every resource is named:
+          # the fixed names a site's backend and functions use, and the names CloudFormation generates from the runner stack's name.
+          - PolicyName: shared-services
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Sid: MonitoringTable
+                  Effect: Allow
+                  Action:
+                    - dynamodb:CreateTable
+                    - dynamodb:DeleteTable
+                    - dynamodb:DescribeTable
+                    - dynamodb:UpdateTable
+                    - dynamodb:DescribeTimeToLive
+                    - dynamodb:UpdateTimeToLive
+                    - dynamodb:DescribeContinuousBackups
+                    - dynamodb:UpdateContinuousBackups
+                    - dynamodb:TagResource
+                    - dynamodb:UntagResource
+                    - dynamodb:ListTagsOfResource
+                  Resource:
+                    - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/papyrus-monitoring-MonitoringTable-${Prefix}"
+                    - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/papyrus-monitoring-MonitoringTable-${Prefix}/index/*"
+                - Sid: MonitoringTableNameParameter
+                  Effect: Allow
+                  Action:
+                    - ssm:PutParameter
+                    - ssm:DeleteParameter
+                    - ssm:GetParameter
+                    - ssm:GetParameters
+                    - ssm:AddTagsToResource
+                    - ssm:RemoveTagsFromResource
+                    - ssm:ListTagsForResource
+                  Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/monitoring/table-name"
+                - Sid: RunnerRepository
+                  Effect: Allow
+                  Action:
+                    - ecr:CreateRepository
+                    - ecr:DeleteRepository
+                    - ecr:DescribeRepositories
+                    - ecr:PutImageTagMutability
+                    - ecr:PutImageScanningConfiguration
+                    - ecr:TagResource
+                    - ecr:UntagResource
+                    - ecr:ListTagsForResource
+                    # Creating a function from an image: Lambda reads the image as the caller, and adds its own read to the repository policy when it is missing.
+                    - ecr:BatchGetImage
+                    - ecr:GetDownloadUrlForLayer
+                    - ecr:GetRepositoryPolicy
+                    - ecr:SetRepositoryPolicy
+                  Resource: !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/papyrus-procedure-runner"
+                - Sid: RunnerFunction
+                  Effect: Allow
+                  Action:
+                    - lambda:CreateFunction
+                    - lambda:DeleteFunction
+                    - lambda:GetFunction
+                    - lambda:GetFunctionConfiguration
+                    - lambda:UpdateFunctionCode
+                    - lambda:UpdateFunctionConfiguration
+                    - lambda:GetFunctionCodeSigningConfig
+                    - lambda:GetFunctionRecursionConfig
+                    - lambda:GetRuntimeManagementConfig
+                    - lambda:PutFunctionConcurrency
+                    - lambda:DeleteFunctionConcurrency
+                    - lambda:GetFunctionConcurrency
+                    - lambda:PutFunctionEventInvokeConfig
+                    - lambda:UpdateFunctionEventInvokeConfig
+                    - lambda:DeleteFunctionEventInvokeConfig
+                    - lambda:GetFunctionEventInvokeConfig
+                    - lambda:TagResource
+                    - lambda:UntagResource
+                    - lambda:ListTags
+                  Resource:
+                    - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:papyrus-procedure-runner"
+                    - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:papyrus-procedure-runner:*"
+                - Sid: RunnerLogGroup
+                  Effect: Allow
+                  Action:
+                    - logs:CreateLogGroup
+                    - logs:DeleteLogGroup
+                    - logs:PutRetentionPolicy
+                    - logs:DeleteRetentionPolicy
+                    - logs:TagResource
+                    - logs:UntagResource
+                    - logs:TagLogGroup
+                    - logs:UntagLogGroup
+                    - logs:ListTagsForResource
+                    - logs:ListTagsLogGroup
+                  Resource:
+                    - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/papyrus-procedure-runner"
+                    - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/papyrus-procedure-runner:*"
+                - Sid: ReadLogGroups
+                  Effect: Allow
+                  Action: logs:DescribeLogGroups
+                  Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:*"
+                - Sid: RunnerDeadLetterQueue
+                  Effect: Allow
+                  Action:
+                    - sqs:CreateQueue
+                    - sqs:DeleteQueue
+                    - sqs:GetQueueAttributes
+                    - sqs:SetQueueAttributes
+                    - sqs:TagQueue
+                    - sqs:UntagQueue
+                    - sqs:ListQueueTags
+                  Resource: !Sub "arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:${Prefix}-procedure-runner-*"
+                # The runner's role, named by CloudFormation after the stack <Prefix>-procedure-runner. Inline policies only: no managed policy can be attached,
+                # and no other role (the pipeline roles are <Prefix>-github-* and <Prefix>-cloudformation*) matches.
+                - Sid: RunnerRole
+                  Effect: Allow
+                  Action:
+                    - iam:CreateRole
+                    - iam:DeleteRole
+                    - iam:GetRole
+                    - iam:UpdateAssumeRolePolicy
+                    - iam:PutRolePolicy
+                    - iam:DeleteRolePolicy
+                    - iam:GetRolePolicy
+                    - iam:ListRolePolicies
+                    - iam:ListAttachedRolePolicies
+                    - iam:ListInstanceProfilesForRole
+                    - iam:TagRole
+                    - iam:UntagRole
+                  Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-procedure-runner-*"
+                - Sid: HandTheRunnerRoleToLambda
+                  Effect: Allow
+                  Action: iam:PassRole
+                  Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-procedure-runner-*"
+                  Condition:
+                    StringEquals:
+                      "iam:PassedToService": lambda.amazonaws.com
+          - !Ref AWS::NoValue
 
   # ---------------------------------------------------------------------------
   # Service role for this stack: IAM on the two service roles only, so the

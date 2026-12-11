@@ -15,8 +15,9 @@ export type SiteBackendFeatureFlags = {
   mcpRenewableStaff: boolean;
   /**
    * The always-on agents stack (wake queue, schedule group, change feeds; amplify/agents/stack.ts). The one feature that is on unless a site turns it off:
-   * every site deployed before the switch has the stack, and turning it off removes it. A site whose account has no shared procedure runner
-   * (`papyrus-procedure-runner`, infra/procedures/papyrus-procedure-runner.yaml) turns it off, because the wake queue's mapping targets that function.
+   * every site deployed before the switch has the stack, and turning it off removes it. The wake queue's mapping targets the account's shared procedure
+   * runner (`papyrus-procedure-runner`, infra/procedures/papyrus-procedure-runner.yaml), so that function must exist first: Papyrus's release makes it in
+   * papyrus-production, and any other account's own pipeline makes it (docs/account-pipeline.md, "Shared services in a deployment account").
    */
   agents: boolean;
 };

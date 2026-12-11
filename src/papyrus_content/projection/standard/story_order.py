@@ -2,7 +2,7 @@
 
 Listings used to be newest first. A Story an editor rated now ranks inside its bucket the way a Reference does (``quality_ranking.py``, one order of
 ratings for both): five, four and three stars first, then Stories nobody rated, then two and one stars; Stories that rank equal keep their newest-first
-order. A Story bucket is a ROLLING window counted back from the day of the projection, in UTC: ``week`` is the last seven days, the seven before that, and
+order. A Story is bucketed by its last update, not its first publish date (``StandardEntry.recency``), so an updated Story counts as new. A Story bucket is a ROLLING window counted back from the day of the projection, in UTC: ``week`` is the last seven days, the seven before that, and
 so on; ``day`` is the last day, the day before, and so on (``listings.bucket``, and ``bucket`` on a listing include); ``none`` keeps the plain newest-first
 order. Nothing is dropped: Stories of earlier buckets follow the newer ones, each bucket ranked inside itself, so an old five-star Story never rises
 above a newer bucket. With no ratings at all the list is exactly what it was.
@@ -31,4 +31,4 @@ def rank_entries(entries: Iterable[StandardEntry], stars: Mapping[str, int], buc
     chosen = list(entries)
     if not stars or bucket == NO_BUCKET:
         return chosen
-    return rank_in_buckets(chosen, stars=lambda entry: stars.get(entry.summary.lineage_id or ""), moment=lambda entry: entry.date, bucket=bucket, as_of=as_of)
+    return rank_in_buckets(chosen, stars=lambda entry: stars.get(entry.summary.lineage_id or ""), moment=lambda entry: entry.recency, bucket=bucket, as_of=as_of)

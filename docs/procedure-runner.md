@@ -416,7 +416,8 @@ The release deploys the runner, like every shared stack: a merge to `main` build
   everything the Dockerfile copies (`pyproject.toml`, `README.md`, `LICENSE`, `src/`, `corpora/`) and the Dockerfile, so a change to the code is a new image and an unchanged tree reuses the old one: the image cannot go stale. The stack receives the image by digest as `ImageUri`.
 - **The repository** is the stack `papyrus-procedure-runner-repository`. The repository existed before the pipeline; the first release imports it, and the stack retains it.
 - **The role.** Besides the grants below, the runner's role receives from, deletes from and sends to the site wake queues by the name pattern, and it holds no `lambda:InvokeFunction`.
-- **The grants.** The runner's role may call each site's API: the stack takes `DistinctiveApiId`, `AnthUsApiId`, `MachinesOnMachinesApiId`, `ThreatIntelApiId`, `DataParadeApiId`, `PilobolusApiId` and `ShippedApiId`, which the release reads from the `ApiId...` outputs of the `papyrus-monitoring` stack, so no API id is written in Git.
+- **The grants.** The runner's role may call each site's API: the stack takes one list, `NewsroomApiIds`. Papyrus's release joins the `ApiId...` outputs of the `papyrus-monitoring` stack into it (the `join` parameter form of `stack_deploy.py`), so no API id is written in Git.
+- **Another account.** A site in an account other than papyrus-production gets its runner from its own account pipeline, not from this release: the same template, built from the deployment's pinned Papyrus, with the account's monitoring table and its sites' API ids discovered at deploy time ([account pipeline](account-pipeline.md#shared-services-in-a-deployment-account), PPY-31e4dd).
 - **The router.** The router role may put wakes on the site queues (`RouterWakeQueuePolicy`). Register the site's procedure (above), and add `openaiKeyParameter` and `procedureTriggers` to its
   router publication in `infra/monitoring/router-config/hn.json` (a pull request; the release applies it: [router config in Git](monitoring-cloud.md#router-config-in-git)).
 
@@ -424,8 +425,7 @@ To run a procedure by hand, use `papyrus procedures run` (or Run now in the cons
 
 ## Granting a newsroom to the runner
 
-The runner may call a newsroom's API only if the role's `PublicationNewsrooms` statement names it. To grant a new site: add its `<Site>ApiId` parameter and its two resources (every Query field, every Mutation field) to
-`infra/procedures/papyrus-procedure-runner.yaml`, add its `ApiId<Site>` output to `infra/monitoring/papyrus-monitoring.yaml`, and its `<Site>ApiId` parameter line to the runner entry in `infra/pipeline/stacks.json`. Merge; the release's change set modifies only the runner role.
+The runner may call a newsroom's API only if the role's `PublicationNewsrooms` statement names it, which it does for each id in `NewsroomApiIds`. To grant a new site in papyrus-production: add its API id parameter and its `ApiId<Site>` output to `infra/monitoring/papyrus-monitoring.yaml`, and that output to the runner's `NewsroomApiIds` `join` in `infra/pipeline/stacks.json`. Merge; the release's change set modifies only the runner role. In a deployment account the discovery finds each site's API from its app shell stack, so a new site there is one more name in `appShellStacks`.
 No image rebuild is needed for a grant. The first run of a procedure on a newly granted newsroom shows in `papyrus procedures runs list`; an AppSync "not authorized" error on a run means the grant is not live.
 
 ## Limits
@@ -433,9 +433,7 @@ No image rebuild is needed for a grant. The first run of a procedure on a newly 
 - **Time.** A run gets about 14 minutes. A procedure that needs longer needs a different runtime (ECS),
   which is not built.
 - **Access.** The runner's role may call every Query and Mutation of the newsroom APIs it is granted, because a
-  procedure's tools may call any of them. The stack grants every site's API (see Deploying); the template also
-  names Anth.us (`AnthUsApiId`), which takes effect when the change set below is executed. Grant a new publication
-  by adding its API id to the template.
+  procedure's tools may call any of them. The stack grants every API in `NewsroomApiIds` (see Deploying), and no other.
 - **Records.** Logs go to CloudWatch (`/aws/lambda/papyrus-procedure-runner`). The ProcedureRun row keeps keys, short summaries
   (`resultSummary`, `errorSummary`), and the run's model usage and estimated cost (`usage`, `costUsd`). What the run was given
   and what it made (its input, normalized input, output and error with its log tail) are the run's stored body: one JSON file in

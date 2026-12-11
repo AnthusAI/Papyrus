@@ -237,6 +237,10 @@ Four groups moved whole to the grammar: `ideas`, `editions`, `videos` and a new 
 - **An agent suggests and a person confirms.** `stories rating suggest` and `stories rating confirm` run on the hosted `papyrus_write` tool too (they run the rating operations): an agent's suggestion is recorded beside the rating and never in it, and an agent's `confirm-rating` is refused as a person's decision.
 - **`--site` after one of these commands** is the command's own flag (`ideas generate-from-monitors --site shipped` names a publication, `stories backfill-reference-links --site KEY` a corpus); only a leading `papyrus --site SITE` chooses the signed-in site.
 
+## Hints after a command
+
+An answer may end with `hint` lines (with `--json`, a `hints` list beside `result`): a command worth running next, with this answer's values filled in, and one sentence saying why. They never run anything. Shape and rules: [agent guidance](agent-guidance.md#hints).
+
 ## Creating stories and discovering commands
 
 `papyrus stories related link LINEAGE|SLUG --to LINEAGE|SLUG [--note TEXT]` links a story to one related story for its See also block with the one official `see_also` relation (no relation can be chosen; one target for each command); a link in either direction counts as the same link, so repeating writes nothing, and a target that is not published yet is warned about. `papyrus stories related unlink LINEAGE|SLUG --to LINEAGE|SLUG` takes the link back (it is kept as superseded). `stories show` lists a story's related stories and see-also References (and any item-to-item relation under a non-official name). After a write that created a link the site re-renders the affected published story pages with no purge (visible within about five minutes; a failure is a warning). `stories concepts link` does the same for its story; `references concepts link` re-renders nothing (`references concepts unlink` removes a Reference's tag). See [Linking stories to each other](story-reporting.md#linking-stories-to-each-other).
@@ -820,9 +824,9 @@ Charts and diagrams, in light and dark.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus figures check --body TEXT --metadata JSON [--neutral-default]` | Check a figure's source against the site's design system and rules. | editorial | MCP and CLI |
-| `papyrus figures rules show [--packaged]` | Print the figure rules for this site. | editorial | MCP and CLI |
-| `papyrus figures primitives show` | Print the shape library every figure can use. | editorial | MCP and CLI |
+| `papyrus figures check --body TEXT --metadata JSON [--neutral-default] [--with-design-system]` | Check a figure's source against the site's design system and rules. | editorial | MCP and CLI |
+| `papyrus figures rules show [--packaged] [--with-design-system]` | Print the figure rules for this site. | editorial | MCP and CLI |
+| `papyrus figures primitives show [--with-design-system]` | Print the shape library every figure can use. | editorial | MCP and CLI |
 | `papyrus figures render <folders...> [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only]` | Check figure folders and draw their light and dark pictures. | editorial | CLI only |
 | `papyrus figures directive show <folder>` | Print the ::image line for a figure's Story. | editorial | CLI only |
 | `papyrus figures variants create <folder> --story VALUE --language VALUE [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only] [--save] [--reason VALUE] [--original VALUE] [--author-label VALUE] [--dry-run]` | Make a language variant of a figure (optional). | editorial | CLI only |
@@ -856,7 +860,7 @@ Writing, image and video guidelines.
 | `papyrus guidelines files diff <dir> --kind VALUE [--section VALUE] [--language VALUE]` | Show what saving a folder of guideline files would change. | editorial | CLI only |
 | `papyrus guidelines files save-revision <dir> --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE]` | Save a folder of guideline files as the next version. | editorial | CLI only |
 | `papyrus guidelines files export <dir> --kind VALUE [--section VALUE] [--language VALUE] [--version N]` | Write a kind's guideline files to a folder. | editorial | CLI only |
-| `papyrus guidelines context show [--section VALUE] [--story VALUE] [--assignment VALUE] [--max-characters N]` | Read the editorial context pack for a section, Story or assignment. | editorial | MCP and CLI |
+| `papyrus guidelines context show [--section VALUE] [--story VALUE] [--assignment VALUE] [--max-characters N] [--with-design-system]` | Read the editorial context pack for a section, Story or assignment. | editorial | MCP and CLI |
 | `papyrus guidelines show-policy-pack [--section VALUE] [--language VALUE] [--output VALUE]` | Print the site's effective policy pack for a desk. | cli | CLI only |
 | `papyrus guidelines import-style-profile --profile VALUE [--replace]` | Add a style profile's controls as editorial policies. | cli | CLI only |
 | `papyrus guidelines list-policies [--json]` | List the site's editorial policies. | cli | CLI only |
@@ -880,7 +884,7 @@ The skills your agent can load.
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
 | `papyrus skills list` | List the skills an agent can load, with what each is for. | editorial | MCP and CLI |
-| `papyrus skills show <name> [--file VALUE]` | Print a skill's instructions, or one of its supporting files. | editorial | MCP and CLI |
+| `papyrus skills show <name> [--file VALUE] [--with-design-system]` | Print a skill's instructions, or one of its supporting files. | editorial | MCP and CLI |
 <!-- /generated:commands:skills -->
 
 ### sites

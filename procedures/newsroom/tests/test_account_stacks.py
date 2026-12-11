@@ -738,7 +738,7 @@ ACCOUNT_DIR = ROOT / "infra" / "account"
 def test_account_templates_are_generic_and_carry_no_ids():
     """The account baseline and stacks are for any deployment: no Anthus repository or domain, no account ids, no emails."""
     files = [ACCOUNT_DIR / "baseline.yaml", *sorted((ACCOUNT_DIR / "stacks").glob("*.yaml"))]
-    assert len(files) == 7
+    assert len(files) == 8   # baseline, dns, budget, certificate, ses, cloudtrail, placeholder, monitoring-table
     for path in files:
         text = path.read_text(encoding="utf-8")
         assert not re.search(r"\b\d{12}\b", text), path

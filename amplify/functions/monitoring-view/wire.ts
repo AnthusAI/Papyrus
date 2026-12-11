@@ -11,7 +11,9 @@ export const MONITORING_VIEW_TABLE_ACTIONS = ["dynamodb:GetItem", "dynamodb:Quer
 
 /**
  * The monitoring table is auto-named by CloudFormation (`papyrus-monitoring-MonitoringTable-<id>`), so
- * the grant is the stack's table name prefix, not a wildcard on the account.
+ * the grant is the stack's table name prefix, not a wildcard on the account. In a deployment account the
+ * table comes from infra/account/stacks/monitoring-table.yaml, named `papyrus-monitoring-MonitoringTable-<prefix>`
+ * so this same grant covers it (PPY-31e4dd).
  */
 export function monitoringViewTableArns(region: string, account: string): string[] {
   const table = `arn:aws:dynamodb:${region}:${account}:table/papyrus-monitoring-MonitoringTable-*`;

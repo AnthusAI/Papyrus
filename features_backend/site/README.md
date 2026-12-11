@@ -27,6 +27,7 @@ What a site gets from Papyrus once it declares a site object, and how it is conf
 - [A site's type decides where its Stories are published](urls-by-type.feature)
 - [A site settings file turns each section into a front page](section-fronts.feature)
 - [A listing can show just one Story type](standard-listing-story-types.feature)
+- [A Story saved with a newsroom section's whole id lists in that section](section-id-topic.feature)
 - [A standard site projected under a base path](projection-base-path.feature)
 - [Images and media of a site projected under a base path](projection-base-path-images.feature)
 

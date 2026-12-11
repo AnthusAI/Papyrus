@@ -1,0 +1,11 @@
+# Guidance: what Papyrus tells an agent
+
+An agent learns how to work in a newsroom from four places: the help, the guides, the skills, and the answers to its own commands. This chapter covers the answers: the hints an answer carries about what to do next. A hint names a real command, says why in one sentence, and never runs anything.
+
+Documentation: [Agent guidance](../../docs/agent-guidance.md), [Site MCP service](../../docs/mcp.md)
+Guide: `papyrus guide getting-started`
+
+## Hints in an answer
+
+- [An answer can carry hints about what to do next](output-hints.feature)
+- [The hint table is checked against the grammar](hint-table-checks.feature)

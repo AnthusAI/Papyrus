@@ -36,16 +36,6 @@ Lichen is a partnership.
 
 ---
 
-# A Closer Look at Moss
-
-By Ada Fern, Bo Reed · Published 2026-01-19
-
-Canonical: https://almanac.example.org/moss.html
-
-Moss has no roots, only rhizoids.
-
----
-
 # Ferns in Winter
 
 > What ferns do when it is cold.
@@ -55,6 +45,16 @@ Published 2026-01-12 · Updated 2026-02-01
 Canonical: https://almanac.example.org/ferns.html
 
 Ferns keep their fronds under snow.
+
+---
+
+# A Closer Look at Moss
+
+By Ada Fern, Bo Reed · Published 2026-01-19
+
+Canonical: https://almanac.example.org/moss.html
+
+Moss has no roots, only rhizoids.
 
 ---
 

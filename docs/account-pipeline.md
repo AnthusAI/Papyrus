@@ -9,7 +9,8 @@ This page is for a **deployment repository** (a publication group's own repo and
 | Piece | Where | What it is |
 | --- | --- | --- |
 | Account baseline | `infra/account/baseline.yaml` | One CloudFormation stack, `<prefix>-github-deploy`: the GitHub OIDC provider and five roles. Seeded once by a person, afterwards changed only by the pipeline, with no person's approval. |
-| Account stacks | `infra/account/stacks/` (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`) | Templates a deployment repo references as `papyrus:infra/account/stacks/dns.yaml`. |
+| Account stacks | `infra/account/stacks/` (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`, `monitoring-table`) | Templates a deployment repo references as `papyrus:infra/account/stacks/dns.yaml`. |
+| Shared services | `monitoring-table` plus `infra/procedures/` (the procedure runner and its repository) | What a site's backend needs in its account; see [Shared services in a deployment account](#shared-services-in-a-deployment-account). |
 | Deployer | `infra/pipeline/stack_deploy.py --config <path>` | The same deployer Papyrus releases use, with optional config for deployment repos: `root`, `papyrus:` templates, inline templates, `enabled`, `fromEnv` / `fromStackOutput` parameters, CloudFormation **import**, a name-server check, `group`, and a `changed` check. |
 | Local baseline | `infra/account/baseline-local.yaml` | The baseline for [local operator mode](#local-operator-mode-no-github-actions): the two CloudFormation service roles and nothing else (no GitHub OIDC provider, no role trusted to a repository). |
 | Local operator layer | `infra/pipeline/local_operator.py`, `stack_deploy.py local-apply`, `stack_deploy.py app-shell-local`, `stack_deploy.py first-build` | The same deployer run by a person at a terminal: checks the account and the checkout, prints every change set and executes only after the operator types its name back. |
@@ -283,6 +284,61 @@ Tests: `infra/amplify-app-shell/features/permissions-boundary.feature`, run by `
    ```
 
    A site's build runs that first. The operator therefore applies the new policy version (a change set, read) **before** bumping the Papyrus pin.
+
+## Shared services in a deployment account
+
+Story PPY-31e4dd. A Papyrus site's backend uses a few things that are not in its own stacks but shared by every site in its account. In papyrus-production Papyrus's release deploys them (`infra/pipeline/stacks.json`). In any other account the deployment repository's account pipeline deploys them, from the `papyrus:` templates of its pinned Papyrus: Papyrus's release never reaches into another account, and the account's roles keep trusting only its own repository (PPY-a73cd8, PPY-1a6aa6).
+
+What a site's backend needs in its account, and why:
+
+| Need | Used by | Without it |
+| --- | --- | --- |
+| The Lambda `papyrus-procedure-runner` | the wake queue's event source mapping (`amplify/agents/wake-queue.ts`), from Papyrus 5.144 | the backend build fails creating the mapping ("Function does not exist") and rolls back |
+| The monitoring table and `/papyrus/monitoring/table-name` | the runner (trigger outcomes, the spend ledger) and the site's functions (spend ledger, automation and monitoring views) | runs cannot record their cost; the views fail |
+| `/papyrus/agent-runtime/switch` (the agent runtime) | the runner, to send a switched site's wakes to AgentCore | nothing: every wake runs in the Lambda. Needed only when a site there moves (PPY-632cf4) |
+
+The three stacks, in this order and with these names (the service role's rights name them):
+
+```json
+{ "name": "<prefix>-monitoring-table", "template": "papyrus:infra/account/stacks/monitoring-table.yaml", "parameters": { "Prefix": "<prefix>" } },
+{ "name": "<prefix>-procedure-runner-repository", "template": "papyrus:infra/procedures/papyrus-procedure-runner-repository.yaml" },
+{ "name": "<prefix>-procedure-runner", "template": "papyrus:infra/procedures/papyrus-procedure-runner.yaml", "capabilities": ["CAPABILITY_IAM"],
+  "parameters": {
+    "MonitoringTableName": { "fromStackOutput": { "stack": "<prefix>-monitoring-table", "output": "TableName" } },
+    "NewsroomApiIds": { "fromDiscovery": { "discover": "appsync.amplifyBranchApis", "appShellStacks": ["<prefix>-app-shell"], "branch": "main" } }
+  },
+  "builds": [ { "parameter": "ImageUri", "script": "papyrus:infra/procedures/build_image.py", "kind": "image", "args": [] } ] }
+```
+
+- **The table** has the keys, routing index, time to live, recovery and encryption of the `papyrus-monitoring` table, and is named `papyrus-monitoring-MonitoringTable-<prefix>`, the pattern the site functions are already granted. It is retained if the stack is deleted.
+- **The image** is built by the deploy job from the pinned Papyrus checkout (`papyrus:` build scripts run in that checkout) and pushed to the account's own repository, once per set of inputs. `account-stacks.yml` sets up QEMU and buildx for it. An image build needs no `templateBucketFrom`; a zip build still does.
+- **The API ids** are never in Git. `appsync.amplifyBranchApis` reads each app shell stack's `CmsAppId` output and finds the one AppSync API tagged with that app and the branch. A site whose backend has not been built yet has no API, so the runner stack stops with that message until the first build has run.
+- **The runner follows the pin.** Moving the account pipeline's `papyrus-ref` rebuilds the image from that Papyrus.
+
+**The baseline switch.** Set `"AllowSharedServices": "true"` on the baseline stack in the `roles` group. The roles job applies it from Git like any baseline change (no person, no approval). It adds, and nothing else changes while it is `"false"` (the default):
+
+- to `<prefix>-cloudformation`, the policy `shared-services`: the one table and its index, the one parameter, the `papyrus-procedure-runner` repository, function and log group, queues named `<prefix>-procedure-runner-*`, and IAM only on roles named `<prefix>-procedure-runner-*` (create, inline policies, pass to Lambda; no managed policy can be attached, and no pipeline role matches);
+- to `<prefix>-github-deploy`, the policy `build-shared-services`: push to the one repository and list the AppSync APIs (ids and tags, never data);
+- to `<prefix>-github-plan`, listing the AppSync APIs, so the plan resolves the same parameters.
+
+A rule refuses `AllowSharedServices` together with a `ZoneId` (an account shared with a product): there the runner's role must carry the permissions boundary first (PPY-f09f5d).
+
+**Order: the runner before the backend.** A backend with the wake queue cannot deploy before the runner exists, so the deployment repository runs its account stacks before it starts the Amplify build. Put both reusable workflows in one caller, with the app-shell job after the account job:
+
+```yaml
+jobs:
+  account:
+    permissions: { contents: read, id-token: write }
+    uses: AnthusAI/Papyrus/.github/workflows/account-stacks.yml@<papyrus tag>
+    with: { prefix: <prefix>, papyrus-ref: <the same tag>, aws-account-id: "${{ vars.AWS_ACCOUNT_ID }}" }
+  app-shell:
+    needs: account
+    permissions: { contents: read, id-token: write }
+    uses: AnthusAI/Papyrus/.github/workflows/app-shell-deploy.yml@<papyrus tag>
+    with: { prefix: <prefix>, papyrus-ref: <the same tag>, aws-account-id: "${{ vars.AWS_ACCOUNT_ID }}", stack-name: <stack>, site-id: <siteId>, start-amplify-build: true }
+```
+
+On a pull request the account job only plans and the app-shell job only synthesizes, so the order costs nothing there. In local operator mode, `local-apply` the three stacks before the build; the operator's machine needs Docker with buildx for the image, and its role ECR push rights on the repository.
 
 ## What a person still does
 

@@ -23,7 +23,7 @@ One line per page. Read [../README.md](../README.md) for what the repository is 
 
 ## By product area
 
-The specifications are grouped into 17 product areas, and each area has a chapter that lists its features in reading order ([the reading guide](../features_backend/README.md)). This table is the same 17 areas from the documentation's side: the pages that explain an area, the `papyrus guide` topic that walks through it, the public page on p.apyr.us, and the chapter of features that prove it. A page here says why and how; a feature is an example that runs. The console's screens for each area are in [the console chapter](../features/README.md).
+The specifications are grouped into 18 product areas, and each area has a chapter that lists its features in reading order ([the reading guide](../features_backend/README.md)). This table is the same 18 areas from the documentation's side: the pages that explain an area, the `papyrus guide` topic that walks through it, the public page on p.apyr.us, and the chapter of features that prove it. A page here says why and how; a feature is an example that runs. The console's screens for each area are in [the console chapter](../features/README.md).
 
 | Area | What it covers | Documentation | Guide | Public page | Specifications |
 | --- | --- | --- | --- | --- | --- |
@@ -42,6 +42,7 @@ The specifications are grouped into 17 product areas, and each area has a chapte
 | guidelines | A publication's own rules: writing and image guidelines, the brand pack and the design system. | [Brand pack](brand-pack.md), [Image style profiles](image-style-profiles.md), [Writing guidelines as files](guidelines-files-cutover.md) | none | [figures-and-design-systems](https://p.apyr.us/figures-and-design-systems.html) | [26 features](../features_backend/guidelines/README.md) |
 | cli | The `papyrus` command: signing in, choosing a site, and what every command promises. | [Operator CLI](operator-cli.md), [CLI login](cli-login.md), [Operating without an AWS login](operating-without-aws.md), [Console links](console-links.md) | `papyrus guide getting-started` | [one-cli-and-mcp](https://p.apyr.us/one-cli-and-mcp.html) | [31 features](../features_backend/cli/README.md) |
 | mcp | The hosted MCP server, through which an AI client works on a site: signing in with OAuth, the tools it is given, and the safety rules for writes. | [Site MCP service](mcp.md), [Connect an AI tool](mcp-connect.md), [MCP OAuth](mcp-oauth.md), [MCP publish requests](mcp-publish-requests.md), [MCP host trial](mcp-host-trial.md) | `papyrus guide getting-started` | [one-cli-and-mcp](https://p.apyr.us/one-cli-and-mcp.html), [agent-accessible](https://p.apyr.us/agent-accessible.html) | [17 features](../features_backend/mcp/README.md) |
+| guidance | What Papyrus tells an agent beyond the help: the hints an answer carries about what to do next. | [Agent guidance](agent-guidance.md), [Site MCP service](mcp.md) | `papyrus guide getting-started` | none | [1 features](../features_backend/guidance/README.md) |
 | tenancy | Many publications on one stack: the tenant on every record, the claims in a session and the isolation between tenants. | [Multi-tenancy](multi-tenancy.md), [Tenant key inventory](tenant-key-inventory.md) | none | none | [21 features](../features_backend/tenancy/README.md) |
 | platform | What keeps the engine safe to release and cheap to run: index limits, optional features, cost reports and the rule that one correct path fails clearly. | [Releasing](releasing.md), [Amplify cost check](amplify-cost-check.md), [Cost accounting](cost-accounting.md), [Remove fallbacks audit](plans/remove-fallbacks-audit.md) | none | none | [39 features](../features_backend/platform/README.md) |
 
@@ -165,6 +166,7 @@ The specifications are grouped into 17 product areas, and each area has a chapte
 ## CLI and API
 
 - [operator-cli.md](operator-cli.md): one `papyrus` command over local pod and cloud backends.
+- [agent-guidance.md](agent-guidance.md): what Papyrus tells an agent: help, guides, skills and the hints an answer carries.
 - [console-links.md](console-links.md): console addresses of a Story, Reference, Concept, Assignment and review item, and `papyrus links`.
 - [cli-login.md](cli-login.md): native Google CLI session, secure storage, renewal and required provider configuration.
 - [idea-pipeline.md](idea-pipeline.md): `papyrus ideas write-digest|generate-from-digest`, private story ideas from a site's recent references (v0).

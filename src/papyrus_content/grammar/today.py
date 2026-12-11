@@ -11,7 +11,7 @@ VERBS: tuple[Verb, ...] = (
          "Needs attention shows its first 10 items and says how many there are in all; --attention-limit N (1 to 200) sets the page and --attention-next-token, from the previous answer's "
          "next-page token, continues. "
          "Editors and admins only.",
-         ("papyrus today", "papyrus today --day 2026-12-07 --time-zone America/New_York --runs", "papyrus today --attention-limit 50 --attention-next-token 10")),
+         ("papyrus today", "papyrus today --day 2026-12-07 --time-zone America/New_York --runs", "papyrus today --attention-limit 50 --attention-next-token 10"), view="queue"),
 )
 
 

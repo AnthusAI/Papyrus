@@ -306,7 +306,13 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
         raise _failure(error.code, error.message, verb) from None
     except GraphQLRequestError as error:
         raise _failure("site_error", (str(error).splitlines() or ["The site could not complete the request."])[0], verb, exit_code=1) from None
-    _print_result(verb, result, parsed.arguments, as_json, out)
+    from .hints import Facts, select
+
+    try:
+        hints = select(Facts(verb.words, parsed.arguments, result=result, surface="cli", is_agent=principal.is_agent, staff=staff))
+    except Exception:   # noqa: BLE001 - a hint is advice; the result stands without it
+        hints = []
+    _print_result(verb, result, parsed.arguments, as_json, out, hints)
     return 1 if isinstance(result, dict) and result.get("ok") is False else 0   # a check that found problems (figures check, figures render) exits 1
 
 
@@ -320,15 +326,16 @@ def _failure(code: str, message: str, verb: Verb, *, exit_code: int = 1) -> _Fai
     return _Failure(CommandLineError(code, message, usage_line(verb, True)), exit_code)
 
 
-def _print_result(verb: Verb, result: dict, arguments: dict, as_json: bool, out: TextIO) -> None:
+def _print_result(verb: Verb, result: dict, arguments: dict, as_json: bool, out: TextIO, hints: list[dict] | None = None) -> None:
+    """The result, then one ``hint`` line a hint (in JSON, the envelope's ``hints`` beside ``result``; absent when there are none)."""
+    from .hints import text_lines
+
     if as_json:
-        print(json.dumps({"ok": True, "result": result}, indent=2, ensure_ascii=False, default=str), file=out)
+        print(json.dumps({"ok": True, "result": result, **({"hints": hints} if hints else {})}, indent=2, ensure_ascii=False, default=str), file=out)
         return
     render = TEXT_RENDERERS.get(verb.words)
-    if render is None:
-        print(json.dumps(result, indent=2, ensure_ascii=False, default=str), file=out)
-        return
-    for line in render(result, arguments):
+    lines = [json.dumps(result, indent=2, ensure_ascii=False, default=str)] if render is None else list(render(result, arguments))
+    for line in [*lines, *text_lines(hints or [])]:
         print(line, file=out)
 
 

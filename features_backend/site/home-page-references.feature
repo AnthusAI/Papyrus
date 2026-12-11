@@ -64,7 +64,7 @@ Feature: A page places Reference cards from the home-page snapshot with ::includ
 
   Scenario: A Story listing and Reference grids interleave in document order on one authored page
     Given the home-page fixture site is projected
-    Then "mixed/index.html" shows these in document order: "Fungi Underground", "A Closer Look at Moss", "Two recent", "Ferns in Winter", "Two confident"
+    Then "mixed/index.html" shows these in document order: "Fungi Underground", "Ferns in Winter", "Two recent", "A Closer Look at Moss", "Two confident"
     And the "confident" grid on "mixed/index.html" lists "Accepted two", "Accepted four"
 
   Scenario: The Markdown twin lists the References the page shows, as titles and links, and keeps no include line

@@ -1,6 +1,6 @@
 import { createMcpHandler, type McpTool, type McpToolResult } from './transport';
 import { invokeMcpOAuth, mcpOAuthConfig } from './oauth-runtime';
-import { listMcpAppResources, readMcpAppResource, withMcpAppMetadata } from './cards';
+import { listMcpAppResources, readMcpAppResource, withMcpAppMetadata } from './apps';
 import { readAmplifyOutputsFile } from '../amplify-outputs-path';
 
 type Config = { functionArn: string; appsEnabled?: boolean; allowedOrigins?: string[] };
@@ -51,7 +51,7 @@ export function createSiteMcpHandler(options: Options = {}) {
       if (!domain) throw new Error('MCP tools are not configured');
       const result = await invoke(domain.functionArn, { operation: 'call', principal, name, arguments: args });
       if (!isObject(result) || !Array.isArray(result.content)) throw new Error('Invalid MCP tool result');
-      // The card's commands travel in _meta.papyrus; a host without Apps gets the tool result unchanged.
+      // The view's name and commands travel in _meta.papyrus; a host without Apps gets the tool result unchanged.
       if (!domain.appsEnabled && isObject(result._meta)) {
         const { papyrus: _papyrus, ...rest } = result._meta;
         const { _meta: _all, ...others } = result;

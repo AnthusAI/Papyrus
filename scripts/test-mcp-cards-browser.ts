@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { listMcpAppResources, readMcpAppResource } from "../lib/mcp/cards";
+import { listMcpAppResources, readMcpAppResource } from "../lib/mcp/apps";
 
 async function main() {
   const browser = await chromium.launch({ headless: true });
@@ -20,13 +20,13 @@ async function main() {
         const reply = (result: unknown) => frame.contentWindow!.postMessage({jsonrpc:'2.0',id:msg.id,result},'*');
         if (msg.method === 'ui/initialize') reply({protocolVersion:'2026-01-26',hostCapabilities:{},hostInfo:{name:'fixture',version:'1'}});
         if (msg.method === 'ui/notifications/initialized') {
-          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{ok:true,result:{reference:{id:'v1',lineageId:'r1',updatedAt:'3',title:'<img src=x onerror=alert(1)>',storyLineageId:'s1'}}},_meta:{papyrus:{availableCommands:['references approve','references reject','stories evidence list','stories procedure show']}}}},'*');
+          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{ok:true,result:{reference:{id:'v1',lineageId:'r1',updatedAt:'3',title:'<img src=x onerror=alert(1)>',storyLineageId:'s1'}}},_meta:{papyrus:{view:'reference',availableCommands:['references approve','references reject','stories evidence list','stories procedure show']}}}},'*');
         }
         if (msg.method === 'tools/call') {
           const tool = msg.params.name, argv = msg.params.arguments.argv, words = argv.join(' ');
           if (tool === 'papyrus_write' && words.startsWith('references approve')) reply({isError:true,structuredContent:{ok:false,error:{code:'stale_revision',message:'Changed',usage:'papyrus references approve <id>'}}});
-          else if (tool === 'papyrus' && words.startsWith('references show')) reply({structuredContent:{ok:true,result:{reference:{id:'v2',lineageId:'r1',updatedAt:'4',title:'Refreshed'}}},_meta:{papyrus:{availableCommands:['references approve','references reject']}}});
-          else if (tool === 'papyrus' && words.startsWith('stories show')) reply({structuredContent:{ok:true,result:{story:{id:'s1v1',lineageId:'s1',title:'Story'}}},_meta:{papyrus:{availableCommands:['stories evidence list','stories procedure show']}}});
+          else if (tool === 'papyrus' && words.startsWith('references show')) reply({structuredContent:{ok:true,result:{reference:{id:'v2',lineageId:'r1',updatedAt:'4',title:'Refreshed'}}},_meta:{papyrus:{view:'reference',availableCommands:['references approve','references reject']}}});
+          else if (tool === 'papyrus' && words.startsWith('stories show')) reply({structuredContent:{ok:true,result:{story:{id:'s1v1',lineageId:'s1',title:'Story'}}},_meta:{papyrus:{view:'story',availableCommands:['stories evidence list','stories procedure show']}}});
           else if (tool === 'papyrus' && words.startsWith('stories evidence list')) reply({structuredContent:{ok:true,result:{evidence:[{referenceLineageId:'r1'}]}}});
           else if (tool === 'papyrus' && words.startsWith('stories procedure show')) reply({structuredContent:{ok:true,result:{procedure:{stage:'draft'}}}});
           else reply({isError:true,structuredContent:{ok:false,error:{code:'unexpected',message:'Unexpected call ' + tool + ' ' + words,usage:''}}});
@@ -90,11 +90,11 @@ async function main() {
         const reply = (result: unknown) => frame.contentWindow!.postMessage({ jsonrpc:'2.0', id:msg.id, result }, '*');
         if (msg.method === 'ui/initialize') reply({ protocolVersion:'2026-01-26', hostCapabilities:{}, hostInfo:{name:'fixture',version:'1'} });
         if (msg.method === 'ui/notifications/initialized') {
-          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',updatedAt:'date-1',revision:'opaque-revision'}}},_meta:{papyrus:{availableCommands:['reviews list','reviews answer','stories set-rating']}}}},'*');
+          frame.contentWindow!.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',updatedAt:'date-1',revision:'opaque-revision'}}},_meta:{papyrus:{view:'story',availableCommands:['reviews list','reviews answer','stories set-rating']}}}},'*');
         }
         if (msg.method === 'tools/call') {
           const tool = msg.params.name, argv = msg.params.arguments.argv, words = argv.join(' ');
-          const commands = {papyrus:{availableCommands:['reviews list','reviews answer','stories set-rating']}};
+          const commands = {papyrus:{view:'story',availableCommands:['reviews list','reviews answer','stories set-rating']}};
           if (tool === 'papyrus_write' && words.startsWith('stories set-rating')) reply({structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',revision:'opaque-revision'}}}});
           else if (tool === 'papyrus' && words.startsWith('stories show')) reply({structuredContent:{ok:true,result:{story:{id:'v1',lineageId:'s1',title:'Story',revision:'next-revision'}}},_meta:commands});
           else if (tool === 'papyrus' && words.startsWith('reviews list')) reply({structuredContent:{ok:true,result:{reviews: [
@@ -111,15 +111,15 @@ async function main() {
       }); frame.srcdoc = source;
     }, storyHtml);
     const reviewFrame = reviewPage.frameLocator('iframe');
-    await reviewFrame.getByLabel('Stars (1–5)').fill('4');
-    await reviewFrame.getByRole('button',{name:'Save stars'}).click();
+    await reviewFrame.getByRole('button',{name:'Rate 4 stars'}).click();
     await reviewFrame.getByText('Saved.').waitFor();
     await reviewFrame.getByRole('button',{name:'Reviews'}).click();
     await reviewFrame.getByRole('heading',{name:'Reviews'}).waitFor();
     assert.equal(await reviewFrame.getByRole('button',{name:'Accept'}).count(), 1);
     await reviewFrame.getByRole('button',{name:'Accept'}).click();
     await reviewFrame.getByText(/This review changed/).waitFor();
-    await reviewFrame.getByLabel('Feedback (optional)').fill('Looks good');
+    await reviewFrame.getByRole('button',{name:'Add a note'}).click();
+    await reviewFrame.getByLabel('Add a note for the requester (optional)').fill('Looks good');
     await reviewFrame.getByRole('button',{name:'Accept'}).click();
     await reviewFrame.getByText('Saved.').waitFor();
     const reviewCalls = await reviewPage.evaluate(() => (window as any).calls);

@@ -11,14 +11,14 @@ VERBS: tuple[Verb, ...] = (
          "or hard-gate (the review's mode), publish-approval (the requests that wait for a person to approve publishing, which need no subject), or handoff, which lists the handoffs "
          "(requests to an agent for work) on the Story named by --subject-type story and --subject-id, in place of reviews. --kind and --mode are not given together. On the command line, "
          "--raised-by lists every review request the named person or agent raised, with no subject needed. " + PAGE_HELP,
-         ("papyrus reviews list --subject-type story --subject-id story-1 --state open", "papyrus reviews list --kind publish-approval --state open"), cli_flags={"raisedBy": "raised-by"}, card=True),
+         ("papyrus reviews list --subject-type story --subject-id story-1 --state open", "papyrus reviews list --kind publish-approval --state open"), cli_flags={"raisedBy": "raised-by"}, view="queue"),
     Verb("reviews:show", "reviews", "show", "Discover", "Read one review request with its revision.",
-         "Read a review request. The revision it prints is what reviews answer must quote.", ("papyrus reviews show review-5",), positionals=(RID,), card=True),
+         "Read a review request. The revision it prints is what reviews answer must quote.", ("papyrus reviews show review-5",), positionals=(RID,)),
     Verb("reviews:answer", "reviews", "answer", "Decide", "Answer a review request.",
          "Answer a review request with --decision. --revision is the one reviews show printed; a stale one is refused as a stale revision, so read the review again and retry. --feedback explains "
          "the decision to the requester, and --steer gives guidance for later work. A publish approval needs a person: an agent is refused. The answer is recorded under your name when you are a person "
          "and as an agent when you are one.",
-         ('papyrus reviews answer review-5 --revision 2026-12-07T10:00:00Z --decision approve --feedback "Ready"',), positionals=(RID,), flags={"expectedRevision": "revision"}, card=True),
+         ('papyrus reviews answer review-5 --revision 2026-12-07T10:00:00Z --decision approve --feedback "Ready"',), positionals=(RID,), flags={"expectedRevision": "revision"}),
 )
 
 

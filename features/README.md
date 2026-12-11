@@ -164,6 +164,7 @@ An agent or the Papyrus CLI connects to a site by authorizing against it. Backen
 - [Readers connect an agent when the public site and the CMS use different origins](mcp/split-origin-reader.feature)
 - [Manage my agent connections](mcp/connections.feature)
 - [Optional MCP App cards](mcp/cards.feature)
+- [The newsroom queue as a view](mcp-app-queue.feature)
 - [Sites publish their public CLI login values](cli-login-discovery.feature)
 - [A site switches on remote CLI login](cli-remote-login-site.feature)
 - [A site's enroll route makes a remote CLI login a Prospectus Person](cli-enroll-route.feature)
@@ -177,6 +178,7 @@ A deployment's AWS account and shared stacks are defined in Git and applied from
 - [Apply an account from a local checkout](account-pipeline-local.feature)
 - [An account baseline for an account shared with a product](account-baseline-shared-account.feature)
 - [The budget alert address is typed at apply time](account-budget-typed-address.feature)
+- [A deployment account gets the shared services a Papyrus site's backend needs, from its own pipeline](account-shared-services.feature)
 - [Shared stacks deploy from the release, never by hand](stack-pipeline.feature)
 - [Deploy the app-shell stack from a local checkout behind the typed change-set confirmation](app-shell-local-deploy.feature)
 - [A brand-new site can create its backend in two deploys](bootstrap-first-deploy.feature)
@@ -203,6 +205,6 @@ How tests and builds run and are reused. Backend chapter: [platform](../features
 
 ## Features that no runner executes
 
-These 22 features have no step definitions. Each says in its opening which test checks it. They read as specifications but nothing fails when the text and the test drift apart.
+These 23 features have no step definitions. Each says in its opening which test checks it. They read as specifications but nothing fails when the text and the test drift apart.
 
-`account-as-code`, `account-baseline-shared-account`, `account-budget-typed-address`, `account-pipeline-local`, `account-pipeline`, `app-shell-local-deploy`, `brand-pack-drift`, `ci-behave-side-by-side`, `ci-reuse-green-tests`, `distribution-dns-and-www`, `execution-policy`, `newsroom-organizer-shell`, `reader-base-path`, `reader-mount`, `reader-sign-in-failure-diagnosis`, `reader-sign-in-signed-challenge`, `reader-subject-votes-island`, `reader-submit-island-event`, `reader-video-loading`, `revalidation-secret`, `stack-pipeline`, `with-papyrus-build-checks`.
+`account-as-code`, `account-baseline-shared-account`, `account-budget-typed-address`, `account-pipeline-local`, `account-pipeline`, `account-shared-services`, `app-shell-local-deploy`, `brand-pack-drift`, `ci-behave-side-by-side`, `ci-reuse-green-tests`, `distribution-dns-and-www`, `execution-policy`, `newsroom-organizer-shell`, `reader-base-path`, `reader-mount`, `reader-sign-in-failure-diagnosis`, `reader-sign-in-signed-challenge`, `reader-subject-votes-island`, `reader-submit-island-event`, `reader-video-loading`, `revalidation-secret`, `stack-pipeline`, `with-papyrus-build-checks`.
