@@ -636,18 +636,20 @@ def account_policy_documents():
         params = {**params, **(PARAMS if path.name == "execution-policy.yaml" else {})}
         for logical, resource in template.get("Resources", {}).items():
             props = resource.get("Properties", {})
-            documents = []
+            documents = []   # each a policy entry: {"PolicyDocument": ...}, or a role's inline policy, which may sit under Fn::If (AllowSharedServices)
             if resource["Type"] == "AWS::IAM::ManagedPolicy":
-                documents.append(props["PolicyDocument"])
+                documents.append({"PolicyDocument": props["PolicyDocument"]})
             for inline in props.get("Policies", []) if resource["Type"] == "AWS::IAM::Role" else []:
-                documents.append(inline["PolicyDocument"])
+                documents.append(inline)
             for document in documents:
-                for variant in ({}, {"ZoneId": "Z0123456789ABCDEFGHIJ", "RecordNamePatterns": ["news.example.com"], "SesIdentityDomains": "news.example.com", "AllowPlaceholderSite": "false"}):
+                for variant in ({}, {"AllowSharedServices": "true"},
+                                {"ZoneId": "Z0123456789ABCDEFGHIJ", "RecordNamePatterns": ["news.example.com"], "SesIdentityDomains": "news.example.com", "AllowPlaceholderSite": "false"}):
                     p = {**params, **variant} if path.name != "execution-policy.yaml" else params
                     if path.name != "execution-policy.yaml":
                         p = {k: ",".join(v) if isinstance(v, list) else v for k, v in p.items()}
                     resolved = cov.resolve(document, template, p) if path.name == "execution-policy.yaml" else base.resolve(document, template, p)
-                    yield f"{path.name}:{logical}", resolved
+                    if isinstance(resolved, dict) and "PolicyDocument" in resolved:   # a policy whose condition is false resolves to nothing
+                        yield f"{path.name}:{logical}", resolved["PolicyDocument"]
 
 
 def test_every_resource_in_every_policy_template_has_a_literal_service_and_partition():

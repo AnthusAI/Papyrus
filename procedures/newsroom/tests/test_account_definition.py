@@ -51,7 +51,7 @@ M1_PARAMETERS = {
     },
     "dataparade-news-account-roles": {
         "Prefix": "dataparade-news", "ZoneId": ZONE, "RecordNamePatterns": "news.dataparade.io,*.news.dataparade.io", "AllowPlaceholderSite": "false",
-        "SesIdentityDomains": "news.dataparade.io",
+        "SesIdentityDomains": "news.dataparade.io", "AllowSharedServices": "false",
     },
     "CDKToolkit": {
         "TrustedAccounts": "", "TrustedAccountsForLookup": "", "CloudFormationExecutionPolicies": arns(), "FileAssetsBucketKmsKeyId": "AWS_MANAGED_KEY",

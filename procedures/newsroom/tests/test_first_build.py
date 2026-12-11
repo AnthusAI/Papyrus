@@ -379,7 +379,9 @@ def baseline():
 
 
 def statements(role):
-    return [s for p in role["Properties"]["Policies"] for s in p["PolicyDocument"]["Statement"]]
+    """Every statement of the role's inline policies; a policy under `!If [condition, policy, !Ref AWS::NoValue]` (AllowSharedServices) counts as its policy."""
+    policies = [p[1] if isinstance(p, list) else p for p in role["Properties"]["Policies"]]
+    return [s for p in policies for s in p["PolicyDocument"]["Statement"]]
 
 
 def test_baseline_has_the_watch_role_trusted_for_the_default_branch_only():
