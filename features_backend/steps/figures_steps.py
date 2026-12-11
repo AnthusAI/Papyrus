@@ -390,16 +390,16 @@ def symlink_target(context, link, target):
 
 @then("the copywriting skill links to the figures skill")
 def copywriting_links(context):
-    assert "../figures/SKILL.md" in (REPO_ROOT / ".agents/skills/copywriting/SKILL.md").read_text(encoding="utf-8")
+    assert "../figures/SKILL.md" in (REPO_ROOT / "src/papyrus_content/data/skills/copywriting/SKILL.md").read_text(encoding="utf-8")
 
 
 @then("the story procedure's illustration step links to the figures skill")
 def procedure_links(context):
     rows = [line for line in (REPO_ROOT / "docs/story-procedure.md").read_text(encoding="utf-8").splitlines() if line.startswith("| illustration |")]
-    assert rows and ".agents/skills/figures/SKILL.md" in rows[0]
+    assert rows and "src/papyrus_content/data/skills/figures/SKILL.md" in rows[0]
     from papyrus_content.newsroom_process import STEP_BY_KEY
 
-    assert ".agents/skills/figures/SKILL.md" in STEP_BY_KEY["illustration"].note
+    assert "src/papyrus_content/data/skills/figures/SKILL.md" in STEP_BY_KEY["illustration"].note
 
 
 @then('"{name}" records that the figure holds {count:d} piece of text')

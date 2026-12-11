@@ -32,6 +32,7 @@ Two tools, one command grammar, acting with the person's authority.
 - [Agents ask which site they are on and what needs a person today](mcp-sites-and-today.feature)
 - [Agents run automation and distribution through the grammar](mcp-unified-automation.feature)
 - [Agents work with pictures, figures and guidelines](mcp-visual-commands.feature)
+- [Skills come from one place](skills-one-source.feature)
 
 ## Safety rules for writes
 

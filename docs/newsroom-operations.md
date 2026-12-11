@@ -1,6 +1,6 @@
 # Newsroom operations
 
-The `/newsroom` workspace, assignments, Coverage Themes, packets, steering and the pilot production edition. Moved out of the README. Agent workflows live in `skills/`.
+The `/newsroom` workspace, assignments, Coverage Themes, packets, steering and the pilot production edition. Moved out of the README. Agent workflows live in the packaged skills (`papyrus skills list`, `src/papyrus_content/data/skills/`).
 
 ## Newsroom
 
@@ -45,10 +45,10 @@ append-only decisions.
 
 Edition planning and assignment dispatch use first-class private `Assignment`
 records, not `Item` rows with assignment types. Follow
-[skills/edition-planning/SKILL.md](../skills/edition-planning/SKILL.md) when
+[src/papyrus_content/data/skills/edition-planning/SKILL.md](../src/papyrus_content/data/skills/edition-planning/SKILL.md) when
 creating a dated edition, planning section slots, or dispatching surplus
 candidate work. Follow
-[skills/newsroom-story-cycle/SKILL.md](../skills/newsroom-story-cycle/SKILL.md)
+[src/papyrus_content/data/skills/newsroom-story-cycle/SKILL.md](../src/papyrus_content/data/skills/newsroom-story-cycle/SKILL.md)
 when running the repeatable research -> reporting cascade for one topic across
 multiple sections.
 
@@ -123,14 +123,14 @@ configuration beside the corpus/publication data, produce Biblicus artifacts,
 and import only stable steering outputs into Papyrus.
 
 Researcher behavior should follow
-[skills/researcher-doctrine/SKILL.md](../skills/researcher-doctrine/SKILL.md):
+[src/papyrus_content/data/skills/researcher-doctrine/SKILL.md](../src/papyrus_content/data/skills/researcher-doctrine/SKILL.md):
 publication doctrine is the global editorial constitution, section doctrine is
 the local section standard, and the assignment brief is the immediate task.
 Doctrine stays private and editable in Papyrus data; the skill defines how
 agents apply it while gathering evidence and preparing research packets.
 Coding agents that need to run the same assignment workflow outside a Tactus
 procedure should use
-[skills/newsroom-research-workflow/SKILL.md](../skills/newsroom-research-workflow/SKILL.md).
+[src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md](../src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md).
 Live assignment research packets are private `Message` work products linked to
 the `Assignment`, and proposed web sources remain reference prospects until
 intake registers them.
@@ -174,7 +174,7 @@ path, media type, checksum, dates, and sanitized provenance. Stable IDs such as
 `category_key`, classifier ids, snapshot/artifact refs, corpus identity, and
 category lineage ids are the API contract; display names are editable copy, not
 keys. New knowledge-base source materials should follow
-[skills/reference-intake/SKILL.md](../skills/reference-intake/SKILL.md): register
+[src/papyrus_content/data/skills/reference-intake/SKILL.md](../src/papyrus_content/data/skills/reference-intake/SKILL.md): register
 references and attachment metadata in Papyrus, keep corpus contents in S3 and
 Biblicus artifacts, and do not model references as publication `Item` rows.
 Private operational text and JSON payloads use `ModelAttachment` rows plus S3
@@ -189,7 +189,7 @@ votes, and training exports, but only current accepted references may feed
 evidence sets, topic modeling, graph analysis, section memory, context packs, or
 edition planning.
 Research packets and assignment evidence should also follow
-[skills/researcher-doctrine/SKILL.md](../skills/researcher-doctrine/SKILL.md) so
+[src/papyrus_content/data/skills/researcher-doctrine/SKILL.md](../src/papyrus_content/data/skills/researcher-doctrine/SKILL.md) so
 agents apply publication doctrine, section doctrine, assignment briefs, graph
 context, accepted evidence, and recent section activity in the correct order.
 

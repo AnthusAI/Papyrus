@@ -1,6 +1,8 @@
 ---
 name: papyrus
 description: Use when working in a Papyrus newsroom through the papyrus / papyrus_write MCP tools or the papyrus CLI.
+metadata:
+  audience: editor
 ---
 
 # Working in a Papyrus newsroom
@@ -9,7 +11,7 @@ Papyrus has one command grammar: `<group> [<sub-noun>] <verb> [<id>] [--flag val
 
 ## Find the command
 
-Start with `help`, then `<group> --help`, then `<group> <verb> --help` for the flags and examples. `guide --list` lists workflow recipes, and `guide <topic>` prints one. Help lists only what this site offers.
+Start with `help`, then `<group> --help`, then `<group> <verb> --help` for the flags and examples. `guide --list` lists workflow recipes, and `guide <topic>` prints one. `skills list` lists the skills you can load, and `skills show <name>` prints one. Help lists only what this site offers.
 
 ```
 papyrus help

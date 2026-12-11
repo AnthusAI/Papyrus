@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 PACKAGE = Path(__file__).resolve().parent
 CLI_SPEC = PACKAGE / "cli_generated.py"
 TS_TYPES = REPO_ROOT / "lib" / "images" / "operations.generated.ts"
-SKILL = REPO_ROOT / "skills" / "image-work" / "SKILL.md"
+SKILL = REPO_ROOT / "src" / "papyrus_content" / "data" / "skills" / "image-work" / "SKILL.md"
 DOCS = REPO_ROOT / "docs" / "images.md"
 
 SOURCE = "src/papyrus_content/images/operations.py"

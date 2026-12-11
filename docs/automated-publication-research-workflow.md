@@ -15,8 +15,8 @@ should work for another publication.
 
 | Need | Start here |
 | --- | --- |
-| Planning run | [`skills/edition-planning/SKILL.md`](../skills/edition-planning/SKILL.md) |
-| Run/review cycle | [`skills/newsroom-story-cycle/SKILL.md`](../skills/newsroom-story-cycle/SKILL.md) |
+| Planning run | [`src/papyrus_content/data/skills/edition-planning/SKILL.md`](../src/papyrus_content/data/skills/edition-planning/SKILL.md) |
+| Run/review cycle | [`src/papyrus_content/data/skills/newsroom-story-cycle/SKILL.md`](../src/papyrus_content/data/skills/newsroom-story-cycle/SKILL.md) |
 | Data contract truth | This file |
 
 ## Mental Model
@@ -151,7 +151,7 @@ for dispatch lives in message 3 and in assignment briefs. Legacy `section_forum`
 threads may still exist and remain readable in assignment context.
 
 CLI: `--through plan` (message 1), then `--through rotating-desk` (messages 2–3
-on apply). See `skills/edition-planning/SKILL.md` for flags.
+on apply). See `src/papyrus_content/data/skills/edition-planning/SKILL.md` for flags.
 
 The planner is idempotent on the canonical edition forum thread: an accidental
 re-run with the same kickoff body or `importRunId` must not append a duplicate

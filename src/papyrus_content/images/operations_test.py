@@ -158,7 +158,7 @@ def test_each_front_end_covers_exactly_the_operations_in_the_table():
 
 def test_the_skill_keeps_its_prose_and_front_matter():
     skill = generate.SKILL.read_text(encoding="utf-8")
-    assert skill.startswith("---\nname: image-work\ndescription: Use when a Story or Reference needs a picture")
+    assert skill.startswith("---\nname: image-work\ndescription: >-\n  Use when a Story or Reference needs a picture")
     assert generate.BEGIN in skill and generate.END in skill
 
 

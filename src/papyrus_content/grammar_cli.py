@@ -201,6 +201,7 @@ def _staff(client, verb: Verb):
     staff = StaffReads(client, single_publication=declared, decides_as_signed_in_person=signed_in)
     # --- PPY-9ee137, PPY-7f1d9e: whether the signed-in token puts the person in the site's admin group (guidelines are saved, and the system is read, by it) ---
     staff.site_admin = _signed_in_admin(client)
+    staff.skill_audiences = frozenset({"editor", "agent"})   # the command line lists the skills for procedure agents too; a connector lists editors' only
     # --- end PPY-9ee137, PPY-7f1d9e ---
     if verb.route == "sites:list":
         from .navigation_commands import cli_site_entries

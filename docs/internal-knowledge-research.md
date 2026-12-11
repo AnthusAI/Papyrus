@@ -5,9 +5,9 @@ Papyrus keeps accepted references, ontology, and graph context in GraphQL. The
 shared Python engine: `knowledgeQuery`.
 
 Use this document when you need to search what the publication already knows.
-Use [skills/newsroom-research-workflow/SKILL.md](../skills/newsroom-research-workflow/SKILL.md)
+Use [src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md](../src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md)
 when the task is assignment workflow, research packets, or web handoff. Use
-[skills/knowledge-query/SKILL.md](../skills/knowledge-query/SKILL.md) for full
+[src/papyrus_content/data/skills/knowledge-query/SKILL.md](../src/papyrus_content/data/skills/knowledge-query/SKILL.md) for full
 query shape, ranking, vector indexing, and output tuning.
 
 ## What counts as internal research
@@ -77,7 +77,7 @@ Local CLI and AppSync both need authoring credentials:
   signed with SigV4 (IAM)
 
 Copy from [`.env.example`](../.env.example). See
-[skills/category-steering/SKILL.md](../skills/category-steering/SKILL.md) for
+[src/papyrus_content/data/skills/category-steering/SKILL.md](../src/papyrus_content/data/skills/category-steering/SKILL.md) for
 the production setup; there is no token to commit.
 
 Semantic search also needs a configured vector index (`PAPYRUS_S3_VECTOR_INDEX_ARN`
@@ -177,7 +177,7 @@ Reference version; the owner lookup failed; the text exists but could not be rea
 ## AppSync (deployed engine)
 
 Same JSON input as CLI, via `knowledgeQuery(input: AWSJSON!)`. Example curl
-pattern is in [skills/knowledge-query/SKILL.md](../skills/knowledge-query/SKILL.md).
+pattern is in [src/papyrus_content/data/skills/knowledge-query/SKILL.md](../src/papyrus_content/data/skills/knowledge-query/SKILL.md).
 
 Prefer CLI iteration until context-pack behavior is stable, then deploy Lambda
 changes.
@@ -213,8 +213,8 @@ or `none`.
 
 | Topic | Location |
 |-------|----------|
-| Full query contract | [skills/knowledge-query/SKILL.md](../skills/knowledge-query/SKILL.md) |
-| Assignment + web workflow | [skills/newsroom-research-workflow/SKILL.md](../skills/newsroom-research-workflow/SKILL.md) |
+| Full query contract | [src/papyrus_content/data/skills/knowledge-query/SKILL.md](../src/papyrus_content/data/skills/knowledge-query/SKILL.md) |
+| Assignment + web workflow | [src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md](../src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md) |
 | Bounded agent loops (ReAct-style) | [docs/agent-loop-patterns.md](./agent-loop-patterns.md) |
 | Engine implementation | `src/papyrus_knowledge_query/` |
 | CLI entry | `src/papyrus_knowledge_query/cli.py`, `src/papyrus_newsroom/cli.py` |

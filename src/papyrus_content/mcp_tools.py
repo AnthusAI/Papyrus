@@ -91,7 +91,7 @@ PAPYRUS_DESCRIPTION = (
     "Read the newsroom with one CLI command per call: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`. "
     "Pass shell-quoted `command` or an `argv` array. Put long Markdown in `body`. "
     "Use papyrus_write for [write] commands. Groups: {groups}. "
-    "Start with `help`, then `<group> --help`, then `<group> <verb> --help` for flags and examples; `guide --list` lists workflow recipes. "
+    "Start with `help`, then `<group> --help`, then `<group> <verb> --help` for flags and examples; `guide --list` lists workflow recipes and `skills list` the skills you can load. "
     "For writes, quote the `--version-id` and `--revision` returned by `show`. This server serves one site; `--site` is optional. "
     "Errors return `{{ok:false, error:{{code, message, usage}}}}`; `usage` is the exact line to fix the call.")
 

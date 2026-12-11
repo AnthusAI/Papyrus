@@ -484,12 +484,61 @@ def test_every_example_guide_and_skill_command_parses():
             parsed = parses(example, "Text" if verb.body else None, cli=bool(verb.cli_function))
             assert isinstance(parsed, Run) and parsed.verb is verb, example
     data = resources.files("papyrus_content").joinpath("data")
-    texts = [entry.read_text(encoding="utf-8") for entry in data.joinpath("guides").iterdir()] + [data.joinpath("skills", "papyrus", "SKILL.md").read_text(encoding="utf-8")]
+    from .skills import SKILLS_DIRECTORY
+
+    texts = [entry.read_text(encoding="utf-8") for entry in data.joinpath("guides").iterdir()] + [file.read_text(encoding="utf-8") for file in sorted(SKILLS_DIRECTORY.glob("*/SKILL.md"))]
     fenced = [line for text in texts for block in re.findall(r"```\n(.*?)```", text, re.S) for line in block.splitlines() if line.startswith("papyrus ")]
     assert len(fenced) >= 15
     for line in fenced:
         parsed = parses(line, "Text" if "save-revision" in line else None)
         assert isinstance(parsed, Run) or parsed is not None, line
+
+
+def test_every_packaged_skill_names_its_folder_describes_itself_and_has_an_audience():
+    from .skills import AUDIENCES, SKILLS_DIRECTORY, front_matter, skill_names
+
+    assert len(skill_names()) >= 18
+    for folder in SKILLS_DIRECTORY.iterdir():
+        assert (folder / "SKILL.md").is_file(), folder
+        meta = front_matter(folder.name)
+        assert meta["name"] == folder.name, folder.name
+        assert str(meta["description"]).strip(), folder.name
+        assert meta["metadata"]["audience"] in AUDIENCES, folder.name
+
+
+def test_every_packaged_skill_teaches_only_commands_that_exist_and_an_editor_skill_only_editorial_ones():
+    from .skills import SKILLS_DIRECTORY, skill_names, skill_problems, skill_summary
+
+    problems = []
+    for name in skill_names():
+        audience = skill_summary(name)["audience"]
+        for file in sorted(SKILLS_DIRECTORY.joinpath(name).rglob("*.md")):
+            problems += skill_problems(name, audience, file.read_text(encoding="utf-8"))
+    assert problems == []
+
+
+def test_every_editor_skill_is_linked_from_the_repository_skills_folder_into_the_package():
+    from pathlib import Path
+
+    from .skills import SKILLS_DIRECTORY, list_skills
+
+    linked = Path(__file__).resolve().parents[2] / ".agents" / "skills"
+    for item in list_skills({"editor"}):
+        if item["name"] == "papyrus":
+            continue
+        link = linked / item["name"]
+        assert link.is_symlink() and link.resolve() == (SKILLS_DIRECTORY / item["name"]).resolve(), item["name"]
+
+
+def test_skill_directory_answers_with_the_folder_and_refuses_an_unknown_or_path_like_name():
+    import pytest
+
+    from .skills import SKILLS_DIRECTORY, UnknownSkill, skill_directory
+
+    assert skill_directory("citation-check") == SKILLS_DIRECTORY / "citation-check"
+    for name in ("no-such-skill", "../skills", "citation-check/../figures", ""):
+        with pytest.raises(UnknownSkill):
+            skill_directory(name)
 
 
 # --- automation and distribution (PPY-50ce3b) ---------------------------------------------------------------------------------------------------
@@ -805,3 +854,13 @@ def test_every_domain_verb_is_used_and_has_a_reason():
 def test_the_same_action_has_the_same_verb_in_every_group():
     saves = sorted(verb.words for verb in _editorial_or_system_read_verbs() if verb.verb.startswith("save-") or verb.verb in {"save", "draft"})
     assert all(words.split()[-1] == "save-revision" for words in saves), saves
+
+
+def test_the_papyrus_tool_description_and_the_server_instructions_name_skills_list_next_to_guide_list():
+    from pathlib import Path
+
+    from .mcp_tools import PAPYRUS_DESCRIPTION
+
+    assert "`guide --list` lists workflow recipes and `skills list` the skills you can load" in PAPYRUS_DESCRIPTION
+    transport = (Path(__file__).resolve().parents[2] / "lib" / "mcp" / "transport.ts").read_text(encoding="utf-8")
+    assert "`guide --list` lists the workflow guides and `skills list` the skills you can load" in transport
