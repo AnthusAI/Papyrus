@@ -150,7 +150,7 @@ def _site_for(verb: Verb, site: str | None):
         hosts = ", ".join(error.hosts)
         raise CommandLineError("site_required", f"You can work on {len(error.hosts)} sites; name one with --site: {hosts}.", f"{usage_line(verb, True)} --site <site>") from None
     except AuthError as error:
-        raise CommandLineError("unknown_site", str(error), "papyrus sites list") from None
+        raise CommandLineError("unknown_site", str(error), getattr(error, "usage", None) or "papyrus sites list") from None
 
 
 def _principal(verb: Verb, choice, arguments: dict[str, Any]):
@@ -162,7 +162,8 @@ def _principal(verb: Verb, choice, arguments: dict[str, Any]):
     own_lane = bool(verb.cli_function) and "--auth" in (arguments.get("argv") or ())
     # --- end PPY-7f1d9e ---
     if verb.lane == OPERATOR_WRITE and not operator and not own_lane and not verb.runs_locally(arguments.get("argv")):
-        raise _failure("forbidden", f"papyrus {verb.words} is an operator command. Run it with AWS credentials: papyrus --auth iam {verb.words} …", verb)
+        raise _failure("forbidden", f"papyrus {verb.words} is an operator command. Run it with AWS credentials: papyrus --auth iam {verb.words} …", verb,
+                       usage="papyrus --auth iam " + usage_line(verb, True).removeprefix("papyrus "))
     subject = "operator" if operator else None
     if subject is None and choice is not None:
         from .cli_user_auth import enrolled_person
@@ -262,7 +263,9 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     try:
         actor = cli_declaration()
     except ValueError as error:
-        raise _failure("invalid_provenance", str(error), verb) from error
+        from .story_provenance import provenance_usage
+
+        raise _failure("invalid_provenance", str(error), verb, usage=provenance_usage("cli")) from error
     if enforce_root_guard is not None and not verb.before_site_checks:
         enforce_root_guard(args)
     # --- end operator and session groups ---
@@ -279,7 +282,12 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     if verb.cli_function:
         with editing_as(actor):
             return _call_function(verb, parsed.arguments["argv"])
-    client = client or (None if verb.local else graphql_authoring.create_authoring_client()[0])   # a local verb runs with no site and no sign-in
+    try:
+        client = client or (None if verb.local else graphql_authoring.create_authoring_client()[0])   # a local verb runs with no site and no sign-in
+    except ValueError as error:   # no site selected and nothing to sign in through: the refusal says how to sign in
+        if "papyrus login" not in str(error):
+            raise
+        raise _failure("not_signed_in", str(error).splitlines()[0], verb, exit_code=2, usage="papyrus login <site>") from None
     try:
         with editing_as(actor), request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
             staff = _staff(client, verb)
@@ -313,8 +321,9 @@ class _Failure(Exception):
         self.hints: list[dict] = []
 
 
-def _failure(code: str, message: str, verb: Verb, *, exit_code: int = 1) -> _Failure:
-    return _Failure(CommandLineError(code, message, usage_line(verb, True)), exit_code)
+def _failure(code: str, message: str, verb: Verb, *, exit_code: int = 1, usage: str | None = None) -> _Failure:
+    """A refusal. ``usage`` is how to fix what was refused; it defaults to the command's own line, which fixes a call that is wrong in itself."""
+    return _Failure(CommandLineError(code, message, usage or usage_line(verb, True)), exit_code)
 
 
 def _print_result(verb: Verb, result: dict, arguments: dict, as_json: bool, out: TextIO, hints: list[dict] | None = None) -> None:
