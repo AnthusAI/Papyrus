@@ -55,7 +55,16 @@ def _layer_2(path: tuple[str, ...], runnable: Callable[[Verb], bool], surface: s
     lines += ["", f"Flags and examples: papyrus {' '.join(path[:1])} <command> --help"]
     if group.guide and not sub:
         lines.append(f"Recipe: papyrus guide {group.guide}")
+    if not sub:
+        lines += _skill_lines("group", group.name)
     return "\n".join(lines)
+
+
+def _skill_lines(kind: str, value: str) -> list[str]:
+    """``Skill: papyrus skills show NAME`` for each editor skill whose front matter names this group or command (``metadata.when``)."""
+    from .hints.skill_hints import help_lines
+
+    return help_lines(kind, value)
 
 
 def _describe(verb: Verb, name: str, rule: dict, required: bool, surface: str = "mcp") -> str:
@@ -101,8 +110,10 @@ def _layer_3(verb: Verb, surface: str = "mcp") -> str:
 
 
 def _recipe(verb: Verb) -> list[str]:
-    """The closing line that points a command to the workflow guide it is a step of, the same line on the command line and on the hosted tools."""
-    return ["", f"Recipe: papyrus guide {verb.guide}"] if verb.guide else []
+    """The closing lines that point a command to the workflow guide it is a step of and to the skill that covers it, the same on the command line and on the hosted tools."""
+    lines = [f"Recipe: papyrus guide {verb.guide}"] if verb.guide else []
+    lines += _skill_lines("after", verb.words)
+    return ["", *lines] if lines else []
 
 
 def render_help(path: tuple[str, ...], runnable: Callable[[Verb], bool], *, surface: str = "mcp") -> str:

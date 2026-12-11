@@ -369,8 +369,12 @@ def the_skill(context, path):
 @then("the skill covers deciding whether to draw, choosing a form, acceptance criteria, drawing, checking and saving into a Story, with no approval step")
 def skill_covers(context):
     text = context.skill_text
-    for heading in ("## 2. Decide whether to draw", "## 3. Choose a form", "acceptance criteria", "## 4. Draw", "## 5. Check and look", "## 6. No approval step, no credit", "## 7. Save it into the Story"):
+    for heading in ("## 2. Decide whether to draw", "## 3. Choose a form", "acceptance criteria", "## 4. Draw", "## 5. Check and look", "## 6. Save it into the Story",
+                    "papyrus skills show figures --file references/save.md"):
         assert heading in text, heading
+    saving = (REPO_ROOT / "src/papyrus_content/data/skills/figures/references/save.md").read_text(encoding="utf-8")   # the part a skill hint points to when a figure is saved
+    for heading in ("## No approval step, no credit", "## Save it into the Story"):
+        assert heading in saving, heading
 
 
 @then("the skill says that light and dark are both mandatory")

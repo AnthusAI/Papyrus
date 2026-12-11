@@ -218,6 +218,13 @@ def select(facts: Facts, table: tuple[Entry, ...] | None = None, conditions: Map
         if hint is not None:
             seen.add(entry.id)
             found.append(hint)
+    if table is None:   # the packaged table goes with the packaged skills' own triggers (skill_hints.py)
+        from .skill_hints import skill_hints
+
+        try:
+            found += [hint for hint in skill_hints(facts) if hint["id"] not in seen]
+        except Exception:   # noqa: BLE001 - advice never breaks the answer
+            pass
     found.sort(key=lambda hint: KINDS.index(hint["kind"]))
     return found[:MAX_HINTS]
 

@@ -17,6 +17,7 @@ from papyrus_content.hosted_commands import hosted_commands
 
 hint_selection = importlib.import_module("papyrus_content.hints.select")   # the module, not the function the package exports under the same name
 FIGURE = {**METADATA, "slug": "flow"}
+from papyrus_content.hints.conditions import FIGURE_CRITERIA as CRITERIA   # what the figures skill asks for; FIGURE holds all four
 
 
 def _packaged_rules(client, packaged, guidelines=None):
@@ -126,7 +127,9 @@ def writing_hint(context):
 
 @when('an agent sends "figures check" with {which} to the papyrus tool')
 def send_check(context, which):
-    _ask(context, ["figures", "check", "--neutral-default", "--metadata", json.dumps(FIGURE)], body=SOURCE)
+    _site(context)
+    metadata = {key: value for key, value in FIGURE.items() if key not in CRITERIA} if "leaves them out" in which else FIGURE
+    _ask(context, ["figures", "check", "--neutral-default", "--metadata", json.dumps(metadata)], body=SOURCE)
 
 
 @then('that hint\'s tool is "{tool}"')

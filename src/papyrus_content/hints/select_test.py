@@ -140,3 +140,24 @@ def test_the_check_answers_whether_the_site_stores_a_design_system(tmp_path, ver
     envelope = json.loads(out)
     assert status == 0 and words in envelope["result"]["designSystemPointer"] and client.reads, envelope
     assert [hint["id"] for hint in envelope["hints"]] == ["figures.check.render"]
+
+
+def test_skill_hints_come_from_front_matter_and_count_toward_the_limit():
+    procedure = {"procedure": {"next": {"key": "illustration"}}}
+    found = select(Facts("stories procedure show", result=procedure, surface="mcp", runnable=lambda verb: True))
+    assert {hint["skill"] for hint in found if hint["kind"] == "skill"} == {"figures", "image-work"}
+    assert all(hint["tool"] == "papyrus" and hint["command"].startswith("papyrus skills show ") for hint in found)
+
+
+def test_a_figure_with_the_skills_criteria_gets_no_figures_skill_hint():
+    from .skill_hints import skill_hints
+
+    with_criteria = Facts("figures check", {"metadata": dict(METADATA)}, result={"ok": True})
+    without = Facts("figures check", {"metadata": {"slug": "flow"}}, result={"ok": True})
+    assert skill_hints(with_criteria) == [] and [hint["skill"] for hint in skill_hints(without)] == ["figures"]
+
+
+def test_group_help_ends_with_the_skill_line():
+    from ..grammar_help import render_help
+
+    assert render_help(("figures",), lambda verb: True).rstrip().endswith("Recipe: papyrus guide check-a-figure\nSkill: papyrus skills show figures")
