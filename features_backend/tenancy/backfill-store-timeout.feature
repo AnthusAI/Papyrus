@@ -1,4 +1,4 @@
-Feature: The tenantId backfill reads every row even when the store times out on a page (PPY-aede4b)
+Feature: The tenantId backfill reads every row even when the store times out on a page
   `papyrus content backfill-tenant-id` has no index to read: the tenantId index is sparse and holds only rows that already carry the tenant, so
   the rows to stamp are found by reading the whole table a page at a time. On a large table (Reference, ModelAttachment, ReferenceAttachment,
   SemanticRelation) AppSync now and then answers a page with `DynamoDB:ApiCallTimeoutException` ("Client execution did not complete before the
