@@ -1169,6 +1169,8 @@ export type AnnouncementsSettingsShowResult = {
     })[];
     /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
     requireReviewedSource?: boolean;
+    /** On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, or is not sent. Off by default. */
+    requireNativeImage?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;
@@ -1235,6 +1237,8 @@ export type AnnouncementsSettingsSetInput = {
   removeRules?: number[];
   /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site. */
   requireReviewedSource?: boolean;
+  /** On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, and is not sent without it (no text-only post). Refused until the connected X account has the permission to upload media and the prices hold a mediaUpload price. Off by default. */
+  requireNativeImage?: boolean;
   /** Dollars for each X billing cycle, such as 10.00. No default. */
   budget?: string;
   /** The day of the month your X billing cycle starts. */
@@ -1274,6 +1278,8 @@ export type AnnouncementsSettingsSetResult = {
     })[];
     /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
     requireReviewedSource?: boolean;
+    /** On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, or is not sent. Off by default. */
+    requireNativeImage?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;
@@ -1298,7 +1304,7 @@ export type AnnouncementsSettingsSetResult = {
   released: Record<string, unknown>[];
 };
 
-/** Check a settings change and show the settings as they would be, saving nothing: the same checks as `settings set`, the same refusals. */
+/** Check a settings change and show the settings as they would be, saving nothing: the same checks as `settings update`, the same refusals. */
 export type AnnouncementsSettingsCheckInput = {
   /** Off (default), Dry run (builds the post, sends nothing) or On. */
   mode?: "off" | "dry_run" | "on";
@@ -1339,6 +1345,8 @@ export type AnnouncementsSettingsCheckInput = {
   removeRules?: number[];
   /** On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent on a person's recorded instruction). Off by default. One setting for the whole site. */
   requireReviewedSource?: boolean;
+  /** On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, and is not sent without it (no text-only post). Refused until the connected X account has the permission to upload media and the prices hold a mediaUpload price. Off by default. */
+  requireNativeImage?: boolean;
   /** Dollars for each X billing cycle, such as 10.00. No default. */
   budget?: string;
   /** The day of the month your X billing cycle starts. */
@@ -1378,6 +1386,8 @@ export type AnnouncementsSettingsCheckResult = {
     })[];
     /** On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule. */
     requireReviewedSource?: boolean;
+    /** On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, or is not sent. Off by default. */
+    requireNativeImage?: boolean;
     /** Dollars for each X billing cycle. No default. */
     budget?: number | null;
     billingCycleDay?: number | null;
@@ -1658,7 +1668,7 @@ export type AnnouncementsVersionsResult = {
   releaseAt?: string | null;
   /** When it locks. */
   lockAt?: string | null;
-  /** True for an X Delivery whose version is a thread of posts: it is edited with show-thread and save-thread. */
+  /** True for an X Delivery whose version is a thread of posts: it is edited with threads show and threads save-revision. */
   thread?: boolean;
 };
 
@@ -1670,7 +1680,7 @@ export type AnnouncementsPreviewInput = {
   version?: number;
   /** Show these words instead, before they are saved. Nothing is saved. */
   text?: string;
-  /** Show this thread instead, before it is saved: each post is text, kind and picture, as save-thread takes them. For a thread Delivery only. Nothing is saved. */
+  /** Show this thread instead, before it is saved: each post is text, kind and picture, as threads save-revision takes them. For a thread Delivery only. Nothing is saved. */
   posts?: Record<string, unknown>[];
   /** The language the words are written in, so rule files for that language are decided. */
   language?: string;
@@ -1772,7 +1782,7 @@ export type AnnouncementsThreadShowResult = {
   posts: Record<string, unknown>[];
   /** The Story's published illustrations a post may carry: source, sourceDark, alt, caption and usedByPost. */
   illustrations: Record<string, unknown>[];
-  /** The document to edit: delivery, version, link, posts and illustrations, as YAML. save-thread reads its posts. */
+  /** The document to edit: delivery, version, link, posts and illustrations, as YAML. threads save-revision reads its posts. */
   yaml: string;
 };
 
@@ -1780,15 +1790,15 @@ export type AnnouncementsThreadShowResult = {
 export type AnnouncementsThreadSaveInput = {
   /** The Delivery's id. */
   delivery: string;
-  /** The version of the Delivery you read (show-thread). Refused as stale_version, naming the version that replaced it, when the Delivery has moved on. */
+  /** The version of the Delivery you read (threads show). Refused as stale_version, naming the version that replaced it, when the Delivery has moved on. */
   replaces: number;
   /** The whole thread, in order: each post is text, kind (lead, illustration, summary or link) and picture (source, sourceDark, alt, caption, or null for none). */
   posts: Record<string, unknown>[];
   /** Ignored: the version the document was read at (use replaces). */
   version?: number;
-  /** Ignored: the Story's link, as show-thread prints it. */
+  /** Ignored: the Story's link, as threads show prints it. */
   link?: string | null;
-  /** Ignored: the pictures show-thread offers. */
+  /** Ignored: the pictures threads show offers. */
   illustrations?: Record<string, unknown>[];
   /** For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)). */
   agent?: string;
@@ -1814,7 +1824,7 @@ export type AnnouncementsThreadSaveResult = {
 export type AnnouncementsThreadStartInput = {
   /** The Story's lineage id. */
   story: string;
-  /** The whole thread, in order, as for save-thread: text, kind (lead, illustration, summary or link) and picture. Leave it out to start with only the post that carries the Story's link, and write the posts before it. */
+  /** The whole thread, in order, as for threads save-revision: text, kind (lead, illustration, summary or link) and picture. Leave it out to start with only the post that carries the Story's link, and write the posts before it. */
   posts?: Record<string, unknown>[];
   /** For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)). */
   agent?: string;
