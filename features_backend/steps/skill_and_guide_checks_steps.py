@@ -82,3 +82,10 @@ def every_text(context):
         context.problems += text_problems(f"Guide {path.stem}", path.read_text(encoding="utf-8"), served=True)
     for step in STEPS:
         context.problems += note_problems(f"Step {step.key}", step.note)
+
+
+@given("a packaged skill whose audience is editor has a SKILL.md of {count:d} lines")
+def long_skill(context, count):
+    text = "---\nname: sample-skill\ndescription: A sample.\nmetadata:\n  audience: editor\n---\n\n# A skill\n" + "One plain line.\n" * count
+    context.sample = ("skill", "sample-skill", "editor", text)
+    context.sample_skill = ("sample-skill", "editor", text, "references")

@@ -19,7 +19,8 @@ Each fact has one home; the others point to it by name and never restate it. The
 - every inline `` `papyrus ...` `` names a command, a group, `help` or a packaged guide; a bare span that reads like a command (`show-design-system`, `pull DIR`) and is no word of the grammar fails;
 - a command the hosted tools never run is followed by the words **(command line only)**: after the inline span, as a `# (command line only)` comment on a fenced line, or once in the heading of a section that runs wholly on the command line;
 - no link to a file an MCP agent cannot open (`../`, `agent-cli-guide.md`), no tool name other than `papyrus` and `papyrus_write`;
-- a step note names no file path and no guide that is not served.
+- a step note names no file path and no guide that is not served;
+- an editor skill's `SKILL.md` is a spine of at most 150 lines: longer parts live in `references/*.md`, read with `papyrus skills show NAME --file references/PART.md`, and a skill hint can point at one part.
 
 `agent` skills, which only procedure agents load, are checked for commands that do not exist.
 

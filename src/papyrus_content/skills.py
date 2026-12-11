@@ -14,6 +14,8 @@ import yaml
 SKILLS_DIRECTORY = Path(__file__).parent / "data" / "skills"
 AUDIENCES = ("editor", "agent")
 SKILL_FILE = "SKILL.md"
+#: An editor skill's SKILL.md is the short spine; longer parts are supporting files a hint can point to (decision 10 of epic PPY-439a1a).
+SPINE_LINES = 150
 _NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
@@ -109,6 +111,9 @@ def skill_problems(name: str, audience: str, text: str) -> list[str]:
     from .hints.skill_hints import trigger_problems
 
     problems = text_problems(f"Skill {name}", text, served=audience == "editor")
+    if audience == "editor" and text.startswith("---\n") and len(text.splitlines()) > SPINE_LINES:
+        problems.append(f"Skill {name}: SKILL.md has {len(text.splitlines())} lines; keep it a spine of at most {SPINE_LINES} and move long parts into references/*.md, "
+                        f"read with papyrus skills show {name} --file references/PART.md")
     if text.startswith("---\n") and "\n---" in text[4:]:   # a SKILL.md: its front matter's triggers must name things that exist
         loaded = yaml.safe_load(text[4:text.index("\n---", 4)]) or {}
         problems += trigger_problems(name, (loaded.get("metadata") or {}) if isinstance(loaded, dict) else {})
