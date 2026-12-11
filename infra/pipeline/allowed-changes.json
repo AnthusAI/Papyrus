@@ -71,6 +71,12 @@
       "logicalId": "RouterProcedureRunnerPolicy",
       "change": "Remove",
       "reason": "The router no longer invokes the procedure runner; it puts a wake on the site's queue (PPY-567bf9). Its permission to invoke the runner is replaced by RouterWakeQueuePolicy, which may send to the wake queues and nothing else."
+    },
+    {
+      "stack": "amplify-app-shell-p-apyr-us-cms",
+      "logicalId": "CDKMetadata",
+      "change": "Remove",
+      "reason": "Temporary (2026-12-11), remove after p.apyr.us's app-shell deploy for the Papyrus 6.9.0 bump: the current synth no longer emits CDK's usage-reporting metadata resource, which holds no configuration and serves nothing. Every other change in that set is an Add or an in-place Modify."
     }
   ]
 }
