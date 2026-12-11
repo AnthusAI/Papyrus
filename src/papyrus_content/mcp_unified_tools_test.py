@@ -115,7 +115,7 @@ def test_each_verb_calls_the_same_handler_with_the_same_arguments_through_the_to
     tool = "papyrus" if verb.access == "read" else "papyrus_write"
     answer = run(unified, tool, command=verb.examples[0], **({"body": "Story text"} if verb.body else {}))
     run_command(PRINCIPAL, verb, arguments, staff=direct)
-    assert answer == {"ok": True, "result": {"handled": verb.command.handler}}
+    assert {key: value for key, value in answer.items() if key != "hints"} == {"ok": True, "result": {"handled": verb.command.handler}}   # hints are advice beside the result
     assert unified.calls == direct.calls == [(verb.command.handler, arguments)]
 
 
