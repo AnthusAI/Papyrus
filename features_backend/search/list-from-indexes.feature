@@ -9,6 +9,11 @@ Feature: Editors list Stories and References from the table indexes, with no sea
     Then the listed Stories are in the order "newest, middle, oldest"
     And only the version-state index was read and the search document was never touched
 
+  Scenario: The command line lists without the hosted group check
+    Given a site with no search document and three current Stories and a page
+    When a signed-in editor lists the Stories from the papyrus command line
+    Then the listed Stories are in the order "newest, middle, oldest"
+
   Scenario: A stage reads its own index and pages with the cursor
     Given a site with no search document and five Stories in the reporting stage
     When an editor lists the Stories in the "reporting" stage two at a time through the papyrus tool

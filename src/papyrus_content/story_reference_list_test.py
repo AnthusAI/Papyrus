@@ -110,3 +110,12 @@ def test_since_today_is_the_start_of_the_day_in_the_zone_papyrus_today_uses(monk
     assert story_reference_list._since_value("today") == "2026-12-10T05:00:00.000Z"
     monkeypatch.delenv("PAPYRUS_PUBLICATION_TIME_ZONE")
     assert story_reference_list._since_value("Today") == "2026-12-11T00:00:00.000Z"
+
+
+def test_the_command_line_has_no_groups_and_lists_without_the_hosted_staff_check():
+    """The command line leaves ``groups`` unset (None): the data API's own access rules decide, so a signed-in editor is not refused (PPY-27f8fb)."""
+    rows = {("itemsByVersionStateForList", "current"): [story("b", "2026-12-02T00:00:00.000Z")],
+            ("referencesByNewsroomFeedForList", None): []}
+    staff = StaffReads(IndexOnlyClient(rows), single_publication=True)
+    assert staff.groups is None
+    assert [row["lineageId"] for row in run_command(EDITOR, "stories list", {}, staff=staff)["stories"]] == ["b"]

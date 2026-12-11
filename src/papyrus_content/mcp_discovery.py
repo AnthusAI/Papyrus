@@ -26,9 +26,9 @@ def primary_language_of(client: Any, *, clock=time.monotonic) -> str:
 
 
 class StaffDiscovery:
-    #: The caller's Cognito groups, set by the hosted tools function from the verified ID token. The hosted path refuses a caller with neither ``editor``
-    #: nor ``admin``; the command line has no groups to check, because the storage bucket's own access rule decides there.
-    groups: frozenset[str] = frozenset()
+    #: The caller's Cognito groups, set by the hosted tools function from the verified ID token (possibly empty). The hosted path refuses a caller with neither
+    #: ``editor`` nor ``admin``. None is the command line: it has no groups to check, because the data API's and the storage bucket's own access rules decide.
+    groups: frozenset[str] | None = None
     #: A ``SearchDocumentReader`` (or a stand-in), set by the hosted tools function; None reads the signed-in person's storage bucket (the command line).
     search_store: Any = None
     #: Set by the hosted tools function when its site has no search document bucket (PPY-27f8fb): search then answers "not built" instead of reading the command line's bucket.
@@ -59,6 +59,8 @@ class StaffDiscovery:
     def _require_staff(self, principal) -> None:
         from .command_runner import ToolForbidden
 
+        if self.groups is None:   # the command line: the data API's access rules decide
+            return
         if not principal.is_operator and not ({group.lower() for group in claim_groups(self.groups)} & STAFF_GROUPS):
             raise ToolForbidden("Finding Stories and References is for editors and admins.")
 
