@@ -254,7 +254,7 @@ def run_cli_line(context, line):
     run_cli(world, "papyrus " + expand(world, line))
 
 
-@when('I run the same command with "papyrus"')
+@when('I run the same apply with "papyrus"')
 def run_same_with_cli(context):
     hosted = main_world(context)
     context.hosted_world = hosted

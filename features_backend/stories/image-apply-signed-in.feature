@@ -18,7 +18,7 @@ Feature: Put a picture on a Story with sign-in only
 
   Scenario: The command line gives the same result
     When I run "images apply c-1 --story story-1 --use cover --version-id V --alt 'A budget chart'" on the hosted tools
-    And I run the same command with "papyrus"
+    And I run the same apply with "papyrus"
     Then the apply answer equals the hosted answer apart from ids and times
     And the row records origin "upload", me and "cli"
 
