@@ -68,7 +68,36 @@ def candidate_with_image_type(facts: Facts) -> dict | None:
     return {**named, "image_type": image_type} if named and isinstance(image_type, str) and image_type.strip() else None
 
 
+def _missing_guidance(facts: Facts) -> dict | None:
+    """The tripwire's finding: under ``guidanceNotRead`` in a write's answer, or the refusal's own facts (hints/tripwire.py)."""
+    if not isinstance(facts.result, dict):
+        return None
+    found = facts.result if facts.error else facts.result.get("guidanceNotRead")
+    return found if isinstance(found, dict) and found.get("kind") else None
+
+
+def figure_guidance_not_read(facts: Facts) -> dict | None:
+    """A picture was put on a Story with no receipt for the site's current figure rules and design system."""
+    found = _missing_guidance(facts)
+    return {"rules": found["rules"], "design": found["design"]} if found and found["kind"] == "figure" and "designRead" not in found else None
+
+
+def design_system_changed(facts: Facts) -> dict | None:
+    """The quoted receipt names an older version of the design system."""
+    found = _missing_guidance(facts)
+    return {"read": found["designRead"], "design": found["design"]} if found and found["kind"] == "figure" and "designRead" in found else None
+
+
+def image_guidance_not_read(facts: Facts) -> dict | None:
+    """A cover or a picture was put on a Story with no receipt for the current visual style of its section."""
+    found = _missing_guidance(facts)
+    return {"story": found["story"], "image": found["image"]} if found and found["kind"] == "image" and found.get("story") else None
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "figure_guidance_not_read": figure_guidance_not_read,
+    "design_system_changed": design_system_changed,
+    "image_guidance_not_read": image_guidance_not_read,
     "site_has_design_system": site_has_design_system,
     "site_has_no_design_system": site_has_no_design_system,
     "story_named": story_named,

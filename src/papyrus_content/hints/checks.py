@@ -72,8 +72,9 @@ def entry_problems(entry: Entry, *, conditions: Mapping[str, object], features: 
     from ..command_registry import BY_PATH
 
     problems: list[str] = []
-    if tuple(entry.after.split()) not in BY_PATH:
-        problems.append(f"hint {entry.id}: after names {entry.after!r}, which is not a command")
+    for after in ((entry.after,) if isinstance(entry.after, str) else entry.after):
+        if tuple(after.split()) not in BY_PATH:
+            problems.append(f"hint {entry.id}: after names {after!r}, which is not a command")
     if entry.when not in conditions:
         problems.append(f"hint {entry.id}: when names {entry.when!r}, which is not a condition")
     if entry.command:

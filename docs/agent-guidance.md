@@ -115,3 +115,22 @@ The hosted server keeps no session, so it cannot know what an agent read. A guid
 | `guidelines context show` | the design system and visual style the pack held: `design@3+image@7:news` |
 
 The writes that take `--guidance` are `images candidates create`, `images apply`, `stories save-revision`, `stories save-revision-from-files` and `figures variants save-revision`. A malformed receipt is refused with `invalid_argument` and the write's usage line; a well-formed one changes nothing about the write. The code is `src/papyrus_content/hints/receipts.py`; `command_runner.run_command` adds the receipt to a read and takes `--guidance` off a write before its handler runs.
+
+## The tripwire
+
+When an agent's write puts a picture on a Story (`images candidates create`, `images apply`, `stories save-revision` and `stories save-revision-from-files` when the body gains a picture or the front matter a cover, `figures variants save-revision`) and nothing in the call shows the guidance for it was read, the write still succeeds, `warnings` gains `guidance-not-read`, and one `required` hint names the command (`tripwire.figure`, `tripwire.design-changed`, `tripwire.image` in `data/hints/pictures.yaml`).
+
+The write is quiet when any one holds:
+
+- a quoted receipt names the site's current figure rules and design system;
+- a quoted receipt names the current image guidelines or visual style, for the Story's section when it names one (a context pack's receipt counts);
+- the pictures folder of `stories save-revision-from-files` holds a figure record (`SLUG.figure.json`) whose `guidance` is current: `figures render` wrote it;
+- the site stores no figure rules of its own, no design system and no image guidelines;
+- the write adds no picture (a text-only save, a re-save whose pictures did not change);
+- the caller is a person.
+
+The site facts (each guidance's current version, one index query each) are read only for an agent's write that adds a picture. Writes inside a procedure run go through the procedure's own tools, not this grammar.
+
+**Refusing instead.** The design-system setting `requireGuidanceReceipt` (beside `requireDarkFigures`, in the design system's `settings.json`) turns the warning into a refusal before anything is written: code `guidance_required`, the write's usage line, and the same hint. Off by default; a person is never refused. The code is `src/papyrus_content/hints/tripwire.py`.
+
+A YAML note for the hint table: write the `on` field as `"on"`, because YAML reads a bare `on` as true.

@@ -8,6 +8,8 @@ Our own figures need no person's approval and carry no credit. Looking at both p
 
 ## Save it into the Story
 
+Quote the receipt of your figure check or render with `--guidance` when you save a figure the hosted way (`papyrus figures check` returns it); a render's `SLUG.figure.json` already carries it. A save with neither warns `guidance-not-read`, and a site that sets `requireGuidanceReceipt` refuses it.
+
 ```sh
 papyrus figures directive show ./figures/SLUG  # (command line only)
 ```
