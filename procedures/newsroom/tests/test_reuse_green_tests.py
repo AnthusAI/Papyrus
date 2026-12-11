@@ -76,9 +76,7 @@ def test_every_earlier_run_is_looked_up_side_by_side_and_the_newest_match_wins(m
     monkeypatch.setenv("GITHUB_RUN_ID", "9")
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.chdir(ROOT)
-    tree_under_test = reuse.subprocess.run(
-        ["git", "rev-parse", "HEAD^{tree}"], check=True, capture_output=True, text=True
-    ).stdout.strip()
+    tree_under_test = reuse.local_code_tree()
     tree_each_run_vouched_for = {9: tree_under_test, 5: OTHER, 4: tree_under_test, 3: tree_under_test, 2: tree_under_test}
     job_lookups_in_flight, most_job_lookups_at_once = 0, 0
     lookup_count_lock = threading.Lock()
@@ -143,6 +141,7 @@ def test_workflow_wiring():
     assert jobs["record"]["name"].startswith("tested-tree ")
     assert jobs["reuse"]["permissions"] == {"contents": "read", "actions": "read"}
     assert tests["concurrency"]["group"] == "tests-${{ github.workflow }}-${{ github.ref }}"
+    assert tests["concurrency"]["cancel-in-progress"] == "${{ github.base_ref != 'main' }}"   # a release pull request run is never cancelled
     deploy = yaml.safe_load((ROOT / ".github/workflows/stack-deploy.yml").read_text())["jobs"]
     assert deploy["tests"]["permissions"]["actions"] == "read"
     assert "tests" in deploy["deploy"]["needs"]
@@ -229,7 +228,7 @@ def test_main_waits_for_an_older_run_and_reuses_it(monkeypatch, tmp_path):
     monkeypatch.setenv("GITHUB_RUN_ID", "9")
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.chdir(ROOT)
-    tree_under_test = reuse.subprocess.run(["git", "rev-parse", "HEAD^{tree}"], check=True, capture_output=True, text=True).stdout.strip()
+    tree_under_test = reuse.local_code_tree()
 
     def github(path):
         if "status=success" in path:
@@ -237,7 +236,9 @@ def test_main_waits_for_an_older_run_and_reuses_it(monkeypatch, tmp_path):
         if "status=in_progress" in path:
             return {"workflow_runs": [push_run(5, "c3" * 20)] if "/tests.yml/" in path else []}
         if path.startswith("repos/o/r/git/commits/"):
-            return {"tree": {"sha": tree_under_test}}
+            return {"tree": {"sha": "t" * 40}}
+        if path.startswith("repos/o/r/git/trees/"):
+            return {"tree": head_entries()}
         if path.endswith("/jobs?per_page=100"):
             return {"jobs": [{"name": f"tested-tree {tree_under_test}", "conclusion": "success"}]}
         return {"status": "in_progress", "html_url": "https://x/5"}
@@ -254,7 +255,7 @@ def test_main_runs_everything_when_the_older_run_does_not_pass(monkeypatch, tmp_
     monkeypatch.setenv("GITHUB_RUN_ID", "9")
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.chdir(ROOT)
-    tree_under_test = reuse.subprocess.run(["git", "rev-parse", "HEAD^{tree}"], check=True, capture_output=True, text=True).stdout.strip()
+    tree_under_test = reuse.local_code_tree()
 
     def github(path):
         if "status=success" in path:
@@ -262,7 +263,9 @@ def test_main_runs_everything_when_the_older_run_does_not_pass(monkeypatch, tmp_
         if "status=in_progress" in path:
             return {"workflow_runs": [push_run(5, "c3" * 20)] if "/tests.yml/" in path else []}
         if path.startswith("repos/o/r/git/commits/"):
-            return {"tree": {"sha": tree_under_test}}
+            return {"tree": {"sha": "t" * 40}}
+        if path.startswith("repos/o/r/git/trees/"):
+            return {"tree": head_entries()}
         if path.endswith("/jobs?per_page=100"):
             return {"jobs": [{"name": "ts", "conclusion": "failure"}]}
         return {"status": "completed", "html_url": "https://x/5"}
@@ -317,3 +320,38 @@ def test_the_publishing_job_caches_npm_downloads_but_never_node_modules():
     assert setup_node["with"]["cache"] == "npm"
     assert not any(step.get("uses", "").startswith("actions/cache") or "node-deps" in step.get("uses", "") for step in release["steps"])
     assert any(step.get("run") == "npm ci" for step in release["steps"])
+
+
+def head_entries():
+    """HEAD's top-level entries as the git trees API lists them."""
+    out = reuse.subprocess.run(["git", "ls-tree", "-z", "HEAD"], cwd=ROOT, check=True, capture_output=True).stdout.decode()
+    entries = []
+    for line in filter(None, out.split("\0")):
+        meta, name = line.split("\t", 1)
+        mode, kind, sha = meta.split(" ")
+        entries.append({"path": name, "mode": mode, "type": kind, "sha": sha})
+    return entries
+
+
+def test_the_reuse_key_is_the_tree_without_the_board(monkeypatch):
+    monkeypatch.chdir(ROOT)
+    plain = reuse.subprocess.run(["git", "rev-parse", "HEAD^{tree}"], check=True, capture_output=True, text=True).stdout.strip()
+    without = reuse.subprocess.run(["git", "mktree"], input="".join(
+        f"{e['mode']} {e['type']} {e['sha']}\t{e['path']}\n" for e in head_entries() if e["path"] != "project"),
+        check=True, capture_output=True, text=True).stdout.strip()
+    assert reuse.local_code_tree() == without   # git's own hash of the tree without project/
+    assert reuse.git_tree_hash([(e["mode"], e["sha"], e["path"]) for e in head_entries()]) == plain
+
+
+def test_a_board_only_commit_keeps_the_key_and_a_code_change_does_not():
+    code = [("100644", "a" * 40, "README.md"), ("040000", "b" * 40, "src")]
+    board_a, board_b = ("040000", "c" * 40, "project"), ("040000", "d" * 40, "project")
+    assert reuse.code_tree([*code, board_a]) == reuse.code_tree([*code, board_b])
+    assert reuse.code_tree([("100644", "e" * 40, "README.md"), code[1], board_a]) != reuse.code_tree([*code, board_a])
+
+
+def test_a_commit_tree_read_through_the_api_gets_the_same_key(monkeypatch):
+    monkeypatch.chdir(ROOT)
+    answers = {"repos/o/r/git/commits/x": {"tree": {"sha": "t" * 40}}, f"repos/o/r/git/trees/{'t' * 40}": {"tree": head_entries()}}
+    monkeypatch.setattr(reuse, "gh_json", answers.__getitem__)
+    assert reuse.commit_tree("o/r", "x") == reuse.local_code_tree()

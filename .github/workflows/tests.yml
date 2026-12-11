@@ -16,9 +16,14 @@ on:
 
 # A newer push to the same pull request or branch makes the older run moot. Inside a reusable call github.workflow is the caller's name, so the
 # copy that release.yml and stack-deploy.yml call never cancels, or is cancelled by, the copy this workflow's own push trigger starts.
+#
+# Except on a pull request into main (the release pull request, whose head is develop): other sessions push board-only commits to develop
+# every few minutes, and each one used to cancel the release pull request's run, so ts and python never finished there (PPY-173f00).
+# There a newer push waits for the running run instead of cancelling it; since the reuse key leaves out project/ (reuse_green_tests.py),
+# the waiting run then reuses that green run at once when only the board changed.
 concurrency:
   group: tests-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.base_ref != 'main' }}
 
 permissions:
   contents: read

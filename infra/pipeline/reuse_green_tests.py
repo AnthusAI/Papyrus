@@ -15,12 +15,19 @@ it passes; the older run never waits for a newer one, so two runs cannot wait fo
 The same script serves the package smoke test (`--kind smoke`): its jobs are named `smoked-tree <sha>` and the earlier runs it looks at are
 the package-smoke pull request runs and the Release workflow's runs.
 
+The tree is the CODE tree: the commit's tree without the top-level `project/` directory (the Kanbus board). tests.yml ignores project/**
+on every trigger, so no test reads it, and a board-only commit on develop leaves the code tree, and so the reuse key, unchanged. That is what
+lets the release pull request, whose head is develop, reuse its own green run after other sessions push board-only commits to develop
+(PPY-173f00). The key is git's own tree hash of the remaining entries (the hash `git mktree` would give), so a commit with no project/
+directory keys on its plain tree.
+
 Usage (from the checkout under test):  python3 infra/pipeline/reuse_green_tests.py [--kind tests|smoke]
 Environment: GH_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
 """
 from __future__ import annotations
 
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -30,6 +37,8 @@ import time
 from typing import NamedTuple
 
 TRUSTED_PUSH_BRANCHES = {"develop", "main"}
+#: Top-level entries that never affect a test result: tests.yml ignores them (paths-ignore) on every trigger.
+NOT_CODE = frozenset({"project"})
 SIMULTANEOUS_JOB_LOOKUPS = 16
 POLL_SECONDS = 20
 WAIT_LIMIT_SECONDS = 20 * 60
@@ -106,8 +115,35 @@ def gh_json(*args: str):
     return json.loads(out)
 
 
+def git_tree_hash(entries: list[tuple[str, str, str]]) -> str:
+    """Git's object hash of a tree with these top-level (mode, sha, name) entries, in the order git keeps them."""
+    body = b"".join(f"{int(mode, 8):o} {name}".encode() + b"\0" + bytes.fromhex(sha) for mode, sha, name in entries)
+    return hashlib.sha1(b"tree %d\0" % len(body) + body).hexdigest()
+
+
+def code_tree(entries: list[tuple[str, str, str]]) -> str:
+    """The reuse key: the tree without NOT_CODE (see the module docstring)."""
+    return git_tree_hash([entry for entry in entries if entry[2] not in NOT_CODE])
+
+
+def local_code_tree() -> str:
+    """The code tree of the checkout under test (HEAD)."""
+    out = subprocess.run(["git", "ls-tree", "-z", "HEAD"], check=True, capture_output=True).stdout.decode()
+    entries = []
+    for line in filter(None, out.split("\0")):
+        meta, name = line.split("\t", 1)
+        mode, _type, sha = meta.split(" ")
+        entries.append((mode, sha, name))
+    return code_tree(entries)
+
+
 def commit_tree(repo: str, sha: str) -> str:
-    return gh_json(f"repos/{repo}/git/commits/{sha}")["tree"]["sha"]
+    """The code tree of a commit, read through the API (the commit's top-level tree entries)."""
+    tree = gh_json(f"repos/{repo}/git/commits/{sha}")["tree"]["sha"]
+    listing = gh_json(f"repos/{repo}/git/trees/{tree}")
+    if listing.get("truncated"):
+        raise RuntimeError("tree listing truncated")
+    return code_tree([(entry["mode"], entry["sha"], entry["path"]) for entry in listing["tree"]])
 
 
 def older_runs_in_progress(repo: str, run_id: str | int, tree: str, kind: Kind, github=None, tree_of=None) -> list[dict]:
@@ -176,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
     kind_name = argv[argv.index("--kind") + 1] if "--kind" in argv else "tests"
     kind = KINDS[kind_name]
     pattern = tree_job_pattern(kind.job_prefix)
-    tree = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], check=True, capture_output=True, text=True).stdout.strip()
+    tree = local_code_tree()
     reused, why, url = False, "", ""
     try:
         repo, run_id = os.environ["GITHUB_REPOSITORY"], os.environ.get("GITHUB_RUN_ID")

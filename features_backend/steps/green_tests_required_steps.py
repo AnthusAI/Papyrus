@@ -149,8 +149,51 @@ def board_only_reports_both_checks(context):
     assert {'ts', 'python'} <= set(context.jobs)
 
 
-@then('it runs them only for pull requests whose every changed file is under project')
+def _job_name(job: dict, board_only: bool) -> str:
+    """The name GitHub gives the job, evaluating its one `board_only == 'true' && A || B` expression."""
+    import re
+    match = re.fullmatch(r"\$\{\{ needs\.only-board-files-changed\.outputs\.board_only == 'true' && '([^']+)' \|\| '([^']+)' \}\}", job['name'])
+    assert match, job['name']
+    return match.group(1) if board_only else match.group(2)
+
+
+@then('it names them ts and python only for pull requests whose every changed file is under project')
 def board_only_checks_are_conditional(context):
     for name in ('ts', 'python'):
-        assert "board_only == 'true'" in context.jobs[name]['if']
+        assert _job_name(context.jobs[name], True) == name
     assert context.workflow[True]['pull_request']['paths'] == ['project/**']
+
+
+@then('no job that carries the name ts or python can be skipped')
+def board_only_checks_never_skipped(context):
+    for name in ('ts', 'python'):
+        assert 'if' not in context.jobs[name], f"{name}: a skipped check passes a required check"
+
+
+@then('on a pull request that also changes code its jobs are named "ts (not board-only)" and "python (not board-only)"')
+def board_only_checks_renamed_for_code(context):
+    assert [_job_name(context.jobs[name], False) for name in ('ts', 'python')] == ['ts (not board-only)', 'python (not board-only)']
+
+
+@given('the workflow tests.yml')
+def tests_workflow_loaded(context):
+    context.workflow = _workflow('tests.yml')
+
+
+@then('a newer push cancels an older run except on a pull request into main')
+def tests_concurrency_keeps_release_runs(context):
+    assert context.workflow['concurrency']['cancel-in-progress'] == "${{ github.base_ref != 'main' }}"
+
+
+@then('the reuse key leaves out the board, so the waiting run reuses the green run when only the board changed')
+def reuse_key_leaves_out_board(context):
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[2] / 'infra' / 'pipeline' / 'reuse_green_tests.py'
+    spec = importlib.util.spec_from_file_location('reuse_green_tests', path)
+    reuse = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(reuse)
+    code = [('100644', 'a' * 40, 'README.md'), ('040000', 'b' * 40, 'src')]
+    before, after = code + [('040000', 'c' * 40, 'project')], code + [('040000', 'd' * 40, 'project')]
+    assert reuse.code_tree(before) == reuse.code_tree(after) == reuse.git_tree_hash(code)
+    assert reuse.code_tree(before) != reuse.code_tree([('100644', 'e' * 40, 'README.md'), *code[1:], before[-1]])
