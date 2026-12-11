@@ -1408,7 +1408,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
     def _own_item_article(self, item: ProjectedItem, site: SiteIndex) -> dict | None:
         """The article of an item: what the page holds inside ``<main>`` (breadcrumbs and the item's own markup), and the stylesheets the page loads with their versions."""
-        self._leave_page_actions_out = True
+        self._drawing_preview = True
         try:
             built = self._item_page(item, site)
             if built is None:
@@ -1416,7 +1416,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             page = built[1]
             return self._article_of(page)
         finally:
-            self._leave_page_actions_out = False
+            self._drawing_preview = False
 
     def _article_of(self, page: StandardPage) -> dict:
         chrome = self._chrome(page)
@@ -2485,6 +2485,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             ranker=self._ranked,
             prominencer=self._prominent,
             reference_prominencer=self._prominent_references,
+            preview=self._drawing_preview,
             **language_fields,
             **extra,
         )
@@ -2711,11 +2712,11 @@ class StandardMarkusProjector(MarkusSiteProjector):
         return components.breadcrumbs(page.breadcrumbs) if page.kind == "item" else ""
 
     #: Set only while a draft preview's article is drawn: the actions (copy, view as Markdown) do nothing outside the page they are drawn for, so the article leaves them out.
-    _leave_page_actions_out = False
+    _drawing_preview = False
 
     def _page_actions(self, page: StandardPage) -> str:
         """Copy / view / open-in actions on an article's page; only where the page has a Markdown twin."""
-        if self._leave_page_actions_out:
+        if self._drawing_preview:
             return ""
         settings = self.standard.page_actions
         entry = page.entry

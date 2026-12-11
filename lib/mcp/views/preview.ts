@@ -8,9 +8,10 @@ export const commands = ["stories preview show", "stories show"] as const;
 
 export const previewScript = String.raw`
 views.preview = { draw: drawPreview, refresh: refreshPreview, leave: leavePreview };
+function wideLayout(on) { document.body.classList.toggle('previewing', on); }
 const UNSAFE_ELEMENTS = 'script,iframe,frame,frameset,object,embed,base,meta,link,applet,noscript,animate,set,animatemotion,animatetransform';
 const ADDRESS_ATTRIBUTES = ['href','src','xlink:href','action','formaction','data','poster','background','ping'];
-let previewSheets = [], previewBodyClasses = [], previewState = null;
+let previewSheets = [], previewState = null;
 function activeAddress(value) { const bare = String(value).replace(/[\u0000- \u007f-\u009f]/g,'').toLowerCase(); return /^(javascript|vbscript|data|blob|file):/.test(bare) && !/^data:image\/(png|jpe?g|gif|webp|avif);/.test(bare); }
 function onSite(value, origin) { try { return new URL(value, origin).href; } catch (error) { return null; } }
 function safeMarkup(markup, origin) {
@@ -33,12 +34,9 @@ function loadSiteStyles(preview) {
     unloadSiteStyles();
     for (const address of wanted) { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = address; link.dataset.preview = 'true'; document.head.append(link); previewSheets.push(address); }
   }
-  const classes = String(preview.bodyClass || '').split(/\s+/).filter(name => name && !document.body.classList.contains(name));
-  previewBodyClasses.forEach(name => document.body.classList.remove(name));
-  classes.forEach(name => document.body.classList.add(name)); previewBodyClasses = classes;
 }
-function unloadSiteStyles() { document.querySelectorAll('link[data-preview]').forEach(link => link.remove()); previewSheets = []; previewBodyClasses.forEach(name => document.body.classList.remove(name)); previewBodyClasses = []; }
-function leavePreview() { unloadSiteStyles(); }
+function unloadSiteStyles() { document.querySelectorAll('link[data-preview]').forEach(link => link.remove()); previewSheets = []; }
+function leavePreview() { unloadSiteStyles(); wideLayout(false); }
 function previewSource() {
   const input = lastInput || {};
   if (Array.isArray(input.argv)) return input.argv;
@@ -54,8 +52,9 @@ function drawPreview(data) {
   chip('Version ' + preview.versionNumber,'pen-line','stage',bar);
   if (preview.versionState === 'draft') chip('Not published','clock','plain',bar);
   if (preview.lineageId && available.has('stories show')) button('Story card',() => openRecord('story',preview.lineageId).catch(error => { status.textContent = error.message; }),bar,{kind:'quiet',icon:'arrow-right'});
-  loadSiteStyles(preview);
-  const article = document.createElement('article'); article.className = 'draft-article'; article.dataset.version = String(preview.versionNumber); details.append(article);
+  loadSiteStyles(preview); wideLayout(true);
+  const site = document.createElement('div'); site.className = 'draft-site ' + String(preview.bodyClass || ''); details.append(site);
+  const article = document.createElement('article'); article.className = 'draft-article'; article.dataset.version = String(preview.versionNumber); site.append(article);
   article.append(...safeMarkup(preview.markup, preview.origin));
   article.addEventListener('click',event => { const anchor = event.target.closest && event.target.closest('a[href]'); if (!anchor) return; event.preventDefault(); const address = onSite(anchor.getAttribute('href'), preview.origin); if (address && /^https?:/.test(address)) request('ui/open-link',{url:address}).catch(() => {}); });
   previewState = state;

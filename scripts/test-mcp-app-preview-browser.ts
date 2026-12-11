@@ -43,7 +43,8 @@ async function main() {
     await frame.getByText("Text of version 3.").waitFor();
     assert.deepEqual(await frame.locator("link[data-preview]").evaluateAll(links => links.map(link => (link as HTMLLinkElement).href)), stylesheets.slice(0, 2), "only stylesheets on the site's own origin are loaded");
     assert.ok(requested.includes(`${origin}/css/site-theme.css?v=1`) && !requested.some(address => address.includes("elsewhere.example")), requested.join(", "));
-    assert.equal(await frame.locator("body").evaluate(body => body.classList.contains("markus-site")), true, "the site's body classes are on the page");
+    assert.equal(await frame.locator(".draft-site.markus-site").count(), 1, "the site's body classes are on the article's wrapper, not on the view's own page");
+    assert.equal(await frame.locator("body").evaluate(body => body.classList.contains("markus-site")), false);
     assert.equal(await frame.locator("img[alt='A ford at dawn']").getAttribute("src"), `${origin}/images/cover.png`, "a relative picture address is made absolute on the site's origin");
 
     // A new result for the same Story replaces what is shown: the new version number and the new text.
@@ -65,7 +66,7 @@ async function main() {
     await frame.getByRole("button", { name: "Story card" }).click();
     await frame.getByText("Copywriting").or(frame.getByText("copywriting")).first().waitFor();
     assert.equal(await frame.locator("link[data-preview]").count(), 0);
-    assert.equal(await frame.locator("body").evaluate(body => body.classList.contains("markus-site")), false);
+    assert.equal(await frame.locator("body").evaluate(body => body.classList.contains("previewing")), false);
     await frame.getByRole("button", { name: "Back" }).click();
     await frame.getByText("Text of version 5.").waitFor();
     assert.equal(await frame.locator("link[data-preview]").count(), 2);

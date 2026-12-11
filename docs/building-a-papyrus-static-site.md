@@ -718,6 +718,8 @@ page is `noindex`; `page.page_actions` is set on them for hooks that compose the
 that get them too, for guides and standing pages; listings, archives and the home page get them only on `pageActions.everywhere` (below). A site whose `page_body` or `main` hook composes
 the whole page places the group itself: `page.page_actions` holds the markup core would have used (empty when the page gets none) on item pages.
 
+`page.preview` is `False` on every public page and `True` only while a saved draft is drawn for the Papyrus app's preview (`papyrus stories preview show`). Core then leaves its own page actions out, and a hook that draws controls which need the live page (its own action icons, forms, share buttons) reads it and leaves them out too. Read it with `getattr(page, "preview", False)` on a site that may run a Papyrus release from before the field existed.
+
 Without JavaScript the markup is a list of links (View as Markdown, Open in ...) and the copy button stays hidden
 (`visibility: hidden`, so it also stays out of the accessibility tree and keeps its space: no layout shift). With
 JavaScript the links become a menu button following the ARIA menu pattern (Enter, Space, Arrow keys, Home, End, Escape,

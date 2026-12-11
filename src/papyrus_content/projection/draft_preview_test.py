@@ -68,3 +68,22 @@ def test_the_publish_path_still_writes_the_same_page(preview_site):
     page = preview_site.drawn_by_the_projector(1)["page"]
     assert FIRST_DRAFT_TEXT.splitlines()[0] in page or "Fords predate bridges." in page
     assert SECOND_DRAFT_TEXT not in page and LINEAGE
+
+
+def test_a_site_hook_sees_preview_true_in_the_preview_and_false_on_the_public_render(tmp_path):
+    from papyrus_content.projection.source import PublishedContentSource, with_saved_version
+    from procedures.newsroom.tests.standard_frontend_support import FIXTURES, ProjectedSite, fixture_settings
+
+    hooks = 'def main(page):\n    return f\'<p id="seen" data-preview="{page.preview}"></p>\' + page.fragment\n'
+    settings = {**fixture_settings("sectioned"), "hooks": "hooks.py"}
+    site = ProjectedSite(settings=settings, extra_files={"hooks.py": hooks}, content=FIXTURES / "sectioned" / "content")
+    try:
+        source = PublishedContentSource(site.client)
+        item = source.published_item("item-essays-fords")
+        index = source.site_index()
+        public = site.projector.item_pages(item, index)
+        assert 'data-preview="False"' in next(iter(public.values())).decode()
+        assert 'data-preview="True"' in site.projector.item_article(item, index)["markup"]
+        assert 'data-preview="False"' in next(iter(site.projector.item_pages(item, index).values())).decode(), "the flag is off again after a preview"
+    finally:
+        site.cleanup()
