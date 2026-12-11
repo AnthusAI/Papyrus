@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "7fc97748-202a-490f-86dd-9d0af4434f24",
+  "issue_id": "PPY-31e4ddee-c5b8-4023-ac23-6fb5aca6d919",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T12:42:17.509Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A site in an account with no shared procedure runner fails to build from 5.144: the wake queue maps to papyrus-procedure-runner",
+    "description": "**Seen 2026-12-11.** Humorus (The Hallucinator, in the DataParade-org Papyrus account) bumped 5.129.0 to 5.144.0. Amplify job 21 failed creating agents/wake-queue/RunnerMapping (AWS::Lambda::EventSourceMapping): 'Function does not exist'. amplify/agents/wake-queue.ts maps every site's wake queue to the fixed function name papyrus-procedure-runner. That Lambda is deployed by the Papyrus release only in papyrus-production. Neither the DataParade-org Papyrus account nor dataparade-prod has it, so the DataParade newsroom will fail the same way on its next bump. The stack rolled back cleanly and the live Humorus site is unchanged. Related: PPY-1a6aa6, PPY-a73cd8.\n\n**Not a fix:** skipping the mapping when the runner is absent (a fallback), or mapping a queue in another account to Anthus's runner (breaks PPY-1a6aa6, 'a deployment in another organisation needs nothing from ours').\n\n**Fix direction (Ryan's 2026-11-11 decision: shared services run inside that account):** the procedure runner (and the agent runtime it now uses) is deployed into every account that hosts a Papyrus site, by a pipeline from Git, not by hand. That needs the account's pipeline roles applied from a template (PPY-a73cd8 under PPY-9bd776). Until then Humorus stays on 5.129.0 and its MCP waits.\n\n**Acceptance.** A Papyrus site in an account other than papyrus-production builds a release with the wake queue, and its wakes run on a runner in its own account.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
