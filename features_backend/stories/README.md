@@ -85,6 +85,7 @@ A Story that needs a cover or a figure cannot publish without it, and every pict
 - [The Illustration lifecycle is data](illustration-lifecycle.feature)
 - [One table of image operations that every front end is generated from](image-operations.feature)
 - [An editor brings a picture in with sign-in only, with its dark twin and its credit](image-upload-candidates.feature)
+- [An agent brings a picture in from a web address, which the image function fetches safely](image-candidate-from-url.feature)
 - [The image operations have one door](image-door.feature)
 - [The exact request to the image model is shown before anything is made](image-prompt-preview.feature)
 - [Pictures are generated only where a person approved spending](image-generate.feature)

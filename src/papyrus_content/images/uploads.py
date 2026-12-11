@@ -32,6 +32,7 @@ from .handlers import Caller, Handler, ImageOperationError, Outcome
 from .picture_checks import EXTENSION_BY_TYPE, TYPES_TEXT, Inspected, PictureProblem, inspect_picture, shape_problem, sniff_type
 from .profile_handlers import _publication, _story_for
 from .profile_store import read_current_profile
+from .safe_fetch import FetchRefused, SafeFetcher, check_address_text
 from .visual_style import type_sources, type_use
 
 FILE_FOLDER = "newsroom/image-candidates/uploads"
@@ -78,6 +79,24 @@ def credit_problem(ours: bool | None, credit: str | None) -> str | None:
     return ("A picture that is not ours needs its credit: say who made it with --credit (and --licence and --source-url when you have them), "
             "or say it is ours with --ours.")
 
+def address_request_problem(arguments: dict) -> tuple[str, str] | None:
+    """Why a request to bring a picture in from a web address cannot be made, as (the input, plain words), judged without the network: it needs a credit, it is not ours, its address is
+    its source, it is one way in, and the address is one that may be fetched at all."""
+    if not (arguments.get("credit") or "").strip():
+        return "credit", "A picture from the web needs a credit: say who made it with --credit, and its licence with --licence when you have it."
+    for name, why in (("ours", "A picture from a web address is somebody else's until an editor brings it in as a file, so it cannot be marked ours."),
+                      ("sourceUrl", "The address you fetch from is recorded as the source, so there is no separate source address."),
+                      ("upload", "Give url or upload, not both."), ("darkUpload", "Give darkUrl with url, not darkUpload.")):
+        if arguments.get(name):
+            return name, why
+    for name in ("url", "darkUrl"):
+        if arguments.get(name):
+            try:
+                check_address_text(arguments[name])
+            except FetchRefused as refusal:
+                return name, f"{name}: {refusal}"
+    return None
+
 def read_picture_file(path: str) -> tuple[Slot, bytes]:
     """A picture on this machine: the slot to ask for and the bytes to put. The type comes from its first bytes, never its name. Raises PictureProblem."""
     try:
@@ -94,14 +113,24 @@ def read_picture_file(path: str) -> tuple[Slot, bytes]:
 
 @dataclass(frozen=True)
 class Stored:
-    """A picture that passed its checks and is stored under its path."""
+    """A picture that passed its checks, under the path it is or will be stored at. A fetched one is ``pending`` (its bytes are held in ``data``) until the whole request has passed its checks,
+    so a request that fails stores nothing."""
     path: str
     slot: Slot
     inspected: Inspected
+    data: bytes | None = None
+    pending: bool = False
+
+def address_filename(address: str, stored_name: str) -> str:
+    """The picture's own name from its web address when that is a plain file name, else the name it is stored under."""
+    from urllib.parse import unquote, urlsplit
+
+    name = unquote(urlsplit(address).path.rsplit("/", 1)[-1])
+    return name if _FILENAME.match(name) and name not in (".", "..") else stored_name
 
 class PictureUploads:
-    def __init__(self, client: Any, store: Any, *, guideline_files: Any = None, now: Callable[[], str] = _now):
-        self.client, self.store, self.guideline_files, self.now = client, store, guideline_files, now
+    def __init__(self, client: Any, store: Any, *, guideline_files: Any = None, now: Callable[[], str] = _now, fetcher: Any = None):
+        self.client, self.store, self.guideline_files, self.now, self.fetcher = client, store, guideline_files, now, fetcher
     def _target(self, target: dict) -> dict:
         """The Story's or Reference's current row, for this publication only. Another publication's, or none, is not_found, so nothing says which."""
         missing = ImageOperationError("not_found", f"No {target['kind']} {target['lineageId']} in this publication.")
@@ -184,9 +213,33 @@ class PictureUploads:
     def _provenance(self, arguments: dict, caller: Caller, light: Stored, dark: Stored | None, *, ours: bool) -> dict:
         return {"origin": arguments["origin"], "addedBy": caller.subject, "addedByKind": caller.kind, "through": caller.through, "agent": self._agent(), "addedAt": self.now(),
                 "ours": ours, "credit": arguments.get("credit"), "licence": arguments.get("licence"), "sourceUrl": arguments.get("sourceUrl"),
-                "originalFilename": light.slot.filename, "sha256": light.slot.sha256, **({"darkOriginalFilename": dark.slot.filename, "darkSha256": dark.slot.sha256} if dark else {})}
+                **({"darkSourceUrl": arguments["darkSourceUrl"]} if arguments.get("darkSourceUrl") else {}), "originalFilename": light.slot.filename, "sha256": light.slot.sha256, **({"darkOriginalFilename": dark.slot.filename, "darkSha256": dark.slot.sha256} if dark else {})}
 
-    def _bring_in(self, arguments: dict, caller: Caller, *, light_upload: str, dark_upload: str | None, ours: bool, refuse: str, extra: dict) -> Outcome:
+    def _fetched(self, target: dict, address: str, field: str) -> Stored:
+        """A picture from a web address: fetched by the one safe fetch, then judged by the same checks as a stored upload. Nothing is stored here."""
+        try:
+            got = (self.fetcher or SafeFetcher()).fetch(address)
+            inspected = inspect_picture(got.data, got.media_type)
+        except FetchRefused as problem:
+            raise ImageOperationError("invalid_input", f"{field}: {problem}", details={"path": field, "check": "fetch"}) from None
+        except PictureProblem as problem:
+            raise ImageOperationError("invalid_input", f"{field}: {problem}", details={"path": field, "check": "picture"}) from None
+        sha256 = hashlib.sha256(got.data).hexdigest()
+        stored_name = Slot(sha256, got.media_type, len(got.data), "").stored_name
+        slot = Slot(sha256, got.media_type, len(got.data), address_filename(address, stored_name))
+        return Stored(self._path({"kind": target["kind"], "lineageId": target["lineageId"]}, slot), slot, inspected, data=got.data, pending=True)
+
+    def _commit(self, stored: Stored) -> None:
+        """Store a fetched picture, once: the same bytes for the same Story are already there when it was brought in before."""
+        if stored.pending and self.store.picture_attachment(stored.path) is None:
+            self.store.put_file(stored.path, stored.data)
+
+    def _discard(self, stored: Stored) -> None:
+        if not stored.pending:
+            self._delete(stored.path, stored.slot)
+
+    def _bring_in(self, arguments: dict, caller: Caller, *, light_source: Callable[[], Stored], dark_source: Callable[[], Stored] | None, ours: bool, refuse: str, extra: dict,
+                  kind: str = "upload") -> Outcome:
         publication = _publication(self.client)
         target = arguments["target"]
         self._target(target)
@@ -196,28 +249,31 @@ class PictureUploads:
                                       details={"allowed": type_sources(types, arguments["imageType"])})
         checks = [{"name": "format", "passed": True}, {"name": "decodes", "passed": True}, {"name": "size", "passed": True}]
         try:
-            light, _ = self._complete(target, light_upload, "upload" if arguments["origin"] == "upload" else "uploadIds.light")
+            light = light_source()
         except ImageOperationError as problem:
             self._refuse(problem, refuse, [])
         dark = None
-        if dark_upload:
+        if dark_source:
             try:
-                dark, _ = self._complete(target, dark_upload, "darkUpload" if arguments["origin"] == "upload" else "uploadIds.dark")
+                dark = dark_source()
             except ImageOperationError as problem:
                 self._refuse(problem, refuse, checks)
             problem = shape_problem(light.inspected, dark.inspected)
             if problem:
                 if dark.path != light.path:
-                    self._delete(dark.path, dark.slot)
-                if self.store.get_candidate(self._candidate_id(target, light, None)) is None:
-                    self._delete(light.path, light.slot)
+                    self._discard(dark)
+                if self.store.get_candidate(self._candidate_id(target, light, None, kind)) is None:
+                    self._discard(light)
                 self._refuse(ImageOperationError("invalid_input", f"darkUpload: {problem}", details={"path": "darkUpload", "check": "shape"}), refuse, checks)
             checks.append({"name": "dark-shape", "passed": True})
-        candidate_id = self._candidate_id(target, light, dark)
+        candidate_id = self._candidate_id(target, light, dark, kind)
         round_id = candidate_id.replace("candidate-", "round-", 1)
         earlier = self.store.get_candidate(candidate_id)
         if earlier is not None and earlier["status"] not in CLOSED:
             return Outcome(self._result(earlier, checks), publication)
+        self._commit(light)
+        if dark:
+            self._commit(dark)
         stamp = self.now()
         self.store.save_round({"roundId": round_id, "target": target, "use": use, "imageType": arguments["imageType"], "imageTypeChosenBy": "request", "brief": "",
                                "createdBy": caller.subject, "createdByKind": caller.kind, "createdAt": stamp, "lane": "upload", "private": False})
@@ -231,10 +287,10 @@ class PictureUploads:
         return Outcome(self._result(candidate, checks), publication)
 
     @staticmethod
-    def _candidate_id(target: dict, light: Stored, dark: Stored | None) -> str:
+    def _candidate_id(target: dict, light: Stored, dark: Stored | None, kind: str = "upload") -> str:
         """The same pictures for the same Story or Reference are one candidate."""
         key = hashlib.sha256(f"{target['kind']}\n{target['lineageId']}\n{light.slot.sha256}\n{dark.slot.sha256 if dark else ''}".encode()).hexdigest()[:12]
-        return f"candidate-upload-{key}"
+        return f"candidate-{kind}-{key}"
 
     @staticmethod
     def _refuse(problem: ImageOperationError, refuse: str, checks: list[dict]) -> NoReturn:
@@ -248,17 +304,35 @@ class PictureUploads:
                 "height": candidate["height"], "darkTwin": bool(candidate.get("darkFilePath")), "checks": checks}
 
     def candidate_add(self, arguments: dict, caller: Caller) -> Outcome:
+        if arguments.get("url"):
+            return self._candidate_from_address(arguments, caller)
+        if not arguments.get("upload") or arguments.get("darkUrl"):
+            raise ImageOperationError("invalid_input", "Give upload (from images uploads create) or url, one of them; darkUrl goes with url.", details={"path": "upload"})
         ours = bool(arguments.get("ours"))
         problem = credit_problem(ours, arguments.get("credit"))
         if problem:
             raise ImageOperationError("invalid_input", problem, details={"path": "credit"})
-        return self._bring_in({**arguments, "origin": "upload"}, caller, light_upload=arguments["upload"], dark_upload=arguments.get("darkUpload"), ours=ours, refuse="invalid_input", extra={})
+        target, dark = arguments["target"], arguments.get("darkUpload")
+        return self._bring_in({**arguments, "origin": "upload"}, caller, light_source=lambda: self._complete(target, arguments["upload"], "upload")[0],
+                              dark_source=(lambda: self._complete(target, dark, "darkUpload")[0]) if dark else None, ours=ours, refuse="invalid_input", extra={})
+
+    def _candidate_from_address(self, arguments: dict, caller: Caller) -> Outcome:
+        """A picture at a web address (PPY-24a00d): fetched here, by the one safe fetch, and held in the private candidate prefix. It always needs a credit, and its address is recorded as its source."""
+        problem = address_request_problem(arguments)
+        if problem:
+            raise ImageOperationError("invalid_input", problem[1], details={"path": problem[0]})
+        target, address, dark = arguments["target"], arguments["url"], arguments.get("darkUrl")
+        arguments = {**arguments, "origin": "url", "sourceUrl": address, **({"darkSourceUrl": dark} if dark else {})}
+        return self._bring_in(arguments, caller, light_source=lambda: self._fetched(target, address, "url"),
+                              dark_source=(lambda: self._fetched(target, dark, "darkUrl")) if dark else None, ours=False, refuse="invalid_input", extra={}, kind="url")
 
     def figure_add(self, arguments: dict, caller: Caller) -> Outcome:
         if arguments.get("figureId"):
             raise ImageOperationError("invalid_input", "Figures are not stored as records yet; give uploadIds with the drawn pictures.", details={"path": "figureId"})
-        uploads = arguments["uploadIds"]
-        return self._bring_in({**arguments, "origin": "figure"}, caller, light_upload=uploads["light"], dark_upload=uploads.get("dark"), ours=True, refuse="checks_failed",
+        uploads, target = arguments["uploadIds"], arguments["target"]
+        dark = uploads.get("dark")
+        return self._bring_in({**arguments, "origin": "figure"}, caller, light_source=lambda: self._complete(target, uploads["light"], "uploadIds.light")[0],
+                              dark_source=(lambda: self._complete(target, dark, "uploadIds.dark")[0]) if dark else None, ours=True, refuse="checks_failed",
                               extra={"figure": arguments["figure"]})
 
 def upload_handlers(client: Any, store: Any, **options: Any) -> dict[str, Handler]:

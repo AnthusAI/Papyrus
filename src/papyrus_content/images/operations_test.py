@@ -245,7 +245,7 @@ def test_image_types_are_in_the_table():
     assert generate_input["spread"]["enum"] == ["variations", "types"] and "imageTypes" in generate_input and "treatments" not in generate_input
     assert dict(BY_NAME["image_generate"].flags)["imageTypes"] == "image-types"
     summary = BY_NAME["image_round_get"].result["properties"]["candidates"]["items"]["properties"]
-    assert "imageType" in summary and summary["origin"]["enum"] == ["generated", "stock", "figure", "upload"]
+    assert "imageType" in summary and summary["origin"]["enum"] == ["generated", "stock", "figure", "upload", "url"]
     for code in ("image_type_required", "image_type_unknown", "source_not_allowed"):
         assert code in ERROR_BY_CODE
 

@@ -13,7 +13,18 @@ papyrus images candidates create --story story-1 --image-type cover-illustration
 papyrus images candidates create --story story-1 --image-type cover-photo --file photo.jpg --credit "A. Photographer" --licence "CC BY 4.0" --source-url https://example.org/photo
 ```
 
-## From an address (the hosted tools, or any caller that sends the bytes itself)
+## From a web address (the hosted tools, or the command line)
+
+When all you hold is an address, the site fetches the picture itself. It needs a credit, and the address is recorded as the picture's source, so `--ours` and `--source-url` do not go with it. The address must be https, on a public host (a redirect is checked the same way), the picture at most 10 MB and not an SVG (download an SVG, look at it, and bring it in as a file). `--dark-url` is the dark twin's address. `--dry-run` fetches nothing and says what it would fetch and where the candidate would go:
+
+```
+papyrus images candidates create --story story-1 --image-type cover-photo --url https://images.example/a.jpg --credit "Photo: A. Person" --licence "CC BY 4.0"
+papyrus images candidates create --story story-1 --image-type cover-photo --url https://images.example/a.jpg --credit "Photo: A. Person" --dry-run
+```
+
+`docs/images.md` has the full list of what the fetch refuses.
+
+## From bytes you send yourself (the hosted tools)
 
 The hosted tools never take a file path. Ask for an upload address with the file's name, type, length and SHA-256, PUT the bytes there with the headers the answer lists, then add the candidate with the upload id. The address is good for ten minutes and for exactly that length:
 

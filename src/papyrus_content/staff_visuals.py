@@ -196,9 +196,16 @@ class StaffImageCommands(_Operations):
         return answer["uploadId"]
 
     def image_add_candidate(self, principal, *, imageType: str, story: str | None = None, reference: str | None = None, upload: str | None = None, darkUpload: str | None = None,
-                            credit: str | None = None, licence: str | None = None, sourceUrl: str | None = None, ours: bool | None = None) -> dict:
+                            credit: str | None = None, licence: str | None = None, sourceUrl: str | None = None, ours: bool | None = None, url: str | None = None,
+                            darkUrl: str | None = None, dryRun: bool | None = None) -> dict:
         file, darkFile, figure = (self.local_inputs.get(name) for name in ("file", "darkFile", "figure"))
         target = target_of(story, reference, required=True)
+        if url is not None or darkUrl is not None:
+            return self._add_candidate_from_address(principal, target, imageType, {"url": url, "darkUrl": darkUrl, "upload": upload, "darkUpload": darkUpload, "credit": credit,
+                                                                                      "licence": licence, "sourceUrl": sourceUrl, "ours": ours}, dryRun,
+                                                    [name for name, value in (("--file", file), ("--dark-file", darkFile), ("--figure", figure)) if value is not None])
+        if dryRun:
+            raise _errors().InvalidArgument("--dry-run is for a picture from a web address (--url).", field="dryRun")
         if file is not None and upload is not None:
             raise _errors().InvalidArgument("Give --file or --upload, not both.", field="file")
         if file is None and upload is None:
@@ -226,6 +233,23 @@ class StaffImageCommands(_Operations):
                                                               "figure": record})
         return self._run(principal, "image_candidate_add", {"target": target, "imageType": imageType, "upload": upload, "darkUpload": darkUpload, "credit": credit, "licence": licence,
                                                             "sourceUrl": sourceUrl, "ours": ours})
+
+    def _add_candidate_from_address(self, principal, target: dict, imageType: str, given: dict, dryRun: bool | None, local_files: list[str]) -> dict:
+        """A picture at a web address (PPY-24a00d). The server fetches it in the image function; nothing is fetched here. A dry run runs the checks that need no network and says what would happen."""
+        from .images.uploads import FILE_FOLDER, address_request_problem
+
+        if local_files:
+            raise _errors().InvalidArgument(f"Give --url, or {', '.join(local_files)}, one way in.", field="url")
+        if given["url"] is None:
+            raise _errors().InvalidArgument("--dark-url goes with --url.", field="darkUrl")
+        problem = address_request_problem(given)
+        if problem:
+            raise _errors().InvalidArgument(problem[1], field=problem[0])
+        if dryRun:
+            wanted = [address for address in (given["url"], given["darkUrl"]) if address]
+            return {"dryRun": True, "wouldFetch": wanted, "candidatePrefix": f"{FILE_FOLDER}/{target['kind']}/{target['lineageId']}/", "imageType": imageType,
+                    "note": "Nothing was fetched and nothing was stored. Run it without --dry-run to fetch the address, check the picture and record the candidate."}
+        return self._run(principal, "image_candidate_add", {"target": target, "imageType": imageType, **given})
 
     def image_upload_picture(self, principal, *, path: str, kind: str) -> dict:
         from .images.upload import PictureError, upload_picture

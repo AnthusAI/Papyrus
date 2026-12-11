@@ -45,9 +45,16 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   "Mutation/fields/createItem",
   "Mutation/fields/updateItem",
   "Mutation/fields/createModelAttachment",
+  // A picture brought in from a web address (PPY-24a00d): the Story or Reference it is for is read, and the candidate is written with the Item, attachment and payload grants above.
+  "Query/fields/getReference",
+  "Query/fields/listReferencesByLineageAndVersion",
 ];
 
-/** Guideline documents are the only files this function touches: the payloads of Item versions. Nothing else in the bucket is reachable. */
+/**
+ * The payloads of Item versions are the only files this function touches: guideline documents and, for a picture brought in from a web address (`images candidates create --url`, PPY-24a00d), the
+ * candidate picture, which is private and never under `media/`. Nothing else in the bucket is reachable, and no new permission was needed for the fetch: it is outbound HTTPS from a function that
+ * is not in a private network, to public addresses only (`src/papyrus_content/images/safe_fetch.py`), and the bytes are written here with this same grant.
+ */
 export const IMAGE_SERVICE_BUCKET_PREFIX = "newsroom/payloads/item/";
 export const IMAGE_SERVICE_BUCKET_ACTIONS = ["s3:GetObject", "s3:PutObject"];
 

@@ -806,7 +806,7 @@ Cover art and the publication's visual style.
 | `papyrus images examples create --attachment-id VALUE --kind exemplar|negative --image-type VALUE --note VALUE --reason VALUE --version-id VALUE [--send-to-provider]` | Add an example or avoid-this picture to the visual style. | editorial | MCP and CLI |
 | `papyrus images examples delete <attachment-id> --reason VALUE --version-id VALUE [--image-type VALUE]` | Remove an example picture from the visual style. | editorial | MCP and CLI |
 | `papyrus images uploads create --filename VALUE --media-type VALUE --bytes N --sha256 VALUE [--story VALUE] [--reference VALUE]` | Ask for an upload address for one picture. | editorial | MCP and CLI |
-| `papyrus images candidates create --image-type VALUE [--story VALUE] [--reference VALUE] [--upload VALUE] [--dark-upload VALUE] [--credit VALUE] [--licence VALUE] [--source-url VALUE] [--ours]` | Bring a picture in as a candidate, with its dark twin and its credit. | editorial | MCP and CLI |
+| `papyrus images candidates create --image-type VALUE [--story VALUE] [--reference VALUE] [--upload VALUE] [--dark-upload VALUE] [--url VALUE] [--dark-url VALUE] [--credit VALUE] [--licence VALUE] [--source-url VALUE] [--ours] [--dry-run]` | Bring a picture in as a candidate, with its dark twin and its credit. | editorial | MCP and CLI |
 | `papyrus images pictures create <path> --kind exemplar|negative` | Upload an example picture from a file on this machine. | editorial | CLI only |
 <!-- /generated:commands:images -->
 
