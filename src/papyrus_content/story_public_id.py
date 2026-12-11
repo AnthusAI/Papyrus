@@ -74,8 +74,9 @@ def story_public_id(row: Mapping, tenant_id: str | None = None) -> str:
 
 
 def public_id_of(summary) -> str:
-    """The public id of a projection ``ItemSummary``."""
-    return public_id_for(summary.language_group_id or summary.lineage_id, summary.public_id_override)
+    """The public id of a projection ``ItemSummary``: from its language group, else lineage, else item id (a Story read from a folder of Markdown files has no
+    lineage; its item id is ``file:<path>``), the same order as :func:`story_public_id` and :func:`group_key`."""
+    return public_id_for(group_key(summary), summary.public_id_override)
 
 
 def group_key(summary) -> str:

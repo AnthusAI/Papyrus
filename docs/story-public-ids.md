@@ -30,7 +30,7 @@ Every place that puts a Story in front of a reader names it with its current slu
 
 ## The id
 
-The public id is eight lowercase hex characters: the first eight of the SHA-256 of the Story's language group (the primary Story's lineage id), or the value an editor pins in `metadata.publicId` (exactly eight lowercase hex characters, otherwise `public-id-invalid`). Every version and every translation of a Story shares it. Code: `src/papyrus_content/story_public_id.py` (the id), `src/papyrus_content/public_id_claims.py` (the claims), `lib/story-public-id.ts` (the same id in TypeScript).
+The public id is eight lowercase hex characters: the first eight of the SHA-256 of the Story's language group (the primary Story's lineage id), or the value an editor pins in `metadata.publicId` (exactly eight lowercase hex characters, otherwise `public-id-invalid`). Every version and every translation of a Story shares it. A Story read from a folder of Markdown files (`papyrus system pages project --from-dir`, the fixtures a site tests with) has no lineage, so its id is the hash of its item id, `file:<path>`: renaming the file gives it a new id. Code: `src/papyrus_content/story_public_id.py` (the id), `src/papyrus_content/public_id_claims.py` (the claims), `lib/story-public-id.ts` (the same id in TypeScript).
 
 ## The slug
 
