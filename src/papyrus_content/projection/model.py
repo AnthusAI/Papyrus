@@ -38,6 +38,9 @@ class ItemSummary:
     translation_kind: str | None = None
     #: ``metadata.publicId``: the 8 hex characters a person pinned as the Story's public id (``story_public_id.py``); None when the id is computed.
     public_id_override: str | None = None
+    #: When the live version was published (``versionPublishedAt``): the last real update, since an unchanged republish keeps it. Listings order and
+    #: bucket by it (``StandardEntry.recency``), so an updated Story counts as new. None for a directory source or a state written before it existed.
+    version_published_at: str | None = None
 
 
 @dataclass(frozen=True)

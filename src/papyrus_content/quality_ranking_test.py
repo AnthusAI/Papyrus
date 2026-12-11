@@ -55,10 +55,10 @@ def test_valid_stars_reads_only_a_whole_number_from_one_to_five(value, expected)
 
 
 
-def test_rank_in_buckets_ranks_stories_inside_a_bucket_and_keeps_every_story():
+def test_rank_in_buckets_ranks_stories_by_decayed_score_and_keeps_every_story():
     stories = [("a", "2026-02-08", None), ("b", "2026-02-07", 5), ("c", "2026-02-06", 1), ("d", "2026-01-30", 5), ("e", "2026-02-05", 3), ("f", None, 4)]
     ranked = rank_in_buckets(stories, stars=lambda story: story[2], moment=lambda story: story[1], bucket="week", as_of=date(2026, 2, 8))
-    assert [story[0] for story in ranked] == ["b", "e", "a", "c", "d", "f"]
+    assert [story[0] for story in ranked] == ["b", "e", "d", "a", "c", "f"]
     assert sorted(story[0] for story in ranked) == sorted(story[0] for story in stories)
 
 
@@ -148,15 +148,21 @@ def test_the_order_is_stable_under_subsetting(seed):
     assert [item["key"] for item in ranked(subset)] == whole
 
 
-@pytest.mark.parametrize("seed", range(12))
-def test_a_rating_never_changes_the_window_an_item_is_in(seed):
-    items = random_items(seed)
-    as_of = date(2026, 10, 29)
-    windows = {item["key"]: rolling_age(item["moment"], "week", as_of) for item in items}
-    rerated = [{**item, "stars": random.Random(seed).choice(STARS)} for item in items]
-    assert windows == {item["key"]: rolling_age(item["moment"], "week", as_of) for item in rerated}
-    ages = [rolling_age(item["moment"], "week", as_of) for item in ranked(rerated)]
-    assert ages == sorted(ages), "the newest window first, whatever the ratings"
+def test_a_four_star_item_from_today_outranks_a_five_star_item_from_three_days_ago():
+    """Ryan, 2026-12-11: the decay must let today's four stars beat five stars from three days ago, and stars must still matter in a steady stream."""
+    as_of = date(2026, 12, 11)
+    def order(five_star_day):
+        items = [("five", five_star_day, 5), ("four", "2026-12-11", 4)]
+        return [item[0] for item in rank_in_buckets(items, stars=lambda item: item[2], moment=lambda item: item[1], bucket="week", as_of=as_of)]
+    assert order("2026-12-08") == ["four", "five"]
+    assert order("2026-12-09") == ["five", "four"], "two days old, five stars still lead"
+
+
+def test_the_order_is_the_same_all_day():
+    items = [("five", "2026-12-08T23:59:00Z", 5), ("four", "2026-12-11T00:01:00Z", 4), ("three", "2026-12-10T12:00:00Z", 3)]
+    first = rank_in_buckets(items, stars=lambda item: item[2], moment=lambda item: item[1], bucket="week", as_of=date(2026, 12, 11))
+    again = rank_in_buckets(list(reversed(items)), stars=lambda item: item[2], moment=lambda item: item[1], bucket="week", as_of=date(2026, 12, 11))
+    assert [item[0] for item in first] == [item[0] for item in again] == ["four", "five", "three"]
 
 
 @pytest.mark.parametrize("seed", range(6))
