@@ -234,8 +234,8 @@ To add or change article data:
 
 - Update content in GraphQL (`Item`, `MediaAsset`, `Edition`, `EditionItem`)
   through the CLI authoring lane.
-- Use `skills/edition-planning/SKILL.md` and
-  `skills/newsroom-story-cycle/SKILL.md` when creating a dated edition that
+- Use `src/papyrus_content/data/skills/edition-planning/SKILL.md` and
+  `src/papyrus_content/data/skills/newsroom-story-cycle/SKILL.md` when creating a dated edition that
   needs new research or reporting candidates. Edition-candidate assignments are
   private `Assignment` records linked to the private `Edition` through
   `SemanticRelation`, and must not be published directly into `EditionItem` rows.

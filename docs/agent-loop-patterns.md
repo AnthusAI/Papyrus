@@ -36,7 +36,7 @@ The procedure also retries up to **3** times when the agent returns malformed
 structured output, then falls back to a deterministic Tactus snippet (still
 using `knowledge_search` + optional `web_search`).
 
-[skills/newsroom-research-workflow/SKILL.md](../skills/newsroom-research-workflow/SKILL.md)
+[src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md](../src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md)
 calls this a “bounded ReAct-style loop” for exploratory assignments.
 
 ### Runtime helpers (inside `execute_tactus`)
@@ -95,8 +95,8 @@ conditions (tests green, assignment complete, max iterations).
 ## Further reading
 
 - [docs/internal-knowledge-research.md](./internal-knowledge-research.md)
-- [skills/knowledge-query/SKILL.md](../skills/knowledge-query/SKILL.md)
-- [skills/newsroom-research-workflow/SKILL.md](../skills/newsroom-research-workflow/SKILL.md)
+- [src/papyrus_content/data/skills/knowledge-query/SKILL.md](../src/papyrus_content/data/skills/knowledge-query/SKILL.md)
+- [src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md](../src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md)
 - [docs/automated-publication-research-workflow.md](./automated-publication-research-workflow.md)
 
 External Ralph loop references (not Papyrus-owned): [ralphloops.io](https://ralphloops.io/),

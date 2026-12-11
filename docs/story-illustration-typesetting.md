@@ -12,7 +12,7 @@ Nothing moves a Story into either stage by itself, and no agent or procedure wor
 
 **What it should produce.** (Intent only.) The pictures a Story needs: a hero or inline image, diagram or chart, each with alt text and a credit, stored as `MediaAsset` rows and referenced from the Markus body. Where a Story was made from a Reference, a post carries the Reference's preview image as a remote, credited address; the illustration stage is the place to replace it or host a licensed copy ([reference-curation-pipeline.md](reference-curation-pipeline.md)).
 
-**Who does it.** An editor, by hand, or an agent following the [figures skill](../.agents/skills/figures/SKILL.md) for a diagram, chart or illustration ([figures.md](figures.md)); a person approves each figure. There is no image generation in the repository.
+**Who does it.** An editor, by hand, or an agent following the [figures skill](../src/papyrus_content/data/skills/figures/SKILL.md) for a diagram, chart or illustration ([figures.md](figures.md)); a person approves each figure. There is no image generation in the repository.
 
 **What the CLI can do today.**
 
@@ -32,7 +32,7 @@ Nothing moves a Story into either stage by itself, and no agent or procedure wor
 
 **What it should produce.** (Intent only; the editor review's plan fields name tables on phones, figures and pull-outs.) The reader-facing form of the copy: tables that work on a phone, figures placed, pull-outs chosen, so the Markus body renders as the editor intends before publication.
 
-**Who does it.** An editor, by hand, in the newsroom editor, or an agent trusted with a whole article under the [editorial improvement skill](../.agents/skills/editorial-improvement/SKILL.md), which places pull quotes, two-column comparisons, notes and figures, publishes and checks the live page. Publishing follows: `papyrus stories publish --id ITEM_ID`, which is what makes a Story live; moving a Story to `published` does not.
+**Who does it.** An editor, by hand, in the newsroom editor, or an agent trusted with a whole article under the [editorial improvement skill](../src/papyrus_content/data/skills/editorial-improvement/SKILL.md), which places pull quotes, two-column comparisons, notes and figures, publishes and checks the live page. Publishing follows: `papyrus stories publish --id ITEM_ID`, which is what makes a Story live; moving a Story to `published` does not.
 
 **What the CLI can do today.**
 

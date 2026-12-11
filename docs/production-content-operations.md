@@ -18,7 +18,7 @@ export PAPYRUS_GRAPHQL_ENDPOINT=https://ur2anu47d5f67eq7sjzoqpyuze.appsync-api.u
 authoring role (`aws sso login --profile <profile>` for SSO profiles).
 
 The full production authoring and category/graph steering guide lives in the
-agent skill at [skills/category-steering/SKILL.md](../skills/category-steering/SKILL.md).
+agent skill at [src/papyrus_content/data/skills/category-steering/SKILL.md](../src/papyrus_content/data/skills/category-steering/SKILL.md).
 
 Then verify the authoring credentials before writing:
 

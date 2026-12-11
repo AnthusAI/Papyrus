@@ -583,6 +583,7 @@ Generated from the command registry. `papyrus <group> --help` prints each comman
 - **images**: `capabilities show`, `prompt preview`, `generate`, `candidates list`, `candidates show`, `candidates select`, `apply`, `candidates discard`, `style resolve`, `style create`, `examples create`, `examples delete`, `pictures create`
 - **figures**: `check`, `rules show`, `primitives show`, `render`, `directive show`, `variants create`, `variants save-revision`, `design show`, `download-design-system`, `publish-design-system`
 - **guidelines**: `show`, `resolve`, `versions list`, `versions diff`, `save-revision`, `drafts check`, `checks run`, `rewrites suggest`, `versions check`, `languages list`, `set-languages`, `files check`, `files diff`, `files save-revision`, `files export`, `context show`, `show-policy-pack`, `import-style-profile`, `list-policies`, `import-starter-policies`, `ensure-default-policies`, `add-policies`, `export-policies`, `apply-copy-edits`, `check-unchecked-drafts`
+- **skills**: `list`, `show`
 - **sites**: `list`
 - **login**: `login`
 - **logout**: `logout`

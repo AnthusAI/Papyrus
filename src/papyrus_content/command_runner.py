@@ -199,6 +199,7 @@ from .mcp_story_commands import StaffStoryCommands   # stories group (PPY-617c64
 from .staff_visuals import StaffFigureCommands, StaffImageCommands   # PPY-9ee137: images and figures
 from .staff_guidelines import StaffGuidelineCommands   # PPY-9ee137: guidelines
 from .staff_system import StaffSystemReads   # PPY-7f1d9e: system
+from .skills import StaffSkillCommands   # PPY-41bb26: skills list and show
 
 
 DIRECT_REVIEW_REFERENCE_MUTATION = """mutation ReviewReference($referenceId: ID!, $action: String!, $note: String, $reasonCode: String, $agentLabel: String) {
@@ -241,6 +242,7 @@ class StaffReads(
     StaffGuidelineCommands,
     StaffSystemReads,
     StaffStoryCommands,
+    StaffSkillCommands,
 ):
     """Read through the same scoped GraphQL client used by the operator library."""
 

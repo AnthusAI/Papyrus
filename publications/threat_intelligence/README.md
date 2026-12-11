@@ -14,7 +14,6 @@ All publication-specific code, assets, and configuration for Anthus Threat Intel
 | `blog-defense/` | Animated blog hero background graph |
 | `videoml/` | Browser bundle entry (the video pipeline itself is `papyrus videos`, see `docs/video-pipeline.md`) |
 | `docs/` | Bootstrap and video pipeline runbooks |
-| `skills/produce-video/` | Agent skill for video production |
 | `tests/` | TI pictogram, blog-defense, and video pipeline tests |
 
 ## Public URLs

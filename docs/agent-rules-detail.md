@@ -68,13 +68,13 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
 - Research agents should be driven by editable publication doctrine, section
   doctrine, publication/corpus config, accepted category state, and assignment
   context, not by hard-coded subject assumptions. Follow
-  `skills/researcher-doctrine/SKILL.md` when designing or running researcher
+  `src/papyrus_content/data/skills/researcher-doctrine/SKILL.md` when designing or running researcher
   behavior. Keep domain-specific guidance in doctrine/config data and do not add
   domain assumptions to `/newsroom`, the content CLI, GraphQL models, or layout
   code.
 - Coding agents that operate research, reporting, or story-cycle workflows
-  should follow `skills/newsroom-research-workflow/SKILL.md` and
-  `skills/newsroom-story-cycle/SKILL.md`. Live Assignment packets are private
+  should follow `src/papyrus_content/data/skills/newsroom-research-workflow/SKILL.md` and
+  `src/papyrus_content/data/skills/newsroom-story-cycle/SKILL.md`. Live Assignment packets are private
   `Message` work products with `ModelAttachment` payloads; they are not files,
   folders, publication `Item` rows, or new top-level models. New packet writes
   use `Assignment --produces--> Message`; legacy
@@ -122,7 +122,7 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
 - Production authoring uses the deployed production AppSync endpoint, not the
   sandbox. Authenticate with an AWS profile for the production account's
   authoring role; do not write credentials into `.env`. Follow
-  `skills/category-steering/SKILL.md` for the category/graph steering import
+  `src/papyrus_content/data/skills/category-steering/SKILL.md` for the category/graph steering import
   workflow.
 - Category and graph steering imports must not mirror Biblicus corpus contents
   into Papyrus GraphQL. Papyrus stores steering state, artifact references,
@@ -130,7 +130,7 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
   private `ReferenceAttachment` file-path metadata, private append-only
   `Message` commentary, `SemanticNode` rows, `SemanticRelation` links,
   and stable external `item_id` references; Biblicus and S3 remain the owners of
-  corpus content. Follow `skills/reference-intake/SKILL.md` for ingesting or
+  corpus content. Follow `src/papyrus_content/data/skills/reference-intake/SKILL.md` for ingesting or
   registering new knowledge-base source materials correctly.
 - Research packet `proposedReferences` are source-material prospects for
   reference intake, not accepted evidence. Register them through
@@ -140,7 +140,7 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
   packs, assignment evidence, or edition planning.
 - For **internal knowledge base search** (accepted references, semantic + graph
   context packs), read `docs/internal-knowledge-research.md` first, then
-  `skills/knowledge-query/SKILL.md`. Run queries with
+  `src/papyrus_content/data/skills/knowledge-query/SKILL.md`. Run queries with
   `PYTHONPATH=src python -m papyrus_newsroom knowledge-query` or
   `poetry run papyrus-newsroom knowledge-query` (not ad-hoc GraphQL). Use
   `--execution local` only when developing engine behavior; default remote
@@ -151,7 +151,7 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
   `docs/agent-loop-patterns.md` (`research_explorer.tac` vs `researcher.tac`).
   “Ralph loop” is an external host-loop pattern; this repo does not implement it.
 - When bootstrapping a new publication from a file pile, follow
-  `skills/publication-bootstrap/SKILL.md` and
+  `.agents/skills/publication-bootstrap/SKILL.md` and
   `docs/new-publication-from-corpus.md`. Convert loose files into a corpus
   accession with stable item ids, sidecars, and `metadata/catalog.json`; then
   register reference prospects, curate accepted references, export
@@ -207,8 +207,8 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
   `hold` and `kill` create no Items; no reporting packet review creates
   `EditionItem` placement.
 - For dated edition setup, section slot planning, and surplus research
-  and reporting assignment dispatch, follow `skills/edition-planning/SKILL.md`
-  and `skills/newsroom-story-cycle/SKILL.md`. The default
+  and reporting assignment dispatch, follow `src/papyrus_content/data/skills/edition-planning/SKILL.md`
+  and `src/papyrus_content/data/skills/newsroom-story-cycle/SKILL.md`. The default
   overassignment ratio is `3/2`, but assignments remain private `Assignment`
   records. Create or update the dated private `Edition` record first, then
   dispatch by configurable `NewsroomSection`, accepted topic scope, coverage
@@ -222,9 +222,9 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
   copyediting/layout step.
 - EditionSlot orchestration guardrails:
   - planning/dispatch agents should start with
-    `skills/edition-planning/SKILL.md`;
+    `src/papyrus_content/data/skills/edition-planning/SKILL.md`;
   - run/review agents should start with
-    `skills/newsroom-story-cycle/SKILL.md`;
+    `src/papyrus_content/data/skills/newsroom-story-cycle/SKILL.md`;
   - the canonical slot data contract and decision matrix lives in
     `docs/automated-publication-research-workflow.md`;
   - reporting assignment dispatch must bind slots via `slotTarget` metadata and
@@ -234,7 +234,7 @@ The full text of the Core Rules that [../AGENTS.md](../AGENTS.md) summarizes. Wh
 - Edition forum-thread guardrails:
   - Coverage Theme planning posts **three messages** on `edition_forum` in order:
     theme (phase 1), optional section (phase 2), reporting dispatch (phase 3);
-    see `skills/edition-planning/SKILL.md` and
+    see `src/papyrus_content/data/skills/edition-planning/SKILL.md` and
     `docs/automated-publication-research-workflow.md`;
   - use `MessageThread` forum kinds `edition_forum` and `section_forum`;
   - anchor edition threads to `Edition` and section threads to

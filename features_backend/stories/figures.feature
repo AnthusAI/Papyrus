@@ -60,7 +60,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
     And the printed text contains "never hold a translation or a publish for it"
 
   Scenario: The figures skill tells authors to prefer pictures that need no translation
-    Given the figures skill in ".agents/skills/figures/SKILL.md"
+    Given the figures skill in "src/papyrus_content/data/skills/figures/SKILL.md"
     Then the skill tells authors to prefer a figure that needs no translation and that localizing is optional
 
   Scenario: One source always produces a light picture and a dark picture
@@ -190,7 +190,7 @@ Feature: Figures are drawn once, rendered in light and dark, and checked the sam
     And the printed text contains "Both light and dark are mandatory"
 
   Scenario: The skill covers the whole job and points at the rules that bind it
-    Given the figures skill in ".agents/skills/figures/SKILL.md"
+    Given the figures skill in "src/papyrus_content/data/skills/figures/SKILL.md"
     Then the skill covers deciding whether to draw, choosing a form, acceptance criteria, drawing, checking and saving into a Story, with no approval step
     And the skill says that light and dark are both mandatory
     And the skill says to read the site's design system and never to invent a brand
