@@ -25,3 +25,8 @@ Feature: The budget alert address is typed at apply time
   Scenario: An old deployment that still passes the SSM parameter name fails loudly
     Given a deployment that passes the SSM parameter name as the alert address
     Then the value does not match the address pattern and the change set is refused
+
+  Scenario: The budget carries the cost tags
+    Given the account budget stack
+    Then the budget is tagged anthus:account owner, anthus:app papyrus and anthus:cost-key owner/papyrus/
+    And the tags are resource tags, which change the budget in place and never replace it
