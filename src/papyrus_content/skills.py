@@ -81,7 +81,7 @@ class StaffSkillCommands:
     def skills_list(self, principal) -> dict:
         return {"skills": list_skills(self.skill_audiences)}
 
-    def skills_show(self, principal, *, name: str, file: str | None = None) -> dict:
+    def skills_show(self, principal, *, name: str, file: str | None = None, withDesignSystem: bool | None = None) -> dict:
         tools = _errors()
         try:
             summary = skill_summary(name)
@@ -93,7 +93,12 @@ class StaffSkillCommands:
         path = supporting_file(name, relative)
         if path is None:
             raise tools.InvalidArgument(f"Skill {name!r} has no file {relative!r}; give a path inside the skill's folder.", field="file")
-        return {"name": name, "audience": summary["audience"], "file": path.relative_to(skill_directory(name).resolve()).as_posix(), "text": path.read_text(encoding="utf-8")}
+        result = {"name": name, "audience": summary["audience"], "file": path.relative_to(skill_directory(name).resolve()).as_posix(), "text": path.read_text(encoding="utf-8")}
+        if not withDesignSystem:   # a skill is packaged text and reads no site; only the option reads one
+            return result
+        from .figures.design_system_bundle import attach
+
+        return attach(result, self._site_client(), True)
 
 
 _FENCED = re.compile(r"```[^\n]*\n(.*?)```", re.S)

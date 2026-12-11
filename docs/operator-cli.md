@@ -820,9 +820,9 @@ Charts and diagrams, in light and dark.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus figures check --body TEXT --metadata JSON [--neutral-default]` | Check a figure's source against the site's design system and rules. | editorial | MCP and CLI |
-| `papyrus figures rules show [--packaged]` | Print the figure rules for this site. | editorial | MCP and CLI |
-| `papyrus figures primitives show` | Print the shape library every figure can use. | editorial | MCP and CLI |
+| `papyrus figures check --body TEXT --metadata JSON [--neutral-default] [--with-design-system]` | Check a figure's source against the site's design system and rules. | editorial | MCP and CLI |
+| `papyrus figures rules show [--packaged] [--with-design-system]` | Print the figure rules for this site. | editorial | MCP and CLI |
+| `papyrus figures primitives show [--with-design-system]` | Print the shape library every figure can use. | editorial | MCP and CLI |
 | `papyrus figures render <folders...> [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only]` | Check figure folders and draw their light and dark pictures. | editorial | CLI only |
 | `papyrus figures directive show <folder>` | Print the ::image line for a figure's Story. | editorial | CLI only |
 | `papyrus figures variants create <folder> --story VALUE --language VALUE [--design-system VALUE] [--neutral-default] [--out VALUE] [--check-only] [--save] [--reason VALUE] [--original VALUE] [--author-label VALUE] [--dry-run]` | Make a language variant of a figure (optional). | editorial | CLI only |
@@ -856,7 +856,7 @@ Writing, image and video guidelines.
 | `papyrus guidelines files diff <dir> --kind VALUE [--section VALUE] [--language VALUE]` | Show what saving a folder of guideline files would change. | editorial | CLI only |
 | `papyrus guidelines files save-revision <dir> --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE]` | Save a folder of guideline files as the next version. | editorial | CLI only |
 | `papyrus guidelines files export <dir> --kind VALUE [--section VALUE] [--language VALUE] [--version N]` | Write a kind's guideline files to a folder. | editorial | CLI only |
-| `papyrus guidelines context show [--section VALUE] [--story VALUE] [--assignment VALUE] [--max-characters N]` | Read the editorial context pack for a section, Story or assignment. | editorial | MCP and CLI |
+| `papyrus guidelines context show [--section VALUE] [--story VALUE] [--assignment VALUE] [--max-characters N] [--with-design-system]` | Read the editorial context pack for a section, Story or assignment. | editorial | MCP and CLI |
 | `papyrus guidelines show-policy-pack [--section VALUE] [--language VALUE] [--output VALUE]` | Print the site's effective policy pack for a desk. | cli | CLI only |
 | `papyrus guidelines import-style-profile --profile VALUE [--replace]` | Add a style profile's controls as editorial policies. | cli | CLI only |
 | `papyrus guidelines list-policies [--json]` | List the site's editorial policies. | cli | CLI only |
@@ -880,7 +880,7 @@ The skills your agent can load.
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
 | `papyrus skills list` | List the skills an agent can load, with what each is for. | editorial | MCP and CLI |
-| `papyrus skills show <name> [--file VALUE]` | Print a skill's instructions, or one of its supporting files. | editorial | MCP and CLI |
+| `papyrus skills show <name> [--file VALUE] [--with-design-system]` | Print a skill's instructions, or one of its supporting files. | editorial | MCP and CLI |
 <!-- /generated:commands:skills -->
 
 ### sites

@@ -5,6 +5,7 @@ The papyrus and papyrus_write tools and the CLI reach them by their words. The c
 from __future__ import annotations
 
 from ..command_registry import STAFF, STRING, RegisteredCommand
+from .figures import WITH_DESIGN_SYSTEM
 
 SCOPE = {"section": STRING, "language": STRING}
 VERSION = {"expectedCurrentVersionId": STRING}
@@ -36,6 +37,6 @@ COMMANDS: tuple[RegisteredCommand, ...] = (
     _command("files-save-revision", "guideline_save_files", {"kind": STRING, "dir": STRING, "reason": STRING, **VERSION}, SCOPE, writes="writes"),
     _command("files-export", "guideline_export_files", {"kind": STRING, "dir": STRING}, {**SCOPE, "version": {"type": "integer", "minimum": 1}}),
     # --- guidelines operator commands (legacy-routes slice): the editorial context pack every procedure reads first ---
-    _command("context-show", "guideline_editorial_context", {}, {"section": STRING, "story": STRING, "assignment": STRING, "maxCharacters": {"type": "integer", "minimum": 1}}),
+    _command("context-show", "guideline_editorial_context", {}, {"section": STRING, "story": STRING, "assignment": STRING, "maxCharacters": {"type": "integer", "minimum": 1}, **WITH_DESIGN_SYSTEM}),
     # --- end guidelines operator commands ---
 )

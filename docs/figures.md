@@ -52,6 +52,30 @@ Rendering needs `pip install playwright` and a Chromium (`playwright install chr
 
 With neither `--design-system` nor `--neutral-default`, `render` reads the design system the signed-in site stores and prints a `figures: using the site's stored design system ... version N` line on stderr. A folder given with `--design-system` overrides it. If the site stores none, or cannot be read, the command stops and says why; it never falls back to the neutral default or to a made-up style.
 
+## Handing the design system to the agent that draws
+
+An agent usually reads its figure guidance from the figure rules, the shape library, a figure check, the editorial context pack or the figures skill, not from `figures design show`. Each of those commands takes the same registry option, `withDesignSystem` (`--with-design-system` on the command line and in the command sent to the hosted `papyrus` tool), and with it the answer carries the site's design system under `figureDesignSystem` (PPY-f28b43):
+
+| Command | Without the option | With `--with-design-system` |
+| --- | --- | --- |
+| `papyrus figures rules show` | the rules, and one line saying whether the site has a design system and how to fetch it | the rules and the design system |
+| `papyrus figures check` | the check, and the same one line | the check and the design system |
+| `papyrus figures primitives show` | the shape library (reads no site) | the shape library and the design system |
+| `papyrus guidelines context show` | the pack, with a pointer entry when the site stores a design system | the pack and the design system |
+| `papyrus skills show NAME` | the skill (reads no site) | the skill and the design system; use it with `figures` |
+
+What it returns: the version, content hash and layout; every figure role's colour resolved in light and in dark; each type role's class, family, size and weight; the canvas; the fonts by family, weight, file name and size; the brand book and component guidelines in full; each worked example's `figure.json` with the name of its `figure.svg`; the names of the other files (previews, stylesheets, `figures.json`, `tokens.json`); and the site's figure settings. Font bytes, previews and example SVG sources are never inlined, and no font is downloaded to answer. A site that stores none gets `{"stored": false, "text": ...}`: the plain statement and the neutral-default rule, never an invented brand.
+
+```sh
+papyrus figures rules show --with-design-system
+papyrus figures rules show --with-design-system --json      # figureDesignSystem as data
+papyrus skills show figures --with-design-system
+```
+
+Why one option and a pointer, rather than the design system in every answer: the design system's guide can be long, and most reads of the rules or a skill are not about to draw. A one-line pointer (one index query, nothing downloaded) costs nothing and tells the agent the design system exists; the full content arrives only when the agent asks, in the same answer it is already reading, so an agent connected only over MCP never needs a folder or a second command it may not know about. The answer is the same on the command line and the hosted tool because the option is one entry in the command registry. The guides (`papyrus guide check-a-figure`) are fixed text and name the option instead.
+
+What an MCP-only agent still cannot do: draw the light and dark pictures (`figures render` needs a browser on the caller's machine) and read a worked example's SVG source or a component preview (only their names are returned). Both are filed under PPY-74ef89.
+
 ## The design system as backend data
 
 A site's design system is one more guideline document (kind `design-system`), stored the way mission, policy and the other guidelines are (guidelines as data, epic PPY-2a2a8a, `src/papyrus_content/guidelines/`). The database holds one catalog row per version (`Item`, type `doctrine`, slug `editorial-doctrine-design-system`, with `tenantSlug` on a tenant site): the version, who saved it, when, why and a content hash. Its `bodyMarkus` and `metadata` stay empty. The content is in S3, attached to that version as ModelAttachments:
@@ -67,7 +91,7 @@ papyrus figures download-design-system ./design-system             # write the s
 papyrus figures publish-design-system ./design-system --reason "..."   # publish a folder as the next version (--dry-run previews)
 ```
 
-The site's repository stays the place where the design system is edited, and runs `push` as part of its deploy. A folder is `mapping.json`, its tokens file, the fonts it names, `examples/NAME/figure.svg` + `figure.json`, and an optional `settings.json`. A folder with no `settings.json` keeps the site's current settings; `{"requireDarkFigures": false}` turns the setting off. The editorial context (`papyrus guidelines context show`) carries a short pointer to the design system, built from the catalog row alone, so an agent knows it exists and how to read it.
+The site's repository stays the place where the design system is edited, and runs `push` as part of its deploy. A folder is `mapping.json`, its tokens file, the fonts it names, `examples/NAME/figure.svg` + `figure.json`, and an optional `settings.json`. A folder with no `settings.json` keeps the site's current settings; `{"requireDarkFigures": false}` turns the setting off. The editorial context (`papyrus guidelines context show`) carries a short pointer to the design system, built from the catalog row alone, so an agent knows it exists and how to read it; `--with-design-system` adds it in full (see above).
 
 The site settings are `requireDarkFigures`, `publishRequiresRating` (off unless set: then a Story must have an editor's star rating before it publishes or republishes; see [the Rated step](story-procedure.md#the-rated-step)), and `illustrationRequiredTypes` (a list of Story types whose checklist needs an approved cover before publishing, `["article"]` when unset; see [the Illustration step](story-procedure.md#the-illustration-step)), for example `{"requireDarkFigures": true, "illustrationRequiredTypes": ["article", "post"]}`. A stored cover closes that step with no approval needed, and where `requireDarkFigures` is on a figure's dark picture must be stored too.
 

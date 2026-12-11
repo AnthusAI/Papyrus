@@ -23,7 +23,7 @@ Feature: Skills come from one place
     When the agent sends "skills show editorial-copyedit-cycle --file scripts/fetch_current.py" to the papyrus tool
     Then the file's text is printed
     When the agent sends "skills show editorial-copyedit-cycle --file ../figures/SKILL.md" to the papyrus tool
-    Then the tool refuses with "invalid_argument" and the usage line "papyrus skills show <name> [--file VALUE]"
+    Then the tool refuses with "invalid_argument" and the usage line "papyrus skills show <name> [--file VALUE] [--with-design-system]"
 
   Scenario: An unknown skill
     Given a staff member is connected to a site's MCP server
