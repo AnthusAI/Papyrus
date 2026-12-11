@@ -390,7 +390,7 @@ def symlink_target(context, link, target):
 
 @then("the copywriting skill links to the figures skill")
 def copywriting_links(context):
-    assert "../figures/SKILL.md" in (REPO_ROOT / "src/papyrus_content/data/skills/copywriting/SKILL.md").read_text(encoding="utf-8")
+    assert "papyrus skills show figures" in (REPO_ROOT / "src/papyrus_content/data/skills/copywriting/SKILL.md").read_text(encoding="utf-8")   # a command, which an MCP agent can run
 
 
 @then("the story procedure's illustration step links to the figures skill")
@@ -399,7 +399,7 @@ def procedure_links(context):
     assert rows and "src/papyrus_content/data/skills/figures/SKILL.md" in rows[0]
     from papyrus_content.newsroom_process import STEP_BY_KEY
 
-    assert "src/papyrus_content/data/skills/figures/SKILL.md" in STEP_BY_KEY["illustration"].note
+    assert "papyrus skills show figures" in STEP_BY_KEY["illustration"].note   # the note an MCP agent reads names the command, not a file path
 
 
 @then('"{name}" records that the figure holds {count:d} piece of text')
