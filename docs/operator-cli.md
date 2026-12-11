@@ -1025,6 +1025,7 @@ Deployments, costs and site settings.
 | `papyrus system content recount-newsroom-summary [--dry-run] [--json] [--output VALUE]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [--dry-run] [--json]` | Write the feed keys on records that predate them. | cli | CLI only |
 | `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every published Story. | cli | CLI only |
+| `papyrus system pages verify-addresses --site-url VALUE [--json]` | Check that every Story is served at its id address. | cli | CLI only |
 | `papyrus system content backfill-operational-indexes [--dry-run] [--json]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |
 | `papyrus system content prune-attachments [--bucket VALUE] [--prefix VALUE] [--dry-run] [--json]` | Remove stored payloads whose owner record is gone. | cli | CLI only |
 | `papyrus system messages repair-status [--status VALUE] [--max-scan N] [--dry-run] [--json]` | Give Messages that have no status the active status. | cli | CLI only |

@@ -69,6 +69,7 @@ Where a Story lives, how a slug can change, and what happens to old addresses.
 
 - [A site can address its Stories by a stable id](story-id-addresses.feature)
 - [The viewer-request function routes a slug address to its id page](edge-id-routes.feature)
+- [Check that every Story is served at its id address](verify-addresses.feature)
 - [A slug can change at any time and nothing grows](story-id-address-editable-slugs.feature)
 - [Every link to a Story names its current slug and survives a slug change](story-id-links.feature)
 - [Papyrus implements no redirect mechanism](no-redirect-mechanism.feature)
