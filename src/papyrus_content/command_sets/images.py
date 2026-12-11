@@ -37,7 +37,8 @@ COMMANDS: tuple[RegisteredCommand, ...] = (
     _command("examples-delete", "image_remove_style_example", {"attachmentId": STRING, "reason": STRING, **VERSION_GUARD}, {"imageType": STRING}, writes="writes"),
     _command("uploads-create", "image_create_upload", {"filename": STRING, "mediaType": STRING, "byteSize": {"type": "integer", "minimum": 1}, "sha256": STRING}, TARGETS, writes="writes"),
     RegisteredCommand("images", "candidates-create", STAFF, "image_add_candidate", {"imageType": STRING},
-                      {**TARGETS, "upload": STRING, "darkUpload": STRING, "credit": STRING, "licence": STRING, "sourceUrl": STRING, "ours": {"type": "boolean"}}, writes="writes",
+                      {**TARGETS, "upload": STRING, "darkUpload": STRING, "url": STRING, "darkUrl": STRING, "credit": STRING, "licence": STRING, "sourceUrl": STRING,
+                                                                                    "ours": {"type": "boolean"}, "dryRun": {"type": "boolean"}}, writes="writes",
                       operator_extra={"file": STRING, "darkFile": STRING, "figure": STRING}, operator_optional=("imageType",)),
     _command("pictures-create", "image_upload_picture", {"path": STRING, "kind": {"type": "string", "enum": ["exemplar", "negative"]}}, writes="writes"),
 )

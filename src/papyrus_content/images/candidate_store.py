@@ -30,7 +30,7 @@ INACTIVE = {"deleted", "aborted"}
 
 
 def _media_type_of(path: str) -> str:
-    return {"png": "image/png", "jpeg": "image/jpeg", "jpg": "image/jpeg", "webp": "image/webp"}.get(path.rsplit(".", 1)[-1].lower(), "application/octet-stream")
+    return {"png": "image/png", "jpeg": "image/jpeg", "jpg": "image/jpeg", "webp": "image/webp", "gif": "image/gif", "avif": "image/avif"}.get(path.rsplit(".", 1)[-1].lower(), "application/octet-stream")
 
 
 def _now() -> str:

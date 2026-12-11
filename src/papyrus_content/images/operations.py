@@ -81,7 +81,7 @@ COST_ESTIMATE = record({"priced": flag("False means the model has no price on fi
 SELECTION = record({"by": text(), "byKind": choice("human", "agent"), "delegatedBy": text(), "at": text(), "reason": text()}, ("by", "byKind", "at", "reason"))
 CANDIDATE_SUMMARY = record({
     "id": text(), "position": whole(minimum=0), "status": choice(*STATUSES), "treatment": text(), "imageType": text(),
-    "origin": choice("generated", "stock", "figure", "upload"), "lane": choice("standard", "batch"),
+    "origin": choice("generated", "stock", "figure", "upload", "url"), "lane": choice("standard", "batch"),
     "reviewStatus": choice("unreviewed", "human-verified"), "previewUrl": text("Short-lived signed address of the picture."),
     "retryOf": text(), "error": record({"code": text(), "message": text(), "retryable": flag()}, ("code", "message")),
 }, ("id", "position", "status"))
@@ -427,22 +427,30 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "image_candidate_add", ("candidates", "create"), "Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first.", "write",
         obj({"target": TARGET, "imageType": text("A key from the profile's imageTypes, such as cover-illustration. The picture is filed under it."),
-             "upload": text("The uploadId of the picture, from image_upload_create, after its bytes were put to the address."),
+             "upload": text("The uploadId of the picture, from image_upload_create, after its bytes were put to the address. Give this or url."),
              "darkUpload": text("The uploadId of the picture's dark twin, the same picture for dark mode. Its shape must match the light picture's within 0.5%."),
-             "credit": text("Who made the picture. Needed unless it is ours."), "licence": text("The licence it may be used under."), "sourceUrl": text("Where the picture came from."),
-             "ours": flag("The picture is ours (made by us or paid for), so it needs no credit.")},
-            ("target", "imageType", "upload")),
-        record({"candidateId": text(), "roundId": text(), "origin": choice("upload"), "imageType": text(), "width": whole(), "height": whole(),
+             "url": text("The https address of the picture, which the server fetches itself. Give this or upload. It needs a credit, and the address is recorded as the source. SVG is refused from an address."),
+             "darkUrl": text("The https address of the picture's dark twin, fetched the same way. Goes with url."),
+             "credit": text("Who made the picture. Needed unless it is ours; always needed for a picture from an address."), "licence": text("The licence it may be used under."),
+             "sourceUrl": text("Where the picture came from. Not for a picture from an address: that address is the source."),
+             "ours": flag("The picture is ours (made by us or paid for), so it needs no credit. Not for a picture from an address.")},
+            ("target", "imageType"), **one_of("upload", "url")),
+        record({"candidateId": text(), "roundId": text(), "origin": choice("upload", "url"), "imageType": text(), "width": whole(), "height": whole(),
                 "darkTwin": flag("Whether the candidate has a dark twin."), "checks": many({"type": "object"})}, ("candidateId", "roundId", "origin", "imageType", "width", "height", "darkTwin", "checks")),
         ("image_type_unknown", "not_found"),
         (Example({"target": _STORY, "imageType": "cover-illustration", "upload": "picture-upload-eyJieXRlU2l6ZSI6MjA5NzE1Mn0", "ours": True},
                  {"candidateId": "candidate-upload-1a2b3c4d5e6f", "roundId": "round-upload-1a2b3c4d5e6f", "origin": "upload", "imageType": "cover-illustration", "width": 1920, "height": 1088,
-                  "darkTwin": False, "checks": [{"name": "format", "passed": True}, {"name": "decodes", "passed": True}, {"name": "size", "passed": True}]}),),
+                  "darkTwin": False, "checks": [{"name": "format", "passed": True}, {"name": "decodes", "passed": True}, {"name": "size", "passed": True}]}),
+         Example({"target": _STORY, "imageType": "cover-photo", "url": "https://images.example/a.jpg", "credit": "Photo: A. Person"},
+                 {"candidateId": "candidate-url-9f8e7d6c5b4a", "roundId": "round-url-9f8e7d6c5b4a", "origin": "url", "imageType": "cover-photo", "width": 1920, "height": 1088,
+                  "darkTwin": False, "checks": [{"name": "format", "passed": True}, {"name": "decodes", "passed": True}, {"name": "size", "passed": True}]})),
         notes="Completes the upload and judges the stored bytes, not what the caller said: the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG), the picture must decode and be "
               "within the size and pixel limits, and a dark twin must have the light picture's shape. A file that fails is deleted and nothing is recorded; the same picture brought in twice is one file and "
               "one candidate. The candidate records who added it, through what (cli or mcp), which agent, when, the SHA-256, the source address, the credit and licence, and whether it is ours. "
               "On the command line only, --file and --dark-file take the pictures from this machine and do the upload address, the PUT and this call in one command; --figure PATH records a drawn figure "
-              "(image_figure_add) instead.",
+              "(image_figure_add) instead. With url (and darkUrl) the server fetches the address itself, in the image function, through the one safe fetch (https only, public addresses only, every redirect "
+              "checked, the size limit, no SVG, the type read from the bytes), and the candidate has origin url with the address as its source; it always needs a credit. --dry-run says what would be fetched "
+              "and where the candidate would go, and fetches nothing.",
         agent_rung="draft",
     ),
     Operation(

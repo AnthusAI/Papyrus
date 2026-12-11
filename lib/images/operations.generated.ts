@@ -502,7 +502,7 @@ export type ImageGenerateResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure" | "upload";
+    origin?: "generated" | "stock" | "figure" | "upload" | "url";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -597,24 +597,28 @@ export type ImageCandidateAddInput = {
   };
   /** A key from the profile's imageTypes, such as cover-illustration. The picture is filed under it. */
   imageType: string;
-  /** The uploadId of the picture, from image_upload_create, after its bytes were put to the address. */
-  upload: string;
+  /** The uploadId of the picture, from image_upload_create, after its bytes were put to the address. Give this or url. */
+  upload?: string;
   /** The uploadId of the picture's dark twin, the same picture for dark mode. Its shape must match the light picture's within 0.5%. */
   darkUpload?: string;
-  /** Who made the picture. Needed unless it is ours. */
+  /** The https address of the picture, which the server fetches itself. Give this or upload. It needs a credit, and the address is recorded as the source. SVG is refused from an address. */
+  url?: string;
+  /** The https address of the picture's dark twin, fetched the same way. Goes with url. */
+  darkUrl?: string;
+  /** Who made the picture. Needed unless it is ours; always needed for a picture from an address. */
   credit?: string;
   /** The licence it may be used under. */
   licence?: string;
-  /** Where the picture came from. */
+  /** Where the picture came from. Not for a picture from an address: that address is the source. */
   sourceUrl?: string;
-  /** The picture is ours (made by us or paid for), so it needs no credit. */
+  /** The picture is ours (made by us or paid for), so it needs no credit. Not for a picture from an address. */
   ours?: boolean;
 };
 
 export type ImageCandidateAddResult = {
   candidateId: string;
   roundId: string;
-  origin: "upload";
+  origin: "upload" | "url";
   imageType: string;
   width: number;
   height: number;
@@ -646,7 +650,7 @@ export type ImageRoundGetResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure" | "upload";
+    origin?: "generated" | "stock" | "figure" | "upload" | "url";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -699,7 +703,7 @@ export type ImageListResult = {
       status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
       treatment?: string;
       imageType?: string;
-      origin?: "generated" | "stock" | "figure" | "upload";
+      origin?: "generated" | "stock" | "figure" | "upload" | "url";
       lane?: "standard" | "batch";
       reviewStatus?: "unreviewed" | "human-verified";
       /** Short-lived signed address of the picture. */
@@ -732,7 +736,7 @@ export type ImageRetryResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure" | "upload";
+    origin?: "generated" | "stock" | "figure" | "upload" | "url";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -776,7 +780,7 @@ export type ImageIterateResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure" | "upload";
+    origin?: "generated" | "stock" | "figure" | "upload" | "url";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */

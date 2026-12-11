@@ -12,6 +12,7 @@ from typing import Any, Callable
 from .candidate_store import ItemCandidateStore
 from .generation import Generation
 from .handlers import Caller, Handler, Outcome
+from .image_function import run_in_image_function
 from .profile_handlers import identify
 from .providers import ImageProvider, openai_from_environment
 from .uploads import PictureUploads
@@ -54,6 +55,8 @@ def signed_in_generation_handlers(client_factory: Callable[[], Any] | None = Non
     def wrap_upload(method: str) -> Handler:
         def handler(arguments: dict, caller: Caller) -> Outcome:
             client = (client_factory or _default_client)()
+            if method == "candidate_add" and arguments.get("url"):
+                return run_in_image_function(client, "image_candidate_add", arguments, identify(client, caller))
             store = store_factory(client) if store_factory else ItemCandidateStore(client)
             return getattr(PictureUploads(client, store), method)(arguments, identify(client, caller))
         return handler

@@ -66,10 +66,13 @@ VERBS: tuple[Verb, ...] = (
          "--dark-upload is the same picture for dark mode, in the same shape. --ours says the picture is ours; otherwise --credit is needed, with --licence and --source-url when you have them. The stored "
          "bytes are judged, not what you said: the type is read from them (PNG, JPEG, GIF, WebP, AVIF or SVG), the picture must decode and be within the size limits, and a file that fails is deleted and "
          "nothing is recorded. On the command line, --file and --dark-file (instead of --upload and --dark-upload) take the pictures from this machine and do the whole thing in one command, and "
-         "--figure figure.json records a drawn figure (the pictures are then the figure's light and dark renderings).",
+         "--figure figure.json records a drawn figure (the pictures are then the figure's light and dark renderings). --url (and --dark-url) instead of --upload has the server fetch the picture "
+         "from a web address: https only, public hosts only, every redirect checked, the size limit applied, no SVG, the type read from the bytes. A picture from an address always needs --credit "
+         "(and --licence when you have it), and the address is recorded as its source, so --ours and --source-url do not go with it. --dry-run says what would be fetched and where the candidate would go, and fetches nothing.",
          ('papyrus images candidates create --story story-1 --image-type cover-illustration --upload picture-upload-... --ours',
-          'papyrus images candidates create --story story-1 --image-type cover-illustration --file cover.png --dark-file cover.dark.png --ours'),
-         flags={"darkUpload": "dark-upload"}, cli_flags={"file": "file", "darkFile": "dark-file", "figure": "figure"}, local_inputs=("file", "darkFile", "figure"), sub_noun="candidates"),
+          'papyrus images candidates create --story story-1 --image-type cover-illustration --file cover.png --dark-file cover.dark.png --ours',
+          "papyrus images candidates create --story story-1 --image-type cover-photo --url https://images.example/a.jpg --credit 'Photo: A. Person'"),
+         flags={"darkUpload": "dark-upload", "darkUrl": "dark-url", "dryRun": "dry-run"}, cli_flags={"file": "file", "darkFile": "dark-file", "figure": "figure"}, local_inputs=("file", "darkFile", "figure"), sub_noun="candidates"),
     Verb("images:pictures-create", "images", "create", "Style", "Upload an example picture from a file on this machine.",
          "Upload a PNG, JPEG or WebP file of up to 10 MB and print its attachment id, for add-style-example. --kind says whether it is an exemplar or a negative. Runs on the command line only.",
          ("papyrus images pictures create ./calm.png --kind exemplar",), positionals=(Positional("path", "path"),), sub_noun="pictures"),

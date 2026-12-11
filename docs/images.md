@@ -26,7 +26,7 @@ file path. The exact commands for a file, an address and a figure are in `papyru
 - **The stored bytes decide**, never the caller (`src/papyrus_content/images/picture_checks.py`): the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG, the Story-picture set of
   `story_images.py`), the picture must decode and stay inside the size and pixel limits, its width and height are recorded, and a dark twin's shape must be within 0.5% of the light picture's.
   A file that fails is deleted and no candidate is recorded. The same picture brought in twice is one file and one candidate. SVG is allowed from an editor's own upload; the safe fetch of a
-  picture from a web address (a later story of the same epic) refuses it.
+  picture from a web address (below) refuses it.
 - **Provenance** is on the candidate: its origin, the person (or the agent, with the agent's declared product), what it came in through (`cli` or `mcp`), when, the SHA-256 of each file, the source
   address, the credit and licence, and whether it is ours or a third party's. A picture that is not ours needs its credit. `papyrus images candidates show` returns it with short-lived preview
   addresses of the picture and its dark twin.
@@ -34,6 +34,35 @@ file path. The exact commands for a file, an address and a figure are in `papyru
 - **The size limit** is one constant (`src/papyrus_content/picture_limits.py`, mirrored by `lib/images/picture-limits.ts`), used by the newsroom's Insert image, the example pictures, the upload
   function and these operations. It stays 10 MB, with the measurement written beside it: the renditions function's memory is set by decoded pixels (about 18 MB for each megapixel), not by file
   size, so the pixels are capped too, at 100 million, and a side at WebP's 16,383.
+
+### A picture from a web address (PPY-24a00d)
+
+An agent that holds an address and not a file runs `papyrus images candidates create --story L --image-type K --url A [--dark-url A2] --credit T [--licence T]`: the same `image_candidate_add`
+operation, with origin `url`. The server fetches the address into the private candidate prefix, judges the bytes with the checks above and records the candidate with the address as its
+`sourceUrl`. The fetch is one module, `src/papyrus_content/images/safe_fetch.py`, which the localising of a Story's outside pictures (PPY-f1e4c4) uses as well. It runs in the image-service
+function (`amplify/functions/image-service/`) and never in the tools function: on the command line and on the hosted tools the operation is sent through the `imageWrite` door with the
+person's own token, and the function runs it as that person. The function needs no new permission: it writes the bytes under the payload prefix it already holds
+(`newsroom/payloads/item/`), and it reaches the public internet because it is not in a private network. It carries Pillow to decode the picture before anything is stored, and 3,008 MB of memory,
+which is what decoding a picture of the 100 million pixel limit costs. The picture needs a credit, and the address is recorded as its source, so `--ours` and `--source-url` do not go with `--url`. The tool records
+the licence text it is given and decides nothing about copyright. The same address fetched twice with the same bytes is one candidate. `--dry-run` fetches nothing: it answers with the addresses it
+would fetch and the candidate prefix, and refuses what can be refused without the network.
+
+#### What the fetch refuses
+
+- **Anything but https.** `http`, `ftp` and every other scheme, an address with a user name or password (no credentials are sent), and any port but 443.
+- **Any host that is not public.** The name is resolved once for each address the fetch visits, and every address it gives must be public: IPv4 and IPv6, written as a number or as a name, and
+  an IPv4 address inside an IPv6 one (mapped, NAT64, 6to4) counts as the IPv4 address. Refused are loopback, private (RFC 1918 and unique local), link-local (the metadata address 169.254.169.254 is
+  in it), carrier-grade NAT, multicast, unspecified, documentation, benchmarking, reserved and the other special-use ranges of RFC 6890 and its IPv6 counterpart (`REFUSED_RANGES` in the module).
+  A name with even one such address is refused whole. The connection then goes to an address that was checked, with the host name only for TLS, so a second lookup cannot change the target.
+- **A redirect to any of the above.** Every redirect goes through the same checks before anything is requested from it. A repeated address is a loop and is refused. At most three redirects are
+  followed: a picture is a hop or two from its host (a moved file, then a CDN), and each further hop is another host to resolve and wait for inside the ten second deadline.
+- **A body over the size limit.** The body is streamed and reading stops at 10 MB; the declared length is not trusted. The picture must still pass the decode, pixel and side limits above.
+- **A type that is not a picture.** The type is read from the bytes, never from the server's `Content-Type`: an HTML page labelled `image/jpeg` is refused, and a JPEG labelled `text/html` is taken.
+- **SVG.** A stranger's SVG can carry script, so none is taken from an address. Download it, look at it and bring it in as a file, which stays allowed.
+- **A slow or silent server.** Five seconds for each read and ten for the whole fetch.
+- **A picture with no credit**, or one marked `--ours`: a picture from the web is somebody else's.
+
+Nothing is sent but a plain client name (`PapyrusPictureFetch/1`): no cookies, no credentials, no referrer, no forwarded headers, and nothing the server sets is kept. A refusal stores nothing.
 
 <!-- generated:image-operations -->
 <!-- Generated from src/papyrus_content/images/operations.py. Do not edit by hand; run scripts/generate-image-operations.py. -->
@@ -1053,7 +1082,7 @@ Bring a picture in as a candidate for a Story or Reference, with its dark twin a
 - MCP tool: `image_candidate_add`
 - Effect: write
 - Agent may call: from `draft`
-- Note: Completes the upload and judges the stored bytes, not what the caller said: the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG), the picture must decode and be within the size and pixel limits, and a dark twin must have the light picture's shape. A file that fails is deleted and nothing is recorded; the same picture brought in twice is one file and one candidate. The candidate records who added it, through what (cli or mcp), which agent, when, the SHA-256, the source address, the credit and licence, and whether it is ours. On the command line only, --file and --dark-file take the pictures from this machine and do the upload address, the PUT and this call in one command; --figure PATH records a drawn figure (image_figure_add) instead.
+- Note: Completes the upload and judges the stored bytes, not what the caller said: the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG), the picture must decode and be within the size and pixel limits, and a dark twin must have the light picture's shape. A file that fails is deleted and nothing is recorded; the same picture brought in twice is one file and one candidate. The candidate records who added it, through what (cli or mcp), which agent, when, the SHA-256, the source address, the credit and licence, and whether it is ours. On the command line only, --file and --dark-file take the pictures from this machine and do the upload address, the PUT and this call in one command; --figure PATH records a drawn figure (image_figure_add) instead. With url (and darkUrl) the server fetches the address itself, in the image function, through the one safe fetch (https only, public addresses only, every redirect checked, the size limit, no SVG, the type read from the bytes), and the candidate has origin url with the address as its source; it always needs a credit. --dry-run says what would be fetched and where the candidate would go, and fetches nothing.
 
 Input:
 
@@ -1061,12 +1090,16 @@ Input:
 | --- | --- | --- | --- |
 | `target` | object | yes | What the picture is for: a Story or a Reference. |
 | `imageType` | string | yes | A key from the profile's imageTypes, such as cover-illustration. The picture is filed under it. |
-| `upload` | string | yes | The uploadId of the picture, from image_upload_create, after its bytes were put to the address. |
+| `upload` | string | no | The uploadId of the picture, from image_upload_create, after its bytes were put to the address. Give this or url. |
 | `darkUpload` | string | no | The uploadId of the picture's dark twin, the same picture for dark mode. Its shape must match the light picture's within 0.5%. |
-| `credit` | string | no | Who made the picture. Needed unless it is ours. |
+| `url` | string | no | The https address of the picture, which the server fetches itself. Give this or upload. It needs a credit, and the address is recorded as the source. SVG is refused from an address. |
+| `darkUrl` | string | no | The https address of the picture's dark twin, fetched the same way. Goes with url. |
+| `credit` | string | no | Who made the picture. Needed unless it is ours; always needed for a picture from an address. |
 | `licence` | string | no | The licence it may be used under. |
-| `sourceUrl` | string | no | Where the picture came from. |
-| `ours` | boolean | no | The picture is ours (made by us or paid for), so it needs no credit. |
+| `sourceUrl` | string | no | Where the picture came from. Not for a picture from an address: that address is the source. |
+| `ours` | boolean | no | The picture is ours (made by us or paid for), so it needs no credit. Not for a picture from an address. |
+
+Give exactly one of: `upload`, `url`.
 
 Result:
 
@@ -1074,7 +1107,7 @@ Result:
 | --- | --- | --- | --- |
 | `candidateId` | string | yes |  |
 | `roundId` | string | yes |  |
-| `origin` | string | yes | One of: `upload`. |
+| `origin` | string | yes | One of: `upload`, `url`. |
 | `imageType` | string | yes |  |
 | `width` | integer | yes |  |
 | `height` | integer | yes |  |
@@ -1105,6 +1138,48 @@ Example result:
   "roundId": "round-upload-1a2b3c4d5e6f",
   "origin": "upload",
   "imageType": "cover-illustration",
+  "width": 1920,
+  "height": 1088,
+  "darkTwin": false,
+  "checks": [
+    {
+      "name": "format",
+      "passed": true
+    },
+    {
+      "name": "decodes",
+      "passed": true
+    },
+    {
+      "name": "size",
+      "passed": true
+    }
+  ]
+}
+```
+
+Example input:
+
+```json
+{
+  "target": {
+    "kind": "story",
+    "lineageId": "story-containment-note"
+  },
+  "imageType": "cover-photo",
+  "url": "https://images.example/a.jpg",
+  "credit": "Photo: A. Person"
+}
+```
+
+Example result:
+
+```json
+{
+  "candidateId": "candidate-url-9f8e7d6c5b4a",
+  "roundId": "round-url-9f8e7d6c5b4a",
+  "origin": "url",
+  "imageType": "cover-photo",
   "width": 1920,
   "height": 1088,
   "darkTwin": false,
