@@ -580,6 +580,33 @@ OPERATIONS: tuple[Operation, ...] = (
         agent_rung="draft",
     ),
     Operation(
+        "image_story_save", ("story-save",), "Save a Story's next version with its text and the pictures it names, uploaded through upload slots, in one step. It never publishes.", "write",
+        obj({"target": TARGET, "expectedCurrentVersionId": VERSION_GUARD,
+             "body": {"type": "string", "description": "The Markdown of the new version. Each new picture is named by its upload id where its address goes; the server puts the stored address there."},
+             "frontMatter": {"type": "string", "description": "The YAML front matter of the new version, which may name an upload id too. Left out, the current front matter is kept."},
+             "reason": REASON, "stage": text("The stage the Story moves to with this save. Left out, it stays where it is."),
+             "pictures": many(obj({"upload": text("The upload id of the picture, from image_upload_create, after its bytes were put to the address."),
+                                   "darkUpload": text("The upload id of its dark-mode twin, which must have the same shape."),
+                                   "figure": {"type": "object", "description": "What the figure system recorded about a figure: embeddedText and textLabels."}}, ("upload",)),
+                              "The new pictures. A picture already stored for the Story is named in the text by its stored address and is not listed.")},
+            ("target", "expectedCurrentVersionId", "body", "reason", "pictures")),
+        record({"versionId": text(), "versionNumber": whole(), "stage": text(), "measurements": {"type": "object"},
+                "pictures": many(record({"filename": text(), "role": choice("light", "dark"), "srcPath": text(), "outcome": choice("stored", "kept")}, ("filename", "srcPath", "outcome")))},
+               ("versionId", "versionNumber", "pictures")),
+        ("not_found", "stale_version"),
+        (Example({"target": _STORY, "expectedCurrentVersionId": _GUARD, "body": "::image{src=\"picture-upload-eyJ\" alt=\"A chart\"}\n", "reason": "Add the chart.",
+                  "pictures": [{"upload": "picture-upload-eyJ"}]},
+                 {"versionId": "item-story-containment-note-v8", "versionNumber": 8, "stage": "reporting",
+                  "pictures": [{"filename": "chart.png", "role": "light", "srcPath": "assets/containment/chart.png", "outcome": "stored"}]}),),
+        notes="What `papyrus stories save-revision-from-files --images` runs once it has put each new picture to an upload slot. It runs in the image function with the site's own "
+              "rights. The Story is read first and a stale version is refused before anything else. Each upload is then checked from the stored bytes (type, decoding, size, the dark "
+              "twin's shape); one failure refuses the whole save, deletes what this request completed and records nothing. Each picture is copied to media/assets/<story slug>/<its file "
+              "name> (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path), each upload id in the text becomes the stored address, "
+              "and the version is saved with the new pictures' MediaAsset rows, and the rows of the stored pictures the text names, in one conditional step. An upload the text does not "
+              "name is refused.",
+        agent_rung="draft",
+     command_line=NOT_ON_THE_COMMAND_LINE,),
+    Operation(
         "image_discard", ("candidates", "discard"), "Reject a picture, or a whole round (which keeps the placeholder). The private file is deleted; the record stays.", "write",
         obj({"candidateId": text(), "roundId": text(), "reason": REASON}, ("reason",), **one_of("candidateId", "roundId")),
         record({"discarded": many(text(), "The ids of the pictures that were discarded.")}, ("discarded",)),

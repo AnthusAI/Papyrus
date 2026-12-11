@@ -40,7 +40,9 @@ def _go(context, *flags):
 
 @given('a Story "edge-story" with a first version and a second, current version')
 def _story(context):
-    context.client = FakeAuthoringClient({"Item": [_row(1), _row(2)]})
+    picture = {"id": f"media-{LINEAGE}-v2-chart", "itemId": f"{LINEAGE}-v2", "type": "image", "role": "body", "sortKey": "001#assets/edge-story/chart.png",
+               "storagePath": "media/assets/edge-story/chart.png", "alt": "chart.png", "metadata": json.dumps({"srcPath": "assets/edge-story/chart.png", "sha256": "0" * 64})}
+    context.client = FakeAuthoringClient({"Item": [_row(1), _row(2)], "MediaAsset": [picture]})   # the stored picture version 2 names
     context.client.endpoint = "https://example.test/graphql"
     context.dir = Path(tempfile.mkdtemp(prefix="stories-pull-"))
     context.body_file, context.front_file = context.dir / "body.md", context.dir / "front.yaml"

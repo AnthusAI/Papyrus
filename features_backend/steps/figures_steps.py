@@ -284,13 +284,6 @@ def _site_records(context):
         else contextlib.nullcontext()
 
 
-class _NoStore:
-    """A media store that keeps nothing: the figure scenarios are about what a save refuses or warns, not about the files."""
-
-    def put(self, storage_path, local_path, *, content_type, sha256):
-        return "uploaded"
-
-
 def _save(context, environment: dict[str, str]) -> None:
     import shlex
 
@@ -305,7 +298,6 @@ def _save(context, environment: dict[str, str]) -> None:
     work = _work(context)
     context.save_error = None
     with patch.dict(os.environ, environment), _site_records(context), \
-            patch("papyrus_content.story_images.open_media_store", lambda *a: _NoStore()), \
             patch("papyrus_content.editorial_commands.check_saved_version_best_effort", lambda item_id, execute=None: {"itemId": item_id, "notChecked": "test"}):
         ran = save_revision_from_files(SiteOverFake(client), lineage, '::image{src="chart.png" alt="A chart" layout="inline"}\n', "r", images=str(work / "pictures"), extra="--json")
     context.save_error = None if ran.status == 0 else ran.text
