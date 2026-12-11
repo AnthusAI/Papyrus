@@ -20,6 +20,17 @@ def figure_check_passed(facts: Facts) -> dict | None:
     return {"folder": f"./{slug}"} if isinstance(slug, str) and slug.strip() else None
 
 
+#: The four things the figures skill tells an agent to write in a figure's metadata before it draws: when all are there, the skill is in use.
+FIGURE_CRITERIA = ("audience", "shows", "complements", "surrounding_text")
+
+
+def figure_has_criteria(facts: Facts) -> bool:
+    """The figure's metadata holds the figures skill's four criteria, so the agent is already following the skill."""
+    metadata = facts.arguments.get("metadata")
+    return isinstance(metadata, dict) and all(str(metadata.get(key) or "").strip() for key in FIGURE_CRITERIA)
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
     "figure_check_passed": figure_check_passed,
+    "figure_has_criteria": figure_has_criteria,
 }

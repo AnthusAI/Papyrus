@@ -26,7 +26,7 @@ def test_a_command_with_a_guide_ends_its_help_with_the_recipe_line_and_a_command
     ratings = render_help(("references", "set-rating"), lambda verb: True, surface="cli")
     assert ratings.rstrip().endswith("Recipe: papyrus guide ratings")
     assert "Recipe:" not in render_help(("stories", "list"), lambda verb: True, surface="cli")
-    assert render_help(("figures",), lambda verb: True, surface="cli").rstrip().endswith("Recipe: papyrus guide check-a-figure")
+    assert render_help(("figures",), lambda verb: True, surface="cli").rstrip().endswith("Recipe: papyrus guide check-a-figure\nSkill: papyrus skills show figures")   # the skill line follows
 
 
 def test_every_workflow_guide_that_teaches_commands_has_a_main_command_that_points_to_it():

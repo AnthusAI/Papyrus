@@ -106,5 +106,10 @@ def skill_problems(name: str, audience: str, text: str) -> list[str]:
     an ``editor`` skill (served over MCP), a command the hosted tools never run without the words "(command line only)", a link to a file an MCP agent cannot
     open, or a tool that does not exist."""
     from .guidance_checks import text_problems
+    from .hints.skill_hints import trigger_problems
 
-    return text_problems(f"Skill {name}", text, served=audience == "editor")
+    problems = text_problems(f"Skill {name}", text, served=audience == "editor")
+    if text.startswith("---\n") and "\n---" in text[4:]:   # a SKILL.md: its front matter's triggers must name things that exist
+        loaded = yaml.safe_load(text[4:text.index("\n---", 4)]) or {}
+        problems += trigger_problems(name, (loaded.get("metadata") or {}) if isinstance(loaded, dict) else {})
+    return problems

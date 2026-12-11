@@ -1,0 +1,23 @@
+{
+  "id": "PPY-21d67b05-b4c4-443b-8a27-cb3caa0822a3",
+  "title": "A fact-check record can be saved over the hosted tools",
+  "description": "## Why\nRyan, 2026-12-11, decision 8 on epic PPY-439a1a: close the gaps that keep a Story from being finished over MCP, first this one. The Story procedure's fact_check step is required to publish, and it closes only through `papyrus stories check-facts --record`, which runs on the command line only. An agent connected only over MCP can read the worklist but cannot record the answers, so the skills and hints tell it that a person at a command line does this step.\n\n## What\nRecord the fact-check answers over the papyrus_write tool with the person's sign-in: the answers in the body, checked against the text and the sources exactly as the command line checks them, closing the step only when every one holds. Then remove the (command line only) marks from citation-check and the checks guide, and the words-only hint.\n\n## Done when\nAn MCP-only agent can take a Story's fact_check step from open to done with the same proof the command line requires; a feature runs the hosted path through call_unified_tool.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-439a1a15-2e2c-4b1a-a515-fbd1ce484e36",
+  "labels": [
+    "mcp",
+    "guidance"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T14:35:48.983208Z",
+  "updated_at": "2026-12-11T14:35:48.983774Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

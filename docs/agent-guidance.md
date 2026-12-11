@@ -74,3 +74,24 @@ No hint text is written in a command's handler.
 ### The checks on the table
 
 `src/papyrus_content/hints/checks.py` runs with the unit tests and the guidance features. For every entry: `after` is a command; `when` is a condition; the command, filled with sample values and with a value for each flag in `needs`, parses in the grammar (so an unknown command, an unknown flag or a required flag that is neither given nor listed fails); `learn` is a packaged guide or a skill served to editors; `why` and `elsewhere` are at most 140 characters and say none of "consider", "you may want", "simply", "feel free" or "desk"; and an example row in `features_backend/guidance/` names the entry's id. A new template field needs a sample value in `SAMPLE_FIELDS`.
+
+## Skill hints
+
+A skill names the moments it covers in its own front matter, so no command has a skill written into it:
+
+```yaml
+metadata:
+  audience: editor
+  summary: When a figure helps, how to choose its form, and drawing it once for the light and the dark theme.
+  when:
+    - step: illustration            # the Story procedure step that has become next
+    - group: figures                # the group's help ends with "Skill: papyrus skills show figures"
+    - after: figures check          # after this command succeeds ...
+      unless: figure_has_criteria   # ... unless the call shows the skill is in use
+    - after: figures directive show
+      file: references/save.md      # one part of the skill: papyrus skills show figures --file references/save.md
+```
+
+An answer then carries a hint of kind `skill` with `skill`, `command` (the one command that loads it), `file` when it points at one part, and `why`, which is the skill's `summary` (at most 140 characters). The server cannot know a skill was read, so a skill hint fires only where a job starts and counts toward the three. Over MCP only skills whose audience is `editor` are named. Help ends a group's page, and the page of a command a skill names in `after`, with `Skill: papyrus skills show NAME`.
+
+The skill checks fail on an entry that names no step, group, command, condition or file in the skill's folder, and on a summary that is missing, too long or padded. The code is `src/papyrus_content/hints/skill_hints.py`.

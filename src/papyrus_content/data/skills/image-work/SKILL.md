@@ -4,6 +4,12 @@ description: >-
   Use when a Story or Reference needs a picture: finding stock images, generating options from the publication's visual style, choosing, applying or keeping the placeholder.
 metadata:
   audience: editor
+  summary: Finding, generating, choosing and applying a cover or a photograph in the publication's own style.
+  when:
+    - step: illustration
+    - group: images
+    - after: images candidates create
+      file: references/credit.md
 ---
 
 # Image work

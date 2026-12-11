@@ -3,6 +3,14 @@ name: figures
 description: Draw a diagram, chart or editorial illustration for a Papyrus Story in the site's own design system, as one SVG source rendered to a light and a dark picture, checked by `papyrus figures render` (command line only) and saved into the Story, with no credit and no approval step by default. Use when a Story would be clearer with a picture that explains something, when an editor asks for a diagram, chart or illustration, or when a copywriting or illustration step calls for a figure.
 metadata:
   audience: editor
+  summary: When a figure helps, how to choose its form, and drawing it once for the light and the dark theme.
+  when:
+    - step: illustration
+    - group: figures
+    - after: figures check
+      unless: figure_has_criteria
+    - after: figures directive show
+      file: references/save.md
 ---
 
 # Figures
@@ -71,17 +79,9 @@ papyrus figures render ./figures/SLUG --out ./pictures  # (command line only)
 
 The checker cannot tell whether a figure makes sense. Open **both** pictures and look at them at phone width (343px): can you read every word in each, does it still make sense with the color removed, do the rings and marks avoid the letters, is the point obvious in a few seconds? If not, redraw. Do not publish a figure you have not looked at in both themes.
 
-## 6. No approval step, no credit
+## 6. Save it into the Story
 
-Our own figures need no person's approval and carry no credit. Looking at both pictures (step 5) is your check; then save. When a person does approve a cover, record it as metadata only (the Story's front matter `coverImage` record: `approvedBy`, `approvedAt`; the figure's `approved_by`), never in `credit` or a caption: the approver's name is never shown to a reader. Do not add an approval step, or ask for one, that the person did not ask for. Third-party images are different: they are always credited. This skill never touches them.
-
-## 7. Save it into the Story
-
-```sh
-papyrus figures directive show ./figures/SLUG  # (command line only)
-```
-
-Put the printed `::image{}` line where the figure belongs in the draft. Put `SLUG.png`, `SLUG.dark.png` and `SLUG.figure.json` in the pictures folder and save with `papyrus stories save-revision-from-files LINEAGE --version-id <version-id> --body-file draft.md --images ./pictures --reason "..."`. The save pairs the dark file automatically, and prints a `figure-light-only` warning if you forgot it (a site can set `requireDarkFigures` so that the save is refused instead): fix that rather than ignoring it. Show the editor the console link of the saved version, as the other steps do. A figure used as the cover (front matter `image`) closes the checklist's `illustration` step once it is a stored asset (no approval needed by default; a site that opted in also needs `coverImage: {srcPath: assets/SLUG.png, approvedBy: NAME, approvedAt: DATE}` and an `Approved by NAME` image line, as in step 6) and, where the site requires dark figures, its dark picture is saved too; you cannot mark that step done by hand, and only a person can record an exception with a reason.
+Before you save, read `papyrus skills show figures --file references/save.md`: our own figures need no approval and carry no credit, and it says how the pictures, the `::image{}` line and the dark file go into the Story.
 
 ## What you must not do
 
