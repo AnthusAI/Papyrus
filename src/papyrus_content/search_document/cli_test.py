@@ -16,7 +16,7 @@ def operator(monkeypatch):
     writer = store.SearchDocumentWriter(s3, BUCKET, sleep=lambda seconds: None)
     client = fixture()
     monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: (client, {}))
-    monkeypatch.setattr(store.SearchDocumentWriter, "available", classmethod(lambda cls: writer))
+    monkeypatch.setattr(store.SearchDocumentWriter, "available", classmethod(lambda cls, tenant=None: writer))
     monkeypatch.setattr(operator_errors, "require_operator_lane", lambda *a, **k: None)
     monkeypatch.setattr(reference_feed_backfill, "corpus_ids_for", lambda *a, **k: ["knowledge-corpus-x"])
     monkeypatch.setattr("papyrus_content.search_document.reference_text.reference_text", lambda *a, **k: "text")
@@ -52,3 +52,24 @@ def test_the_verb_is_an_operator_command_that_runs_only_with_aws_credentials(mon
     monkeypatch.delenv("PAPYRUS_GRAPHQL_AUTH", raising=False)
     status = grammar_cli.run(["system", "search-document", "rebuild"], client=object(), out=out, err=err)
     assert status == 1 and "operator command" in err.getvalue() and "--auth iam" in err.getvalue()
+
+
+def test_a_shared_stack_rebuild_needs_the_tenant_and_rebuilds_only_that_tenant(monkeypatch, capsys):
+    from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
+
+    monkeypatch.setenv(TENANCY_MODE_ENVIRONMENT_VARIABLE, "shared")
+    monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
+    monkeypatch.setattr("papyrus_content.tenancy.configured_tenant_id", lambda endpoint=None: None)
+    s3, asked = FakeS3(), []
+    client = fixture()
+    monkeypatch.setattr(graphql_authoring, "create_authoring_client", lambda *a, **k: asked.append(a) or (client, {}))
+    monkeypatch.setattr(store.SearchDocumentWriter, "available", classmethod(lambda cls, tenant=None: store.SearchDocumentWriter(s3, BUCKET, tenant=tenant)))
+    monkeypatch.setattr(operator_errors, "require_operator_lane", lambda *a, **k: None)
+    monkeypatch.setattr(reference_feed_backfill, "corpus_ids_for", lambda *a, **k: ["alpha.knowledge-corpus-x", "beta.knowledge-corpus-x"])
+    monkeypatch.setattr("papyrus_content.search_document.reference_text.reference_text", lambda *a, **k: "text")
+    assert cli.command(["rebuild", "--write"]) == 2
+    assert "--tenant" in capsys.readouterr().out and asked == [] and s3.puts == [] and s3.gets == []
+    seen = []
+    monkeypatch.setattr("papyrus_content.search_document.backfill.rebuild", lambda client, writer, **k: seen.append((writer.tenant, k["corpus_ids"])) or {})
+    assert cli.command(["rebuild", "--tenant", "alpha", "--write"]) == 0
+    assert asked == [("alpha",)] and seen == [("alpha", ["alpha.knowledge-corpus-x"])]

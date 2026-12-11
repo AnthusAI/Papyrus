@@ -44,14 +44,17 @@ assert.ok(ITEM_STREAM_READERS.length <= MAX_STREAM_READERS);
 assert.deepEqual([...ITEM_STREAM_READERS_WITHOUT_FEEDS], ["story-activity", "search-document"]);
 assert.ok(ITEM_STREAM_READERS_WITHOUT_FEEDS.length <= MAX_STREAM_READERS);
 
-// Every dedicated site gets the Item stream and the search document, whatever its agents flag and tenant id; only the feeds need both; the first deploy and a shared stack get neither (PPY-27f8fb).
+// Every site gets the Item stream and the search document, whatever its tenancy, agents flag and tenant id; only the feeds need both and a dedicated stack; the first deploy
+// gets neither (PPY-27f8fb, PPY-a1861c).
 const plan = (agentsEnabled: boolean, tenancyMode: string, tenantId: string, bootstrapStage = false) => itemStreamPlan({ agentsEnabled, tenancyMode, tenantId, bootstrapStage });
 assert.deepEqual(plan(false, "dedicated", ""), { feedsRun: false, searchDocument: true, itemStream: true }, "a Shipped-like site: agents off, no tenant id");
 assert.deepEqual(plan(true, "dedicated", "mom"), { feedsRun: true, searchDocument: true, itemStream: true }, "a MoM-like site");
 assert.deepEqual(plan(true, "dedicated", ""), { feedsRun: false, searchDocument: true, itemStream: true });
 assert.deepEqual(plan(false, "dedicated", "t"), { feedsRun: false, searchDocument: true, itemStream: true });
 assert.deepEqual(plan(true, "dedicated", "mom", true), { feedsRun: false, searchDocument: false, itemStream: false }, "the bootstrap deploy leaves both out; the next deploy adds them");
-assert.deepEqual(plan(true, "shared", "t"), { feedsRun: false, searchDocument: false, itemStream: false });
+assert.deepEqual(plan(true, "shared", "t"), { feedsRun: false, searchDocument: true, itemStream: true }, "a shared stack keeps one document per tenant; it runs no feeds");
+assert.deepEqual(plan(false, "shared", ""), { feedsRun: false, searchDocument: true, itemStream: true });
+assert.deepEqual(plan(true, "shared", "", true), { feedsRun: false, searchDocument: false, itemStream: false }, "the shared bootstrap create stays inside its resource limit");
 
 // The function is named from the brand id, literally, so the word index's consumer names it without a reference into the other stack.
 assert.equal(searchDocumentFunctionName("Papyrus Test_Site"), "papyrus-papyrus-test-site-search-document");
@@ -67,7 +70,7 @@ const search = wireSearchDocument(backend, {
   graphqlUrl: "https://graphql.example/graphql",
   bundledCode: inline,
 });
-allowSearchDocumentRelay(wordIndexConsumer, "test-site", [referenceStream]);
+allowSearchDocumentRelay(wordIndexConsumer, search.functionName, [referenceStream]);
 const contentStack = new Stack(app, "content-actions", { env });
 const contentActions = new LambdaFunction(contentStack, "ContentActions", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: inline });
 allowSearchDocumentBuild(contentActions, bucket);
@@ -189,5 +192,27 @@ const toolsOutput = mcpToolsOutput(tools, {});
 assert.deepEqual(Object.keys(toolsOutput).sort(), ["allowedOrigins", "appsEnabled", "functionArn"]);
 assert.doesNotThrow(() => toolsStack.resolve(toolsOutput));
 assert.throws(() => toolsStack.resolve({ ...tools }), /circular/i, "the tools return value carries the function construct, so it must never be written out whole");
+
+// A shared stack: the tools function may take a deleted Story out of any tenant's document (`search/v1/<tenant>/stories/*`), never the dedicated Stories' shards; and the
+// relay names the function by its own name, because the shared tier renames every function (amplify/shared-stack/isolation.ts).
+const sharedApp = new App();
+const sharedBackend = { createStack: (name: string) => new Stack(sharedApp, name, { env }) };
+const sharedBucket = new s3.Bucket(new Stack(sharedApp, "storage", { env }), "Media");
+const sharedSearch = wireSearchDocument(sharedBackend, { brandId: "papyrus-shared-staging", tenantId: "", bucketName: sharedBucket.bucketName, bucketArn: sharedBucket.bucketArn, itemStreamArn: itemStream, apiId: "api789", graphqlUrl: "https://graphql.example/graphql", bundledCode: inline });
+const sharedWordIndex = new LambdaFunction(new Stack(sharedApp, "reference-word-stream", { env }), "Consumer", { runtime: Runtime.PYTHON_3_12, handler: "handler.handler", code: inline });
+allowSearchDocumentRelay(sharedWordIndex, sharedSearch.fn.functionName, [referenceStream]);
+const sharedTools = addMcpTools(new Stack(sharedApp, "McpTools", { env }), { origin: "https://cms.example", invokerRoleArn: "arn:aws:iam::123456789012:role/site-compute" }, { endpoint: "https://graphql.example/graphql", tenant: "", publication: "", singlePublication: false }, inline);
+allowSearchDocumentRead(sharedTools.fn, sharedBucket, { removeStories: true, tenantDocuments: true });
+const sharedAssembly = sharedApp.synth();
+const sharedConsumer = Template.fromJSON(sharedAssembly.getStackByName("search-document").template);
+sharedConsumer.hasResourceProperties("AWS::Lambda::Function", { Environment: { Variables: { PAPYRUS_TENANT_ID: "", [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
+sharedConsumer.hasResourceProperties("AWS::Lambda::EventSourceMapping", { EventSourceArn: itemStream, FunctionResponseTypes: ["ReportBatchItemFailures"] });
+const sharedRelay = Template.fromJSON(sharedAssembly.getStackByName("reference-word-stream").template);
+const sharedRelayEnv = JSON.stringify(sharedRelay.findResources("AWS::Lambda::Function"));
+assert.ok(!sharedRelayEnv.includes("papyrus-papyrus-shared-staging-search-document"), "a shared stack's relay names the function as deployed, not by the literal dedicated name");
+const sharedToolsPuts = (Object.values(Template.fromJSON(sharedAssembly.getStackByName("McpTools").template).findResources("AWS::IAM::Policy")) as Array<{ Properties: { PolicyDocument: { Statement: Array<Record<string, unknown>> } } }>)
+  .flatMap((policy) => policy.Properties.PolicyDocument.Statement).filter((statement) => statement.Action === "s3:PutObject");
+assert.equal(sharedToolsPuts.length, 1);
+assert.ok(JSON.stringify(sharedToolsPuts[0].Resource).includes("/search/v1/*/stories/*") && !JSON.stringify(sharedToolsPuts[0].Resource).includes("/search/v1/stories/*"), "every tenant's Stories' shards, and only those");
 
 console.log("search document infrastructure: ok");

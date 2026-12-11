@@ -201,10 +201,12 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
          "Build the search document that stories list, stories search, references list and references search read. Run it once on a site after the deploy "
          "that adds the document, and again to repair it; the document is derived data, so a rebuild never loses anything. It previews by default and "
          "writes only with --write. --kind stories, references or all (the default) limits what is built; --corpus-key KEY[,KEY] limits the References to "
-         "those corpora (the default is every corpus of the site); --no-text leaves out the captured text of References. Needs AWS credentials.",
-         examples=("papyrus system search-document rebuild", "papyrus system search-document rebuild --kind stories --write"),
+         "those corpora (the default is every corpus of the site); --no-text leaves out the captured text of References. On a shared stack each tenant has its own "
+         "document: --tenant ID names the one to rebuild, and the rebuild refuses without a tenant. Needs AWS credentials.",
+         examples=("papyrus system search-document rebuild", "papyrus system search-document rebuild --kind stories --write",
+                   "papyrus system search-document rebuild --tenant alpha --write"),
             sub_noun="search-document", lane=OPERATOR_WRITE, writes=True, note="",
-            options={"kind": {"type": "string", "enum": ["stories", "references", "all"]}, "corpus-key": TEXT, "no-text": SWITCH, "write": SWITCH, "dry-run": SWITCH}),
+            options={"kind": {"type": "string", "enum": ["stories", "references", "all"]}, "corpus-key": TEXT, "no-text": SWITCH, "write": SWITCH, "dry-run": SWITCH, "tenant": TEXT}),
 )
 
 # --- remaining editorial groups (PPY-e509d3): maintenance that ran as the old sections, messages, home-page, batch and publication groups. Each checks its line against its flags and passes the words after it,

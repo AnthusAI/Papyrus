@@ -84,6 +84,13 @@ def corpus_id_for_key(corpus_key: str, tenant_id: str | None = None) -> str:
     return tenant_corpus_id(f"{KNOWLEDGE_CORPUS_PREFIX}{corpus_key}", tenant_id)
 
 
+def tenant_of_corpus_key(value: str | None) -> str | None:
+    """The tenant a shared stack's corpus-prefixed key names (a corpus id, or a key that starts with one, such as ``feedStateKey``
+    ``<tenant>.knowledge-corpus-x#rated``), or None when it names none (a dedicated stack's key). Pure: needs no mode."""
+    found = _TENANT_CORPUS.match(str(value or ""))
+    return found.group(1) if found else None
+
+
 def is_corpus_id(value: str) -> bool:
     """True for a stored corpus id in either form (so a command can tell an id from a key)."""
     return _TENANT_CORPUS.sub("", value, count=1).startswith(KNOWLEDGE_CORPUS_PREFIX)

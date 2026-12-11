@@ -498,3 +498,35 @@ def test_connection_provenance_cannot_supply_the_signed_in_identity(monkeypatch)
     assert answer["error"]["code"] == "invalid_provenance"
     event["arguments"]["provenance"] = AGENT
     assert module.handler(event, None)["structuredContent"]["ok"]
+
+
+# --- a shared stack: the session's tenant, never the environment, chooses the search document (PPY-a1861c) ---
+
+def _shared_list(monkeypatch, claims):
+    from papyrus_content.search_document import store
+    from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE
+
+    monkeypatch.setenv(TENANCY_MODE_ENVIRONMENT_VARIABLE, "shared")
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    monkeypatch.setenv("PAPYRUS_SEARCH_DOCUMENT_BUCKET", "bucket")
+    monkeypatch.setenv("PAPYRUS_TENANT_ID", "from-the-environment")
+    monkeypatch.setattr(store, "_READERS", {})
+    monkeypatch.setattr(module, "id_token_claims", lambda token: claims)
+    seen = []
+    monkeypatch.setattr(module, "list_tools", lambda principal, staff=None, reader=None: seen.append(staff) or [])
+    result = module.handler({"operation": "list", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}}, None)
+    return result, (seen[0] if seen else None)
+
+
+def test_a_shared_stack_reads_the_session_tenants_document_and_offers_search(monkeypatch):
+    _, alpha = _shared_list(monkeypatch, {"papyrus_tenant_editor": "alpha"})
+    assert alpha.client.tenant_id == "alpha" and alpha.groups == frozenset({"editor"})
+    assert alpha.search_store.tenant == "alpha" and alpha.search_store.prefix == "search/v1/alpha/"
+    assert {"stories search", "references search"} <= set(alpha.available_commands)
+    _, beta = _shared_list(monkeypatch, {"papyrus_tenant_admin": "beta"})
+    assert beta.search_store.prefix == "search/v1/beta/" and beta.search_store is not alpha.search_store
+
+
+def test_a_shared_stack_refuses_a_session_with_no_tenant(monkeypatch):
+    result, staff = _shared_list(monkeypatch, {"cognito:groups": ["editor"]})
+    assert staff is None and result["structuredContent"]["code"] == "forbidden"

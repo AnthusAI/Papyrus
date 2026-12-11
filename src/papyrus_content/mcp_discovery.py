@@ -10,6 +10,7 @@ import time
 from typing import Any
 
 from .staff_groups import STAFF_GROUPS, claim_groups
+from .tenancy import is_shared_stack
 
 PRIMARY_LANGUAGE_TTL_SECONDS = 600.0
 _PRIMARY_LANGUAGE: dict[Any, tuple[float, str]] = {}
@@ -82,13 +83,18 @@ class StaffDiscovery:
             if self.search_document_not_wired:   # a hosted site whose search document bucket is not wired yet: the command is offered and says so
                 raise SearchNotBuilt("Search is not built on this site yet; an operator runs papyrus system search-document rebuild --write.")
             store = reader_for_cli()   # the command line: the storage bucket's access rule decides who may read
-        if kind == "references":
+        if kind == "references" and not is_shared_stack():
+            # A shared stack's document is the caller's tenant's own (search_document.document_prefix), built from rows routed by their tenant-prefixed
+            # feed keys, so its References are that tenant's whatever the rows' own keys say; elsewhere the backend must show it owns them.
             self._reference_scope()
         if filters.get("language") is not None:
             if not isinstance(filters["language"], str) or not filters["language"].strip():
                 raise InvalidArgument("Invalid argument: language.", field="language")
             filters["language"] = filters["language"].strip()
         if store.built() is None:
+            tenant = getattr(store, "tenant", None) if is_shared_stack() else None
+            if tenant:
+                raise SearchNotBuilt(f"Search is not built for this publication yet; an operator runs papyrus system search-document rebuild --tenant {tenant} --write.")
             raise SearchNotBuilt("Search is not built on this site yet; an operator runs papyrus system search-document rebuild --write.")
         if filters.get("section"):
             section = find_section(self.client, filters["section"])

@@ -156,3 +156,39 @@ def test_the_command_line_reader_turns_an_s3_refusal_into_a_sentence(monkeypatch
 
     with pytest.raises(ToolForbidden, match="editors and admins"):
         checked.entries("stories")
+
+
+# --- one document per tenant on a shared stack (PPY-a1861c) ---
+
+from ..tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE  # noqa: E402
+from . import SearchDocumentTenantRequired, document_prefix  # noqa: E402
+
+
+def test_a_dedicated_stack_keeps_its_one_document_whatever_its_tenant(monkeypatch):
+    monkeypatch.delenv(TENANCY_MODE_ENVIRONMENT_VARIABLE, raising=False)
+    assert document_prefix(None) == document_prefix("mom") == "search/v1/"
+    w, s3 = writer()
+    w.tenant = "mom"
+    w.apply("stories", [change(story_entry(story_row("s1")))])
+    w.write_built_marker({})
+    assert all(key.startswith("search/v1/stories/") or key == "search/v1/built.json" for key in s3.puts) and store.BUILT_KEY in s3.puts
+
+
+def test_a_shared_stack_keeps_one_document_per_tenant_and_refuses_one_with_no_tenant(monkeypatch):
+    monkeypatch.setenv(TENANCY_MODE_ENVIRONMENT_VARIABLE, "shared")
+    assert document_prefix("alpha") == "search/v1/alpha/"
+    with pytest.raises(SearchDocumentTenantRequired):
+        document_prefix(None)
+    root, s3 = writer()
+    with pytest.raises(SearchDocumentTenantRequired):
+        root.apply("stories", [change(story_entry(story_row("s1")))])
+    with pytest.raises(SearchDocumentTenantRequired):
+        store.SearchDocumentReader(s3, BUCKET).entries("stories")
+    assert s3.puts == [] and s3.gets == []
+    alpha, beta = root.for_tenant("alpha"), root.for_tenant("beta")
+    alpha.apply("stories", [change(story_entry(story_row("a1")))])
+    alpha.write_built_marker({})
+    assert s3.puts == [store.shard_key("stories", shard_of("stories", "a1"), "search/v1/alpha/"), "search/v1/alpha/built.json"]
+    assert alpha.is_built() and not beta.is_built()
+    assert [entry["lineageId"] for entry in store.SearchDocumentReader(s3, BUCKET, tenant="alpha").entries("stories")] == ["a1"]
+    assert store.SearchDocumentReader(s3, BUCKET, tenant="beta").entries("stories") == []

@@ -24,6 +24,16 @@ A moved handler calls one builder for the event, `build_event_tenant_context(eve
 
 A projection takes one lease at a time per site bucket ([site hosting](site-hosting.md#projection-lease-one-projection-at-a-time)). The key follows the tenancy mode, not merely whether a tenant id is set: a dedicated stack keeps the bucket name (live sites that already run with a tenant id keep their key), and a shared stack uses `<bucket>#<tenant>`, so two tenants project at once. A shared-stack projection that names no tenant is refused with `ProjectionTenantRequired`; no key is guessed. The lock table schema is unchanged. Spec: `features_backend/tenancy/tenant-fair-projection.feature`.
 
+## The search document on a shared stack
+
+The search document (`stories search`, `references search`; [search document](search-document.md#one-document-per-tenant-on-a-shared-stack)) is a derived copy of rows,
+so it keeps the rows' boundary: a dedicated stack keeps its one document at `search/v1/` (its keys never change, whatever its tenant id), and a shared stack keeps one per
+tenant at `search/v1/<tenant>/`, never one document filtered at read time. `search_document.document_prefix` makes the key, and a shared-stack key with no tenant raises.
+The stream consumer writes each record to its own tenant's document (a Story by `tenantId`, a Reference by the tenant its corpus-prefixed feed key names) and skips, with
+a log line, a record that names no single tenant. The hosted tools read the document of the session's tenant claim, and `system search-document rebuild` takes
+`--tenant` on a shared stack and refuses without one. A shared stack's first rows arrive after its stream is wired, so there is no backfill: the stream's first write to a
+tenant's document marks it built. Spec: `features_backend/search/tenant-search-document.feature`.
+
 ## What the tenant models carry
 
 Item, PublishedItem, MediaAsset, PublishedMediaAsset and NewsroomSection rows get a `tenantId`. The index values that would be global (`typeStatus`, `sectionStatus`, slug lookups) are prefixed with `<tenant>#`, media rows are listed, read, updated and deleted by their own tenant only (see [story pictures](#story-pictures-and-the-one-key-rule) for the key), and a tenant client lists, reads, updates and deletes only its own rows.
