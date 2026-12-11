@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
+from features_backend.fixtures.design_system_index import DesignSystemIndex
 from features_backend.fixtures.tool_session import call_tool as configured_tool
 
 from .. import command_runner, grammar_cli
@@ -74,12 +75,12 @@ def test_text_lines_are_tab_separated():
 PACKAGED_RULES = lambda client, packaged, guidelines=None: {"text": packaged, "source": "packaged", "reference": None}
 
 
-def run_cli(*args, tmp_path):
+def run_cli(*args, tmp_path, client=None):
     body = tmp_path / "figure.svg"
     body.write_text(SOURCE)
     out, err = io.StringIO(), io.StringIO()
     with patch.object(figure_rules, "figure_rules", PACKAGED_RULES):
-        status = grammar_cli.run(["figures", "check", "--metadata", json.dumps(METADATA), "--neutral-default", "--body-file", str(body), *args], client=object(), out=out, err=err)
+        status = grammar_cli.run(["figures", "check", "--metadata", json.dumps(METADATA), "--neutral-default", "--body-file", str(body), *args], client=client or DesignSystemIndex(), out=out, err=err)
     return status, out.getvalue()
 
 
@@ -99,7 +100,7 @@ def test_cli_text_ends_with_the_hint_line(tmp_path):
 def test_mcp_turns_render_into_words_for_a_person():
     from ..hosted_commands import hosted_commands
 
-    staff = command_runner.StaffReads(object())
+    staff = command_runner.StaffReads(DesignSystemIndex())
     staff.available_commands = hosted_commands({}, tenant=None, single_publication=True)
     assert "figures check" in staff.available_commands and "figures render" not in staff.available_commands
     with patch.object(figure_rules, "figure_rules", PACKAGED_RULES):
@@ -111,7 +112,7 @@ def test_mcp_turns_render_into_words_for_a_person():
 
 
 def test_an_answer_with_nothing_to_say_has_no_hints_key():
-    staff = command_runner.StaffReads(object())
+    staff = command_runner.StaffReads(DesignSystemIndex())
     envelope = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus", {"command": "skills list"}, staff=staff)
     assert envelope["ok"] is True and "hints" not in envelope
 
@@ -130,3 +131,12 @@ def test_the_packaged_table_passes_its_checks():
     from . import packaged_table
 
     assert table_problems(packaged_table()) == []
+
+
+@pytest.mark.parametrize("version, words", [(None, "stores no design system"), (3, "version 3")])
+def test_the_check_answers_whether_the_site_stores_a_design_system(tmp_path, version, words):
+    client = DesignSystemIndex(version)
+    status, out = run_cli("--json", tmp_path=tmp_path, client=client)
+    envelope = json.loads(out)
+    assert status == 0 and words in envelope["result"]["designSystemPointer"] and client.reads, envelope
+    assert [hint["id"] for hint in envelope["hints"]] == ["figures.check.render"]
