@@ -1,5 +1,5 @@
 Feature: An unpublished Story is served at its own id address as a draft, unless the site turns previews off
-  Ryan, 2026-12-11 (epic PPY-8b3eb5, decision 12): "I don't care, I just want it to work. It doesn't need to be a secure secret, a draft is already
+  Ryan, 2026-12-11: "I don't care, I just want it to work. It doesn't need to be a secure secret, a draft is already
   semi-public since we show the revision history going back before the publication date anyway." On a site whose Stories are addressed by id, a Story that
   has never been published, or was taken down, is served at its own id address /<type base>/<id>/<slug>/ from the site's bucket, drawn as it would publish,
   with a large transparent DRAFT across it. It is never indexed: noindex, no canonical naming it as published, and no entry in the sitemap, the feeds,
