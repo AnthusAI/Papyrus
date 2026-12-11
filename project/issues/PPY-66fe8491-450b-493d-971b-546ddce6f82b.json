@@ -3,7 +3,7 @@
   "title": "Guidance reads return a receipt that a picture write can quote",
   "description": "## What\nThe hosted server is stateless and knows no session, so \"has this agent read the guidelines\" is proved the way a write proves it read the record: by quoting something the read returned. Each guidance read returns a `receipt` naming what was read and its version; the picture writes accept `--guidance RECEIPT` (repeatable). The receipt is plain text, not secret and not signed: it stops a forgetful agent, not a dishonest one. Reasoning and the rejected alternative (a stored per-person read record): epic PPY-439a1a decision 7, section 4.4 of ~/Projects/Papyrus-worktrees/_briefs/agent-guidance-design.md.\n\nReads that return a receipt: `figures rules show`, `figures design show`, `figures check`, `figures render` (also written into the SLUG.figure.json it already writes), `guidelines show --kind image`, `guidelines resolve --kind image`, `images style resolve`, `guidelines context show` (for the guidance its pack held).\nWrites that accept `--guidance`: `images candidates create`, `images apply`, `stories save-revision`, `stories save-revision-from-files`, `figures variants save-revision`.\n\nThis story adds the field and the flag and validates the flag's form. It changes no write's outcome; the tripwire story reads it.\n\n## Acceptance\n```gherkin\nFeature: Guidance reads give a receipt and picture writes can quote it\n  A receipt says which guidance was read and at which version, so a later write can show the guidance was current.\n\n  Background:\n    Given a site whose figure rules are at version 4 and whose design system is at version 3\n\n  Scenario: Reading the figure rules returns a receipt\n    When an agent runs \"figures rules show\" as JSON\n    Then the result's \"receipt\" names the figure rules at version 4\n\n  Scenario: A figure check returns a receipt for the rules and the design system it applied\n    When an agent runs \"figures check\" with a figure that passes, as JSON\n    Then the result's \"receipt\" names the figure rules at version 4 and the design system at version 3\n\n  Scenario: Rendering writes the receipt beside the pictures\n    When \"papyrus figures render ./flow\" draws the pictures\n    Then \"flow.figure.json\" holds the same receipt\n\n  Scenario: The style for a section and an image type\n    Given image guidelines for the section \"news\" at version 7\n    When an agent runs \"images style resolve --story story-1 --use cover --image-type cover-photo\" as JSON\n    Then the result's \"receipt\" names the image style at version 7 for the section \"news\" and the image type \"cover-photo\"\n\n  Scenario: A write takes the receipt\n    When an agent runs \"images apply candidate-1 --story story-1 --use cover --alt 'A cabinet' --version-id v-3 --guidance RECEIPT\" with a receipt a read returned\n    Then the write succeeds exactly as it does without the flag\n\n  Scenario: A malformed receipt is refused with the usage line\n    When an agent runs \"images apply candidate-1 --story story-1 --use cover --alt 'A cabinet' --version-id v-3 --guidance nonsense\"\n    Then the tool refuses with \"invalid_argument\" and the usage line of \"images apply\"\n\n  Scenario: The same on the hosted tools\n    Given a staff member is connected to a site's MCP server\n    When the agent sends \"figures rules show\" to the papyrus tool\n    Then the result's \"receipt\" names the figure rules at version 4\n```",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -14,10 +14,18 @@
     "guidance"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "92a4225f-e19d-44a9-b3d8-3c8e3c67e7ee",
+      "author": "home",
+      "text": "Built in #2508 (stacked; merged to develop in order by the coordinator's loop). Verified: unit suite, behave features_backend/guidance and the touched areas locally; CI tests ts and python green on each head. Not released.",
+      "created_at": "2026-12-11T18:09:40.509731Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T13:29:17.648435Z",
-  "updated_at": "2026-12-11T16:19:13.604607Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T18:09:40.647672Z",
+  "closed_at": "2026-12-11T18:09:40.647639Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -28,10 +28,17 @@
       "text": "Decision 8, filed in Ryan's order: (1) PPY-21d67b hosted fact-check record; (2) hosted figure render is PPY-dc23fa (filed by the --with-design-system work under PPY-74ef89; a duplicate I had filed was deleted); (3) PPY-05512f adopt and set-rung over MCP for an admin. Decision 7 is papw-d6af23 on the Papyrus-web board.",
       "created_at": "2026-12-11T14:37:20.836924Z",
       "comment_type": "default"
+    },
+    {
+      "id": "9ecc5c0c-42d2-4c98-85cc-55609ce5781a",
+      "author": "home",
+      "text": "Phase 1 built: hints field #2493, hint checks #2494, skill/guide checks and decision 9 and 6 #2499, skill hints #2500, picture lead-up hints #2501 and #2512, review-associations skill #2503, receipts #2508, tripwire with requireGuidanceReceipt (default off) #2509, decision 3 (suggest folded into hints) #2510, decision 10 (skill spines and references) #2511. Fix for develop after #2493+#2492: #2502. Next: phase 1b automation-ladder hints after adopt/set-rung, phase 2 help context block and withheld reasons (decision 5).",
+      "created_at": "2026-12-11T18:09:41.200370Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T13:27:54.340531Z",
-  "updated_at": "2026-12-11T14:37:20.837884Z",
+  "updated_at": "2026-12-11T18:09:41.200631Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
