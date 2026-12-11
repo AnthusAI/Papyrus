@@ -202,7 +202,8 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
          "that adds the document, and again to repair it; the document is derived data, so a rebuild never loses anything. It previews by default and "
          "writes only with --write. --kind stories, references or all (the default) limits what is built; --corpus-key KEY[,KEY] limits the References to "
          "those corpora (the default is every corpus of the site); --no-text leaves out the captured text of References. On a shared stack each tenant has its own "
-         "document: --tenant ID names the one to rebuild, and the rebuild refuses without a tenant. Needs AWS credentials.",
+         "document: --tenant ID names the one to rebuild, and the rebuild refuses without a tenant. On a dedicated stack --tenant may name only the stack's own tenant. "
+         "Needs AWS credentials.",
          examples=("papyrus system search-document rebuild", "papyrus system search-document rebuild --kind stories --write",
                    "papyrus system search-document rebuild --tenant alpha --write"),
             sub_noun="search-document", lane=OPERATOR_WRITE, writes=True, note="",

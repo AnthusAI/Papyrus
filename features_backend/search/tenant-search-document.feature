@@ -39,6 +39,7 @@ Feature: A shared stack keeps one search document per tenant
     Given a dedicated site with the fixed tenant "mom"
     When the stream carries a Story of "mom" and the rebuild marks the document built
     Then the Story's shard and the marker are written under search/v1/ with no tenant in the key
+    And a rebuild naming the tenant "other" is refused and one naming "mom" is not
 
   Scenario: The shared stack has the Item stream, the consumer and the bucket after its first deploy
     Given the shared staging backend is synthesised after its first deploy

@@ -45,6 +45,12 @@ def command(argv: list[str]) -> int:
         tenant = tenant_id_from_options(options) if is_shared_stack() else None
         if is_shared_stack() and tenant is None:
             raise ValueError("This is a shared stack: each tenant has its own search document. Name the tenant with --tenant ID; nothing was read.")
+        explicit = normalize_string(options.get("tenant"))
+        if not is_shared_stack() and explicit:
+            # A dedicated stack acts for its fixed tenant (docs/multi-tenancy.md): an explicit tenant that differs is refused, never ignored.
+            from ..tenant_context import build_invocation_tenant_context
+
+            build_invocation_tenant_context(explicit)
     except ValueError as error:
         print(str(error))
         return 2

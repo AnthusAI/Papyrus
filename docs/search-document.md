@@ -53,7 +53,8 @@ Where the tenant comes from, never the request body or the environment:
   document were routed by their tenant-prefixed feed keys, so they are the caller's own.
 - **Rebuild.** `papyrus --auth iam system search-document rebuild --tenant <id> [--write]` rebuilds one tenant's document, reading through a tenant client and only that
   tenant's `<tenant>.knowledge-corpus-...` corpora. Without a tenant (`--tenant`, `PAPYRUS_TENANT_ID` or the named site's) it refuses before reading anything; there is no
-  rebuild of every tenant at once.
+  rebuild of every tenant at once. On a dedicated stack `--tenant` may name only the stack's fixed tenant (`PAPYRUS_TENANT_ID`); any other is refused, as an explicit
+  tenant is everywhere ([multi-tenancy](multi-tenancy.md#tenant-context-in-functions)).
 
 **How a tenant's document becomes built.** A shared stack has no post-deploy build (it would need a setting on content-actions, whose environment is at its budget, and
 one build per tenant). It needs none: the stack's Item stream and consumer are wired before it holds any tenant's rows, so every row passes through the stream, and there

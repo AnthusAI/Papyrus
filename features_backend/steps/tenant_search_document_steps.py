@@ -255,6 +255,22 @@ def _(context):
     assert store.SearchDocumentReader(context.s3, BUCKET, tenant=context.tenant).prefix == "search/v1/"
 
 
+@then('a rebuild naming the tenant "{other}" is refused and one naming "{own}" is not')
+def _(context, other, own):
+    from papyrus_content import graphql_authoring, operator_errors
+    from papyrus_content.search_document import cli
+
+    context.rebuilt = []
+    with mock.patch.object(graphql_authoring, "create_authoring_client", lambda *args, **kwargs: (object(), {})), \
+            mock.patch.object(operator_errors, "require_operator_lane", lambda *args, **kwargs: None), \
+            mock.patch.object(store.SearchDocumentWriter, "available", classmethod(lambda cls, tenant=None: context.writer)), \
+            mock.patch("papyrus_content.search_document.backfill.rebuild", lambda client, writer, **kwargs: context.rebuilt.append(writer.prefix) or {}):
+        _rebuild(context, f"rebuild --tenant {other} --kind stories --write")
+        assert context.status == 2 and "fixed tenant" in context.out and context.rebuilt == [], context.out
+        _rebuild(context, f"rebuild --tenant {own} --kind stories --write")
+        assert context.status == 0 and context.rebuilt == ["search/v1/"], (context.out, context.rebuilt)
+
+
 # --- the synthesised shared staging backend after its first deploy ---
 
 
