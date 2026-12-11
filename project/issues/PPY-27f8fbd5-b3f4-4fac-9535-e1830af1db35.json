@@ -20,10 +20,17 @@
       "text": "Ryan's session got 'papyrus stories list is not available on this site' and no list verb in help: the hosted_commands removal for a missing search bucket, not a role or setting. Decision 4 makes that error say why instead of hiding the verb.",
       "created_at": "2026-12-10T20:48:47.725548Z",
       "comment_type": "default"
+    },
+    {
+      "id": "687733e3-1c55-49c6-afca-9b8d7dff6dcf",
+      "author": "home",
+      "text": "PR (1) merged via #2449 (63ed6bd95); released in 6.7.1. Lists read table GSIs, newest first. PR (2) (search document on every site, unavailable error for search, --since today) in progress.",
+      "created_at": "2026-12-11T00:25:11.085158Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T20:48:35.325114Z",
-  "updated_at": "2026-12-10T20:53:59.126803Z",
+  "updated_at": "2026-12-11T00:25:11.085405Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
