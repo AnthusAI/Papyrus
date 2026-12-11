@@ -203,6 +203,41 @@ def test_a_change_set_with_no_changes_is_reported_deleted_and_the_next_stack_goe
     assert sum("no changes" in m for m in ctx.messages) == 2
 
 
+MIGRATED = """
+Parameters:
+  Name: {Type: String, AllowedPattern: "^[a-z]+$"}
+Resources:
+  Queue: {Type: "AWS::SQS::Queue"}
+"""
+
+
+class MigrationCloud(FakeCloud):
+    """The stack stores TEMPLATE; the checkout's template only tightens the parameter, so CloudFormation's change set has no resource changes."""
+
+    def __init__(self, **kwargs):
+        super().__init__(changes=[], stacks={"demo-queue": {"StackStatus": "UPDATE_COMPLETE", "Parameters": [{"ParameterKey": "Name", "ParameterValue": "n"}]}}, **kwargs)
+
+
+def test_a_parameter_change_with_no_resource_changes_is_shown_for_what_it_is_and_executes_only_when_typed(tmp_path):
+    cloud = MigrationCloud()
+    ctx = make(tmp_path, cloud, Typed([name_back], cloud))
+    (tmp_path / "q.yaml").write_text(MIGRATED)
+    apply_all(ctx)
+    assert "execute:demo-queue" in cloud.log
+    said = "\n".join(ctx.messages)
+    assert 'No resource changes; the stored template and parameters change:\n- parameter Name: AllowedPattern (none) -> "^[a-z]+$"' in said
+    assert said.index("No resource changes") < said.index("To execute it, type the change set name")
+
+
+def test_a_parameter_change_with_no_resource_changes_is_deleted_unexecuted_on_a_wrong_answer(tmp_path):
+    cloud = MigrationCloud()
+    ctx = make(tmp_path, cloud, Typed(["no\n"], cloud))
+    (tmp_path / "q.yaml").write_text(MIGRATED)
+    with pytest.raises(sd.Stop, match="not confirmed"):
+        apply_all(ctx)
+    assert "execute:demo-queue" not in cloud.log and "delete:demo-queue" in cloud.log
+
+
 def test_the_role_arn_option_replaces_the_configured_service_role(tmp_path):
     cloud = FakeCloud()
     arn = "arn:aws:iam::" + ACCOUNT + ":role/demo-cloudformation-roles"

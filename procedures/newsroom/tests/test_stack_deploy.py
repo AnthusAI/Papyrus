@@ -311,10 +311,109 @@ def test_an_unlisted_replacement_never_executes_and_a_listed_one_does(tmp_path):
     assert cloud.executed
 
 
+NO_CHANGES = "The submitted information didn't contain changes. Submit different information to create a change set."
+
+
 def test_no_changes_is_a_quiet_success(tmp_path):
-    cloud = FakeCloud(params=CURRENT, create_status="FAILED", reason="The submitted information didn't contain changes. Submit different information to create a change set.")
-    assert sd.deploy_stack(make(tmp_path, cloud), CFG) == "unchanged"
+    # The template and every parameter equal what the stack stores (CodeKey as configured), so nothing at all differs.
+    cloud = FakeCloud(params={**CURRENT, "CodeKey": GOOD_KEY}, create_status="FAILED", reason=NO_CHANGES)
+    ctx = make(tmp_path, cloud)
+    assert sd.deploy_stack(ctx, CFG) == "unchanged"
     assert not cloud.executed and cloud.deleted
+    assert any("Nothing to deploy: the template and parameters match the live stack." in m for m in ctx.messages)
+
+
+def test_an_empty_change_set_with_an_identical_template_and_parameters_is_nothing_to_deploy(tmp_path):
+    cloud = FakeCloud(params={**CURRENT, "CodeKey": GOOD_KEY}, changes=[])
+    ctx = make(tmp_path, cloud)
+    assert sd.deploy_stack(ctx, CFG) == "unchanged"
+    assert not cloud.executed and cloud.deleted == ["papyrus-release-sha-1-1"]
+
+
+# PPY-9d5663: the Humorus budget. The stored template takes the alert address as the NAME of an SSM parameter; the new one takes the address itself.
+SSM_TEMPLATE = """
+Parameters:
+  AlertEmail: {Type: "AWS::SSM::Parameter::Value<String>", NoEcho: true}
+Resources:
+  Budget: {Type: "AWS::Budgets::Budget", Properties: {Subscriber: !Ref AlertEmail}}
+"""
+STRING_TEMPLATE = """
+Parameters:
+  AlertEmail: {Type: String, NoEcho: true, AllowedPattern: "^[^@]+@[^@]+$"}
+Resources:
+  Budget: {Type: "AWS::Budgets::Budget", Properties: {Subscriber: !Ref AlertEmail}}
+"""
+BUDGET_CFG = {"name": "s", "template": "t.yaml", "parameters": {"AlertEmail": {"fromEnv": "BUDGET_ALERT_EMAIL", "keepPrevious": True}}, "capabilities": [], "tags": {}}
+
+
+def budget(tmp_path, cloud, **overrides):
+    ctx = make(tmp_path, cloud, env={"BUDGET_ALERT_EMAIL": "alerts@example.com"}, **overrides)
+    (tmp_path / "t.yaml").write_text(STRING_TEMPLATE)
+    ctx.config.pop("templateBucketFrom")   # inline, as an account pipeline is
+    return ctx
+
+
+class BudgetCloud(FakeCloud):
+    def __init__(self, **kwargs):
+        super().__init__(params={"AlertEmail": sd.NO_ECHO_MASK}, **kwargs)
+
+    def get_template(self, name):
+        return SSM_TEMPLATE
+
+    def create_change_set(self, stack, name, kind, template_url, parameters, capabilities, tags, role_arn, template_path=None, resources=None):
+        super().create_change_set(stack, name, kind, template_url, parameters, capabilities, tags, role_arn)
+
+
+def test_a_parameter_type_migration_with_identical_resources_is_shown_and_executed_so_it_is_stored(tmp_path):
+    cloud = BudgetCloud(changes=[], script=[("UPDATE_IN_PROGRESS", "EXECUTE_IN_PROGRESS"), ("UPDATE_COMPLETE", "EXECUTE_COMPLETE")])
+    ctx = budget(tmp_path, cloud)
+    assert sd.deploy_stack(ctx, BUDGET_CFG) == "deployed"
+    assert cloud.executed and not cloud.deleted
+    assert cloud.created[0]["parameters"] == [{"ParameterKey": "AlertEmail", "ParameterValue": "alerts@example.com"}]
+    said = "\n".join(ctx.messages)
+    assert "No resource changes; the stored template and parameters change:" in said
+    assert 'parameter AlertEmail: Type "AWS::SSM::Parameter::Value<String>" -> "String"' in said
+    assert 'parameter AlertEmail: AllowedPattern (none) -> "^[^@]+@[^@]+$"' in said
+    assert "alerts@example.com" not in said   # the value is never printed
+
+
+def test_a_refused_parameter_type_migration_stops_and_is_never_called_nothing_to_deploy(tmp_path):
+    cloud = BudgetCloud(create_status="FAILED", reason=NO_CHANGES)
+    ctx = budget(tmp_path, cloud)
+    with pytest.raises(sd.Stop, match="CloudFormation refused to store them") as caught:
+        sd.deploy_stack(ctx, BUDGET_CFG)
+    assert "Type" in str(caught.value) and "alerts@example.com" not in str(caught.value)
+    assert not cloud.executed and cloud.deleted
+    assert not any("Nothing to deploy" in m for m in ctx.messages)
+
+
+def test_a_refused_change_set_that_differs_only_in_comments_is_nothing_to_deploy_and_says_so(tmp_path):
+    class Cloud(FakeCloud):
+        def get_template(self, name):
+            return "# an older comment\n" + TEMPLATE
+
+    cloud = Cloud(params={**CURRENT, "CodeKey": GOOD_KEY}, create_status="FAILED", reason=NO_CHANGES)
+    ctx = make(tmp_path, cloud)
+    assert sd.deploy_stack(ctx, CFG) == "unchanged"
+    assert any("the stack keeps its older text" in m for m in ctx.messages)
+
+
+def test_an_empty_change_set_still_goes_through_the_remove_and_replace_review(tmp_path):
+    # The review runs on every created change set; an empty one has nothing to refuse, so it reaches execute with the note.
+    cloud = FakeCloud(params=CURRENT, changes=[], script=[("UPDATE_IN_PROGRESS", "EXECUTE_IN_PROGRESS"), ("UPDATE_COMPLETE", "EXECUTE_COMPLETE")])
+    ctx = make(tmp_path, cloud)
+    assert sd.deploy_stack(ctx, CFG) == "deployed"
+    assert any("parameter CodeKey: the stored value changes" in m for m in ctx.messages)
+
+
+def test_stored_changes_names_values_without_showing_them_and_cannot_compare_a_no_echo_value():
+    params, template, unknown = sd.stored_changes(TEMPLATE, TEMPLATE, {"CodeKey": "old", "Secret": "****"}, [{"ParameterKey": "CodeKey", "ParameterValue": "new"}])
+    assert params == ["parameter CodeKey: the stored value changes"] and template == [] and unknown == []
+    noecho = "Parameters:\n  Secret: {Type: String, NoEcho: true}\nResources: {}\n"
+    assert sd.stored_changes(noecho, noecho, {"Secret": "****"}, [{"ParameterKey": "Secret", "ParameterValue": "x"}])[2] == [
+        "parameter Secret: NoEcho, so CloudFormation does not show the stored value to compare"]
+    # A kept value (UsePreviousValue) is the stored one, so it never differs.
+    assert sd.stored_changes(TEMPLATE, TEMPLATE, {"CodeKey": "old"}, [{"ParameterKey": "CodeKey", "UsePreviousValue": True}]) == ([], [], [])
 
 
 def test_a_change_set_that_cannot_be_created_fails_the_run(tmp_path):

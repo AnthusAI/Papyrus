@@ -34,6 +34,22 @@ Feature: Apply an account from a local checkout
     When the operator runs the apply command
     Then it says there are no changes for that stack, deletes the change set and goes on to the next stack
 
+  Scenario: A parameter-type migration with identical resources is shown, typed and stored
+    Given the live budget stack stores its alert address parameter as the name of an SSM parameter
+    And the checkout's template makes it a plain String with an email pattern, and the typed address equals the live subscriber
+    When the operator runs the apply command and CloudFormation creates a change set with no resource changes
+    Then the change set is shown as "No resource changes; the stored template and parameters change:" with each parameter difference listed
+    And the address itself is never printed
+    And it executes only after the operator types the change set name back, so the new template and parameter are stored
+    And any other answer deletes it unexecuted
+
+  Scenario: A refused change set is never called nothing to deploy while the stored parameters differ
+    Given the same parameter-type migration
+    When CloudFormation refuses the change set because it "didn't contain changes"
+    Then the command stops, executes nothing and lists the parameter differences
+    And it says the stack still holds its old template and parameters
+    But a refused change set that differs only in comments or descriptions is nothing to deploy, and says the stack keeps its older text
+
   Scenario: A stale checkout is refused
     Given the checkout is behind origin, or has diverged from it
     When the operator runs plan or apply
