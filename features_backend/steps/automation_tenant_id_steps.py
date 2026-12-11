@@ -45,8 +45,8 @@ def declares_updated_at() -> set[str]:
 
 class SiteApi(InMemoryGraphQLBackend):
     """The in-memory API with the whole-table list queries the backfill reads, and every request kept. Its updates follow Amplify's update
-    resolver: an input that does not name `updatedAt` gets the time of the write, and an input that sets one part of a composite index sort key
-    must set every part (the composite keys read from the data schema, as tenant_field_backfill_test.py reads them)."""
+    resolver: an input that does not name `updatedAt` gets the time of the write, and an input that names one field of ANY composite index sort key
+    must name every field of it (all the composite keys read from the data schema, as tenant_field_backfill_test.py reads them)."""
 
     def __init__(self):
         super().__init__()
@@ -61,7 +61,7 @@ class SiteApi(InMemoryGraphQLBackend):
 
     def _as_the_resolver_would(self, query, variables):
         import re
-        from papyrus_content.tenant_field_backfill_test import composite_sort_keys_with_updated_at
+        from papyrus_content.tenant_field_backfill_test import composite_sort_keys
 
         update = re.search(r"\bupdate([A-Z][A-Za-z]+)\(", query)
         if not update or not isinstance(variables.get("input"), dict):
@@ -71,11 +71,12 @@ class SiteApi(InMemoryGraphQLBackend):
             self.refused.append(update.group(1))
             raise RuntimeError(f"The variables input contains a field that is not defined for input object type 'Update{update.group(1)}Input'")
         given.setdefault("updatedAt", RESOLVER_NOW)
-        partners = composite_sort_keys_with_updated_at().get(update.group(1), ())
-        missing = [name for name in partners if name not in given]
-        if partners and missing:
-            self.refused.append(update.group(1))
-            raise RuntimeError(f"When updating any part of the composite sort key, you must provide all fields for the key. Missing key: '{missing[0]}'")
+        for key in composite_sort_keys().get(update.group(1), ()):
+            missing = [name for name in key if name not in given]
+            if missing and len(missing) < len(key):
+                self.refused.append(update.group(1))
+                raise RuntimeError("When updating any part of the composite sort key for @index, you must provide all fields for the key. "
+                                   f"Missing key: '{missing[0]}'")
         return {**variables, "input": given}
 
     def _read(self, field, variables):
@@ -343,7 +344,8 @@ def automation_without_tenant_at(context, automation_id, stamp):
 @given('the site holds the assignment "{assignment_id}" written without a tenant, status "{status}", last updated at "{stamp}"')
 def assignment_without_tenant(context, assignment_id, status, stamp):
     context.api.tables.setdefault("Assignment", {})[assignment_id] = {
-        "id": assignment_id, "status": status, "updatedAt": stamp, "assigneeKey": "agent:reporter", "title": assignment_id}
+        "id": assignment_id, "status": status, "updatedAt": stamp, "createdAt": "2026-10-21T01:10:00.000Z", "priority": 70,
+        "assigneeKey": "agent:reporter", "assignmentTypeKey": "research", "queueStatusKey": "q#open", "title": assignment_id}
 
 
 @then('the {model} row "{row_id}" now names the tenant "{tenant}" and still says it was last updated at "{stamp}"')
@@ -365,3 +367,17 @@ def nothing_refused(context):
 @given('the site holds the procedure run "{run_id}" written without a tenant and last updated at "{stamp}"')
 def run_without_tenant(context, run_id, stamp):
     context.api.tables.setdefault("ProcedureRun", {})[run_id] = {"id": run_id, "runStatus": "completed", "updatedAt": stamp}
+
+
+@given('the site holds the assignment "{assignment_id}" written without a tenant, status "{status}", with no priority')
+def assignment_without_priority(context, assignment_id, status):
+    context.api.tables.setdefault("Assignment", {})[assignment_id] = {
+        "id": assignment_id, "status": status, "updatedAt": "2026-10-21T01:10:55.647Z", "createdAt": "2026-10-21T01:10:00.000Z",
+        "assigneeKey": "agent:reporter", "title": assignment_id}
+
+
+@then('the report lists the {model} row "{row_id}" as unwritable for want of "{field_name}"')
+def listed_unwritable(context, model, row_id, field_name):
+    plan = next(entry for entry in context.plan.models if entry.model_name == model)
+    assert plan.unwritable == {row_id: [field_name]}, plan.unwritable
+    assert plan.to_dict()["counts"]["unwritable"] == 1 and plan.to_dict()["sample"]["unwritable"] == {row_id: [field_name]}
