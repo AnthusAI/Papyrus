@@ -173,7 +173,7 @@ paths in `papyrus`; do not hand-edit
    poetry run papyrus assignments list --status open
    poetry run papyrus assignments build-context --assignment <assignment-id> --context-profile reporting
    poetry run papyrus assignments research-packets --assignment <assignment-id>
-   poetry run papyrus search-semantic-nodes --query "taxonomy ontology knowledge graph" --limit 8
+   poetry run papyrus knowledge concepts search "taxonomy ontology knowledge graph" --limit 8
    ```
 
    Context assembly is additive and budgeted: include desk/focus category context
