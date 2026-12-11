@@ -62,7 +62,9 @@ def raster_upload_for_story(facts: Facts) -> dict | None:
 
 
 def candidate_with_image_type(facts: Facts) -> dict | None:
-    """A candidate was added to a Story under a named image type."""
+    """A candidate was added to a Story under a named image type, on a site that has a visual style (or does not say)."""
+    if site_has_no_image_style(facts):
+        return None
     named = story_named(facts)
     image_type = facts.arguments.get("imageType")
     return {**named, "image_type": image_type} if named and isinstance(image_type, str) and image_type.strip() else None
@@ -147,7 +149,13 @@ def next_stage_named(facts: Facts) -> dict | None:
     return None
 
 
+def site_has_no_image_style(facts: Facts) -> bool:
+    """The answer says the site stores no image guidelines, so there is no visual style to follow."""
+    return isinstance(facts.result, dict) and "imageStyleVersion" in facts.result and facts.result["imageStyleVersion"] is None
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "site_has_no_image_style": site_has_no_image_style,
     "draft_step_open": draft_step_open,
     "rated_step_open": rated_step_open,
     "publish_step_open": publish_step_open,

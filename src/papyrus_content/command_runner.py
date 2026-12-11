@@ -204,6 +204,11 @@ def run_command(principal: Principal, verb: "Verb | str", arguments: dict, *, st
     result = _dispatch(principal, found.command, {**arguments, **found.fixed}, staff=staff, words=found.words)
     if missing is not None:
         result = tripwire.with_warning(result, missing)
+    if found.words == "images candidates create" and isinstance(result, dict):   # one indexed read, so a hint can say when the site stores no visual style
+        try:
+            result = {**result, "imageStyleVersion": tripwire.image_style_version(getattr(staff, "client", None))}
+        except Exception:   # noqa: BLE001 - the fact is for a hint; the candidate stands without it
+            pass
     return with_receipt(found.words, arguments, result)
 
 

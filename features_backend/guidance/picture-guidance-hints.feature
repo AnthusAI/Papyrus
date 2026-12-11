@@ -48,3 +48,18 @@ Feature: Hints lead an agent to the picture guidance before it draws
   Scenario: An SVG upload gets no style hint
     When the answer to "images uploads create" is built with an SVG for the Story "story-1"
     Then no hint is "images.uploads-create.style"
+
+  Scenario Outline: A site with no visual style says so when a candidate is added
+    Given a site for candidates that stores no image guidelines
+    When an agent adds a candidate picture to the Story "story-1" under the image type "cover-photo"
+    Then a hint "<id>" has no command and says not to make up style rules
+    And no hint is "images.candidates-create.style"
+
+    Examples:
+      | id                                |
+      | images.candidates-create.no-style |
+
+  Scenario: A site with a visual style gets the style hint instead
+    Given a site for candidates that stores image guidelines
+    When an agent adds a candidate picture to the Story "story-1" under the image type "cover-photo"
+    Then no hint is "images.candidates-create.no-style"

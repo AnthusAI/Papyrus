@@ -50,15 +50,20 @@ class SiteGuidance:
         return self.figure or self.image is not None
 
 
+def image_style_version(client) -> int | None:
+    """The version of the image guidelines (the visual style) the site stores, or None: one index query on the lineage's slug, nothing downloaded."""
+    from ..images.profile_store import IMAGE_KIND, current_version, document_store
+
+    row = current_version(document_store(client).versions(IMAGE_KIND))
+    return int(row.get("versionNumber") or 1) if row else None
+
+
 def site_guidance(client) -> SiteGuidance:
     from ..figures.design_system_bundle import stored_version
     from ..figures.renderer import packaged_text
     from ..guidelines.figure_rules import figure_rules
-    from ..images.profile_store import IMAGE_KIND, current_version, document_store
-
     rules = (figure_rules(client, packaged_text("rules.md"))["reference"] or {}).get("versionNumber")
-    image_row = current_version(document_store(client).versions(IMAGE_KIND))
-    return SiteGuidance(rules if isinstance(rules, int) else None, stored_version(client), int(image_row.get("versionNumber") or 1) if image_row else None)
+    return SiteGuidance(rules if isinstance(rules, int) else None, stored_version(client), image_style_version(client))
 
 
 # --- does this write add a picture? -------------------------------------------------------------------------------------------------------------------
