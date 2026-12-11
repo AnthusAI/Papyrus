@@ -58,10 +58,22 @@
         "model": "claude-opus-5-5",
         "name": "TTAB fix agent"
       }
+    },
+    {
+      "id": "b20716a5-f4e0-409c-ad99-c64e1ac6c24b",
+      "author": "home",
+      "text": "Blocked on PPY-0b0f90 (Story operations in the agent gate). The TTAB automations have no agent definition, and none can honestly have a draft ceiling: the operation table has no Story operations and the Tactus Story tools bypass the gate, so set-rung cannot set them to draft. Decision (coordinator, 12-10, until Ryan says otherwise): file it for tomorrow. Distinctive's TTAB stays off until it ships (wakes record not_adopted or rung_off), and the 17 deferred rulings are not re-woken until then, so none is spent. Done meanwhile: tenant live (Distinctive 6.6.1 release, edge change set for the site file), ttab router config with tenantId/siteBucket live (v6.7.0), run expiry and deferred retry live (v6.7.0), probe Reference rejected; references list, stories list and sections list work on the site; procedures list still times out (PPY-eed4e7).",
+      "created_at": "2026-12-11T01:14:55.457091Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "TTAB fix agent"
+      }
     }
   ],
   "created_at": "2026-12-10T21:26:25.890171Z",
-  "updated_at": "2026-12-10T23:54:15.898325Z",
+  "updated_at": "2026-12-11T01:14:55.457416Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
