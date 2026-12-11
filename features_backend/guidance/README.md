@@ -8,3 +8,4 @@ Guide: `papyrus guide getting-started`
 ## Hints in an answer
 
 - [An answer can carry hints about what to do next](output-hints.feature)
+- [The hint table is checked against the grammar](hint-table-checks.feature)
