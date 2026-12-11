@@ -246,6 +246,45 @@ def test_the_role_arn_option_replaces_the_configured_service_role(tmp_path):
     assert cloud.created[0]["role"] == arn
 
 
+CALLER_STACK = [{"name": "demo-queue", "template": "q.yaml", "capabilities": [], "tags": {}, "parameters": {"Name": "n"}, "callerCredentials": True}]
+
+
+def test_a_caller_credentials_stack_passes_no_service_role_and_is_still_typed_back(tmp_path):
+    cloud = FakeCloud()
+    ctx = make(tmp_path, cloud, Typed([name_back], cloud), stacks=CALLER_STACK)
+    apply_all(ctx)
+    assert cloud.created[0]["role"] is None
+    assert cloud.log.index("create:demo-queue") < cloud.log.index("execute:demo-queue")
+    with pytest.raises(sd.Stop, match="not confirmed"):
+        apply_all(ctx)
+
+
+def test_a_caller_credentials_stack_refuses_the_github_mode_and_a_role_arn(tmp_path):
+    cloud = FakeCloud()
+    (tmp_path / "q.yaml").write_text(TEMPLATE)
+    github = sd.Context(cloud, {"region": "us-east-1", "serviceRoleName": "svc", "stacks": CALLER_STACK}, [], "sha-1-1", root=tmp_path, out=lambda m: None, env={})
+    with pytest.raises(sd.Stop, match="only local-apply"):
+        sd.deploy_stack(github, CALLER_STACK[0])
+    ctx = make(tmp_path, cloud, Typed([name_back], cloud), stacks=CALLER_STACK, role_arn="arn:aws:iam::" + ACCOUNT + ":role/x")
+    with pytest.raises(sd.Stop, match="--role-arn"):
+        apply_all(ctx)
+    assert not cloud.created
+
+
+@pytest.mark.parametrize("entry", [{"callerCredentials": "yes"}, {"callerCredentials": False}, {"callerCredentials": True, "serviceRoleName": "svc"}])
+def test_caller_credentials_is_true_and_alone(entry):
+    with pytest.raises(sd.Stop, match="callerCredentials"):
+        sd.validate_config({"stacks": [{"name": "demo-queue", **entry}]})
+
+
+def test_the_aws_wrapper_omits_the_role_only_when_there_is_none(tmp_path):
+    calls = []
+    cli = sd.AwsCli("us-east-1", run=lambda args, **kw: calls.append(args) or subprocess.CompletedProcess(args, 0, "{}", ""))
+    cli.create_change_set("s", "c", "update", None, [], [], {}, None, template_path=tmp_path / "t.yaml")
+    cli.create_change_set("s", "c", "update", None, [], [], {}, "arn:aws:iam::" + ACCOUNT + ":role/svc", template_path=tmp_path / "t.yaml")
+    assert "--role-arn" not in calls[0] and "--role-arn" in calls[1]
+
+
 def test_the_github_mode_has_no_confirmation_and_the_configured_role(tmp_path):
     cloud = FakeCloud()
     (tmp_path / "q.yaml").write_text(TEMPLATE)
