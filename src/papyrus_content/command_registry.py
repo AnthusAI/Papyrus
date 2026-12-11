@@ -94,6 +94,7 @@ ROLE = {"type": "string", "enum": ["consulted", "cited", "based_on"]}
 STEP_STATE = {"type": "string", "enum": ["done", "skipped", "not_applicable"]}
 SLUG = {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}
 REASON = {"type": "string", "minLength": 1, "maxLength": 1000}
+from .hints.receipts import FLAG_RULE as GUIDANCE   # noqa: E402 - a picture write quotes the guidance receipts it holds (PPY-66fe84)
 _STORY_NEW = {"writes": "writes", "signed_in_only": True}   # every new stories command: a write, reached only through the grammar
 # --- end stories group ---
 
@@ -111,7 +112,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("assignments", "list", STAFF, "assignments_list", {}, {"storyLineageId": STRING, "queue": STRING, "status": STRING, "type": STRING, "section": STRING, **PAGE},
              operator_extra={"backend": STRING}),
     _command("assignments", "show", STAFF, "assignment_get", {"id": STRING}, cli_flag_aliases={"id": "assignment"}),
-    _command("stories", "save-revision", STAFF, "story_save_revision", {**VERSION, "body": STRING, "reason": STRING}, {"frontMatter": {"type": "string"}}, writes="writes"),
+    _command("stories", "save-revision", STAFF, "story_save_revision", {**VERSION, "body": STRING, "reason": STRING}, {"frontMatter": {"type": "string"}, "guidance": GUIDANCE}, writes="writes"),
     _command("references", "approve", STAFF, "reference_approve", {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
              {"note": STRING, "reasonCode": {"type": "string", "enum": sorted(REFERENCE_REJECTION_REASON_CODES)}}, writes="writes"),
     _command("references", "reject", STAFF, "reference_reject", {**REVISION, "decision": {"type": "string", "enum": ["accept", "reject"]}},
@@ -135,7 +136,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "create", STAFF, "story_create", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE3, "summary": STRING, "reference": STRING, "withAssignment": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "update", STAFF, "story_update", REVISION,
              {"title": STRING, "subtitle": STRING, "blurb": STRING, "slug": SLUG, "section": STRING, "type": STRING, "reason": REASON}, **_STORY_NEW),
-    _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING}, **_STORY_NEW),
+    _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING, "guidance": GUIDANCE}, **_STORY_NEW),
     _command("stories", "set-stage", STAFF, "story_move_stage", {**REVISION, "stage": STRING}, {"reason": REASON}, **_STORY_NEW),
     _command("stories", "steps-complete", STAFF, "story_complete_step", {**LINEAGE, "step": STRING},
              {"state": STEP_STATE, "reason": STRING, "note": STRING, "evidence": STRING, "onInstructionOf": STRING, "quote": STRING}, **_STORY_NEW),

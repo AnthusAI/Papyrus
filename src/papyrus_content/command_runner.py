@@ -170,7 +170,19 @@ def run_command(principal: Principal, verb: "Verb | str", arguments: dict, *, st
     found = verb if isinstance(verb, Verb) else BY_PATH.get(tuple(verb.split()))
     if found is None or not found.route:
         raise ToolForbidden("Command is unavailable.")
-    return _dispatch(principal, found.command, {**arguments, **found.fixed}, staff=staff, words=found.words)
+    # --- guidance receipts (PPY-66fe84): a picture write quotes --guidance; a guidance read returns its receipt. Both stay out of the handlers. ---
+    from .hints.receipts import MalformedReceipt, take_guidance, with_receipt
+
+    try:
+        arguments, quoted = take_guidance(found.words, arguments)
+    except MalformedReceipt as error:
+        raise InvalidArgument(str(error), field="guidance") from None
+    try:
+        staff.guidance_receipts = tuple(quoted)
+    except AttributeError:   # a test's stand-in staff that takes no attributes
+        pass
+    result = _dispatch(principal, found.command, {**arguments, **found.fixed}, staff=staff, words=found.words)
+    return with_receipt(found.words, arguments, result)
 
 
 def _dispatch(principal: Principal, command: Any, arguments: dict, *, staff: Any, words: str) -> dict:
