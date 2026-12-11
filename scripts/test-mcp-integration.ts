@@ -46,7 +46,7 @@ async function main() {
   assert.deepEqual(domain.arguments, {command:"sites list", provenance:actor});
   assert.deepEqual(domain.principal, {kind:"staff", subject:"staff-1", idToken:"private-id-token"});
   const denied = await handler(new Request('https://example.test/api/mcp', { method: 'OPTIONS', headers: { origin: 'https://other.example' } })); assert.equal(denied.status, 403);
-  const resources = await (await post(handler, 'resources/read', { uri: 'ui://papyrus/app' })).json(); assert.match(resources.result.contents[0].mimeType, /mcp-app/); assert.equal(resources.result.contents[0]._meta.ui.preferredDisplayMode, 'fullscreen');
+  const resources = await (await post(handler, 'resources/read', { uri: 'ui://papyrus/app' })).json(); assert.match(resources.result.contents[0].mimeType, /mcp-app/); assert.equal(resources.result.contents[0]._meta.ui.preferredDisplayMode, undefined);
   assert.ok((await (await post(handler, 'resources/read', { uri: 'ui://papyrus/card' })).json()).error);
   const readerHandler = createSiteMcpHandler({ ...config, verify: async () => ({ principal: reader }), invoke: async (_arn, request) => { assert.deepEqual(request.principal, reader); return { tools: [{ name: 'reader_submit', inputSchema: { type: 'object' } }] }; } });
   assert.equal((await (await post(readerHandler, 'tools/list')).json()).result.tools[0].name, 'reader_submit');

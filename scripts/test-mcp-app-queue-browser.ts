@@ -17,7 +17,10 @@ function queueHost(options: { hostContext: Record<string, unknown>; availableCom
   const toolCall = (tool: string, argv: string[]): unknown => {
     const words = argv.join(" ");
     if (tool === "papyrus" && words === "today") return today(revision);
-    if (tool === "papyrus" && words.startsWith("stories list")) return { structuredContent: { ok: true, result: { stories: [{ lineageId: "d1", title: "Budget draft", stage: "copywriting", updatedAt: "2026-12-10" }] } }, _meta: queueMeta() };
+    if (tool === "papyrus" && words.startsWith("stories list")) {
+      const stories = { "--stage=copywriting": [{ lineageId: "d1", title: "Budget draft", stage: "copywriting", updatedAt: "2026-12-10" }], "--stage=reporting": [{ lineageId: "d3", title: "Council vote report", stage: "reporting", updatedAt: "2026-12-11" }] }[argv[2]] ?? [];
+      return { structuredContent: { ok: true, result: { stories } }, _meta: queueMeta() };
+    }
     if (tool === "papyrus" && words.startsWith("stories show")) return { structuredContent: { ok: true, result: { story: { id: "v1", lineageId: argv[2], title: "A Story", updatedAt: "t" } } }, _meta: { papyrus: { view: "story", availableCommands: ["stories show"] } } };
     if (tool === "papyrus_write" && words.startsWith("reviews answer")) {
       written.push(argv);
@@ -41,8 +44,9 @@ async function main() {
     assert.deepEqual(initialize.params.appCapabilities, { availableDisplayModes: ["inline", "fullscreen"] });
     await frame.getByRole("heading", { name: "Needs you (1)" }).waitFor();
     await frame.getByRole("heading", { name: "Publish approvals (1)" }).waitFor();
-    await frame.getByRole("heading", { name: "Drafts in progress (1)" }).waitFor();
+    await frame.getByRole("heading", { name: "Drafts in progress (2)" }).waitFor();
     await frame.getByText("Budget draft").waitFor();
+    await frame.getByText("Council vote report").waitFor();
     // A publish approval is read here, never answered here.
     assert.equal(await frame.getByRole("button", { name: "Accept" }).count(), 1);
     await frame.getByText("A person approves publishing in the newsroom.").waitFor();

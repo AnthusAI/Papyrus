@@ -19,7 +19,13 @@ Feature: The newsroom queue as a view
     Given a host that offers the fullscreen display mode
     When the queue view starts
     Then it has declared inline and fullscreen
-    And its resource asks to open in fullscreen
+    And its resource does not force fullscreen
+    And it shows an expand button that asks for fullscreen from a click
+
+  Scenario: Drafts in progress include every in-progress stage
+    Given a Story in the reporting stage and a Story in the copywriting stage
+    When the queue is drawn
+    Then both Stories appear under drafts in progress, newest first
 
   Scenario: The queue stays in the conversation where the host does not
     Given a host that offers only the inline display mode

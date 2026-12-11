@@ -4,13 +4,13 @@
  * `_meta.papyrus.view`; a result that names none draws nothing. A view reads through `papyrus` and changes records through `papyrus_write`, both with `argv`, so it
  * needs no tool of its own. The commands it may offer come from the tools function in `_meta.papyrus.availableCommands` (the site's grammar words).
  *
- * The app declares the inline and fullscreen display modes. Its resource asks for fullscreen, which Claude shows beside the conversation where the host offers it;
- * a host that offers only inline draws the compact layout and no expand button. */
+ * The app declares the inline and fullscreen display modes and every view opens inline. The expand button, shown only where the host offers fullscreen, asks for it
+ * from a click, and Claude shows that beside the conversation; a host that offers only inline draws the compact layout and no expand button. */
 import { appHtml } from "./views/app";
 
 const appUri = "ui://papyrus/app";
 const mimeType = "text/html;profile=mcp-app";
-const ui = { csp: { connectDomains: [], resourceDomains: [] }, preferredDisplayMode: "fullscreen" };
+const ui = { csp: { connectDomains: [], resourceDomains: [] } };
 
 export function listMcpAppResources() {
   return [{ uri: appUri, name: "Papyrus app", mimeType, _meta: { ui } }];

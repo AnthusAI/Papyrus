@@ -12,7 +12,7 @@ for (const resource of resources) {
   const result = readMcpAppResource(resource.uri);
   assert.equal(result.contents[0].mimeType, "text/html;profile=mcp-app");
   assert.deepEqual(result.contents[0]._meta.ui.csp, { connectDomains: [], resourceDomains: [] });
-  assert.equal(result.contents[0]._meta.ui.preferredDisplayMode, "fullscreen", "the resource asks to open in fullscreen, where the host offers it");
+  assert.equal((result.contents[0]._meta.ui as Record<string, unknown>).preferredDisplayMode, undefined, "every view opens inline; the expand button is the way to the side panel");
   assert.match(result.contents[0].text, /ui\/initialize/);
   assert.match(result.contents[0].text, /textContent/);
   assert.doesNotMatch(result.contents[0].text, /localStorage|Authorization|Bearer|fetch\(/);

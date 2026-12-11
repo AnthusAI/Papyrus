@@ -125,3 +125,11 @@ def views_and_files(context):
 def server_offers_what_views_export(context):
     for view, (file, words_list) in context.views.items():
         assert tuple(words_list) == VIEW_COMMANDS[view], (view, words_list, VIEW_COMMANDS[view])
+
+
+@then("the queue reads one stories list for each in-progress stage")
+def queue_reads_each_stage(context):
+    from papyrus_content.newsroom_context_pack import IN_PROGRESS_STAGES
+
+    found = re.search(r"const DRAFT_STAGES = (\[[^\]]*\]);", (VIEWS / "queue.ts").read_text())
+    assert found and json.loads(found.group(1).replace("'", '"')) == list(IN_PROGRESS_STAGES), found

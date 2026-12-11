@@ -54,7 +54,7 @@ The queue is the `queue` view of the app ([App views](mcp.md#app-views)). Run it
 
 **Claude on the web** (claude.ai):
 1. Settings, Connectors: confirm the Shipped connector is connected (remove it and add it again if the host says the app could not be verified). Start a new chat so the tool list is fresh.
-2. Ask "What needs me today?" Claude calls `papyrus` with `today`. The queue draws under the answer.
+2. Ask "What needs me today?" Claude calls `papyrus` with `today`. The queue draws inline under the answer; no view opens in the panel by itself.
 3. If the expand button shows, click it: the queue opens beside the chat in the side panel. If the button is missing, or the view opens full screen, or stays inline, record which; the commands and results are the same in all three.
 4. In the panel, answer an open review with Accept and a note. Check that the row reads Answered, that the chat shows the agent was told which review was answered and how, and that the Story still shows the review answered after Back.
 5. Answer a review that someone else answered meanwhile: the view says the review changed and refreshes.

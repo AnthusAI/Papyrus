@@ -13,7 +13,7 @@ function run(script) {
 }
 
 for (const step of [
-  'a site has MCP Apps on', 'a host that does not render MCP Apps', 'a host that offers the fullscreen display mode', 'a host that offers only the inline display mode',
+  'a site has MCP Apps on', 'a host that does not render MCP Apps', 'a host that offers the fullscreen display mode', 'a host that offers only the inline display mode', 'a Story in the reporting stage and a Story in the copywriting stage',
   'the queue shows an open review request on a Story', 'someone else answered the review after the queue was drawn', 'the queue shows a review raised by the publish gate',
   'a site whose commands do not include "reviews answer"',
 ]) Given(step, function () {});
@@ -24,7 +24,7 @@ for (const step of [
 
 const server = ['the result\'s text and structured content are what the command line prints for "papyrus today"', 'the result names the view "queue"', 'the text result lists what needs a person', 'nothing in the result depends on a view'];
 for (const step of server) Then(step, async function () { await run('scripts/test-mcp-integration.ts'); });
-const resource = ['it has declared inline and fullscreen', 'its resource asks to open in fullscreen'];
+const resource = ['it has declared inline and fullscreen', 'its resource does not force fullscreen', 'it shows an expand button that asks for fullscreen from a click', 'both Stories appear under drafts in progress, newest first'];
 for (const step of resource) Then(step, async function () { await run('scripts/test-mcp-cards.ts'); await run('scripts/test-mcp-app-queue-browser.ts'); });
 const queue = [
   'it draws the compact layout', 'it shows no expand button', '"reviews answer" is sent on papyrus_write with the review\'s revision', 'the queue shows the review as answered',

@@ -211,20 +211,20 @@ With `PAPYRUS_MCP_APPS=true` there is one App resource, `ui://papyrus/app`, atta
 | --- | --- | --- |
 | `story` | `stories show` | A Story's fields, evidence, next step, open reviews (answered in place) and star rating. |
 | `reference` | `references show` | A Reference's fields, accept or reject with a note, and star rating. |
-| `queue` | `today`, `reviews list` | What needs a person: open review requests (answered in place), publish approvals (read only) and the drafts in progress, which are the Stories at the copywriting stage (`stories list --stage=copywriting`). A row opens its Story or Reference in the same view, with Back. |
+| `queue` | `today`, `reviews list` | What needs a person: open review requests (answered in place), publish approvals (read only) and the drafts in progress: the Stories in any in-progress stage (`newsroom_context_pack.IN_PROGRESS_STAGES`: assignment, reporting, copywriting, illustration, typesetting), read with one indexed `stories list --stage=<stage>` for each and merged newest first. A row opens its Story or Reference in the same view, with Back. |
 
 A view reads through `papyrus` and changes records through `papyrus_write`, both with `argv` (user text goes in the `--flag=value` form), for example `references approve <id> --version-id=... --revision=...` or `reviews answer <id> --revision=... --decision=...`. A click in a view is recorded like the same command typed in chat: the server cannot tell where a call came from, so the staff checks, the tenant scope and the write hold that govern a typed command govern a click. A view only offers the commands the site runs: `availableCommands` lists their words, and the CMS removes the `papyrus` key from `_meta` when Apps are off, so the tool result is then unchanged. A publish approval never gets an answer control; a review answer quotes the revision the row carries and a stale one is refused, after which the view refreshes. After a person answers a review the view sends `ui/update-model-context` with the review id and the decision, so the agent does not act on a stale picture.
 
 Each view file exports `viewName` and `commands` (the grammar words it may send); `mcp_tools.VIEW_COMMANDS` holds the same lists, and `features_backend/mcp/mcp-views.feature` checks that every exported command parses through the grammar, that every view a verb names has a file and the reverse, and that the two lists agree. `today` rows carry `revision` (the review's last change) so the queue can quote it.
 
-**Display modes and what each host does.** The app declares `availableDisplayModes: ["inline", "fullscreen"]` when it starts, and its resource content sets `preferredDisplayMode: "fullscreen"` (a Claude extension other hosts ignore). The layout follows the host: an expand button shows only when `hostContext.availableDisplayModes` has `fullscreen`, and it asks for it from the click (`ui/request-display-mode`); the layout is compact when the container is under 600 pixels wide (Claude's side panel can be 320).
+**Display modes and what each host does.** The app declares `availableDisplayModes: ["inline", "fullscreen"]` when it starts, and every view opens inline. The layout follows the host: an expand button shows only when `hostContext.availableDisplayModes` has `fullscreen`, and it asks for it from the click (`ui/request-display-mode`); the layout is compact when the container is under 600 pixels wide (Claude's side panel can be 320).
 
-- Claude on the web and in Desktop (the combined chat and Cowork experience): fullscreen opens the side panel beside the chat, so the queue stays in view while the editor answers. Where the organization does not offer the panel, the view stays inline or opens full screen; the commands and results are the same.
+- Claude on the web and in Desktop (the combined chat and Cowork experience): the expand button asks for fullscreen, which opens the side panel beside the chat, so the queue stays in view while the editor answers. Where the organization does not offer the panel, the view stays inline or opens full screen; the commands and results are the same.
 - ChatGPT: inline, fullscreen and picture in picture; the expand button asks for fullscreen.
 - A host that offers only inline draws the compact layout and no expand button.
 - A host without Apps (Claude Code, Codex and other command-line hosts) gets the command's text result.
 
-One resource serves every view, so a host that honours `preferredDisplayMode` also opens a Story or a Reference card in fullscreen. Code: `lib/mcp/apps.ts`, `lib/mcp/views/`, `mcp_tools.VIEW_COMMANDS` and `mcp_tools.VIEW_COMMAND_WORDS`.
+The resource sets no preferred display mode, so no view is forced into the side panel; the expand button is the way in. Code: `lib/mcp/apps.ts`, `lib/mcp/views/`, `mcp_tools.VIEW_COMMANDS` and `mcp_tools.VIEW_COMMAND_WORDS`.
 
 ## Upgrading from named tools
 

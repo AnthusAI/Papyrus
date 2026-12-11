@@ -9,14 +9,17 @@ export type HostOptions = {
   toolResult?: Record<string, unknown>;
   onToolCall?: (tool: string, argv: string[]) => unknown;
   width?: number;
+  height?: number;
+  deviceScaleFactor?: number;
+  colorScheme?: "light" | "dark";
 };
 
 export async function openHost(browser: Browser, html: string, options: HostOptions): Promise<{ page: Page; frame: ReturnType<Page["frameLocator"]>; calls: () => Promise<any[]> }> {
-  const page = await browser.newPage();
+  const page = await (await browser.newContext({ deviceScaleFactor: options.deviceScaleFactor ?? 1, colorScheme: options.colorScheme ?? "light" })).newPage();
   page.setDefaultTimeout(5000);
   page.on("pageerror", error => console.error(error));
   await page.exposeFunction("hostToolCall", (tool: string, argv: string[]) => (options.onToolCall ?? (() => ({ isError: true, structuredContent: { ok: false, error: { code: "unexpected", message: "Unexpected call", usage: "" } } })))(tool, argv));
-  await page.setContent(`<iframe title="app" style="width:${options.width ?? 800}px;height:700px"></iframe>`);
+  await page.setContent(`<iframe title="app" style="width:${options.width ?? 800}px;height:${options.height ?? 700}px"></iframe>`);
   await page.evaluate(() => { (window as any).__name = (value: unknown) => value; });
   await page.evaluate(({ source, hostContext, toolInput, toolResult }) => {
     const frame = document.querySelector("iframe")!;

@@ -1,10 +1,10 @@
 /** The queue view: what needs a person, drawn from the answer to `today` or `reviews list`. Three sections: open review requests (answered here), publish approvals
- * (only read here, never answered) and the drafts in progress (the Stories at the copywriting stage). A row opens its Story or Reference in this view, with Back. */
+ * (only read here, never answered) and the drafts in progress (the Stories in any in-progress stage). A row opens its Story or Reference in this view, with Back. */
 export const viewName = "queue";
 export const commands = ["today", "reviews list", "reviews answer", "stories list", "stories show", "references show"] as const;
 
 export const queueScript = String.raw`
-const DRAFT_STAGE = 'copywriting';
+const DRAFT_STAGES = ['assignment','reporting','copywriting','illustration','typesetting'];
 views.queue = { draw: drawQueue };
 function queueRows(data) {
   const entries = Array.isArray(data?.waiting) ? data.waiting : Array.isArray(data?.reviews) ? data.reviews : [];
@@ -55,8 +55,8 @@ function draftRow(draft, item) {
 }
 async function loadDrafts(state) {
   try {
-    const result = await read(['stories','list','--stage=' + DRAFT_STAGE,'--limit=10']);
-    state.drafts = Array.isArray(result.data?.stories) ? result.data.stories : [];
+    const found = await Promise.all(DRAFT_STAGES.map(stage => read(['stories','list','--stage=' + stage,'--limit=10'])));
+    state.drafts = found.flatMap(result => Array.isArray(result.data?.stories) ? result.data.stories : []).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))).slice(0,20);
   } catch (error) { state.drafts = []; if (shownData === state) status.textContent = error.message; }
   if (shownData === state) draw('queue',state,true);
 }

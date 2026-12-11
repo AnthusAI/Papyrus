@@ -34,6 +34,10 @@ Feature: The papyrus tool names the view that draws its result
     Then the view commands do not include "reviews answer"
     And a "reviews answer" call sent anyway is refused by the server
 
+  Scenario: Drafts in progress cover every in-progress stage
+    When the view checks run
+    Then the queue reads one stories list for each in-progress stage
+
   Scenario: Every command a view can send is real
     When the view checks run
     Then each command a view exports parses through the grammar
