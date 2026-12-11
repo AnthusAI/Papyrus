@@ -11,6 +11,18 @@ How Papyrus tells an agent what to do. The first reader is an agent connected on
 
 Each fact has one home; the others point to it by name and never restate it. The design, with the evidence for each choice, is epic PPY-439a1a on the board. Specifications: [the guidance chapter](../features_backend/guidance/README.md).
 
+## Skills and guides are checked like code
+
+`src/papyrus_content/guidance_checks.py` reads every packaged skill, every guide and every Story procedure step note (`skill_problems`, `text_problems`, `note_problems`; the guidance features run them). An agent connected only over MCP reads the same text, so for an `editor` skill, a guide or a step note:
+
+- every `papyrus ...` line in a fenced block parses, flags and all (optional parts written `[--flag VALUE]` are usage notation);
+- every inline `` `papyrus ...` `` names a command, a group, `help` or a packaged guide; a bare span that reads like a command (`show-design-system`, `pull DIR`) and is no word of the grammar fails;
+- a command the hosted tools never run is followed by the words **(command line only)**: after the inline span, as a `# (command line only)` comment on a fenced line, or once in the heading of a section that runs wholly on the command line;
+- no link to a file an MCP agent cannot open (`../`, `agent-cli-guide.md`), no tool name other than `papyrus` and `papyrus_write`;
+- a step note names no file path and no guide that is not served.
+
+`agent` skills, which only procedure agents load, are checked for commands that do not exist.
+
 ## Hints
 
 An answer may carry `hints`, a list beside `result` (on a success) or `error` (on a refusal). The key is absent when there is nothing to say, and no command's own result changes shape.
