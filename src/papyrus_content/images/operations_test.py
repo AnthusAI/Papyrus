@@ -26,7 +26,7 @@ DESIGN_NAMES = {
     "image_profile_get", "image_profile_resolve", "image_profile_diff", "image_profile_save", "image_profile_history", "image_profile_example_add",
     "image_profile_example_remove", "image_capabilities", "image_brief_draft", "image_prompt_preview", "image_search", "image_generate", "image_round_get",
     "image_candidate_get", "image_list", "image_retry", "image_iterate", "image_select", "image_unapply", "image_review", "image_review_queue",
-    "image_apply", "image_discard", "image_figure_add", "image_profile_init",
+    "image_apply", "image_discard", "image_figure_add", "image_profile_init", "image_upload_create", "image_candidate_add",
 }
 
 
@@ -158,7 +158,7 @@ def test_each_front_end_covers_exactly_the_operations_in_the_table():
 
 def test_the_skill_keeps_its_prose_and_front_matter():
     skill = generate.SKILL.read_text(encoding="utf-8")
-    assert skill.startswith("---\nname: image-work\ndescription: Use when a Story or Reference needs a picture")
+    assert skill.startswith("---\nname: image-work\ndescription: >-\n  Use when a Story or Reference needs a picture")
     assert generate.BEGIN in skill and generate.END in skill
 
 
@@ -175,10 +175,11 @@ def test_the_cli_and_the_mcp_tool_give_identical_json(item, tmp_path):
 
 
 def test_every_handler_answers_not_implemented_until_its_step():
-    from papyrus_content.images.generation_binding import OPERATION_METHODS   # built in step 5
+    from papyrus_content.images.apply_door import APPLY_OPERATIONS
+    from papyrus_content.images.generation_binding import OPERATION_METHODS, UPLOAD_METHODS
     from papyrus_content.images.profile_handlers import PROFILE_HANDLERS   # built in step 2; the rest wait for their own steps
 
-    for item in (item for item in OPERATIONS if item.name not in PROFILE_HANDLERS and item.name not in OPERATION_METHODS):
+    for item in (item for item in OPERATIONS if item.name not in PROFILE_HANDLERS and item.name not in OPERATION_METHODS and item.name not in UPLOAD_METHODS and item.name not in APPLY_OPERATIONS):
         envelope = execute(item.name, item.examples[0].input, Caller())
         assert envelope["error"]["code"] == "not_implemented" and envelope["error"]["details"] == {"operation": item.name}
     assert set(HANDLERS) == set(ALL_NAMES)
@@ -237,7 +238,7 @@ def test_bad_arguments_return_invalid_input_the_same_way_from_both(argv, argumen
 
 
 def test_image_types_are_in_the_table():
-    assert len(NAMES) == 25
+    assert len(NAMES) == 27
     for name in ("image_profile_resolve", "image_brief_draft", "image_search", "image_generate", "image_prompt_preview", "image_apply", "image_profile_example_add"):
         assert "imageType" in BY_NAME[name].input["properties"], name
     assert "imageType" in BY_NAME["image_profile_example_add"].input["required"]
@@ -245,7 +246,7 @@ def test_image_types_are_in_the_table():
     assert generate_input["spread"]["enum"] == ["variations", "types"] and "imageTypes" in generate_input and "treatments" not in generate_input
     assert dict(BY_NAME["image_generate"].flags)["imageTypes"] == "image-types"
     summary = BY_NAME["image_round_get"].result["properties"]["candidates"]["items"]["properties"]
-    assert "imageType" in summary and summary["origin"]["enum"] == ["generated", "stock", "figure"]
+    assert "imageType" in summary and summary["origin"]["enum"] == ["generated", "stock", "figure", "upload", "url"]
     for code in ("image_type_required", "image_type_unknown", "source_not_allowed"):
         assert code in ERROR_BY_CODE
 
@@ -277,10 +278,10 @@ def test_dry_run_checks_the_input_and_calls_nothing():
 def test_flags_override_an_input_file_and_booleans_have_a_negative(tmp_path):
     seen = []
     path = tmp_path / "input.json"
-    path.write_text(json.dumps({"target": {"kind": "story", "lineageId": "s"}, "mediaAssetId": "m", "reason": "from file", "expectedCurrentVersionId": "v1"}))
-    handlers = {"image_unapply": lambda arguments, caller: seen.append(arguments) or Outcome({"patch": {}, "restored": "placeholder"}, "p")}
-    assert run_cli(["unapply", "--input-file", str(path), "--reason", "from flag", "--no-save"], handlers)[0] == 0
-    assert seen == [{"target": {"kind": "story", "lineageId": "s"}, "mediaAssetId": "m", "reason": "from flag", "expectedCurrentVersionId": "v1", "save": False}]
+    path.write_text(json.dumps({"candidateId": "c1", "target": {"kind": "story", "lineageId": "s"}, "use": "cover", "alt": "from file", "reviewed": True, "expectedCurrentVersionId": "v1"}))
+    handlers = {"image_apply": lambda arguments, caller: seen.append(arguments) or Outcome({"patch": {}, "mediaAsset": {}, "reviewStatus": "unreviewed", "savedVersion": {}}, "p")}
+    assert run_cli(["apply", "--input-file", str(path), "--alt", "from flag", "--no-reviewed"], handlers)[0] == 0
+    assert seen == [{"candidateId": "c1", "target": {"kind": "story", "lineageId": "s"}, "use": "cover", "alt": "from flag", "reviewed": False, "expectedCurrentVersionId": "v1"}]
 
 
 def test_a_handler_error_keeps_its_code_details_and_retry_flag():
@@ -295,7 +296,7 @@ def test_a_handler_error_keeps_its_code_details_and_retry_flag():
 def test_the_routes_and_their_usage_come_from_the_generated_spec():
     tree = images_cli.route_tree()
     assert set(tree) == {"show-style", "diff-style", "save-style", "list-style-versions", "style", "examples", "capabilities", "brief", "prompt", "search", "generate", "candidates", "list",
-                         "retry", "iterate", "unapply", "review", "review-queue", "apply", "figure"}
+                         "retry", "iterate", "unapply", "review", "review-queue", "apply", "figure", "uploads"}
     assert set(tree["figure"]) == {"add"}
     assert images_cli.usage_for(["generate"]).startswith("Usage: papyrus images generate [--story ID | --reference ID] [--section TEXT]")
     assert "[--dry-run]" in images_cli.usage_for(["generate"]) and "[--dry-run]" not in images_cli.usage_for(["candidates", "list"])

@@ -76,7 +76,7 @@ STEPS: tuple[Step, ...] = (
          "A version newer than the outline; a person can save their own with stories save-version. Share a review link: after each save, show the editor the console link of the exact version (the console row of stories save-version, or papyrus links --story LINEAGE --version N), before asking for anything."),
     Step("fact_check", "copywriting", "Fact-check agent", "Fact-check the draft",
          "papyrus stories check-facts --story {story}", LIVE, False,
-         "Every citation, by an agent following .agents/skills/citation-check/SKILL.md, proved by code (docs/story-procedure.md, The Fact-check step): confirm each cited source exists, quote the line in it that "
+         "Every citation, by an agent following src/papyrus_content/data/skills/citation-check/SKILL.md, proved by code (docs/story-procedure.md, The Fact-check step): confirm each cited source exists, quote the line in it that "
          "supports each passage citing it, and replace a blog or news write-up with the most primary source there is (official transcript, government record, "
          "original paper, the organization's own report). A claim no source supports is fixed or cut. `papyrus stories check-facts --story {story}` prints the "
          "worklist; `--record answers.yaml` checks the answers against the text and the sources and closes the step only when every one holds. It cannot be "
@@ -118,7 +118,7 @@ STEPS: tuple[Step, ...] = (
          "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", LIVE, False,
          "Required for the Story types the site lists in its design-system setting illustrationRequiredTypes (articles by default). Done only when the records prove it: the current version has a cover "
          "(front matter image) that is a stored asset (no approval is required; an approval is recorded as metadata in the front matter coverImage record, never as a credit line; papyrus guide figures, "
-         ".agents/skills/figures/SKILL.md), with its dark picture where the site requires dark figures. It cannot be marked done by hand. A person can record an exception instead: "
+         "src/papyrus_content/data/skills/figures/SKILL.md), with its dark picture where the site requires dark figures. It cannot be marked done by hand. A person can record an exception instead: "
          "papyrus stories steps complete {story} --step illustration --state skipped --reason <why>.", versioned=True),
     Step("rated", "illustration", "An editor", "Rate the Story",
          "papyrus stories set-rating {story} --version-id <version-id> --revision <revision> --stars <1-5>", LIVE, False,

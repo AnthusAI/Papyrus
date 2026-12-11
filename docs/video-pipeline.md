@@ -1,6 +1,6 @@
 # Video pipeline (`papyrus videos`)
 
-Papyrus renders narrated MP4 videos from CMS items with [VideoML](https://github.com/AnthusAI/videoml-toolchain) (`vml`, npm `@videoml/cli`). The Python CLI (`src/papyrus_content/videoml/`) builds the VideoML script (DSL), then runs `vml pipeline <dsl> --project-dir <dir> --out <mp4>` as a subprocess; VideoML handles TTS, timing and MP4 rendering. Everything publication-specific (palette, components, output paths, post-roll branding) comes from the publication's video config. Production guidance (stages, narration rules, post-roll contract) is in [skills/produce-video/SKILL.md](../skills/produce-video/SKILL.md).
+Papyrus renders narrated MP4 videos from CMS items with [VideoML](https://github.com/AnthusAI/videoml-toolchain) (`vml`, npm `@videoml/cli`). The Python CLI (`src/papyrus_content/videoml/`) builds the VideoML script (DSL), then runs `vml pipeline <dsl> --project-dir <dir> --out <mp4>` as a subprocess; VideoML handles TTS, timing and MP4 rendering. Everything publication-specific (palette, components, output paths, post-roll branding) comes from the publication's video config. Production guidance (stages, narration rules, post-roll contract) is in [src/papyrus_content/data/skills/produce-video/SKILL.md](../src/papyrus_content/data/skills/produce-video/SKILL.md).
 
 ## Prerequisites in the publication repo
 
@@ -96,7 +96,7 @@ Inside the Papyrus repo the same builders are `npm run videoml:bundle` and `npm 
 
 ## Agent rules
 
-- Read [publications/threat_intelligence/skills/produce-video/SKILL.md](../publications/threat_intelligence/skills/produce-video/SKILL.md) before generating or changing Threat Intelligence videos. It defines branding, pictogram policy, content voice, and edition-overview requirements.
+- Read the packaged `produce-video` skill (`papyrus skills show produce-video`) before generating or changing a site's videos. Threat Intelligence's own `produce-video` skill, with its branding, pictogram policy, content voice and edition-overview requirements, is the site's skill and lives in the site's repository (PPY-41bb26).
 - Threat Intelligence seed videos are generated with `poetry run papyrus videos render-lead-stories` (Python orchestration) and VideoML `vml pipeline` (Node subprocess via Babulus `packages/videoml-cli` when `~/Projects/Babulus` is present). See [publications/threat_intelligence/docs/video-pipeline.md](../publications/threat_intelligence/docs/video-pipeline.md).
 - The OpenAI key for TTS is sourced from `.papyrus/config.yaml` `openai.api_key` or `OPENAI_API_KEY` via [src/papyrus_content/papyrus_config.py](../src/papyrus_content/papyrus_config.py). Never commit keys; `.papyrus/` stays gitignored.
 - Article briefings are `MediaAsset(type="video")` rows linked to article `Item` records. Edition overview teasers live in `Edition.metadata.editionVideo` (also seeded from the fixture top-level `video` block). No separate `VideoAsset` model.

@@ -81,7 +81,7 @@ COST_ESTIMATE = record({"priced": flag("False means the model has no price on fi
 SELECTION = record({"by": text(), "byKind": choice("human", "agent"), "delegatedBy": text(), "at": text(), "reason": text()}, ("by", "byKind", "at", "reason"))
 CANDIDATE_SUMMARY = record({
     "id": text(), "position": whole(minimum=0), "status": choice(*STATUSES), "treatment": text(), "imageType": text(),
-    "origin": choice("generated", "stock", "figure"), "lane": choice("standard", "batch"),
+    "origin": choice("generated", "stock", "figure", "upload", "url"), "lane": choice("standard", "batch"),
     "reviewStatus": choice("unreviewed", "human-verified"), "previewUrl": text("Short-lived signed address of the picture."),
     "retryOf": text(), "error": record({"code": text(), "message": text(), "retryable": flag()}, ("code", "message")),
 }, ("id", "position", "status"))
@@ -401,11 +401,58 @@ OPERATIONS: tuple[Operation, ...] = (
                   "figure": {"audience": "Editors deciding what to publish.", "shows": "Which checks run before a picture is applied.",
                              "complements": "The paragraph on review."}},
                  {"candidateId": "candidate-7", "origin": "figure", "checks": [{"name": "alt-text", "passed": True}]}),),
-        file_field="figure",
-        notes="Needs an image type whose sources include figure-system. The figure is drawn and rendered elsewhere; this only records it. "
-              "The CLI reads the figure.json acceptance fields from --file and takes uploadIds through --input-file.",
+        notes="Needs an image type whose sources include figure-system. The figure is drawn and rendered elsewhere; this only records it. The pictures are brought in the way "
+              "image_candidate_add brings one in (an upload slot each, then the same checks on the stored bytes); a figure is ours, so it carries no credit. On the command line it is "
+              "`papyrus images candidates create --figure figure.json` with --file and --dark-file (or --upload and --dark-upload); figure.json holds the acceptance fields.",
         agent_rung="draft",
-     command_line=NOT_ON_THE_COMMAND_LINE,),
+        command_line="papyrus images candidates create --figure PATH",),
+    Operation(
+        "image_upload_create", ("uploads", "create"), "Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet.", "write",
+        obj({"target": TARGET, "filename": text("The file's own name, such as cover.png. It is kept with the candidate as the picture's original name."),
+             "mediaType": text("The picture's type: image/png, image/jpeg, image/gif, image/webp, image/avif or image/svg+xml. The stored bytes must be this type."),
+             "byteSize": whole("The file's length in bytes. The address is good for exactly this many."), "sha256": text("The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once.")},
+            ("target", "filename", "mediaType", "byteSize", "sha256")),
+        record({"uploadId": text("Pass this to image_candidate_add once the bytes are stored."), "uploadUrl": text("PUT the file here."),
+                "requiredHeaders": {"type": "object", "description": "Send these headers with the PUT, as they are."}, "expiresAt": text("The address stops working then, ten minutes after it was issued.")},
+               ("uploadId", "uploadUrl", "requiredHeaders", "expiresAt")),
+        ("not_found",),
+        (Example({"target": _STORY, "filename": "cover.png", "mediaType": "image/png", "byteSize": 2097152, "sha256": "0f3a" * 16},
+                 {"uploadId": "picture-upload-eyJieXRlU2l6ZSI6MjA5NzE1Mn0", "uploadUrl": "https://example.invalid/upload/cover.png",
+                  "requiredHeaders": {"content-type": "image/png", "content-length": "2097152"}, "expiresAt": "2026-12-11T18:10:00.000Z"}),),
+        flags=(("byteSize", "bytes"),),
+        notes="The address is private storage, never the site's media: the file is stored under a key built from the Story and the SHA-256, signed for this type and length. "
+              "The hosted tools never take a file path, so an agent puts the bytes to the address itself. On the command line, `images candidates create --file` does all of it.",
+        agent_rung="draft",
+    ),
+    Operation(
+        "image_candidate_add", ("candidates", "create"), "Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first.", "write",
+        obj({"target": TARGET, "imageType": text("A key from the profile's imageTypes, such as cover-illustration. The picture is filed under it."),
+             "upload": text("The uploadId of the picture, from image_upload_create, after its bytes were put to the address. Give this or url."),
+             "darkUpload": text("The uploadId of the picture's dark twin, the same picture for dark mode. Its shape must match the light picture's within 0.5%."),
+             "url": text("The https address of the picture, which the server fetches itself. Give this or upload. It needs a credit, and the address is recorded as the source. SVG is refused from an address."),
+             "darkUrl": text("The https address of the picture's dark twin, fetched the same way. Goes with url."),
+             "credit": text("Who made the picture. Needed unless it is ours; always needed for a picture from an address."), "licence": text("The licence it may be used under."),
+             "sourceUrl": text("Where the picture came from. Not for a picture from an address: that address is the source."),
+             "ours": flag("The picture is ours (made by us or paid for), so it needs no credit. Not for a picture from an address.")},
+            ("target", "imageType"), **one_of("upload", "url")),
+        record({"candidateId": text(), "roundId": text(), "origin": choice("upload", "url"), "imageType": text(), "width": whole(), "height": whole(),
+                "darkTwin": flag("Whether the candidate has a dark twin."), "checks": many({"type": "object"})}, ("candidateId", "roundId", "origin", "imageType", "width", "height", "darkTwin", "checks")),
+        ("image_type_unknown", "not_found"),
+        (Example({"target": _STORY, "imageType": "cover-illustration", "upload": "picture-upload-eyJieXRlU2l6ZSI6MjA5NzE1Mn0", "ours": True},
+                 {"candidateId": "candidate-upload-1a2b3c4d5e6f", "roundId": "round-upload-1a2b3c4d5e6f", "origin": "upload", "imageType": "cover-illustration", "width": 1920, "height": 1088,
+                  "darkTwin": False, "checks": [{"name": "format", "passed": True}, {"name": "decodes", "passed": True}, {"name": "size", "passed": True}]}),
+         Example({"target": _STORY, "imageType": "cover-photo", "url": "https://images.example/a.jpg", "credit": "Photo: A. Person"},
+                 {"candidateId": "candidate-url-9f8e7d6c5b4a", "roundId": "round-url-9f8e7d6c5b4a", "origin": "url", "imageType": "cover-photo", "width": 1920, "height": 1088,
+                  "darkTwin": False, "checks": [{"name": "format", "passed": True}, {"name": "decodes", "passed": True}, {"name": "size", "passed": True}]})),
+        notes="Completes the upload and judges the stored bytes, not what the caller said: the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG), the picture must decode and be "
+              "within the size and pixel limits, and a dark twin must have the light picture's shape. A file that fails is deleted and nothing is recorded; the same picture brought in twice is one file and "
+              "one candidate. The candidate records who added it, through what (cli or mcp), which agent, when, the SHA-256, the source address, the credit and licence, and whether it is ours. "
+              "On the command line only, --file and --dark-file take the pictures from this machine and do the upload address, the PUT and this call in one command; --figure PATH records a drawn figure "
+              "(image_figure_add) instead. With url (and darkUrl) the server fetches the address itself, in the image function, through the one safe fetch (https only, public addresses only, every redirect "
+              "checked, the size limit, no SVG, the type read from the bytes), and the candidate has origin url with the address as its source; it always needs a credit. --dry-run says what would be fetched "
+              "and where the candidate would go, and fetches nothing.",
+        agent_rung="draft",
+    ),
     Operation(
         "image_round_get", ("candidates", "list"), "Read a round of pictures and say whether they are all done.", "read",
         obj({"roundId": text()}, ("roundId",)),
@@ -471,19 +518,19 @@ OPERATIONS: tuple[Operation, ...] = (
         agent_rung="draft",
     ),
     Operation(
-        "image_unapply", ("unapply",), "Undo an applied picture: the Story gets a new version with the old cover or the placeholder back.", "write",
-        obj({"target": TARGET, "mediaAssetId": text(), "expectedCurrentVersionId": VERSION_GUARD, "reason": REASON,
-             "save": flag("Make the new Story version now (default true). The newsroom editor passes false and saves itself.")},
+        "image_unapply", ("unapply",), "Undo an applied picture: the Story gets a newer version with the cover it replaced, or no cover, or the inline picture taken out.", "write",
+        obj({"target": TARGET, "mediaAssetId": text("The id of the applied picture's MediaAsset row, from the apply answer."), "expectedCurrentVersionId": VERSION_GUARD, "reason": REASON},
             ("target", "mediaAssetId", "expectedCurrentVersionId", "reason")),
-        record({"patch": {"type": "object"}, "restored": choice("previous-cover", "placeholder"), "savedVersion": record({"versionId": text(), "versionNumber": whole()})},
-               ("patch", "restored")),
-        ("candidate_closed", "not_found", "stale_version"),
+        record({"mediaAssetId": text(), "restored": choice("previous-cover", "placeholder", "inline-removed"), "savedVersion": record({"versionId": text(), "versionNumber": whole()})},
+               ("mediaAssetId", "restored", "savedVersion")),
+        ("not_found", "stale_version"),
         (Example({"target": _STORY, "mediaAssetId": "media-asset-1", "expectedCurrentVersionId": _GUARD, "reason": "Looks like a photograph."},
-                 {"patch": {"frontMatter": {"image": None}}, "restored": "placeholder", "savedVersion": {"versionId": "item-story-containment-note-v8", "versionNumber": 8}}),),
+                 {"mediaAssetId": "media-asset-1", "restored": "previous-cover", "savedVersion": {"versionId": "item-story-containment-note-v9", "versionNumber": 9}}),),
         flags=(("mediaAssetId", "media-asset"),),
-        notes="The media asset and its record stay. Any editor or agent may unapply.",
+        notes="Runs in the image function, like apply. A cover goes back to the picture, alt text and credit it replaced (the apply recorded them on its row); a cover that replaced nothing leaves "
+              "the Story with no cover; an inline picture's line is taken out. The files and the picture's rows stay with the earlier versions. It never publishes. Any editor or agent may unapply.",
         agent_rung="draft",
-     command_line=NOT_ON_THE_COMMAND_LINE,),
+    ),
     Operation(
         "image_review", ("review",), "Keep or remove a picture that was added without a person looking at it. Only a person may.", "write",
         obj({"mediaAssetId": text(), "decision": choice("keep", "remove"), "note": text(),
@@ -505,25 +552,31 @@ OPERATIONS: tuple[Operation, ...] = (
                                      "appliedBy": "account-1", "reviewRequestId": "review-1"}]}),),
      command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
-        "image_apply", ("apply",), "Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes.", "write",
+        "image_apply", ("apply",), "Put a candidate picture on a Story as its cover or an inline picture: copy it into the site's media and record where it came from. It never publishes.", "write",
         obj({"candidateId": text(), "candidateRef": text("A stock picture's reference from image_search."), "target": TARGET, "use": USE,
              "imageType": IMAGE_TYPE, "alt": text("Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief."),
-             "reviewed": flag("A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed and a review request is opened."),
-             "caption": text(), "expectedCurrentVersionId": VERSION_GUARD,
-             "save": flag("Make the new Story version now (default true). The newsroom editor passes false and saves itself.")},
+             "reviewed": flag("A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed."),
+             "caption": text(), "expectedCurrentVersionId": VERSION_GUARD},
             ("target", "use", "alt", "expectedCurrentVersionId"), **one_of("candidateId", "candidateRef")),
         record({"patch": record({"bodyDirective": text(), "frontMatter": {"type": "object"}}, ("bodyDirective", "frontMatter")), "mediaAsset": {"type": "object"},
-                "imageType": text(), "reviewStatus": choice("unreviewed", "human-verified"), "reviewRequestId": text(),
-                "savedVersion": record({"versionId": text(), "versionNumber": whole()})}, ("patch", "mediaAsset", "reviewStatus")),
+                "darkMediaAsset": {"type": "object", "description": "The row of the dark twin, when the candidate has one."},
+                "replaced": {"type": "object", "description": "What a cover apply put aside, for images unapply: the front matter values and the body line the new cover took the place of."},
+                "imageType": text(), "reviewStatus": choice("unreviewed", "human-verified"),
+                "savedVersion": record({"versionId": text(), "versionNumber": whole()})}, ("patch", "mediaAsset", "reviewStatus", "savedVersion")),
         ("candidate_closed", "candidate_not_ready", "checks_failed", "human_required", "image_type_unknown", "not_found", "source_not_allowed", "stale_version"),
         (Example({"candidateId": "candidate-1", "target": _STORY, "use": "cover", "imageType": "cover-illustration", "alt": "A locked steel filing cabinet in an empty room.",
                   "expectedCurrentVersionId": _GUARD},
                  {"patch": {"bodyDirective": "::image{src=\"assets/containment/cover.png\"}", "frontMatter": {"image": "assets/containment/cover.png"}},
-                  "mediaAsset": {"id": "media-asset-1"}, "imageType": "cover-illustration", "reviewStatus": "unreviewed", "reviewRequestId": "review-1",
+                  "mediaAsset": {"id": "media-asset-1"}, "imageType": "cover-illustration", "reviewStatus": "unreviewed",
                   "savedVersion": {"versionId": "item-story-containment-note-v8", "versionNumber": 8}}),),
         positional=("candidateId",),
-        notes="Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed "
-              "(recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and opens a review request.",
+        notes="Runs in the image function with the site's own rights for every caller, so the person needs only their sign-in. The candidate's file, and its dark twin, are copied to "
+              "media/assets/<story slug>/ (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path) and the Story's next draft version is saved with the "
+              "picture's MediaAsset rows in one conditional step: a stale --version-id changes nothing. A cover sets front matter image, imageDark, imageAlt and coverImage; an inline picture "
+              "adds an ::image line. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. "
+              "Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed "
+              "(recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and records the site's imageReview setting on the picture's row. "
+              "If the copy succeeds and the save is refused, the copied file stays: it is named by its content, a retry reuses it and no row points at it.",
         agent_rung="draft",
     ),
     Operation(

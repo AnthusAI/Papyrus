@@ -1,4 +1,6 @@
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+import { MAX_PICTURE_BYTES } from "./images/picture-limits";
+
+export const MAX_IMAGE_BYTES = MAX_PICTURE_BYTES;
 
 export const IMAGE_CONTENT_TYPES: Record<string, string> = {
   png: "image/png",

@@ -2,7 +2,7 @@ import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 
-type StoryTables = { Item?: ITable; PublishedItem?: ITable; ReviewRequest?: ITable; EditorialCheckSettings?: ITable };
+type StoryTables = { Item?: ITable; MediaAsset?: ITable; PublishedItem?: ITable; ReviewRequest?: ITable; EditorialCheckSettings?: ITable };
 
 /** The publish gate needs both review requests and its editorial setting model. */
 export function storyPublicationRequestsAvailable(tables: StoryTables): boolean {
@@ -15,6 +15,11 @@ export function wireMcpStoryTables(fn: Pick<LambdaFunction, 'addEnvironment' | '
   if (item) {
     fn.addEnvironment('PAPYRUS_ITEM_TABLE', item.tableName);
     fn.addToRolePolicy(new PolicyStatement({ actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'], resources: [item.tableArn], conditions: { 'ForAnyValue:StringEquals': { 'dynamodb:EnclosingOperation': ['TransactWriteItems'] } } }));
+  }
+  const media = tables.MediaAsset;
+  if (media) {
+    fn.addEnvironment('PAPYRUS_MEDIA_ASSET_TABLE', media.tableName);
+    fn.addToRolePolicy(new PolicyStatement({ actions: ['dynamodb:PutItem'], resources: [media.tableArn], conditions: { 'ForAnyValue:StringEquals': { 'dynamodb:EnclosingOperation': ['TransactWriteItems'] } } }));
   }
   const published = tables.PublishedItem;
   if (published) {

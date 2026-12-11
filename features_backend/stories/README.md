@@ -41,6 +41,7 @@ Editors and agents reach Stories through one command grammar, and the lists matc
 - [Machine processes write no Messages](messages-only-from-people-writers.feature)
 - [A Story can hold several variations to choose from](story-variations.feature)
 - [Basic content measurements of a Story](story-measurements.feature)
+- [A Story with pictures is saved through the site](story-save-keeps-pictures.feature)
 
 ## Assignments hand work between responsibilities
 
@@ -83,6 +84,9 @@ A Story that needs a cover or a figure cannot publish without it, and every pict
 - [Illustration is a checklist step and a publish gate](story-illustration.feature)
 - [The Illustration lifecycle is data](illustration-lifecycle.feature)
 - [One table of image operations that every front end is generated from](image-operations.feature)
+- [An editor brings a picture in with sign-in only, with its dark twin and its credit](image-upload-candidates.feature)
+- [An agent brings a picture in from a web address, which the image function fetches safely](image-candidate-from-url.feature)
+- [An editor puts a candidate picture on a Story as its cover or an inline picture with sign-in only, and takes it off again](image-apply-signed-in.feature)
 - [The image operations have one door](image-door.feature)
 - [The exact request to the image model is shown before anything is made](image-prompt-preview.feature)
 - [Pictures are generated only where a person approved spending](image-generate.feature)

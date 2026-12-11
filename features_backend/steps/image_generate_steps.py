@@ -13,7 +13,8 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
 
 from papyrus_content.images.candidates import InMemoryCandidateStore  # noqa: E402
 from papyrus_content.images.generation import generation_handlers  # noqa: E402
-from papyrus_content.images.generation_fakes import FakeMedia, FakeStories  # noqa: E402
+from papyrus_content.images.apply import apply_handlers  # noqa: E402
+from papyrus_content.images.generation_fakes import ClientStoryVersions, FakePlacer, FakeStoryVersions  # noqa: E402
 from papyrus_content.images.handlers import HANDLERS, Caller, execute  # noqa: E402
 from papyrus_content.images.profile_fakes import FakeBackend, profile_copy  # noqa: E402
 from papyrus_content.images.profile_handlers import with_client  # noqa: E402
@@ -70,20 +71,21 @@ def handlers(context):
     clock = lambda: "2026-11-10T12:00:00Z"  # noqa: E731
     if getattr(context, "persistent", False):
         from papyrus_content.images.candidate_store import ItemCandidateStore
-        from papyrus_content.images.profile_fakes import FakeFiles
-        from papyrus_content.images.story_media import StoryMediaWriter
 
         if not hasattr(context, "put_calls"):
             context.put_calls, context.deleted_objects = [], []
         files = backend(context).document_files
         context.candidate_store = ItemCandidateStore(backend(context), files, now=clock, delete_object=context.deleted_objects.append)
-        context.writer = StoryMediaWriter(backend(context), lambda path, data, kind, sha: context.put_calls.append((path, data, kind, sha)))
+        context.placer = FakePlacer()
+        context.placer.put_calls = context.put_calls
         return {**with_client(backend(context)),
-                **generation_handlers(backend(context), context.candidate_store, {"fake": context.provider}, media=context.writer, stories=context.writer, now=clock)}
+                **generation_handlers(backend(context), context.candidate_store, {"fake": context.provider}, now=clock),
+                **apply_handlers(backend(context), context.candidate_store, context.placer, ClientStoryVersions(backend(context)), now=clock)}
     if not hasattr(context, "candidate_store"):
-        context.candidate_store, context.media, context.stories = InMemoryCandidateStore(), FakeMedia(), FakeStories()
+        context.candidate_store, context.placer, context.stories = InMemoryCandidateStore(), FakePlacer(), FakeStoryVersions()
     return {**with_client(backend(context)),
-            **generation_handlers(backend(context), context.candidate_store, {"fake": context.provider}, media=context.media, stories=context.stories, now=clock)}
+            **generation_handlers(backend(context), context.candidate_store, {"fake": context.provider}, now=clock),
+            **apply_handlers(backend(context), context.candidate_store, context.placer, context.stories, now=clock)}
 
 
 def run(context, name, arguments, caller=PERSON):
@@ -376,19 +378,9 @@ def step_apply_ok(context, review):
 @then("the Story got a new version with the cover set and nothing was published")
 def step_story_saved(context):
     saved = context.stories.saved
-    assert len(saved) == 1 and saved[0]["patch"]["frontMatter"]["image"].startswith("assets/story-1/"), saved
+    assert len(saved) == 1 and saved[0]["frontMatterYaml"].startswith("image: assets/story-1/"), saved
     assert "published" not in str(saved[0]).lower()
     assert context.answer["result"]["savedVersion"]["versionNumber"] == 2
-
-
-@then("no review request was opened")
-def step_no_review(context):
-    assert context.media.review_requests == []
-
-
-@then("a review request was opened")
-def step_review(context):
-    assert len(context.media.review_requests) == 1 and context.answer["result"]["reviewRequestId"] == "review-1"
 
 
 @then('the apply is refused with "{code}"')

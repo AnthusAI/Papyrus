@@ -353,8 +353,9 @@ NEW_NAMES = {
     # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) ---
     "images:capabilities-show": ["images capabilities show"], "images:prompt-preview": ["images prompt preview"], "images:generate": ["images generate"],
     "images:candidates-list": ["images candidates list"], "images:candidates-show": ["images candidates show"], "images:candidates-select": ["images candidates select"],
-    "images:apply": ["images apply"], "images:candidates-discard": ["images candidates discard"], "images:style-resolve": ["images style resolve"], "images:style-create": ["images style create"],
+    "images:apply": ["images apply"], "images:unapply": ["images unapply"], "images:candidates-discard": ["images candidates discard"], "images:style-resolve": ["images style resolve"], "images:style-create": ["images style create"],
     "images:examples-create": ["images examples create"], "images:examples-delete": ["images examples delete"], "images:pictures-create": ["images pictures create"],
+    "images:uploads-create": ["images uploads create"], "images:candidates-create": ["images candidates create"],
     "figures:check": ["figures check"], "figures:rules-show": ["figures rules show"], "figures:primitives-show": ["figures primitives show"], "figures:design-show": ["figures design show"], "figures:render": ["figures render"],
     "figures:directive-show": ["figures directive show"], "figures:variants-create": ["figures variants create"], "figures:variants-save-revision": ["figures variants save-revision"],
     "guidelines:show": ["guidelines show"], "guidelines:resolve": ["guidelines resolve"], "guidelines:versions-list": ["guidelines versions list"], "guidelines:versions-diff": ["guidelines versions diff"],
@@ -477,19 +478,71 @@ def test_every_example_guide_and_skill_command_parses():
         try:
             return parse_command(tokenize(line), body=body, cli=cli)
         except CommandLineError:
-            return parse_command(tokenize(line), body="Text", cli=cli)   # a command that takes the text in the body (guidelines drafts check)
+            try:
+                return parse_command(tokenize(line), body="Text", cli=cli)
+            except CommandLineError:
+                return parse_command(tokenize(line), body=body, cli=True)
 
     for verb in (verb for verb in GRAMMAR if not verb.cli_function):   # a CLI-only operator verb passes its flags through unparsed
         for example in verb.examples:
-            parsed = parses(example, "Text" if verb.body else None, cli=bool(verb.cli_function))
+            parsed = parses(example, "Text" if verb.body else None, cli=bool(verb.cli_function or verb.cli_flags))
             assert isinstance(parsed, Run) and parsed.verb is verb, example
     data = resources.files("papyrus_content").joinpath("data")
-    texts = [entry.read_text(encoding="utf-8") for entry in data.joinpath("guides").iterdir()] + [data.joinpath("skills", "papyrus", "SKILL.md").read_text(encoding="utf-8")]
+    from .skills import SKILLS_DIRECTORY
+
+    texts = [entry.read_text(encoding="utf-8") for entry in data.joinpath("guides").iterdir()] + [file.read_text(encoding="utf-8") for file in sorted(SKILLS_DIRECTORY.glob("*/SKILL.md"))]
     fenced = [line for text in texts for block in re.findall(r"```\n(.*?)```", text, re.S) for line in block.splitlines() if line.startswith("papyrus ")]
     assert len(fenced) >= 15
     for line in fenced:
         parsed = parses(line, "Text" if "save-revision" in line else None)
         assert isinstance(parsed, Run) or parsed is not None, line
+
+
+def test_every_packaged_skill_names_its_folder_describes_itself_and_has_an_audience():
+    from .skills import AUDIENCES, SKILLS_DIRECTORY, front_matter, skill_names
+
+    assert len(skill_names()) >= 18
+    for folder in SKILLS_DIRECTORY.iterdir():
+        assert (folder / "SKILL.md").is_file(), folder
+        meta = front_matter(folder.name)
+        assert meta["name"] == folder.name, folder.name
+        assert str(meta["description"]).strip(), folder.name
+        assert meta["metadata"]["audience"] in AUDIENCES, folder.name
+
+
+def test_every_packaged_skill_teaches_only_commands_that_exist_and_an_editor_skill_only_editorial_ones():
+    from .skills import SKILLS_DIRECTORY, skill_names, skill_problems, skill_summary
+
+    problems = []
+    for name in skill_names():
+        audience = skill_summary(name)["audience"]
+        for file in sorted(SKILLS_DIRECTORY.joinpath(name).rglob("*.md")):
+            problems += skill_problems(name, audience, file.read_text(encoding="utf-8"))
+    assert problems == []
+
+
+def test_every_editor_skill_is_linked_from_the_repository_skills_folder_into_the_package():
+    from pathlib import Path
+
+    from .skills import SKILLS_DIRECTORY, list_skills
+
+    linked = Path(__file__).resolve().parents[2] / ".agents" / "skills"
+    for item in list_skills({"editor"}):
+        if item["name"] == "papyrus":
+            continue
+        link = linked / item["name"]
+        assert link.is_symlink() and link.resolve() == (SKILLS_DIRECTORY / item["name"]).resolve(), item["name"]
+
+
+def test_skill_directory_answers_with_the_folder_and_refuses_an_unknown_or_path_like_name():
+    import pytest
+
+    from .skills import SKILLS_DIRECTORY, UnknownSkill, skill_directory
+
+    assert skill_directory("citation-check") == SKILLS_DIRECTORY / "citation-check"
+    for name in ("no-such-skill", "../skills", "citation-check/../figures", ""):
+        with pytest.raises(UnknownSkill):
+            skill_directory(name)
 
 
 # --- automation and distribution (PPY-50ce3b) ---------------------------------------------------------------------------------------------------
@@ -525,18 +578,20 @@ def test_the_images_figures_guidelines_and_system_groups_are_in_the_grammar():
 
 def test_every_built_image_and_guideline_operation_has_one_verb_and_unbuilt_ones_none():
     from .command_registry import BY_PATH
-    from .images.generation_binding import OPERATION_METHODS
+    from .images.apply_door import APPLY_OPERATIONS
+    from .images.generation_binding import OPERATION_METHODS, UPLOAD_METHODS
     from .images.operations import OPERATIONS
     from .images.profile_handlers import PROFILE_HANDLERS
 
     built = {item.name for item in OPERATIONS if item.group in ("images", "guidelines")
-             and (item.name in PROFILE_HANDLERS or item.name in OPERATION_METHODS or item.group == "guidelines")}
+             and (item.name in PROFILE_HANDLERS or item.name in OPERATION_METHODS or item.name in UPLOAD_METHODS or item.name in APPLY_OPERATIONS or item.group == "guidelines")}
     unbuilt = {item.name for item in OPERATIONS if item.group == "images"} - built
-    assert unbuilt == {"image_brief_draft", "image_search", "image_figure_add", "image_list", "image_retry", "image_iterate", "image_unapply", "image_review", "image_review_queue"}
+    assert unbuilt == {"image_brief_draft", "image_search", "image_list", "image_retry", "image_iterate", "image_review", "image_review_queue"}
     # The verb each built operation runs: image_profile_get/diff/save/history are guidelines show/diff/save-version/list-versions with --kind image.
     VERB_OF = {"image_capabilities": "images capabilities show", "image_prompt_preview": "images prompt preview", "image_generate": "images generate",
-               "image_round_get": "images candidates list", "image_candidate_get": "images candidates show", "image_select": "images candidates select", "image_apply": "images apply",
-               "image_discard": "images candidates discard", "image_profile_resolve": "images style resolve", "image_profile_init": "images style create",
+               "image_round_get": "images candidates list", "image_candidate_get": "images candidates show", "image_select": "images candidates select", "image_apply": "images apply", "image_unapply": "images unapply",
+               "image_discard": "images candidates discard", "image_upload_create": "images uploads create", "image_candidate_add": "images candidates create",
+               "image_figure_add": "images candidates create", "image_profile_resolve": "images style resolve", "image_profile_init": "images style create",
                "image_profile_example_add": "images examples create", "image_profile_example_remove": "images examples delete",
                "image_profile_get": "guidelines show", "image_profile_diff": "guidelines versions diff", "image_profile_save": "guidelines save-revision",
                "image_profile_history": "guidelines versions list", "guidelines_get": "guidelines show", "guidelines_resolve": "guidelines resolve",
@@ -773,6 +828,7 @@ DOMAIN_VERBS = {
     "suggest": "propose, never decide: links, a rating, a time, a rewrite",
     "suppress": "hide a Story's history on purpose",
     "undo": "take a run's writes back",
+    "unapply": "take an applied picture off a Story and put back what it replaced: the opposite of apply",
     "unlock": "let the system choose a pinned block again",
     "wake": "start a waiting run now",
     "withdraw": "pull back a posted Announcement",
@@ -805,3 +861,13 @@ def test_every_domain_verb_is_used_and_has_a_reason():
 def test_the_same_action_has_the_same_verb_in_every_group():
     saves = sorted(verb.words for verb in _editorial_or_system_read_verbs() if verb.verb.startswith("save-") or verb.verb in {"save", "draft"})
     assert all(words.split()[-1] == "save-revision" for words in saves), saves
+
+
+def test_the_papyrus_tool_description_and_the_server_instructions_name_skills_list_next_to_guide_list():
+    from pathlib import Path
+
+    from .mcp_tools import PAPYRUS_DESCRIPTION
+
+    assert "`guide --list` lists workflow recipes and `skills list` the skills you can load" in PAPYRUS_DESCRIPTION
+    transport = (Path(__file__).resolve().parents[2] / "lib" / "mcp" / "transport.ts").read_text(encoding="utf-8")
+    assert "`guide --list` lists the workflow guides and `skills list` the skills you can load" in transport

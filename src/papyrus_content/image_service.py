@@ -88,6 +88,38 @@ def announcement_write_door_operations() -> tuple[str, ...]:
     return DOOR_WRITE_OPERATIONS
 
 
+PICTURE_OPERATIONS = ("image_candidate_add",)
+
+
+def _declared(payload: Any) -> tuple[Any, str, dict | None]:
+    """The input without the reserved ``declared`` entry, and what the caller said it came through and which agent it is (images/image_function.py). Labels only: who is asking comes from the identity."""
+    from .images.image_function import DECLARED_KEY, THROUGH
+    from .story_provenance import AI_FIELDS
+
+    if not isinstance(payload, dict):
+        return payload, "", None
+    rest = dict(payload)
+    declared = rest.pop(DECLARED_KEY, None)
+    declared = declared if isinstance(declared, dict) else {}
+    provenance = declared.get("provenance")
+    kept = {key: str(provenance[key])[:100] for key in ("actorKind", *AI_FIELDS) if isinstance(provenance, dict) and isinstance(provenance.get(key), str)}
+    return rest, declared.get("through") if declared.get("through") in THROUGH else "", kept or None
+
+
+def _run_picture_operation(name: str, payload: Any, caller: Caller, client: Any, files: Any, fetcher: Any) -> dict:
+    from dataclasses import replace
+
+    from .images.candidate_store import ItemCandidateStore
+    from .images.uploads import PictureUploads
+    from .story_provenance import editing_as
+
+    payload, through, provenance = _declared(payload)
+    store = ItemCandidateStore(client, files)
+    handlers = {"image_candidate_add": PictureUploads(client, store, guideline_files=files, fetcher=fetcher).candidate_add}
+    with editing_as(provenance):
+        return execute(name, payload, replace(caller, through=through), handlers)
+
+
 def default_client_factory(env: Any) -> Callable[[], Any]:
     def factory():
         os.environ.setdefault("PAPYRUS_GRAPHQL_AUTH", "iam")   # the function's own role signs the call
@@ -123,12 +155,39 @@ def site_delivery_timers(env: Any) -> Any:
         return None
 
 
+APPLY_OPERATION_NAMES = ("image_apply", "image_unapply")
+APPLY_THROUGH = {"cli-session": "cli", "mcp-session": "mcp", "newsroom-session": "newsroom"}
+
+
+def _apply_operation(name: str, payload: Any, identity: dict, caller: Caller, env: Any, client: Any, files: Any, apply_collaborators: dict) -> dict:
+    """``image_apply`` and ``image_unapply``: run with this function's own rights for the person the token names. Who they are and through what (the command line, the hosted tools or the
+    newsroom) is read from the token's sign-in client, and the declared provenance is verified against it, exactly as a Story save's is."""
+    from dataclasses import replace
+
+    from .curation_caller import classify_caller
+    from .images.apply_server import apply_handlers_for_function
+    from .story_provenance import editing_as, verified_declaration
+
+    lane = classify_caller(identity, env)
+    through = APPLY_THROUGH.get(lane.lane)
+    if through is None or not isinstance(payload, dict):
+        return error_envelope(name, "not_authorized", "This sign-in is not one that may put a picture on a Story.")
+    try:
+        actor = verified_declaration(payload.pop("provenance", None), lane=lane.lane, subject=lane.sub, client=client)
+    except ValueError as problem:
+        return error_envelope(name, "invalid_input", str(problem), details={"path": "provenance"})
+    handlers = apply_handlers_for_function(client, files, env, **apply_collaborators)
+    with editing_as(actor):
+        return execute(name, payload, replace(caller, kind="agent" if actor["actorKind"] == "agent" else "person", through=through), handlers)
+
+
 def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | None = None, files_factory: Callable[[Any], Any] | None = None,
            delivery_files_factory: Callable[[Any], Any] | None = None, delivery_timers_factory: Callable[[], Any] | None = None,
-           opportunity_dispatch: Callable[..., Any] | None = None) -> dict:
+           opportunity_dispatch: Callable[..., Any] | None = None, picture_fetcher: Any = None, apply_collaborators: dict | None = None) -> dict:
     """AppSync resolver entry for the four door fields. Returns the envelope as the field's JSON.
 
-    ``files_factory(client)`` supplies where guideline documents are kept (S3 by default); tests pass an in-memory one. ``delivery_timers_factory()`` supplies the site's
+    ``files_factory(client)`` supplies where guideline documents are kept (S3 by default); tests pass an in-memory one. ``apply_collaborators`` gives tests the media placer and the Story
+    versions apply writes with (by default the site's media bucket and Story table named by this function's environment). ``delivery_timers_factory()`` supplies the site's
     follow-up timers for the announcements write door: by default the ones this function's environment names, and none when a test gives its own client."""
     env = os.environ if env is None else env
     identity = event.get("identity") or {}
@@ -178,6 +237,10 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
             from .announcements.list_handlers import with_client as announcements_with_client
 
             return execute(name, payload, caller, announcements_with_client(client, guideline_files=files, delivery_files=delivery_files_factory(client) if delivery_files_factory else None))
+        if name in PICTURE_OPERATIONS:
+            return _run_picture_operation(name, payload, caller, client, files, picture_fetcher)
+        if name in APPLY_OPERATION_NAMES:
+            return _apply_operation(name, payload, identity, caller, env, client, files, apply_collaborators or {})
         return execute(name, payload, caller, with_client(client, section_fields=SECTION_STYLE_FIELD, files=files))
     except Exception as error:   # the browser gets a state; the cause goes to the log: its type and its message, which names a missing module (a module the bundle does not carry)
         LOG.error("image operation failed: %s %s: %s", name, type(error).__name__, str(error)[:300])

@@ -30,6 +30,10 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   "Query/fields/listSemanticRelationsBySubjectState",
   "Query/fields/getItem",
   "Query/fields/getReviewRequest",
+  // Putting a picture on a Story (PPY-c0f89e): the pictures a version holds, and the signed-in person's public handle for the version's provenance.
+  "Query/fields/listMediaAssetsByItemAndSortKey",
+  "Query/fields/listUserIdentitiesByCognitoSub",
+  "Query/fields/getUserProfile",
   // The announcements write door: one Delivery read and its review changed (a person's approval), with the row's own revision as the condition.
   "Query/fields/getDelivery",
   "Mutation/fields/updateDelivery",
@@ -45,11 +49,32 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   "Mutation/fields/createItem",
   "Mutation/fields/updateItem",
   "Mutation/fields/createModelAttachment",
+  // A picture brought in from a web address (PPY-24a00d): the Story or Reference it is for is read, and the candidate is written with the Item, attachment and payload grants above.
+  "Query/fields/getReference",
+  "Query/fields/listReferencesByLineageAndVersion",
 ];
 
-/** Guideline documents are the only files this function touches: the payloads of Item versions. Nothing else in the bucket is reachable. */
+/**
+ * The payloads of Item versions are the only files this function touches: guideline documents and, for a picture brought in from a web address (`images candidates create --url`, PPY-24a00d), the
+ * candidate picture, which is private and never under `media/`. Nothing else in the bucket is reachable, and no new permission was needed for the fetch: it is outbound HTTPS from a function that
+ * is not in a private network, to public addresses only (`src/papyrus_content/images/safe_fetch.py`), and the bytes are written here with this same grant.
+ */
 export const IMAGE_SERVICE_BUCKET_PREFIX = "newsroom/payloads/item/";
 export const IMAGE_SERVICE_BUCKET_ACTIONS = ["s3:GetObject", "s3:PutObject"];
+
+/**
+ * Apply copies a candidate's file into the site's media (PPY-c0f89e): this is the one function that writes `media/assets/*` for a Story picture. It reads a key to see what it holds (a name
+ * that holds other content is numbered, the same content keeps its path) and writes only a key nothing holds (a conditional put); it never deletes. The candidate's file is read through
+ * the payload prefix above.
+ */
+export const IMAGE_SERVICE_MEDIA_PREFIX = "media/assets/";
+export const IMAGE_SERVICE_MEDIA_ACTIONS = ["s3:GetObject", "s3:PutObject"];
+
+/**
+ * What apply needs to save the Story's next version in one conditional transaction, handed in by the site backend, which owns the tables, the Story activity table and the sign-in client
+ * ids: the same wiring the stories commands have in content-actions, so the two never differ.
+ */
+export type ImageServiceStoryWriting = (lambda: LambdaFunction) => void;
 
 /**
  * Where the announcements write door sets a Delivery's follow-up timer (PPY-e2829f): a person's review change, release, edit or unlock moves the Delivery's due time, and its
@@ -65,7 +90,7 @@ export type ImageServiceFollowUps = { brandId: string; tenantId: string };
 export type ImageServiceCorrections = { openAiKeyParameter?: string; siteOrigin?: string };
 
 /** The function's environment: the site's own API, and (for a correction's checks) the name of the model key's parameter, which it reads with its own role and never stores. */
-export function wireImageService(backend: any, followUps?: ImageServiceFollowUps, corrections: ImageServiceCorrections = {}): void {
+export function wireImageService(backend: any, followUps?: ImageServiceFollowUps, corrections: ImageServiceCorrections = {}, storyWriting?: ImageServiceStoryWriting): void {
   const lambda = backend.imageService.resources.lambda as LambdaFunction;
   connectToSiteApi(lambda, backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string);
   // Read and write of the guideline documents, on the payload prefix of Item versions only (the role, not a bucket policy, as the other functions do it,
@@ -78,6 +103,14 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
       resources: [`${bucket.bucketArn}/${IMAGE_SERVICE_BUCKET_PREFIX}*`],
     }),
   );
+  lambda.addToRolePolicy(
+    new PolicyStatement({
+      effect: Effect.ALLOW,
+      actions: IMAGE_SERVICE_MEDIA_ACTIONS,
+      resources: [`${bucket.bucketArn}/${IMAGE_SERVICE_MEDIA_PREFIX}*`],
+    }),
+  );
+  if (storyWriting) storyWriting(lambda);
   setModelKeyParameter(lambda, corrections.openAiKeyParameter);
   if (corrections.openAiKeyParameter !== undefined) {
     const stack = Stack.of(lambda);

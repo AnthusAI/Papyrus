@@ -185,7 +185,7 @@ def _principal(verb: Verb, choice, arguments: dict[str, Any]):
         subject = enrolled_person(choice.config.publication)
     # An editorial verb never takes an operator branch, so the CLI and the hosted tool give the same result; only the operator-only flags a verb lists
     # in cli_flags (checked against the operator schema) make the principal an operator's.
-    uses_operator_flags = bool(arguments) and any(name in arguments for name in verb.cli_flags)
+    uses_operator_flags = bool(arguments) and any(name in arguments for name in verb.cli_flags if name not in verb.local_inputs)
     return Principal("staff", subject or "cli", is_operator=(operator and verb.lane != EDITORIAL) or uses_operator_flags)
 
 
@@ -201,6 +201,8 @@ def _staff(client, verb: Verb):
     staff = StaffReads(client, single_publication=declared, decides_as_signed_in_person=signed_in)
     # --- PPY-9ee137, PPY-7f1d9e: whether the signed-in token puts the person in the site's admin group (guidelines are saved, and the system is read, by it) ---
     staff.site_admin = _signed_in_admin(client)
+    staff.skill_audiences = frozenset({"editor", "agent"})   # the command line lists the skills for procedure agents too; a connector lists editors' only
+    staff.through = "cli"
     # --- end PPY-9ee137, PPY-7f1d9e ---
     if verb.route == "sites:list":
         from .navigation_commands import cli_site_entries
@@ -295,7 +297,9 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     client = client or (None if verb.local else graphql_authoring.create_authoring_client()[0])   # a local verb runs with no site and no sign-in
     try:
         with editing_as(actor), request_meter.run(f"cli:{verb.words}", units=request_meter.cli_units(tokens), emit="stderr"):
-            result = run_command(principal, verb, parsed.arguments, staff=_staff(client, verb))
+            staff = _staff(client, verb)
+            staff.local_inputs = {name: parsed.arguments.pop(name) for name in verb.local_inputs if name in parsed.arguments}
+            result = run_command(principal, verb, parsed.arguments, staff=staff)
     except ToolForbidden as error:
         raise _failure("forbidden", str(error), verb) from None
     except ToolError as error:

@@ -182,7 +182,7 @@ def test_the_pipeline_may_manage_that_one_runtime_and_its_stack():
     assert roles_text.count("stack/papyrus-agent-runtime/*") == 3
 
 
-def test_the_release_feeds_the_runtime_from_the_runner_and_monitoring_stacks_and_holds_it():
+def test_the_release_feeds_the_runtime_from_the_runner_and_monitoring_stacks_and_names_no_site():
     stacks = {stack["name"]: stack for stack in json.loads((PIPELINE / "stacks.json").read_text(encoding="utf-8"))["stacks"]}
     names = list(stacks)
     runtime = stacks["papyrus-agent-runtime"]
@@ -192,7 +192,7 @@ def test_the_release_feeds_the_runtime_from_the_runner_and_monitoring_stacks_and
     assert runtime["parameters"]["RunnerRoleArn"] == {"fromStackOutput": {"stack": "papyrus-procedure-runner", "output": "RunnerRoleArn"}}
     assert runtime["parameters"]["CodeBucket"] == {"fromStackOutput": {"stack": "papyrus-monitoring", "output": "CodeBucketName"}}
     assert runtime["parameters"]["Sites"] == "", "no site runs on AgentCore until a pull request names one"
-    assert stack_deploy.held_reason(runtime).startswith("PPY-df594e")
+    assert stack_deploy.held_reason(runtime) == "", "Ryan gave the go on 2026-12-11: the release creates the runtime"
     declared = set(template(RUNTIME_TEMPLATE)["Parameters"])
     assert declared == set(runtime["parameters"]) | {"CodeKey"}
     assert all(any(name == path or name.startswith(path) for path in runtime["paths"]) for name in build_package.tracked_inputs())

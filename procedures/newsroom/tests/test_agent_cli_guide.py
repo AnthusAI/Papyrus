@@ -262,7 +262,7 @@ def test_the_docs_and_skills_point_to_the_guide():
     pointers = [
         REPO / "AGENTS.md",
         REPO / "docs" / "operator-cli.md",
-        *sorted((REPO / ".claude" / "skills").glob("*/SKILL.md")),
+        *(path for path in sorted((REPO / ".claude" / "skills").glob("*/SKILL.md")) if "`papyrus " in path.read_text(encoding="utf-8")),   # a skill that teaches papyrus commands
     ]
     for path in pointers:
         text = path.read_text(encoding="utf-8")

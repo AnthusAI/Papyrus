@@ -17,10 +17,17 @@
       "text": "2026-12-11: the safe fetch this story needs is planned once, as PPY-24a00d in epic PPY-83bba1 (images candidates create --url). This story then adds the rewrite of a Story's existing outside pictures and the bulk form.",
       "created_at": "2026-12-11T09:41:09.785267Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e2ab6594-479b-4013-8788-59b4e9b69d10",
+      "author": "home",
+      "text": "The SSRF-safe fetch now exists: src/papyrus_content/images/safe_fetch.py (#2481, PPY-24a00d). Localising external pictures should reuse it, not write another.",
+      "created_at": "2026-12-11T11:53:18.291763Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-08T21:31:31.771555Z",
-  "updated_at": "2026-12-11T09:41:09.785544Z",
+  "updated_at": "2026-12-11T11:53:18.291999Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

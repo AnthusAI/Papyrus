@@ -42,7 +42,9 @@ def adopt(client, caller: Caller, automation_id: str, responsibility: str, *, ap
     if not row:
         raise AutomationError(f"automation {automation_id} does not exist.")
     existing = read_record(row)
-    current = existing.get("responsibility")
+    # The row's own value is the adoption the runner reads. read_record fills in a registered definition's responsibility for display, so
+    # comparing against it would report a registered but never-adopted automation as "already adopted" and write nothing (PPY-0b0f90).
+    current = row.get("responsibility") or None
     if current and current != responsibility:
         raise AutomationError(f"automation {automation_id} is already adopted as {current}; it is not changed to {responsibility}.")
     result = {"automationId": automation_id, "responsibility": responsibility, "was": current, "changed": current != responsibility,

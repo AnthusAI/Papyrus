@@ -72,7 +72,7 @@ export function createMcpHandler<P>(deps: McpDependencies<P>) {
         case "initialize": {
           if (typeof params.protocolVersion !== "string" || !object(params.capabilities) || !object(params.clientInfo)) return error(id, -32602, "Invalid params");
           result = { protocolVersion: versions.includes(params.protocolVersion) ? params.protocolVersion : versions[0], capabilities: { tools: {}, ...(deps.listResources && deps.readResource ? { resources: {} } : {}) }, serverInfo: { name: "papyrus", version: "1.0.0" },
-            instructions: "Declare who is invoking tools on reads and writes. Configure X-Papyrus-Provenance as a JSON object on your connection, or pass provenance in each call. Use papyrus guide provenance for examples." };
+            instructions: "Declare who is invoking tools on reads and writes. Configure X-Papyrus-Provenance as a JSON object on your connection, or pass provenance in each call. Use papyrus guide provenance for examples. `guide --list` lists the workflow guides and `skills list` the skills you can load." };
           break;
         }
         case "ping": result = {}; break;

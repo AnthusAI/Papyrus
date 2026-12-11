@@ -3,7 +3,7 @@
   "title": "Skills live once, in the package: skills list and skills show on the CLI and MCP",
   "description": "## Goal\nEach skill exists once. Editors' sessions (MCP and CLI) and procedure agents read the same file from the package. Decision 1 of the epic has the reasoning.\n\n## Change\n- Home: `src/papyrus_content/data/skills/<name>/SKILL.md` (plus supporting files). Move the editor and procedure-agent skills there from `skills/` and `.agents/skills/`. Delete the top-level `skills/` folder. Repository-only skills stay in `.agents/skills/`. For each moved editor skill, `.agents/skills/<name>` is a link into the package folder. Update every path that names an old location (`newsroom_process.py`, AGENTS.md, docs). No aliases.\n- Frontmatter: `metadata.audience: editor | agent` on every packaged skill (the split in the epic's question 2, once Ryan confirms).\n- Grammar: read verbs `skills list` and `skills show <name> [--file <relative path>]`, editorial lane, served on the CLI and on `papyrus`. `list` prints name, description and audience; over MCP it lists `editor` skills only. `show` prints SKILL.md, or one supporting file.\n- `skill_directory(name)` in the package returns a skill's folder, for PPY-049870 to resolve skills for procedure agents. No loader is added here.\n- The server `instructions` and the `papyrus` tool description name `skills list` next to `guide --list`.\n- Widen `test_every_example_guide_and_skill_command_parses` to every packaged skill. Add: an `editor` skill uses only editorial-lane commands that the MCP tools serve; every packaged skill has a name matching its folder, a description and an audience.\n- Threat Intelligence's own `produce-video` leaves `publications/` for the site's repository (epic question 3).\n\n## Out of scope\nThe Skills extension (`skill://`, `skills/list`, `skills/get`), a plugin, and loading skills into procedure agents (PPY-049870).\n\n## Acceptance (Gherkin: `features_backend/mcp/skills-one-source.feature`, listed in the chapter page)\n```gherkin\nFeature: Skills come from one place\n  Scenario: An editor's agent lists the skills over MCP\n    Given a staff member is connected to a site's MCP server\n    When the agent runs \"skills list\" on the papyrus tool\n    Then every skill whose audience is editor is listed with its name and description\n    And no skill whose audience is agent is listed\n\n  Scenario: The same skill text on the command line and over MCP\n    When \"papyrus skills show citation-check\" runs on the command line\n    And \"skills show citation-check\" runs on the papyrus tool\n    Then both print the same text\n    And that text is the file in the package's skills folder\n\n  Scenario: A supporting file is read by its path\n    Given a skill has a supporting file \"references/checklist.md\"\n    When the agent runs \"skills show <name> --file references/checklist.md\"\n    Then the file's text is printed\n    And a path outside the skill's folder is refused with the usage line\n\n  Scenario: An unknown skill\n    When the agent runs \"skills show no-such-skill\"\n    Then the answer is not_found and names \"skills list\"\n\n  Scenario: A skill cannot teach a command that does not exist\n    Given a packaged skill contains the line \"papyrus references aprove ref-1\"\n    When the skill checks run\n    Then they fail and name the skill and the line\n\n  Scenario: An editor skill cannot use an operator command\n    Given a skill whose audience is editor contains a \"papyrus system\" command that MCP does not serve\n    When the skill checks run\n    Then they fail and name the skill and the command\n\n  Scenario: No skill exists twice\n    When the repository is searched for SKILL.md files\n    Then each skill name is found in exactly one real folder\n    And the top-level skills folder does not exist\n```\n\n## Docs\n- `docs/mcp.md` and `docs/operator-cli.md`: the `skills` verbs (from the registry, as the other verbs are).\n- AGENTS.md map: where skills live and the audience rule.\n- p.apyr.us: a feature page \"Skills your agent can load\" (papyrus-web), linked from the MCP page, with Shipped as the live example.\n\n## Done when\nMerged to develop with the feature file passing, `poetry run pytest src/papyrus_content/command_registry_test.py` green, and PPY-049870 notes the function to call.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,25 @@
     "mcp"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b553cd0a-2cce-42d7-a56f-ef13280c6c7a",
+      "author": "home",
+      "text": "Implemented on branch feat/skills-live-once-ppy-41bb26, PR https://github.com/AnthusAI/Papyrus/pull/2478 (not merged, not released). Skills moved into src/papyrus_content/data/skills, skills list and skills show added on the CLI and papyrus tool, skills-one-source.feature passes, registry tests green. Open: the p.apyr.us page 'Skills your agent can load' (papyrus-web), and the Threat Intelligence site repository must take its own produce-video skill (text in git history at f269daebf). PPY-049870 calls skill_directory(name) in papyrus_content/skills.py.",
+      "created_at": "2026-12-11T10:01:44.505401Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "484533f4-8f75-455c-9b93-5fd885980663",
+      "author": "home",
+      "text": "Merged to develop; ships next release.",
+      "created_at": "2026-12-11T10:59:44.385856Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T09:22:58.386511Z",
-  "updated_at": "2026-12-11T09:32:01.917549Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T10:59:44.538776Z",
+  "closed_at": "2026-12-11T10:59:44.538741Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

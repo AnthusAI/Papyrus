@@ -12,6 +12,84 @@ Example add and remove are step 3. The newsroom and MCP reach the same operation
 On the command line the profile operations run on the signed-in lane (`papyrus login`): each call acts as the person who signed in, so the backend applies their own rights.
 An agent (`PAPYRUS_ACTOR_KIND=agent`) may save a style document but not change a binding constraint, which needs a person who is an admin.
 
+## Bringing a picture in with sign-in only (PPY-99b0d1)
+
+An editor, or an agent working for one, brings a picture in as a candidate for a Story or Reference with only a sign-in: no AWS credentials, and nothing written to the site's media.
+`image_upload_create` (`papyrus images uploads create`) answers with a private upload address; the caller puts the file's bytes there; `image_candidate_add`
+(`papyrus images candidates create`) completes the upload and records an ImageCandidate with origin `upload`. With `--figure figure.json` the same command records a drawn figure
+(`image_figure_add`, origin `figure`). On the command line only, `--file` and `--dark-file` do the address, the `PUT` and the candidate in one command; the hosted tools never take a
+file path. The exact commands for a file, an address and a figure are in `papyrus guide add-a-picture`.
+
+- **The address** is the existing attachment upload (`amplify/functions/model-attachment-upload`, role `image_candidate_file`): a private key built from the Story and the file's SHA-256,
+  signed for the media type and the length, good for ten minutes. Nothing here holds a storage permission: the caller's own token makes every call, and the upload function checks the stored
+  length and SHA-256 when the upload is completed.
+- **The stored bytes decide**, never the caller (`src/papyrus_content/images/picture_checks.py`): the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG, the Story-picture set of
+  `story_images.py`), the picture must decode and stay inside the size and pixel limits, its width and height are recorded, and a dark twin's shape must be within 0.5% of the light picture's.
+  A file that fails is deleted and no candidate is recorded. The same picture brought in twice is one file and one candidate. SVG is allowed from an editor's own upload; the safe fetch of a
+  picture from a web address (below) refuses it.
+- **Provenance** is on the candidate: its origin, the person (or the agent, with the agent's declared product), what it came in through (`cli` or `mcp`), when, the SHA-256 of each file, the source
+  address, the credit and licence, and whether it is ours or a third party's. A picture that is not ours needs its credit. `papyrus images candidates show` returns it with short-lived preview
+  addresses of the picture and its dark twin.
+- **Authorization** is editor or admin, and for an agent from the `draft` rung, like `image_figure_add`. Another publication's Story is `not_found` and no address is issued.
+- **The size limit** is one constant (`src/papyrus_content/picture_limits.py`, mirrored by `lib/images/picture-limits.ts`), used by the newsroom's Insert image, the example pictures, the upload
+  function and these operations. It stays 10 MB, with the measurement written beside it: the renditions function's memory is set by decoded pixels (about 18 MB for each megapixel), not by file
+  size, so the pixels are capped too, at 100 million, and a side at WebP's 16,383.
+
+### A picture from a web address (PPY-24a00d)
+
+An agent that holds an address and not a file runs `papyrus images candidates create --story L --image-type K --url A [--dark-url A2] --credit T [--licence T]`: the same `image_candidate_add`
+operation, with origin `url`. The server fetches the address into the private candidate prefix, judges the bytes with the checks above and records the candidate with the address as its
+`sourceUrl`. The fetch is one module, `src/papyrus_content/images/safe_fetch.py`, which the localising of a Story's outside pictures (PPY-f1e4c4) uses as well. It runs in the image-service
+function (`amplify/functions/image-service/`) and never in the tools function: on the command line and on the hosted tools the operation is sent through the `imageWrite` door with the
+person's own token, and the function runs it as that person. The function needs no new permission: it writes the bytes under the payload prefix it already holds
+(`newsroom/payloads/item/`), and it reaches the public internet because it is not in a private network. It carries Pillow to decode the picture before anything is stored, and 3,008 MB of memory,
+which is what decoding a picture of the 100 million pixel limit costs. The picture needs a credit, and the address is recorded as its source, so `--ours` and `--source-url` do not go with `--url`. The tool records
+the licence text it is given and decides nothing about copyright. The same address fetched twice with the same bytes is one candidate. `--dry-run` fetches nothing: it answers with the addresses it
+would fetch and the candidate prefix, and refuses what can be refused without the network.
+
+#### What the fetch refuses
+
+- **Anything but https.** `http`, `ftp` and every other scheme, an address with a user name or password (no credentials are sent), and any port but 443.
+- **Any host that is not public.** The name is resolved once for each address the fetch visits, and every address it gives must be public: IPv4 and IPv6, written as a number or as a name, and
+  an IPv4 address inside an IPv6 one (mapped, NAT64, 6to4) counts as the IPv4 address. Refused are loopback, private (RFC 1918 and unique local), link-local (the metadata address 169.254.169.254 is
+  in it), carrier-grade NAT, multicast, unspecified, documentation, benchmarking, reserved and the other special-use ranges of RFC 6890 and its IPv6 counterpart (`REFUSED_RANGES` in the module).
+  A name with even one such address is refused whole. The connection then goes to an address that was checked, with the host name only for TLS, so a second lookup cannot change the target.
+- **A redirect to any of the above.** Every redirect goes through the same checks before anything is requested from it. A repeated address is a loop and is refused. At most three redirects are
+  followed: a picture is a hop or two from its host (a moved file, then a CDN), and each further hop is another host to resolve and wait for inside the ten second deadline.
+- **A body over the size limit.** The body is streamed and reading stops at 10 MB; the declared length is not trusted. The picture must still pass the decode, pixel and side limits above.
+- **A type that is not a picture.** The type is read from the bytes, never from the server's `Content-Type`: an HTML page labelled `image/jpeg` is refused, and a JPEG labelled `text/html` is taken.
+- **SVG.** A stranger's SVG can carry script, so none is taken from an address. Download it, look at it and bring it in as a file, which stays allowed.
+- **A slow or silent server.** Five seconds for each read and ten for the whole fetch.
+- **A picture with no credit**, or one marked `--ours`: a picture from the web is somebody else's.
+
+Nothing is sent but a plain client name (`PapyrusPictureFetch/1`): no cookies, no credentials, no referrer, no forwarded headers, and nothing the server sets is kept. A refusal stores nothing.
+
+## Putting a picture on a Story with sign-in only (PPY-c0f89e)
+
+`image_apply` (`papyrus images apply`) and `image_unapply` (`papyrus images unapply`) run in the image function for every caller: the newsroom, the command line and the hosted tools.
+The caller needs only their sign-in. The command line and the tools function send one `imageWrite` call with the person's own token (`src/papyrus_content/images/apply_door.py`);
+the function (`apply.py`, `apply_server.py`) copies the candidate's file, and its dark twin, from the private candidate prefix to `media/<srcPath>`, and saves the Story's next version.
+It never publishes: the copy raises the storage event the renditions function already answers.
+
+- **Where the file goes.** `story_images.src_path_for` names it from the Story's slug and the candidate's original file name (`assets/<slug>/cover.png`) and `renditions.media_key_for_source`
+  makes the key, the one place a picture's key is built. A name that holds other content is numbered `-2`, `-3`; a key is written only if nothing holds it (a conditional put), so a file is never
+  overwritten, and the same content keeps its path. If the copy succeeds and the save is refused (the Story moved on between the read and the save), the copied file stays: it is named by its content,
+  a retry reuses it and no row points at it.
+- **One conditional save.** The new Item version, the superseding of the current one, its activity event and the `MediaAsset` rows of every picture it names (the new ones and those carried forward
+  from earlier versions) are one DynamoDB transaction (`mcp_story_transaction.py`), conditional on the current version. A stale `--version-id` is `stale_version` and changes nothing.
+- **What a cover and an inline picture do.** `--use cover` sets front matter `image` (and `imageDark`), `imageAlt` and the `coverImage` record, clears the older card pictures, makes an `ogImage` that
+  named the old cover follow the new one, and puts the picture's `::image` line where the earlier cover's line was (or above the body). `--use inline` adds an `::image{src srcDark alt caption credit}` line.
+  The cover row records what it replaced (the front matter values and the body line), which is what `images unapply` puts back; an inline picture's line is taken out.
+- **Credit.** The credit comes from the candidate: a third-party picture is applied with its credit, our own figure with none. A candidate that is not ours and has no credit is refused. A site that
+  requires dark figures (the design system's `requireDarkFigures`) refuses a figure with no dark twin, as the folder command does.
+- **Provenance and review.** The `MediaAsset` row records the candidate's origin, who brought it in and through what, who applied it, through what and which agent (read from the token's sign-in client
+  and the verified provenance declaration, as a Story save's are), the SHA-256, the source address, the credit and licence, and the review state: `human-verified` only when a person who looked says so
+  with `--reviewed`, otherwise `unreviewed`, with the site's `imageReview` setting beside it. An agent's apply is never `human-verified`.
+- **Permissions** (`amplify/functions/image-service/wire.ts`, `amplify/site-backend.ts`): the image function holds `GetObject` and `PutObject` on `media/assets/*` (it reads a key to see what it holds,
+  and deletes nothing) and read on the candidate prefix, the Story tables' transaction rights and the sign-in client ids. The hosted tools function holds no storage write at all
+  (`scripts/picture-storage-grants.ts` prints both grants from the real wiring, and `test-mcp-tools-infra.ts` and `test-image-service-backend.ts` assert them). The function carries the stories commands'
+  Python requirements (the Markus library derives the body) and the memory the web-address fetch needs (3,008 MB).
+
 <!-- generated:image-operations -->
 <!-- Generated from src/papyrus_content/images/operations.py. Do not edit by hand; run scripts/generate-image-operations.py. -->
 
@@ -32,17 +110,19 @@ An agent (`PAPYRUS_ACTOR_KIND=agent`) may save a style document but not change a
 | [`image_prompt_preview`](#image-prompt-preview) | `papyrus images prompt preview` | read | Show exactly what would be asked of the image model, and what it would cost, without making anything. |
 | [`image_search`](#image-search) | `papyrus images (no command offers it yet)` | read | Find stock pictures for a Story, four at a time. |
 | [`image_generate`](#image-generate) | `papyrus images generate` | spend | Make pictures from a brief in the publication's style. The pictures arrive later. |
-| [`image_figure_add`](#image-figure-add) | `papyrus images (no command offers it yet)` | write | Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing. |
+| [`image_figure_add`](#image-figure-add) | `papyrus images candidates create --figure PATH` | write | Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing. |
+| [`image_upload_create`](#image-upload-create) | `papyrus images uploads create` | write | Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet. |
+| [`image_candidate_add`](#image-candidate-add) | `papyrus images candidates create` | write | Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first. |
 | [`image_round_get`](#image-round-get) | `papyrus images candidates list` | read | Read a round of pictures and say whether they are all done. |
 | [`image_candidate_get`](#image-candidate-get) | `papyrus images candidates show` | read | Read one picture's full record, with a short-lived preview address. |
 | [`image_list`](#image-list) | `papyrus images (no command offers it yet)` | read | List the rounds and pictures made for a Story or Reference, newest first. |
 | [`image_retry`](#image-retry) | `papyrus images (no command offers it yet)` | spend | Make a new picture to replace one that failed. The ones that worked stay. |
 | [`image_iterate`](#image-iterate) | `papyrus images (no command offers it yet)` | spend | Make new pictures from one you have, with an instruction such as 'less busy'. |
 | [`image_select`](#image-select) | `papyrus images candidates select` | write | Record a picture as the pick. It changes no Story and is not approval. |
-| [`image_unapply`](#image-unapply) | `papyrus images (no command offers it yet)` | write | Undo an applied picture: the Story gets a new version with the old cover or the placeholder back. |
+| [`image_unapply`](#image-unapply) | `papyrus images unapply` | write | Undo an applied picture: the Story gets a newer version with the cover it replaced, or no cover, or the inline picture taken out. |
 | [`image_review`](#image-review) | `papyrus images (no command offers it yet)` | write | Keep or remove a picture that was added without a person looking at it. Only a person may. |
 | [`image_review_queue`](#image-review-queue) | `papyrus images (no command offers it yet)` | read | List the pictures that were added without a person, oldest first. |
-| [`image_apply`](#image-apply) | `papyrus images apply` | write | Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes. |
+| [`image_apply`](#image-apply) | `papyrus images apply` | write | Put a candidate picture on a Story as its cover or an inline picture: copy it into the site's media and record where it came from. It never publishes. |
 | [`image_discard`](#image-discard) | `papyrus images candidates discard` | write | Reject a picture, or a whole round (which keeps the placeholder). The private file is deleted; the record stays. |
 
 Effect: `read` changes nothing; `write` changes records; `spend` asks an image provider to make something, which costs money and only works when the site's image generation is configured and approved. Every operation needs an editor or admin of the site; readers get none.
@@ -53,7 +133,7 @@ Every call returns one envelope. Success: `{"ok": true, "op", "publication", "re
 
 The commands print the envelope as JSON and exit 0 on success and 2 on any error. `--dry-run` on a write or spend command checks the input and prints it back as `{"dryRun": true, "input": ...}` in the result without calling anything. `--input-file PATH` gives the whole input as JSON; flags override it. A command is run as an agent unless there is positive evidence of a person: an interactive terminal on standard input, no `PAPYRUS_ACTOR_KIND=agent`, and none of the markers a coding-agent runtime sets (`src/papyrus_content/actor_identity.py`). A script, a CI step, a pipe or an agent's shell is an agent, so an agent that says nothing is still one; an agent may not call person-only operations and gets one picture, not a set.
 
-**Applying a picture.** `apply` requires `--alt`, written by someone who has seen the picture. A generation brief is an instruction to the image model, not a description, so alt text that is empty, equal to the brief or containing it is refused with `checks_failed`, and the Story checklist's `illustration` step stays open for a cover whose alt text is the brief. `apply` never marks a picture `human-verified` on its own: only `--reviewed`, said by a person who looked at the picture, does that (recorded with who and when). An agent passing `--reviewed` is refused with `human_required`; every other apply leaves the picture `unreviewed` and opens a review request. `images review --decision keep` is the other way, and only a person may.
+**Applying a picture.** `apply` requires `--alt`, written by someone who has seen the picture. A generation brief is an instruction to the image model, not a description, so alt text that is empty, equal to the brief or containing it is refused with `checks_failed`, and the Story checklist's `illustration` step stays open for a cover whose alt text is the brief. `apply` never marks a picture `human-verified` on its own: only `--reviewed`, said by a person who looked at the picture, does that (recorded with who and when). An agent passing `--reviewed` is refused with `human_required`; every other apply leaves the picture `unreviewed`, with the site's `imageReview` setting recorded on its row. `images review --decision keep` is the other way, and only a person may.
 
 Every operation may return `invalid_input`, `not_authorized`, `service_unavailable`, `not_implemented`.
 
@@ -896,11 +976,11 @@ Example result:
 
 Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing.
 
-- Command: `papyrus images (no command offers it yet)`
+- Command: `papyrus images candidates create --figure PATH`
 - MCP tool: `image_figure_add`
 - Effect: write
 - Agent may call: from `draft`
-- Note: Needs an image type whose sources include figure-system. The figure is drawn and rendered elsewhere; this only records it. The CLI reads the figure.json acceptance fields from --file and takes uploadIds through --input-file.
+- Note: Needs an image type whose sources include figure-system. The figure is drawn and rendered elsewhere; this only records it. The pictures are brought in the way image_candidate_add brings one in (an upload slot each, then the same checks on the stored bytes); a figure is ours, so it carries no credit. On the command line it is `papyrus images candidates create --figure figure.json` with --file and --dark-file (or --upload and --dark-upload); figure.json holds the acceptance fields.
 
 Input:
 
@@ -954,6 +1034,192 @@ Example result:
   "checks": [
     {
       "name": "alt-text",
+      "passed": true
+    }
+  ]
+}
+```
+
+## image_upload_create
+
+Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet.
+
+- Command: `papyrus images uploads create`
+- MCP tool: `image_upload_create`
+- Effect: write
+- Agent may call: from `draft`
+- Note: The address is private storage, never the site's media: the file is stored under a key built from the Story and the SHA-256, signed for this type and length. The hosted tools never take a file path, so an agent puts the bytes to the address itself. On the command line, `images candidates create --file` does all of it.
+
+Input:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `target` | object | yes | What the picture is for: a Story or a Reference. |
+| `filename` | string | yes | The file's own name, such as cover.png. It is kept with the candidate as the picture's original name. |
+| `mediaType` | string | yes | The picture's type: image/png, image/jpeg, image/gif, image/webp, image/avif or image/svg+xml. The stored bytes must be this type. |
+| `byteSize` | integer | yes | The file's length in bytes. The address is good for exactly this many. |
+| `sha256` | string | yes | The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once. |
+
+Result:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `uploadId` | string | yes | Pass this to image_candidate_add once the bytes are stored. |
+| `uploadUrl` | string | yes | PUT the file here. |
+| `requiredHeaders` | object | yes | Send these headers with the PUT, as they are. |
+| `expiresAt` | string | yes | The address stops working then, ten minutes after it was issued. |
+
+Errors: `not_found`.
+
+Example input:
+
+```json
+{
+  "target": {
+    "kind": "story",
+    "lineageId": "story-containment-note"
+  },
+  "filename": "cover.png",
+  "mediaType": "image/png",
+  "byteSize": 2097152,
+  "sha256": "0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a"
+}
+```
+
+Example result:
+
+```json
+{
+  "uploadId": "picture-upload-eyJieXRlU2l6ZSI6MjA5NzE1Mn0",
+  "uploadUrl": "https://example.invalid/upload/cover.png",
+  "requiredHeaders": {
+    "content-type": "image/png",
+    "content-length": "2097152"
+  },
+  "expiresAt": "2026-12-11T18:10:00.000Z"
+}
+```
+
+## image_candidate_add
+
+Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first.
+
+- Command: `papyrus images candidates create`
+- MCP tool: `image_candidate_add`
+- Effect: write
+- Agent may call: from `draft`
+- Note: Completes the upload and judges the stored bytes, not what the caller said: the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG), the picture must decode and be within the size and pixel limits, and a dark twin must have the light picture's shape. A file that fails is deleted and nothing is recorded; the same picture brought in twice is one file and one candidate. The candidate records who added it, through what (cli or mcp), which agent, when, the SHA-256, the source address, the credit and licence, and whether it is ours. On the command line only, --file and --dark-file take the pictures from this machine and do the upload address, the PUT and this call in one command; --figure PATH records a drawn figure (image_figure_add) instead. With url (and darkUrl) the server fetches the address itself, in the image function, through the one safe fetch (https only, public addresses only, every redirect checked, the size limit, no SVG, the type read from the bytes), and the candidate has origin url with the address as its source; it always needs a credit. --dry-run says what would be fetched and where the candidate would go, and fetches nothing.
+
+Input:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `target` | object | yes | What the picture is for: a Story or a Reference. |
+| `imageType` | string | yes | A key from the profile's imageTypes, such as cover-illustration. The picture is filed under it. |
+| `upload` | string | no | The uploadId of the picture, from image_upload_create, after its bytes were put to the address. Give this or url. |
+| `darkUpload` | string | no | The uploadId of the picture's dark twin, the same picture for dark mode. Its shape must match the light picture's within 0.5%. |
+| `url` | string | no | The https address of the picture, which the server fetches itself. Give this or upload. It needs a credit, and the address is recorded as the source. SVG is refused from an address. |
+| `darkUrl` | string | no | The https address of the picture's dark twin, fetched the same way. Goes with url. |
+| `credit` | string | no | Who made the picture. Needed unless it is ours; always needed for a picture from an address. |
+| `licence` | string | no | The licence it may be used under. |
+| `sourceUrl` | string | no | Where the picture came from. Not for a picture from an address: that address is the source. |
+| `ours` | boolean | no | The picture is ours (made by us or paid for), so it needs no credit. Not for a picture from an address. |
+
+Give exactly one of: `upload`, `url`.
+
+Result:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `candidateId` | string | yes |  |
+| `roundId` | string | yes |  |
+| `origin` | string | yes | One of: `upload`, `url`. |
+| `imageType` | string | yes |  |
+| `width` | integer | yes |  |
+| `height` | integer | yes |  |
+| `darkTwin` | boolean | yes | Whether the candidate has a dark twin. |
+| `checks` | array | yes |  |
+
+Errors: `image_type_unknown`, `not_found`.
+
+Example input:
+
+```json
+{
+  "target": {
+    "kind": "story",
+    "lineageId": "story-containment-note"
+  },
+  "imageType": "cover-illustration",
+  "upload": "picture-upload-eyJieXRlU2l6ZSI6MjA5NzE1Mn0",
+  "ours": true
+}
+```
+
+Example result:
+
+```json
+{
+  "candidateId": "candidate-upload-1a2b3c4d5e6f",
+  "roundId": "round-upload-1a2b3c4d5e6f",
+  "origin": "upload",
+  "imageType": "cover-illustration",
+  "width": 1920,
+  "height": 1088,
+  "darkTwin": false,
+  "checks": [
+    {
+      "name": "format",
+      "passed": true
+    },
+    {
+      "name": "decodes",
+      "passed": true
+    },
+    {
+      "name": "size",
+      "passed": true
+    }
+  ]
+}
+```
+
+Example input:
+
+```json
+{
+  "target": {
+    "kind": "story",
+    "lineageId": "story-containment-note"
+  },
+  "imageType": "cover-photo",
+  "url": "https://images.example/a.jpg",
+  "credit": "Photo: A. Person"
+}
+```
+
+Example result:
+
+```json
+{
+  "candidateId": "candidate-url-9f8e7d6c5b4a",
+  "roundId": "round-url-9f8e7d6c5b4a",
+  "origin": "url",
+  "imageType": "cover-photo",
+  "width": 1920,
+  "height": 1088,
+  "darkTwin": false,
+  "checks": [
+    {
+      "name": "format",
+      "passed": true
+    },
+    {
+      "name": "decodes",
+      "passed": true
+    },
+    {
+      "name": "size",
       "passed": true
     }
   ]
@@ -1304,33 +1570,32 @@ Example result:
 
 ## image_unapply
 
-Undo an applied picture: the Story gets a new version with the old cover or the placeholder back.
+Undo an applied picture: the Story gets a newer version with the cover it replaced, or no cover, or the inline picture taken out.
 
-- Command: `papyrus images (no command offers it yet)`
+- Command: `papyrus images unapply`
 - MCP tool: `image_unapply`
 - Effect: write
 - Agent may call: from `draft`
-- Note: The media asset and its record stay. Any editor or agent may unapply.
+- Note: Runs in the image function, like apply. A cover goes back to the picture, alt text and credit it replaced (the apply recorded them on its row); a cover that replaced nothing leaves the Story with no cover; an inline picture's line is taken out. The files and the picture's rows stay with the earlier versions. It never publishes. Any editor or agent may unapply.
 
 Input:
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `target` | object | yes | What the picture is for: a Story or a Reference. |
-| `mediaAssetId` | string | yes |  |
+| `mediaAssetId` | string | yes | The id of the applied picture's MediaAsset row, from the apply answer. |
 | `expectedCurrentVersionId` | string | yes | The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. |
 | `reason` | string | yes | Why, in plain words. It is recorded with who and when. |
-| `save` | boolean | no | Make the new Story version now (default true). The newsroom editor passes false and saves itself. |
 
 Result:
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `patch` | object | yes |  |
-| `restored` | string | yes | One of: `previous-cover`, `placeholder`. |
-| `savedVersion` | object | no |  |
+| `mediaAssetId` | string | yes |  |
+| `restored` | string | yes | One of: `previous-cover`, `placeholder`, `inline-removed`. |
+| `savedVersion` | object | yes |  |
 
-Errors: `candidate_closed`, `not_found`, `stale_version`.
+Errors: `not_found`, `stale_version`.
 
 Example input:
 
@@ -1350,15 +1615,11 @@ Example result:
 
 ```json
 {
-  "patch": {
-    "frontMatter": {
-      "image": null
-    }
-  },
-  "restored": "placeholder",
+  "mediaAssetId": "media-asset-1",
+  "restored": "previous-cover",
   "savedVersion": {
-    "versionId": "item-story-containment-note-v8",
-    "versionNumber": 8
+    "versionId": "item-story-containment-note-v9",
+    "versionNumber": 9
   }
 }
 ```
@@ -1464,13 +1725,13 @@ Example result:
 
 ## image_apply
 
-Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes.
+Put a candidate picture on a Story as its cover or an inline picture: copy it into the site's media and record where it came from. It never publishes.
 
 - Command: `papyrus images apply`
 - MCP tool: `image_apply`
 - Effect: write
 - Agent may call: from `draft`
-- Note: Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed (recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and opens a review request.
+- Note: Runs in the image function with the site's own rights for every caller, so the person needs only their sign-in. The candidate's file, and its dark twin, are copied to media/assets/<story slug>/ (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path) and the Story's next draft version is saved with the picture's MediaAsset rows in one conditional step: a stale --version-id changes nothing. A cover sets front matter image, imageDark, imageAlt and coverImage; an inline picture adds an ::image line. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed (recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and records the site's imageReview setting on the picture's row. If the copy succeeds and the save is refused, the copied file stays: it is named by its content, a retry reuses it and no row points at it.
 
 Input:
 
@@ -1482,10 +1743,9 @@ Input:
 | `use` | string | yes | Where the picture goes: the cover, inline in the body, or a social card. One of: `cover`, `inline`, `social`. |
 | `imageType` | string | no | A key from the profile's imageTypes, such as cover-illustration. Omit for a cover or social card to get the publication's default; inside the article you must name one. |
 | `alt` | string | yes | Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief. |
-| `reviewed` | boolean | no | A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed and a review request is opened. |
+| `reviewed` | boolean | no | A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. |
 | `caption` | string | no |  |
 | `expectedCurrentVersionId` | string | yes | The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. |
-| `save` | boolean | no | Make the new Story version now (default true). The newsroom editor passes false and saves itself. |
 
 Give exactly one of: `candidateId`, `candidateRef`.
 
@@ -1495,10 +1755,11 @@ Result:
 | --- | --- | --- | --- |
 | `patch` | object | yes |  |
 | `mediaAsset` | object | yes |  |
+| `darkMediaAsset` | object | no | The row of the dark twin, when the candidate has one. |
+| `replaced` | object | no | What a cover apply put aside, for images unapply: the front matter values and the body line the new cover took the place of. |
 | `imageType` | string | no |  |
 | `reviewStatus` | string | yes | One of: `unreviewed`, `human-verified`. |
-| `reviewRequestId` | string | no |  |
-| `savedVersion` | object | no |  |
+| `savedVersion` | object | yes |  |
 
 Errors: `candidate_closed`, `candidate_not_ready`, `checks_failed`, `human_required`, `image_type_unknown`, `not_found`, `source_not_allowed`, `stale_version`.
 
@@ -1533,7 +1794,6 @@ Example result:
   },
   "imageType": "cover-illustration",
   "reviewStatus": "unreviewed",
-  "reviewRequestId": "review-1",
   "savedVersion": {
     "versionId": "item-story-containment-note-v8",
     "versionNumber": 8

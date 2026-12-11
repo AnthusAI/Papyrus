@@ -41,10 +41,17 @@
       "text": "Ryan Dec 11: 'Good, do those updates.' Open questions settled on the recommended defaults: (1) restore the CLI's signed-in picture upload now as an interim step, replaced by PPY-beea64 (not kept beside it); (2) web-address pictures need credit and source; (3) SVG refused from web addresses, allowed from own upload; (4) 10 MB stays, reason measured in PPY-99b0d1; (5) App previews from the site's own origin; (6) widget upload later with PPY-1f0013; (7) Machines on Machines first; (8) keep PPY-4c219d, close PPY-a7c199 when PPY-819381 merges; (9) Insert image stays in PPY-98eaee. Starting PPY-819381 and PPY-99b0d1, and the interim fix on PPY-053885.",
       "created_at": "2026-12-11T09:42:40.276012Z",
       "comment_type": "default"
+    },
+    {
+      "id": "30712181-d828-42ad-8298-6a9d73e0e58b",
+      "author": "home",
+      "text": "Ryan Dec 11, answers revised: (1) NO stopgap — current behaviour is fine, build only the proper path (PPY-beea64); the interim CLI lane change was stopped and discarded. (2) credit and source required for web-address pictures: yes. (3) SVG refused from web addresses: yes. (4) 10 MB: yes. (5) previews: open to suggestions; recommended a short-lived preview link on the site's own address. (6) widget upload: YES where the host allows it — when an agent can't download a file or transcript it should say so and offer a widget where Ryan uploads a file or pastes text. Moves from 'later' into the plan, coordinated with PPY-1f0013. (7) Machines on Machines first (test site).",
+      "created_at": "2026-12-11T09:46:12.939413Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:38:48.968615Z",
-  "updated_at": "2026-12-11T09:42:40.811229Z",
+  "updated_at": "2026-12-11T09:46:12.939857Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

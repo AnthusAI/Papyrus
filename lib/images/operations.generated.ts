@@ -17,6 +17,8 @@ export type ImageOperationName =
   | "image_search"
   | "image_generate"
   | "image_figure_add"
+  | "image_upload_create"
+  | "image_candidate_add"
   | "image_round_get"
   | "image_candidate_get"
   | "image_list"
@@ -500,7 +502,7 @@ export type ImageGenerateResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure";
+    origin?: "generated" | "stock" | "figure" | "upload" | "url";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -556,6 +558,75 @@ export type ImageFigureAddResult = {
   checks: Record<string, unknown>[];
 };
 
+/** Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet. */
+export type ImageUploadCreateInput = {
+  /** What the picture is for: a Story or a Reference. */
+  target: {
+    kind: "story" | "reference";
+    /** The lineage id of the Story or Reference. */
+    lineageId: string;
+  };
+  /** The file's own name, such as cover.png. It is kept with the candidate as the picture's original name. */
+  filename: string;
+  /** The picture's type: image/png, image/jpeg, image/gif, image/webp, image/avif or image/svg+xml. The stored bytes must be this type. */
+  mediaType: string;
+  /** The file's length in bytes. The address is good for exactly this many. */
+  byteSize: number;
+  /** The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once. */
+  sha256: string;
+};
+
+export type ImageUploadCreateResult = {
+  /** Pass this to image_candidate_add once the bytes are stored. */
+  uploadId: string;
+  /** PUT the file here. */
+  uploadUrl: string;
+  /** Send these headers with the PUT, as they are. */
+  requiredHeaders: Record<string, unknown>;
+  /** The address stops working then, ten minutes after it was issued. */
+  expiresAt: string;
+};
+
+/** Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first. */
+export type ImageCandidateAddInput = {
+  /** What the picture is for: a Story or a Reference. */
+  target: {
+    kind: "story" | "reference";
+    /** The lineage id of the Story or Reference. */
+    lineageId: string;
+  };
+  /** A key from the profile's imageTypes, such as cover-illustration. The picture is filed under it. */
+  imageType: string;
+  /** The uploadId of the picture, from image_upload_create, after its bytes were put to the address. Give this or url. */
+  upload?: string;
+  /** The uploadId of the picture's dark twin, the same picture for dark mode. Its shape must match the light picture's within 0.5%. */
+  darkUpload?: string;
+  /** The https address of the picture, which the server fetches itself. Give this or upload. It needs a credit, and the address is recorded as the source. SVG is refused from an address. */
+  url?: string;
+  /** The https address of the picture's dark twin, fetched the same way. Goes with url. */
+  darkUrl?: string;
+  /** Who made the picture. Needed unless it is ours; always needed for a picture from an address. */
+  credit?: string;
+  /** The licence it may be used under. */
+  licence?: string;
+  /** Where the picture came from. Not for a picture from an address: that address is the source. */
+  sourceUrl?: string;
+  /** The picture is ours (made by us or paid for), so it needs no credit. Not for a picture from an address. */
+  ours?: boolean;
+};
+
+export type ImageCandidateAddResult = {
+  candidateId: string;
+  roundId: string;
+  origin: "upload" | "url";
+  imageType: string;
+  width: number;
+  height: number;
+  /** Whether the candidate has a dark twin. */
+  darkTwin: boolean;
+  checks: Record<string, unknown>[];
+};
+
 /** Read a round of pictures and say whether they are all done. */
 export type ImageRoundGetInput = {
   roundId: string;
@@ -579,7 +650,7 @@ export type ImageRoundGetResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure";
+    origin?: "generated" | "stock" | "figure" | "upload" | "url";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -632,7 +703,7 @@ export type ImageListResult = {
       status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
       treatment?: string;
       imageType?: string;
-      origin?: "generated" | "stock" | "figure";
+      origin?: "generated" | "stock" | "figure" | "upload" | "url";
       lane?: "standard" | "batch";
       reviewStatus?: "unreviewed" | "human-verified";
       /** Short-lived signed address of the picture. */
@@ -665,7 +736,7 @@ export type ImageRetryResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure";
+    origin?: "generated" | "stock" | "figure" | "upload" | "url";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -709,7 +780,7 @@ export type ImageIterateResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure";
+    origin?: "generated" | "stock" | "figure" | "upload" | "url";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -751,7 +822,7 @@ export type ImageSelectResult = {
   };
 };
 
-/** Undo an applied picture: the Story gets a new version with the old cover or the placeholder back. */
+/** Undo an applied picture: the Story gets a newer version with the cover it replaced, or no cover, or the inline picture taken out. */
 export type ImageUnapplyInput = {
   /** What the picture is for: a Story or a Reference. */
   target: {
@@ -759,19 +830,18 @@ export type ImageUnapplyInput = {
     /** The lineage id of the Story or Reference. */
     lineageId: string;
   };
+  /** The id of the applied picture's MediaAsset row, from the apply answer. */
   mediaAssetId: string;
   /** The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. */
   expectedCurrentVersionId: string;
   /** Why, in plain words. It is recorded with who and when. */
   reason: string;
-  /** Make the new Story version now (default true). The newsroom editor passes false and saves itself. */
-  save?: boolean;
 };
 
 export type ImageUnapplyResult = {
-  patch: Record<string, unknown>;
-  restored: "previous-cover" | "placeholder";
-  savedVersion?: {
+  mediaAssetId: string;
+  restored: "previous-cover" | "placeholder" | "inline-removed";
+  savedVersion: {
     versionId?: string;
     versionNumber?: number;
   };
@@ -821,7 +891,7 @@ export type ImageReviewQueueResult = {
   nextToken?: string;
 };
 
-/** Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes. */
+/** Put a candidate picture on a Story as its cover or an inline picture: copy it into the site's media and record where it came from. It never publishes. */
 export type ImageApplyInput = {
   candidateId?: string;
   /** A stock picture's reference from image_search. */
@@ -838,13 +908,11 @@ export type ImageApplyInput = {
   imageType?: string;
   /** Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief. */
   alt: string;
-  /** A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed and a review request is opened. */
+  /** A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. */
   reviewed?: boolean;
   caption?: string;
   /** The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. */
   expectedCurrentVersionId: string;
-  /** Make the new Story version now (default true). The newsroom editor passes false and saves itself. */
-  save?: boolean;
 };
 
 export type ImageApplyResult = {
@@ -853,10 +921,13 @@ export type ImageApplyResult = {
     frontMatter: Record<string, unknown>;
   };
   mediaAsset: Record<string, unknown>;
+  /** The row of the dark twin, when the candidate has one. */
+  darkMediaAsset?: Record<string, unknown>;
+  /** What a cover apply put aside, for images unapply: the front matter values and the body line the new cover took the place of. */
+  replaced?: Record<string, unknown>;
   imageType?: string;
   reviewStatus: "unreviewed" | "human-verified";
-  reviewRequestId?: string;
-  savedVersion?: {
+  savedVersion: {
     versionId?: string;
     versionNumber?: number;
   };
@@ -2609,6 +2680,8 @@ export interface ImageOperations {
   image_search: { input: ImageSearchInput; result: ImageSearchResult };
   image_generate: { input: ImageGenerateInput; result: ImageGenerateResult };
   image_figure_add: { input: ImageFigureAddInput; result: ImageFigureAddResult };
+  image_upload_create: { input: ImageUploadCreateInput; result: ImageUploadCreateResult };
+  image_candidate_add: { input: ImageCandidateAddInput; result: ImageCandidateAddResult };
   image_round_get: { input: ImageRoundGetInput; result: ImageRoundGetResult };
   image_candidate_get: { input: ImageCandidateGetInput; result: ImageCandidateGetResult };
   image_list: { input: ImageListInput; result: ImageListResult };
@@ -2702,14 +2775,16 @@ export const IMAGE_OPERATIONS = {
   image_prompt_preview: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images prompt preview" },
   image_search: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_generate: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images generate" },
-  image_figure_add: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
+  image_figure_add: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images candidates create --figure PATH" },
+  image_upload_create: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images uploads create" },
+  image_candidate_add: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images candidates create" },
   image_round_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images candidates list" },
   image_candidate_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images candidates show" },
   image_list: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_retry: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_iterate: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_select: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images candidates select" },
-  image_unapply: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
+  image_unapply: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images unapply" },
   image_review: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_review_queue: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_apply: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images apply" },

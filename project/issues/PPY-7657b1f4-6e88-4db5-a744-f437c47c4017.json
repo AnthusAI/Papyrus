@@ -1,0 +1,25 @@
+{
+  "id": "PPY-7657b1f4-6e88-4db5-a744-f437c47c4017",
+  "title": "Agent runtime: the hold comes off, the release creates the runtime",
+  "description": "Ryan gave the go on 2026-12-11 (after the Lambda baseline: 2,877 runs in 30 days, max 844 s of 900 s, 8 runs within a minute of the limit). The hold line leaves infra/pipeline/stacks.json; Sites stays empty, so no site moves.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-df594e8c-a364-4838-9598-8d6daa315935",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T09:51:25.463089Z",
+  "updated_at": "2026-12-11T09:51:25.973111Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Cloud thread"
+  }
+}

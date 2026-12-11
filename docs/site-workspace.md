@@ -189,5 +189,5 @@ $EDITOR site.yml     # copy the template above, fill in ids/domains
   — Pilobolus CMS Amplify app setup.
 - [`docs/new-publication-from-corpus.md`](new-publication-from-corpus.md) —
   corpus accession and reference registration.
-- [`skills/publication-bootstrap/SKILL.md`](../skills/publication-bootstrap/SKILL.md)
+- [`.agents/skills/publication-bootstrap/SKILL.md`](../.agents/skills/publication-bootstrap/SKILL.md)
   — end-to-end bootstrap skill.

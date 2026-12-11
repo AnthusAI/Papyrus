@@ -150,7 +150,8 @@ print(json.dumps(answers))
 
 
 #: What each requirement of the image service function is imported as. A requirement not named here fails the test below until it is: say what the bundle carries.
-IMPORT_NAMES = {"pyyaml": "yaml"}
+IMPORT_NAMES = {"pyyaml": "yaml", "citeproc-py": "citeproc", "anthus-markus": "markusmd", "latex2mathml": "latex2mathml", "pillow": "PIL", "awscrt": "awscrt", "humanus": "humanus", "pypdf": "pypdf",
+                "babel": "babel"}
 REQUIREMENTS = SOURCE.parents[0] / "amplify" / "functions" / "image-service" / "requirements.txt"
 
 

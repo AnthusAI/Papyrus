@@ -35,7 +35,7 @@ Image guidelines are already data. Writing guidelines are spread across data, re
 | Copy-editing checks (Humanus policies) | `EditorialPolicy` rows, scope `publication` or a desk; a desk policy replaces the publication policy with the same key (`src/papyrus_content/editorial_checks.py`) | editorial-checks function, `editorial_policies` layer of the copywriter pack |
 | House voice: audience, tone, sentence style, voice patterns, structure, lexicon, headline order | **Repository files** `publications/anthus/style-profile.yml`, `publications/pilobolus/style-profile.yml` | Nobody at run time. `papyrus editorial import --profile` turns a file into Humanus policies once (`editorial_commands.py`); the voice itself never reaches an agent |
 | Voice examples, rewrite skill | **Repository files** `publications/*/reference-samples/*.md`, `publications/pilobolus/editorial-rewrite-skill.yml` | Nobody at run time |
-| Fixed base prompts | Code: role text in `newsroom_context_pack.py` (`REPORTER_ROLE`, `COPYWRITER_ROLE`, ...), the writing contract in `.agents/skills/copywriting/SKILL.md`, `.tac` procedures | Agents |
+| Fixed base prompts | Code: role text in `newsroom_context_pack.py` (`REPORTER_ROLE`, `COPYWRITER_ROLE`, ...), the writing contract in `src/papyrus_content/data/skills/copywriting/SKILL.md`, `.tac` procedures | Agents |
 | Image prompt skeleton | Code: `src/papyrus_content/images/prompt_skeleton.py`, held to the skeleton by `prompt_lint.py` | Image operations |
 
 The gaps:
@@ -112,7 +112,7 @@ For images, the existing resolver keeps all its rules (types, treatments, uses, 
 - **Context pack** (`src/papyrus_content/newsroom_context_pack.py`): a new core layer, `writing_guidelines`, built from the resolved writing document for the Story's section. It goes into the `copywriter` profile (in full, before `editorial_policies`) and the `editor` profile (voice, audience and constraints only). The `visual_style` layer resolves the section's image document as well as the publication's. Both layers are core, so they are never shed.
 - **Fixed base prompt, site additions**: the role text and the writing contract stay in code and always come first. A site's guidelines are added after them, under their own heading, and cannot replace them. `prompt_lint.py` is extended to `newsroom_context_pack.py` role text: no publication-specific wording may be written there.
 - **`papyrus editorial context`** (Python `editorial_context.py` and TypeScript `editorial-context.ts`): new entries `writing-guidelines` and `visual-style`, at publication and section scope, each with its lineage, version and hash, so `assignment-action` and any skill see the same thing.
-- **Skills**: `.agents/skills/copywriting/SKILL.md` and `skills/image-work/SKILL.md` say to read the resolved guidelines first; they hold no site wording.
+- **Skills**: `src/papyrus_content/data/skills/copywriting/SKILL.md` and `src/papyrus_content/data/skills/image-work/SKILL.md` say to read the resolved guidelines first; they hold no site wording.
 - The Rust `console-chat-responder` reads mission and policy only; giving it guidelines is a follow-up, not part of this epic.
 
 ### 7. The writer and the checker read the same data

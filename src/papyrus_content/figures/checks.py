@@ -10,9 +10,10 @@ import struct
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
+from papyrus_content.picture_limits import MAX_PICTURE_BYTES
+
 from .design_system import DesignSystem
 
-MAX_PICTURE_BYTES = 10 * 1024 * 1024
 MAX_RATIO_DIFFERENCE = 0.005
 LABEL_TARGET_CHARACTERS = 25
 LABEL_LIMIT_CHARACTERS = 30

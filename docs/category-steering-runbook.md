@@ -3,7 +3,7 @@
 The canonical operational guide for category, taxonomy, graph, reference, and
 curation-cycle work now lives in the Papyrus agent skill:
 
-- [skills/category-steering/SKILL.md](../skills/category-steering/SKILL.md)
+- [src/papyrus_content/data/skills/category-steering/SKILL.md](../src/papyrus_content/data/skills/category-steering/SKILL.md)
 
 This file remains as a compatibility pointer for older links. Do not duplicate
 runbook steps here; update the skill instead so future agents have one source of

@@ -7,7 +7,7 @@ import { getAmplifyDataClientConfig } from "@aws-amplify/backend/function/runtim
 import { Amplify } from "aws-amplify";
 import { generateClient } from "aws-amplify/data";
 import type { Schema } from "../../data/resource";
-import { EDITOR_PDF_ROLE, VISUAL_STYLE_OWNER_ID, VISUAL_STYLE_SLUG, assertEditorPdfUpload, assertVisualUpload, byteLimitForRole, isVisualRole, mediaTypeAllowedForRole } from "./rules";
+import { CANDIDATE_PICTURE_ROLE, EDITOR_PDF_ROLE, VISUAL_STYLE_OWNER_ID, VISUAL_STYLE_SLUG, assertCandidatePictureUpload, assertEditorPdfUpload, assertVisualUpload, byteLimitForRole, isVisualRole, mediaTypeAllowedForRole } from "./rules";
 
 type CreateUploadHandler = Schema["createModelAttachmentUpload"]["functionHandler"];
 type CompleteUploadHandler = Schema["completeModelAttachmentUpload"]["functionHandler"];
@@ -96,14 +96,16 @@ async function createModelAttachmentUpload(event: Parameters<CreateUploadHandler
   const input = normalizeAttachmentInput(event.arguments);
   const ownerTenant = await assertOwnerExists(input.ownerKind, input.ownerId);
   if (input.role === "agent_note") assertNoteTenant(event.identity, ownerTenant);
+  const signLength = input.role === CANDIDATE_PICTURE_ROLE;
   const put = new PutObjectCommand({
     Bucket: payloadBucketName(),
     Key: input.storagePath,
     ContentType: input.mediaType,
+    ...(signLength ? { ContentLength: input.byteSize } : {}),
   });
-  const uploadUrl = await getSignedUrl(s3, put, { expiresIn: UPLOAD_EXPIRES_SECONDS });
+  const uploadUrl = await getSignedUrl(s3, put, { expiresIn: UPLOAD_EXPIRES_SECONDS, ...(signLength ? { signableHeaders: new Set(["content-length"]) } : {}) });
   const expiresAt = new Date(Date.now() + UPLOAD_EXPIRES_SECONDS * 1000).toISOString();
-  const requiredHeaders: Record<string, string> = { "content-type": input.mediaType };
+  const requiredHeaders: Record<string, string> = { "content-type": input.mediaType, ...(signLength ? { "content-length": String(input.byteSize) } : {}) };
   return {
     ok: true,
     uploadId: uploadIdFor(input),
@@ -278,6 +280,7 @@ function normalizeAttachmentInput(input: Record<string, unknown>) {
   const sha256 = normalizeSha256(input.sha256);
   if (isVisualRole(role)) assertVisualUpload({ ownerKind, ownerId, role, mediaType, byteSize, sha256, sortKey, filename });
   if (role === EDITOR_PDF_ROLE) assertEditorPdfUpload({ ownerKind, mediaType, byteSize });
+  if (role === CANDIDATE_PICTURE_ROLE) assertCandidatePictureUpload({ mediaType, byteSize, sha256 });
   const id = modelAttachmentId(ownerKind, ownerId, role, sortKey);
   const storagePath = modelPayloadStoragePath(ownerKind, ownerId, role, filename);
   return {

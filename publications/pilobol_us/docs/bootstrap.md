@@ -203,4 +203,4 @@ Demo mode without a backend: `/newsroom?demo=1` (fake GraphQL profile in
 See also: [`docs/google-oauth-setup.md`](../../../docs/google-oauth-setup.md),
 [`docs/new-publication-from-corpus.md`](../../../docs/new-publication-from-corpus.md),
 [`docs/site-hosting.md`](../../../docs/site-hosting.md),
-[`skills/publication-bootstrap/SKILL.md`](../../../skills/publication-bootstrap/SKILL.md).
+[`.agents/skills/publication-bootstrap/SKILL.md`](../../../.agents/skills/publication-bootstrap/SKILL.md).

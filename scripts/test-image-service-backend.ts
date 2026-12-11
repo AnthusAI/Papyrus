@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { schema } from "../amplify/data/schema";
 import { IMAGE_SERVICE_TIMEOUT_SECONDS } from "../amplify/functions/image-service/resource";
-import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS } from "../amplify/functions/image-service/wire";
+import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX } from "../amplify/functions/image-service/wire";
+import { imageFunctionStorage } from "./picture-storage-grants";
 
 const text = schema.transform().schema;
 
@@ -55,6 +56,15 @@ assert.deepEqual(mutations.sort(), ["Mutation/fields/completeModelAttachmentUplo
 // Its role reaches only the payloads of Item versions in the bucket, to read and write, never delete or list.
 assert.equal(IMAGE_SERVICE_BUCKET_PREFIX, "newsroom/payloads/item/");
 assert.deepEqual([...IMAGE_SERVICE_BUCKET_ACTIONS].sort(), ["s3:GetObject", "s3:PutObject"]);
+
+// Apply (PPY-c0f89e): the function may read and write only `media/assets/*` of the site's media, besides the payload prefix, and holds no delete.
+assert.equal(IMAGE_SERVICE_MEDIA_PREFIX, "media/assets/");
+assert.deepEqual([...IMAGE_SERVICE_MEDIA_ACTIONS].sort(), ["s3:GetObject", "s3:PutObject"]);
+const storage = imageFunctionStorage();
+assert.equal(storage.length, 2, "two storage grants: the candidate payloads and the picture copies");
+assert.ok(storage.some((statement) => statement.resources.every((resource) => resource.includes("/media/assets/*"))), "one grant is media/assets/* only");
+assert.ok(storage.every((statement) => statement.resources.every((resource) => resource.includes("/media/assets/*") || resource.includes("/newsroom/payloads/item/*"))), "no other prefix");
+assert.equal(storage.some((statement) => statement.actions.some((action) => /Delete|\*/.test(action))), false, "the function deletes nothing");
 
 // The section style is one optional JSON field on the section.
 const section = /type NewsroomSection @model[\s\S]*?\n}\n/.exec(text)?.[0] ?? "";

@@ -1,4 +1,4 @@
-Feature: The agent runtime is packaged and described in Git, and waits for a go
+Feature: The agent runtime is packaged, described in Git and created by the release
   A site's wakes can run in an Amazon Bedrock AgentCore runtime (agentcore-host.feature). The runtime's zip is built by the release from the code in
   Git, the runtime runs as the procedure runner's role, and one switch written by the runtime's own stack says which sites run there. Nobody builds,
   uploads or switches by hand.
@@ -32,7 +32,7 @@ Feature: The agent runtime is packaged and described in Git, and waits for a go
     Given the pipeline's roles
     Then CloudFormation may manage the runtime by its name and create one only with the Papyrus tag
 
-  Scenario: The release knows the runtime's stack and holds it
+  Scenario: The release creates the runtime's stack and moves no site by itself
     Given the release configuration for the runtime
     Then the runtime stack comes after the runner stack and is fed from the runner and monitoring stacks
-    And it is on hold and names no site
+    And it is not on hold and names no site

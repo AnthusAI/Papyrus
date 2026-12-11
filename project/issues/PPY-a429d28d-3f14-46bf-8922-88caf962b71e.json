@@ -26,10 +26,24 @@
       "text": "Measured Dec 11 (112 finished tests runs since Dec 9): wall clock 8 min when runners are idle; median 18, p90 45, max 77 min. 86 more runs were cancelled by newer pushes. Each run is ~12 jobs, so two or three concurrent PRs fill the hosted runner allowance and the rest queue. Next: scripts/ci-local (local wall-clock measurement), then the option for Ryan.",
       "created_at": "2026-12-11T09:13:28.315652Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3c508783-ae8b-406e-a46c-22dc40d80800",
+      "author": "home",
+      "text": "scripts/ci-local built (#2483). Measured on a busy Mac (load 16-42 from other sessions before each run): 21-34 min, not yet better than hosted (8 idle / 18 median / 45 p90). Floor: execution_policy_coverage.py runs 16 CDK synths in sequence (~12-20 min). Shared venv lacked CI's extras (httpx, tiktoken, tactus, decision_flywheel...): installing with --extras 'newsroom markus priming' --with cyclotron. Next: parallelize the policy synths, re-measure on a quieter machine, then bring Ryan the gate option.",
+      "created_at": "2026-12-11T11:56:30.659018Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "7d0a7dc6-408a-4292-9c77-a615d6b6e107",
+      "author": "home",
+      "text": "scripts/ci-local merged via #2483 (preflight; no gate change). Shared venv now has CI's extras. Gate decision waits for the parallel policy synths and a re-measure.",
+      "created_at": "2026-12-11T12:15:46.571745Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T23:12:33.071141Z",
-  "updated_at": "2026-12-11T09:13:28.315898Z",
+  "updated_at": "2026-12-11T12:15:46.572216Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
