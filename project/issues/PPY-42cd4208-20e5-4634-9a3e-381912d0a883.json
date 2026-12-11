@@ -33,10 +33,17 @@
       "text": "**Decision (Ryan, 2026-12-11):** the preview is drawn by the existing page publisher (content-actions), not by the tools function. The tools function invokes content-actions for a new read-only operation that renders one saved Story version to article markup through the projector's own single-Story render, taking no projection lease and writing nothing to S3. **Why:** one drawing path and one copy of the site's templates, hooks and styles; the tools function stays small and inside its env budget. Rejected: bundling site files, projector env and a bucket read into the tools function (a second copy of the site files, bigger bundle, more env).",
       "created_at": "2026-12-11T20:26:42.299073Z",
       "comment_type": "default"
+    },
+    {
+      "id": "18cbe3e3-96f5-45c9-93cf-35a0fd3383b0",
+      "author": "home",
+      "text": "Render op working (3:46 PM Eastern, 2026-12-11). Design note: the preview is a read-only operation 'preview' of the existing storyCommand table (story_operations.py), which content-actions already serves to signed-in staff. The tools function reaches it with the editor's own token through StaffReads.story_preview_show, the same way every other stories write reaches content-actions, so no new invoke grant or env var is needed and the command line uses the same route (it cannot invoke a Lambda). The operation draws the saved version through the standard projector's own single-Story build (item_article, split out of the build that writes the public page, so templates, hooks and stylesheets are shared), over a store that refuses writes (ReadOnlyPageWriter), with no projection lease, no item state and no invalidation. Tests: projection/draft_preview_test.py (7) and story_preview_show_test.py (7) pass. View, Gherkin, docs and screenshots still to do.",
+      "created_at": "2026-12-11T20:46:00.937032Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:22:58.780543Z",
-  "updated_at": "2026-12-11T20:26:42.299625Z",
+  "updated_at": "2026-12-11T20:46:11.433681Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
