@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from behave import given, then, when
 
+from features_backend.fixtures.design_system_index import DesignSystemIndex
 from features_backend.fixtures.tool_session import call_tool
 from papyrus_content import command_runner, grammar_cli, hints
 from papyrus_content.figures.figures_test import METADATA, SOURCE
@@ -43,7 +44,7 @@ def _extra_entry(context, entry, condition_name, condition):
 
 
 def _ask(context, command_words, **arguments):
-    staff = command_runner.StaffReads(object())
+    staff = command_runner.StaffReads(DesignSystemIndex())
     staff.available_commands = hosted_commands({}, tenant=None, single_publication=True)
     context.envelope = call_tool(command_runner.Principal("staff", "an-agent", is_agent=True), "papyrus", {**arguments, "argv": command_words}, staff=staff)
 
@@ -61,7 +62,7 @@ def run_on_command_line(context, mode):
         handle.write(SOURCE)
     out, err = io.StringIO(), io.StringIO()
     flags = ["--json"] if mode == "JSON" else []
-    context.status = grammar_cli.run(["figures", "check", "--metadata", json.dumps(FIGURE), "--neutral-default", "--body-file", body, *flags], client=object(), out=out, err=err)
+    context.status = grammar_cli.run(["figures", "check", "--metadata", json.dumps(FIGURE), "--neutral-default", "--body-file", body, *flags], client=DesignSystemIndex(), out=out, err=err)
     context.out = out.getvalue()
 
 
