@@ -51,7 +51,7 @@ class TransactionalStoryVersions:
         self.item_table, self.activity_table, self.media_table = item_table, activity_table, media_table
 
     def save(self, *, lineage: str, expected_current_version_id: str, front_matter_yaml: str, body_markus: str, actor: str, reason: str,
-             added_rows: Callable[[str], list[dict]]) -> dict:
+             added_rows: Callable[[str], list[dict]], stage: str | None = None, measurements: dict | None = None) -> dict:
         current = self.client.get_record("Item", expected_current_version_id)
         if not current or current.get("lineageId") != lineage or current.get("versionState") != "current" or not current.get("updatedAt"):
             raise ValueError("stale_version: The Story changed; reload it before saving.")
@@ -61,13 +61,13 @@ class TransactionalStoryVersions:
             persist_agent_story_version(self.client, self.item_table, self.dynamodb, lineage_id, current_id, updated_at, record,
                                         activity_table=self.activity_table, media_table=self.media_table, added_media_rows=added_rows)
 
-        record = save_story_version(self.client, lineage, front_matter_yaml=front_matter_yaml, body_markus=body_markus, actor=actor, change_reason=reason,
-                                    expected_current_id=expected_current_version_id, atomic_persist=persist)
-        return {"versionId": record["id"], "versionNumber": record["versionNumber"]}
+        record = save_story_version(self.client, lineage, front_matter_yaml=front_matter_yaml, body_markus=body_markus, actor=actor, change_reason=reason, stage=stage,
+                                    measurements=measurements, expected_current_id=expected_current_version_id, atomic_persist=persist)
+        return {"versionId": record["id"], "versionNumber": record["versionNumber"], "stage": record.get("stage")}
 
 
 def apply_handlers_for_function(client: Any, files: Any, env: Mapping[str, str], *, placer: MediaPlacer | None = None, versions: StoryVersions | None = None) -> dict:
-    """The apply operations bound to the image function: the site's data API through ``client``, candidate files through ``files``, and the media bucket and Story table named by ``env``."""
+    """The apply operations (and ``image_story_save``, which places pictures and saves the same way) bound to the image function: the site's data API through ``client``, candidate files through ``files``, and the media bucket and Story table named by ``env``."""
     from .apply import apply_handlers
 
     if placer is None:
@@ -79,4 +79,9 @@ def apply_handlers_for_function(client: Any, files: Any, env: Mapping[str, str],
 
         versions = TransactionalStoryVersions(client, boto3.client("dynamodb"), item_table=env.get("PAPYRUS_ITEM_TABLE", ""), activity_table=env.get("PAPYRUS_STORY_ACTIVITY_TABLE", ""),
                                               media_table=env.get("PAPYRUS_MEDIA_ASSET_TABLE", ""))
-    return apply_handlers(client, ItemCandidateStore(client, files), placer, versions, files=files)
+    from .story_save import story_save_handlers
+    from .uploads import PictureUploads
+
+    store = ItemCandidateStore(client, files)
+    return {**apply_handlers(client, store, placer, versions, files=files),
+            **story_save_handlers(client, PictureUploads(client, store, guideline_files=files), placer, versions)}

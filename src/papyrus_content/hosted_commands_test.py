@@ -15,7 +15,7 @@ KNOWLEDGE = {"knowledge proposals list", "knowledge proposals show", "knowledge 
 UNKEYED_OTHERS = {"knowledge concepts show", "knowledge concepts search", "stories evidence list", "assignments list", "assignments show", "reviews list", "reviews show", "reviews answer"}
 LINKS = {"stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink"}
 DISCOVERY = {"stories list", "stories search", "references list", "references search"}
-NEVER = {"knowledge concepts merge", "procedures pauses list", "announcements preview"}
+NEVER = {"knowledge concepts merge", "stories save-revision-from-files", "procedures pauses list", "announcements preview"}
 VISUAL_ONLY_LOCALLY = hosted.HOSTED_UNAVAILABLE_COMMANDS
 
 

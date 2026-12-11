@@ -95,10 +95,12 @@ class StaffStoryCommands:
     def story_localizations(self, principal, *, lineageId) -> dict:
         return self._story_operation(principal, "list_localizations", {"lineageId": lineageId})
 
-    def story_save_revision_from_files(self, principal, *, lineageId, expectedCurrentVersionId, body, reason, images=None, frontMatter=None, advance=False, stage=None) -> dict:
-        from .story_commands import save_version
+    def story_save_revision_from_files(self, principal, *, lineageId, expectedCurrentVersionId, body, reason, images=None, frontMatter=None, advance=False, stage=None,
+                                       dryRun=False) -> dict:
+        from .story_folder_save import save_from_folder
 
-        return save_version(self.client, lineageId, expected=expectedCurrentVersionId, body=body, reason=reason, images=images, front_matter=frontMatter, advance=advance, stage=stage)
+        return save_from_folder(self, principal, lineageId, expected=expectedCurrentVersionId, body=body, reason=reason, images=images, front_matter=frontMatter,
+                                advance=bool(advance), stage=stage, dry_run=bool(dryRun))
 
     # --- Checklist & Links ---------------------------------------------------------------------------------------------------------------------
     def story_complete_step(self, principal, *, lineageId, step, state="done", reason=None, note=None, evidence=None, onInstructionOf=None, quote=None) -> dict:

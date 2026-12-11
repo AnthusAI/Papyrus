@@ -155,12 +155,12 @@ def site_delivery_timers(env: Any) -> Any:
         return None
 
 
-APPLY_OPERATION_NAMES = ("image_apply", "image_unapply")
+APPLY_OPERATION_NAMES = ("image_apply", "image_unapply", "image_story_save")
 APPLY_THROUGH = {"cli-session": "cli", "mcp-session": "mcp", "newsroom-session": "newsroom"}
 
 
 def _apply_operation(name: str, payload: Any, identity: dict, caller: Caller, env: Any, client: Any, files: Any, apply_collaborators: dict) -> dict:
-    """``image_apply`` and ``image_unapply``: run with this function's own rights for the person the token names. Who they are and through what (the command line, the hosted tools or the
+    """``image_apply``, ``image_unapply`` and ``image_story_save``: run with this function's own rights for the person the token names. Who they are and through what (the command line, the hosted tools or the
     newsroom) is read from the token's sign-in client, and the declared provenance is verified against it, exactly as a Story save's is."""
     from dataclasses import replace
 

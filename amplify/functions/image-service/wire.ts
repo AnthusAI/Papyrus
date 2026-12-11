@@ -52,6 +52,9 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   // A picture brought in from a web address (PPY-24a00d): the Story or Reference it is for is read, and the candidate is written with the Item, attachment and payload grants above.
   "Query/fields/getReference",
   "Query/fields/listReferencesByLineageAndVersion",
+  // A Story saved with its pictures (`image_story_save`, PPY-beea64): each upload is completed and checked here, and a picture that fails its checks is given back to the upload
+  // function, which deletes the file (the function itself deletes nothing).
+  "Mutation/fields/abortModelAttachmentUpload",
 ];
 
 /**
