@@ -121,4 +121,4 @@ PYTHONPATH=src python -m papyrus.cli knowledge corpus update-vector-index --acti
 | `supply-chain` | Supply Chain |
 | `gaming-consumer` | Gaming & Consumer |
 
-See also: [`docs/new-publication-from-corpus.md`](new-publication-from-corpus.md), [`skills/publication-bootstrap/SKILL.md`](../skills/publication-bootstrap/SKILL.md).
+See also: [`docs/new-publication-from-corpus.md`](new-publication-from-corpus.md), [`.agents/skills/publication-bootstrap/SKILL.md`](../../../.agents/skills/publication-bootstrap/SKILL.md).
