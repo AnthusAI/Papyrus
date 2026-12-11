@@ -10,9 +10,17 @@
   "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a6e8bc83-b223-4b82-8700-9c55226150b0",
+      "author": "home",
+      "text": "Checked 2026-12-11 against develop: still open. Each images uploads create (and each --file in candidates create) writes a private Item row through PictureUploads._attachment / store.reserve_file; nothing removes it if the bytes never arrive, and Item has no TTL attribute. It happens in practice: a wrong --image-type is refused only after both slots were taken (seen live on MoM). Left: (1) check imageType and the target before asking for any slot (staff_visuals.image_add_candidate calls _put_picture_file first); (2) a TTL attribute on the slot row, set when the slot is issued and cleared when the upload completes (schema change on Item: needs the release-order plan in docs/releasing.md and Ryan's go-ahead because it touches the Item model). No sweep that scans the table.",
+      "created_at": "2026-12-11T22:45:15.535618Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T10:17:14.409056Z",
-  "updated_at": "2026-12-11T10:17:14.409122Z",
+  "updated_at": "2026-12-11T22:45:15.536515Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

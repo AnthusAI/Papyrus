@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "bb3e0cad-48fc-48b3-9fbb-88f3a5719a7d",
+  "issue_id": "PPY-7ddedbe1-72d9-4c27-92ea-3ba33016b844",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T22:44:03.138Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "papyrus --auth iam cannot use the image door: images apply and stories save-revision-from-files need a sign-in",
+    "description": "Found verifying PPY-beea64 (PR #2537). The image function's door (imageWrite) admits only the editors group through a user-pool token and classifies the caller by its sign-in client (cli, mcp, newsroom); an IAM caller has no groups and no client lane, so `papyrus --auth iam images apply` and `papyrus --auth iam stories save-revision-from-files` fail. PPY-beea64's text said IAM would run the same server path. Decide: either operators use a sign-in for picture work (say so in the operator help and docs/operator-cli.md), or the door admits the operator role with a named actor. Default: operators sign in; IAM is for platform work (PPY-203ce2).\n\nRules: as every story of PPY-83bba1 (design and reasons in the epic). Gherkin through the real command path (hosted: call_unified_tool with a staff principal; CLI: grammar_cli), no fallback or second way, every AWS permission declared in amplify/, no table scan, bytes in S3 only. Verified live on Machines on Machines with sign-in only and AWS_PROFILE unset.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+    "labels": [
+      "cli",
+      "mcp"
+    ]
+  }
+}
