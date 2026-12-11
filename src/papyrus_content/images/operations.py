@@ -518,19 +518,19 @@ OPERATIONS: tuple[Operation, ...] = (
         agent_rung="draft",
     ),
     Operation(
-        "image_unapply", ("unapply",), "Undo an applied picture: the Story gets a new version with the old cover or the placeholder back.", "write",
-        obj({"target": TARGET, "mediaAssetId": text(), "expectedCurrentVersionId": VERSION_GUARD, "reason": REASON,
-             "save": flag("Make the new Story version now (default true). The newsroom editor passes false and saves itself.")},
+        "image_unapply", ("unapply",), "Undo an applied picture: the Story gets a newer version with the cover it replaced, or no cover, or the inline picture taken out.", "write",
+        obj({"target": TARGET, "mediaAssetId": text("The id of the applied picture's MediaAsset row, from the apply answer."), "expectedCurrentVersionId": VERSION_GUARD, "reason": REASON},
             ("target", "mediaAssetId", "expectedCurrentVersionId", "reason")),
-        record({"patch": {"type": "object"}, "restored": choice("previous-cover", "placeholder"), "savedVersion": record({"versionId": text(), "versionNumber": whole()})},
-               ("patch", "restored")),
-        ("candidate_closed", "not_found", "stale_version"),
+        record({"mediaAssetId": text(), "restored": choice("previous-cover", "placeholder", "inline-removed"), "savedVersion": record({"versionId": text(), "versionNumber": whole()})},
+               ("mediaAssetId", "restored", "savedVersion")),
+        ("not_found", "stale_version"),
         (Example({"target": _STORY, "mediaAssetId": "media-asset-1", "expectedCurrentVersionId": _GUARD, "reason": "Looks like a photograph."},
-                 {"patch": {"frontMatter": {"image": None}}, "restored": "placeholder", "savedVersion": {"versionId": "item-story-containment-note-v8", "versionNumber": 8}}),),
+                 {"mediaAssetId": "media-asset-1", "restored": "previous-cover", "savedVersion": {"versionId": "item-story-containment-note-v9", "versionNumber": 9}}),),
         flags=(("mediaAssetId", "media-asset"),),
-        notes="The media asset and its record stay. Any editor or agent may unapply.",
+        notes="Runs in the image function, like apply. A cover goes back to the picture, alt text and credit it replaced (the apply recorded them on its row); a cover that replaced nothing leaves "
+              "the Story with no cover; an inline picture's line is taken out. The files and the picture's rows stay with the earlier versions. It never publishes. Any editor or agent may unapply.",
         agent_rung="draft",
-     command_line=NOT_ON_THE_COMMAND_LINE,),
+    ),
     Operation(
         "image_review", ("review",), "Keep or remove a picture that was added without a person looking at it. Only a person may.", "write",
         obj({"mediaAssetId": text(), "decision": choice("keep", "remove"), "note": text(),
@@ -552,25 +552,31 @@ OPERATIONS: tuple[Operation, ...] = (
                                      "appliedBy": "account-1", "reviewRequestId": "review-1"}]}),),
      command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
-        "image_apply", ("apply",), "Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes.", "write",
+        "image_apply", ("apply",), "Put a candidate picture on a Story as its cover or an inline picture: copy it into the site's media and record where it came from. It never publishes.", "write",
         obj({"candidateId": text(), "candidateRef": text("A stock picture's reference from image_search."), "target": TARGET, "use": USE,
              "imageType": IMAGE_TYPE, "alt": text("Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief."),
-             "reviewed": flag("A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed and a review request is opened."),
-             "caption": text(), "expectedCurrentVersionId": VERSION_GUARD,
-             "save": flag("Make the new Story version now (default true). The newsroom editor passes false and saves itself.")},
+             "reviewed": flag("A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed."),
+             "caption": text(), "expectedCurrentVersionId": VERSION_GUARD},
             ("target", "use", "alt", "expectedCurrentVersionId"), **one_of("candidateId", "candidateRef")),
         record({"patch": record({"bodyDirective": text(), "frontMatter": {"type": "object"}}, ("bodyDirective", "frontMatter")), "mediaAsset": {"type": "object"},
-                "imageType": text(), "reviewStatus": choice("unreviewed", "human-verified"), "reviewRequestId": text(),
-                "savedVersion": record({"versionId": text(), "versionNumber": whole()})}, ("patch", "mediaAsset", "reviewStatus")),
+                "darkMediaAsset": {"type": "object", "description": "The row of the dark twin, when the candidate has one."},
+                "replaced": {"type": "object", "description": "What a cover apply put aside, for images unapply: the front matter values and the body line the new cover took the place of."},
+                "imageType": text(), "reviewStatus": choice("unreviewed", "human-verified"),
+                "savedVersion": record({"versionId": text(), "versionNumber": whole()})}, ("patch", "mediaAsset", "reviewStatus", "savedVersion")),
         ("candidate_closed", "candidate_not_ready", "checks_failed", "human_required", "image_type_unknown", "not_found", "source_not_allowed", "stale_version"),
         (Example({"candidateId": "candidate-1", "target": _STORY, "use": "cover", "imageType": "cover-illustration", "alt": "A locked steel filing cabinet in an empty room.",
                   "expectedCurrentVersionId": _GUARD},
                  {"patch": {"bodyDirective": "::image{src=\"assets/containment/cover.png\"}", "frontMatter": {"image": "assets/containment/cover.png"}},
-                  "mediaAsset": {"id": "media-asset-1"}, "imageType": "cover-illustration", "reviewStatus": "unreviewed", "reviewRequestId": "review-1",
+                  "mediaAsset": {"id": "media-asset-1"}, "imageType": "cover-illustration", "reviewStatus": "unreviewed",
                   "savedVersion": {"versionId": "item-story-containment-note-v8", "versionNumber": 8}}),),
         positional=("candidateId",),
-        notes="Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed "
-              "(recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and opens a review request.",
+        notes="Runs in the image function with the site's own rights for every caller, so the person needs only their sign-in. The candidate's file, and its dark twin, are copied to "
+              "media/assets/<story slug>/ (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path) and the Story's next draft version is saved with the "
+              "picture's MediaAsset rows in one conditional step: a stale --version-id changes nothing. A cover sets front matter image, imageDark, imageAlt and coverImage; an inline picture "
+              "adds an ::image line. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. "
+              "Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed "
+              "(recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and records the site's imageReview setting on the picture's row. "
+              "If the copy succeeds and the save is refused, the copied file stays: it is named by its content, a retry reuses it and no row points at it.",
         agent_rung="draft",
     ),
     Operation(

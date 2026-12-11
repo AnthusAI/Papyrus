@@ -353,7 +353,7 @@ NEW_NAMES = {
     # --- images, figures, guidelines and system (PPY-9ee137, PPY-7f1d9e) ---
     "images:capabilities-show": ["images capabilities show"], "images:prompt-preview": ["images prompt preview"], "images:generate": ["images generate"],
     "images:candidates-list": ["images candidates list"], "images:candidates-show": ["images candidates show"], "images:candidates-select": ["images candidates select"],
-    "images:apply": ["images apply"], "images:candidates-discard": ["images candidates discard"], "images:style-resolve": ["images style resolve"], "images:style-create": ["images style create"],
+    "images:apply": ["images apply"], "images:unapply": ["images unapply"], "images:candidates-discard": ["images candidates discard"], "images:style-resolve": ["images style resolve"], "images:style-create": ["images style create"],
     "images:examples-create": ["images examples create"], "images:examples-delete": ["images examples delete"], "images:pictures-create": ["images pictures create"],
     "images:uploads-create": ["images uploads create"], "images:candidates-create": ["images candidates create"],
     "figures:check": ["figures check"], "figures:rules-show": ["figures rules show"], "figures:primitives-show": ["figures primitives show"], "figures:design-show": ["figures design show"], "figures:render": ["figures render"],
@@ -578,17 +578,18 @@ def test_the_images_figures_guidelines_and_system_groups_are_in_the_grammar():
 
 def test_every_built_image_and_guideline_operation_has_one_verb_and_unbuilt_ones_none():
     from .command_registry import BY_PATH
+    from .images.apply_door import APPLY_OPERATIONS
     from .images.generation_binding import OPERATION_METHODS, UPLOAD_METHODS
     from .images.operations import OPERATIONS
     from .images.profile_handlers import PROFILE_HANDLERS
 
     built = {item.name for item in OPERATIONS if item.group in ("images", "guidelines")
-             and (item.name in PROFILE_HANDLERS or item.name in OPERATION_METHODS or item.name in UPLOAD_METHODS or item.group == "guidelines")}
+             and (item.name in PROFILE_HANDLERS or item.name in OPERATION_METHODS or item.name in UPLOAD_METHODS or item.name in APPLY_OPERATIONS or item.group == "guidelines")}
     unbuilt = {item.name for item in OPERATIONS if item.group == "images"} - built
-    assert unbuilt == {"image_brief_draft", "image_search", "image_list", "image_retry", "image_iterate", "image_unapply", "image_review", "image_review_queue"}
+    assert unbuilt == {"image_brief_draft", "image_search", "image_list", "image_retry", "image_iterate", "image_review", "image_review_queue"}
     # The verb each built operation runs: image_profile_get/diff/save/history are guidelines show/diff/save-version/list-versions with --kind image.
     VERB_OF = {"image_capabilities": "images capabilities show", "image_prompt_preview": "images prompt preview", "image_generate": "images generate",
-               "image_round_get": "images candidates list", "image_candidate_get": "images candidates show", "image_select": "images candidates select", "image_apply": "images apply",
+               "image_round_get": "images candidates list", "image_candidate_get": "images candidates show", "image_select": "images candidates select", "image_apply": "images apply", "image_unapply": "images unapply",
                "image_discard": "images candidates discard", "image_upload_create": "images uploads create", "image_candidate_add": "images candidates create",
                "image_figure_add": "images candidates create", "image_profile_resolve": "images style resolve", "image_profile_init": "images style create",
                "image_profile_example_add": "images examples create", "image_profile_example_remove": "images examples delete",
@@ -827,6 +828,7 @@ DOMAIN_VERBS = {
     "suggest": "propose, never decide: links, a rating, a time, a rewrite",
     "suppress": "hide a Story's history on purpose",
     "undo": "take a run's writes back",
+    "unapply": "take an applied picture off a Story and put back what it replaced: the opposite of apply",
     "unlock": "let the system choose a pinned block again",
     "wake": "start a waiting run now",
     "withdraw": "pull back a posted Announcement",

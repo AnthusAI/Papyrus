@@ -80,3 +80,7 @@ const off = systemStack(false);
 assert.equal(toolsVariables(off).PAPYRUS_CMS_AMPLIFY_APP_ID, undefined);
 assert.equal(toolsVariables(off).PAPYRUS_SITE_CONFIG, undefined);
 assert.equal(policyActions(off).some((action: string) => ['amplify:ListJobs', 'dynamodb:GetItem', 's3:GetObject', 'ssm:GetParameter'].includes(action)), false);
+
+// The hosted tools function never writes storage (PPY-c0f89e): putting a picture on a Story runs in the image function, which holds the one grant.
+import { toolsFunctionStorage } from './picture-storage-grants';
+assert.equal(toolsFunctionStorage().some((statement) => statement.actions.some((action) => /^s3:(Put|Delete|Abort|\*)/.test(action))), false, 'the hosted tools function holds no storage write');

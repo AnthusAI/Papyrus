@@ -175,10 +175,11 @@ def test_the_cli_and_the_mcp_tool_give_identical_json(item, tmp_path):
 
 
 def test_every_handler_answers_not_implemented_until_its_step():
+    from papyrus_content.images.apply_door import APPLY_OPERATIONS
     from papyrus_content.images.generation_binding import OPERATION_METHODS, UPLOAD_METHODS
     from papyrus_content.images.profile_handlers import PROFILE_HANDLERS   # built in step 2; the rest wait for their own steps
 
-    for item in (item for item in OPERATIONS if item.name not in PROFILE_HANDLERS and item.name not in OPERATION_METHODS and item.name not in UPLOAD_METHODS):
+    for item in (item for item in OPERATIONS if item.name not in PROFILE_HANDLERS and item.name not in OPERATION_METHODS and item.name not in UPLOAD_METHODS and item.name not in APPLY_OPERATIONS):
         envelope = execute(item.name, item.examples[0].input, Caller())
         assert envelope["error"]["code"] == "not_implemented" and envelope["error"]["details"] == {"operation": item.name}
     assert set(HANDLERS) == set(ALL_NAMES)
@@ -277,10 +278,10 @@ def test_dry_run_checks_the_input_and_calls_nothing():
 def test_flags_override_an_input_file_and_booleans_have_a_negative(tmp_path):
     seen = []
     path = tmp_path / "input.json"
-    path.write_text(json.dumps({"target": {"kind": "story", "lineageId": "s"}, "mediaAssetId": "m", "reason": "from file", "expectedCurrentVersionId": "v1"}))
-    handlers = {"image_unapply": lambda arguments, caller: seen.append(arguments) or Outcome({"patch": {}, "restored": "placeholder"}, "p")}
-    assert run_cli(["unapply", "--input-file", str(path), "--reason", "from flag", "--no-save"], handlers)[0] == 0
-    assert seen == [{"target": {"kind": "story", "lineageId": "s"}, "mediaAssetId": "m", "reason": "from flag", "expectedCurrentVersionId": "v1", "save": False}]
+    path.write_text(json.dumps({"candidateId": "c1", "target": {"kind": "story", "lineageId": "s"}, "use": "cover", "alt": "from file", "reviewed": True, "expectedCurrentVersionId": "v1"}))
+    handlers = {"image_apply": lambda arguments, caller: seen.append(arguments) or Outcome({"patch": {}, "mediaAsset": {}, "reviewStatus": "unreviewed", "savedVersion": {}}, "p")}
+    assert run_cli(["apply", "--input-file", str(path), "--alt", "from flag", "--no-reviewed"], handlers)[0] == 0
+    assert seen == [{"candidateId": "c1", "target": {"kind": "story", "lineageId": "s"}, "use": "cover", "alt": "from flag", "reviewed": False, "expectedCurrentVersionId": "v1"}]
 
 
 def test_a_handler_error_keeps_its_code_details_and_retry_flag():

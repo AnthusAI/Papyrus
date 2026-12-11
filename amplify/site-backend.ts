@@ -1110,7 +1110,16 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // A pending Reference someone links to a Story, a concept or another Reference is accepted: a stream consumer on the SemanticRelation records.
   if (tenancyMode !== "shared") wireLinkedReferenceAcceptance(backend);
   wireImageService(backend, tenancyMode !== "shared" ? { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId } : undefined,
-    { openAiKeyParameter: site.agents?.openAiKeyParameter, siteOrigin: (process.env.PAPYRUS_SITE_ORIGIN ?? "").trim() || undefined });
+    { openAiKeyParameter: site.agents?.openAiKeyParameter, siteOrigin: (process.env.PAPYRUS_SITE_ORIGIN ?? "").trim() || undefined },
+    // Apply saves the Story's next version with its pictures' rows in one conditional transaction, as the stories commands do, and tells the command line, the hosted tools and the
+    // newsroom apart by the sign-in client the token names. The bucket name is already on this function (wire.ts), so it is not set again here.
+    (imageLambda) => {
+      wireMcpStoryTables(imageLambda, backend.data.resources.tables);
+      allowStoryActivityAppend(imageLambda, storyActivityTable);
+      imageLambda.addEnvironment("CURATION_WEB_CLIENT_ID", backend.auth.resources.userPoolClient.userPoolClientId);
+      if (prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient) imageLambda.addEnvironment("CURATION_CLI_CLIENT_ID", prospectusGoogleOnlyClient.ref);
+      if (mcpStaffClient) imageLambda.addEnvironment("CURATION_MCP_CLIENT_ID", mcpStaffClient.ref);
+    });
   wireProposalActions(backend);
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).
   wireAnnouncements(backend, siteBackendIdentity.brandId, [backend.auth.resources.userPoolClient.userPoolClientId], tenancyMode !== "shared" && Boolean(backendTenantId));
