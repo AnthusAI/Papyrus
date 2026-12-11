@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "6fc6ecef-9e24-4481-9dbc-49b0da44a343",
+  "issue_id": "PPY-4c219d22-d835-467f-b8b0-bfa9f05b75d4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T04:10:29.390Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "stories update cannot change the slug (or title) of a Story whose text has pictures, and no other command can",
+    "description": "Papyrus 6.7.2. papyrus stories update content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204 --slug ai-labs-lost-control-write-the-rules is refused: 'This Story's text has pictures, which cannot be revised through this command yet.' (persist_agent_story_version refuses any bodyIr with images; _update passes the body unchanged with skip_media=True). save-revision-from-files takes no slug, and save_story_version keeps latest['slug'] without overrides. So an agent cannot rename a published illustrated article, which is most of them. Ryan asked for the slug to follow the new headline before its X thread goes out. Expected: a metadata-only update (slug, section, title, blurb) carries the existing media rows forward, or save-revision-from-files accepts --slug.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
