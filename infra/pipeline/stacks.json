@@ -204,7 +204,7 @@
             "output": "TableName"
           }
         },
-        "Sites": ""
+        "Sites": "machines-on-machines"
       },
       "builds": [
         {
