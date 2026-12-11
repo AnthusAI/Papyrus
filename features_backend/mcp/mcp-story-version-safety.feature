@@ -25,8 +25,3 @@ Feature: An agent saves Story drafts without overwriting anyone's work
     Given a Story has a single current version
     When the site's draft operation checks the current version in its transaction
     Then the transaction checks the tenant and revision and refuses an existing new ID
-
-  Scenario: Image drafts wait for safe media carry-forward
-    Given a Story has a single current version
-    When an agent tries to save a draft containing an image
-    Then no Story transaction is sent

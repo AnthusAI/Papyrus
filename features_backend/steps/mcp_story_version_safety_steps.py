@@ -69,12 +69,3 @@ def step(context):
 def step(context):
     from papyrus_content.mcp_story_transaction_test import test_transaction_collision_is_reported_as_stale
     test_transaction_collision_is_reported_as_stale()
-
-@when("an agent tries to save a draft containing an image")
-def step(context):
-    from papyrus_content.mcp_story_transaction_test import test_images_are_refused_before_transaction
-    test_images_are_refused_before_transaction()
-
-@then("no Story transaction is sent")
-def step(context):
-    pass
