@@ -32,7 +32,7 @@ const styles = `
 dl:not(.draft-article *){display:grid;grid-template-columns:minmax(6rem,auto) 1fr;gap:4px 12px;margin:8px 0;font-size:var(--size-sm)}dt:not(.draft-article *){color:var(--fg2)}dd:not(.draft-article *){margin:0;overflow-wrap:anywhere}pre:not(.draft-article *){white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg2);padding:8px 10px;border-radius:var(--radius);font-size:var(--size-sm)}
 #status{min-height:1.4em;margin:4px 0;color:var(--fg2);font-size:var(--size-sm)}#extra h2{font-size:var(--size);margin:14px 0 4px}
 body.compact{padding:8px 10px}body.compact main{max-width:none}body.compact .btn{padding:5px 10px}body.compact dl:not(.draft-article *){grid-template-columns:1fr}body.compact .meta{flex-direction:column}
-.draft-article{margin-top:8px;overflow-wrap:anywhere}.draft-article img,.draft-article video{max-width:100%;height:auto}
+.draft-article{margin-top:8px;overflow-wrap:anywhere}.draft-article img,.draft-article video{max-width:100%;height:auto}.draft-article article{padding-top:.5rem}
 `;
 
 const markup = `<main id="app" hidden><header><button id="back" hidden></button><h1 id="title"></h1><button id="refresh" hidden></button><button id="expand" hidden></button></header><p id="status" role="status" aria-live="polite"></p><section id="details" aria-label="Details"></section><section id="actions" aria-label="Actions"></section><section id="extra" aria-label="Additional information"></section><section id="queue" aria-label="Queue"></section></main>`;

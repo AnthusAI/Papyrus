@@ -14,6 +14,10 @@ Feature: A Story draft in the site's layout
     And the result names the site's stylesheets and the view "preview"
     And nothing was written to the site's store
 
+  Scenario: The preview has no page actions
+    When the agent runs the command "stories preview show <id>"
+    Then the markup has no page actions
+
   Scenario: An earlier version
     When the agent runs the command "stories preview show <id> --version 2"
     Then the markup is version 2's

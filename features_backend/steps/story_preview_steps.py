@@ -130,7 +130,8 @@ def holds_the_markup_of_version(context, number):
 @then("the markup equals what the projector draws for that version")
 def equals_the_projector(context):
     drawn = context.preview_site.drawn_by_the_projector(3)
-    assert context.markup == drawn["article"]["markup"] and context.markup in drawn["page"], "the article is not what the page build draws"
+    assert context.markup == drawn["article"]["markup"], "the article is not what the page build draws"
+    assert context.markup.split("<article", 1)[1] in drawn["page"], "the article is not what the public page holds"
 
 
 @then('the result names the site\'s stylesheets and the view "{view}"')
@@ -139,6 +140,13 @@ def names_stylesheets_and_view(context, view):
     assert found["stylesheets"] and all(address.startswith(context.preview_site.origin + "/") for address in found["stylesheets"]), found["stylesheets"]
     assert context.result["_meta"]["papyrus"]["view"] == view, context.result.get("_meta")
     assert "stories preview show" in context.result["_meta"]["papyrus"]["availableCommands"]
+
+
+@then("the markup has no page actions")
+def no_page_actions(context):
+    found = preview(context)["markup"]
+    assert "data-papyrus-page-actions" not in found and "markus-copy-md" not in found and "View as Markdown" not in found
+    assert "data-papyrus-page-actions" in context.preview_site.drawn_by_the_projector(3)["page"], "the public page keeps its page actions"
 
 
 @then("nothing was written to the site's store")

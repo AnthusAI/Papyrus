@@ -19,7 +19,9 @@ def test_a_saved_draft_is_drawn_by_the_projector_that_draws_the_public_page(prev
     drawn = render_saved_version(preview_site.client, preview_site.versions[3], preview_site.environ, s3_client=preview_site.store)
     by_the_projector = preview_site.drawn_by_the_projector(3)
     assert drawn["markup"] == by_the_projector["article"]["markup"]
-    assert drawn["markup"] in by_the_projector["page"], "the article is what the page the publish path writes holds in its main element"
+    assert "data-papyrus-page-actions" in by_the_projector["page"], "the public page keeps its page actions"
+    assert "data-papyrus-page-actions" not in drawn["markup"] and "markus-copy-md" not in drawn["markup"], "the preview leaves them out: they do nothing in the view"
+    assert drawn["markup"].split("<article", 1)[1] in by_the_projector["page"], "the article itself is what the public page holds"
     assert "The third version crosses the river" in drawn["markup"] and "A second paragraph" not in drawn["markup"]
 
 
