@@ -12,9 +12,17 @@
     "mcp"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "75a2584b-89de-47e3-b258-dc28c7203780",
+      "author": "home",
+      "text": "Released in Papyrus 6.11.0 (#2476 via release #2490). Machines on Machines: bumped to 6.11.0 with cms.mcp.apps (MoM #516), app-shell change set executed 2026-12-11 3:0x PM Eastern (PAPYRUS_MCP_APPS=true), rebuild job 225 running. Closes after the queue view is checked live in Claude on MoM.",
+      "created_at": "2026-12-11T20:14:30.102262Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T09:22:58.580549Z",
-  "updated_at": "2026-12-11T09:32:33.378048Z",
+  "updated_at": "2026-12-11T20:14:30.102584Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
