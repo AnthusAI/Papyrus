@@ -42,12 +42,15 @@ class TactusToolsModuleTests(unittest.TestCase):
                 "papyrus_editorial_context",
                 "papyrus_fetch_pdf_text",
                 "papyrus_find_or_register_source",
+                "papyrus_find_story",
                 "papyrus_link_concepts",
                 "papyrus_link_stories",
                 "papyrus_link_story_reference",
                 "papyrus_localize_story",
                 "papyrus_rate_items",
                 "papyrus_record_editor_review",
+                "papyrus_reference",
+                "papyrus_reference_associations",
                 "papyrus_related_concepts",
                 "papyrus_review_deadline",
                 "papyrus_save_story_version",
@@ -56,6 +59,7 @@ class TactusToolsModuleTests(unittest.TestCase):
                 "papyrus_story_version",
                 "papyrus_story_versions",
                 "papyrus_suggest_links",
+                "papyrus_suggest_story_rating",
             ],
         )
 
@@ -86,6 +90,19 @@ class TactusToolsModuleTests(unittest.TestCase):
         self.assertEqual(item["section"], "rulings")
         self.assertEqual(created["stage"], "reporting")
         self.assertEqual(item["lineageId"], created["lineageId"])
+
+    def test_reference_associations_return_the_stories_of_every_type_best_first_and_the_references(self):
+        found = {"item": {"kind": "reference", "lineageId": "reference-acme", "title": "Acme Voice 2.0"},
+                 "concepts": [{"lineageId": "concept-acme", "name": "Acme", "nodeKey": "maker:acme", "score": 2.0, "reason": "name", "where": ["title"]}],
+                 "candidates": {"articles": [{"id": "story-a", "score": 0.4, "type": "article"}], "posts": [{"id": "story-r", "score": 0.9, "type": "release"}],
+                                "references": [{"id": "reference-b", "score": 0.5}]}, "notes": []}
+        with mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(object(), None)), \
+                mock.patch("papyrus_content.association_suggestions.suggest_associations", return_value=found) as suggest:
+            result = tactus_tools.papyrus_reference_associations("reference-acme", limit=3)
+        self.assertEqual(suggest.call_args.args[1:], ("reference", "reference-acme"))
+        self.assertEqual([story["id"] for story in result["stories"]], ["story-r", "story-a"])
+        self.assertEqual(result["references"], [{"id": "reference-b", "score": 0.5}])
+        self.assertEqual(result["concepts"], [{"lineageId": "concept-acme", "name": "Acme", "nodeKey": "maker:acme", "score": 2.0, "reason": "name"}])
 
     def test_set_story_slug_refuses_a_published_story(self):
         client = client_with_one_story()
