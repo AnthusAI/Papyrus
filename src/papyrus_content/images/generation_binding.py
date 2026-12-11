@@ -14,10 +14,12 @@ from .generation import Generation
 from .handlers import Caller, Handler, Outcome
 from .profile_handlers import identify
 from .providers import ImageProvider, openai_from_environment
+from .uploads import PictureUploads
 from .story_media import StoryMediaWriter, s3_put_object
 
 OPERATION_METHODS = {"image_capabilities": "capabilities", "image_generate": "generate", "image_round_get": "round_get", "image_discard": "discard", "image_apply": "apply",
                     "image_candidate_get": "candidate_get", "image_select": "select"}
+UPLOAD_METHODS = {"image_upload_create": "upload_create", "image_candidate_add": "candidate_add", "image_figure_add": "figure_add"}
 
 
 def _default_client():
@@ -49,7 +51,14 @@ def signed_in_generation_handlers(client_factory: Callable[[], Any] | None = Non
             return getattr(build(client), method)(arguments, identify(client, caller))
         return handler
 
-    return {name: wrap(method) for name, method in OPERATION_METHODS.items()}
+    def wrap_upload(method: str) -> Handler:
+        def handler(arguments: dict, caller: Caller) -> Outcome:
+            client = (client_factory or _default_client)()
+            store = store_factory(client) if store_factory else ItemCandidateStore(client)
+            return getattr(PictureUploads(client, store), method)(arguments, identify(client, caller))
+        return handler
+
+    return {**{name: wrap(method) for name, method in OPERATION_METHODS.items()}, **{name: wrap_upload(method) for name, method in UPLOAD_METHODS.items()}}
 
 
 class _LazyWriter:

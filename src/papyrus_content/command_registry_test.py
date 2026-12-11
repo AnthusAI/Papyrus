@@ -355,6 +355,7 @@ NEW_NAMES = {
     "images:candidates-list": ["images candidates list"], "images:candidates-show": ["images candidates show"], "images:candidates-select": ["images candidates select"],
     "images:apply": ["images apply"], "images:candidates-discard": ["images candidates discard"], "images:style-resolve": ["images style resolve"], "images:style-create": ["images style create"],
     "images:examples-create": ["images examples create"], "images:examples-delete": ["images examples delete"], "images:pictures-create": ["images pictures create"],
+    "images:uploads-create": ["images uploads create"], "images:candidates-create": ["images candidates create"],
     "figures:check": ["figures check"], "figures:rules-show": ["figures rules show"], "figures:primitives-show": ["figures primitives show"], "figures:design-show": ["figures design show"], "figures:render": ["figures render"],
     "figures:directive-show": ["figures directive show"], "figures:variants-create": ["figures variants create"], "figures:variants-save-revision": ["figures variants save-revision"],
     "guidelines:show": ["guidelines show"], "guidelines:resolve": ["guidelines resolve"], "guidelines:versions-list": ["guidelines versions list"], "guidelines:versions-diff": ["guidelines versions diff"],
@@ -477,11 +478,14 @@ def test_every_example_guide_and_skill_command_parses():
         try:
             return parse_command(tokenize(line), body=body, cli=cli)
         except CommandLineError:
-            return parse_command(tokenize(line), body="Text", cli=cli)   # a command that takes the text in the body (guidelines drafts check)
+            try:
+                return parse_command(tokenize(line), body="Text", cli=cli)
+            except CommandLineError:
+                return parse_command(tokenize(line), body=body, cli=True)
 
     for verb in (verb for verb in GRAMMAR if not verb.cli_function):   # a CLI-only operator verb passes its flags through unparsed
         for example in verb.examples:
-            parsed = parses(example, "Text" if verb.body else None, cli=bool(verb.cli_function))
+            parsed = parses(example, "Text" if verb.body else None, cli=bool(verb.cli_function or verb.cli_flags))
             assert isinstance(parsed, Run) and parsed.verb is verb, example
     data = resources.files("papyrus_content").joinpath("data")
     from .skills import SKILLS_DIRECTORY
@@ -574,18 +578,19 @@ def test_the_images_figures_guidelines_and_system_groups_are_in_the_grammar():
 
 def test_every_built_image_and_guideline_operation_has_one_verb_and_unbuilt_ones_none():
     from .command_registry import BY_PATH
-    from .images.generation_binding import OPERATION_METHODS
+    from .images.generation_binding import OPERATION_METHODS, UPLOAD_METHODS
     from .images.operations import OPERATIONS
     from .images.profile_handlers import PROFILE_HANDLERS
 
     built = {item.name for item in OPERATIONS if item.group in ("images", "guidelines")
-             and (item.name in PROFILE_HANDLERS or item.name in OPERATION_METHODS or item.group == "guidelines")}
+             and (item.name in PROFILE_HANDLERS or item.name in OPERATION_METHODS or item.name in UPLOAD_METHODS or item.group == "guidelines")}
     unbuilt = {item.name for item in OPERATIONS if item.group == "images"} - built
-    assert unbuilt == {"image_brief_draft", "image_search", "image_figure_add", "image_list", "image_retry", "image_iterate", "image_unapply", "image_review", "image_review_queue"}
+    assert unbuilt == {"image_brief_draft", "image_search", "image_list", "image_retry", "image_iterate", "image_unapply", "image_review", "image_review_queue"}
     # The verb each built operation runs: image_profile_get/diff/save/history are guidelines show/diff/save-version/list-versions with --kind image.
     VERB_OF = {"image_capabilities": "images capabilities show", "image_prompt_preview": "images prompt preview", "image_generate": "images generate",
                "image_round_get": "images candidates list", "image_candidate_get": "images candidates show", "image_select": "images candidates select", "image_apply": "images apply",
-               "image_discard": "images candidates discard", "image_profile_resolve": "images style resolve", "image_profile_init": "images style create",
+               "image_discard": "images candidates discard", "image_upload_create": "images uploads create", "image_candidate_add": "images candidates create",
+               "image_figure_add": "images candidates create", "image_profile_resolve": "images style resolve", "image_profile_init": "images style create",
                "image_profile_example_add": "images examples create", "image_profile_example_remove": "images examples delete",
                "image_profile_get": "guidelines show", "image_profile_diff": "guidelines versions diff", "image_profile_save": "guidelines save-revision",
                "image_profile_history": "guidelines versions list", "guidelines_get": "guidelines show", "guidelines_resolve": "guidelines resolve",

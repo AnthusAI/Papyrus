@@ -470,6 +470,38 @@ def complete_model_attachment_upload_mutation(sent: Any) -> str:
 
 COMPLETE_MODEL_ATTACHMENT_UPLOAD_MUTATION = complete_model_attachment_upload_mutation(COMPLETE_MODEL_ATTACHMENT_UPLOAD_OPTIONAL)
 
+ABORT_MODEL_ATTACHMENT_UPLOAD_MUTATION = """
+mutation AbortModelAttachmentUpload(
+  $uploadId: String!
+  $ownerKind: String!
+  $ownerId: ID!
+  $role: String!
+  $sortKey: String
+  $filename: String!
+  $mediaType: String!
+  $byteSize: Int!
+  $sha256: String
+) {
+  abortModelAttachmentUpload(
+    uploadId: $uploadId
+    ownerKind: $ownerKind
+    ownerId: $ownerId
+    role: $role
+    sortKey: $sortKey
+    filename: $filename
+    mediaType: $mediaType
+    byteSize: $byteSize
+    sha256: $sha256
+  ) {
+    ok
+    uploadId
+    attachmentId
+    storagePath
+    status
+  }
+}
+"""
+
 CREATE_MODEL_ATTACHMENT_DOWNLOAD_MUTATION = """
 mutation CreateModelAttachmentDownload($attachmentId: ID!) {
   createModelAttachmentDownload(attachmentId: $attachmentId) {
@@ -1721,6 +1753,12 @@ class PapyrusGraphQLAuthoringClient:
                      **{key: attachment[key] for key in ("provenance", "operationId") if attachment.get(key)}}
         result = self.graphql(complete_model_attachment_upload_mutation(variables), variables)
         return result.get("completeModelAttachmentUpload") or {}
+
+    def abort_model_attachment_upload(self, upload_id: str, attachment: dict[str, Any]) -> dict[str, Any]:
+        """Delete the file an upload slot stored. The upload function holds the storage permission, so a caller with only its sign-in can remove a file that failed its checks."""
+        variables = {"uploadId": upload_id, **{key: model_attachment_upload_variables(attachment)[key]
+                                                for key in ("ownerKind", "ownerId", "role", "sortKey", "filename", "mediaType", "byteSize", "sha256")}}
+        return self.graphql(ABORT_MODEL_ATTACHMENT_UPLOAD_MUTATION, variables).get("abortModelAttachmentUpload") or {}
 
     def create_model_attachment_download(self, attachment_id: str) -> dict[str, Any]:
         result = self.graphql(CREATE_MODEL_ATTACHMENT_DOWNLOAD_MUTATION, {"attachmentId": attachment_id})

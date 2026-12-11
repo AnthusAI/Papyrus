@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { MAX_PICTURE_BYTES } from "../lib/images/picture-limits";
 import {
+  CANDIDATE_MEDIA_TYPES,
+  CANDIDATE_PICTURE_ROLE,
+  assertCandidatePictureUpload,
   EDITOR_PDF_ROLE,
   MAX_EDITOR_PDF_BYTES,
   MAX_VISUAL_BYTES,
@@ -41,7 +47,8 @@ assert.equal(mediaTypeAllowedForRole("visual_example", "application/json", gener
 assert.equal(mediaTypeAllowedForRole("metadata", "image/png", general), false);
 assert.equal(mediaTypeAllowedForRole("metadata", "application/json", general), true);
 assert.equal(mediaTypeAllowedForRole("image_candidate_file", "image/png", general), true);
-assert.equal(mediaTypeAllowedForRole("image_candidate_file", "image/svg+xml", general), false);
+assert.equal(mediaTypeAllowedForRole("image_candidate_file", "image/svg+xml", general), true, "an editor's own SVG upload is allowed (PPY-99b0d1)");
+assert.equal(mediaTypeAllowedForRole("image_record", "image/svg+xml", general), false);
 assert.equal(mediaTypeAllowedForRole("image_record", "application/json", general), true);
 assert.equal(mediaTypeAllowedForRole("image_record", "image/png", general), false);
 // Guideline documents are JSON; the files they name are raw bytes; neither takes pictures.
@@ -81,4 +88,30 @@ assert.match(source, /"curation-upload-pdf",/, "the editor's PDF upload is an ac
 assert.match(source, /if \(role === EDITOR_PDF_ROLE\) assertEditorPdfUpload\(/);
 assert.match(source, /ownerKind === "publishedItem" \? "media\/payloads" : "newsroom\/payloads"/, "only published items are stored under the public prefix");
 
+// A candidate picture (images uploads create): the Story-picture set, SVG included, the one picture size limit, always a sha256.
+assert.equal(MAX_VISUAL_BYTES, MAX_PICTURE_BYTES, "one picture limit for the example pictures and the candidate pictures");
+for (const mediaType of ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/svg+xml"]) {
+  assert.equal(mediaTypeAllowedForRole(CANDIDATE_PICTURE_ROLE, mediaType, general), true, mediaType);
+  assert.doesNotThrow(() => assertCandidatePictureUpload({ mediaType, byteSize: 2 * 1024 * 1024, sha256: SHA }));
+}
+assert.deepEqual(Object.keys(CANDIDATE_MEDIA_TYPES).length, 6);
+assert.equal(mediaTypeAllowedForRole(CANDIDATE_PICTURE_ROLE, "application/pdf", general), false);
+assert.equal(mediaTypeAllowedForRole(CANDIDATE_PICTURE_ROLE, "text/plain", general), false);
+assert.equal(byteLimitForRole(CANDIDATE_PICTURE_ROLE, 25 * 1024 * 1024), MAX_PICTURE_BYTES);
+assert.throws(() => assertCandidatePictureUpload({ mediaType: "application/pdf", byteSize: 100, sha256: SHA }), /PNG, JPEG, GIF, WebP, AVIF or SVG/);
+assert.throws(() => assertCandidatePictureUpload({ mediaType: "image/png", byteSize: MAX_PICTURE_BYTES + 1, sha256: SHA }), /10 MB/);
+assert.throws(() => assertCandidatePictureUpload({ mediaType: "image/png", byteSize: 100, sha256: null }), /sha256/);
+assert.match(source, /if \(role === CANDIDATE_PICTURE_ROLE\) assertCandidatePictureUpload\(/);
+
+// The address is signed for the stated length: the storage service refuses a body of another length, and a PUT without that header is refused.
+const signer = new S3Client({ region: "us-east-1", credentials: { accessKeyId: "test", secretAccessKey: "test" } });
+void (async () => {
+const signed = await getSignedUrl(signer, new PutObjectCommand({ Bucket: "private-bucket", Key: "newsroom/payloads/item/x/image_candidate_file/a.png", ContentType: "image/png", ContentLength: 2_097_152 }),
+  { expiresIn: 600, signableHeaders: new Set(["content-length"]) });
+const signedHeaders = new URL(signed).searchParams.get("X-Amz-SignedHeaders") ?? "";
+assert.ok(signedHeaders.split(";").includes("content-length"), `content-length is a signed header (${signedHeaders})`);
+assert.equal(new URL(signed).searchParams.get("X-Amz-Expires"), "600", "ten minutes");
+assert.match(source, /signableHeaders: new Set\(\["content-length"\]\)/);
+
 console.log("model attachment visual roles: ok");
+})();

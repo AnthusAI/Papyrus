@@ -86,6 +86,7 @@ def exactly_one(first: tuple[str, Any], second: tuple[str, Any]) -> None:
 class _Operations:
     """Runs image and guideline operations bound to the staff client."""
 
+    through = "mcp"
     document_files = None   # where guideline and candidate files live; None means ModelAttachments read and written through the staff client (tests hand in fakes)
 
     def _caller(self, principal):
@@ -95,7 +96,7 @@ class _Operations:
         caller = caller_from_principal(principal)
         if actor_kind() == "agent":   # an agent's shell on the command line says so in its environment (PAPYRUS_ACTOR_KIND); the hosted tools know it from the principal
             caller = replace(caller, kind="agent")
-        return replace(caller, is_admin=bool(getattr(self, "site_admin", False)) or bool(getattr(principal, "is_operator", False)))
+        return replace(caller, is_admin=bool(getattr(self, "site_admin", False)) or bool(getattr(principal, "is_operator", False)), through=self.through)
 
     def _bound(self) -> dict:
         from .guidelines.handlers import with_client as guideline_handlers
@@ -168,6 +169,62 @@ class StaffImageCommands(_Operations):
     def image_remove_style_example(self, principal, *, attachmentId: str, reason: str, expectedCurrentVersionId: str, imageType: str | None = None) -> dict:
         return self._run(principal, "image_profile_example_remove", {"attachmentId": attachmentId, "imageType": imageType, "reason": reason,
                                                                      "expectedCurrentVersionId": expectedCurrentVersionId})
+
+    @staticmethod
+    def put_picture(url: str, data: bytes, headers: dict) -> None:
+        """The PUT of a file from this machine to the address the slot gave (tests replace it)."""
+        from .images.upload import put_bytes
+
+        put_bytes(url, data, headers)
+
+    def image_create_upload(self, principal, *, filename: str, mediaType: str, byteSize: int, sha256: str, story: str | None = None, reference: str | None = None) -> dict:
+        return self._run(principal, "image_upload_create", {"target": target_of(story, reference, required=True), "filename": filename, "mediaType": mediaType, "byteSize": byteSize,
+                                                            "sha256": sha256})
+
+    def _put_picture_file(self, principal, target: dict, path: str, field: str) -> str:
+        """Ask for an upload address for a picture on this machine, put its bytes there and return the upload id: the command line's one-command form of the slot (PPY-99b0d1)."""
+        from .images.uploads import read_picture_file
+        from .images.picture_checks import PictureProblem
+
+        try:
+            slot, data = read_picture_file(path)
+        except PictureProblem as problem:
+            raise _errors().InvalidArgument(str(problem), field=field) from problem
+        answer = self._run(principal, "image_upload_create", {"target": target, "filename": slot.filename, "mediaType": slot.media_type, "byteSize": slot.byte_size, "sha256": slot.sha256})
+        self.put_picture(answer["uploadUrl"], data, answer["requiredHeaders"])
+        return answer["uploadId"]
+
+    def image_add_candidate(self, principal, *, imageType: str, story: str | None = None, reference: str | None = None, upload: str | None = None, darkUpload: str | None = None,
+                            credit: str | None = None, licence: str | None = None, sourceUrl: str | None = None, ours: bool | None = None, file: str | None = None,
+                            darkFile: str | None = None, figure: str | None = None) -> dict:
+        target = target_of(story, reference, required=True)
+        if file is not None and upload is not None:
+            raise _errors().InvalidArgument("Give --file or --upload, not both.", field="file")
+        if file is None and upload is None:
+            raise _errors().InvalidArgument("Give --upload (the upload id from images uploads create) or, on the command line, --file.", field="upload")
+        if darkFile is not None and (file is None or darkUpload is not None):
+            raise _errors().InvalidArgument("--dark-file goes with --file, and replaces --dark-upload.", field="darkFile")
+        if figure is None:
+            from .images.uploads import credit_problem
+
+            problem = credit_problem(ours, credit)
+            if problem:
+                raise _errors().InvalidArgument(problem, field="credit")
+        if file is not None:
+            upload = self._put_picture_file(principal, target, file, "file")
+            if darkFile is not None:
+                darkUpload = self._put_picture_file(principal, target, darkFile, "darkFile")
+        if figure is not None:
+            import json
+
+            try:
+                record = json.loads(Path(figure).read_text(encoding="utf-8"))
+            except (OSError, ValueError) as error:
+                raise _errors().InvalidArgument(f"Could not read {figure} as JSON: {error}.", field="figure") from error
+            return self._run(principal, "image_figure_add", {"target": target, "imageType": imageType, "uploadIds": {"light": upload, **({"dark": darkUpload} if darkUpload else {})},
+                                                              "figure": record})
+        return self._run(principal, "image_candidate_add", {"target": target, "imageType": imageType, "upload": upload, "darkUpload": darkUpload, "credit": credit, "licence": licence,
+                                                            "sourceUrl": sourceUrl, "ours": ours})
 
     def image_upload_picture(self, principal, *, path: str, kind: str) -> dict:
         from .images.upload import PictureError, upload_picture

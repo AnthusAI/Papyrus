@@ -147,12 +147,16 @@ class ItemCandidateStore:
         """The id of the catalog row a picture is attached to (the first version of its lineage)."""
         return f"item-{self._picture_slug(path)}-v1"
 
+    def reserve_file(self, path: str) -> str:
+        """The id of the catalog row a picture at this path is attached to, made when it has none: the upload function only accepts a file for an Item that exists."""
+        if self._current(self._picture_slug(path), FILE_TYPE)[1] is None:
+            self._save(self._picture_slug(path), FILE_TYPE, {"path": path}, {"path": path})
+        return self._picture_owner(path)
+
     def put_file(self, path: str, data: bytes) -> None:
         from papyrus_content.model_attachments import build_model_payload_attachment
 
-        owner = self._picture_owner(path)
-        if self._current(self._picture_slug(path), FILE_TYPE)[1] is None:   # the upload function only accepts a file for an Item that exists
-            self._save(self._picture_slug(path), FILE_TYPE, {"path": path}, {"path": path})
+        owner = self.reserve_file(path)
         entry = build_model_payload_attachment({"ownerKind": "item", "ownerId": owner, "role": PICTURE_ROLE, "sortKey": "file", "filename": path.rsplit("/", 1)[-1],
                                                 "content": bytes(data), "mediaType": _media_type_of(path), "now": self.now()})
         self.files.put(entry["attachment"], entry["body"])
@@ -169,6 +173,11 @@ class ItemCandidateStore:
     def read_file(self, path: str) -> bytes | None:
         found = self._picture_attachments(path)
         return self.files.get(found[0]) if found else None
+
+    def forget_file(self, path: str) -> None:
+        """Mark a picture's attachment rows deleted. The file itself was removed by the upload function (``abort_model_attachment_upload``)."""
+        for attachment in self._picture_attachments(path):
+            self.client.update_record("ModelAttachment", {"id": attachment["id"], "status": "deleted"})
 
     def delete_file(self, path: str) -> None:
         for attachment in self._picture_attachments(path):

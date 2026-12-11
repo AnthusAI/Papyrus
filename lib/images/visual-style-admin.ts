@@ -13,7 +13,8 @@ export type ImageTypeRow = {
 };
 
 export const IDENTITY_SCOPE = "identity";
-export const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
+import { MAX_PICTURE_BYTES } from "./picture-limits";
+export { MAX_PICTURE_BYTES };
 export const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 export const SOURCE_LABELS: Record<Source, { label: string; detail: string }> = {
   "figure-system": { label: "Figure system", detail: "Drawn with the figure tools, never generated" },

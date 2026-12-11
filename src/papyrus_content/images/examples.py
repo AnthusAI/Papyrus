@@ -17,6 +17,8 @@ from typing import Any
 from papyrus_content.publishing import utc_now_iso
 
 from .handlers import Caller, ImageOperationError, Outcome
+from papyrus_content.picture_limits import MAX_PICTURE_BYTES
+
 from .profile_handlers import _publication, _read_current, save_profile
 from .profile_store import NO_PROFILE_GUARD
 from .visual_style import as_object
@@ -24,7 +26,7 @@ from .visual_style import as_object
 IDENTITY = "identity"
 ROLE_BY_KIND = {"exemplar": "visual_example", "negative": "visual_negative"}
 MEDIA_TYPES = ("image/png", "image/jpeg", "image/webp")
-MAX_EXAMPLE_BYTES = 10 * 1024 * 1024   # the editor's own MAX_IMAGE_BYTES; the upload function enforces the same cap for these roles
+MAX_EXAMPLE_BYTES = MAX_PICTURE_BYTES
 
 
 def example_lists(document: dict | None) -> dict[str, list[dict]]:
