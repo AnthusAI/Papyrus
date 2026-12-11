@@ -76,7 +76,7 @@
       "stack": "amplify-app-shell-p-apyr-us-cms",
       "logicalId": "CDKMetadata",
       "change": "Remove",
-      "reason": "Temporary (2026-12-11), remove after p.apyr.us's app-shell deploy for the Papyrus 6.9.0 bump: the current synth no longer emits CDK's usage-reporting metadata resource, which holds no configuration and serves nothing. Every other change in that set is an Add or an in-place Modify."
+      "reason": "Temporary (2026-12-11), remove after this stack's app-shell deploy for its Papyrus 6.9.0 bump: the current synth no longer emits CDK's usage-reporting metadata resource, which holds no configuration and serves nothing. Every other change in that set is an Add or an in-place Modify."
     }
   ]
 }
