@@ -3,7 +3,7 @@ import { Effect, Policy, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { CfnFunction, Code, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import type { IBucket } from "aws-cdk-lib/aws-s3";
 import { Provider } from "aws-cdk-lib/custom-resources";
-import { SEARCH_DOCUMENT_BUCKET_ENV, SEARCH_DOCUMENT_PREFIX } from "./wire";
+import { SEARCH_DOCUMENT_PREFIX } from "./wire";
 
 /** The content-actions task that asks whether the document is built and starts the build when it is not (src/papyrus_content/search_document/ensure.py). */
 export const SEARCH_DOCUMENT_ENSURE_TASK = "search-document-ensure";
@@ -42,11 +42,11 @@ exports.handler = async (event) => {
 `;
 
 /**
- * What the post-deploy step needs on the content-actions function: the document's bucket in its environment, the right to read and write `search/v1/` (and to list that
- * prefix only, so a missing marker answers 404), the right to start the build as an asynchronous invocation of itself, and a timeout long enough to build.
+ * What the post-deploy step needs on the content-actions function: the right to read and write `search/v1/` (and to list that prefix only, so a missing marker answers
+ * 404), the right to start the build as an asynchronous invocation of itself, and a timeout long enough to build. No variable: the document lives in the site's storage
+ * bucket, whose name content-actions already holds (`PAPYRUS_MEDIA_BUCKET_NAME`), and a second copy of that name pushed Shipped's environment over its budget on 6.7.2.
  */
-export function allowSearchDocumentBuild(contentActions: LambdaFunction, bucket: Pick<IBucket, "bucketName" | "bucketArn">): void {
-  contentActions.addEnvironment(SEARCH_DOCUMENT_BUCKET_ENV, bucket.bucketName);
+export function allowSearchDocumentBuild(contentActions: LambdaFunction, bucket: Pick<IBucket, "bucketArn">): void {
   contentActions.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject", "s3:PutObject"], resources: [`${bucket.bucketArn}/${SEARCH_DOCUMENT_PREFIX}*`] }));
   contentActions.addToRolePolicy(
     new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:ListBucket"], resources: [bucket.bucketArn], conditions: { StringLike: { "s3:prefix": [`${SEARCH_DOCUMENT_PREFIX}*`] } } }),

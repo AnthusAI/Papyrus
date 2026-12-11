@@ -81,7 +81,7 @@ def _content_actions():
 def test_content_actions_runs_the_ensure_and_build_tasks_and_counts_the_build_as_a_sweep(monkeypatch):
     handler = _content_actions()
     document, _ = writer()
-    monkeypatch.setattr(store.SearchDocumentWriter, "from_environment", classmethod(lambda cls: document))
+    monkeypatch.setattr(store.SearchDocumentWriter, "in_storage_bucket", classmethod(lambda cls: document))
     scheduled = []
     monkeypatch.setattr(handler, "schedule_projection_task", lambda task, error: scheduled.append(task) or True)
     assert handler.run_search_document_ensure() == {"searchDocument": "build started"}
