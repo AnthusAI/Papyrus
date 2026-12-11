@@ -87,6 +87,7 @@ class _Operations:
     """Runs image and guideline operations bound to the staff client."""
 
     through = "mcp"
+    local_inputs: dict = {}
     document_files = None   # where guideline and candidate files live; None means ModelAttachments read and written through the staff client (tests hand in fakes)
 
     def _caller(self, principal):
@@ -195,8 +196,8 @@ class StaffImageCommands(_Operations):
         return answer["uploadId"]
 
     def image_add_candidate(self, principal, *, imageType: str, story: str | None = None, reference: str | None = None, upload: str | None = None, darkUpload: str | None = None,
-                            credit: str | None = None, licence: str | None = None, sourceUrl: str | None = None, ours: bool | None = None, file: str | None = None,
-                            darkFile: str | None = None, figure: str | None = None) -> dict:
+                            credit: str | None = None, licence: str | None = None, sourceUrl: str | None = None, ours: bool | None = None) -> dict:
+        file, darkFile, figure = (self.local_inputs.get(name) for name in ("file", "darkFile", "figure"))
         target = target_of(story, reference, required=True)
         if file is not None and upload is not None:
             raise _errors().InvalidArgument("Give --file or --upload, not both.", field="file")

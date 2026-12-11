@@ -123,6 +123,18 @@ def _world(context):
         started = patch.object(target, name, value)
         started.start()
         context.add_cleanup(started.stop)
+    world.callers = []
+    from papyrus_content.staff_visuals import _Operations
+
+    real_caller = _Operations._caller
+
+    def recording_caller(self, principal):
+        caller = real_caller(self, principal)
+        world.callers.append((principal, caller))
+        return caller
+    started = patch.object(_Operations, "_caller", recording_caller)
+    started.start()
+    context.add_cleanup(started.stop)
     world.store_for = lambda client: world.store if client is world.backend else ItemCandidateStore(client, client.document_files, now=lambda: STAMP)
     return world
 
@@ -270,6 +282,16 @@ def private_files(context, prefix):
     pictures = [path for path in paths if "/image-candidate-file/" in path]
     assert len(pictures) == 2 and all(path.startswith("newsroom/payloads/") for path in paths) and not any(path.startswith(prefix) for path in paths), paths
     assert not world.backend.media_assets and not [write for write in world.backend.writes if write[1] == "MediaAsset"]
+
+
+@then("the run was the signed-in editor's and not an operator's")
+def editor_not_operator(context):
+    world = _world(context)
+    assert world.callers, "the run reached the image operations"
+    for principal, caller in world.callers:
+        assert principal.is_operator is False and caller.is_admin is False and caller.kind == "person", (principal, caller)
+    [candidate] = _candidates(world)
+    assert candidate["provenance"]["addedBy"] == world.callers[-1][1].subject == "cli", candidate["provenance"]
 
 
 @then('the candidate records me, "{through}", the SHA-256 of each file and that it is ours')

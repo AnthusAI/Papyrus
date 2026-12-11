@@ -69,7 +69,7 @@ VERBS: tuple[Verb, ...] = (
          "--figure figure.json records a drawn figure (the pictures are then the figure's light and dark renderings).",
          ('papyrus images candidates create --story story-1 --image-type cover-illustration --upload picture-upload-... --ours',
           'papyrus images candidates create --story story-1 --image-type cover-illustration --file cover.png --dark-file cover.dark.png --ours'),
-         flags={"darkUpload": "dark-upload"}, cli_flags={"file": "file", "darkFile": "dark-file", "figure": "figure"}, sub_noun="candidates"),
+         flags={"darkUpload": "dark-upload"}, cli_flags={"file": "file", "darkFile": "dark-file", "figure": "figure"}, local_inputs=("file", "darkFile", "figure"), sub_noun="candidates"),
     Verb("images:pictures-create", "images", "create", "Style", "Upload an example picture from a file on this machine.",
          "Upload a PNG, JPEG or WebP file of up to 10 MB and print its attachment id, for add-style-example. --kind says whether it is an exemplar or a negative. Runs on the command line only.",
          ("papyrus images pictures create ./calm.png --kind exemplar",), positionals=(Positional("path", "path"),), sub_noun="pictures"),

@@ -12,6 +12,7 @@ Feature: Bring a picture in with sign-in only
     When the command line runs "papyrus images candidates create --story story-1 --image-type cover-illustration --file cover.png --dark-file cover.dark.png --ours"
     Then a candidate with origin "upload" exists for story-1 with a dark twin
     And both files are under the private candidate prefix and nothing was written under "media/"
+    And the run was the signed-in editor's and not an operator's
     And the candidate records me, "cli", the SHA-256 of each file and that it is ours
 
   Scenario: The hosted tools issue a slot and record the candidate
