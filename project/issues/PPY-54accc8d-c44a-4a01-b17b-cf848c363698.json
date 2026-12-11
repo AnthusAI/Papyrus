@@ -1,0 +1,20 @@
+{
+  "id": "PPY-54accc8d-c44a-4a01-b17b-cf848c363698",
+  "title": "Distinctive copy-edit flags words inside a trademark as hollow intensifiers (TRULY in TRULY GREEK)",
+  "description": "Seen 2026-12-11: distinctive.ruling.copy-edit held the TRULY GREEK ruling draft at copywriting with 'A fix would change a legal fact, so a person decides', because the hollow-intensifiers rule matched TRULY, which is part of the mark. The hold itself was right (never rewrite a mark), but the rule should not flag text that is a mark name. Fix in Distinctive's guidelines-as-data or the rule's exception list: words inside a quoted or capitalised mark name are not style findings. Acceptance: a draft naming TRULY GREEK is not flagged for hollow intensifiers.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T20:44:33.985694Z",
+  "updated_at": "2026-12-11T20:44:33.985737Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
