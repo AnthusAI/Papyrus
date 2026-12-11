@@ -253,7 +253,7 @@ def test_hosted_unavailable_verbs_are_unavailable():
     assert run(staff, "papyrus_write", command="images generate --use cover --brief x")["error"]["code"] == "unavailable"
     assert run(staff, "papyrus", command="figures render ./folder")["error"]["code"] == "unavailable"
     text = run(staff, "papyrus", command="images --help")["result"]["text"]
-    assert "candidates" in text and "generate" not in text and "apply" not in text
+    assert "candidates" in text and "generate" not in text and "apply" in text
     assert "check" in run(staff, "papyrus", command="figures --help")["result"]["text"]
     assert "check-files" not in run(staff, "papyrus", command="guidelines --help")["result"]["text"]
     assert staff.calls == []

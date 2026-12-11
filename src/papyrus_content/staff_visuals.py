@@ -5,7 +5,7 @@ agent gate and the answer are the ones the old command and the image service alr
 function that is the person's own user-pool client, so the site applies their rights to every read and write.
 
 Nothing here declares a schema (the registered commands in ``command_sets`` do). The commands in ``HOSTED_UNAVAILABLE_COMMANDS`` (grammar words) cannot run in the hosted tools
-function (they spend with the provider key, call models, write the media bucket or need a browser and local folders) and are removed from the site's available commands there.
+function (they spend with the provider key, call models, write the media bucket from the caller's machine or need a browser and local folders) and are removed from the site's available commands there.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from typing import Any
 from .command_registry import GRAMMAR, verb_words
 
 HOSTED_UNAVAILABLE_COMMANDS = verb_words(
-    "images generate", "images apply", "images pictures create",
+    "images generate", "images pictures create",
     "figures render", "figures directive show", "figures variants create", "figures variants save-revision",
     "guidelines files check", "guidelines files diff", "guidelines files save-revision", "guidelines files export",
     "guidelines checks run", "guidelines rewrites suggest",   # they may call models: the tools function holds no model credentials and times out at 25 seconds
@@ -146,10 +146,13 @@ class StaffImageCommands(_Operations):
         return self._run(principal, "image_select", {"candidateId": candidateId, "reason": reason})
 
     def image_apply(self, principal, *, candidateId: str, use: str, alt: str, expectedCurrentVersionId: str, story: str | None = None, reference: str | None = None,
-                    imageType: str | None = None, caption: str | None = None, reviewed: bool | None = None, save: bool | None = None) -> dict:
+                    imageType: str | None = None, caption: str | None = None, reviewed: bool | None = None) -> dict:
         return self._run(principal, "image_apply", {"candidateId": candidateId, "target": target_of(story, reference, required=True), "use": use, "alt": alt,
-                                                    "expectedCurrentVersionId": expectedCurrentVersionId, "imageType": imageType, "caption": caption,
-                                                    "reviewed": reviewed, "save": save})
+                                                    "expectedCurrentVersionId": expectedCurrentVersionId, "imageType": imageType, "caption": caption, "reviewed": reviewed})
+
+    def image_unapply(self, principal, *, mediaAssetId: str, reason: str, expectedCurrentVersionId: str, story: str | None = None, reference: str | None = None) -> dict:
+        return self._run(principal, "image_unapply", {"mediaAssetId": mediaAssetId, "target": target_of(story, reference, required=True), "reason": reason,
+                                                      "expectedCurrentVersionId": expectedCurrentVersionId})
 
     def image_discard(self, principal, *, reason: str, candidateId: str | None = None, roundId: str | None = None) -> dict:
         exactly_one(("candidate", candidateId), ("round", roundId))

@@ -64,6 +64,32 @@ would fetch and the candidate prefix, and refuses what can be refused without th
 
 Nothing is sent but a plain client name (`PapyrusPictureFetch/1`): no cookies, no credentials, no referrer, no forwarded headers, and nothing the server sets is kept. A refusal stores nothing.
 
+## Putting a picture on a Story with sign-in only (PPY-c0f89e)
+
+`image_apply` (`papyrus images apply`) and `image_unapply` (`papyrus images unapply`) run in the image function for every caller: the newsroom, the command line and the hosted tools.
+The caller needs only their sign-in. The command line and the tools function send one `imageWrite` call with the person's own token (`src/papyrus_content/images/apply_door.py`);
+the function (`apply.py`, `apply_server.py`) copies the candidate's file, and its dark twin, from the private candidate prefix to `media/<srcPath>`, and saves the Story's next version.
+It never publishes: the copy raises the storage event the renditions function already answers.
+
+- **Where the file goes.** `story_images.src_path_for` names it from the Story's slug and the candidate's original file name (`assets/<slug>/cover.png`) and `renditions.media_key_for_source`
+  makes the key, the one place a picture's key is built. A name that holds other content is numbered `-2`, `-3`; a key is written only if nothing holds it (a conditional put), so a file is never
+  overwritten, and the same content keeps its path. If the copy succeeds and the save is refused (the Story moved on between the read and the save), the copied file stays: it is named by its content,
+  a retry reuses it and no row points at it.
+- **One conditional save.** The new Item version, the superseding of the current one, its activity event and the `MediaAsset` rows of every picture it names (the new ones and those carried forward
+  from earlier versions) are one DynamoDB transaction (`mcp_story_transaction.py`), conditional on the current version. A stale `--version-id` is `stale_version` and changes nothing.
+- **What a cover and an inline picture do.** `--use cover` sets front matter `image` (and `imageDark`), `imageAlt` and the `coverImage` record, clears the older card pictures, makes an `ogImage` that
+  named the old cover follow the new one, and puts the picture's `::image` line where the earlier cover's line was (or above the body). `--use inline` adds an `::image{src srcDark alt caption credit}` line.
+  The cover row records what it replaced (the front matter values and the body line), which is what `images unapply` puts back; an inline picture's line is taken out.
+- **Credit.** The credit comes from the candidate: a third-party picture is applied with its credit, our own figure with none. A candidate that is not ours and has no credit is refused. A site that
+  requires dark figures (the design system's `requireDarkFigures`) refuses a figure with no dark twin, as the folder command does.
+- **Provenance and review.** The `MediaAsset` row records the candidate's origin, who brought it in and through what, who applied it, through what and which agent (read from the token's sign-in client
+  and the verified provenance declaration, as a Story save's are), the SHA-256, the source address, the credit and licence, and the review state: `human-verified` only when a person who looked says so
+  with `--reviewed`, otherwise `unreviewed`, with the site's `imageReview` setting beside it. An agent's apply is never `human-verified`.
+- **Permissions** (`amplify/functions/image-service/wire.ts`, `amplify/site-backend.ts`): the image function holds `GetObject` and `PutObject` on `media/assets/*` (it reads a key to see what it holds,
+  and deletes nothing) and read on the candidate prefix, the Story tables' transaction rights and the sign-in client ids. The hosted tools function holds no storage write at all
+  (`scripts/picture-storage-grants.ts` prints both grants from the real wiring, and `test-mcp-tools-infra.ts` and `test-image-service-backend.ts` assert them). The function carries the stories commands'
+  Python requirements (the Markus library derives the body) and the memory the web-address fetch needs (3,008 MB).
+
 <!-- generated:image-operations -->
 <!-- Generated from src/papyrus_content/images/operations.py. Do not edit by hand; run scripts/generate-image-operations.py. -->
 
@@ -93,10 +119,10 @@ Nothing is sent but a plain client name (`PapyrusPictureFetch/1`): no cookies, n
 | [`image_retry`](#image-retry) | `papyrus images (no command offers it yet)` | spend | Make a new picture to replace one that failed. The ones that worked stay. |
 | [`image_iterate`](#image-iterate) | `papyrus images (no command offers it yet)` | spend | Make new pictures from one you have, with an instruction such as 'less busy'. |
 | [`image_select`](#image-select) | `papyrus images candidates select` | write | Record a picture as the pick. It changes no Story and is not approval. |
-| [`image_unapply`](#image-unapply) | `papyrus images (no command offers it yet)` | write | Undo an applied picture: the Story gets a new version with the old cover or the placeholder back. |
+| [`image_unapply`](#image-unapply) | `papyrus images unapply` | write | Undo an applied picture: the Story gets a newer version with the cover it replaced, or no cover, or the inline picture taken out. |
 | [`image_review`](#image-review) | `papyrus images (no command offers it yet)` | write | Keep or remove a picture that was added without a person looking at it. Only a person may. |
 | [`image_review_queue`](#image-review-queue) | `papyrus images (no command offers it yet)` | read | List the pictures that were added without a person, oldest first. |
-| [`image_apply`](#image-apply) | `papyrus images apply` | write | Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes. |
+| [`image_apply`](#image-apply) | `papyrus images apply` | write | Put a candidate picture on a Story as its cover or an inline picture: copy it into the site's media and record where it came from. It never publishes. |
 | [`image_discard`](#image-discard) | `papyrus images candidates discard` | write | Reject a picture, or a whole round (which keeps the placeholder). The private file is deleted; the record stays. |
 
 Effect: `read` changes nothing; `write` changes records; `spend` asks an image provider to make something, which costs money and only works when the site's image generation is configured and approved. Every operation needs an editor or admin of the site; readers get none.
@@ -107,7 +133,7 @@ Every call returns one envelope. Success: `{"ok": true, "op", "publication", "re
 
 The commands print the envelope as JSON and exit 0 on success and 2 on any error. `--dry-run` on a write or spend command checks the input and prints it back as `{"dryRun": true, "input": ...}` in the result without calling anything. `--input-file PATH` gives the whole input as JSON; flags override it. A command is run as an agent unless there is positive evidence of a person: an interactive terminal on standard input, no `PAPYRUS_ACTOR_KIND=agent`, and none of the markers a coding-agent runtime sets (`src/papyrus_content/actor_identity.py`). A script, a CI step, a pipe or an agent's shell is an agent, so an agent that says nothing is still one; an agent may not call person-only operations and gets one picture, not a set.
 
-**Applying a picture.** `apply` requires `--alt`, written by someone who has seen the picture. A generation brief is an instruction to the image model, not a description, so alt text that is empty, equal to the brief or containing it is refused with `checks_failed`, and the Story checklist's `illustration` step stays open for a cover whose alt text is the brief. `apply` never marks a picture `human-verified` on its own: only `--reviewed`, said by a person who looked at the picture, does that (recorded with who and when). An agent passing `--reviewed` is refused with `human_required`; every other apply leaves the picture `unreviewed` and opens a review request. `images review --decision keep` is the other way, and only a person may.
+**Applying a picture.** `apply` requires `--alt`, written by someone who has seen the picture. A generation brief is an instruction to the image model, not a description, so alt text that is empty, equal to the brief or containing it is refused with `checks_failed`, and the Story checklist's `illustration` step stays open for a cover whose alt text is the brief. `apply` never marks a picture `human-verified` on its own: only `--reviewed`, said by a person who looked at the picture, does that (recorded with who and when). An agent passing `--reviewed` is refused with `human_required`; every other apply leaves the picture `unreviewed`, with the site's `imageReview` setting recorded on its row. `images review --decision keep` is the other way, and only a person may.
 
 Every operation may return `invalid_input`, `not_authorized`, `service_unavailable`, `not_implemented`.
 
@@ -1544,33 +1570,32 @@ Example result:
 
 ## image_unapply
 
-Undo an applied picture: the Story gets a new version with the old cover or the placeholder back.
+Undo an applied picture: the Story gets a newer version with the cover it replaced, or no cover, or the inline picture taken out.
 
-- Command: `papyrus images (no command offers it yet)`
+- Command: `papyrus images unapply`
 - MCP tool: `image_unapply`
 - Effect: write
 - Agent may call: from `draft`
-- Note: The media asset and its record stay. Any editor or agent may unapply.
+- Note: Runs in the image function, like apply. A cover goes back to the picture, alt text and credit it replaced (the apply recorded them on its row); a cover that replaced nothing leaves the Story with no cover; an inline picture's line is taken out. The files and the picture's rows stay with the earlier versions. It never publishes. Any editor or agent may unapply.
 
 Input:
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `target` | object | yes | What the picture is for: a Story or a Reference. |
-| `mediaAssetId` | string | yes |  |
+| `mediaAssetId` | string | yes | The id of the applied picture's MediaAsset row, from the apply answer. |
 | `expectedCurrentVersionId` | string | yes | The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. |
 | `reason` | string | yes | Why, in plain words. It is recorded with who and when. |
-| `save` | boolean | no | Make the new Story version now (default true). The newsroom editor passes false and saves itself. |
 
 Result:
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `patch` | object | yes |  |
-| `restored` | string | yes | One of: `previous-cover`, `placeholder`. |
-| `savedVersion` | object | no |  |
+| `mediaAssetId` | string | yes |  |
+| `restored` | string | yes | One of: `previous-cover`, `placeholder`, `inline-removed`. |
+| `savedVersion` | object | yes |  |
 
-Errors: `candidate_closed`, `not_found`, `stale_version`.
+Errors: `not_found`, `stale_version`.
 
 Example input:
 
@@ -1590,15 +1615,11 @@ Example result:
 
 ```json
 {
-  "patch": {
-    "frontMatter": {
-      "image": null
-    }
-  },
-  "restored": "placeholder",
+  "mediaAssetId": "media-asset-1",
+  "restored": "previous-cover",
   "savedVersion": {
-    "versionId": "item-story-containment-note-v8",
-    "versionNumber": 8
+    "versionId": "item-story-containment-note-v9",
+    "versionNumber": 9
   }
 }
 ```
@@ -1704,13 +1725,13 @@ Example result:
 
 ## image_apply
 
-Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes.
+Put a candidate picture on a Story as its cover or an inline picture: copy it into the site's media and record where it came from. It never publishes.
 
 - Command: `papyrus images apply`
 - MCP tool: `image_apply`
 - Effect: write
 - Agent may call: from `draft`
-- Note: Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed (recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and opens a review request.
+- Note: Runs in the image function with the site's own rights for every caller, so the person needs only their sign-in. The candidate's file, and its dark twin, are copied to media/assets/<story slug>/ (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path) and the Story's next draft version is saved with the picture's MediaAsset rows in one conditional step: a stale --version-id changes nothing. A cover sets front matter image, imageDark, imageAlt and coverImage; an inline picture adds an ::image line. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed (recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and records the site's imageReview setting on the picture's row. If the copy succeeds and the save is refused, the copied file stays: it is named by its content, a retry reuses it and no row points at it.
 
 Input:
 
@@ -1722,10 +1743,9 @@ Input:
 | `use` | string | yes | Where the picture goes: the cover, inline in the body, or a social card. One of: `cover`, `inline`, `social`. |
 | `imageType` | string | no | A key from the profile's imageTypes, such as cover-illustration. Omit for a cover or social card to get the publication's default; inside the article you must name one. |
 | `alt` | string | yes | Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief. |
-| `reviewed` | boolean | no | A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed and a review request is opened. |
+| `reviewed` | boolean | no | A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. |
 | `caption` | string | no |  |
 | `expectedCurrentVersionId` | string | yes | The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. |
-| `save` | boolean | no | Make the new Story version now (default true). The newsroom editor passes false and saves itself. |
 
 Give exactly one of: `candidateId`, `candidateRef`.
 
@@ -1735,10 +1755,11 @@ Result:
 | --- | --- | --- | --- |
 | `patch` | object | yes |  |
 | `mediaAsset` | object | yes |  |
+| `darkMediaAsset` | object | no | The row of the dark twin, when the candidate has one. |
+| `replaced` | object | no | What a cover apply put aside, for images unapply: the front matter values and the body line the new cover took the place of. |
 | `imageType` | string | no |  |
 | `reviewStatus` | string | yes | One of: `unreviewed`, `human-verified`. |
-| `reviewRequestId` | string | no |  |
-| `savedVersion` | object | no |  |
+| `savedVersion` | object | yes |  |
 
 Errors: `candidate_closed`, `candidate_not_ready`, `checks_failed`, `human_required`, `image_type_unknown`, `not_found`, `source_not_allowed`, `stale_version`.
 
@@ -1773,7 +1794,6 @@ Example result:
   },
   "imageType": "cover-illustration",
   "reviewStatus": "unreviewed",
-  "reviewRequestId": "review-1",
   "savedVersion": {
     "versionId": "item-story-containment-note-v8",
     "versionNumber": 8

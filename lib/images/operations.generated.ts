@@ -822,7 +822,7 @@ export type ImageSelectResult = {
   };
 };
 
-/** Undo an applied picture: the Story gets a new version with the old cover or the placeholder back. */
+/** Undo an applied picture: the Story gets a newer version with the cover it replaced, or no cover, or the inline picture taken out. */
 export type ImageUnapplyInput = {
   /** What the picture is for: a Story or a Reference. */
   target: {
@@ -830,19 +830,18 @@ export type ImageUnapplyInput = {
     /** The lineage id of the Story or Reference. */
     lineageId: string;
   };
+  /** The id of the applied picture's MediaAsset row, from the apply answer. */
   mediaAssetId: string;
   /** The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. */
   expectedCurrentVersionId: string;
   /** Why, in plain words. It is recorded with who and when. */
   reason: string;
-  /** Make the new Story version now (default true). The newsroom editor passes false and saves itself. */
-  save?: boolean;
 };
 
 export type ImageUnapplyResult = {
-  patch: Record<string, unknown>;
-  restored: "previous-cover" | "placeholder";
-  savedVersion?: {
+  mediaAssetId: string;
+  restored: "previous-cover" | "placeholder" | "inline-removed";
+  savedVersion: {
     versionId?: string;
     versionNumber?: number;
   };
@@ -892,7 +891,7 @@ export type ImageReviewQueueResult = {
   nextToken?: string;
 };
 
-/** Put a picture on a Story: copy it into the site's media and record where it came from. It never publishes. */
+/** Put a candidate picture on a Story as its cover or an inline picture: copy it into the site's media and record where it came from. It never publishes. */
 export type ImageApplyInput = {
   candidateId?: string;
   /** A stock picture's reference from image_search. */
@@ -909,13 +908,11 @@ export type ImageApplyInput = {
   imageType?: string;
   /** Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief. */
   alt: string;
-  /** A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed and a review request is opened. */
+  /** A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. */
   reviewed?: boolean;
   caption?: string;
   /** The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. */
   expectedCurrentVersionId: string;
-  /** Make the new Story version now (default true). The newsroom editor passes false and saves itself. */
-  save?: boolean;
 };
 
 export type ImageApplyResult = {
@@ -924,10 +921,13 @@ export type ImageApplyResult = {
     frontMatter: Record<string, unknown>;
   };
   mediaAsset: Record<string, unknown>;
+  /** The row of the dark twin, when the candidate has one. */
+  darkMediaAsset?: Record<string, unknown>;
+  /** What a cover apply put aside, for images unapply: the front matter values and the body line the new cover took the place of. */
+  replaced?: Record<string, unknown>;
   imageType?: string;
   reviewStatus: "unreviewed" | "human-verified";
-  reviewRequestId?: string;
-  savedVersion?: {
+  savedVersion: {
     versionId?: string;
     versionNumber?: number;
   };
@@ -2784,7 +2784,7 @@ export const IMAGE_OPERATIONS = {
   image_retry: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_iterate: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_select: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images candidates select" },
-  image_unapply: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
+  image_unapply: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images unapply" },
   image_review: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_review_queue: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_apply: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images apply" },

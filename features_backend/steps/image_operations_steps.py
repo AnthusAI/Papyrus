@@ -179,11 +179,12 @@ def step_invalid_one(context, field):
 
 @when("every operation that is not built is run with its example input and the default handlers")
 def step_all_default(context):
+    from papyrus_content.images.apply_door import APPLY_OPERATIONS
     from papyrus_content.images.generation_binding import OPERATION_METHODS, UPLOAD_METHODS
     from papyrus_content.images.profile_handlers import PROFILE_HANDLERS   # the style profile operations are built (step 2)
 
     context.answers = [(item, execute(item.name, item.examples[0].input, Caller())) for item in OPERATIONS
-                       if item.name not in PROFILE_HANDLERS and item.name not in OPERATION_METHODS and item.name not in UPLOAD_METHODS]
+                       if item.name not in PROFILE_HANDLERS and item.name not in OPERATION_METHODS and item.name not in UPLOAD_METHODS and item.name not in APPLY_OPERATIONS]
     run_command(context, "show candidate-1")
 
 

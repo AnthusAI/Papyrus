@@ -111,6 +111,12 @@ def help_lists(context, first, second, third, fourth):
     assert first in text and second in text and f" {third} " not in text and f" {fourth} " not in text, text
 
 
+@then('the help lists "{first}" and "{second}"')
+def help_lists_two(context, first, second):
+    text = context.answer["result"]["text"]
+    assert f" {first} " in text and f" {second} " in text, text
+
+
 # --- figures -----------------------------------------------------------------------------------------------------------------------------------
 
 @given("a site with MCP that stores the neutral design system")

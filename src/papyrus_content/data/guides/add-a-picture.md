@@ -43,4 +43,23 @@ papyrus images candidates create --story story-1 --image-type cover-diagram --fi
 
 ## Read it back
 
-`papyrus images candidates show CANDIDATE` prints the candidate with who added it, through what (cli or mcp), which agent, when, the SHA-256 of each file, the source address, the credit and licence, and whether it is ours, and a short-lived preview address of the picture and of its dark twin. Putting it on a Story is `images apply`; see `papyrus guide make-a-cover-image`.
+`papyrus images candidates show CANDIDATE` prints the candidate with who added it, through what (cli or mcp), which agent, when, the SHA-256 of each file, the source address, the credit and licence, and whether it is ours, and a short-lived preview address of the picture and of its dark twin. Putting it on a Story is the next step.
+
+## Put it on the Story
+
+Look at the preview from `candidates show`, then apply the candidate. `--use` is `cover` or `inline`. `--alt` is required and describes what the picture shows, written by someone who has seen it. `--version-id` is the Story's current version-id from `stories show`: a stale one is refused with `stale_version` and nothing changes. The site copies the picture, and its dark twin, to `media/assets/<story slug>/` (a name that holds other content is numbered `-2`, `-3` and never overwritten), saves the Story's next draft version with the picture's rows, and never publishes. You need only your sign-in, from the command line or the hosted tools:
+
+```
+papyrus images apply candidate-1 --story story-1 --use cover --alt "A budget chart" --version-id v-3
+papyrus images apply candidate-3 --story story-1 --use inline --alt "The council voting" --version-id v-4
+```
+
+A cover sets the Story's `image`, `imageDark`, `imageAlt` and `coverImage`; an inline picture adds an `::image` line to the body. A picture from someone else is applied with its credit (set when it was brought in), our own figure with none, and a site that requires dark figures refuses a figure with no dark twin. The picture's row records where it came from, who brought it in and who applied it, through what, and the site's image review setting; an agent's apply is never `human-verified`.
+
+Changing a Story's picture is applying another candidate: its row records the cover it replaced. To put the earlier one back:
+
+```
+papyrus images unapply --story story-1 --media-asset MEDIA-ASSET-ID --reason "Wrong picture" --version-id v-5
+```
+
+`--media-asset` is the id the apply answer gave. See also `papyrus guide make-a-cover-image` for pictures made from a brief.

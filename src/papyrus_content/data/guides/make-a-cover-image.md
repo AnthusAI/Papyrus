@@ -1,6 +1,6 @@
 # Make a cover image
 
-Make pictures for a Story from a brief, look at them, pick one and put it on the Story. Generating and applying run on the command line, because they use the image provider's key and the site's media storage; reading rounds and recording a pick work on the hosted tools too.
+Make pictures for a Story from a brief, look at them, pick one and put it on the Story. Generating runs on the command line, because it uses the image provider's key. Reading rounds, recording a pick and applying a picture work on the hosted tools too: apply runs on the site, so the person needs only their sign-in.
 
 Check the site can make pictures, then preview what would be asked and what it would cost. Nothing is made or spent by these two:
 
@@ -24,7 +24,7 @@ papyrus images candidates select candidate-1 --reason "Calmest of the four"
 papyrus images apply candidate-1 --story story-1 --use cover --alt "A filing cabinet with one drawer open" --version-id v-3
 ```
 
-Without `--reviewed` (only a person may say it) the picture stays unreviewed and a review request asks a person to look. Reject what you do not want:
+Apply copies the picture and its dark twin into the site's media and saves the Story's next draft version in one step; a stale `--version-id` changes nothing. It never publishes. Without `--reviewed` (only a person may say it) the picture stays unreviewed. Reject what you do not want:
 
 ```
 papyrus images candidates discard --round round-1 --reason "Kept the placeholder"

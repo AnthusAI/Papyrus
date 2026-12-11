@@ -17,10 +17,11 @@ Feature: Agents work with pictures, figures and guidelines through the papyrus t
     Then the answer records the pick of "candidate-2" by an agent with the reason "Calmest of the two"
     And the picture "candidate-2" is still ready and no Story was saved
 
-  Scenario: Generating and applying pictures is not offered on the hosted tools
+  Scenario: Generating pictures is not offered on the hosted tools, applying and unapplying them is
     Given a site with MCP with a finished round of two pictures
     When the agent runs "images --help" on papyrus
-    Then the help lists "candidates show" and "candidates select" and not "generate" or "apply"
+    Then the help lists "candidates show" and "candidates select" and not "generate" or "pictures create"
+    And the help lists "apply" and "unapply"
     When the agent runs "images generate --use cover --brief 'A cabinet'" on papyrus_write
     Then the answer is the error "unavailable"
 

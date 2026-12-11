@@ -5,8 +5,8 @@ Feature: Pictures are generated from the publication's guidelines, only where a 
   change what spending is allowed; an agent trying gets human_required. A site starts with nothing configured and spend not approved, and then nothing is
   made and no provider is called. A person can ask for a set of four to choose from; unattended work makes one picture. A picture's cost is worked out from the
   tokens the provider reports, and a picture with no price on file is never shown as free. A candidate is unreviewed until a person looks. Applying puts a
-  picture on a Story as a draft: a person applying makes it human-verified, an agent applying leaves it unreviewed and opens a review request, and nothing is
-  ever published. A round may have no Story or Reference; its pictures are private and cannot be applied. Discarding deletes the private file and keeps the
+  picture on a Story as a draft: a person applying makes it human-verified, an agent applying leaves it unreviewed, and nothing is ever published. Applying
+  runs in the image function with the site's own rights, so it is the same for every caller (features_backend/stories/image-apply-signed-in.feature). A round may have no Story or Reference; its pictures are private and cannot be applied. Discarding deletes the private file and keeps the
   record. Nothing here calls a real image provider or writes production data: the specs use a fake provider and an in-memory store.
 
   Scenario: A site that has configured nothing generates nothing and calls no provider
@@ -97,7 +97,6 @@ Feature: Pictures are generated from the publication's guidelines, only where a 
     And a person who looked at it applies candidate 1 to the Story "story-1" as the cover
     Then the apply succeeds as "human-verified"
     And the Story got a new version with the cover set and nothing was published
-    And no review request was opened
     And candidate 1 is "applied"
 
   Scenario: Being signed in as a person is not the same as having looked at the picture
@@ -107,7 +106,6 @@ Feature: Pictures are generated from the publication's guidelines, only where a 
     When a person generates a "cover" picture of type "cover-illustration" for the Story "story-1" with the brief "A locked filing cabinet"
     And a person applies candidate 1 to the Story "story-1" as the cover
     Then the apply succeeds as "unreviewed"
-    And a review request was opened
 
   Scenario: An agent cannot say a picture was reviewed
     Given an image publication "ours" whose guidelines approve spending on "gpt-image-2.5-flare"
@@ -140,7 +138,6 @@ Feature: Pictures are generated from the publication's guidelines, only where a 
     When an agent generates a "cover" picture of type "cover-illustration" for the Story "story-1" with the brief "A locked filing cabinet"
     And an agent applies candidate 1 to the Story "story-1" as the cover
     Then the apply succeeds as "unreviewed"
-    And a review request was opened
 
   Scenario: Apply is refused for a Story that has moved on, a private round and a failed picture
     Given an image publication "ours" whose guidelines approve spending on "gpt-image-2.5-flare"

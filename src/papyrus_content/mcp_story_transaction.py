@@ -12,9 +12,18 @@ MISSING_PICTURE = "missing_picture"
 TOO_MANY_PICTURES = "too_many_pictures"
 
 
+def _source_of(row: dict) -> str | None:
+    metadata = row.get("metadata")
+    if isinstance(metadata, str):
+        metadata = json.loads(metadata or "{}")
+    return (metadata or {}).get("srcPath")
+
+
 def persist_agent_story_version(client: Any, table: str, dynamodb: Any, lineage: str, expected: str,
-                                expected_updated_at: str, record: dict, *, activity_table: str, media_table: str) -> None:
-    """Writes the new Item version, the superseding of the expected one, its activity event and the MediaAsset rows of every stored picture it names, in one transaction."""
+                                expected_updated_at: str, record: dict, *, activity_table: str, media_table: str, added_media_rows: Any = None) -> None:
+    """Writes the new Item version, the superseding of the expected one, its activity event and the MediaAsset rows of every stored picture it names, in one transaction.
+
+    ``added_media_rows(new_item_id)`` gives the rows of pictures this version adds (``images apply``); they join the rows carried forward from earlier versions."""
     from .story_reporting import carried_media_rows, referenced_media_paths, story_versions
 
     if not table or not expected_updated_at:
@@ -28,6 +37,11 @@ def persist_agent_story_version(client: Any, table: str, dynamodb: Any, lineage:
     front_matter = metadata.get("frontMatterYaml")
     names_pictures = bool(referenced_media_paths(envelope, front_matter))
     media_rows, missing = carried_media_rows(client, record["id"], envelope, front_matter, story_versions(client, lineage)) if names_pictures else ([], [])
+    added = list(added_media_rows(record["id"])) if added_media_rows else []
+    added_ids = {row["id"] for row in added}
+    media_rows = [*[row for row in media_rows if row["id"] not in added_ids], *added]
+    added_sources = {_source_of(row) for row in added}
+    missing = [path for path in missing if path not in added_sources]
     if missing:
         raise ValueError(f"{MISSING_PICTURE}: This Story has no stored picture {missing[0]!r}. Add the picture to the Story before saving text that names it.")
     room = TRANSACTION_WRITE_LIMIT - WRITES_BESIDE_THE_PICTURES

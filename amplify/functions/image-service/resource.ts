@@ -5,6 +5,7 @@ import type { Construct } from "constructs";
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { contentActionsRequirements } from "../content-actions/resource";
 import { pythonLambdaCode } from "../shared/python-bundle";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -13,9 +14,10 @@ const projectRoot = path.resolve(dirname, "../../..");
 /**
  * What the bundle carries beside `papyrus_content` (`requirements.txt` is the same list). PyYAML is read by a Story's front matter (a correction checks its words against the Story) and by the
  * relation types the writer of a Delivery's relations reads (a correction's `supersedes`); the announcements write door serves both. `announcements/write_door_bundle_test.py` holds the door's operations to this list.
- * Pillow reads a picture the function fetched from a web address, to check that it decodes and how large it is before anything is stored (`images/picture_checks.py`, PPY-24a00d).
+ * Putting a picture on a Story (PPY-c0f89e) saves the Story's next version, which derives the body with the Markus library, and Pillow reads a picture the function fetched from a web address (PPY-24a00d), so the function carries what the stories commands' function carries: one
+ * list, `contentActionsRequirements`, never a second copy of it.
  */
-export const imageServiceRequirements = ["PyYAML>=6.0.2,<7", "Pillow>=11.3,<12"];
+export const imageServiceRequirements = contentActionsRequirements;
 
 function installCheckoutRequirements(outputDir: string): void {
   execSync(
@@ -34,7 +36,7 @@ export const IMAGE_SERVICE_TIMEOUT_SECONDS = 25;
  */
 export const IMAGE_SERVICE_MEMORY_MB = 3008;
 
-/** The standard library, the runtime's boto3, PyYAML and Pillow, with `papyrus_content`: nothing else is in the bundle. */
+/** The standard library, the runtime's boto3 and the requirements above, with `papyrus_content`. */
 export const imageService = defineFunction(
   (scope: Construct) =>
     new Function(scope, "papyrus-image-service", {

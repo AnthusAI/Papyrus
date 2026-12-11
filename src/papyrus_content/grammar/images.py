@@ -34,11 +34,16 @@ VERBS: tuple[Verb, ...] = (
     Verb("images:candidates-select", "images", "select", "Choose & Apply", "Record a picture as the pick of its round.",
          "Record a picture as the pick. It changes no Story and is not approval: apply puts a picture on a Story. --reason says why this one.",
          ('papyrus images candidates select candidate-1 --reason "Calmest of the four"',), positionals=(CANDIDATE,), sub_noun="candidates"),
-    Verb("images:apply", "images", "apply", "Choose & Apply", "Put a generated picture on a Story or Reference.",
-         "Copy a picture into the site's media and record where it came from. It never publishes. --story or --reference names what it goes on, --use says where, --alt is the alt text written by "
-         "someone who has seen the picture (required; it must not repeat the brief). --version-id is the Story's current version-id from stories show; a stale one is refused. Without --reviewed "
-         "(only a person may say it) the picture stays unreviewed and a review request is opened. --save false returns the change without saving a Story version.",
+    Verb("images:apply", "images", "apply", "Choose & Apply", "Put a candidate picture on a Story as its cover or an inline picture.",
+         "Copy a candidate picture, and its dark twin, into the site's media and put it on the Story as a new draft version. It runs on the site with your sign-in alone and never publishes. "
+         "--story names the Story, --use says cover or inline, --alt is the alt text written by someone who has seen the picture (required; it must not repeat the brief). --caption adds a caption. "
+         "--version-id is the Story's current version-id from stories show; a stale one is refused and nothing changes. A third-party picture is applied with its credit, our own figure with none. "
+         "Without --reviewed (only a person may say it) the picture stays unreviewed. To change a picture, apply another candidate; images unapply puts the earlier one back.",
          ('papyrus images apply candidate-1 --story story-1 --use cover --alt "A filing cabinet with one drawer open" --version-id v-3',), positionals=(CANDIDATE,), flags=GUARD),
+    Verb("images:unapply", "images", "unapply", "Choose & Apply", "Take an applied picture off a Story.",
+         "Take a picture put on a Story by images apply off again, as a newer version: a cover goes back to the one it replaced (or to no cover), an inline picture's line is taken out. "
+         "--media-asset is the id the apply answer gave. --version-id is the Story's current version-id; --reason says why. It never publishes.",
+         ('papyrus images unapply --story story-1 --media-asset media-asset-1 --reason "Wrong picture" --version-id v-4',), flags={**GUARD, "mediaAssetId": "media-asset"}),
     Verb("images:candidates-discard", "images", "discard", "Choose & Apply", "Reject a picture, or a whole round.",
          "Reject one picture (give its id), or every open picture of a round (--round). The private file is deleted and the record stays. --reason is required.",
          ('papyrus images candidates discard candidate-1 --reason "Wrong mood"', 'papyrus images candidates discard --round round-1 --reason "Kept the placeholder"'), positionals=(CANDIDATE,), flags={"roundId": "round"}, sub_noun="candidates"),

@@ -1,37 +1,26 @@
-"""Generating, reading, discarding and applying pictures: image_generate, image_round_get, image_discard, image_apply and image_capabilities.
+"""Generating, reading and discarding pictures: image_generate, image_round_get, image_discard and image_capabilities. Applying one to a Story is ``apply.py``.
 
-``generation_handlers`` binds the handlers to a client (for the guidelines), a candidate store, the providers a site may use and the two things apply needs
-to write (media and Story versions). Spending needs the publication's settings to approve it and a provider that was handed in on purpose: the default
+``generation_handlers`` binds the handlers to a client (for the guidelines), a candidate store and the providers a site may use. Spending needs the publication's settings to approve it and a provider that was handed in on purpose: the default
 handler table does not contain these handlers, so nothing spends by accident. The tests and specs hand in a fake provider.
 """
 from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Callable, Protocol
+from typing import Any, Callable
 
 from .candidates import CLOSED, TERMINAL, CandidateStore
 from .generation_settings import GenerationSettings, read_settings
 from .handlers import Caller, Handler, ImageOperationError, Outcome
 from .image_prices import actual_cost
 from papyrus_content.picture_limits import MAX_PICTURE_BYTES
-from papyrus_content.story_illustration import alt_problem
 
-from .profile_handlers import _publication, _story_for
+from .profile_handlers import _publication
 from .prompt_preview import preview_prompt
 from .providers import ImageProvider, ProviderFailure, ProviderRequest
 
 FILE_FOLDER = "newsroom/image-candidates"
 SIGNATURES = {b"\x89PNG\r\n\x1a\n": "image/png", b"\xff\xd8\xff": "image/jpeg", b"RIFF": "image/webp"}
-
-
-class MediaSink(Protocol):
-    def add_media(self, *, target: dict, src_path: str, data: bytes, media_type: str, alt: str, caption: str | None, provenance: dict) -> dict: ...
-    def open_review_request(self, *, media_asset_id: str, target: dict, candidate_id: str, applied_by: str) -> str: ...
-
-
-class StorySaver(Protocol):
-    def save(self, *, target: dict, patch: dict, expected_current_version_id: str, actor: str) -> dict: ...
 
 
 def _now() -> str:
@@ -56,9 +45,8 @@ def free_checks(data: bytes, expected_media_type: str) -> list[dict]:
 
 
 class Generation:
-    def __init__(self, client: Any, store: CandidateStore, providers: dict[str, ImageProvider], *, media: MediaSink | None = None, stories: StorySaver | None = None,
-                 files=None, now: Callable[[], str] = _now, new_id: Callable[[str], str] = _id):
-        self.client, self.store, self.providers, self.media, self.stories = client, store, providers, media, stories
+    def __init__(self, client: Any, store: CandidateStore, providers: dict[str, ImageProvider], *, files=None, now: Callable[[], str] = _now, new_id: Callable[[str], str] = _id):
+        self.client, self.store, self.providers = client, store, providers
         self.files, self.now, self.new_id = files, now, new_id
 
     def settings(self) -> GenerationSettings:
@@ -215,67 +203,8 @@ class Generation:
         self.store.save_candidate({**candidate, "selection": selection})
         return Outcome({"candidateId": candidate["id"], "selection": selection}, publication)
 
-    def apply(self, arguments: dict, caller: Caller) -> Outcome:
-        publication = _publication(self.client)
-        if arguments.get("candidateRef"):
-            raise ImageOperationError("source_not_allowed", "Stock pictures are applied from the newsroom's picker for now; this applies generated pictures by candidateId.",
-                                      details={"allowed": ["generated"]})
-        candidate = self.store.get_candidate(arguments["candidateId"])
-        if candidate is None:
-            raise ImageOperationError("not_found", f"No picture {arguments['candidateId']} in this publication.")
-        if candidate["status"] in CLOSED:
-            raise ImageOperationError("candidate_closed", f"Picture {candidate['id']} is already {candidate['status']}.")
-        if candidate["status"] != "ready":
-            raise ImageOperationError("candidate_not_ready", f"Picture {candidate['id']} is {candidate['status']}.")
-        round_record = self.store.get_round(candidate["roundId"]) or {}
-        if round_record.get("private"):
-            raise ImageOperationError("invalid_input", "That picture was made without a Story or Reference, so there is nothing to apply it to.", details={"path": "candidateId"})
-        if round_record.get("target") and round_record["target"] != arguments["target"]:
-            raise ImageOperationError("not_found", "That picture was made for a different Story or Reference.")
-        if round_record.get("use") != arguments["use"]:
-            raise ImageOperationError("invalid_input", f"That picture was made for the {round_record.get('use')} use, not {arguments['use']}.", details={"path": "use"})
-        if arguments.get("imageType") and arguments["imageType"] != candidate["imageType"]:
-            raise ImageOperationError("image_type_unknown", f"That picture is a {candidate['imageType']}, not a {arguments['imageType']}.")
-        story = _story_for(self.client, arguments["target"])
-        if story is not None and story["id"] != arguments["expectedCurrentVersionId"]:
-            raise ImageOperationError("stale_version", "The Story has changed since you read it. Read it again.", details={"currentVersionId": story["id"]})
-        data = self.store.read_file(candidate["filePath"])
-        if arguments.get("reviewed") and caller.kind != "person":
-            raise ImageOperationError("human_required", "Only a person who has looked at the picture may say it was reviewed. Leave `reviewed` out: the picture stays unreviewed and a review request asks a person to look.")
-        alt = (arguments.get("alt") or "").strip()
-        brief = round_record.get("brief") or ""
-        alt_problem_text = alt_problem(alt, brief) or alt_problem(alt, candidate.get("prompt") or "")
-        checks = [{"name": "alt-text", "passed": not alt_problem_text, **({"problem": alt_problem_text} if alt_problem_text else {})}, *(free_checks(data, candidate["mediaType"]) if data else [{"name": "file", "passed": False}])]
-        if not all(check["passed"] for check in checks):
-            raise ImageOperationError("checks_failed", "The picture cannot be applied until these checks pass: " + ", ".join(c["name"] + (f" ({c['problem']})" if c.get("problem") else "") for c in checks if not c["passed"]) + ".",
-                                      details={"checks": checks})
-        if self.media is None:
-            raise ImageOperationError("service_unavailable", "Media cannot be written from here.")
-        from papyrus_content.story_images import src_path_for
-
-        src_path = src_path_for(arguments["target"]["lineageId"], f"{candidate['id']}.{candidate['mediaType'].split('/')[-1]}")
-        person = caller.kind == "person" and bool(arguments.get("reviewed"))   # looked at it and said so; being signed in as a person is not enough
-        reviewed_at = self.now()
-        provenance = {"origin": "generated", "candidateId": candidate["id"], "model": candidate["model"], "resolutionHash": candidate["resolutionHash"], "profile": candidate["profile"],
-                      "generatedNote": True, "brief": brief,
-                      "reviewStatus": "human-verified" if person else "unreviewed", **({"reviewedBy": caller.subject, "reviewedAt": reviewed_at} if person else {})}
-        asset = self.media.add_media(target=arguments["target"], src_path=src_path, data=data, media_type=candidate["mediaType"], alt=alt, caption=arguments.get("caption"), provenance=provenance)
-        review_id = None if person else self.media.open_review_request(media_asset_id=asset["id"], target=arguments["target"], candidate_id=candidate["id"], applied_by=caller.subject)
-        directive = f'::image{{src="{src_path}" alt="{alt}"}}'
-        patch = {"bodyDirective": directive, "frontMatter": {"image": src_path} if arguments["use"] == "cover" else {}}
-        result: dict = {"patch": patch, "mediaAsset": asset, "imageType": candidate["imageType"], "reviewStatus": provenance["reviewStatus"]}
-        if review_id:
-            result["reviewRequestId"] = review_id
-        if arguments.get("save", True):
-            if self.stories is None:
-                raise ImageOperationError("service_unavailable", "Story versions cannot be saved from here.")
-            result["savedVersion"] = self.stories.save(target=arguments["target"], patch=patch, expected_current_version_id=arguments["expectedCurrentVersionId"], actor=caller.subject)
-        self.store.save_candidate({**candidate, "status": "applied", "appliedBy": caller.subject, "appliedAt": self.now(), "mediaAssetId": asset["id"],
-                                   "reviewStatus": provenance["reviewStatus"]})
-        return Outcome(result, publication)
-
 
 def generation_handlers(client: Any, store: CandidateStore, providers: dict[str, ImageProvider], **options: Any) -> dict[str, Handler]:
     service = Generation(client, store, providers, **options)
     return {"image_capabilities": service.capabilities, "image_generate": service.generate, "image_round_get": service.round_get,
-            "image_discard": service.discard, "image_apply": service.apply, "image_candidate_get": service.candidate_get, "image_select": service.select}
+            "image_discard": service.discard, "image_candidate_get": service.candidate_get, "image_select": service.select}
