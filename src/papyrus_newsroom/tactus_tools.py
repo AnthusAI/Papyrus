@@ -56,6 +56,18 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
 }
 
 
+def _plain_lua_data(value: Any) -> Any:
+    """A Lua array reaches a tool as a dict keyed 1..n (Tactus 0.56 turns an agent's lists into Lua tables, and its tool
+    call turns every table into a dict). Turn those back into lists, all the way down."""
+    if isinstance(value, dict):
+        if value and all(isinstance(key, int) and not isinstance(key, bool) for key in value) and sorted(value) == list(range(1, len(value) + 1)):
+            return [_plain_lua_data(value[key]) for key in sorted(value)]
+        return {key: _plain_lua_data(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_plain_lua_data(item) for item in value]
+    return value
+
+
 def _ask_the_gate(tool: str, stage: str = "") -> None:
     """Stop the calling tool before it writes when the run's rung does not allow its operation. See papyrus_content.agent_gate.story_write_gate."""
     from papyrus_content.agent_gate.story_write_gate import StoryWriteRefused, ask_before_writing
@@ -243,6 +255,7 @@ def papyrus_link_stories(story: str, see_also_stories: Any, author_label: str, n
     a failure is a warning in `rerenderWarnings`, never an error. The change shows on the site within about five minutes."""
 
     _ask_the_gate("papyrus_link_stories")
+    see_also_stories, see_also_references = _plain_lua_data(see_also_stories), _plain_lua_data(see_also_references)
 
     from papyrus_content.graphql_authoring import create_authoring_client
     from papyrus_content.story_links import link_reference_set, link_story_set, resolve_link_references, resolve_link_targets, resolve_story
@@ -275,6 +288,7 @@ def papyrus_link_concepts(target_kind: str, target: str, concepts: Any, author_l
     A story whose tag was newly written is re-rendered at once with no purge (`rerendered`; a failure is in `rerenderWarnings`, never an error); a Reference has no public page, so nothing is re-rendered."""
 
     _ask_the_gate("papyrus_link_concepts")
+    concepts = _plain_lua_data(concepts)
 
     from papyrus_content.concept_tags import tag_with_concepts
     from papyrus_content.graphql_authoring import create_authoring_client
@@ -539,6 +553,7 @@ def papyrus_record_editor_review(story: str, version: str, review: dict, model: 
     state or stage change, never publishing."""
 
     _ask_the_gate("papyrus_record_editor_review")
+    review = _plain_lua_data(review)
 
     from datetime import datetime, timezone
 
