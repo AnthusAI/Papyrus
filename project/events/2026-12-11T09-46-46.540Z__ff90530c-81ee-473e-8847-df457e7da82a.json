@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "ff90530c-81ee-473e-8847-df457e7da82a",
+  "issue_id": "PPY-c08b0b6f-3dc3-4717-8f00-65a9786ff086",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T09:46:46.540Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "An agent that can't fetch a file or transcript says so and opens a widget to upload it or paste text",
+    "description": "## Why (Ryan, 2026-12-11)\n\"It would be useful for an agent to tell me that it can't download a file or transcript and to give me a widget where I can do an upload or paste text.\"\n\nAgents in chat hosts often can't fetch what an editor needs: a file behind a sign-in, a PDF on the editor's computer, a meeting or video transcript. Today the agent stalls or asks for a workaround. Instead it should say plainly that it couldn't get the item and open a widget where the person drops a file or pastes text, which then becomes Papyrus material through the same commands as everything else.\n\n## Design\n1. **One \"hand me a file\" view** in the view registry (PPY-f0510e). It is a command result: the agent runs a command (for example `files request --purpose \"<what for>\" --accept image,pdf,text`) when a fetch failed. The view shows why the agent is asking, a drop zone, and a paste box.\n2. **Files go through the upload slots** (PPY-99b0d1): the widget asks `papyrus_write` for a slot, then sends the bytes straight to it, so the 1 MiB tool transport limit doesn't apply. The slot is issued only after the staff and tenant checks, for a server-chosen key, one type and length, for a short time. The upload lands as a private candidate; nothing is public.\n3. **Pasted text** goes in the tool call when it fits the transport limit, and otherwise through a text upload slot. It is stored in S3, never in DynamoDB.\n4. **The result goes back to the agent** as a candidate id it can use with the next command (`images apply`, `references create` from the text, and so on).\n5. **Hosts without Apps** get the same command result as text: a one-line instruction to run `papyrus` on the command line with the file. A host that blocks the widget from reaching the storage host, under PPY-1f0013's connectDomains rule, gets that text answer too. Detecting what the host can do is capability detection, not a fallback.\n6. Provenance records the person, client and agent, the SHA-256 and \"uploaded by a person in the widget\".\n\n## Acceptance\n- Gherkin through call_unified_tool: request a file, issue a slot, upload, get a candidate; paste text small and large; refused for a non-staff caller and for another tenant's backend.\n- The epic records the connectDomains change for PPY-1f0013, adding the storage host to the view's CSP, with the security reasoning.\n- docs/mcp-connect.md and the image skill tell agents to offer the widget instead of asking the person to work around a failed download.\n- Live on Machines on Machines first.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+    "labels": []
+  }
+}
