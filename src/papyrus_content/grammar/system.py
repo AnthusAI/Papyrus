@@ -184,7 +184,7 @@ VERBS: tuple[Verb, ...] = OPERATOR_AND_SESSION_VERBS + (
                        "s3-workers": POSITIVE_COUNT, "models": TEXT, "s3-prefixes": TEXT, "s3-keys": TEXT, "key-field-defaults": TEXT, "stamp-tenant": TEXT, "manifest-dir": TEXT, "apply": SWITCH,
                        "dry-run": SWITCH, "json": SWITCH}, required=("source-outputs", "target-outputs")),
     _operator("content", "convert-bodies", "content_convert_bodies", "Convert stored bodies to the current format.", writes=True, options={"models": TEXT, "dry-run": SWITCH, "apply": SWITCH, "json": SWITCH}),
-    _operator("content", "adopt-tenant-data", "content_adopt_tenant_data", "Adopt rows written before tenants into a tenant.", writes=True, options={"tenant": TEXT, "apply": SWITCH, "json": SWITCH}, required=("tenant",)),
+    _operator("content", "adopt-tenant-data", "content_adopt_tenant_data", "Adopt rows written before tenants into a tenant.", writes=True, options={"tenant": TEXT, "models": TEXT, "apply": SWITCH, "json": SWITCH}, required=("tenant",)),
     _operator("content", "backfill-tenant-id", "content_backfill_tenant_id", "Stamp the tenant id on rows written without one.", writes=True,
               options={"tenant": TEXT, "models": TEXT, "apply": SWITCH, "json": SWITCH}, required=("tenant",)),
     _operator("content", "convert-guideline-files", "content_convert_guideline_files", "Convert the writing guidelines to guideline files, once.", writes=True,

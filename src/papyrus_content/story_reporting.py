@@ -273,12 +273,20 @@ def save_story_version(
     else:
         client.create_record("Item", compact_dict(record))
         for row in (media_rows(record_id) if media_rows else []):
-            client.upsert("MediaAsset", media_change(row))
+            client.upsert("MediaAsset", version_media_row(media_change(row), record))
         _carry_media_forward(client, record_id, envelope, fields.front_matter_yaml, versions)
         for row in versions:
             if row.get("versionState") == "current" or row["id"] == latest["id"]:
                 client.update_record("Item", superseding_update(row))
     return record
+
+
+def version_media_row(row: dict[str, Any], version: dict[str, Any]) -> dict[str, Any]:
+    """A version's ``MediaAsset`` row belongs to that version's tenant. The new version takes its ``tenantId`` from its predecessor, so a client
+    with no tenant scope still writes a tenant's Item; its picture rows must carry the same tenant, or the story history, which reads only a
+    version's own tenant's rows, shows the picture as unavailable (PPY-716252). A tenant client stamps the same value again."""
+    tenant = version.get("tenantId")
+    return {**row, "tenantId": tenant} if tenant else row
 
 
 def superseding_update(row: dict[str, Any]) -> dict[str, Any]:
@@ -343,7 +351,7 @@ def carried_media_rows(client, new_item_id: str, envelope: dict[str, Any], front
             row = {k: v for k, v in _without_server_fields(by_src[src]).items()}
             row["id"] = media_id_for(new_item_id, src)
             row["itemId"] = new_item_id
-            rows.append(media_change(row))
+            rows.append(version_media_row(media_change(row), version))   # the Story's versions share one tenant
             pending.remove(src)
     return rows, pending
 
