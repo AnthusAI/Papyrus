@@ -17,10 +17,17 @@
       "text": "Correction to the counts in the description, from the dry run against Machines on Machines (worktree code, read-only): papyrus --auth iam --site machines-on-machines system content adopt-tenant-data --tenant machines-on-machines --models MediaAsset -> adopt 42, already adopted 5505, other tenant 0, conflicts 0. 42 rows = 30 with no tenantId + 12 with tenantId stored as null (the 2026-12-10 es-419/zh-Hans saves of who-should-be-able-to-slow-down-ai), on 14 versions of 10 Story lineages, every one an Item carrying machines-on-machines. Not applied; needs Ryan's go. Without --models the adoption would also touch 1,376 tenantless Items and 19 PublishedMediaAssets, so --models is required.",
       "created_at": "2026-12-11T23:14:39.624373Z",
       "comment_type": "default"
+    },
+    {
+      "id": "dc8c11e0-d6a9-494a-8f20-b5fd8a52165c",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2547 (branch fix/spime-headline-image-history). Verified: spime-headline-image.feature 3/3 (fails without the fix), tenant-scoping 8/8, 3571 pytest in the touched areas. Data repair dry run: 42 MediaAsset rows; not applied.",
+      "created_at": "2026-12-11T23:15:07.804348Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T22:53:18.954484Z",
-  "updated_at": "2026-12-11T23:14:39.624876Z",
+  "updated_at": "2026-12-11T23:15:07.804659Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
