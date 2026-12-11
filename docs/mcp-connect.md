@@ -60,7 +60,7 @@ Status labels:
 
 | Tool | Status | Source |
 | --- | --- | --- |
-| Claude on web, desktop and mobile (custom connector) | Verified on Shipped, 11 December 2026 | [Add a connector that isn't in the directory](https://claude.com/docs/connectors/custom/add-unlisted.md), [Authentication for connectors](https://claude.com/docs/connectors/building/authentication.md) |
+| Claude on web, desktop and mobile (custom connector) | Verified on all five sites (Shipped, Machines on Machines, Threat Intelligence, Distinctive Mark, Anth.us), 11 December 2026 | [Add a connector that isn't in the directory](https://claude.com/docs/connectors/custom/add-unlisted.md), [Authentication for connectors](https://claude.com/docs/connectors/building/authentication.md) |
 | Claude Code | Expected to work | [Authentication for connectors](https://claude.com/docs/connectors/building/authentication.md), [MCP in Claude Code](https://code.claude.com/docs/en/mcp) |
 | ChatGPT (custom MCP plugin) | Expected to work | [ChatGPT developer mode](https://developers.openai.com/api/docs/guides/developer-mode.md), [Developer mode, apps and full MCP client support](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-client-support-in-chatgpt) |
 | OpenAI Codex | Verified on Shipped, 11 December 2026 | [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
