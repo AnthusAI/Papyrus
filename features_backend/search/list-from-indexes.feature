@@ -37,6 +37,13 @@ Feature: Editors list Stories and References from the table indexes, with no sea
     When a signed-in editor lists the References since today from the papyrus command line with no local time zone
     Then the listed References are in the order "afternoon"
 
+  Scenario: Every list bounds the sort key its index declares in the data schema
+    # `references list --status accepted --since 3d` failed on every site with "Unknown field argument updatedAt": the status index sorts by
+    # curationStatusUpdatedAt, and the list named updatedAt (PPY-6326a5).
+    When the list indexes are compared with the data schema
+    Then each list bounds the sort key the schema declares for its query field
+    And a References list in one status since a date bounds the time its status last changed
+
   Scenario: A filter no index serves is refused and points to search
     Given a site with no search document and three current Stories and a page
     When an editor lists the Stories in a section through the papyrus tool
