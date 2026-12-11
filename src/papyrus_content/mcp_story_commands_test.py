@@ -308,8 +308,8 @@ def test_save_revision_from_files_checks_the_checklist_and_names_the_next_step()
         answer = story_commands.save_version(client, LINEAGE, expected=LINEAGE, body="Version two.\n", reason="r")
     assert synced and set(synced) == {LINEAGE}
     steps = answer["nextSteps"]
-    assert steps["stage"] and steps["suggest"] and all(suggestion["command"].startswith("papyrus ") for suggestion in steps["suggest"])
+    assert steps["stage"] and steps["versionId"] and "suggest" not in steps   # the commands to run are hints built from these facts
     from .grammar.stories import _save_from_files_lines
 
     lines = _save_from_files_lines(answer, {})
-    assert any(line.startswith("next\t") for line in lines) and any(line.startswith("suggest\t") for line in lines)
+    assert any(line.startswith("next\t") for line in lines) and not any(line.startswith("suggest\t") for line in lines)

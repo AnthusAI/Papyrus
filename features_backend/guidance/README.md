@@ -14,3 +14,4 @@ Guide: `papyrus guide getting-started`
 - [Hints lead an agent to the picture guidance before it draws](picture-guidance-hints.feature)
 - [Guidance reads give a receipt and picture writes can quote it](guidance-receipts.feature)
 - [A picture saved without its guidance is noticed](picture-guidance-tripwire.feature)
+- [A Story's next step is a hint with the exact command](story-next-step-hints.feature)

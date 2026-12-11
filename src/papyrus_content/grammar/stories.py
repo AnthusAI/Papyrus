@@ -59,7 +59,7 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:evidence-list", "stories", "list", "Checklist & Links", "List the evidence linked to a Story.",
          f"List the evidence linked to a Story. {PAGE_HELP}", ("papyrus stories evidence list story-1 --limit 20",), positionals=(ID,), sub_noun="evidence"),
     Verb("stories:procedure-show", "stories", "show", "Checklist & Links", "Show where a Story stands in its procedure and what is next.",
-         "Show each step of the procedure with its state, the next step, and under suggest the exact command that does each step still to do. A value only you know (a reason, the stars, your findings) is listed under needs and is not guessed. --verbose adds each step's role and status.",
+         "Show each step of the procedure with its state and the next step; the answer's hints give the exact command for the steps still open, and a value only you know (a reason, the stars, your findings) is listed under the hint's needs, never guessed. --verbose adds each step's role and status.",
          ("papyrus stories procedure show story-1", "papyrus stories procedure show story-1 --verbose"), positionals=(ID,), sub_noun="procedure"),
     Verb("stories:steps-complete", "stories", "complete", "Checklist & Links", "Mark one step of a Story's checklist.",
          "Mark the checklist step named by --step (a name stories procedure show prints) as done (the default), skipped or not_applicable, and record who did it and when. A skipped or not-applicable step needs --reason; a review step needs --note with the findings to be done. "
@@ -302,11 +302,7 @@ def _next_lines(result: dict, arguments: dict) -> list[str]:
         lines.append("\t".join(["step", step["key"], step["state"], _cell(step["title"]), "optional" if step.get("optional") else "required"]))
     following = procedure.get("next")
     lines.append(f"next\t{following['key']}\t{_cell(following['title'])}" if following else "next\tnothing: every live step is closed")
-    for suggestion in result.get("suggest") or []:
-        needs = "".join(f"\tadd {flag} ({words})" for flag, words in (suggestion.get("needs") or {}).items())
-        body = "\tgive the Markdown with --body-file" if suggestion.get("body") else ""
-        lines.append(f"suggest\t{suggestion.get('step') or 'stage'}\t{suggestion['command']}{needs}{body}")
-    return lines
+    return lines   # the commands that do the open steps follow as hint lines
 
 
 def _rating_lines(result: dict, arguments: dict) -> list[str]:

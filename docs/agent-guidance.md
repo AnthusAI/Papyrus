@@ -134,3 +134,7 @@ The site facts (each guidance's current version, one index query each) are read 
 **Refusing instead.** The design-system setting `requireGuidanceReceipt` (beside `requireDarkFigures`, in the design system's `settings.json`) turns the warning into a refusal before anything is written: code `guidance_required`, the write's usage line, and the same hint. Off by default; a person is never refused. The code is `src/papyrus_content/hints/tripwire.py`.
 
 A YAML note for the hint table: write the `on` field as `"on"`, because YAML reads a bare `on` as true.
+
+## A Story's next step
+
+`stories procedure show` and the writes that change a Story's text or stage (`stories save-revision`, `save-revision-from-files`, `set-stage`, `steps complete`, `create`, `update`) answer with the next step and the facts for it (`lineageId`, `versionId`, `revision`, `nextStage`, and each open step with whether it is done by hand or is a person's review). The commands that do the open steps are hints from `data/hints/stories.yaml`: save the draft, rate, close a checklist step with a note, close a person's review on their instruction, ask for a publish, move to the next stage. There is no `suggest` list any more (decision 3: a clean break); text mode prints `hint` lines in place of the old `suggest` lines.

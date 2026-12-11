@@ -739,19 +739,18 @@ def rated_published_story(context):
     connect(context, StoryTable(versions=[row]))
 
 
-@then('the answer names no command line or local file outside its suggestions')
+@then('the answer names no command line or local file outside its hints')
 def no_commands(context):
     import json
-    text = json.dumps({key: value for key, value in context.result.items() if key != "suggest"})   # the suggestions are grammar lines the tools themselves accept
+    text = json.dumps(context.result)   # the commands to run are hints, grammar lines the tools themselves accept, beside the result
     for unrunnable in ("papyrus ", ".agents/", "docs/", "SKILL.md"):
         assert unrunnable not in text
-    assert all(entry["command"].startswith("papyrus stories ") for entry in context.result.get("suggest", []))
 
 
 @then('the answer is short and shows the Story as rated')
 def short_and_rated(context):
     import json
-    assert len(json.dumps({key: value for key, value in context.result.items() if key != "suggest"})) < 4000   # the procedure itself stays brief; each suggestion is one command line
+    assert len(json.dumps(context.result)) < 4000   # the procedure itself stays brief; the commands are hints beside it
     assert {row["key"]: row["state"] for row in context.result["procedure"]["steps"]}["rated"] == "done"
 
 
