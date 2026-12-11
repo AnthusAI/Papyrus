@@ -178,17 +178,19 @@ def test_next_is_compact_runnable_here_and_knows_the_story_is_rated():
 
 
 def test_next_names_only_commands_the_site_runs():
-    from .story_next_commands import suggestion_words
+    from .hints import Facts, select
 
     staff = StaffReads(Site(versions=[current(stage="copywriting", status="draft", starRating=None, starRatedBy=None)]))
     full = run_command(EDITOR, "stories procedure show", {"lineageId": "x"}, staff=staff)
-    assert full["suggest"] and any(line["command"].startswith("papyrus stories set-rating") for line in full["suggest"])
+    runnable = lambda verb: verb.words in staff.available_commands   # noqa: E731 - what this site runs, as the hosted tools ask
+    hints = select(Facts("stories procedure show", {"lineageId": "x"}, result=full, surface="mcp", runnable=runnable))
+    assert "suggest" not in full and any(hint["command"].startswith("papyrus stories set-rating") for hint in hints)
     staff.available_commands = frozenset(staff.available_commands - {"stories save-revision", "stories set-rating"})
     trimmed = run_command(EDITOR, "stories procedure show", {"lineageId": "x"}, staff=staff)
-    assert not [line for line in trimmed["suggest"] if " stories save-revision " in line["command"] or " stories set-rating " in line["command"]]
+    hints = select(Facts("stories procedure show", {"lineageId": "x"}, result=trimmed, surface="mcp", runnable=runnable))
+    assert not [hint for hint in hints if " stories save-revision " in hint.get("command", "") or " stories set-rating " in hint.get("command", "")]
     assert {step["key"]: step["command"] for step in trimmed["procedure"]["steps"]}["draft"] is None
     assert {step["key"]: step["command"] for step in full["procedure"]["steps"]}["draft"] == "stories save-revision"
-    assert all(suggestion_words(line["command"]) in staff.available_commands for line in trimmed["suggest"])
     for step in trimmed["procedure"]["steps"]:
         assert step["command"] is None or step["command"] in staff.available_commands
 

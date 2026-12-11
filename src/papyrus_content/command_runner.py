@@ -635,13 +635,12 @@ class StaffReads(
                 result.update(role=row["role"], status=row["status"], manual=row["manual"], versioned=row["versioned"])
             return result
 
-        from .story_next_commands import next_stage_after, suggestion_words, suggestions
+        from .story_next_commands import hint_facts, next_stage_after
 
         return {"procedure": {"stage": assessment["stage"], "next": brief(assessment["next"]) if assessment["next"] else None,
                               "skipped": [brief(row) for row in assessment["skipped"]], "steps": [brief(row) for row in assessment["steps"]],
-                              "note": "A step with no command is done by a person or on the Papyrus command line; this server cannot run it."},
-                "suggest": [line for line in suggestions(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))
-                            if suggestion_words(line["command"]) in offered]}
+                              "note": "A step with no command is done by a person or on the Papyrus command line; this server cannot run it.",
+                              **hint_facts(lineageId, current, assessment["steps"], next_stage=next_stage_after(assessment["stage"]))}}   # the next-step hints read these
 
     def _story_checklist(self, lineage_id: str) -> list[dict]:
         """The Story's stored checklist (one index read by parent), or nothing: a backend that holds more than one publication's rows has no tenant key on them."""

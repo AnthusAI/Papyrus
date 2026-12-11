@@ -94,7 +94,66 @@ def image_guidance_not_read(facts: Facts) -> dict | None:
     return {"story": found["story"], "image": found["image"]} if found and found["kind"] == "image" and found.get("story") else None
 
 
+def _story(facts: Facts) -> dict | None:
+    """The next-step facts of a Story answer: ``nextSteps`` after a write, ``procedure`` from ``stories procedure show`` (story_next_commands.hint_facts)."""
+    if not isinstance(facts.result, dict):
+        return None
+    for key in ("nextSteps", "procedure"):
+        holder = facts.result.get(key)
+        if isinstance(holder, dict) and holder.get("versionId") and holder.get("lineageId"):
+            return holder
+    return None
+
+
+def _open(facts: Facts, key: str) -> dict | None:
+    story = _story(facts)
+    if story and any(row["key"] == key for row in story.get("open") or ()):
+        return {"story": story["lineageId"], "version": story["versionId"], "revision": story.get("revision") or ""}
+    return None
+
+
+def draft_step_open(facts: Facts) -> dict | None:
+    return _open(facts, "draft")
+
+
+def rated_step_open(facts: Facts) -> dict | None:
+    return _open(facts, "rated")
+
+
+def publish_step_open(facts: Facts) -> dict | None:
+    return _open(facts, "publish")
+
+
+def _first_manual(facts: Facts, person: bool) -> dict | None:
+    story = _story(facts)
+    found = next((row for row in (story or {}).get("open") or () if row.get("manual") and bool(row.get("personReview")) == person), None)
+    return {"story": story["lineageId"], "step": found["key"]} if found else None
+
+
+def checklist_step_open(facts: Facts) -> dict | None:
+    """A step done by hand with a findings note is open (the first one)."""
+    return _first_manual(facts, False)
+
+
+def review_step_open(facts: Facts) -> dict | None:
+    """A review a person closes is open: an agent closes it only on a person's instruction."""
+    return _first_manual(facts, True)
+
+
+def next_stage_named(facts: Facts) -> dict | None:
+    story = _story(facts)
+    if story and story.get("nextStage"):
+        return {"story": story["lineageId"], "version": story["versionId"], "revision": story.get("revision") or "", "stage": story["nextStage"]}
+    return None
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "draft_step_open": draft_step_open,
+    "rated_step_open": rated_step_open,
+    "publish_step_open": publish_step_open,
+    "checklist_step_open": checklist_step_open,
+    "review_step_open": review_step_open,
+    "next_stage_named": next_stage_named,
     "figure_guidance_not_read": figure_guidance_not_read,
     "design_system_changed": design_system_changed,
     "image_guidance_not_read": image_guidance_not_read,
