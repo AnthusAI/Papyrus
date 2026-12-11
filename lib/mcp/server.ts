@@ -3,15 +3,27 @@ import { invokeMcpOAuth, mcpOAuthConfig } from './oauth-runtime';
 import { listMcpAppResources, readMcpAppResource, withMcpAppMetadata } from './apps';
 import { readAmplifyOutputsFile } from '../amplify-outputs-path';
 
-type Config = { functionArn: string; appsEnabled?: boolean; allowedOrigins?: string[] };
+type Config = { functionArn: string; appsEnabled?: boolean; allowedOrigins?: string[]; uploadOrigin?: string };
 type DomainPrincipal = { kind: 'staff'; subject: string; idToken: string } | { kind: 'reader'; siteSubject: string };
 type DomainRequest = { operation: 'list' | 'call'; principal: DomainPrincipal; name?: string; arguments?: Record<string, unknown> };
 type Options = { oauth?: ReturnType<typeof mcpOAuthConfig>; domain?: Config | null; verify?: typeof invokeMcpOAuth; invoke?: (arn: string, request: DomainRequest) => Promise<unknown> };
 
 function domainConfig(): Config | null {
-  const outputs = readAmplifyOutputsFile() as { custom?: { mcpTools?: Config } } | null;
-  const config = outputs?.custom?.mcpTools;
-  return config && typeof config.functionArn === "string" && /^arn:aws[a-z-]*:lambda:[a-z0-9-]+:\d{12}:function:.+$/.test(config.functionArn) ? config : null;
+  return toolsConfigFrom(readAmplifyOutputsFile());
+}
+/** The tools entry of the deployment outputs, or null when it is missing or names anything it should not (a function that is not a Lambda ARN, a storage host wider than one bucket). */
+export function toolsConfigFrom(outputs: unknown): Config | null {
+  const config = (outputs as { custom?: { mcpTools?: Config } } | null)?.custom?.mcpTools;
+  return config && typeof config.functionArn === "string" && /^arn:aws[a-z-]*:lambda:[a-z0-9-]+:\d{12}:function:.+$/.test(config.functionArn)
+    && (config.uploadOrigin === undefined || isStorageOrigin(config.uploadOrigin)) ? config : null;
+}
+/** The storage host the app may connect to: an exact HTTPS origin of an S3 bucket's regional address, nothing wider (PPY-c08b0b). */
+export function isStorageOrigin(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.origin === value && /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\.s3\.[a-z0-9-]+\.amazonaws\.com(\.cn)?$/.test(url.hostname);
+  } catch { return false; }
 }
 async function invokeDomain(arn: string, request: DomainRequest): Promise<unknown> {
   const { LambdaClient, InvokeCommand } = await import('@aws-sdk/client-lambda');
@@ -59,6 +71,6 @@ export function createSiteMcpHandler(options: Options = {}) {
       }
       return result as McpToolResult;
     },
-    ...(domain?.appsEnabled ? { listResources: async () => listMcpAppResources(), readResource: async (_principal: DomainPrincipal, uri: string) => readMcpAppResource(uri) } : {}),
+    ...(domain?.appsEnabled ? { listResources: async () => listMcpAppResources({ uploadOrigin: domain.uploadOrigin }), readResource: async (_principal: DomainPrincipal, uri: string) => readMcpAppResource(uri, { uploadOrigin: domain.uploadOrigin }) } : {}),
   });
 }
