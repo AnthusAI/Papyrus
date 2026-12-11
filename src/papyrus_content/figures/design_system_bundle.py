@@ -15,8 +15,8 @@ checkout and no shell, gets it from the tool answer alone:
 
 A site that stores none gets a plain statement and the neutral-default rule instead: never invent a brand.
 
-Without the option, the figure rules and a figure check carry a one-line ``designSystemPointer`` (one index query, nothing downloaded) that says whether a
-design system exists and how to fetch it. Fonts are never fetched here: the role colours come from the mapping and the tokens, which are text.
+Without the option, the figure rules and a figure check carry ``designSystemVersion`` (one index query, nothing downloaded): the version the site stores, or
+null when it stores none. The words an agent reads about it are hints (``data/hints/pictures.yaml``), not part of the answer. Fonts are never fetched here: the role colours come from the mapping and the tokens, which are text.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ OPTION = "withDesignSystem"
 FLAG = "--with-design-system"
 #: The key of the answer the option fills.
 KEY = "figureDesignSystem"
-POINTER_KEY = "designSystemPointer"
+VERSION_KEY = "designSystemVersion"
 
 NONE_TEXT = ("This site stores no design system for figures. Never invent a brand, colours, fonts or a logo: draw with the neutral default "
              "(`--neutral-default` on figures check and figures render) and say in your note to the person that you did, or ask for a design system to be published.")
@@ -101,19 +101,16 @@ def design_system_bundle(client) -> dict:
     return none_bundle() if stored is None else bundle_of(stored)
 
 
-def pointer(client) -> str:
-    """The one line every figure-guidance answer carries without the option: one index query, nothing downloaded."""
+def stored_version(client) -> int | None:
+    """The version of the design system the site stores, or None when it stores none: one index query, nothing downloaded."""
     from . import records
 
     row = records.open_records(client).current_row()
-    if row is None:
-        return f"This site stores no design system for figures: never invent a brand; use --neutral-default and say so. {FLAG} repeats this with the answer."
-    return (f"This site has a design system for figures (version {row.get('versionNumber')}). Add {FLAG} to get it with this answer (role colours in light and dark, fonts, "
-            "guide and worked examples), or read it with `papyrus figures design show --guide`.")
+    return None if row is None else int(row.get("versionNumber") or 1)
 
 
 def attach(result: dict, client, wanted: bool | None, *, point: bool = False) -> dict:
-    """``result`` with the design system under ``figureDesignSystem`` when the option is given, else (``point``) with the one-line pointer. A stored design system
+    """``result`` with the design system under ``figureDesignSystem`` when the option is given, else (``point``) with the stored version under ``designSystemVersion``. A stored design system
     that cannot be read is the command's error, never skipped."""
     if wanted:
         try:
@@ -123,7 +120,7 @@ def attach(result: dict, client, wanted: bool | None, *, point: bool = False) ->
 
             raise command_runner.InvalidArgument(f"The site's design system could not be read: {error}", field=OPTION) from error
     if point:
-        return {**result, POINTER_KEY: pointer(client)}
+        return {**result, VERSION_KEY: stored_version(client)}
     return result
 
 
@@ -153,10 +150,6 @@ def bundle_lines(bundle: dict | None) -> list[str]:
     return lines
 
 
-def pointer_lines(result: dict) -> list[str]:
-    return [f"design system: {result[POINTER_KEY]}"] if result.get(POINTER_KEY) and not result.get(KEY) else []
-
-
 def added_lines(result: dict) -> list[str]:
-    """What a figure-guidance command's text renderer prints after its own lines: the design system on the option, else the pointer."""
-    return bundle_lines(result.get(KEY)) or pointer_lines(result)
+    """What a figure-guidance command's text renderer prints after its own lines: the design system on the option (the hints say the rest)."""
+    return bundle_lines(result.get(KEY))

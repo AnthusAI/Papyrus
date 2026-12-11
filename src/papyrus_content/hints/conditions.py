@@ -30,7 +30,50 @@ def figure_has_criteria(facts: Facts) -> bool:
     return isinstance(metadata, dict) and all(str(metadata.get(key) or "").strip() for key in FIGURE_CRITERIA)
 
 
+def _design_system_version(facts: Facts):
+    """The version under ``designSystemVersion`` (None when the site stores none), or ``...`` when the answer does not say (the option was given, or --packaged)."""
+    if not isinstance(facts.result, dict) or "designSystemVersion" not in facts.result or facts.arguments.get("withDesignSystem"):
+        return ...
+    return facts.result["designSystemVersion"]
+
+
+def site_has_design_system(facts: Facts) -> dict | None:
+    """The site stores a design system and this call did not ask for it."""
+    version = _design_system_version(facts)
+    return {"version": version} if isinstance(version, int) else None
+
+
+def site_has_no_design_system(facts: Facts) -> bool:
+    """The answer says the site stores no design system."""
+    return _design_system_version(facts) is None
+
+
+def story_named(facts: Facts) -> dict | None:
+    """The command names a Story (``--story``)."""
+    story = facts.arguments.get("story")
+    return {"story": story} if isinstance(story, str) and story.strip() else None
+
+
+def raster_upload_for_story(facts: Facts) -> dict | None:
+    """An upload address was asked for a picture that is not an SVG, for a Story: a photograph or an illustration, whose style the site may set."""
+    named = story_named(facts)
+    media = str(facts.arguments.get("mediaType") or "").lower()
+    return named if named and media and media != "image/svg+xml" else None
+
+
+def candidate_with_image_type(facts: Facts) -> dict | None:
+    """A candidate was added to a Story under a named image type."""
+    named = story_named(facts)
+    image_type = facts.arguments.get("imageType")
+    return {**named, "image_type": image_type} if named and isinstance(image_type, str) and image_type.strip() else None
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "site_has_design_system": site_has_design_system,
+    "site_has_no_design_system": site_has_no_design_system,
+    "story_named": story_named,
+    "raster_upload_for_story": raster_upload_for_story,
+    "candidate_with_image_type": candidate_with_image_type,
     "figure_check_passed": figure_check_passed,
     "figure_has_criteria": figure_has_criteria,
 }

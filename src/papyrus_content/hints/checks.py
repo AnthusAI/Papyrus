@@ -64,7 +64,7 @@ def _wording(entry: Entry, label: str, text: str | None) -> list[str]:
 
 
 def _has_example(entry: Entry, features: str) -> bool:
-    return re.search(rf"^\s*\|\s*{re.escape(entry.id)}\s*\|", features, re.MULTILINE) is not None
+    return re.search(rf"^\s*\|.*\|\s*{re.escape(entry.id)}\s*\|", features, re.MULTILINE) is not None or re.search(rf"^\s*\|\s*{re.escape(entry.id)}\s*\|", features, re.MULTILINE) is not None
 
 
 def entry_problems(entry: Entry, *, conditions: Mapping[str, object], features: str) -> list[str]:

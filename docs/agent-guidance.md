@@ -75,6 +75,10 @@ No hint text is written in a command's handler.
 
 `src/papyrus_content/hints/checks.py` runs with the unit tests and the guidance features. For every entry: `after` is a command; `when` is a condition; the command, filled with sample values and with a value for each flag in `needs`, parses in the grammar (so an unknown command, an unknown flag or a required flag that is neither given nor listed fails); `learn` is a packaged guide or a skill served to editors; `why` and `elsewhere` are at most 140 characters and say none of "consider", "you may want", "simply", "feel free" or "desk"; and an example row in `features_backend/guidance/` names the entry's id. A new template field needs a sample value in `SAMPLE_FIELDS`.
 
+## Picture guidance hints
+
+`data/hints/pictures.yaml` lists what guidance exists for each kind of picture and the command that reads it, and holds the hints that lead an agent there before it draws: `figures rules show` and `figures check` name `--with-design-system` when the site stores a design system the call did not ask for, and say plainly when the site stores none (never invent a brand; use `--neutral-default`); `guidelines context show --story` names the visual style for the Story and the figure rules; `images uploads create` for a picture that is not an SVG, and `images candidates create` with an image type, name `images style resolve` for that Story, use and type. The commands' answers carry the fact (`designSystemVersion`, null when the site stores none); the words are the hints'.
+
 ## Skill hints
 
 A skill names the moments it covers in its own front matter, so no command has a skill written into it:
