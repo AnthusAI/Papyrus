@@ -19,7 +19,11 @@ import type { AgentPiece } from "./stack";
  * infra/procedures/papyrus-procedure-runner.yaml allows for every site's queue by name pattern (the pattern is `WAKE_QUEUE_NAME_PATTERN`).
  */
 
-/** The shared procedure runner Lambda (infra/procedures/papyrus-procedure-runner.yaml). Every site's queue maps to it. */
+/**
+ * The shared procedure runner Lambda (infra/procedures/papyrus-procedure-runner.yaml). Every site's queue maps to it, so it must exist in the site's
+ * account before the backend deploys: in papyrus-production from Papyrus's release, elsewhere from the account's own pipeline (PPY-31e4dd,
+ * docs/account-pipeline.md, "Shared services in a deployment account").
+ */
 export const PROCEDURE_RUNNER_FUNCTION_NAME = "papyrus-procedure-runner";
 
 /**

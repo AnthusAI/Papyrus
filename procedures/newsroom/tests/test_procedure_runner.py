@@ -493,13 +493,14 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
 
 
 def test_the_runner_role_reaches_exactly_the_newsrooms_it_is_granted():
-    resources = cloudformation(INFRA / "procedures" / "papyrus-procedure-runner.yaml")["Resources"]
-    statements = {s["Sid"]: s for s in resources["RunnerRole"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"]}
-    granted = statements["PublicationNewsrooms"]["Resource"]
-    apis = {resource[1].split("apis/")[1].split("/")[0] for resource in granted}
-    assert apis == {f"${{{site}ApiId}}" for site in ("Distinctive", "AnthUs", "MachinesOnMachines", "ThreatIntel", "DataParade", "Pilobolus", "Shipped")}   # every site (the release passes the ids)
-    for api in apis:   # each newsroom: every Query and Mutation field, nothing else (no Subscription)
-        kinds = sorted(resource[1].split("/types/")[1] for resource in granted if f"apis/{api}/" in resource[1])
+    """Each API in NewsroomApiIds: every Query and Mutation field, nothing else (no Subscription), and no other API (PPY-31e4dd)."""
+    import test_procedure_runner_pipeline as pipeline
+
+    ids = ["distinctive", "anthus", "mom", "ti", "dataparade", "pilobolus", "shipped"]
+    granted = pipeline.granted_api_resources(ids)
+    assert {resource.split("apis/")[1].split("/")[0] for resource in granted} == set(ids)
+    for api in ids:
+        kinds = sorted(resource.split("/types/")[1] for resource in granted if f"apis/{api}/" in resource)
         assert kinds == ["Mutation/fields/*", "Query/fields/*"]
 
 
