@@ -650,75 +650,75 @@ Concepts, sections, doctrine and relations.
 | `papyrus knowledge sections show <section>` | Read one section. | editorial | MCP and CLI |
 | `papyrus knowledge sections create <slug> --title VALUE --editorial-mission VALUE --editorial-policy VALUE [--short-title VALUE] [--type canonical|floating] [--sort-order N] [--enabled]` | Create a section. | editorial | MCP and CLI |
 | `papyrus knowledge relations list [--state proposed|accepted|rejected|all] [--concept VALUE] [--limit N] [--next-token VALUE]` | List relations between Concepts. | editorial | MCP and CLI |
-| `papyrus knowledge sections import-from-file [FLAGS...]` | Create the sections a seed file lists that the site lacks. | cli | CLI only |
-| `papyrus knowledge sections update [FLAGS...]` | Change a section's mission, policy, guidance or whether it shows. | cli | CLI only |
-| `papyrus knowledge sections list-concepts [FLAGS...]` | List a section's core concepts. | cli | CLI only |
-| `papyrus knowledge sections link-concept [FLAGS...]` | Add a core concept to a section. | cli | CLI only |
-| `papyrus knowledge sections unlink-concept [FLAGS...]` | Remove a core concept from a section. | cli | CLI only |
-| `papyrus knowledge sections translate-labels [FLAGS...]` | Translate section names and descriptions into other languages. | operator | CLI only |
-| `papyrus knowledge doctrine import-from-file [FLAGS...]` | Create the doctrine records a seed file lists that the site lacks. | cli | CLI only |
-| `papyrus knowledge doctrine update [FLAGS...]` | Set the publication's mission or policy from a Markdown file. | cli | CLI only |
-| `papyrus knowledge runs run-cloud-stage [FLAGS...]` | Run one stage of the scheduled cloud knowledge run. | operator | CLI only |
-| `papyrus knowledge runs list [FLAGS...]` | List the knowledge runs and their results. | operator | CLI only |
-| `papyrus knowledge runs undo [FLAGS...]` | Undo one knowledge run (a dry run unless --apply). | operator | CLI only |
-| `papyrus knowledge runs restore [FLAGS...]` | Restore what an undone knowledge run changed (a dry run unless --apply). | operator | CLI only |
-| `papyrus knowledge runs publish [FLAGS...]` | Import a workstation run's clusters and Concepts. | operator | CLI only |
-| `papyrus knowledge runs extract-concepts [FLAGS...]` | Find the Concepts named in a corpus's extracted texts. | operator | CLI only |
-| `papyrus knowledge snapshot write [FLAGS...]` | Write the public knowledge files for a site. | operator | CLI only |
-| `papyrus knowledge snapshot archive [FLAGS...]` | Archive the week's knowledge snapshot under its history. | operator | CLI only |
-| `papyrus knowledge corpus export [FLAGS...]` | Export a site's published items as a Biblicus-ready folder. | operator | CLI only |
-| `papyrus knowledge corpus query [FLAGS...]` | Query the shared knowledge engine for ranked records. | cli | CLI only |
-| `papyrus knowledge corpus update-vector-index [FLAGS...]` | Update the vector index the knowledge query reads. | operator | CLI only |
-| `papyrus knowledge signals report-concepts [FLAGS...]` | Report how Concepts are moving in the reference signals. | operator | CLI only |
-| `papyrus knowledge signals report-trends [FLAGS...]` | Report the trends in the reference signals. | operator | CLI only |
-| `papyrus knowledge wiki sync [FLAGS...]` | Write wiki drafts for accepted Concepts and topics. | operator | CLI only |
-| `papyrus knowledge wiki publish [FLAGS...]` | Publish reviewed wiki drafts with a review stamp. | operator | CLI only |
-| `papyrus knowledge proposals name-cluster [FLAGS...]` | Name a topic cluster (--actor ai or human). | operator | CLI only |
-| `papyrus knowledge concepts rename [FLAGS...]` | Rename a Concept. | cli | CLI only |
-| `papyrus knowledge concepts edit-aliases [FLAGS...]` | Add an alias to a Concept, or take one off. | cli | CLI only |
-| `papyrus knowledge concepts describe [FLAGS...]` | Set a Concept's description. | cli | CLI only |
-| `papyrus knowledge concepts accept-description [FLAGS...]` | Accept the description a Concept already has. | cli | CLI only |
-| `papyrus knowledge concepts set-page [FLAGS...]` | Decide whether a Concept has a public page. | cli | CLI only |
-| `papyrus knowledge concepts link [FLAGS...]` | Link two Concepts with the words that say how they relate. | cli | CLI only |
-| `papyrus knowledge concepts change-kind [FLAGS...]` | Change a Concept's kind. | operator | CLI only |
-| `papyrus knowledge concepts create [FLAGS...]` | Create an accepted Concept, or find it if it exists. | operator | CLI only |
-| `papyrus knowledge concepts list-duplicates [FLAGS...]` | List pairs of accepted Concepts where one duplicates the other. | operator | CLI only |
-| `papyrus knowledge concepts write-registry [FLAGS...]` | Write the Concept registry file the extraction reads. | operator | CLI only |
-| `papyrus knowledge concepts import-relation-types [FLAGS...]` | Import the relation-type vocabulary. | operator | CLI only |
-| `papyrus knowledge concepts backfill-relations [FLAGS...]` | Backfill the relations between Concepts. | operator | CLI only |
-| `papyrus knowledge concepts migrate-tags [FLAGS...]` | Move old Concept tags to the current kind of tag. | operator | CLI only |
-| `papyrus knowledge concepts backfill-labels [FLAGS...]` | Give every Concept its language and name rows. | operator | CLI only |
-| `papyrus knowledge concepts list-labels [FLAGS...]` | Show every name of a Concept in every language. | cli | CLI only |
-| `papyrus knowledge concepts localize-labels [FLAGS...]` | Name a Concept in other languages. | operator | CLI only |
-| `papyrus knowledge ontology check-ready [FLAGS...]` | Check that the ontology is ready to enrich. | operator | CLI only |
-| `papyrus knowledge ontology show-status [FLAGS...]` | Show the state of the ontology enrichment. | operator | CLI only |
-| `papyrus knowledge ontology remove-duplicates [FLAGS...]` | Remove duplicate ontology entries. | operator | CLI only |
-| `papyrus knowledge ontology diagnose [FLAGS...]` | Diagnose problems in the ontology. | operator | CLI only |
-| `papyrus knowledge ontology rank [FLAGS...]` | Rank ontology entries. | operator | CLI only |
-| `papyrus knowledge ontology explain [FLAGS...]` | Explain how an ontology entry was scored. | operator | CLI only |
-| `papyrus knowledge ontology profile [FLAGS...]` | Profile the ontology. | operator | CLI only |
-| `papyrus knowledge ontology associate [FLAGS...]` | Associate ontology entries with each other. | operator | CLI only |
-| `papyrus knowledge ontology recompute-authority [FLAGS...]` | Recompute each ontology entry's authority. | operator | CLI only |
-| `papyrus knowledge topics import-steering [FLAGS...]` | Import a steering file for the topic classifier. | operator | CLI only |
-| `papyrus knowledge topics import-config [FLAGS...]` | Import a topic configuration. | operator | CLI only |
-| `papyrus knowledge topics write-sandbox-steering-config [FLAGS...]` | Write a sandbox steering configuration. | operator | CLI only |
-| `papyrus knowledge topics export-category-set [FLAGS...]` | Export a category set. | operator | CLI only |
-| `papyrus knowledge topics export-category-tree [FLAGS...]` | Export a category tree. | operator | CLI only |
-| `papyrus knowledge topics export-steering-feedback [FLAGS...]` | Export the feedback that steers the topics. | operator | CLI only |
-| `papyrus knowledge topics export-lexical-steering [FLAGS...]` | Export the lexical steering of the topics. | operator | CLI only |
-| `papyrus knowledge topics export-classifier-seed-manifest [FLAGS...]` | Export the classifier's seed manifest. | operator | CLI only |
-| `papyrus knowledge topics import-projection [FLAGS...]` | Import a topic projection. | operator | CLI only |
-| `papyrus knowledge topics create-draft [FLAGS...]` | Create a draft topic set. | operator | CLI only |
-| `papyrus knowledge topics add-draft-topic [FLAGS...]` | Add a topic to a draft topic set. | operator | CLI only |
-| `papyrus knowledge topics update-draft-topic [FLAGS...]` | Change a topic in a draft topic set. | operator | CLI only |
-| `papyrus knowledge topics archive-draft-topic [FLAGS...]` | Archive a topic in a draft topic set. | operator | CLI only |
-| `papyrus knowledge topics promote-draft [FLAGS...]` | Make a draft topic set the current one. | operator | CLI only |
-| `papyrus knowledge topics rebuild-roots [FLAGS...]` | Rebuild the root topics as a draft. | operator | CLI only |
-| `papyrus knowledge topics promote-rebuilt-roots [FLAGS...]` | Make the rebuilt root topics the current ones. | operator | CLI only |
-| `papyrus knowledge topics review-proposal [FLAGS...]` | Review a proposed topic change. | operator | CLI only |
-| `papyrus knowledge topics reset [FLAGS...]` | Reset the topic set to its starting point. | operator | CLI only |
-| `papyrus knowledge topics run-curation-cycle [FLAGS...]` | Run one curation cycle over the topics. | operator | CLI only |
-| `papyrus knowledge topics write-config [FLAGS...]` | Write the topic model configuration with its stop words. | operator | CLI only |
+| `papyrus knowledge sections import-from-file [--config VALUE] [--tenant VALUE]` | Create the sections a seed file lists that the site lacks. | cli | CLI only |
+| `papyrus knowledge sections update --id VALUE [--editorial-mission-file VALUE] [--editorial-policy-file VALUE] [--assignment-guidance-file VALUE] [--kill-criteria-file VALUE] [--enabled VALUE] [--tenant VALUE] [--dry-run]` | Change a section's mission, policy, guidance or whether it shows. | cli | CLI only |
+| `papyrus knowledge sections list-concepts --section VALUE [--tenant VALUE]` | List a section's core concepts. | cli | CLI only |
+| `papyrus knowledge sections link-concept --section VALUE --concept VALUE [--note VALUE] [--display-name VALUE] [--tenant VALUE] [--create] [--dry-run]` | Add a core concept to a section. | cli | CLI only |
+| `papyrus knowledge sections unlink-concept --section VALUE --concept VALUE [--tenant VALUE] [--dry-run]` | Remove a core concept from a section. | cli | CLI only |
+| `papyrus knowledge sections translate-labels [--approved-file VALUE] [--reviewed-by VALUE] [--descriptions-file VALUE] [--dry-run] [--json] [--language VALUE] [--section VALUE]` | Translate section names and descriptions into other languages. | operator | CLI only |
+| `papyrus knowledge doctrine import-from-file --config VALUE` | Create the doctrine records a seed file lists that the site lacks. | cli | CLI only |
+| `papyrus knowledge doctrine update --file VALUE --kind mission|policy [--tenant VALUE] [--dry-run]` | Set the publication's mission or policy from a Markdown file. | cli | CLI only |
+| `papyrus knowledge runs run-cloud-stage --stage VALUE` | Run one stage of the scheduled cloud knowledge run. | operator | CLI only |
+| `papyrus knowledge runs list --site VALUE [--region VALUE] [--table VALUE] [--json] [--last N]` | List the knowledge runs and their results. | operator | CLI only |
+| `papyrus knowledge runs undo --run-id VALUE [--live-out VALUE] [--amplify-outputs VALUE] [--apply] [--json]` | Undo one knowledge run (a dry run unless --apply). | operator | CLI only |
+| `papyrus knowledge runs restore --run-id VALUE [--amplify-outputs VALUE] [--apply] [--json]` | Restore what an undone knowledge run changed (a dry run unless --apply). | operator | CLI only |
+| `papyrus knowledge runs publish [--identity VALUE] [--trends VALUE] [--entities VALUE] [--corpus-id VALUE] [--corpus-key VALUE] [--actor-name VALUE] [--monitor-records VALUE] [--monitor-ledger VALUE] [--reference-documents VALUE] [--category-set VALUE] [--stop-words VALUE] [--vocabulary VALUE] [--amplify-outputs VALUE] [--apply] [--skip-front-matter] [--monitor-full] [--confirm-resolved] [--json] [--parallel N]` | Import a workstation run's clusters and Concepts. | operator | CLI only |
+| `papyrus knowledge runs extract-concepts --corpus VALUE --extraction-snapshot VALUE --vocabulary VALUE --out VALUE [--registry VALUE] [--cache VALUE] [--usage-out VALUE]` | Find the Concepts named in a corpus's extracted texts. | operator | CLI only |
+| `papyrus knowledge snapshot write [--records VALUE] [--out VALUE] [--site-bucket VALUE] [--bucket VALUE] [--static-dir VALUE] [--amplify-outputs VALUE] [--from-dir VALUE] [--reference-documents VALUE] [--monitor-records VALUE] [--beats-config VALUE] [--beats-category-set VALUE] [--beat-href VALUE] [--as-of VALUE] [--entity-href VALUE] [--cluster-href VALUE] [--maker-kind VALUE] [--concept-kinds VALUE] [--public-kinds VALUE] [--vocabulary VALUE] [--allow-deletions] [--reproject] [--json] [--parallel N] [--unaccepted-clusters hide|unnamed]` | Write the public knowledge files for a site. | operator | CLI only |
+| `papyrus knowledge snapshot archive [--records VALUE] [--out VALUE] [--site-bucket VALUE] [--bucket VALUE] [--static-dir VALUE] [--amplify-outputs VALUE] [--from-dir VALUE] [--reference-documents VALUE] [--monitor-records VALUE] [--beats-config VALUE] [--beats-category-set VALUE] [--beat-href VALUE] [--as-of VALUE] [--entity-href VALUE] [--cluster-href VALUE] [--maker-kind VALUE] [--concept-kinds VALUE] [--public-kinds VALUE] [--vocabulary VALUE] [--allow-deletions] [--replace] [--json] [--parallel N] [--unaccepted-clusters hide|unnamed]` | Archive the week's knowledge snapshot under its history. | operator | CLI only |
+| `papyrus knowledge corpus export --out VALUE [--types VALUE] [--monitor-sources VALUE] [--corpus-key VALUE] [--as-of VALUE] [--monitor-records-out VALUE] [--reference-documents-bucket VALUE] [--reference-documents-out VALUE] [--reference-documents-extractor VALUE] [--bucket VALUE] [--static-dir VALUE] [--amplify-outputs VALUE] [--records-in-topic-model] [--reference-documents-accepted] [--json] [--monitor-weeks N]` | Export a site's published items as a Biblicus-ready folder. | operator | CLI only |
+| `papyrus knowledge corpus query [--input VALUE] [--query VALUE] [--site VALUE] [--max-tokens N] [--depth N] [--top-k N] [--anchor VALUE] [--include-kind VALUE] [--exclude-kind VALUE] [--include-message-kind VALUE] [--exclude-message-kind VALUE] [--include-assignment-type VALUE] [--exclude-assignment-type VALUE] [--profile researcher|reporter|reporting|editor|reviewer|chat] [--format structured|markdown|both] [--execution auto|remote|local]` | Query the shared knowledge engine for ranked records. | cli | CLI only |
+| `papyrus knowledge corpus update-vector-index [--corpus-id VALUE] [--category-set-id VALUE] [--no-source-vectors] [--no-passage-vectors] [--no-ontology-vectors] [--no-concept-cards] [--include-ontology-vectors] [--force] [--dry-run] [--max-references N] [--max-chunks-per-reference N] [--chunk-words N] [--batch-size N] [--progress-every N] [--workers N] [--reference-id VALUE] [--action audit|sync|rebuild]` | Update the vector index the knowledge query reads. | operator | CLI only |
+| `papyrus knowledge signals report-concepts --corpus-key VALUE [--node-kinds VALUE] [--run-id VALUE] [--now VALUE] [--input VALUE] [--json] [--limit N] [--trend-window-days N] [--pagerank-iterations N] [--max-nodes-per-reference N] [--pagerank-damping N] [--report-type all|popularity|trending|pagerank]` | Report how Concepts are moving in the reference signals. | operator | CLI only |
+| `papyrus knowledge signals report-trends --corpus-key VALUE [--date VALUE] [--category VALUE] [--category-key VALUE] [--topic VALUE] [--coverage-key VALUE] [--sections VALUE] [--run-id VALUE] [--input VALUE] [--json] [--since-days N] [--limit N]` | Report the trends in the reference signals. | operator | CLI only |
+| `papyrus knowledge wiki sync [--public-kinds VALUE] [--vocabulary VALUE] [--section VALUE] [--topics-section VALUE] [--beats-config VALUE] [--beats-category-set VALUE] [--topics-url VALUE] [--topic-sections VALUE] [--run-id VALUE] [--tenant VALUE] [--amplify-outputs VALUE] [--reference-documents VALUE] [--monitor-records VALUE] [--beat-href VALUE] [--apply] [--no-topics] [--json] [--subtopic-min-items N] [--items-per-topic N] [--parallel N]` | Write wiki drafts for accepted Concepts and topics. | operator | CLI only |
+| `papyrus knowledge wiki publish [<page>] --actor ai|human [--actor-name VALUE] [--on VALUE] [--section VALUE] [--tenant VALUE] [--amplify-outputs VALUE] [--rebuild-app-id VALUE] [--rebuild-branch VALUE] [--all-drafts] [--apply] [--no-trigger] [--json]` | Publish reviewed wiki drafts with a review stamp. | operator | CLI only |
+| `papyrus knowledge proposals name-cluster --uid VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Name a topic cluster (--actor ai or human). | operator | CLI only |
+| `papyrus knowledge concepts rename --key VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Rename a Concept. | cli | CLI only |
+| `papyrus knowledge concepts edit-aliases --key VALUE --actor VALUE [--add VALUE] [--remove VALUE] [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Add an alias to a Concept, or take one off. | cli | CLI only |
+| `papyrus knowledge concepts describe --key VALUE --text VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Set a Concept's description. | cli | CLI only |
+| `papyrus knowledge concepts accept-description --key VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Accept the description a Concept already has. | cli | CLI only |
+| `papyrus knowledge concepts set-page --key VALUE --set VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Decide whether a Concept has a public page. | cli | CLI only |
+| `papyrus knowledge concepts link --key VALUE --to VALUE --note VALUE [--amplify-outputs VALUE] [--dry-run]` | Link two Concepts with the words that say how they relate. | cli | CLI only |
+| `papyrus knowledge concepts change-kind --key VALUE --kind VALUE --actor VALUE [--actor-name VALUE] [--amplify-outputs VALUE] [--dry-run]` | Change a Concept's kind. | operator | CLI only |
+| `papyrus knowledge concepts create --kind VALUE --name VALUE --actor VALUE [--actor-name VALUE] [--corpus-key VALUE] [--corpus-id VALUE] [--amplify-outputs VALUE] [--dry-run] [--alias VALUE]` | Create an accepted Concept, or find it if it exists. | operator | CLI only |
+| `papyrus knowledge concepts list-duplicates [--kind VALUE] [--amplify-outputs VALUE] [--json]` | List pairs of accepted Concepts where one duplicates the other. | operator | CLI only |
+| `papyrus knowledge concepts write-registry --out VALUE [--vocabulary VALUE] [--amplify-outputs VALUE]` | Write the Concept registry file the extraction reads. | operator | CLI only |
+| `papyrus knowledge concepts import-relation-types [--config VALUE]` | Import the relation-type vocabulary. | operator | CLI only |
+| `papyrus knowledge concepts backfill-relations [--config VALUE] [--dry-run]` | Backfill the relations between Concepts. | operator | CLI only |
+| `papyrus knowledge concepts migrate-tags [--site VALUE] [--corpus-key VALUE] [--apply] [--dry-run] [--json] [--limit N]` | Move old Concept tags to the current kind of tag. | operator | CLI only |
+| `papyrus knowledge concepts backfill-labels [--apply] [--json] [--limit N]` | Give every Concept its language and name rows. | operator | CLI only |
+| `papyrus knowledge concepts list-labels --concept VALUE [--json]` | Show every name of a Concept in every language. | cli | CLI only |
+| `papyrus knowledge concepts localize-labels [--concept VALUE] [--needed] [--sweep] [--dry-run] [--json] [--ceiling-usd N] [--language VALUE]` | Name a Concept in other languages. | operator | CLI only |
+| `papyrus knowledge ontology check-ready [--json]` | Check that the ontology is ready to enrich. | operator | CLI only |
+| `papyrus knowledge ontology show-status [--relation-id VALUE] [--relation VALUE] [--concept-id VALUE] [--concept VALUE] [--json] [--ranked] [--include-operational] [--deep-context] [--limit N]` | Show the state of the ontology enrichment. | operator | CLI only |
+| `papyrus knowledge ontology remove-duplicates [--concept-id VALUE] [--concept VALUE] [--dry-run] [--json] [--ranked] [--include-operational] [--limit N] [--threshold N]` | Remove duplicate ontology entries. | operator | CLI only |
+| `papyrus knowledge ontology diagnose [--json] [--deep-context] [--limit N]` | Diagnose problems in the ontology. | operator | CLI only |
+| `papyrus knowledge ontology rank [--json] [--include-operational] [--skip-freshness] [--deep-context] [--limit N]` | Rank ontology entries. | operator | CLI only |
+| `papyrus knowledge ontology explain [--relation-id VALUE] [--relation VALUE] [--concept-id VALUE] [--concept VALUE] [--dry-run] [--json] [--ranked] [--include-operational] [--force] [--no-llm] [--limit N]` | Explain how an ontology entry was scored. | operator | CLI only |
+| `papyrus knowledge ontology profile [--concept-id VALUE] [--concept VALUE] [--dry-run] [--json] [--ranked] [--include-operational] [--force] [--no-llm] [--limit N]` | Profile the ontology. | operator | CLI only |
+| `papyrus knowledge ontology associate [--concept-id VALUE] [--concept VALUE] [--dry-run] [--json] [--ranked] [--include-operational] [--limit N] [--threshold N]` | Associate ontology entries with each other. | operator | CLI only |
+| `papyrus knowledge ontology recompute-authority [--concept-id VALUE] [--concept VALUE] [--lineage-id VALUE] [--node-key VALUE] [--corpus-id VALUE] [--dry-run] [--json] [--include-operational] [--deep-context] [--limit N]` | Recompute each ontology entry's authority. | operator | CLI only |
+| `papyrus knowledge topics import-steering [--config VALUE] [--lexical-config VALUE] [--bundle VALUE] [--topic-governance-snapshot VALUE] [--corpus-key VALUE] [--corpus VALUE] [--classifier VALUE]` | Import a steering file for the topic classifier. | operator | CLI only |
+| `papyrus knowledge topics import-config [--config VALUE] [--lexical-config VALUE]` | Import a topic configuration. | operator | CLI only |
+| `papyrus knowledge topics write-sandbox-steering-config --output VALUE [--config VALUE] [--bucket VALUE] [--amplify-outputs VALUE]` | Write a sandbox steering configuration. | operator | CLI only |
+| `papyrus knowledge topics export-category-set --category-set VALUE --output VALUE` | Export a category set. | operator | CLI only |
+| `papyrus knowledge topics export-category-tree --category-set VALUE --output VALUE` | Export a category tree. | operator | CLI only |
+| `papyrus knowledge topics export-steering-feedback --category-set VALUE --output VALUE` | Export the feedback that steers the topics. | operator | CLI only |
+| `papyrus knowledge topics export-lexical-steering --output VALUE [--lexical-config VALUE]` | Export the lexical steering of the topics. | operator | CLI only |
+| `papyrus knowledge topics export-classifier-seed-manifest --category-set VALUE --corpus-key VALUE --output VALUE [--config VALUE]` | Export the classifier's seed manifest. | operator | CLI only |
+| `papyrus knowledge topics import-projection --bundle VALUE [--config VALUE] [--category-set VALUE] [--target-corpus-key VALUE] [--authority-corpus-key VALUE] [--target-corpus-id VALUE] [--authority-corpus-id VALUE] [--classifier VALUE]` | Import a topic projection. | operator | CLI only |
+| `papyrus knowledge topics create-draft --from-category-set VALUE --title VALUE [--actor VALUE] [--id VALUE] [--description VALUE] [--reason VALUE] [--dry-run]` | Create a draft topic set. | operator | CLI only |
+| `papyrus knowledge topics add-draft-topic --category-set VALUE --display-name VALUE [--actor VALUE] [--category-key VALUE] [--parent-key VALUE] [--lineage VALUE] [--short-title VALUE] [--subtitle VALUE] [--description VALUE] [--aliases VALUE] [--reason VALUE] [--pinned] [--dry-run] [--rank N]` | Add a topic to a draft topic set. | operator | CLI only |
+| `papyrus knowledge topics update-draft-topic --category VALUE [--display-name VALUE] [--short-title VALUE] [--subtitle VALUE] [--description VALUE] [--aliases VALUE] [--reason VALUE] [--dry-run] [--rank N]` | Change a topic in a draft topic set. | operator | CLI only |
+| `papyrus knowledge topics archive-draft-topic --category VALUE [--reason VALUE] [--dry-run]` | Archive a topic in a draft topic set. | operator | CLI only |
+| `papyrus knowledge topics promote-draft --category-set VALUE [--reason VALUE] [--dry-run]` | Make a draft topic set the current one. | operator | CLI only |
+| `papyrus knowledge topics rebuild-roots --yes [--config VALUE] [--lexical-config VALUE] [--corpus-key VALUE] [--classifier VALUE] [--root-range VALUE] [--run-id VALUE] [--output-dir VALUE] [--biblicus-workdir VALUE] [--category-set VALUE] [--extraction-snapshot VALUE] [--actor VALUE] [--reason VALUE] [--draft-id VALUE] [--dry-run]` | Rebuild the root topics as a draft. | operator | CLI only |
+| `papyrus knowledge topics promote-rebuilt-roots --category-set VALUE --yes [--config VALUE] [--lexical-config VALUE] [--reason VALUE] [--run-id VALUE] [--output-dir VALUE] [--biblicus-workdir VALUE] [--extraction-snapshot VALUE] [--dry-run]` | Make the rebuilt root topics the current ones. | operator | CLI only |
+| `papyrus knowledge topics review-proposal [--proposal VALUE] [--proposal-id VALUE] [--action VALUE] [--actor VALUE] [--target-category-set VALUE] [--note VALUE] [--display-name VALUE] [--short-title VALUE] [--subtitle VALUE] [--description VALUE] [--dry-run]` | Review a proposed topic change. | operator | CLI only |
+| `papyrus knowledge topics reset --yes [--config VALUE] [--lexical-config VALUE] [--category-set VALUE] [--corpus-key VALUE] [--classifier VALUE] [--output-dir VALUE] [--dry-run]` | Reset the topic set to its starting point. | operator | CLI only |
+| `papyrus knowledge topics run-curation-cycle [--config VALUE] [--lexical-config VALUE] [--output-dir VALUE] [--biblicus-workdir VALUE]` | Run one curation cycle over the topics. | operator | CLI only |
+| `papyrus knowledge topics write-config --out VALUE [--stop-words VALUE]` | Write the topic model configuration with its stop words. | operator | CLI only |
 <!-- /generated:commands:knowledge -->
 
 ### announcements

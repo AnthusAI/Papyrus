@@ -16,9 +16,9 @@ def test_papyrus_knowledge_routes_archive_and_cloud_run(monkeypatch):
     for name in ("knowledge_archive", "knowledge_cloud_run", "knowledge_runs"):
         monkeypatch.setattr(commands, name, lambda flags, name=name: seen.append((name, flags)))
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
-    for line in (["knowledge", "snapshot", "archive", "--as-of", "2026-10-26"], ["knowledge", "runs", "run-cloud-stage", "--stage", "snapshot"], ["knowledge", "runs", "list", "--last", "3"]):
+    for line in (["knowledge", "snapshot", "archive", "--as-of", "2026-10-26"], ["knowledge", "runs", "run-cloud-stage", "--stage", "snapshot"], ["knowledge", "runs", "list", "--site", "example", "--last", "3"]):
         assert grammar_cli.run(line, out=io.StringIO(), err=io.StringIO()) == 0
-    assert seen == [("knowledge_archive", ["--as-of", "2026-10-26"]), ("knowledge_cloud_run", ["--stage", "snapshot"]), ("knowledge_runs", ["--last", "3"])]
+    assert seen == [("knowledge_archive", ["--as-of", "2026-10-26"]), ("knowledge_cloud_run", ["--stage", "snapshot"]), ("knowledge_runs", ["--site", "example", "--last", "3"])]
 
 
 def test_an_unknown_stage_is_refused():
