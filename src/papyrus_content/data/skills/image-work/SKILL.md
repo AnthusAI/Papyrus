@@ -8,6 +8,8 @@ metadata:
 
 # Image work
 
+> **CLI syntax:** the exact `papyrus` commands, with the flags each takes, are in [agent-cli-guide.md](../../agent-cli-guide.md) (or run `papyrus guide --list`). Do not guess a flag.
+
 This skill is for any agent that adds a picture to a Story or Reference, through the `papyrus images` commands or the `image_*` MCP tools. They are
 the same operations, with the same input and the same JSON result.
 

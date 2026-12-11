@@ -8,6 +8,8 @@ metadata:
 
 # Produce Video (generic Papyrus pipeline)
 
+> **CLI syntax:** the exact `papyrus` commands, with the flags each takes, are in [agent-cli-guide.md](../../agent-cli-guide.md) (or run `papyrus guide --list`). Do not guess a flag.
+
 Use this skill when generating or updating narrated MP4 videos for a publication's articles. Commands, config and content model: [docs/video-pipeline.md](../../../../../docs/video-pipeline.md). A publication's own produce-video skill adds its voice, palette and pictogram rules and links here.
 
 ## Purpose
