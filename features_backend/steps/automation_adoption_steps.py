@@ -132,3 +132,24 @@ def not_responsibility(context, name):
 @then("the adoption is refused saying automation {automation_id} does not exist")
 def missing(context, automation_id):
     assert context.error is not None and f"automation {automation_id} does not exist" in str(context.error)
+
+
+@given('"{automation_id}" was registered from an agent definition naming "{responsibility}" and was never adopted')
+def registered_not_adopted(context, automation_id, responsibility):
+    row = context.site.rows[automation_id]
+    row["definitionId"] = automation_id.replace(".", "-")
+    row["definition"] = json.dumps({"id": row["definitionId"], "responsibility": responsibility})
+    assert not row.get("responsibility")
+
+
+@then('the automation is shown with responsibility "{responsibility}" but not adopted')
+def shown_not_adopted(context, responsibility):
+    (row,) = context.site.rows.values()
+    view = au.read_record(row)
+    assert view["responsibility"] == responsibility and view["adopted"] is False
+
+
+@then("the automation is shown as adopted")
+def shown_adopted(context):
+    (row,) = context.site.rows.values()
+    assert au.read_record(row)["adopted"] is True
