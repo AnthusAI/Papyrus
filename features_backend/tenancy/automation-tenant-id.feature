@@ -4,7 +4,7 @@ Feature: Every automation carries its site's tenant, and rows written without on
   client that has the site's tenant always stamps it, on a create and on an update, with no setting a deploy must turn on first. The writes made
   before that (on Machines on Machines the `rate` and `story-localize` automations, and in fact every row of the other tenant-owned models) carry
   none, so the index lists nothing and `agents apply` called `rate` missing. `papyrus content backfill-tenant-id --tenant ID` stamps those rows
-  once: a dry run unless `--apply`, it changes the tenant and nothing else (each write sends the row's own `updatedAt` and its composite key partners back, PPY-b1edf1), never touches a row that names another tenant, and a second run writes
+  once: a dry run unless `--apply`, it changes the tenant and nothing else (each write sends the row's own `updatedAt` and its composite key partners back), never touches a row that names another tenant, and a second run writes
   nothing. Until the backfill has run, `agents apply` refuses an agent whose automation exists without a tenant, naming the command, instead of
   failing the deploy on a create of a row that is already there.
 
