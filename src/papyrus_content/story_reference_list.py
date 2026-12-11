@@ -43,11 +43,13 @@ def _since_value(since: str | None) -> str | None:
 
 def _page(client: Any, index_name: str, key_value: str, keep: Callable[[Mapping[str, Any]], bool], *, limit: int, next_token: str | None,
           sort_at_least: str | None = None) -> tuple[list[dict[str, Any]], str | None]:
-    """Pages the index until a page holds a row that passes ``keep`` or the partition ends, so a page is never empty while more rows remain."""
+    """Reads the index until ``limit`` rows pass ``keep`` or the partition ends. Each read asks only for the rows still missing, so the page never holds more than
+    ``limit`` and the cursor the index returns always sits after the last row read: rows ``keep`` drops (pages, other tenants) never shorten a page."""
+    kept: list[dict[str, Any]] = []
     while True:
-        rows, next_token = client.index_page_newest_first(index_name, key_value, limit=limit, next_token=next_token, sort_at_least=sort_at_least)
-        kept = [row for row in rows if keep(row)]
-        if kept or not next_token:
+        rows, next_token = client.index_page_newest_first(index_name, key_value, limit=limit - len(kept), next_token=next_token, sort_at_least=sort_at_least)
+        kept.extend(row for row in rows if keep(row))
+        if len(kept) >= limit or not next_token:
             return kept, next_token
 
 

@@ -19,6 +19,11 @@ Feature: Editors list Stories and References from the table indexes, with no sea
     When an editor lists the Stories in the "reporting" stage two at a time through the papyrus tool
     Then the pages hold "s0, s1" then "s2, s3" then "s4"
 
+  Scenario: Rows the list drops never shorten a page
+    Given a site with no search document and Stories with pages among them
+    When an editor lists the Stories three at a time through the papyrus tool
+    Then the first page holds "a, b, c" and the next page holds "d"
+
   Scenario: A site with no search document lists its References newest first and by prediction
     Given a site with no search document and two References and a predicted pending Reference
     When an editor lists the References through the papyrus tool
