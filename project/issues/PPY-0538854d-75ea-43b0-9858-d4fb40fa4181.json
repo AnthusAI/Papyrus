@@ -3,7 +3,7 @@
   "title": "Signed-in editors can't add pictures to a Story from the CLI: upload requires AWS IAM credentials",
   "description": "## What happened\n2026-12-09, papyrus 5.181.1, an agent signed in as the site's editor (Machines on Machines) drew a figure for a Story in copywriting and could not put it in the draft.\n\n- `papyrus stories save-revision` refuses a Story whose text has pictures (\"A Story whose text has pictures cannot be revised this way\").\n- The only CLI path, `papyrus stories save-revision-from-files <id> --images <folder>`, \"Runs only with AWS credentials (papyrus --auth iam): the pictures are written to the site's storage.\"\n- The newsroom editor's Insert image does the same upload for a signed-in editor, with no AWS credentials.\n\nSo a signed-in agent can write text, rate and approve References and move stages, but cannot add a figure. On a managed machine, running with the machine's raw AWS credentials is (rightly) stopped by the agent's safety checks, so the figure step stalls until a person uploads by hand.\n\n## Want\nPicture upload for a Story's draft works with the editor sign-in, through the same authorization as the newsroom's Insert image (e.g. a presigned upload the backend grants to an editor session), from both the CLI and MCP. `--auth iam` stays available for operators but is not required.\n\n## Done when\n- `stories save-revision-from-files` (or `save-revision` with `--images`) succeeds signed in as an editor with no AWS credentials, records the editor as the actor, and still refuses a figure with no dark picture where the site requires one.\n- A Gherkin scenario covers the signed-in upload.",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -23,7 +23,7 @@
     }
   ],
   "created_at": "2026-12-09T15:12:40.567182Z",
-  "updated_at": "2026-12-11T09:41:09.147057Z",
+  "updated_at": "2026-12-11T09:42:41.231700Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
