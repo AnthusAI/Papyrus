@@ -29,7 +29,10 @@ def _rules() -> dict:
         "roles": quoted(_block(handler, "ALLOWED_ROLES")),
         "general": quoted(_block(handler, "ALLOWED_MEDIA_TYPES")),
         "picture_types": set(re.findall(r'"(image/[a-z]+)"', pictures.group(1))),
-        "picture_roles": quoted(_block(rules, "VISUAL_ROLES")) | {re.search(r'CANDIDATE_PICTURE_ROLE = "([a-z_]+)"', rules).group(1)},
+        "picture_roles": quoted(_block(rules, "VISUAL_ROLES")),
+        "candidate_role": re.search(r'CANDIDATE_PICTURE_ROLE = "([a-z_]+)"', rules).group(1),
+        "candidate_types": set(re.findall(r'"(image/[a-z+]+)"', re.search(r"CANDIDATE_MEDIA_TYPES[^=]*=\s*\{(.*?)\}", rules, re.DOTALL).group(1))),
+        "candidate_limit": int(re.search(r"export const MAX_PICTURE_BYTES = (\d+) \* 1024 \* 1024", (FUNCTION.parents[2] / "lib/images/picture-limits.ts").read_text()).group(1)) * 1024 * 1024,
         "octet_roles": quoted(_block(rules, "OCTET_STREAM_ROLES").replace("DOCTRINE_ASSET_ROLE", '"doctrine_asset"')),
         "pdf_role": re.search(r'EDITOR_PDF_ROLE = "([^"]+)"', rules).group(1),
         "pdf_type": re.search(r'PDF_MEDIA_TYPE = "([^"]+)"', rules).group(1),
@@ -47,9 +50,14 @@ def assert_upload_accepted(attachment: dict) -> None:
     if role not in rules["roles"]:
         raise RuntimeError(f"GraphQL request failed: Unsupported ModelAttachment role {role}.")
     allowed = ({"application/octet-stream"} if role in rules["octet_roles"] else {rules["pdf_type"]} if role == rules["pdf_role"]
-               else rules["picture_types"] if role in rules["picture_roles"] else rules["general"])
+               else rules["candidate_types"] if role == rules["candidate_role"] else rules["picture_types"] if role in rules["picture_roles"] else rules["general"])
     if media_type not in allowed:
         raise RuntimeError(f"GraphQL request failed: Unsupported ModelAttachment mediaType {media_type} for role {role}.")
+    if role == rules["candidate_role"]:
+        if not attachment.get("sha256"):
+            raise RuntimeError("GraphQL request failed: A picture needs a sha256, which names the stored file so the same picture is kept once.")
+        if not 1 <= int(attachment["byteSize"]) <= rules["candidate_limit"]:
+            raise RuntimeError(f"GraphQL request failed: A picture must be between 1 byte and {rules['candidate_limit'] // (1024 * 1024)} MB.")
 
 
 def assert_owner_exists(attachment: dict, items: list[dict]) -> None:

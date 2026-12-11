@@ -12,6 +12,29 @@ Example add and remove are step 3. The newsroom and MCP reach the same operation
 On the command line the profile operations run on the signed-in lane (`papyrus login`): each call acts as the person who signed in, so the backend applies their own rights.
 An agent (`PAPYRUS_ACTOR_KIND=agent`) may save a style document but not change a binding constraint, which needs a person who is an admin.
 
+## Bringing a picture in with sign-in only (PPY-99b0d1)
+
+An editor, or an agent working for one, brings a picture in as a candidate for a Story or Reference with only a sign-in: no AWS credentials, and nothing written to the site's media.
+`image_upload_create` (`papyrus images uploads create`) answers with a private upload address; the caller puts the file's bytes there; `image_candidate_add`
+(`papyrus images candidates create`) completes the upload and records an ImageCandidate with origin `upload`. With `--figure figure.json` the same command records a drawn figure
+(`image_figure_add`, origin `figure`). On the command line only, `--file` and `--dark-file` do the address, the `PUT` and the candidate in one command; the hosted tools never take a
+file path. The exact commands for a file, an address and a figure are in `papyrus guide add-a-picture`.
+
+- **The address** is the existing attachment upload (`amplify/functions/model-attachment-upload`, role `image_candidate_file`): a private key built from the Story and the file's SHA-256,
+  signed for the media type and the length, good for ten minutes. Nothing here holds a storage permission: the caller's own token makes every call, and the upload function checks the stored
+  length and SHA-256 when the upload is completed.
+- **The stored bytes decide**, never the caller (`src/papyrus_content/images/picture_checks.py`): the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG, the Story-picture set of
+  `story_images.py`), the picture must decode and stay inside the size and pixel limits, its width and height are recorded, and a dark twin's shape must be within 0.5% of the light picture's.
+  A file that fails is deleted and no candidate is recorded. The same picture brought in twice is one file and one candidate. SVG is allowed from an editor's own upload; the safe fetch of a
+  picture from a web address (a later story of the same epic) refuses it.
+- **Provenance** is on the candidate: its origin, the person (or the agent, with the agent's declared product), what it came in through (`cli` or `mcp`), when, the SHA-256 of each file, the source
+  address, the credit and licence, and whether it is ours or a third party's. A picture that is not ours needs its credit. `papyrus images candidates show` returns it with short-lived preview
+  addresses of the picture and its dark twin.
+- **Authorization** is editor or admin, and for an agent from the `draft` rung, like `image_figure_add`. Another publication's Story is `not_found` and no address is issued.
+- **The size limit** is one constant (`src/papyrus_content/picture_limits.py`, mirrored by `lib/images/picture-limits.ts`), used by the newsroom's Insert image, the example pictures, the upload
+  function and these operations. It stays 10 MB, with the measurement written beside it: the renditions function's memory is set by decoded pixels (about 18 MB for each megapixel), not by file
+  size, so the pixels are capped too, at 100 million, and a side at WebP's 16,383.
+
 <!-- generated:image-operations -->
 <!-- Generated from src/papyrus_content/images/operations.py. Do not edit by hand; run scripts/generate-image-operations.py. -->
 
@@ -32,7 +55,9 @@ An agent (`PAPYRUS_ACTOR_KIND=agent`) may save a style document but not change a
 | [`image_prompt_preview`](#image-prompt-preview) | `papyrus images prompt preview` | read | Show exactly what would be asked of the image model, and what it would cost, without making anything. |
 | [`image_search`](#image-search) | `papyrus images (no command offers it yet)` | read | Find stock pictures for a Story, four at a time. |
 | [`image_generate`](#image-generate) | `papyrus images generate` | spend | Make pictures from a brief in the publication's style. The pictures arrive later. |
-| [`image_figure_add`](#image-figure-add) | `papyrus images (no command offers it yet)` | write | Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing. |
+| [`image_figure_add`](#image-figure-add) | `papyrus images candidates create --figure PATH` | write | Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing. |
+| [`image_upload_create`](#image-upload-create) | `papyrus images uploads create` | write | Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet. |
+| [`image_candidate_add`](#image-candidate-add) | `papyrus images candidates create` | write | Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first. |
 | [`image_round_get`](#image-round-get) | `papyrus images candidates list` | read | Read a round of pictures and say whether they are all done. |
 | [`image_candidate_get`](#image-candidate-get) | `papyrus images candidates show` | read | Read one picture's full record, with a short-lived preview address. |
 | [`image_list`](#image-list) | `papyrus images (no command offers it yet)` | read | List the rounds and pictures made for a Story or Reference, newest first. |
@@ -896,11 +921,11 @@ Example result:
 
 Record a figure drawn with the publication's figure system as a picture to preview, review and apply. It draws and generates nothing.
 
-- Command: `papyrus images (no command offers it yet)`
+- Command: `papyrus images candidates create --figure PATH`
 - MCP tool: `image_figure_add`
 - Effect: write
 - Agent may call: from `draft`
-- Note: Needs an image type whose sources include figure-system. The figure is drawn and rendered elsewhere; this only records it. The CLI reads the figure.json acceptance fields from --file and takes uploadIds through --input-file.
+- Note: Needs an image type whose sources include figure-system. The figure is drawn and rendered elsewhere; this only records it. The pictures are brought in the way image_candidate_add brings one in (an upload slot each, then the same checks on the stored bytes); a figure is ours, so it carries no credit. On the command line it is `papyrus images candidates create --figure figure.json` with --file and --dark-file (or --upload and --dark-upload); figure.json holds the acceptance fields.
 
 Input:
 
@@ -954,6 +979,146 @@ Example result:
   "checks": [
     {
       "name": "alt-text",
+      "passed": true
+    }
+  ]
+}
+```
+
+## image_upload_create
+
+Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet.
+
+- Command: `papyrus images uploads create`
+- MCP tool: `image_upload_create`
+- Effect: write
+- Agent may call: from `draft`
+- Note: The address is private storage, never the site's media: the file is stored under a key built from the Story and the SHA-256, signed for this type and length. The hosted tools never take a file path, so an agent puts the bytes to the address itself. On the command line, `images candidates create --file` does all of it.
+
+Input:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `target` | object | yes | What the picture is for: a Story or a Reference. |
+| `filename` | string | yes | The file's own name, such as cover.png. It is kept with the candidate as the picture's original name. |
+| `mediaType` | string | yes | The picture's type: image/png, image/jpeg, image/gif, image/webp, image/avif or image/svg+xml. The stored bytes must be this type. |
+| `byteSize` | integer | yes | The file's length in bytes. The address is good for exactly this many. |
+| `sha256` | string | yes | The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once. |
+
+Result:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `uploadId` | string | yes | Pass this to image_candidate_add once the bytes are stored. |
+| `uploadUrl` | string | yes | PUT the file here. |
+| `requiredHeaders` | object | yes | Send these headers with the PUT, as they are. |
+| `expiresAt` | string | yes | The address stops working then, ten minutes after it was issued. |
+
+Errors: `not_found`.
+
+Example input:
+
+```json
+{
+  "target": {
+    "kind": "story",
+    "lineageId": "story-containment-note"
+  },
+  "filename": "cover.png",
+  "mediaType": "image/png",
+  "byteSize": 2097152,
+  "sha256": "0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a"
+}
+```
+
+Example result:
+
+```json
+{
+  "uploadId": "picture-upload-eyJieXRlU2l6ZSI6MjA5NzE1Mn0",
+  "uploadUrl": "https://example.invalid/upload/cover.png",
+  "requiredHeaders": {
+    "content-type": "image/png",
+    "content-length": "2097152"
+  },
+  "expiresAt": "2026-12-11T18:10:00.000Z"
+}
+```
+
+## image_candidate_add
+
+Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first.
+
+- Command: `papyrus images candidates create`
+- MCP tool: `image_candidate_add`
+- Effect: write
+- Agent may call: from `draft`
+- Note: Completes the upload and judges the stored bytes, not what the caller said: the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG), the picture must decode and be within the size and pixel limits, and a dark twin must have the light picture's shape. A file that fails is deleted and nothing is recorded; the same picture brought in twice is one file and one candidate. The candidate records who added it, through what (cli or mcp), which agent, when, the SHA-256, the source address, the credit and licence, and whether it is ours. On the command line only, --file and --dark-file take the pictures from this machine and do the upload address, the PUT and this call in one command; --figure PATH records a drawn figure (image_figure_add) instead.
+
+Input:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `target` | object | yes | What the picture is for: a Story or a Reference. |
+| `imageType` | string | yes | A key from the profile's imageTypes, such as cover-illustration. The picture is filed under it. |
+| `upload` | string | yes | The uploadId of the picture, from image_upload_create, after its bytes were put to the address. |
+| `darkUpload` | string | no | The uploadId of the picture's dark twin, the same picture for dark mode. Its shape must match the light picture's within 0.5%. |
+| `credit` | string | no | Who made the picture. Needed unless it is ours. |
+| `licence` | string | no | The licence it may be used under. |
+| `sourceUrl` | string | no | Where the picture came from. |
+| `ours` | boolean | no | The picture is ours (made by us or paid for), so it needs no credit. |
+
+Result:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `candidateId` | string | yes |  |
+| `roundId` | string | yes |  |
+| `origin` | string | yes | One of: `upload`. |
+| `imageType` | string | yes |  |
+| `width` | integer | yes |  |
+| `height` | integer | yes |  |
+| `darkTwin` | boolean | yes | Whether the candidate has a dark twin. |
+| `checks` | array | yes |  |
+
+Errors: `image_type_unknown`, `not_found`.
+
+Example input:
+
+```json
+{
+  "target": {
+    "kind": "story",
+    "lineageId": "story-containment-note"
+  },
+  "imageType": "cover-illustration",
+  "upload": "picture-upload-eyJieXRlU2l6ZSI6MjA5NzE1Mn0",
+  "ours": true
+}
+```
+
+Example result:
+
+```json
+{
+  "candidateId": "candidate-upload-1a2b3c4d5e6f",
+  "roundId": "round-upload-1a2b3c4d5e6f",
+  "origin": "upload",
+  "imageType": "cover-illustration",
+  "width": 1920,
+  "height": 1088,
+  "darkTwin": false,
+  "checks": [
+    {
+      "name": "format",
+      "passed": true
+    },
+    {
+      "name": "decodes",
+      "passed": true
+    },
+    {
+      "name": "size",
       "passed": true
     }
   ]

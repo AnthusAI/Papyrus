@@ -81,7 +81,7 @@ COST_ESTIMATE = record({"priced": flag("False means the model has no price on fi
 SELECTION = record({"by": text(), "byKind": choice("human", "agent"), "delegatedBy": text(), "at": text(), "reason": text()}, ("by", "byKind", "at", "reason"))
 CANDIDATE_SUMMARY = record({
     "id": text(), "position": whole(minimum=0), "status": choice(*STATUSES), "treatment": text(), "imageType": text(),
-    "origin": choice("generated", "stock", "figure"), "lane": choice("standard", "batch"),
+    "origin": choice("generated", "stock", "figure", "upload"), "lane": choice("standard", "batch"),
     "reviewStatus": choice("unreviewed", "human-verified"), "previewUrl": text("Short-lived signed address of the picture."),
     "retryOf": text(), "error": record({"code": text(), "message": text(), "retryable": flag()}, ("code", "message")),
 }, ("id", "position", "status"))
@@ -401,11 +401,50 @@ OPERATIONS: tuple[Operation, ...] = (
                   "figure": {"audience": "Editors deciding what to publish.", "shows": "Which checks run before a picture is applied.",
                              "complements": "The paragraph on review."}},
                  {"candidateId": "candidate-7", "origin": "figure", "checks": [{"name": "alt-text", "passed": True}]}),),
-        file_field="figure",
-        notes="Needs an image type whose sources include figure-system. The figure is drawn and rendered elsewhere; this only records it. "
-              "The CLI reads the figure.json acceptance fields from --file and takes uploadIds through --input-file.",
+        notes="Needs an image type whose sources include figure-system. The figure is drawn and rendered elsewhere; this only records it. The pictures are brought in the way "
+              "image_candidate_add brings one in (an upload slot each, then the same checks on the stored bytes); a figure is ours, so it carries no credit. On the command line it is "
+              "`papyrus images candidates create --figure figure.json` with --file and --dark-file (or --upload and --dark-upload); figure.json holds the acceptance fields.",
         agent_rung="draft",
-     command_line=NOT_ON_THE_COMMAND_LINE,),
+        command_line="papyrus images candidates create --figure PATH",),
+    Operation(
+        "image_upload_create", ("uploads", "create"), "Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet.", "write",
+        obj({"target": TARGET, "filename": text("The file's own name, such as cover.png. It is kept with the candidate as the picture's original name."),
+             "mediaType": text("The picture's type: image/png, image/jpeg, image/gif, image/webp, image/avif or image/svg+xml. The stored bytes must be this type."),
+             "byteSize": whole("The file's length in bytes. The address is good for exactly this many."), "sha256": text("The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once.")},
+            ("target", "filename", "mediaType", "byteSize", "sha256")),
+        record({"uploadId": text("Pass this to image_candidate_add once the bytes are stored."), "uploadUrl": text("PUT the file here."),
+                "requiredHeaders": {"type": "object", "description": "Send these headers with the PUT, as they are."}, "expiresAt": text("The address stops working then, ten minutes after it was issued.")},
+               ("uploadId", "uploadUrl", "requiredHeaders", "expiresAt")),
+        ("not_found",),
+        (Example({"target": _STORY, "filename": "cover.png", "mediaType": "image/png", "byteSize": 2097152, "sha256": "0f3a" * 16},
+                 {"uploadId": "picture-upload-eyJieXRlU2l6ZSI6MjA5NzE1Mn0", "uploadUrl": "https://example.invalid/upload/cover.png",
+                  "requiredHeaders": {"content-type": "image/png", "content-length": "2097152"}, "expiresAt": "2026-12-11T18:10:00.000Z"}),),
+        flags=(("byteSize", "bytes"),),
+        notes="The address is private storage, never the site's media: the file is stored under a key built from the Story and the SHA-256, signed for this type and length. "
+              "The hosted tools never take a file path, so an agent puts the bytes to the address itself. On the command line, `images candidates create --file` does all of it.",
+        agent_rung="draft",
+    ),
+    Operation(
+        "image_candidate_add", ("candidates", "create"), "Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first.", "write",
+        obj({"target": TARGET, "imageType": text("A key from the profile's imageTypes, such as cover-illustration. The picture is filed under it."),
+             "upload": text("The uploadId of the picture, from image_upload_create, after its bytes were put to the address."),
+             "darkUpload": text("The uploadId of the picture's dark twin, the same picture for dark mode. Its shape must match the light picture's within 0.5%."),
+             "credit": text("Who made the picture. Needed unless it is ours."), "licence": text("The licence it may be used under."), "sourceUrl": text("Where the picture came from."),
+             "ours": flag("The picture is ours (made by us or paid for), so it needs no credit.")},
+            ("target", "imageType", "upload")),
+        record({"candidateId": text(), "roundId": text(), "origin": choice("upload"), "imageType": text(), "width": whole(), "height": whole(),
+                "darkTwin": flag("Whether the candidate has a dark twin."), "checks": many({"type": "object"})}, ("candidateId", "roundId", "origin", "imageType", "width", "height", "darkTwin", "checks")),
+        ("image_type_unknown", "not_found"),
+        (Example({"target": _STORY, "imageType": "cover-illustration", "upload": "picture-upload-eyJieXRlU2l6ZSI6MjA5NzE1Mn0", "ours": True},
+                 {"candidateId": "candidate-upload-1a2b3c4d5e6f", "roundId": "round-upload-1a2b3c4d5e6f", "origin": "upload", "imageType": "cover-illustration", "width": 1920, "height": 1088,
+                  "darkTwin": False, "checks": [{"name": "format", "passed": True}, {"name": "decodes", "passed": True}, {"name": "size", "passed": True}]}),),
+        notes="Completes the upload and judges the stored bytes, not what the caller said: the type is read from the first bytes (PNG, JPEG, GIF, WebP, AVIF or SVG), the picture must decode and be "
+              "within the size and pixel limits, and a dark twin must have the light picture's shape. A file that fails is deleted and nothing is recorded; the same picture brought in twice is one file and "
+              "one candidate. The candidate records who added it, through what (cli or mcp), which agent, when, the SHA-256, the source address, the credit and licence, and whether it is ours. "
+              "On the command line only, --file and --dark-file take the pictures from this machine and do the upload address, the PUT and this call in one command; --figure PATH records a drawn figure "
+              "(image_figure_add) instead.",
+        agent_rung="draft",
+    ),
     Operation(
         "image_round_get", ("candidates", "list"), "Read a round of pictures and say whether they are all done.", "read",
         obj({"roundId": text()}, ("roundId",)),

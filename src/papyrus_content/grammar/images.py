@@ -3,7 +3,7 @@ from . import tolerant
 from ..command_registry import Group, Positional, Verb
 
 GROUP = Group("images", "Editorial & Visuals", "Cover art and the publication's visual style.",
-              ("Discover", "Make", "Choose & Apply", "Style"), cli_migrated=True, sub_nouns={"capabilities": "What the site may generate.", "prompt": "The prompt a generation would use.", "candidates": "The candidate pictures of a round.", "style": "The image style profile.", "examples": "Examples that teach the style profile.", "pictures": "Pictures kept for a Story."})
+              ("Discover", "Make", "Choose & Apply", "Style"), cli_migrated=True, sub_nouns={"capabilities": "What the site may generate.", "prompt": "The prompt a generation would use.", "candidates": "The candidate pictures of a round.", "style": "The image style profile.", "examples": "Examples that teach the style profile.", "pictures": "Pictures kept for a Story.", "uploads": "Upload addresses for pictures."})
 
 ROUND = Positional("roundId", "round-id")
 CANDIDATE = Positional("candidateId", "candidate-id")
@@ -55,6 +55,21 @@ VERBS: tuple[Verb, ...] = (
     Verb("images:examples-delete", "images", "delete", "Style", "Remove an example picture from the visual style.",
          "Remove a picture from the style's examples, as a new style version. --image-type limits it to one image type; left out, it leaves every list that has it. --version-id is the style's current version-id.",
          ('papyrus images examples delete att-1 --reason "Too photographic" --version-id v-5',), positionals=(Positional("attachmentId", "attachment-id"),), flags=GUARD, sub_noun="examples"),
+    Verb("images:uploads-create", "images", "create", "Make", "Ask for an upload address for one picture.",
+         "Ask for a private upload address for one picture of a Story (--story) or Reference (--reference). Give the file's --filename, its --media-type (image/png, image/jpeg, image/gif, image/webp, "
+         "image/avif or image/svg+xml), its length in --bytes and its --sha256. The answer has the address, the headers to send with it, and an upload id; the address is good for ten minutes and for "
+         "exactly that length. PUT the file there, then add the candidate with images candidates create --upload. On the command line, images candidates create --file does all of this.",
+         ("papyrus images uploads create --story story-1 --filename cover.png --media-type image/png --bytes 2097152 --sha256 0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a",),
+         flags={"byteSize": "bytes"}, sub_noun="uploads"),
+    Verb("images:candidates-create", "images", "create", "Make", "Bring a picture in as a candidate, with its dark twin and its credit.",
+         "Bring a picture in as a candidate for a Story (--story) or Reference (--reference) under --image-type. Give --upload, the upload id from images uploads create after you put the file to its address; "
+         "--dark-upload is the same picture for dark mode, in the same shape. --ours says the picture is ours; otherwise --credit is needed, with --licence and --source-url when you have them. The stored "
+         "bytes are judged, not what you said: the type is read from them (PNG, JPEG, GIF, WebP, AVIF or SVG), the picture must decode and be within the size limits, and a file that fails is deleted and "
+         "nothing is recorded. On the command line, --file and --dark-file (instead of --upload and --dark-upload) take the pictures from this machine and do the whole thing in one command, and "
+         "--figure figure.json records a drawn figure (the pictures are then the figure's light and dark renderings).",
+         ('papyrus images candidates create --story story-1 --image-type cover-illustration --upload picture-upload-... --ours',
+          'papyrus images candidates create --story story-1 --image-type cover-illustration --file cover.png --dark-file cover.dark.png --ours'),
+         flags={"darkUpload": "dark-upload"}, cli_flags={"file": "file", "darkFile": "dark-file", "figure": "figure"}, local_inputs=("file", "darkFile", "figure"), sub_noun="candidates"),
     Verb("images:pictures-create", "images", "create", "Style", "Upload an example picture from a file on this machine.",
          "Upload a PNG, JPEG or WebP file of up to 10 MB and print its attachment id, for add-style-example. --kind says whether it is an exemplar or a negative. Runs on the command line only.",
          ("papyrus images pictures create ./calm.png --kind exemplar",), positionals=(Positional("path", "path"),), sub_noun="pictures"),

@@ -33,6 +33,7 @@ GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
         "images capabilities show", "images prompt preview", "images generate", "images candidates list", "images candidates show", "images candidates select", "images apply",
         "images candidates discard",
     ),
+    "add-a-picture": ("images uploads create", "images candidates create"),
     "inspect-the-system": ("system deployments show", "system costs show", "system corpora show", "system config show"),
     "curate-knowledge": (
         "knowledge proposals list", "knowledge proposals show", "knowledge proposals approve", "knowledge proposals reject", "knowledge concepts search",

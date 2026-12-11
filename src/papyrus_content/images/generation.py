@@ -14,6 +14,7 @@ from .candidates import CLOSED, TERMINAL, CandidateStore
 from .generation_settings import GenerationSettings, read_settings
 from .handlers import Caller, Handler, ImageOperationError, Outcome
 from .image_prices import actual_cost
+from papyrus_content.picture_limits import MAX_PICTURE_BYTES
 from papyrus_content.story_illustration import alt_problem
 
 from .profile_handlers import _publication, _story_for
@@ -21,7 +22,6 @@ from .prompt_preview import preview_prompt
 from .providers import ImageProvider, ProviderFailure, ProviderRequest
 
 FILE_FOLDER = "newsroom/image-candidates"
-MAX_PICTURE_BYTES = 10 * 1024 * 1024
 SIGNATURES = {b"\x89PNG\r\n\x1a\n": "image/png", b"\xff\xd8\xff": "image/jpeg", b"RIFF": "image/webp"}
 
 
@@ -175,10 +175,11 @@ class Generation:
                 raise ImageOperationError("not_found", f"No round {arguments['roundId']} in this publication.")
             chosen = [row for row in self.store.candidates_of(arguments["roundId"]) if row["status"] not in CLOSED]
         for candidate in chosen:
-            if candidate.get("filePath"):
-                self.store.delete_file(candidate["filePath"])
+            for path in (candidate.get("filePath"), candidate.get("darkFilePath")):
+                if path:
+                    self.store.delete_file(path)
             self.store.save_candidate({**candidate, "status": "rejected", "discardedBy": caller.subject, "discardedAt": self.now(), "discardReason": arguments["reason"],
-                                       "filePath": None})
+                                       "filePath": None, "darkFilePath": None})
         return Outcome({"discarded": [row["id"] for row in chosen]}, publication)
 
     def candidate_get(self, arguments: dict, caller: Caller) -> Outcome:
@@ -187,10 +188,13 @@ class Generation:
         candidate = self.store.get_candidate(arguments["candidateId"])
         if candidate is None:
             raise ImageOperationError("not_found", f"No picture {arguments['candidateId']} in this publication.")
-        result: dict = {"candidate": {key: value for key, value in candidate.items() if key != "filePath"}}
+        result: dict = {"candidate": {key: value for key, value in candidate.items() if key not in ("filePath", "darkFilePath")}}
         attachment = getattr(self.store, "picture_attachment", lambda path: None)(candidate["filePath"]) if candidate.get("filePath") else None
         if attachment:
             result["previewUrl"] = self.client.create_model_attachment_download(attachment["id"])["downloadUrl"]
+        dark = getattr(self.store, "picture_attachment", lambda path: None)(candidate["darkFilePath"]) if candidate.get("darkFilePath") else None
+        if dark:
+            result["darkPreviewUrl"] = self.client.create_model_attachment_download(dark["id"])["downloadUrl"]
         return Outcome(result, publication)
 
     def select(self, arguments: dict, caller: Caller) -> Outcome:

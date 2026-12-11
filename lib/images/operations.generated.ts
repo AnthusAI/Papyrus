@@ -17,6 +17,8 @@ export type ImageOperationName =
   | "image_search"
   | "image_generate"
   | "image_figure_add"
+  | "image_upload_create"
+  | "image_candidate_add"
   | "image_round_get"
   | "image_candidate_get"
   | "image_list"
@@ -500,7 +502,7 @@ export type ImageGenerateResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure";
+    origin?: "generated" | "stock" | "figure" | "upload";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -556,6 +558,71 @@ export type ImageFigureAddResult = {
   checks: Record<string, unknown>[];
 };
 
+/** Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet. */
+export type ImageUploadCreateInput = {
+  /** What the picture is for: a Story or a Reference. */
+  target: {
+    kind: "story" | "reference";
+    /** The lineage id of the Story or Reference. */
+    lineageId: string;
+  };
+  /** The file's own name, such as cover.png. It is kept with the candidate as the picture's original name. */
+  filename: string;
+  /** The picture's type: image/png, image/jpeg, image/gif, image/webp, image/avif or image/svg+xml. The stored bytes must be this type. */
+  mediaType: string;
+  /** The file's length in bytes. The address is good for exactly this many. */
+  byteSize: number;
+  /** The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once. */
+  sha256: string;
+};
+
+export type ImageUploadCreateResult = {
+  /** Pass this to image_candidate_add once the bytes are stored. */
+  uploadId: string;
+  /** PUT the file here. */
+  uploadUrl: string;
+  /** Send these headers with the PUT, as they are. */
+  requiredHeaders: Record<string, unknown>;
+  /** The address stops working then, ten minutes after it was issued. */
+  expiresAt: string;
+};
+
+/** Bring a picture in as a candidate for a Story or Reference, with its dark twin and its credit. Put the bytes to an upload address first. */
+export type ImageCandidateAddInput = {
+  /** What the picture is for: a Story or a Reference. */
+  target: {
+    kind: "story" | "reference";
+    /** The lineage id of the Story or Reference. */
+    lineageId: string;
+  };
+  /** A key from the profile's imageTypes, such as cover-illustration. The picture is filed under it. */
+  imageType: string;
+  /** The uploadId of the picture, from image_upload_create, after its bytes were put to the address. */
+  upload: string;
+  /** The uploadId of the picture's dark twin, the same picture for dark mode. Its shape must match the light picture's within 0.5%. */
+  darkUpload?: string;
+  /** Who made the picture. Needed unless it is ours. */
+  credit?: string;
+  /** The licence it may be used under. */
+  licence?: string;
+  /** Where the picture came from. */
+  sourceUrl?: string;
+  /** The picture is ours (made by us or paid for), so it needs no credit. */
+  ours?: boolean;
+};
+
+export type ImageCandidateAddResult = {
+  candidateId: string;
+  roundId: string;
+  origin: "upload";
+  imageType: string;
+  width: number;
+  height: number;
+  /** Whether the candidate has a dark twin. */
+  darkTwin: boolean;
+  checks: Record<string, unknown>[];
+};
+
 /** Read a round of pictures and say whether they are all done. */
 export type ImageRoundGetInput = {
   roundId: string;
@@ -579,7 +646,7 @@ export type ImageRoundGetResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure";
+    origin?: "generated" | "stock" | "figure" | "upload";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -632,7 +699,7 @@ export type ImageListResult = {
       status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
       treatment?: string;
       imageType?: string;
-      origin?: "generated" | "stock" | "figure";
+      origin?: "generated" | "stock" | "figure" | "upload";
       lane?: "standard" | "batch";
       reviewStatus?: "unreviewed" | "human-verified";
       /** Short-lived signed address of the picture. */
@@ -665,7 +732,7 @@ export type ImageRetryResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure";
+    origin?: "generated" | "stock" | "figure" | "upload";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -709,7 +776,7 @@ export type ImageIterateResult = {
     status: "queued" | "pending" | "running" | "ready" | "failed" | "rejected" | "applied" | "unapplied" | "expired";
     treatment?: string;
     imageType?: string;
-    origin?: "generated" | "stock" | "figure";
+    origin?: "generated" | "stock" | "figure" | "upload";
     lane?: "standard" | "batch";
     reviewStatus?: "unreviewed" | "human-verified";
     /** Short-lived signed address of the picture. */
@@ -2609,6 +2676,8 @@ export interface ImageOperations {
   image_search: { input: ImageSearchInput; result: ImageSearchResult };
   image_generate: { input: ImageGenerateInput; result: ImageGenerateResult };
   image_figure_add: { input: ImageFigureAddInput; result: ImageFigureAddResult };
+  image_upload_create: { input: ImageUploadCreateInput; result: ImageUploadCreateResult };
+  image_candidate_add: { input: ImageCandidateAddInput; result: ImageCandidateAddResult };
   image_round_get: { input: ImageRoundGetInput; result: ImageRoundGetResult };
   image_candidate_get: { input: ImageCandidateGetInput; result: ImageCandidateGetResult };
   image_list: { input: ImageListInput; result: ImageListResult };
@@ -2702,7 +2771,9 @@ export const IMAGE_OPERATIONS = {
   image_prompt_preview: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images prompt preview" },
   image_search: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_generate: { effect: "spend", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images generate" },
-  image_figure_add: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
+  image_figure_add: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images candidates create --figure PATH" },
+  image_upload_create: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images uploads create" },
+  image_candidate_add: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images candidates create" },
   image_round_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images candidates list" },
   image_candidate_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images candidates show" },
   image_list: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },

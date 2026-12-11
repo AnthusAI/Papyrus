@@ -313,6 +313,8 @@ class Verb:
     # --- CLI front end (PPY-6326a5 slice) ---
     # Operator-only arguments (JSON name -> CLI spelling without dashes) that the papyrus CLI accepts and passes through. The hosted tools never accept them.
     cli_flags: dict[str, str] = field(default_factory=dict)
+    # Names in cli_flags that only point at local files the command line reads (like --body-file): they do not make the caller an operator and are handed to the staff, not the command.
+    local_inputs: tuple[str, ...] = ()
     # An operator CLI-only verb that wraps an existing CLI function, "package.module:function" (relative to papyrus_content, or absolute). It has route="" (no
     # registered command) and lane OPERATOR_WRITE. The CLI passes the words after the verb, unparsed, to the function as a list; it returns an int or None.
     cli_function: str = ""
