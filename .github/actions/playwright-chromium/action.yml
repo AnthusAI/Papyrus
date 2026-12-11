@@ -22,6 +22,11 @@ runs:
       with:
         path: ~/.cache/playwright-system-packages
         key: playwright-system-packages-v2-${{ runner.os }}-${{ steps.runner-image.outputs.version }}-${{ hashFiles('package-lock.json') }}
+    # The runner image lists Microsoft's package repository (packages.microsoft.com), which this job never installs from.
+    # When that server answers 403 (2026-12-11, twice), apt-get update fails and so does every browser install. Only the
+    # Ubuntu mirror is needed, so the Microsoft source lists are removed before apt runs.
+    - shell: bash
+      run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
     - shell: bash
       run: |
         kept_packages="$HOME/.cache/playwright-system-packages"
