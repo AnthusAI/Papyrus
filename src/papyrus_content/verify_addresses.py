@@ -5,7 +5,7 @@ names, the bare id address ``/<base>/<id>/`` and the id with a slug no Story has
 same ``papyrus-source-version`` marker, and name the sitemap's address in its canonical link. That is the whole promise of the id route: one page, many
 addresses, one canonical. Nothing about old slug-only addresses is checked: Papyrus keeps no redirect, so they answer not found by design.
 
-Which version a page should show is ``papyrus system site inspect``'s job; this reads no record and needs no sign-in, so it runs the same against a local
+Which version a page should show is ``papyrus system pages inspect``'s job; this reads no record and needs no sign-in, so it runs the same against a local
 preview (``--site-url http://localhost:5492``) as against production.
 """
 from __future__ import annotations

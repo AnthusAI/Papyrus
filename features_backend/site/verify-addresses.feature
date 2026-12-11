@@ -1,7 +1,7 @@
 Feature: Check that every Story is served at its id address
   papyrus system pages verify-addresses --site-url URL reads the site's sitemap and, for every Story at an id address (/<base>/<id>/<slug>/), fetches
   that address, the bare id address and the id with a slug no Story has. Each must answer 200 itself, carry one papyrus-source-version marker and name the
-  sitemap's address as canonical: one page, many addresses, one canonical (PPY-461dbb, PPY-26ca25). It checks nothing about old slug-only addresses,
+  sitemap's address as canonical: one page, many addresses, one canonical. It checks nothing about old slug-only addresses,
   because Papyrus keeps no redirect and they answer not found by design. It reads only and needs no sign-in, so it runs the same on a local preview.
 
   Scenario: Every Story of a site addressed by id passes
