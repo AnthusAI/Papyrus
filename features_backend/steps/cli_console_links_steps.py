@@ -147,11 +147,56 @@ def person_runs(context, command):
     _run_links(world, flags)
 
 
-@when('the story addresses are built for lineage "{lineage}" and version "{version}"')
-def build_story(context, lineage, version):
-    world = _world(context)
-    world.built = console_links.story_links(CONSOLE, lineage, version)
+def _build(world, row, version=None):
+    world.built = console_links.story_links(CONSOLE, console_links.story_newsroom_path(row), version)
     world.reads.clear()
+    return world.built
+
+
+@when('the story addresses are built for the Story "{lineage}" and its version {version:d}')
+def build_story(context, lineage, version):
+    _build(_world(context), {"id": f"{lineage}-v{version}", "lineageId": lineage, "versionNumber": version}, version)
+
+
+@when('the story addresses are built for the Story "{lineage}" with the slug "{slug}"')
+def build_story_slug(context, lineage, slug):
+    world = _world(context)
+    world.by_slug = [_build(world, {"id": f"{lineage}-v1", "lineageId": lineage, "slug": slug})]
+
+
+@when('the story addresses are built again for the Story "{lineage}" with the slug "{slug}"')
+def build_story_slug_again(context, lineage, slug):
+    world = _world(context)
+    world.by_slug.append(_build(world, {"id": f"{lineage}-v2", "lineageId": lineage, "slug": slug}))
+
+
+@then('both "story" links are "{url}"')
+def both_links(context, url):
+    found = [{link.kind: link.url for link in built}["story"] for built in _world(context).by_slug]
+    assert found == [url, url], found
+
+
+@when('the story addresses are built for the Story "{lineage}" pinned to the public id "{pinned}"')
+def build_story_pinned(context, lineage, pinned):
+    _build(_world(context), {"id": f"{lineage}-v1", "lineageId": lineage, "metadata": json.dumps({"publicId": pinned})})
+
+
+@when('the story addresses are built for the Spanish translation "{lineage}" of the Story "{group}"')
+def build_translation(context, lineage, group):
+    _build(_world(context), {"id": f"{lineage}-v1", "lineageId": lineage, "languageGroupId": group, "language": "es-419"})
+
+
+@then('the "story" link is said to open the current version')
+def story_note(context):
+    [note] = [link.note for link in _world(context).built if link.kind == "story"]
+    assert "current version" in note, note
+
+
+@then('no "{kind}" link is printed')
+def no_kind(context, kind):
+    world = _world(context)
+    assert world.failure is None, world.failure
+    assert kind not in _parsed(world), world.out
 
 
 @when('the "{kind}" address is built for "{identifier}"')
@@ -166,18 +211,6 @@ def link_is(context, kind, url):
     found = {link.kind: link.url for link in world.built} if world.built else _parsed(world)
     assert world.failure is None, world.failure
     assert found.get(kind) == url, (found, world.out)
-
-
-@then('the "{kind}" link is the same as the "{other}" link')
-def link_same(context, kind, other):
-    found = {link.kind: link.url for link in _world(context).built}
-    assert found[kind] == found[other]
-
-
-@then("the checklist link is said to have no address of its own")
-def checklist_note(context):
-    [note] = [link.note for link in _world(context).built if link.kind == "checklist"]
-    assert "no address of its own" in note, note
 
 
 @then('the link is "{url}"')
@@ -291,14 +324,6 @@ def runs_command(context, command):
     _run_command(_world(context), command)
 
 
-@then('a "console" row for the "story" link ends with "{ending}"')
-def console_row(context, ending):
-    world = _world(context)
-    assert world.failure is None, world.failure
-    rows = [line.split("\t") for line in world.out.splitlines() if "\tconsole\t" in line]
-    assert any(row[3] == "story" and row[4].endswith(ending) for row in rows), world.out
-
-
 @then('the output has the line "{line}"')
 def has_line(context, line):
     world = _world(context)
@@ -317,22 +342,28 @@ def succeeded(context):
     assert _world(context).failure is None, _world(context).failure
 
 
-@then('the "story" console row is the editor page of the version just saved')
-def row_is_version(context):
-    rows = [line.split("\t") for line in _world(context).out.splitlines() if "\tconsole\t" in line and "\tstory\t" in line]
-    assert rows and rows[0][4].endswith("/articles/item-story-v3"), rows
+def _console_rows_of(context):
+    world = _world(context)
+    assert world.failure is None, world.failure
+    return [line.split("\t") for line in world.out.splitlines() if "\tconsole\t" in line]
 
 
-@then('the "story" console row has no "open=" drawer query')
-def row_has_no_drawer(context):
-    rows = [line.split("\t") for line in _world(context).out.splitlines() if "\tconsole\t" in line and "\tstory\t" in line]
-    assert rows and "open=" not in rows[0][4], rows
+@then('the first console row is the "story" link ending with "{ending}"')
+def first_row(context, ending):
+    rows = _console_rows_of(context)
+    assert rows and rows[0][3] == "story" and rows[0][4].endswith(ending), rows
 
 
-@then('a "console" row for the "story-board" link ends with "{ending}"')
-def board_row(context, ending):
-    rows = [line.split("\t") for line in _world(context).out.splitlines() if "\tconsole\t" in line]
-    assert any(row[3] == "story-board" and row[4].endswith(ending) for row in rows), rows
+@then('a "console" row for the "{kind}" link ends with "{ending}"')
+def kind_row(context, kind, ending):
+    rows = _console_rows_of(context)
+    assert any(row[3] == kind and row[4].endswith(ending) for row in rows), rows
+
+
+@then('no console row has an "open=" drawer query, an "/articles/" path or the Story\'s item id')
+def no_old_forms(context):
+    rows = _console_rows_of(context)
+    assert rows and not any("open=" in row[4] or "/articles/" in row[4] or "item-story" in row[4] for row in rows), rows
 
 
 def _note(key):
@@ -343,9 +374,9 @@ def _note(key):
     return note
 
 
-@then('the "{key}" step note says to share a review link with the exact version')
-def step_note_exact(context, key):
-    assert "exact version" in _note(key)
+@then('the "{key}" step note says to share a review link that opens the current version')
+def step_note_current(context, key):
+    assert "current version" in _note(key)
 
 
 @then('the "{key}" step note says to share a review link')
@@ -361,11 +392,11 @@ def template_unchanged(context):
     assert [step.key for step in STEPS][:7] == ["choose", "direction", "research", "outline", "draft", "fact_check", "copy_edit"]
 
 
-@then('the guide task "{task}" has a required section "{heading}" that names the exact version and the unavailable case')
+@then('the guide task "{task}" has a required section "{heading}" that names the current version and the unavailable case')
 def guide_section(context, task, heading):
     from papyrus_content.grammar_help import guide_topic
 
     body = guide_topic(task)["text"]
     assert f"### {heading} (required)" in body, body[:200]
-    for phrase in ("required step", "exact VERSION id", "unavailable", "Never guess"):
+    for phrase in ("required step", "current version", "/stories/<id>", "unavailable", "Never guess"):
         assert phrase in body, phrase

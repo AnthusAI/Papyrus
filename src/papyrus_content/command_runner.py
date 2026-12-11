@@ -125,6 +125,10 @@ def _editorial_fields(row: dict) -> dict:
     fields = {"slug": row.get("slug"), "section": row.get("section"), "publishedAt": row.get("publishedAt"),
               "dek": row.get("deck") or dek_from_front_matter(front), "subtitle": front.get("subtitle"), "blurb": front.get("blurb"),
               "authors": authors or [], "frontMatter": text if isinstance(text, str) and text.strip() else None}
+    if row.get("lineageId") or row.get("id"):
+        from .console_links import story_newsroom_path
+
+        fields["newsroomPath"] = story_newsroom_path(row)   # the newsroom link's path: /stories/<public id>, the current version
     if row.get("slug"):
         # The site's URL style may add a trailing slash or `.html`; the section and slug are what identify the page.
         fields["urlPath"] = f"/{row['section']}/{row['slug']}" if row.get("section") else f"/{row['slug']}"

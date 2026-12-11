@@ -199,11 +199,15 @@ def _cell(value) -> str:
     return " ".join(str(value if value is not None else "").split())
 
 
-def _console_rows(command: str, lineage: str, version_id: str, note: str) -> list[str]:
-    """The console link of the version a command worked on, or one row saying the console address is unknown (never a guess, never a lost result)."""
+def _console_rows(command: str, result: dict, version_number: int | None = None, note: str = "") -> list[str]:
+    """The Story's newsroom link (its current version) and, when the command worked on one version, that version's link; or one row saying the console
+    address is unknown (never a guess, never a lost result). ``result`` carries ``newsroomPath``, made where the Story's row was read."""
     from ..console_links import console_row_lines, story_links
 
-    return console_row_lines("stories", command, lambda base: story_links(base, lineage, version_id, note))
+    path = result.get("newsroomPath")
+    if not path:
+        return [f"stories\t{command}\tconsole\tunavailable\tthe answer did not carry the Story's newsroom path"]
+    return console_row_lines("stories", command, lambda base: story_links(base, path, version_number, note))
 
 
 def _type_note(command: str, arguments: dict) -> list[str]:
@@ -225,7 +229,7 @@ def _follow_up_lines(result: dict) -> list[str]:
 def _create_lines(result: dict, arguments: dict) -> list[str]:
     lineage, version = result["lineageId"], result["versionId"]
     lines = [*_type_note("create", arguments), "\t".join(["stories", "create", "created", version]), "\t".join(["stories", "create", "lineage", lineage]),
-             *_console_rows("create", lineage, version, "editor page of the first version")]
+             *_console_rows("create", result)]
     reference = result.get("reference")
     if reference and reference.get("error"):
         lines.append(f"stories\tcreate\tnot attached\t{arguments.get('reference')}\t{reference['error']}")
@@ -255,7 +259,7 @@ def _move_stage_lines(result: dict, arguments: dict) -> list[str]:
 def _save_from_files_lines(result: dict, arguments: dict) -> list[str]:
     lineage = result["lineageId"]
     return ["\t".join(["stories", "save-revision-from-files", lineage, f"version {result['versionNumber']}", result["versionId"]]),
-            *_console_rows("save-revision-from-files", lineage, result["versionId"], f"editor page of the version just saved (version {result['versionNumber']})"),
+            *_console_rows("save-revision-from-files", result, result.get("versionNumber"), f"exactly the version just saved (version {result['versionNumber']}); it says when a newer version exists"),
             *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or []), *_follow_up_lines(result)]
 
 
@@ -276,7 +280,7 @@ def _show_lines(result: dict, arguments: dict) -> list[str]:
                                 _cell(row.get("note") or row.get("notes") or "")]))
     if result.get("scheduleNote"):
         lines.append(f"stories\tshow\tschedule\tunavailable\t{_cell(result['scheduleNote'])}")
-    lines += _console_rows("show", lineage, story["id"], f"editor page of the current version (version {story.get('versionNumber')})")
+    lines += _console_rows("show", story)
     links = story.get("links") or {}
     for reference in links.get("references") or []:
         lines.append("\t".join(["stories", "show", "reference", _cell(reference.get("referenceLineageId")), _cell(reference.get("role")), _cell(reference.get("citationKey")), _cell(reference.get("title"))]))

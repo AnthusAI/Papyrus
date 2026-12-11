@@ -8,8 +8,9 @@ it takes, in order, `--console-url`, `PAPYRUS_CONSOLE_URL`, then `console_url` f
 (`/.well-known/papyrus-site.json`). With none of those the command says so and prints nothing.
 
 The routes are the ones the console really parses (docs/console-links.md has the table and what each does when the id is wrong).
-There is no route for a Story's checklist of its own and none for a single review request outside the Notification Center item
-address; those are stated plainly rather than invented.
+A Story is addressed by its public id alone (``/stories/<id>``, Ryan 2026-12-11), so its link survives slug edits and opens its current version; its
+checklist is a panel of that page. There is no route for a single review request outside the Notification Center item address; that is stated plainly
+rather than invented.
 """
 from __future__ import annotations
 
@@ -21,9 +22,7 @@ from typing import Any
 
 CONSOLE_URL_VARIABLE = "PAPYRUS_CONSOLE_URL"
 
-STORY_BOARD_PATH = "/articles"   # the Story board; a site that renames its content item redirects it and loses the query (see docs)
-STORY_OPEN_PARAMETER = "open"
-STORY_BOARD_PREFIX = "contentItem:"
+STORY_PATH = "/stories"   # a Story's own page: /stories/<public id> (docs/console-links.md); the same 8-hex id as its public address
 
 
 class ConsoleLinkError(ValueError):
@@ -78,14 +77,27 @@ def _segment(value: str, what: str) -> str:
     return urllib.parse.quote(text, safe="")
 
 
-def story_board_url(base: str, lineage_id: str) -> str:
-    """The Story board with this Story's drawer open (its latest version, its checklist, its stars)."""
-    return f"{base}{STORY_BOARD_PATH}?{STORY_OPEN_PARAMETER}={_segment(STORY_BOARD_PREFIX + str(lineage_id or '').strip(), 'story')}"
+def story_newsroom_path(row: dict) -> str:
+    """The newsroom path of a Story, from any of its rows: ``/stories/<public id>``, the same eight hex characters as its public address, claimed when the Story
+    was created (Ryan, 2026-12-11). A translation adds its language: ``/stories/<public id><language>``. Nothing in it is the slug or a version, so the
+    link survives slug edits and always opens the current version."""
+    from .story_public_id import public_id_for, _metadata_of
+
+    lineage = str(row.get("lineageId") or row.get("itemLineageId") or row.get("id") or "")
+    group = str(row.get("languageGroupId") or lineage).split("#")[-1]   # as a claim names the group: a tenant prefix is not part of it
+    public_id = public_id_for(group, _metadata_of(row).get("publicId"))
+    language = row.get("language") if group and lineage and group != lineage else None
+    return f"{STORY_PATH}/{public_id}" + (f"/{_segment(language, 'language')}" if language else "")   # no trailing slash: the console's own URL form
 
 
-def story_version_url(base: str, version_id: str) -> str:
-    """The Story editor page of exactly one saved version (draft or published); the id is the version record id."""
-    return f"{base}{STORY_BOARD_PATH}/{_segment(version_id, 'story version')}"
+def story_url(base: str, newsroom_path: str) -> str:
+    """The Story's current version, whatever it is when the link is followed, with its checklist and stars."""
+    return f"{base}{newsroom_path}"
+
+
+def story_version_url(base: str, newsroom_path: str, version_number: int | str) -> str:
+    """Exactly one saved version (draft or published); the page says when a newer version exists."""
+    return f"{base}{newsroom_path}/versions/{_segment(str(version_number), 'version')}"
 
 
 def reference_url(base: str, lineage_id: str) -> str:
@@ -111,14 +123,11 @@ def announcements_url(base: str) -> str:
     return f"{base}/administration/announcements"
 
 
-def story_links(base: str, lineage_id: str, version_id: str | None = None, version_note: str = "") -> list[ConsoleLink]:
-    """Every address a Story has. Without a version id only the board drawer can be built (the drawer needs just the lineage id)."""
-    drawer = story_board_url(base, lineage_id)
-    links: list[ConsoleLink] = []
-    if version_id:
-        links.append(ConsoleLink("story", story_version_url(base, version_id), version_note or "editor page of that exact version"))
-    links.append(ConsoleLink("story-board", drawer, "board drawer: the latest version, its checklist and stars"))
-    links.append(ConsoleLink("checklist", drawer, "the checklist has no address of its own; it is a panel in the board drawer"))
+def story_links(base: str, newsroom_path: str, version_number: int | str | None = None, version_note: str = "") -> list[ConsoleLink]:
+    """Every address a Story has: its current-version link first (the one to share), and the link of one version when a command worked on one."""
+    links = [ConsoleLink("story", story_url(base, newsroom_path), "the Story's current version, with its checklist and stars; it stays right after new versions and slug edits")]
+    if version_number is not None:
+        links.append(ConsoleLink("story-version", story_version_url(base, newsroom_path, version_number), version_note or f"exactly version {version_number}; it says when a newer version exists"))
     return links
 
 
@@ -148,8 +157,8 @@ LINKS_USAGE = (
     "Usage: papyrus links [--story LINEAGE|SLUG [--version N|VERSION_ID]] [--reference REFERENCE_ID|LINEAGE] [--concept NAME|NODEKEY] [--assignment ID]\n"
     "                    [--review ID] [--console-url URL] [--json]\n"
     "  Read only. Prints the newsroom console address of each item named, built from the console address the signed-in site publishes\n"
-    "  (or --console-url / PAPYRUS_CONSOLE_URL). Hand these to the editor when you worked on the item. A story prints its editor page for one\n"
-    "  version (the current one unless --version), its board drawer, and the checklist (a panel of that drawer; it has no address of its own).\n"
+    "  (or --console-url / PAPYRUS_CONSOLE_URL). Hand these to the editor when you worked on the item. A story prints its link\n"
+    "  (/stories/<public id>: the current version, whatever it is when followed, with its checklist), and with --version the link of that version.\n"
     "  Each id is checked against the site first, so a link is never built for something that does not exist. An unknown console address fails\n"
     "  with a message; it is never guessed."
 )
@@ -170,7 +179,7 @@ def build_links(options: dict[str, Any], client: Any, base: str) -> list[Console
 
         current = resolve_story(client, _need(options["story"], "--story"))
         lineage = str(current.get("lineageId") or current["id"])
-        chosen, note = current, "editor page of the current version"
+        chosen, note = None, ""
         if options.get("version") is not None:
             wanted = _need(options["version"], "--version")
             versions = story_versions(client, lineage)
@@ -181,8 +190,8 @@ def build_links(options: dict[str, Any], client: Any, base: str) -> list[Console
             if chosen is None:
                 have = ", ".join(str(row.get("versionNumber")) for row in versions)
                 raise ValueError(f"Story {lineage} has no version {wanted} (versions: {have}).")
-            note = f"editor page of version {chosen.get('versionNumber')} ({chosen.get('status') or 'draft'})"
-        links.extend(story_links(base, lineage, chosen["id"], note))
+            note = f"exactly version {chosen.get('versionNumber')} ({chosen.get('status') or 'draft'}); it says when a newer version exists"
+        links.extend(story_links(base, story_newsroom_path(current), chosen.get("versionNumber") if chosen else None, note))
     elif options.get("version") is not None:
         raise ValueError("--version needs --story.")
     if options.get("reference") is not None:

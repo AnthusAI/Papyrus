@@ -6,6 +6,7 @@
  * what happens next without the reader, and only a hard gate says "Waiting for you". One decision vocabulary: Accept or Reject.
  */
 import type { ReferenceRecord } from "./category-repository";
+import { storyNewsroomPath } from "./story-newsroom-address";
 import { getNewsroomNavHref } from "./newsroom-nav";
 import { referenceDisplayTitle, referenceLineageId } from "./newsroom-references";
 import { normalizeReferenceCurationStatus } from "./reference-policy";
@@ -214,7 +215,7 @@ export function subjectLabel(subject: { type: string; id: string }, titles: Read
 
 export function subjectHref(subject: { type: string; id: string }, demo = false): string | null {
   const id = encodeURIComponent(subject.id);
-  if (subject.type === "story") return getNewsroomNavHref(`/newsroom/articles/${id}`, demo);
+  if (subject.type === "story") return getNewsroomNavHref(storyNewsroomPath({ lineageId: subject.id }), demo);   // a story subject is its lineage
   if (subject.type === "reference" || subject.type === "cyclotron_decision") return getNewsroomNavHref(`/newsroom/references/${id}`, demo);
   if (subject.type === "automation_run") return getNewsroomNavHref("/newsroom/administration/automations", demo);
   return null;

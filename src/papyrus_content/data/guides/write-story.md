@@ -1,6 +1,6 @@
 # Write and move a Story
 
-Create a Story, save a new version of its text, move it between stages, and show the editor the console link of the version you saved.
+Create a Story, save a new version of its text, move it between stages, and show the editor the Story's console link.
 
 ### Create a Story
 **Lane:** both. **Writes:** yes, immediately (`stories create` has no `--dry-run`).
@@ -49,7 +49,7 @@ papyrus stories save-revision LINEAGE --version-id <version-id> --body-file body
 
 A Story whose text has pictures is saved the same way: the new version keeps a picture row for every stored picture the body and front matter still name, and a save naming a picture the Story does not store is refused with its path and writes nothing. `stories update` works on an illustrated Story too.
 
-Front matter keys: `title`, `dek`, `blurb`, `author` (a human's name, only if a person worked on it, or a pen name where the site's byline policy says so), `drafting: {by: AI}` (without it the byline drops "various bots"), `imageAlt`, `citations:` with a key for every `[@key]` in the body, `image:` for the card picture. Quote date values. The site records the author from your sign-in (the person who signed in, with `via cli`); `save-revision-from-files` on the operator lane records `papyrus-cli`. Neither takes `--author-label`. A figure from `papyrus figures render` (command line only) saved with `stories save-revision-from-files --images` but without its `.dark.png` prints a `figure-light-only` warning; the site's `requireDarkFigures` setting (`papyrus figures design show`) or `PAPYRUS_REQUIRE_DARK_FIGURES=1` refuses it instead (`PAPYRUS_REQUIRE_DARK_FIGURES=0` overrides the setting). `--stage STAGE` or `--advance` (on `save-revision-from-files`) also moves the Story. It also prints the version's measurements and the change from the version before it, and stores them with the version (see "Measure a draft or a story"). It prints `stories save-revision console story URL`: **show the editor that link** (the exact version) after every save, before asking for approval (see "Show the editor the console link").
+Front matter keys: `title`, `dek`, `blurb`, `author` (a human's name, only if a person worked on it, or a pen name where the site's byline policy says so), `drafting: {by: AI}` (without it the byline drops "various bots"), `imageAlt`, `citations:` with a key for every `[@key]` in the body, `image:` for the card picture. Quote date values. The site records the author from your sign-in (the person who signed in, with `via cli`); `save-revision-from-files` on the operator lane records `papyrus-cli`. Neither takes `--author-label`. A figure from `papyrus figures render` (command line only) saved with `stories save-revision-from-files --images` but without its `.dark.png` prints a `figure-light-only` warning; the site's `requireDarkFigures` setting (`papyrus figures design show`) or `PAPYRUS_REQUIRE_DARK_FIGURES=1` refuses it instead (`PAPYRUS_REQUIRE_DARK_FIGURES=0` overrides the setting). `--stage STAGE` or `--advance` (on `save-revision-from-files`) also moves the Story. It also prints the version's measurements and the change from the version before it, and stores them with the version (see "Measure a draft or a story"). It prints `stories save-revision console story URL`: **show the editor that link** (it opens the Story's current version) after every save, before asking for approval (see "Show the editor the console link").
 
 ### The dek is stored as the Item's `deck`
 The story's dek is the front matter key **`dek`** (the canonical spelling; write it in every new version). Saving a version derives the Item's `deck` column, which feeds, the newsroom context pack, announcements, reference curation, boards and the published row read, from the front matter with one rule: `dek`, else `deck`, `standfirst`, `description` (the first that is not blank). Never write the column on its own, and do not put two of those keys in one story's front matter. A story saved before this rule can carry an older `deck`: `papyrus stories backfill-decks` (command line only) re-derives it (see "Bring every `deck` to the story's dek").
@@ -91,19 +91,19 @@ papyrus stories update LINEAGE --version-id <version-id> --revision <revision> -
 ### Show the editor the console link (required)
 **Lane:** both. The console address must be known. Read only.
 
-**This is a required step.** Whenever you create a Story, save a version of one, or materially change one (or file or curate a Reference or Concept) for the editor, show the editor the console link to that exact item before you ask for anything, and certainly before you ask to publish. They review the draft in the web console, not on a production page.
+**This is a required step.** Whenever you create a Story, save a version of one, or materially change one (or file or curate a Reference or Concept) for the editor, show the editor the console link to that item before you ask for anything, and certainly before you ask to publish. They review the draft in the web console, not on a production page.
 
 ```sh
 papyrus stories save-revision LINEAGE --version-id <version-id> --body-file body.md --reason "First draft"
-# prints: stories  save-revision  console  story        https://.../articles/LINEAGE-v3      (the exact version you saved)
-#         stories  save-revision  console  story-board  https://.../articles?open=contentItem%3ALINEAGE  (latest, with the checklist)
+# prints: stories  save-revision  console  story          https://.../stories/0a1b2c3d              (the current version, with the checklist)
+#         stories  save-revision  console  story-version  https://.../stories/0a1b2c3d/versions/3   (exactly the version you saved)
 papyrus links --story LINEAGE --version 3 --reference REFERENCE_ID --concept "Concept name"
 ```
 
 Tell the editor, for example: `Draft v3 is ready to review: <story link> (built from the saved version id; I have not opened it).` Rules:
 
-- Give the `story` link (the exact VERSION id) for a draft you wrote. Give the `story-board` (drawer, lineage) link only to mean "the latest version".
+- Give the `story` link: it is the Story's public id (`/stories/<id>`, claimed when the Story was created), so it opens the current version whatever it is when the editor follows it, and it survives slug edits. Give the `story-version` link (the exact version number) only to mean that one version; its page says when a newer version exists.
 - `stories create`, `stories save-revision` and `stories show` print the rows; `references show` prints a `console:` line. For a Concept, an Assignment or a review item run `papyrus links` (command line only) (`--concept`, `--assignment`, `--review`). Every id is checked against the site first.
 - If the row says `unavailable`, the site has not published its console address: say so, and ask for it; pass it with `--console-url` or `PAPYRUS_CONSOLE_URL`. Never guess an address, and never write a link by hand.
 - Say honestly whether you opened the link. A link built from an id is not a link you tested.
-- The checklist has no address of its own: it is a panel in the drawer. Addresses, and what each does with a wrong id: `docs/console-links.md`.
+- The checklist has no address of its own: it is a panel of the Story's page. Addresses, and what each does with a wrong id: `docs/console-links.md`.

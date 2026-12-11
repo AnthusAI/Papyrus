@@ -1,6 +1,7 @@
 "use client";
 
 import { BookmarkIcon, CheckIcon, ChevronRightIcon, ExternalLinkIcon, InboxIcon, LayoutGridIcon, ListIcon, Loader2Icon, MessageCircleIcon, MessageSquareIcon, MessageSquareTextIcon, MessagesSquareIcon, NewspaperIcon, PencilIcon, SquarePenIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { storyNewsroomPath } from "../lib/story-newsroom-address";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MessageThreadRecord } from "../lib/category-repository";
 import { NO_VIEWER, canRenameThread, conversationAge, conversationAuthorName, conversationPreviewLine, threadLastAuthorLabel, threadMetadataWithLastAuthor, type ConversationMessage, type ConversationViewer } from "../lib/conversation";
@@ -341,7 +342,7 @@ function ThreadDetail({ demo, now, onNavigate, onPosted, onRename, reloadKey, re
           <p className="text-base font-semibold leading-snug">{story?.title ?? thread.title}</p>
           <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
             {story?.stage ? <span data-conversation-stage>Stage: {story.stage}</span> : null}
-            <a className="inline-flex items-center gap-1 underline-offset-2 hover:underline" href={getNewsroomNavHref(`/newsroom/articles/${encodeURIComponent(lineageId)}`, demo)}>
+            <a className="inline-flex items-center gap-1 underline-offset-2 hover:underline" href={getNewsroomNavHref(storyNewsroomPath({ lineageId }), demo)}>
               <ExternalLinkIcon aria-hidden="true" className="size-3.5" />Open the Story
             </a>
           </p>

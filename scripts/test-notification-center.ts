@@ -101,7 +101,7 @@ async function main() {
   assert.deepEqual(row.subject, { type: "story", id: "s" });
 
   // Links to the item.
-  assert.equal(subjectHref({ type: "story", id: "s 1" }), "/newsroom/articles/s%201");
+  assert.equal(subjectHref({ type: "story", id: "s 1" }), "/newsroom/stories/00015405", "a story subject opens the Story by its public id");
   assert.equal(subjectHref({ type: "batch", id: "x" }), null);
   assert.equal(subjectHref({ type: "proposal", id: "p 1" }), null, "ideas are stories now, so nothing links to a story draft Proposal");
 

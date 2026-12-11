@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .console_links import story_links
+from .console_links import story_links, story_newsroom_path
 from .audience_lenses import lens_lines, lens_payload
 from .graphql_authoring import create_authoring_client
 from .newsroom_process import assess, next_lines, print_reminder, step_lines, story_facts
@@ -152,7 +152,10 @@ def save_version(client, lineage_id: str, *, expected: str, body: str, reason: s
     from .editorial_commands import check_saved_version_best_effort
     from .story_next_commands import follow_up
 
-    return {"lineageId": lineage_id, "versionId": record["id"], "versionNumber": next_number, "stage": target_stage or latest.get("stage"), "images": uploaded,
+    from .console_links import story_newsroom_path
+
+    return {"lineageId": lineage_id, "versionId": record["id"], "versionNumber": next_number, "newsroomPath": story_newsroom_path(record),
+            "stage": target_stage or latest.get("stage"), "images": uploaded,
             "measurements": measurements, "check": check_saved_version_best_effort(record["id"]), "warnings": warnings, **follow_up(client, lineage_id)}
 
 
@@ -486,7 +489,7 @@ def operator_story_show(client, lineage_id: str, bucket: str | None = None) -> d
               "messages": story_messages(client, lineage_id), "agentNotes": []}
     if not versions:
         return result
-    result["consoleRows"] = console_row_lines("stories", "show", lambda base: story_links(base, lineage_id, latest["id"], f"editor page of the current version (version {latest.get('versionNumber')})"))
+    result["consoleRows"] = console_row_lines("stories", "show", lambda base: story_links(base, story_newsroom_path(latest)))
     result["signals"] = signals(latest, bucket or DEFAULT_STORY_BUCKET, utc_today())
     result["suggestion"] = _pending_suggestion(client, latest)
     result["claims"] = list(claim_lines(latest))
