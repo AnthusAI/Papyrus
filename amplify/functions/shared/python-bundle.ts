@@ -316,9 +316,6 @@ export function pythonLambdaCode(options: PythonBundleOptions, dockerCommand: st
   const hasSiteFiles = (options.siteFiles ?? []).length > 0;
   const siteFilesSuffix = hasSiteFiles ? `:site-${siteFilesContentHash(options.siteFiles)}` : "";
   return Code.fromAsset(packageRoot, {
-    // Bytecode is never part of what a bundle is: another process (a test run, an import) writes and renames .pyc files under src/ while the fingerprint walks the tree, and a
-    // file that vanishes between the listing and the stat fails the whole synth ("ENOENT ... .pyc.<number>").
-    exclude: ["**/__pycache__", "**/*.pyc", "**/*.pyc.*"],
     ...(packageMode
       ? {
           assetHashType: AssetHashType.CUSTOM,
