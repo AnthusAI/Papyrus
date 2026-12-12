@@ -136,3 +136,48 @@ Feature: One working document per list: an issue Story or the Delivery
     Then the working document does not hold "slow-water"
     And the issue is a draft again, not approved
     And the working document records that the floor removed "slow-water"
+
+  Scenario Outline: Two Stories of one source are one entry
+    Given a weekly list whose working document is the "<document>"
+    And these Stories qualify for the list
+      | story             | stars |
+      | tide-tables       | 4     |
+      | tide-tables-again | 4     |
+    And "tide-tables" and "tide-tables-again" are based on the same source
+    When the assembler runs
+    Then the working document holds "tide-tables"
+    And the working document does not hold "tide-tables-again"
+    And the list run left out "tide-tables-again", saying "a duplicate of tide-tables, which is in the issue"
+
+    Examples:
+      | document |
+      | story    |
+      | delivery |
+
+  Scenario: A retired Story leaves the issue, even pinned
+    Given a weekly list whose working document is the "story"
+    And these Stories qualify for the list
+      | story       | stars |
+      | tide-tables | 4     |
+      | slow-water  | 4     |
+    And the assembler runs
+    When "slow-water" is retired
+    And the assembler runs
+    Then the working document does not hold "slow-water"
+    And the working document records that "slow-water" was retired
+
+  Scenario: A Story whose source twin an earlier issue sent is a duplicate across issues
+    Given a weekly list whose working document is the "story"
+    And the Story "tide-tables" is based on the Reference "reference-1"
+    And the Story "tides-again" is based on the Reference "reference-1"
+    And these Stories qualify for the list
+      | story       | stars |
+      | tide-tables | 4     |
+    And the assembler runs
+    And the admin "ada" approves the issue
+    And the issue has been sent and the Stories it carried are announced
+    When these Stories qualify for the list
+      | story       | stars |
+      | tides-again | 4     |
+    And the next period's assembler runs
+    Then the list run left out "tides-again", saying "a duplicate of tide-tables, which an earlier issue sent"

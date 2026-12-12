@@ -44,10 +44,11 @@ def _assembler():
 # --- the definition -------------------------------------------------------------------------------------------------------------------------------
 
 
-@then("the assembler listens for a published Story's page going live and its rating changing, and for nothing else")
+@then("the assembler listens for a published Story's page going live, its rating changing and a Story's retirement, and for nothing else")
 def listens(context):
     wakes = context.loaded.get("assembler").data["wakes"]
-    assert wakes == {"changes": [{"kind": "Item", "change": "stage_entered", "filter": {"stage": "published"}}, {"kind": "Item", "change": "rated", "filter": {"stage": "published"}}]}, wakes
+    assert wakes == {"changes": [{"kind": "Item", "change": "stage_entered", "filter": {"stage": "published"}}, {"kind": "Item", "change": "rated", "filter": {"stage": "published"}},
+                       {"kind": "Item", "change": "stage_entered", "filter": {"stage": "retired"}}]}, wakes
 
 
 @then('the definition "{name}" folds all of its wakes on "{scope}"')

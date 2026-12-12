@@ -82,6 +82,9 @@ class RecordsBackend:
         self.update_record(model, record)
         return True
 
+    def list_semantic_relations_by_object_state(self, object_state_key: str) -> list[dict[str, Any]]:
+        return self.list_by_index("semanticRelationsByObjectState", object_state_key)
+
     def upsert(self, model: str, record: dict[str, Any]) -> str:
         if record["id"] in self.records.get(model, {}):
             self.update_record(model, record)

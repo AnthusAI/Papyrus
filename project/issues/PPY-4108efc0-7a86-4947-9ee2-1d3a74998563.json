@@ -51,10 +51,17 @@
       "text": "Story-backed parts delivered in the PPY-4108ef PR (on #2622): the persistence of the issue as a Story with versioned conditional writes, the period's Story made by the tick and the assembler, approval by Story version, an edit after approval returns the issue to draft, an entry rated under the floor after approval is removed (even pinned) and returns the issue to draft, late-rated Story is new for the next issue, publish after the send. NOT done, so the issue stays open: moving approval/schedule/send ledger to Caducus and deleting the plugin's issue/approval/scheduler/send-ledger code, and the Left out view (PPY-849bf1). Needs Ryan's decision whether to close this on the Story-backed path alone.",
       "created_at": "2026-12-12T13:41:12.856080Z",
       "comment_type": "default"
+    },
+    {
+      "id": "2b405b76-6d8b-40eb-a4de-49cc1ef45101",
+      "author": "home",
+      "text": "Plan for moving approval, schedule and the send ledger off the newsletter plugin (PPY-4108ef). Already true: the Always-on path owns all three for Announcements and Deliveries. Approval is the Delivery's approvedVersion (issue_story.approve for story lists), the schedule is its releaseAt, lockAt and follow-up timers (delivery_timers, deliver_due), and exactly-once is the attempt log plus the email channel's send ledger (attempts.py, email_channel.py). The plugin's copies are issues.py, issue_records.py, scheduler.py, ledger.py, handler.py approve/schedule routes, the TS scheduler wiring (amplify/plugins/newsletter) and the legacy ISSUE# rows. Steps: (1) gate: run `announcements/issue_conversion.py check` on every plugin site and confirm no issue is scheduled or sending and every sent ISSUE# row has its Delivery (needs the operator run on Distinctive and Shipped with sends frozen: Ryan). (2) switch each site's roundup lists to the announce lists (cadence lists in list settings) after the LAN preview of the console surface. (3) delete newsletter/issues.py, issue_records.py (keep join_words/split_words, move to announcements), scheduler.py, ledger.py (the email channel has its own), the approve/schedule/cancel/retract routes in handler.py and their TS wiring, and panel.py's issue panel; keep subscribers, consent, suppression, rate, compliance, mailer, postal, links, send worker only if the email channel still reuses it. (4) tests: delete the plugin's issue tests, keep the converted behaviour specs on the Delivery. I am NOT deleting code now: step 1 and 2 are live-data gates and the plugin still sends for sites that are not converted, so deleting before them would stop their newsletters. Conflict check against the design doc: none; it says the plugin's issue/approval/scheduler/send-ledger code is deleted once Caducus owns them.",
+      "created_at": "2026-12-12T13:57:41.106800Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T12:46:02.872481Z",
-  "updated_at": "2026-12-12T13:41:12.856660Z",
+  "updated_at": "2026-12-12T13:57:41.107272Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
