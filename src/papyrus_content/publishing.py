@@ -439,6 +439,7 @@ def publish_item(
         elif not existing or existing.get("sourceItemId") == item_id:
             raise PublishError("correction-needs-revision", "A correction publishes a new version of an earlier public version.")
     if unchanged_publication and item.get("status") == "published":
+        claim_public_id_for_publish(client, item, metadata, existing, now)   # the words are live already; a changed pinned id still moves the claim
         return PublishResult(False, item_id, published_id, existing.get("versionNumber"), public_event_id=public_event_id)
     from .localization_publish import original_of, require_publishable
     from .publish_gate import ensure_publish_approval
