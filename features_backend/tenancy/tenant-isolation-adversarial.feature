@@ -918,6 +918,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | importEditorialStarterPack           | denied, or returns nothing of "beta" |
       | intakeEmailSubmissionReferences      | denied, or returns nothing of "beta" |
       | intakePendingReferences              | denied, or returns nothing of "beta" |
+      | issueStorySave                       | denied, or returns nothing of "beta" |
       | knowledgeQuery                       | denied, or returns nothing of "beta" |
       | linkMessageHashtags                  | denied, or returns nothing of "beta" |
       | listAssignmentQueue                  | denied, or returns nothing of "beta" |
