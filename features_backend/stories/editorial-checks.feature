@@ -38,6 +38,19 @@ Feature: Editors check a Story against the publication's editorial policies
     Then the check result is a valid Humanus "check-result-v1" document
     And the findings are for policies "no-hype, jargon"
 
+  Scenario: A name the Story declares is left alone by the style rules
+    When an editor reads "Game-Changing Coffee refused as a mark." in section "engineering" after the Story named "Game-Changing Coffee"
+    Then no finding is raised
+
+  Scenario: The same words outside a declared name are still checked
+    When an editor reads "Game-Changing Coffee is not a game-changing idea." in section "engineering" after the Story named "Game-Changing Coffee"
+    Then the findings are for policies "no-hype"
+    And the finding's excerpt is "game-changing"
+
+  Scenario: A Story that names nothing is checked as before
+    When an editor checks "Game-Changing Coffee refused as a mark." in section "engineering"
+    Then the findings are for policies "no-hype"
+
   Scenario: Section policies apply only to their section
     When an editor checks "This game-changing synergy ships." in section "culture"
     Then the findings are for policies "no-hype"
