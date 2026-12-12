@@ -38,7 +38,6 @@ def environment(queue_url: str) -> dict[str, str]:
         "FROM_NAME": "Alpha News",
         "FROM_ADDRESS": "notify@alpha.example.test",
         "CONFIGURATION_SET": "papyrus-alpha",
-        "ITEM_URL_STYLE": "html",
         "THEME_JSON": json.dumps(THEME),
         "LISTS_JSON": json.dumps([{"id": "stories", "name": "New stories", "description": "", "rule": {}, "approval": "admin"}]),
         "TABLE_NAME": "notifications-alpha",

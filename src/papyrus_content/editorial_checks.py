@@ -363,6 +363,7 @@ def check_editorial(arguments: dict[str, Any], services: Services, prepared: tup
     }
     services.last_check_request = request
     result = mark_whole_story_findings(services.checked(humanus.check(request, **services.humanus_kwargs("decision_model"))))
+    result = leave_names_alone(result, arguments["body"], arguments.get("names"))
     if skip_judgments:
         result["lanes"]["classifier"] = skipped_judgments(missing_doctrine)
     # No NewsroomSection for the stored value: the section's own mission and policy could not be applied. Say so (PPY-2c4b56).
@@ -373,6 +374,46 @@ def check_editorial(arguments: dict[str, Any], services: Services, prepared: tup
 
 
 WHOLE_STORY_PREFIX = "Applies to the whole story. "
+
+
+def names_of(item: dict[str, Any]) -> list[str]:
+    """The names the Story's front matter declares (``names``: a list of marks, parties, products), which the style rules leave alone."""
+    import yaml
+
+    metadata = item.get("metadata")
+    metadata = json.loads(metadata) if isinstance(metadata, str) and metadata else (metadata or {})
+    try:
+        front = yaml.safe_load(metadata.get("frontMatterYaml") or "") or {}
+    except yaml.YAMLError:
+        return []
+    names = front.get("names") if isinstance(front, dict) else None
+    return [str(name).strip() for name in names if str(name).strip()] if isinstance(names, list) else []
+
+
+def leave_names_alone(result: dict[str, Any], body: str, names: list[str] | None) -> dict[str, Any]:
+    """A name is not prose to be restyled: a mark such as TRULY GREEK is spelled as its owner spells it, so a style finding (a rules-lane finding: hollow
+    intensifiers, banned words) that lies wholly inside a declared name is dropped. A finding that reaches outside the name stays. The names are the Story's own
+    (``names`` in its front matter), never guessed from capital letters. Spans are in UTF-16 units, as Humanus reports them. The count is kept as ``leftAlone``."""
+    wanted = [name for name in names or [] if name]
+    if not wanted or not result.get("findings"):
+        return result
+    spans = []
+    lowered = body.lower()
+    for name in wanted:
+        needle, start = name.lower(), 0
+        while (found := lowered.find(needle, start)) != -1:
+            spans.append((len(body[:found].encode("utf-16-le")) // 2, len(body[:found + len(needle)].encode("utf-16-le")) // 2))
+            start = found + len(needle)
+    kept, dropped = [], 0
+    for finding in result["findings"]:
+        span = finding.get("span") or {}
+        inside = (finding.get("lane") == "rules" and span.get("start") is not None
+                  and any(a <= span["start"] and span["end"] <= b for a, b in spans))
+        if inside:
+            dropped += 1
+        else:
+            kept.append(finding)
+    return {**result, "findings": kept, "leftAlone": {"names": wanted, "findings": dropped}} if dropped else result
 
 
 def mark_whole_story_findings(result: dict[str, Any]) -> dict[str, Any]:
@@ -727,8 +768,8 @@ def check_item_version(arguments: dict[str, Any], services: Services) -> dict[st
             })
         return {**{key: reusable.get(key) for key in CHECK_SUMMARY_KEYS}, **counts, "itemId": item["id"], "lanes": lanes,
                 "skipped": "unchanged", "reused": True, "reusedFrom": reusable.get("itemId") or reusable.get("id")}
-    result = check_editorial({"body": item.get("bodyMarkus") or "", "format": "markus", "section": item.get("section"), "language": pack["language"]},
-                             services, prepared=(settings, pack, context))
+    result = check_editorial({"body": item.get("bodyMarkus") or "", "format": "markus", "section": item.get("section"), "language": pack["language"],
+                              "names": names_of(item)}, services, prepared=(settings, pack, context))
     result = {**result, "findings": with_cross_story_findings(item, result.get("findings") or [], services, result.get("segments"))}
     record = check_run_record(item, result, services.now())
     if services.last_check_request:

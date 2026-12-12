@@ -670,7 +670,7 @@ def test_operator_write_stories_verbs_are_cli_only():
     staff = StaffReads(client=object())
     operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
     assert [verb.words for verb in operator_only] == ["stories backfill-checklists", "stories write-outline", "stories write-draft", "stories fire-triggers",
-                                                      "stories assign-research", "stories repair-versions", "stories repair-image-paths", "stories backfill-reference-links"]
+                                                      "stories assign-research", "stories repair-versions", "stories repair-image-paths", "stories backfill-reference-links", "stories link-references"]
     assert not any(_runnable(verb, staff) for verb in operator_only)
     wrapped = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE and verb.cli_function]
     assert not any(_runnable(verb, staff) for verb in wrapped)   # command-line wrappers (raise-rating-review) never run on the hosted tools

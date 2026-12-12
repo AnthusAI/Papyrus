@@ -1,0 +1,20 @@
+{
+  "id": "PPY-47f80802-d74f-44fa-a08d-b564bddb2048",
+  "title": "Sites behind the shared edge have no PAPYRUS_SITE_PUBLIC_URL, so the draft preview is unavailable",
+  "description": "Live trial 12-12 on MoM (Papyrus 6.16.0): 'stories preview show' answers unavailable 'This site has no public address set'. No MoM function has PAPYRUS_SITE_PUBLIC_URL. amplify/publication/s3-projection.ts sets publicHostName only when the site has its own distribution; MoM uses the shared edge (edgeDistributionArn, PAPYRUS_EDGE_DISTRIBUTION_ID set), so the public URL is never set. page_refresh checks and publish_stages also read it. Fix: set the public URL from the site's configured public origin when it uses the shared edge, and give it to the content-actions function, which serves the preview. Verify live: stories preview show on the Arthur Samuel draft.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T12:23:33.659126Z",
+  "updated_at": "2026-12-12T12:23:33.659195Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
