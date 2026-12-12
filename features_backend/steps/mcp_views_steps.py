@@ -109,7 +109,8 @@ def exports_parse(context):
         for words in words_list:
             verb = BY_PATH[tuple(words.split())]
             assert verb.command.audience == STAFF, (view, words)
-            lines = [line[len("papyrus "):] for line in verb.examples if line.startswith(f"papyrus {words}")]
+            command_line_only = {f"--{flag}" for flag in verb.cli_flags.values()}   # a flag only the command line has (a file path) is not a word a view sends
+            lines = [line[len("papyrus "):] for line in verb.examples if line.startswith(f"papyrus {words}") and not command_line_only & set(line.split())]
             assert lines, f"{view}: {words} has no example line"
             assert all(isinstance(parse_command(tokenize(line)), Run) for line in lines), (view, words)
 

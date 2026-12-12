@@ -4,6 +4,7 @@ import { reviewAnswerScript } from "./review-answer";
 import { storyScript } from "./story";
 import { referenceScript } from "./reference";
 import { queueScript } from "./queue";
+import { uploadScript } from "./upload";
 
 const styles = `
 :root{color-scheme:light dark;
@@ -30,12 +31,18 @@ header{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:4px
 .notebox{margin-top:8px}.note,textarea{display:block;width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line2);border-radius:var(--radius);padding:8px 10px;resize:vertical;margin-top:8px}
 dl{display:grid;grid-template-columns:minmax(6rem,auto) 1fr;gap:4px 12px;margin:8px 0;font-size:var(--size-sm)}dt{color:var(--fg2)}dd{margin:0;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg2);padding:8px 10px;border-radius:var(--radius);font-size:var(--size-sm)}
 #status{min-height:1.4em;margin:4px 0;color:var(--fg2);font-size:var(--size-sm)}#extra h2{font-size:var(--size);margin:14px 0 4px}
+input[type=text],input[type=url]{display:block;width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line2);border-radius:var(--radius);padding:6px 10px}input:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px;padding:20px 14px;text-align:center;border:1.5px dashed var(--line2);border-radius:var(--radius-lg);background:var(--bg2);color:var(--fg2);overflow-wrap:anywhere}.drop.over{border-color:var(--ring);background:var(--bg3);color:var(--fg)}.drop strong{color:var(--fg)}
+.check{display:flex;align-items:center;gap:8px;margin-top:12px}.check input{accent-color:var(--ink);width:16px;height:16px;margin:0}.field{display:block;margin-top:10px}.field .label{display:block;margin-bottom:3px;color:var(--fg2);font-size:var(--size-sm)}
+.steps{list-style:none;margin:12px 0 6px;padding:0;display:grid;gap:8px}.steps li{display:flex;align-items:center;gap:8px;color:var(--fg2)}.steps li.active{color:var(--fg)}.steps li.done{color:var(--good)}.steps li.failed{color:var(--danger)}
+progress{display:block;width:100%;height:6px;accent-color:var(--ink)}.alert{display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:var(--danger)}.alert .icon{margin-top:2px}
+.spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.spin svg{animation:none}}
 body.compact{padding:8px 10px}body.compact main{max-width:none}body.compact .btn{padding:5px 10px}body.compact dl{grid-template-columns:1fr}body.compact .meta{flex-direction:column}
 `;
 
 const markup = `<main id="app" hidden><header><button id="back" hidden></button><h1 id="title"></h1><button id="refresh" hidden></button><button id="expand" hidden></button></header><p id="status" role="status" aria-live="polite"></p><section id="details" aria-label="Details"></section><section id="actions" aria-label="Actions"></section><section id="extra" aria-label="Additional information"></section><section id="queue" aria-label="Queue"></section></main>`;
 
-const script = [bridgeScript, reviewAnswerScript, recordScript, storyScript, referenceScript, queueScript].join("\n");
+const script = [bridgeScript, reviewAnswerScript, recordScript, storyScript, referenceScript, queueScript, uploadScript].join("\n");
 
 /** The app, one HTML page served as `ui://papyrus/app`: the bridge, then each view registers itself by name. It is a string in a module so the route bundles it with no file read. */
 export const appHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${styles}</style></head><body>${markup}<script>
