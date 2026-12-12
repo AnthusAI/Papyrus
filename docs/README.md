@@ -82,6 +82,7 @@ The specifications are grouped into 18 product areas, and each area has a chapte
 - [agent-rules-detail.md](agent-rules-detail.md): the full text behind each rule summarized in AGENTS.md.
 - [agent-briefs.md](agent-briefs.md): the wording to put in every agent brief, and the definition of done for an agent pull request.
 - [releasing.md](releasing.md): lockstep npm and PyPI releases with Semantic Release.
+- [ci-local-gate.md](ci-local-gate.md): the `ts` and `python` statuses computed on our own hardware: who posts them, the queue, starting the worker, sleep, break-glass and fork rules.
 - [distinctive-bump-plan.md](distinctive-bump-plan.md): staged bump of Distinctive Mark from Papyrus 5.73.0 to 5.130.2 (one index per table per stage, the 5.130 contract, post-bump steps).
 
 ## Layout and reader
