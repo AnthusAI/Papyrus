@@ -24,10 +24,17 @@
       "text": "Parked 2026-12-05 per Ryan ('Don't do it, just file it'): draft fix on branch fix/PPY-fd9fcb20-knowledge-snapshot-editor-lane, PR #2060 (converted to draft, not merged). Specs in features_backend/knowledge/knowledge-snapshot-editor-rebuild.feature pass locally.",
       "created_at": "2026-12-05T13:22:54.100537Z",
       "comment_type": "default"
+    },
+    {
+      "id": "9d1e0126-d540-4fd7-929c-366d1c6bd951",
+      "author": "home",
+      "text": "2026-12-12 PR triage: draft #2060 closed as stale (develop's CLI rewrite deleted command_usage.py and command_usage_generated.py, which it edits). Still wanted: port 'knowledge snapshot --newsroom' into the grammar. Branch fix/PPY-fd9fcb20-knowledge-snapshot-editor-lane kept.",
+      "created_at": "2026-12-12T07:34:13.949174Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-05T13:22:03.122658Z",
-  "updated_at": "2026-12-05T13:22:54.112274Z",
+  "updated_at": "2026-12-12T07:34:13.949497Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
