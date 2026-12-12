@@ -6,7 +6,7 @@ status yet. A pull request with no finished run is pending with its queue positi
 passing a required one, PPY-173f00), so it cannot merge until a run on that exact commit says so. Nothing here runs the suite; the worker
 (ci_worker.py) does, one run at a time.
 
-Order: pull requests into main first (the release), then the one updated longest ago. A pull request from a fork is never queued: its code
+Order: pull requests into main first (the release), then the one updated longest ago. A draft pull request is not queued either (it cannot merge, and it must not hold the one slot; marking it ready for review queues it). A pull request from a fork is never queued: its code
 never runs on our hardware (the fork task, PPY-f778d3, adds the explaining comment).
 
 Usage:  scripts/ci-queue status                 print the queue
@@ -67,6 +67,7 @@ class PullRequest:
     base_sha: str
     updated_at: str
     merge_sha: str | None
+    draft: bool = False
 
 
 def pull_requests(github) -> list[PullRequest]:
@@ -74,7 +75,7 @@ def pull_requests(github) -> list[PullRequest]:
     for pr in github.get_all("pulls?state=open"):
         found.append(PullRequest(
             number=pr["number"], head_sha=pr["head"]["sha"], head_repo=(pr["head"].get("repo") or {}).get("full_name", ""),
-            base_ref=pr["base"]["ref"], base_sha=pr["base"]["sha"], updated_at=pr["updated_at"], merge_sha=None,
+            base_ref=pr["base"]["ref"], base_sha=pr["base"]["sha"], updated_at=pr["updated_at"], merge_sha=None, draft=bool(pr.get("draft")),
         ))
     return found
 
@@ -103,7 +104,7 @@ def order(prs: list[PullRequest]) -> list[PullRequest]:
 
 def queue(github, repo: str) -> list[PullRequest]:
     """Pull requests of this repository that still need a result for their head commit, in the order they run."""
-    waiting = [pr for pr in same_repository(pull_requests(github), repo) if not is_finished(current_statuses(github, pr.head_sha))]
+    waiting = [pr for pr in same_repository(pull_requests(github), repo) if not pr.draft and not is_finished(current_statuses(github, pr.head_sha))]
     return order(waiting)
 
 
