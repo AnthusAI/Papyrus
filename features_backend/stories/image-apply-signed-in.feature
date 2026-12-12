@@ -97,7 +97,7 @@ Feature: Put a picture on a Story with sign-in only
     And the image function's role may write only "media/assets/" and the candidate prefix
 
   Scenario: The image function may ask whether a media key is free
-    A key that is not there answers 403 to a role that cannot list the bucket, and the first apply of a picture failed with "Forbidden" on HeadObject (PPY-3ff949).
+    A key that is not there answers 403 to a role that cannot list the bucket, so the image function may list the bucket and a free key reads as free.
     Then the image function's role may list the media bucket, so a key that holds nothing answers "not found"
     And the image function's role reads every key apply reads
 
