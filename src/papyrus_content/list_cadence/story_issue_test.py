@@ -173,3 +173,13 @@ def test_an_entry_rated_under_the_floor_after_approval_is_taken_out_and_the_issu
     row = site.row()
     assert row.get("approvedVersion") is None and "slow-water" not in site.deliveries.text(row) and "tide-tables" in site.deliveries.text(row)
     assert [record["kind"] for record in site.assembly.removed(site.lineage)] == ["below_floor"]
+
+
+def test_two_stories_of_one_source_are_one_entry_the_first_eligible_wins_and_the_other_is_said_to_be_a_duplicate():
+    site = Site()
+    groups = {"tide-tables": "reference-1", "tide-tables-again": "reference-1", "slow-water": "reference-2"}
+    picks = [Pick(story=name, url=f"https://machines.example/{name}", blurb=f"[{name}](https://machines.example/{name}) About.", stars=4) for name in groups]
+    filled = site.assembly.fill(site.lineage, picks, by="assembler", now=BEFORE_LOCK, groups=groups)
+    assert filled.added == ["tide-tables", "slow-water"] and filled.left_out == {"tide-tables-again": "a duplicate of tide-tables, which is in the issue"}
+    later = site.assembly.fill(site.lineage, picks[:2], by="assembler", now=BEFORE_LOCK, groups=groups)   # a later run offers the twin again: still not added
+    assert later.added == [] and "tide-tables-again" in later.left_out and "duplicate" in later.left_out["tide-tables-again"]

@@ -89,6 +89,8 @@ class Services:
     stars: Callable[[Sequence[str]], Mapping[str, int]]
     account_id: str
     edit_settings: Callable[[], Mapping[str, Any]] = lambda: {}
+    #: ``lineages -> {lineage: its same-story group}``: a Story in no group is left out of the answer. The first eligible Story of a group is the issue's, and the others are left out as duplicates.
+    groups: Callable[[Sequence[str]], Mapping[str, str]] = lambda lineages: {}
 
 
 @dataclass
@@ -170,7 +172,8 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
         delivery = _issue_delivery(services.announcements, announcement, services.account_id)
         held = [slot["story"] for slot in assembly.slots(delivery["id"])]
         picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
-        filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now)
+        filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
+                               groups=services.groups([*held, *(pick.story for pick in picks)]))
         done.append(_result(services, list_id, key, delivery, filled, by=by, now=now))
     return done
 
@@ -192,7 +195,8 @@ def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id:
         if not under:
             return ListRun(list_id, issue=key, delivery=delivery["id"], note=APPROVED_WAITS, code="approved")
         picks = []
-    filled = assembly.fill(lineage, picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now)
+    filled = assembly.fill(lineage, picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
+                           groups=services.groups([*held, *(pick.story for pick in picks)]))
     if filled.saved is not None and filled.saved.status == DROPPED:
         return ListRun(list_id, issue=key, delivery=delivery["id"], note=filled.saved.reason or "", code="dropped")
     delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
@@ -311,7 +315,21 @@ def default_services(environ: Mapping[str, str]) -> Services:
     functions = Functions(client)
     deliveries = Deliveries(client, timers=site_delivery_timers(environ, client))
     return Services(state=lambda: settings.read(tenant), announcements=Announcements(client, deliveries), qualified=qualified,
-                    stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in lineages}, account_id=tenant, edit_settings=functions.read)
+                    stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in lineages}, account_id=tenant, edit_settings=functions.read,
+                    groups=lambda lineages: story_groups(client, lineages))
+
+
+def story_groups(client: Any, lineages: Sequence[str]) -> dict[str, str]:
+    """``{Story: group}`` for Stories based on the same source: the group is the smallest Reference a Story is ``based_on`` (one indexed read of the Story's links each). Stories based on no
+    Reference are in no group. Two Stories on one source are one story, and the issue carries the first."""
+    from papyrus_content.story_reporting import BASED_ON, story_references
+
+    found = {}
+    for lineage in dict.fromkeys(lineages):
+        sources = sorted(str(link["referenceLineageId"]) for link in story_references(client, lineage) if link.get("role") == BASED_ON and link.get("referenceLineageId"))
+        if sources:
+            found[lineage] = sources[0]
+    return found
 
 
 def policy_rung_of(run: Any) -> Callable[[str], str]:

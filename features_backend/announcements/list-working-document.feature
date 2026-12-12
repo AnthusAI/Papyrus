@@ -136,3 +136,20 @@ Feature: One working document per list: an issue Story or the Delivery
     Then the working document does not hold "slow-water"
     And the issue is a draft again, not approved
     And the working document records that the floor removed "slow-water"
+
+  Scenario Outline: Two Stories of one source are one entry
+    Given a weekly list whose working document is the "<document>"
+    And these Stories qualify for the list
+      | story             | stars |
+      | tide-tables       | 4     |
+      | tide-tables-again | 4     |
+    And "tide-tables" and "tide-tables-again" are based on the same source
+    When the assembler runs
+    Then the working document holds "tide-tables"
+    And the working document does not hold "tide-tables-again"
+    And the list run left out "tide-tables-again", saying "a duplicate of tide-tables, which is in the issue"
+
+    Examples:
+      | document |
+      | story    |
+      | delivery |

@@ -82,7 +82,8 @@ def qualified(context):
 def _run(context, now=NOW):
     ratings = getattr(context, "wd_ratings", {})
     services = assembler.Services(state=lambda: ListState(1, context.wd_lists), announcements=context.announcements, qualified=lambda since: list(context.wd_qualified),
-                                  stars=lambda lineages: {name: ratings.get(name, 4) for name in lineages}, account_id="site-one")
+                                  stars=lambda lineages: {name: ratings.get(name, 4) for name in lineages}, account_id="site-one",
+                                  groups=lambda lineages: {name: "source-1" for name in lineages if name in getattr(context, "wd_same_source", ())})
     return assembler.assemble(services, policy_rung=lambda list_id: "prepare", now=now)
 
 
@@ -261,3 +262,13 @@ def rated(context, story, stars):
 def floor_removed(context, story):
     record = next(record for record in _assembly(context).removed(_doc_id(context)) if record["story"] == story)
     assert record["kind"] == "below_floor", record
+
+
+@given('"{first}" and "{second}" are based on the same source')
+def same_source(context, first, second):
+    context.wd_same_source = (first, second)
+
+
+@then('the list run left out "{story}", saying "{why}"')
+def run_left_out(context, story, why):
+    assert context.wd_done[0].left_out[story] == why, context.wd_done[0].left_out
