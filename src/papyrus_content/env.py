@@ -197,6 +197,26 @@ def storage_bucket_from_amplify_outputs(filepath: str | Path | None = None) -> s
     return found if found or filepath else site_published("media_bucket")
 
 
+def vector_index_arn() -> str:
+    """The site's knowledge vector index ARN, resolved one way for the hosted tools and the command line: the function's own environment
+    (PAPYRUS_S3_VECTOR_INDEX_ARN), else the outputs file that belongs to the site in use, else (signed in, or the operator named the site) the ARN the
+    site publishes in its site file. Empty when none is known."""
+    found = (os.environ.get("PAPYRUS_S3_VECTOR_INDEX_ARN") or "").strip()
+    if found:
+        return found
+    path = amplify_outputs_path()
+    if path.exists():
+        try:
+            parsed = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            parsed = None
+        if isinstance(parsed, dict) and outputs_belong_to_selection(parsed):
+            found = (((parsed.get("custom") or {}).get("knowledgeQuery") or {}).get("s3VectorIndexArn") or "").strip()
+            if found:
+                return found
+    return (site_published("vector_index_arn") or "").strip()
+
+
 def _storage_bucket_from_file(filepath: str | Path | None) -> str | None:
     path = Path(filepath) if filepath else amplify_outputs_path()
     if not path.is_absolute():
