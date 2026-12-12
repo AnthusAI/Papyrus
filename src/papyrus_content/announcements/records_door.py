@@ -38,16 +38,10 @@ def _index_allowed(name: str) -> bool:
     return name in INDEXES
 
 
-def handle(client: Any, request: Mapping[str, Any], story_saver: Callable[..., None] | None = None) -> dict[str, Any]:
-    """Run one call of the authoring client. ``request`` is ``{"method", "args", "kwargs"}``; the answer is ``{"result": ...}``. The one call that is not the client's is ``issueStorySave``
-    (``issue_story_door``): the atomic write of an issue Story, which only the function that holds the Item tables can make; ``story_saver`` is that write."""
+def handle(client: Any, request: Mapping[str, Any]) -> dict[str, Any]:
+    """Run one call of the authoring client. ``request`` is ``{"method", "args", "kwargs"}``; the answer is ``{"result": ...}``."""
     method = request.get("method")
     args, kwargs = list(request.get("args") or []), dict(request.get("kwargs") or {})
-    if method == "issueStorySave":
-        if story_saver is None:
-            raise DoorRefused("This function writes no issue Story through the records door.")
-        story_saver(client, *args)
-        return {"result": None}
     if method not in METHODS:
         raise DoorRefused(f"The records door has no call {method!r}.")
     if method in RECORD_METHODS and (not args or args[0] not in MODELS):

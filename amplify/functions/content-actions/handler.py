@@ -1453,6 +1453,24 @@ def metered_caller(event: dict) -> tuple[str, bool]:
     return f"lambda:content-actions:{event.get('fieldName') or 'unknown'}", False
 
 
+def issue_story_save_action(arguments, identity):
+    """The atomic write of an issue Story's next version, asked by the shared procedure runner (which holds no site table) with its IAM role. Only an IAM principal of this function's own
+    account may ask (``announcements.actions.is_operator_of_this_account``); a stale version is answered as ``{"ok": false, "error": "stale_version"}``."""
+    from papyrus_content.announcements.actions import is_operator_of_this_account
+    from papyrus_content.announcements.issue_story_door import save
+
+    account = (INVOKED_FUNCTION_ARN or "").split(":")[4] if INVOKED_FUNCTION_ARN and INVOKED_FUNCTION_ARN.count(":") >= 4 else None
+    if not is_operator_of_this_account(identity, account):
+        raise PermissionError("Only the site's own procedure runner writes an issue Story through this field.")
+    try:
+        save(authoring_client(), arguments["lineage"], arguments["expected"], arguments["record"], arguments["expectedUpdatedAt"])
+    except ValueError as stale:
+        if str(stale).startswith("stale_version"):
+            return {"ok": False, "error": "stale_version", "message": str(stale)}
+        raise
+    return {"ok": True}
+
+
 def handler(event, context=None):
     """One metered run per invocation: its AppSync requests are counted and summarised in one ``papyrus_request_summary`` log line (docs/request-meter.md)."""
     global INVOKED_FUNCTION_ARN, INVOCATION_ENDS_AT
@@ -1527,6 +1545,8 @@ def _handle_field(event):
                 return correct_reference_capture(client, arguments, event.get("identity") or {})
             except CurationError as error:
                 return {"ok": False, "errors": [{"code": "correction-rejected", "message": str(error)}]}
+        if field == "issueStorySave":   # the runner's write of an issue Story (announcements/issue_story_door.py): an operator of this account only
+            return issue_story_save_action(arguments, event.get("identity") or {})
         if field == "deriveMarkus":
             return derive_markus_action(arguments)
         if field == "storyCommand":
@@ -1573,8 +1593,7 @@ def _handle_field(event):
         if field == "requestStagingBuild":
             return request_staging_build_action()
         if field == RECORDS_DOOR_FIELD:   # a plugin's Lambda cannot be granted the Announcement and Delivery models, so it asks this function, which is (announcements/records_door.py)
-            from papyrus_content.announcements.issue_story_door import save as save_issue_story
-            return handle_records_door(authoring_client(), arguments, story_saver=save_issue_story)
+            return handle_records_door(authoring_client(), arguments)
     except PublishError as error:
         return failure_response(error)
     raise ValueError(f"Unsupported field {field}")

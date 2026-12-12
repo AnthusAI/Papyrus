@@ -185,8 +185,8 @@ class Deliveries:
 
     @property
     def documents(self) -> Any:
-        """The store of the issue Stories a Delivery may be rendered from (``issue_story.StoryVersions``): the one given, else the runner's, which writes through the site's content-actions function
-        (``issue_story_door.runner_documents``) and stops, in words, when the run does not name it. There is no other way to write an issue Story from here."""
+        """The store of the issue Stories a Delivery may be rendered from (``issue_story.StoryVersions``): the one given, else the runner's, which writes through the site's ``issueStorySave`` mutation
+        (``issue_story_door.runner_documents``). There is no other way to write an issue Story from here."""
         if self._documents is None:
             from .issue_story_door import runner_documents
 

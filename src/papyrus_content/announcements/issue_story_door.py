@@ -1,20 +1,20 @@
 """How an issue Story is written from the shared procedure runner (PPY-2c29e5).
 
 The runner holds no site table: the Item and Story-activity tables are each site's own, and the one function that holds them and their grants is the site's ``content-actions``. So the issue
-Story's atomic write is a call of the records door (``records_door``, method ``issueStorySave``): ``save`` is the function's side, ``through_door`` the runner's. The door opens this one call
-for this one kind of Story: the lineage must be an issue Story's (``issue_story.issue_lineage``), and the write is ``persist_agent_story_version``'s own transaction, conditional on the
+Story's atomic write is the site's ``issueStorySave`` mutation, which the runner signs with its role, as it does every field it asks of a site (its ``appsync:GraphQL`` grant already covers each
+site's Mutation fields: no runner environment or IAM changes). ``save`` is the function's side, ``through_graphql`` the runner's. The field opens this one write for this one kind of Story: the lineage must be an issue Story's (``issue_story.issue_lineage``), and the write is ``persist_agent_story_version``'s own transaction, conditional on the
 version the writer read. A stale version comes back as ``ValueError("stale_version...")``, the answer ``save_story_version`` expects of an atomic write.
 """
 from __future__ import annotations
 
+import json
 import os
 from typing import Any, Callable, Mapping
 
 from .records import RecordError
 
-METHOD = "issueStorySave"
 ISSUE_PREFIX = "content-item-roundup-"   # issue_story.issue_lineage("roundup:<list>:<period>")
-FUNCTION_VARIABLE = "PAPYRUS_CONTENT_ACTIONS_FUNCTION"
+MUTATION = "mutation IssueStorySave($input: AWSJSON!) { issueStorySave(input: $input) }"
 
 
 def save(client: Any, lineage: str, expected: str, record: Mapping[str, Any], expected_updated_at: str, environ: Mapping[str, str] | None = None, dynamodb: Any = None) -> None:
@@ -34,39 +34,23 @@ def save(client: Any, lineage: str, expected: str, record: Mapping[str, Any], ex
     persist_agent_story_version(client, item, dynamodb, lineage, expected, expected_updated_at, dict(record), activity_table=activity, media_table=env.get("PAPYRUS_MEDIA_ASSET_TABLE", ""))
 
 
-def through_door(invoke: Callable[[dict[str, Any]], Mapping[str, Any]]) -> Callable[[str, str, dict[str, Any], str], None]:
-    """The runner's side: the ``persist`` of ``issue_story.StoryVersions``, as one call of the door."""
+def through_graphql(client: Any) -> Callable[[str, str, dict[str, Any], str], None]:
+    """The runner's side: the ``persist`` of ``issue_story.StoryVersions``, as the site's ``issueStorySave`` mutation, signed with the runner's role (the same way it asks the announcements function
+    for the settings). A stale answer becomes the ``ValueError("stale_version...")`` ``save_story_version`` expects of an atomic write; any other refusal is raised in words."""
     def persist(lineage: str, expected: str, record: dict[str, Any], expected_updated_at: str) -> None:
-        try:
-            invoke({"method": METHOD, "args": [lineage, expected, record, expected_updated_at], "kwargs": {}})
-        except Exception as refused:   # noqa: BLE001 - the door's refusal arrives as whatever the invocation raises; only the stale-version answer is translated
-            if "stale_version" in str(refused):
-                raise ValueError("stale_version: The current Story changed; reload it before saving.") from refused
-            raise
+        payload = {"lineage": lineage, "expected": expected, "record": record, "expectedUpdatedAt": expected_updated_at}
+        answer = client.graphql(MUTATION, {"input": json.dumps(payload)}).get("issueStorySave")
+        result = json.loads(answer) if isinstance(answer, str) else (answer or {})
+        if result.get("ok"):
+            return
+        if result.get("error") == "stale_version":
+            raise ValueError("stale_version: The current Story changed; reload it before saving.")
+        raise RecordError(str(result.get("message") or result.get("error") or "The site refused to write the issue Story."))
     return persist
 
 
-def runner_documents(client: Any, environ: Mapping[str, str] | None = None, lambda_client: Any = None):
-    """The issue Stories' versions as the runner writes them: through the site's content-actions function, named by ``PAPYRUS_CONTENT_ACTIONS_FUNCTION``. A run that does not name it stops."""
-    import json
-
+def runner_documents(client: Any):
+    """The issue Stories' versions as the runner writes them: through the site's ``issueStorySave`` mutation, with the client the run already has."""
     from .issue_story import StoryVersions
-    from .records_door import FIELD
 
-    env = os.environ if environ is None else environ
-    function = (env.get(FUNCTION_VARIABLE) or "").strip()
-    if not function:
-        raise RecordError(f"An issue Story is written through the site's content-actions function: set {FUNCTION_VARIABLE} for this run.")
-    if lambda_client is None:
-        import boto3
-
-        lambda_client = boto3.client("lambda")
-
-    def invoke(request: dict[str, Any]) -> Mapping[str, Any]:
-        answer = lambda_client.invoke(FunctionName=function, Payload=json.dumps({"fieldName": FIELD, "arguments": request}).encode())
-        body = json.loads(answer["Payload"].read() or "null")
-        if answer.get("FunctionError") or (isinstance(body, dict) and body.get("errorMessage")):
-            raise RecordError(str((body or {}).get("errorMessage") or "The records door refused the call."))
-        return body
-
-    return StoryVersions(client, through_door(invoke))
+    return StoryVersions(client, through_graphql(client))
