@@ -23,6 +23,7 @@ GROUP = Group("system", "System & Navigation", "Deployments, costs and site sett
     "account": "The AWS account definition: plan, apply and the stacks file.",
     "newsroom": "Holding a newsroom for a move: refuse every write, then lift the hold.",
     "authority": "The record of what ran on delegated authority: merges, local change sets, allowed-changes edits and policy changes.",
+    "release": "What to prove on a live site after a release.",
     # --- end operator and session groups ---
 }, cli_migrated=True)
 
@@ -130,6 +131,11 @@ OPERATOR_AND_SESSION_VERBS: tuple[Verb, ...] = (
             examples=("papyrus system authority digest --since 24h", "papyrus system authority digest --since 2026-12-12T08:00:00Z --json"),
             sub_noun="authority", lane=OPERATOR_WRITE, writes=False, note="", before_site_checks=True,
             options={"since": TEXT, "repo": TEXT, "no-local": SWITCH, "json": SWITCH}, required=("since",)),
+    wrapped("system", "verify", "papyrus.operator.release_verify:verify_command", "Inspect", "Run the post-release checks; print pass, fail or manual.",
+            f"Run the checks of infra/pipeline/post-release-checks.yaml against the live sites and print pass, fail or manual with evidence for each; exits 1 when one fails. {OPERATOR} "
+            "It reads only: it changes nothing. --site limits it to one site's checks, --since-version to the checks for changes released in that version or later.",
+            examples=("papyrus --auth iam system release verify --site newsroom.machines-on-machines.anth.us",), sub_noun="release", lane=OPERATOR_WRITE, writes=False, note="",
+            before_site_checks=True, options={"site": TEXT, "since-version": TEXT, "checks": TEXT, "json": SWITCH}),
     wrapped("system", "hold", "papyrus_content.newsroom_hold_commands:newsroom_hold_command", "Operate", "Hold a newsroom for a move, lift the hold, or say whether it is held.",
             "Put a newsroom on hold (hold on), lift it (hold off) or report it (hold status). While it is held every write to the backend's tables and buckets is refused with a plain message "
             "and reading and the public pages keep working; the console shows a banner. Works on any release, because the hold is a Deny statement set from outside the stack. "

@@ -3,7 +3,7 @@
   "title": "Every checklist step up to the publish request has an automation (outline, editor review, four reviews, Concepts, related content, illustration, rating)",
   "description": "Item 3. These steps have nothing running them, so stories skip them. Must follow the agreed design in epic PPY-959e41 (eight defaults approved 2026-11-08). Stop and ask Ryan before changing it.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -70,10 +70,17 @@
         "model": "claude-sonnet-5-5",
         "name": "distinctive lead"
       }
+    },
+    {
+      "id": "b9d387a7-f76b-4484-8b8a-c8ec1fe2abf3",
+      "author": "home",
+      "text": "Partly done: PRs #2577 (57879f94f), #2578 (3a09552c9), #2580 (d142cd5cf), merged to develop: assignment, research and outline recorded, publish request shows suggested stars, agent closes steps it did. Left: Distinctive-web stage bot and bump, concepts, related content and rating suggestion running as stages, and illustration (PPY-579260).",
+      "created_at": "2026-12-12T14:58:44.356733Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-12T06:24:51.666199Z",
-  "updated_at": "2026-12-12T08:10:54.585545Z",
+  "updated_at": "2026-12-12T14:58:44.592189Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
