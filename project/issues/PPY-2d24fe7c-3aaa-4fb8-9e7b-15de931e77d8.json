@@ -3,17 +3,25 @@
   "title": "Per-site freshness alerts: published work not live within an hour, or the projection dead-letter queue grows",
   "description": "**Why (Ryan, 2026-12-11; Fable risk 3, 'Production breaks and nobody is told').** Machines on Machines listing rebuilds failed from about 6:45 AM to 12:19 PM ET before a session noticed; its projection dead-letter queue holds 600+ tasks; nothing alarmed.\n\n**Build.** In the engine's site backend, for every site with an s3-projection publication:\n- A schedule every 15 minutes asks content-actions for a freshness check. It reads the publish-job ledger in the projection lock table by key only (the site's build queue and the item-pages pass; GetItem, no scan, no AppSync) and writes one embedded metric, Papyrus/Projection UnbuiltPublishMinutes (FunctionName): how long the oldest published work has waited for its pages without progress. A quiet site (no job waiting) reports 0, so it never alarms.\n- Alarm PublishedPagesBehindAlarm: that metric >= 60 minutes.\n- Alarm ProjectionDeadLetterGrowthAlarm: any message sent to the projection dead-letter queue in the last hour (it alarms on growth, not depth, so an old backlog does not hold it in ALARM).\n- The scheduled-publishing dead-letter alarm already exists (any message waiting).\n- Triage notes for all three in infra/monitoring/alarm-catalog.yaml.\n\n**Delivery.** No alarm actions: the operator listener in papyrus-monitoring hears every alarm in papyrus-production and emails the operator. The SNS email path (PPY-f66e91) is untouched.\n\n**Limit.** Sites in other AWS accounts get the alarms, but no listener hears them there.\n\nGherkin: features_backend/platform/site-freshness-alerts.feature.",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
   "parent": "PPY-4d1143fa-c8a4-49ea-8e21-e769600633b7",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6f5dd89b-64e3-448c-bf0b-12135e12457f",
+      "author": "home",
+      "text": "Merged to develop 2026-12-11: PR #2551, merge commit 290a50c. Real tests run 48914075065: ts and python passed. Not released. Live on a dedicated site with its next pin bump and release; catalog notes with the next papyrus-monitoring release.",
+      "created_at": "2026-12-12T02:08:16.199236Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T23:31:14.214449Z",
-  "updated_at": "2026-12-11T23:31:16.282369Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T02:08:16.610053Z",
+  "closed_at": "2026-12-12T02:08:16.609735Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
