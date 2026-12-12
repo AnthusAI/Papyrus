@@ -76,6 +76,14 @@ export const IMAGE_SERVICE_MEDIA_PREFIX = "media/assets/";
 export const IMAGE_SERVICE_MEDIA_ACTIONS = ["s3:GetObject", "s3:PutObject"];
 
 /**
+ * Seeing what a media key holds is a HeadObject on a key that is usually not there yet. S3 answers a missing key with 404 only to a caller that may list the bucket, and with 403 to one that
+ * may not, so without this grant every first apply of a picture failed with `HeadObject: Forbidden` (PPY-382e33, found live on Machines on Machines after 6.14.1). S3 does not give a HeadObject
+ * check the `s3:prefix` that a list call carries, so the grant cannot be narrowed to `media/assets/` by a prefix condition; it names the bucket and nothing else, lists no object contents, and
+ * every read and write stays on the two prefixes above.
+ */
+export const IMAGE_SERVICE_BUCKET_LIST_ACTIONS = ["s3:ListBucket"];
+
+/**
  * What apply needs to save the Story's next version in one conditional transaction, handed in by the site backend, which owns the tables, the Story activity table and the sign-in client
  * ids: the same wiring the stories commands have in content-actions, so the two never differ.
  */
@@ -113,6 +121,13 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
       effect: Effect.ALLOW,
       actions: IMAGE_SERVICE_MEDIA_ACTIONS,
       resources: [`${bucket.bucketArn}/${IMAGE_SERVICE_MEDIA_PREFIX}*`],
+    }),
+  );
+  lambda.addToRolePolicy(
+    new PolicyStatement({
+      effect: Effect.ALLOW,
+      actions: IMAGE_SERVICE_BUCKET_LIST_ACTIONS,
+      resources: [bucket.bucketArn],
     }),
   );
   if (storyWriting) storyWriting(lambda);
