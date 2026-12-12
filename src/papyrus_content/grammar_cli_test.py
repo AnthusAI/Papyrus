@@ -517,7 +517,8 @@ def test_a_remaining_editorial_group_lists_every_verb(group, form):
     assert status == 0
     for verb in GRAMMAR:
         if verb.noun == group:
-            assert f"  {verb.verb}" in out, (group, verb.verb)
+            shown = " ".join(word for word in (verb.sub_noun, verb.verb) if word)   # a verb under a sub-noun is listed as "<sub-noun> <verb>" (ideas leads list)
+            assert f"  {shown}" in out, (group, shown)
 
 
 def test_stories_backfill_reference_links_is_refused_without_aws_credentials(monkeypatch):

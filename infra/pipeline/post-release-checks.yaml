@@ -1,0 +1,77 @@
+# Post-release checks: what to prove on a live site after a release, so "verify after deploy" is not left in chat.
+# Run by the release owner after every release: `papyrus --auth iam system release verify [--site S] [--since-version V]`.
+#
+# Every check is read-only. Fields:
+#   id          unique, stable.
+#   site        a site name (as in `papyrus --site NAME`) or `all` (not tied to one site: runs once).
+#   proves      the pull requests or issues the check proves.
+#   since_version  optional: the first Papyrus version that carries the change; `--since-version V` skips checks older than V.
+#   kind        how the check is judged:
+#     exit_within      run `command`; pass when it exits 0 within `max_seconds`.
+#     output_contains  run `command`; pass when it exits 0 and its output contains `text`.
+#     output_lacks     run `command`; pass when it exits 0 and its output does not contain `text`.
+#     logs_absent      read CloudWatch Logs groups starting with `log_group_prefix` for the last `hours`; pass when no event matches `pattern`.
+#     manual           a person judges it. `command`, when present, is run and its output is shown as evidence; the verdict stays manual.
+#   command     a papyrus CLI line (`{site}` is replaced by the site) or, for manual checks, an evidence command.
+#   pass        what "pass" means, in words (printed with the result).
+checks:
+  - id: issue-story-save-authorized
+    site: all
+    proves: ["#2622", "#2627"]
+    kind: manual
+    pass: AppSync authorizes the issueStorySave mutation for the runner and the image service. There is no read-only probe (a call would write a Story), so check the deployed schema's authorization for it and the first runner or image-service save after the release.
+    command: papyrus --auth iam system deployments show
+
+  - id: mom-announcements-list-fast
+    site: newsroom.machines-on-machines.anth.us
+    proves: ["#2628"]
+    kind: exit_within
+    command: papyrus --site {site} announcements history list
+    max_seconds: 25
+    pass: The Announcements list loads, exit 0, in under 25 seconds.
+
+  - id: anthus-fact-check-verbs-hosted
+    site: anth.us
+    proves: ["#2620"]
+    kind: output_contains
+    command: papyrus --site {site} help
+    text: stories citations worklist
+    pass: "`stories citations worklist` is listed in the site's help."
+
+  - id: distinctive-ttab-monitor-not-partial
+    site: distinctive-mark.com
+    proves: ["#2572"]
+    kind: manual
+    command: papyrus --site {site} monitors list --section runs
+    pass: The Distinctive TTAB monitor's next daily check after the release is not "partial". Look for the first run after the release in the runs shown.
+
+  - id: distinctive-ttab-procedure-fast
+    site: distinctive-mark.com
+    proves: ["#2618"]
+    kind: exit_within
+    command: papyrus --site {site} procedures show distinctive.ttab
+    max_seconds: 25
+    pass: "`procedures show distinctive.ttab` answers, exit 0, in under 25 seconds."
+
+  - id: mom-agentcore-no-access-denied
+    site: newsroom.machines-on-machines.anth.us
+    proves: ["MoM AgentCore runtime permissions"]
+    kind: logs_absent
+    log_group_prefix: /aws/bedrock-agentcore/runtimes/papyrus_agent_runtime-
+    pattern: AccessDenied
+    hours: 24
+    pass: No AccessDenied event in the AgentCore runtime log groups in the last 24 hours.
+
+  - id: story-leads-file-written
+    site: all
+    proves: ["#2588"]
+    kind: manual
+    command: papyrus ideas leads list
+    pass: ideas/leads/current.json exists and its producedAt is after the release; the router has run since. Read the leads list shown, run against the site you are verifying (--site S).
+
+  - id: item-url-style-builds
+    site: all
+    proves: ["#2610"]
+    kind: manual
+    command: papyrus --auth iam system deployments show
+    pass: The first Distinctive and Shipped builds after their bump do not fail on itemUrlStyle. Read each site's latest build job above.
