@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "9cf2a687-6a10-4be9-9441-f8f397b362e8",
+  "issue_id": "PPY-cd3a78b9-5ccc-4896-8c77-c7c978a03eeb",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T06:53:18.747Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "topics.show, topics.members and save a topic",
+        "to": "Save and accept a topic"
+      },
+      "description": {
+        "from": "Follow-up calls fetch detail only when asked; saving gives a stable id that an editor can accept.",
+        "to": "Milestone 6 of PPY-2bb2a9 (parked). Blocked by PPY-38e8f3. `topics show` and `topics members` moved to PPY-db5dfc.\n\nAs an editor, I want to accept a topic I trust so it gets a stable identity and can be shown to readers.\n\nScope:\n- `papyrus topics accept TOPIC` (CLI and MCP): makes the topic a Concept through the existing proposals flow, with the topic's members linked to it. An existing Concept can be named instead of creating one.\n- The accepted topic's identity carries across refreshes through Biblicus `topic-identity`; its label is the Concept's name from then on.\n- A topic nobody accepted stays only in the analysis file: no SemanticNode.\n- Only a person's acceptance counts; an agent may suggest.\n\n```gherkin\nFeature: Save and accept a topic\n\n  Scenario: Accepting a topic makes a Concept\n    When an editor accepts a topic over MCP\n    Then a Concept exists with a stable id and the topic's members linked to it\n\n  Scenario: The accepted topic keeps its identity\n    When the default analysis is refreshed\n    Then the matching topic carries the Concept and its name\n\n  Scenario: An agent can only suggest\n    When an agent asks to accept a topic\n    Then a suggestion is recorded for a person to confirm and no Concept is created\n```"
+      }
+    }
+  }
+}

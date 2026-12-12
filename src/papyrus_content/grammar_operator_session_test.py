@@ -140,7 +140,7 @@ def test_the_hosted_papyrus_tool_serves_figures_show_design_system(monkeypatch):
     monkeypatch.setattr(design_system_cli, "describe_stored", lambda item, guide=False: DESIGN)
     staff = command_runner.StaffReads(client=object())
     result = command_runner.run_command(command_runner.Principal("staff", "ada", is_operator=False), "figures design show", {}, staff=staff)
-    assert result["designSystem"] == DESIGN and "download-design-system" in result["next"]
+    assert result["designSystem"] == DESIGN and "next" not in result   # what to do next is hints, which follow the caller's surface
     none = command_runner.run_command(command_runner.Principal("staff", "ada", is_operator=False), "figures design show", {"version": 9}, staff=staff)
     assert none["designSystem"] is None
 
@@ -156,9 +156,9 @@ def test_the_hosted_papyrus_tool_and_the_command_line_both_serve_the_design_syst
     tool = configured_tool(command_runner.Principal("staff", "x", is_agent=True), "papyrus", {"command": "figures design show"}, staff=staff)
     assert tool["ok"] is True and tool["result"]["designSystem"] == DESIGN
     status, out, _ = run("figures", "design", "show", client=object())
-    assert status == 0 and out.splitlines() == design_system_cli.show_lines(DESIGN)
+    assert status == 0 and [line for line in out.splitlines() if not line.startswith("hint\t")] == design_system_cli.show_lines(DESIGN)
     status, out, _ = run("figures", "design", "show", "--json", client=object())
-    assert json.loads(out) == tool
+    assert json.loads(out)["result"] == tool["result"]   # the same answer; the hints differ by surface (a command-line step is words for a person over MCP)
 
 
 def test_show_design_system_prints_the_lines_it_always_printed():
@@ -167,7 +167,7 @@ def test_show_design_system_prints_the_lines_it_always_printed():
     lines = show_lines(DESIGN)
     assert lines[0] == "figures\tdesign-show\tpub\tversion 2\titem-2"
     assert "figures\tdesign-show\tfonts\tfonts/D.ttf (10 bytes)" in lines and "figures\tdesign-show\tsettings\trequireDarkFigures = true" in lines
-    assert lines[-1].startswith("figures\tdesign-show\tnext\t") and "papyrus figures download-design-system DIR" in lines[-1]
+    assert not [line for line in lines if line.startswith("figures\tdesign-show\tnext\t")]   # the hint lines say what to do next
     assert show_lines(None) == [NONE_SAYS] and "papyrus figures publish-design-system DIR --reason TEXT" in NONE_SAYS
 
 

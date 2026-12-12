@@ -113,3 +113,13 @@ Feature: The stories group on the unified grammar
     Given a checkout of a site that offers the types "article" and "post"
     When the editor creates a Story of type "essay" and updates a Story to type "essay"
     Then both are refused naming the types the site offers and nothing is sent to the site
+
+  Scenario: Listing Stories takes any type the site offers
+    Given a checkout of a site that offers the types "release" and "article"
+    When the editor lists the Stories of the type "release"
+    Then the list is not refused for its type
+
+  Scenario: Listing and searching refuse a type the site does not offer
+    Given a checkout of a site that offers the types "release" and "article"
+    When the editor lists Stories of type "essay" and searches Stories of type "essay"
+    Then both are refused naming the types the site offers and nothing is sent to the site

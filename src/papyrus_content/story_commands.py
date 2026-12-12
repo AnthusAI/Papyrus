@@ -877,10 +877,8 @@ def stories_fact_check(flags: list[str]) -> None:
     on the version and closes the step, with the supporting lines in the step's note. --dry-run checks and records nothing."""
     import yaml
 
-    from .record_helpers import to_aws_json
-    from .story_checklist import ACTOR_AGENT, ACTOR_PERSON, ChecklistError, set_step
-    from .story_citation_check import CITATION_CHECK_METADATA_KEY, CitationCheckError, citation_entries_of_metadata, step_note, verify_citation_check, worklist
-    from .story_reporting import current_story_version
+    from .story_checklist import ACTOR_AGENT, ACTOR_PERSON
+    from .story_citation_check import CitationCheckError, check_and_record, story_version_facts, worklist
 
     options = parse_options(flags)
     lineage_id = _required_option(options, "story")
@@ -889,10 +887,7 @@ def stories_fact_check(flags: list[str]) -> None:
     answers_path = normalize_string(options.get("record"))
     client, _ = create_authoring_client()
     version = _story_version_to_check(client, lineage_id, version_number)
-    metadata = json.loads(version.get("metadata") or "{}") if isinstance(version.get("metadata"), str) else dict(version.get("metadata") or {})
-    entries = citation_entries_of_metadata(metadata)
-    body = version.get("bodyMarkus") or ""
-    number = int(version.get("versionNumber") or 1)
+    _, entries, body, number = story_version_facts(version)
 
     if answers_path is None:
         work = worklist(lineage=lineage_id, version_id=version["id"], version_number=number, body=body, entries=entries)
@@ -916,8 +911,8 @@ def stories_fact_check(flags: list[str]) -> None:
     agent = normalize_string(options.get("agent"))
     actor = {"kind": ACTOR_AGENT if agent else ACTOR_PERSON, "label": agent or normalize_string(options.get("actor-label")) or "papyrus-cli"}
     try:
-        outcome = verify_citation_check(answers, version_id=version["id"], version_number=number, body=body, entries=entries,
-                                        answers_directory=path.resolve().parent, checked_by=actor["label"], checked_at=utc_now_iso())
+        outcome, step_state = check_and_record(client, lineage_id, version, answers, actor=actor, checked_at=utc_now_iso(), apply=bool(apply),
+                                               answers_directory=path.resolve().parent)
     except CitationCheckError as error:
         raise ValueError(str(error)) from error
     if as_json:
@@ -933,17 +928,6 @@ def stories_fact_check(flags: list[str]) -> None:
         if not as_json:
             print(f"stories\tfact-check\t{lineage_id}\tversion {number}\tpassed\tdry run: nothing recorded")
         return
-    stored = client.get_record("Item", version["id"]) or version
-    stored_metadata = json.loads(stored.get("metadata") or "{}") if isinstance(stored.get("metadata"), str) else dict(stored.get("metadata") or {})
-    stored_metadata[CITATION_CHECK_METADATA_KEY] = outcome.record
-    client.update_record("Item", {"id": version["id"], "metadata": to_aws_json(stored_metadata)})
-    step_state = "recorded on the version"
-    if current_story_version(client, lineage_id)["id"] == version["id"]:
-        try:
-            set_step(client, lineage_id, "fact_check", "done", actor=actor, note=step_note(outcome.record))
-            step_state = "step done"
-        except ChecklistError as error:
-            step_state = f"step not changed: {error}"
     if not as_json:
         counts = outcome.record["counts"]
         print(f"stories\tfact-check\t{lineage_id}\tversion {number}\tpassed\t{counts['passages']} cited passages\t{counts['sources']} sources\t"

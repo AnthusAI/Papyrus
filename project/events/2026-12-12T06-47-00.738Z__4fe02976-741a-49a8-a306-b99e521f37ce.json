@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "4fe02976-741a-49a8-a306-b99e521f37ce",
+  "issue_id": "PPY-4e2423cd-eb7d-476c-bfd0-525da9ac8011",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:47:00.738Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Shared analysis job stack that a procedure starts",
+    "description": "Being written.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ae413513-cf83-45d8-9c2a-327232ddd0af",
+    "labels": []
+  }
+}

@@ -61,7 +61,7 @@ _EXAMPLE_FLAGS = {
     "set-rung": "--id rating --rung propose --reason \"Agreement is 94%\"", "set-budget": "--amount 25 --period week --reason \"Busy month\"", "show-evidence": "--id rating",
     "seed-required": "--dry-run", "register": "--file procedures/digest.tac --key digest --dry-run", "check-wake-guard": "", "convert-run-bodies": "--dry-run", "execute-tactus": "--file digest.tac",
     "check-backend-node-scripts": "", "check-reference-action-contract": "", "create-automation": "--title \"Daily digest\" --procedure digest --dry-run",
-    "update-automation": "--id daily-digest --enabled false --dry-run", "adopt": "--id daily-digest --responsibility digest --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run",
+    "update-automation": "--id daily-digest --enabled false --dry-run", "adopt": "--id daily-digest --responsibility digest --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run", "skip-trigger": "--monitor ttab --source 98956100-EXA_13 --reason \"Analyzed by a hand-started run\" --dry-run",
 }
 
 
@@ -110,5 +110,7 @@ VERBS += (
              "Usage: [--json]. The runs that failed or whose outcome is unknown and are not yet acknowledged, oldest first (one indexed read).", lane=CLI_ANY, writes=False, options=_options(switch="json")),
     _wrapped("acknowledge-run", "automations:acknowledge_command", "Take one run off the attention list.",
              "Usage: --run RUN_ID [--dry-run] [--json]. Clears its attention key; the run stays as history.", lane=CLI_ANY, writes=True, options=_options(text="run", switch="dry-run json"), required=("run",)),
+    _wrapped("skip-trigger", "automations:skip_trigger_command", "Close a monitor's waiting item so it is never started.",
+             "Usage: --monitor ID --source SOURCE_ID --reason WHY [--procedure KEY] [--dry-run] [--json]. Only an item that is waiting, was refused or failed to start; a started or finished one is refused. Records who skipped it and why.",
+             lane=CLI_ANY, writes=True, options=_options(text="monitor source reason procedure", switch="dry-run json"), required=("monitor", "source", "reason")),
 )
-

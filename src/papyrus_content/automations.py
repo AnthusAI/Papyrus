@@ -1023,3 +1023,31 @@ def list_attention_command(argv: list[str]) -> None:
 
 def acknowledge_command(argv: list[str]) -> None:
     run_command("acknowledge", argv)
+
+
+def skip_trigger_command(argv: list[str]) -> None:
+    """`papyrus procedures skip-trigger --monitor ID --source SOURCE_ID --reason WHY [--procedure KEY] [--dry-run] [--json]` (trigger_skip.py)."""
+    from .options import parse_boolean_option, parse_options, resolve_mutation_apply
+    from .story_provenance import cli_declaration
+    from .trigger_skip import skip_trigger_row
+
+    options = parse_options(argv)
+    as_json = parse_boolean_option(options.get("json"), False, "--json")
+    apply = resolve_mutation_apply(options, "procedures skip-trigger")
+    monitor, source = options.get("monitor"), options.get("source")
+    if not isinstance(monitor, str) or not isinstance(source, str):
+        raise AutomationError("papyrus procedures skip-trigger needs --monitor <monitor id> and --source <source id>.")
+    table = monitoring_table_from_environment()
+    if table is None:
+        raise AutomationError("skip-trigger needs the monitoring table, which is not connected to this site's account.")
+    provenance = cli_declaration()
+    actor = os.environ.get("PAPYRUS_ACTOR_LABEL") or (provenance.get("modelName") if provenance["actorKind"] == "agent" else "papyrus-cli")
+    try:
+        result = skip_trigger_row(table, monitor, source, str(options.get("reason") or ""), actor=f"{provenance['actorKind']}: {actor}", provenance=provenance,
+                                  now=_now(), apply=bool(apply), procedure=options.get("procedure") if isinstance(options.get("procedure"), str) else None)
+    except ValueError as error:
+        raise AutomationError(str(error)) from error
+    if as_json:
+        print(json.dumps({"ok": True, "command": "procedures skip-trigger", "dryRun": not apply, **result}, indent=2))
+    else:
+        print("\t".join(["procedures", monitor, source, f"{result['from']} -> {result['to']}" if apply else f"would skip ({result['from']})", result["reason"]]))

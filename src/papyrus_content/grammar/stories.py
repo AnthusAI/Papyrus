@@ -25,7 +25,7 @@ VERBS: tuple[Verb, ...] = (
          ("papyrus stories localizations list story-1",), positionals=(ID,), sub_noun="localizations"),
     # --- Write & Edit ---------------------------------------------------------------------------------------------------------------------------
     Verb("stories:create", "stories", "create", "Write & Edit", "Create a Story at the idea, assignment or reporting stage.",
-         "Create a new Story and its checklist; it always makes a new one, so search first. --type sets the Story type (article, post); without it the site's default applies. "
+         "Create a new Story and its checklist; it always makes a new one, so search first. --type sets the Story type, one the site offers (the Story types in its projection.json, for example release, article or post); without it the site's default applies. "
          "--section names the section by id, slug or name. --stage is idea (the default), assignment or reporting. --summary is one line about the Story. "
          "--reference is the id of the Reference the Story is based on; it is linked as based_on. --with-assignment also opens a reporting assignment for it; if that fails the Story and its reference stay and the answer says so. "
          "--type is checked against the site's types where the site's projection.json can be read (run from the site checkout or set PAPYRUS_SITE_STATIC_DIR). Prints the new Story's id, version-id and revision, then the next step.",
