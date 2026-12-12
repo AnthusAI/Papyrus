@@ -5,7 +5,7 @@ import type { McpPrincipal } from '../lib/mcp/oauth-runtime';
 const staff = { kind: 'staff', subject: 'staff-1', accessToken: 'private-token', idToken: 'private-id-token' } as McpPrincipal;
 const reader: McpPrincipal = { kind: 'reader', siteSubject: 'ss1_' + 'a'.repeat(43) };
 const requests: Array<Record<string, unknown>> = [];
-const config = { oauth: { origin: 'https://example.test', functionArn: 'arn:aws:lambda:us-east-1:123456789012:function:oauth' }, domain: { functionArn: 'arn:aws:lambda:us-east-1:123456789012:function:tools', appsEnabled: true, allowedOrigins: ['https://client.example'] } };
+const config = { oauth: { origin: 'https://example.test', functionArn: 'arn:aws:lambda:us-east-1:123456789012:function:oauth' }, domain: { functionArn: 'arn:aws:lambda:us-east-1:123456789012:function:tools', appsEnabled: true, allowedOrigins: ['https://client.example'], previewDomains: ['https://news.example', 'https://bucket.s3.us-east-1.amazonaws.com'] } };
 const handler = createSiteMcpHandler({ ...config,
   verify: async request => { assert.deepEqual(request, { operation: 'verify', token: 'staff', resource: 'https://example.test/api/mcp' }); return { principal: staff }; },
   invoke: async (_arn, request) => { requests.push(request); return request.operation === 'list' ? { tools: [{ name: 'papyrus', inputSchema: { type: 'object' } }, { name: 'papyrus_write', inputSchema: { type: 'object' } }] } : { content: [{ type: 'text', text: 'Seeded story' }], structuredContent: { ok: true, result: { story: { title: 'Seeded story' } } }, _meta: { papyrus: { view: 'story', availableCommands: ['stories show', 'stories procedure show'] } } }; },
@@ -46,7 +46,7 @@ async function main() {
   assert.deepEqual(domain.arguments, {command:"sites list", provenance:actor});
   assert.deepEqual(domain.principal, {kind:"staff", subject:"staff-1", idToken:"private-id-token"});
   const denied = await handler(new Request('https://example.test/api/mcp', { method: 'OPTIONS', headers: { origin: 'https://other.example' } })); assert.equal(denied.status, 403);
-  const resources = await (await post(handler, 'resources/read', { uri: 'ui://papyrus/app' })).json(); assert.match(resources.result.contents[0].mimeType, /mcp-app/); assert.equal(resources.result.contents[0]._meta.ui.preferredDisplayMode, undefined);
+  const resources = await (await post(handler, 'resources/read', { uri: 'ui://papyrus/app' })).json(); assert.match(resources.result.contents[0].mimeType, /mcp-app/); assert.equal(resources.result.contents[0]._meta.ui.preferredDisplayMode, undefined); assert.deepEqual(resources.result.contents[0]._meta.ui.csp, { connectDomains: [], resourceDomains: ['https://news.example', 'https://bucket.s3.us-east-1.amazonaws.com'] });
   assert.ok((await (await post(handler, 'resources/read', { uri: 'ui://papyrus/card' })).json()).error);
   const readerHandler = createSiteMcpHandler({ ...config, verify: async () => ({ principal: reader }), invoke: async (_arn, request) => { assert.deepEqual(request.principal, reader); return { tools: [{ name: 'reader_submit', inputSchema: { type: 'object' } }] }; } });
   assert.equal((await (await post(readerHandler, 'tools/list')).json()).result.tools[0].name, 'reader_submit');

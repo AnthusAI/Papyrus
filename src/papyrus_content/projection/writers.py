@@ -181,6 +181,29 @@ class LocalDirectoryWriter:
         return [self.head(key) for key in under if key.startswith(prefix)]
 
 
+class ReadOnlyPageWriter:
+    """A store that can be read and never changed: ``get``, ``head`` and ``list`` go to the store it wraps, and every write is refused. A render that must not
+    leave a trace (the draft preview) is handed this, so nothing it calls can write a page or an item state."""
+
+    def __init__(self, store: PageWriter) -> None:
+        self._store = store
+
+    def get(self, key: str) -> bytes | None:
+        return self._store.get(key)
+
+    def head(self, key: str) -> StoredObject | None:
+        return self._store.head(key)
+
+    def list(self, prefix: str = "") -> list[StoredObject]:
+        return self._store.list(prefix)
+
+    def put(self, key: str, body: bytes, *, version: int | None = None, inputs: str | None = None) -> None:
+        raise PermissionError("This store is read-only; the draft preview writes nothing.")
+
+    def delete(self, key: str) -> None:
+        raise PermissionError("This store is read-only; the draft preview writes nothing.")
+
+
 class S3PageWriter:
     source_markers = True   # item pages end with the papyrus-source-version marker (page_refresh/marker.py)
 

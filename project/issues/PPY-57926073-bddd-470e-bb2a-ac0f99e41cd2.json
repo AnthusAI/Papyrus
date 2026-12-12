@@ -1,0 +1,25 @@
+{
+  "id": "PPY-57926073-bddd-470e-bb2a-ac0f99e41cd2",
+  "title": "Illustration automation for rulings: what a Tactus tool for the picture toolchain needs",
+  "description": "Filed, not built (coordinator, 2026-12-12). Distinctive Mark's checklist has an Illustrate step that only a stored cover closes (story_illustration.cover_evidence). No bot can make one: the picture toolchain (docs/images.md; papyrus images generate, candidates select, apply) is reached through the image-service function with a staff person's identity, and no Tactus tool calls it.\n\nWhat a tool needs:\n- A caller the image service accepts from a run. Today it takes identity from AppSync claims and checks the staff group; a procedure run has IAM only. The run's identity and rung (the agent gate) must reach the operation.\n- Operations in the gate: images_generate spends (spend ledger and budget, like other paid work); candidates select and apply write the Story's cover (rung draft); the image profile's imageReview (before_publish or after_the_fact) decides whether a person sees it first.\n- Inputs the run already has: the visual style profile, the Story's text and the image types the profile defines. Outputs: a stored cover with its dark twin where the site requires it, credit and provenance recorded.\n\nOptions:\nA. In-process Tactus tools over the same operation handlers the image-service function runs (papyrus_generate_story_picture, papyrus_choose_story_picture), the agent gate asked per operation (images_generate at propose or draft, apply at draft), the caller built from the run context. No new service; the handlers learn to accept a run caller. Medium.\nB. Tools that call the imageWrite GraphQL field with an IAM-signed request, and the image-service function trusts a declared service identity. Smaller tool, but it widens the function's trust (today who is asking comes only from verified claims) and needs a stack change.\nC. A hosted tool path only (MCP): an agent with an editor's sign-in does it. No stage bot, so it does not meet 'before any person is asked'.\nRecommendation: A. It reuses the operation table, the gate, the spend ledger and the profile's review setting, and adds no new trust path. Questions for Ryan: may a generated cover publish without a person seeing it (imageReview after_the_fact) on Distinctive, and what is the per-picture cost ceiling.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T08:10:54.363250Z",
+  "updated_at": "2026-12-12T08:10:54.363332Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "distinctive lead"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

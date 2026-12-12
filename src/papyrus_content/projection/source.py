@@ -253,6 +253,9 @@ class PublishedContentSource:
             return ProjectedItem(summary=self._summary(drafted, item_id=current["id"]), source_text=projected_item_from_row(drafted).source_text)
         except ItemLanguageMissing:
             return None   # a row older than the language fields: `papyrus stories backfill-languages` gives it one, then its next save previews it
+    def saved_version_item(self, row: dict) -> ProjectedItem:
+        """A saved version (an Item row, published or not) as the item the projector draws: its own id, its own text."""
+        return ProjectedItem(summary=self._summary(row, item_id=row["id"]), source_text=projected_item_from_row(row).source_text)
 
     def item_summary(self, item_id: str) -> ItemSummary:
         item = self._client.get_record("Item", item_id)

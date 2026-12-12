@@ -31,6 +31,13 @@
       "text": "2026-12-12: Ryan confirmed in the console that the Waymo Story's history now shows the headline picture before and after the change. Fix #2547 (in 6.14.0), MediaAsset adoption on MoM applied 12-11 (42 adopted; verify 0 pending, 5551 adopted). Closing.",
       "created_at": "2026-12-12T08:40:20.262031Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d5352f5a-1ddc-466a-bcfb-5727b46b8b40",
+      "author": "home",
+      "text": "2026-12-12 MediaAsset adoption on MoM confirmed done: adopt-tenant-data --tenant machines-on-machines --models MediaAsset dry run reports pending writes 0 (adopt 0, re-id 0, already adopted 5551, conflicts 0). The before/after pictures in the console history view still need a person's browser check.",
+      "created_at": "2026-12-12T08:45:35.389310Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T22:53:18.954484Z",

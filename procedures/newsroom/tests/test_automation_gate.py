@@ -441,8 +441,36 @@ def test_the_settle_request_is_the_rows_own_request_with_its_key_built_again():
 def test_the_retry_request_carries_the_automations_timeout_and_never_a_settle():
     row = in_flight_row("deferred")
     row["request"]["settle"] = "expired"
-    request = gate.retry_request(row, gate.Gate("start", None, "distinctive.ttab", 300))
+    request = gate.retry_request(row, gate.Gate("start", None, "distinctive.ttab", 300), PUBLICATION)
     assert "settle" not in request and request["timeoutSeconds"] == 300 and request["trigger"]["automationId"] == "distinctive.ttab"
+
+
+PUBLICATION = {"publicationId": "distinctive", "appsyncEndpoint": "https://site.example/graphql", "openaiKeyParameter": "/key",
+               "tenantId": "distinctive", "siteBucket": "distinctive-bucket"}
+
+
+def test_the_retry_request_takes_where_the_site_is_from_the_publication_as_it_is_now():
+    row = in_flight_row("deferred")
+    row["request"].update(tenantId="old-tenant", siteBucket="old-bucket", appsyncEndpoint="https://old.example/graphql", openaiKeyParameter="/old",
+                          procedureKey=PROCEDURE)
+    request = gate.retry_request(row, gate.Gate("start"), PUBLICATION)
+    assert {key: request[key] for key in ("tenantId", "siteBucket", "appsyncEndpoint", "openaiKeyParameter")} == {
+        key: PUBLICATION[key] for key in ("tenantId", "siteBucket", "appsyncEndpoint", "openaiKeyParameter")}
+    assert request["procedureKey"] == PROCEDURE
+
+
+def test_a_row_deferred_before_the_site_had_a_tenant_gets_the_tenant_on_retry():
+    row = in_flight_row("deferred")
+    assert "tenantId" not in row["request"] and "siteBucket" not in row["request"]
+    request = gate.retry_request(row, gate.Gate("start"), PUBLICATION)
+    assert (request["tenantId"], request["siteBucket"]) == ("distinctive", "distinctive-bucket")
+
+
+def test_a_publication_that_no_longer_names_a_tenant_leaves_none_on_the_retry():
+    row = in_flight_row("deferred")
+    row["request"].update(tenantId="old-tenant", siteBucket="old-bucket")
+    request = gate.retry_request(row, gate.Gate("start"), {key: value for key, value in PUBLICATION.items() if key not in ("tenantId", "siteBucket")})
+    assert "tenantId" not in request and "siteBucket" not in request
 
 
 def test_the_oldest_deferred_row_with_a_request_comes_first():

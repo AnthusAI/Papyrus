@@ -55,6 +55,18 @@ NOW = datetime(2026, 11, 13, 9, 0, tzinfo=timezone.utc)
 NOW_ISO = "2026-11-13T09:00:00Z"
 TENANT = "alpha"
 ADMIN = Caller(kind="person", subject="ada", is_admin=True)
+def site_urls(context) -> dict:
+    """The site's URL settings (``urls`` of its projection.json) as the deploy hands them to the functions: clean addresses at the root, unless a spec gives the site its own."""
+    return getattr(context, "site_urls", None) or {"style": "clean"}
+
+
+def site_addresses(context):
+    """The site's addresses as a function names them from ``SITE_URLS_JSON``; ``None`` for a spec whose function was given none."""
+    from papyrus_content.story_address import SiteAddresses
+
+    return None if getattr(context, "no_site_urls", False) else SiteAddresses.from_urls(site_urls(context))
+
+
 PRICES = {"createPost": 0.015, "createPostWithUrl": 0.2, "deletePost": 0.01, "readPost": 0.005, "asOf": "2026-11-12"}
 SUMMARY = "Whether a system can keep a secret from itself."
 DEFAULT_DRAFT = "A look at whether a system can keep a secret from itself."
@@ -157,7 +169,7 @@ def xservices(context):
         return {"verdict": "not_supported" if bad else "supported", "quotes": [] if bad else [source.split("\n")[0]], "explanation": "",
                 "attribution_lost": False, "claim_is_only_about_source_limits": False}
 
-    return XServices(settings=context.functions.read, connection=context.functions.status, story=lambda lineage: load_story(context.backend, lineage, item_url_style="clean"),
+    return XServices(settings=context.functions.read, connection=context.functions.status, story=lambda lineage: load_story(context.backend, lineage, addresses=site_addresses(context)),
                      site_origin=lambda: getattr(context, "origin", ORIGIN), guidelines_for=lambda story: context.guidelines, llm=llm, judge=judge,
                      rule_lane=(lambda text: context.rule_problems) if context.rule_problems else None, model="gpt-6-luna",
                      learned=lambda: learned_examples.load(context.deliveries, channel="x", kind="story_published", words_of=lambda text: post.LINK.sub("", text).strip()),
@@ -729,8 +741,8 @@ def _list(context):
 def _handlers(context, removers=None, judge=None, story_facts=None):
     review_handlers._publication = lambda client: "publication"   # the publication's key is read from the site's own record, which these specs do not build
     return review_handlers.signed_in_handlers(client_factory=lambda: context.backend, policy_factory=lambda client: None, files=context.files, judge=judge or _judge("supported"),
-                                              story=story_facts or (lambda: load_story(context.backend, context.lineage, item_url_style="clean")),
-                                              environ={"SITE_ORIGIN": ORIGIN, "ITEM_URL_STYLE": "clean"}, removers=removers)
+                                              story=story_facts or (lambda: load_story(context.backend, context.lineage, addresses=site_addresses(context))),
+                                              environ={"SITE_ORIGIN": ORIGIN, "SITE_URLS_JSON": json.dumps(site_urls(context))}, removers=removers)
 
 
 def _judge(verdict):
@@ -1339,7 +1351,7 @@ def cli_judge(claim, cited, info=None):
 def run_cli(context, line, *, agent=False, guidelines="Voice: plain and kind.", stdin=None, env=None, terminal=None, preflight=None):
     words = shlex.split(line)
     assert words[:2] == ["papyrus", "announcements"], line
-    handlers = signed_in_handlers(lambda: context.backend, {"SITE_ORIGIN": ORIGIN, "ITEM_URL_STYLE": "clean"}, llm=lambda system, user, schema: {"text": DEFAULT_DRAFT}, judge=cli_judge,
+    handlers = signed_in_handlers(lambda: context.backend, {"SITE_ORIGIN": ORIGIN, "SITE_URLS_JSON": json.dumps(site_urls(context))}, llm=lambda system, user, schema: {"text": DEFAULT_DRAFT}, judge=cli_judge,
                                   guidelines_text=guidelines, files=context.files, functions=context.functions, now=lambda: NOW)
     out = io.StringIO()
     environ = {**({"PAPYRUS_ACTOR_KIND": "agent"} if agent else {}), **(env or {})}

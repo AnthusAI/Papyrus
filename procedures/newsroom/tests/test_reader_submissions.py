@@ -41,6 +41,8 @@ class CanonicalUrlTests(unittest.TestCase):
         good = [
             "https://Example.com", "HTTP://EXAMPLE.com:80/a?b=1&a=2#frag", "https://example.com:443/", "https://example.com:8443/x",
             "https://bücher.example/straße", "https://[2001:db8::1]:8080/a", "https://example.com/Path/Case?Q=1", "http://a.b/c%20d",
+            "https://ttab-reading-room.uspto.gov/ttab-document//legal-proceeding/1/decision/EXA_1.pdf",
+            "https://ttab-reading-room.uspto.gov/ttab-document/legal-proceeding/1/decision/EXA_1.pdf",
         ]
         bad = ["", "ftp://example.com/", "javascript:alert(1)", "https://user:pw@example.com/", "https://example.com/a b", "example.com", "https://", None, 7, "x" * 4097]
         for url in good:

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "fb687eb6-7686-4d04-a8e0-f86c3388627f",
+  "issue_id": "PPY-0ea80405-8bd7-4e9d-b56f-935c826f4fe3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:24:51.480Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Checklist steps are not recorded when an automation does the work (fact-check and copy-edit left open)",
+    "description": "Item 2. Fact-check and copy-edit ran on all 17 ruling stories, but the Story still shows Fact-check the draft not done and skipped. Each automation must record its checklist step when it runs.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "distinctive-automated-newsroom lead"
+    }
+  }
+}

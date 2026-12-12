@@ -1,0 +1,38 @@
+{
+  "id": "PPY-bfa55a54-e345-4633-a762-fa30ea24fd41",
+  "title": "Distinctive ruling analysis runs under research, not Write and copy-edit",
+  "description": "Item 7. Ryan picked Write and copy-edit on 2026-12-10; the automation shows responsibility research. If restoring needs person provenance, a script in _briefs for Ryan to run.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "1b6a8d7c-c6ad-4fb9-afd4-be47f5300089",
+      "author": "home",
+      "text": "responsibility improve = 'Write and copy-edit'. distinctive.ttab is under research because _briefs/distinctive-adopt-ttab.sh adopted it that way. Adopting needs a person (agent dry run refused: only an admin who is a person adopts). Script for Ryan: _briefs/distinctive-ttab-write-and-copy-edit.sh (whoami check, dry run, real). Not run.",
+      "created_at": "2026-12-12T06:53:16.820178Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    }
+  ],
+  "created_at": "2026-12-12T06:24:52.414769Z",
+  "updated_at": "2026-12-12T06:53:16.820485Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "distinctive-automated-newsroom lead"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

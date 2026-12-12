@@ -50,6 +50,8 @@ from .rules import DRY_RUN, OFF, ON, view
 CHANNEL = "x"
 STORY_PUBLISHED = "story_published"
 NO_ACCOUNT = "no_account"
+#: The Story has no public address under the site's URL settings (``StoryFacts.no_path``), so no link can be drafted: nothing is drafted, and nothing is guessed.
+NO_ADDRESS = "no_address"
 #: The name of the line among a Delivery's checks that records what the draft was written under. It is not a check of the words: it is always ``passed``.
 INPUTS = blocked_drafts.INPUTS
 
@@ -173,6 +175,8 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps:
     choice = choose(policy, channel=CHANNEL, kind=STORY_PUBLISHED)
     if not choice.prepares:
         return Prepared(held=Held(NO_DELIVERY, str(choice.reason), CHANNEL))
+    if not story.path:
+        return Prepared(held=Held(NO_ADDRESS, f"Nothing was drafted for X: {story.no_path}. It is drafted when the Story wakes the announce agent again with its address known.", CHANNEL))
     origin = services.site_origin().rstrip("/")
     link = tagged_link(origin + story.path)
     guidelines = services.guidelines_for(story)
@@ -218,6 +222,8 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     guidelines. Otherwise nothing is done (no model call, no second flag). Returns the Delivery as it stands and what was done: ``unchanged``, ``redrafted`` or ``still blocked``."""
     if not blocked_drafts.blocked_for_check(row):
         return dict(row), "not blocked"
+    if not story.path:
+        return dict(row), "unchanged: " + story.no_path
     origin = services.site_origin().rstrip("/")
     link = tagged_link(origin + story.path)
     guidelines = services.guidelines_for(story)

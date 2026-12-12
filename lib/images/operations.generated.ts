@@ -86,6 +86,8 @@ export type ImageOperationName =
   | "stories_link_related"
   | "stories_link_concepts"
   | "stories_record_review"
+  | "stories_open_assignment"
+  | "stories_record_research"
   | "stories_record_citation_check"
   | "stories_check_version"
   | "references_curate"
@@ -2365,8 +2367,10 @@ export type StoriesCreateInput = {
   stage?: "idea" | "assignment" | "reporting";
   /** The name recorded on what is written. */
   authorLabel: string;
-  /** Reference ids the Story is based on; each is linked. */
+  /** Reference ids the Story is based on; each is linked. A Reference that already has a Story based on it is refused, naming that Story. */
   basedOnReferences?: string[];
+  /** The id of an offered or accepted StoryVariation of the Story that already holds the source: the one way to ask for another Story from it. */
+  variation?: string;
 };
 
 export type StoriesCreateResult = {
@@ -2505,6 +2509,38 @@ export type StoriesRecordReviewResult = {
   version: string;
   hold: boolean;
   verdict?: string;
+};
+
+/** Open the research Assignment of a Story made from a finding: its instructions are the direction, and it works on that Story. */
+export type StoriesOpenAssignmentInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  direction: string;
+  /** The name recorded on what is written. */
+  authorLabel: string;
+  title?: string;
+};
+
+export type StoriesOpenAssignmentResult = {
+  assignmentId: string;
+  story: string;
+};
+
+/** Record what a run found, and the sources it read, as the research packet of the Story's Assignment. */
+export type StoriesRecordResearchInput = {
+  assignment: string;
+  summary: string;
+  sources: {
+    url: string;
+    title?: string;
+  }[];
+  /** The name recorded on what is written. */
+  authorLabel: string;
+};
+
+export type StoriesRecordResearchResult = {
+  assignmentId: string;
+  messageId: string;
 };
 
 /** Check the answers of a citation check against a Story version and its sources and, when every one holds, record the check on that version and close its fact-check step. It writes the version's metadata and the step only: never a stage change, never publishing. */
@@ -2829,6 +2865,8 @@ export interface ImageOperations {
   stories_link_related: { input: StoriesLinkRelatedInput; result: StoriesLinkRelatedResult };
   stories_link_concepts: { input: StoriesLinkConceptsInput; result: StoriesLinkConceptsResult };
   stories_record_review: { input: StoriesRecordReviewInput; result: StoriesRecordReviewResult };
+  stories_open_assignment: { input: StoriesOpenAssignmentInput; result: StoriesOpenAssignmentResult };
+  stories_record_research: { input: StoriesRecordResearchInput; result: StoriesRecordResearchResult };
   stories_record_citation_check: { input: StoriesRecordCitationCheckInput; result: StoriesRecordCitationCheckResult };
   stories_check_version: { input: StoriesCheckVersionInput; result: StoriesCheckVersionResult };
   references_curate: { input: ReferencesCurateInput; result: ReferencesCurateResult };
@@ -2927,6 +2965,8 @@ export const IMAGE_OPERATIONS = {
   stories_link_related: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories related link" },
   stories_link_concepts: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories concepts link" },
   stories_record_review: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
+  stories_open_assignment: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus assignments create" },
+  stories_record_research: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus assignments apply-research-packet" },
   stories_record_citation_check: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories check-facts --record" },
   stories_check_version: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
   references_curate: { effect: "spend", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "references", command: "papyrus references curate" },
