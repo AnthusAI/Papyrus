@@ -28,3 +28,14 @@ Feature: The router paces its lab calls under the API Gateway limit and retries 
     Given the monitor still carries a pause caused by a 429 with no Retry-After
     When the collector asks the lab about the jobs through the paced client
     Then the lab was called and the old pause row is gone
+
+  Scenario: A 409 asking for the same request id is sent again at once
+    Given the lab answers the next post "catalog changed; retry the same request id" twice and then queues it
+    When the router posts a story to the lab through the paced client
+    Then the same post with the same request id was sent three times, waiting between tries
+    And the story's job was queued with no refusal recorded
+
+  Scenario: A same-request 409 that does not clear is left for a later pass
+    Given the lab answers every post "catalog changed; retry the same request id"
+    When the router posts a story to the lab through the paced client
+    Then the post was sent five times and then refused as a story to ask again later

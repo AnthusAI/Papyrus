@@ -1,4 +1,5 @@
 import { generateClient } from "aws-amplify/data";
+import { storyNewsroomPath, type StoryAddressRow } from "./story-newsroom-address";
 import type { Schema } from "../amplify/data/resource";
 import {
   deriveMarkus,
@@ -97,6 +98,8 @@ export type EditableArticle = {
   starRating?: number | null;
   /** A machine's suggested stars beside the rating (3, 4, or 5 for a five-star candidate) and who suggested them; null when there is none. Never the rating. */
   starSuggestion?: StarSuggestion | null;
+  /** The Story's newsroom link, `/newsroom/stories/<public id>` (lib/story-newsroom-address.ts): the one to share, since it opens the current version. */
+  newsroomPath?: string | null;
 };
 
 export type StarSuggestion = { stars: number; by: string | null };
@@ -349,6 +352,7 @@ export async function loadEditableArticle(client: ArticlesDataClient, id: string
     publishedType,
     starRating: typeof record.starRating === "number" ? record.starRating : null,
     starSuggestion: readStarSuggestion(record as { starSuggestion?: unknown; starSuggestedBy?: unknown }),
+    newsroomPath: storyNewsroomPath(record as StoryAddressRow),
   };
 }
 

@@ -86,7 +86,17 @@ def summary_from_row(row: dict, *, item_id: str | None = None, tenant_id: str | 
         translation_kind=("authored" if metadata.get("authoredEdition", {}).get("kind") == "independent" else localization.get("translation") or None),
         public_id_override=str(metadata["publicId"]) if metadata.get("publicId") else None,
         version_published_at=row.get("versionPublishedAt") or None,
+        legacy_key=_legacy_key(metadata, row.get("language")),
     )
+
+
+def _legacy_key(metadata: dict, language: str | None) -> str | None:
+    """This language's frozen pre-switch page key, from ``metadata.legacyPaths`` (``public_id_claims.LEGACY_PATHS_KEY``)."""
+    paths = metadata.get("legacyPaths")
+    if not isinstance(paths, dict) or not paths:
+        return None
+    key = paths.get(language) if language else (next(iter(paths.values())) if len(paths) == 1 else None)
+    return str(key) if key else None
 
 
 def projected_item_from_row(row: dict) -> ProjectedItem:

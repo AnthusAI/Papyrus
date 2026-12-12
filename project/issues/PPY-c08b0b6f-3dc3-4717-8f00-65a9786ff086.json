@@ -31,10 +31,17 @@
       "text": "Server side merged to develop in PR #2555 (https://github.com/AnthusAI/Papyrus/pull/2555), tests green, not released. Stays open for the widget, the files request command and the text slot (MCP App session).",
       "created_at": "2026-12-12T00:36:18.364351Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d427a481-1d3a-4923-97e7-eee2c048b740",
+      "author": "home",
+      "text": "Picture upload box built in PR #2560 (not merged): the upload view (drop zone, credit or ours, progress, plain refusals), host detection that gives the command-line --file line when the host blocks the storage host, and 'files request --purpose --accept image (--story|--reference) --image-type' to open it. Only image is accepted; pdf and text are refused as not built yet, so later kinds join the same command without a rename. Not built yet: the pasted-text slot and paste box. Screenshots shown to Ryan 12-11; waiting for his layout OK, then merge, release, and a live check on MoM.",
+      "created_at": "2026-12-12T01:43:01.815005Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:46:46.540641Z",
-  "updated_at": "2026-12-12T00:36:18.364617Z",
+  "updated_at": "2026-12-12T01:43:01.815296Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

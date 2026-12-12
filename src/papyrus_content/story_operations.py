@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Callable
 
+from .console_links import story_newsroom_path
+
 STALE_VERSION = "stale_version"
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LIFECYCLE_STAGES = {"published": "stories publish", "spiked": "stories spike", "retired": "stories retire"}
@@ -332,7 +334,7 @@ def _create(client: Any, arguments: dict, caller: Caller, services: Services) ->
     item = create_story(client, title=arguments["title"], section_key=arguments.get("section"), stage=arguments.get("stage") or "idea",
                         summary=arguments.get("summary"), actor=caller.actor, item_type=item_type, now=_now(services))
     lineage = item["lineageId"]
-    answer: dict[str, Any] = {"lineageId": lineage, "versionId": item["id"], "revision": _revision_after(client, item["id"])}
+    answer: dict[str, Any] = {"lineageId": lineage, "versionId": item["id"], "revision": _revision_after(client, item["id"]), "newsroomPath": story_newsroom_path(item)}
     if arguments.get("reference"):
         try:
             link = link_reference_to_story(client, lineage, arguments["reference"], role="based_on", actor=caller.actor, story=item)
@@ -426,7 +428,8 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
                                 change_reason=arguments.get("reason") or "metadata updated", item_type=item_type, overrides=overrides,
                                 expected_current_id=row["id"], atomic_persist=persist, now=_now(services))
     published = _is_published(client, lineage)
-    answer = {"changed": True, "lineageId": lineage, "versionId": record["id"], "versionNumber": record["versionNumber"], "revision": _revision_after(client, record["id"])}
+    answer = {"changed": True, "lineageId": lineage, "versionId": record["id"], "versionNumber": record["versionNumber"], "revision": _revision_after(client, record["id"]),
+              "newsroomPath": story_newsroom_path(record)}
     if published and ("slug" in overrides and overrides["slug"] != row.get("slug") or section != row.get("section") or item_type):
         from .story_types import stories_addressed_by_id
 

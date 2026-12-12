@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleCheckIcon, Loader2Icon, StarIcon, XIcon } from "lucide-react";
+import { storyNewsroomPath } from "../lib/story-newsroom-address";
 import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -115,7 +116,7 @@ export function RatingsBody({ item, payload, demo, disabledReason, onRatingRow, 
         <ul className="space-y-2" data-ratings-rows>
           {rows.map((row) => (
             <Row
-              disabledReason={disabledReason} href={getNewsroomNavHref(`/newsroom/articles/${encodeURIComponent(row.story)}`, demo)} item={item} key={row.story}
+              disabledReason={disabledReason} href={getNewsroomNavHref(storyNewsroomPath({ lineageId: row.story }), demo)} item={item} key={row.story}
               onAnswer={onRatingRow} row={row}
             />
           ))}

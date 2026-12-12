@@ -125,6 +125,7 @@ How an editor makes a page current now, and how to see where it is behind.
 What readers and editors can trace about a published Story.
 
 - [A reader can inspect a story's public provenance](story-spimes.feature)
+- [A headline picture change shows both pictures in the story history](spime-headline-image.feature)
 - [Published story history is scoped to its publication and version lineage](spime-source.feature)
 - [A private story timeline follows its committed newsroom records](spime-editorial-sources.feature)
 - [An editor can trace ratings without changing a published article's history](spime-ratings.feature)

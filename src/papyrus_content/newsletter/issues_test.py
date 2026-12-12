@@ -60,6 +60,14 @@ class FakeContent:
         self.published: list[dict[str, Any]] = []
         self.published_items: dict[str, dict[str, Any]] = {}
         self.versions: dict[str, list[dict[str, Any]]] = {}
+        self.claims: dict[str, dict[str, Any]] = {}   # the public id an archive Story claims when it is created
+
+    def create_record_if_absent(self, model: str, payload: dict[str, Any]) -> bool:
+        assert model == "PublicIdClaim"
+        if payload["id"] in self.claims:
+            return False
+        self.claims[payload["id"]] = dict(payload)
+        return True
 
     def list_by_index(self, index: str, lineage: str) -> list[dict[str, Any]]:
         assert index == "itemsByLineageAndVersion"
@@ -68,6 +76,8 @@ class FakeContent:
     def get_record(self, model: str, record_id: str) -> dict[str, Any] | None:
         if model == "PublishedItem":
             return self.published_items.get(record_id)
+        if model == "PublicIdClaim":
+            return self.claims.get(record_id)
         assert model == "Item"
         return self.items.get(record_id)
 

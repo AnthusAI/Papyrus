@@ -3,18 +3,30 @@ Feature: The CLI hands an editor the console link of the item it worked on
   that opens exactly that item in the newsroom console. One place builds those addresses, from the console address the
   signed-in site publishes (or one the person names), and the commands that already print an item print its link too.
   Building a link needs no network. Reading the site is only for turning a slug, a version number or a name into the id
-  the console takes. A console address that is not known is an error that says so; it is never guessed. Nothing here
+  the console takes. A Story's link is its public id alone, /stories/<id> (the same eight hex characters as its public address,
+  claimed when the Story is created), so it survives slug edits and always opens the Story's current version; the slug, the item id
+  and the old board drawer query are never part of it. A console address that is not known is an error that says so; it is never guessed. Nothing here
   touches a real site, browser or keychain.
 
   Background:
     Given the console is at "https://newsroom.news.example.test/newsroom"
 
-  Scenario: A Story gets the editor page of one version, its board drawer and its checklist
-    When the story addresses are built for lineage "item-story" and version "item-story-v2"
-    Then the "story" link is "https://newsroom.news.example.test/newsroom/articles/item-story-v2"
-    And the "story-board" link is "https://newsroom.news.example.test/newsroom/articles?open=contentItem%3Aitem-story"
-    And the "checklist" link is the same as the "story-board" link
-    And the checklist link is said to have no address of its own
+  Scenario: A Story's link is its public id, and one version has a link of its own
+    When the story addresses are built for the Story "item-story" and its version 2
+    Then the "story" link is "https://newsroom.news.example.test/newsroom/stories/ed8ba59f"
+    And the "story-version" link is "https://newsroom.news.example.test/newsroom/stories/ed8ba59f/versions/2"
+    And the "story" link is said to open the current version
+
+  Scenario: The link does not change when the slug changes, and a pinned id is used
+    When the story addresses are built for the Story "item-story" with the slug "first-slug"
+    And the story addresses are built again for the Story "item-story" with the slug "second-slug"
+    Then both "story" links are "https://newsroom.news.example.test/newsroom/stories/ed8ba59f"
+    When the story addresses are built for the Story "item-story" pinned to the public id "0a1b2c3d"
+    Then the "story" link is "https://newsroom.news.example.test/newsroom/stories/0a1b2c3d"
+
+  Scenario: A translation shares its Story's id and names its language
+    When the story addresses are built for the Spanish translation "item-story-es" of the Story "item-story"
+    Then the "story" link is "https://newsroom.news.example.test/newsroom/stories/ed8ba59f/es-419"
 
   Scenario Outline: Each other kind of item has one address
     When the "<kind>" address is built for "<id>"
@@ -37,7 +49,7 @@ Feature: The CLI hands an editor the console link of the item it worked on
     Then the link is "https://newsroom.example.test/assignments/assignment-123"
 
   Scenario: Building an address makes no network call
-    When the story addresses are built for lineage "item-story" and version "item-story-v2"
+    When the story addresses are built for the Story "item-story" and its version 2
     Then no site was read and no network call was made
 
   Scenario: An unknown console address fails clearly and builds nothing
@@ -76,18 +88,18 @@ Feature: The CLI hands an editor the console link of the item it worked on
     Then the site file value "http://newsroom.example.test" is left out
     And the site file value "https://newsroom.example.test/newsroom/" is kept as "https://newsroom.example.test/newsroom"
 
-  Scenario: A story is found by slug and linked to its current version
+  Scenario: A story is found by slug and linked by its public id
     Given the site has the story "item-story" with the slug "my-story" at versions 1 and 2, version 2 current
     When the person runs the links command "papyrus links --story my-story"
-    Then the "story" link is "https://newsroom.news.example.test/newsroom/articles/item-story-v2"
-    And the "story-board" link is "https://newsroom.news.example.test/newsroom/articles?open=contentItem%3Aitem-story"
+    Then the "story" link is "https://newsroom.news.example.test/newsroom/stories/ed8ba59f"
+    And no "story-version" link is printed
 
   Scenario: A story version is chosen by number or by id
     Given the site has the story "item-story" with the slug "my-story" at versions 1 and 2, version 2 current
     When the person runs the links command "papyrus links --story item-story --version 1"
-    Then the "story" link is "https://newsroom.news.example.test/newsroom/articles/item-story"
+    Then the "story-version" link is "https://newsroom.news.example.test/newsroom/stories/ed8ba59f/versions/1"
     When the person runs the links command "papyrus links --story item-story --version item-story-v2"
-    Then the "story" link is "https://newsroom.news.example.test/newsroom/articles/item-story-v2"
+    Then the "story-version" link is "https://newsroom.news.example.test/newsroom/stories/ed8ba59f/versions/2"
 
   Scenario: A version that does not exist is an error, not a dead link
     Given the site has the story "item-story" with the slug "my-story" at versions 1 and 2, version 2 current
@@ -123,10 +135,10 @@ Feature: The CLI hands an editor the console link of the item it worked on
     Then a "console" row for the "story" link ends with "<ending>"
 
     Examples:
-      | command      | ending                                           |
-      | stories create | /newsroom/articles/item-created-v1             |
-      | stories save-revision-from-files | /newsroom/articles/item-story-v3         |
-      | stories show | /newsroom/articles/item-story-v2                 |
+      | command                          | ending                       |
+      | stories create                   | /newsroom/stories/6fa0197c  |
+      | stories save-revision-from-files | /newsroom/stories/ed8ba59f  |
+      | stories show                     | /newsroom/stories/ed8ba59f  |
 
   Scenario: references show prints the Reference's console link
     When the person runs the "references show" command
@@ -139,16 +151,16 @@ Feature: The CLI hands an editor the console link of the item it worked on
     Then the output has a "console" row saying it is unavailable
     And the links command output is complete and nothing failed
 
-  Scenario: A draft save names the exact version, never only the lineage
+  Scenario: A draft save names the Story's current-version link first, then the exact version saved
     When the person runs the "stories save-revision-from-files" command
-    Then the "story" console row is the editor page of the version just saved
-    And the "story" console row has no "open=" drawer query
-    And a "console" row for the "story-board" link ends with "/newsroom/articles?open=contentItem%3Aitem-story"
+    Then the first console row is the "story" link ending with "/newsroom/stories/ed8ba59f"
+    And a "console" row for the "story-version" link ends with "/newsroom/stories/ed8ba59f/versions/3"
+    And no console row has an "open=" drawer query, an "/articles/" path or the Story's item id
 
   Scenario: The draft and copy-edit steps tell the agent to share a review link
-    Then the "draft" step note says to share a review link with the exact version
+    Then the "draft" step note says to share a review link that opens the current version
     And the "copy_edit" step note says to share a review link
     And the template version and the step keys are unchanged
 
   Scenario: The agent guide makes the link a required step of story work
-    Then the guide task "write-story" has a required section "Show the editor the console link" that names the exact version and the unavailable case
+    Then the guide task "write-story" has a required section "Show the editor the console link" that names the current version and the unavailable case

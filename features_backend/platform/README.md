@@ -57,6 +57,7 @@ This group covers where the console lives and how the editor saves and publishes
 Operator commands that change or move data say what they will do first, and a moved newsroom is held so nothing changes in between.
 
 - [Every CloudWatch alarm reaches the operator as one triage-ready email](operator-alerts.feature)
+- [A site whose published work is not going live tells the operator](site-freshness-alerts.feature)
 - [A backfill that only an operator can run says so before it does anything](operator-backfills.feature)
 - [Pruning attachments deletes only what nothing owns](attachment-prune.feature)
 - [Copying content from one Papyrus backend to another](copy-backend.feature)
