@@ -10,9 +10,22 @@
   "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "5cf02082-3eaa-4424-9935-ffc9a5291002",
+      "author": "home",
+      "text": "Baseline recorded 2026-12-12 (from the automatic-acceptance receipts of 12-11 and 12-12 on PPY-1e3f99, before any cluster context is live):\n- Machines on Machines: 173 editor votes on positive Cyclotron verdicts; best Wilson 95% lower bound 54% (editors accept about half of what the Cyclotron calls relevant); 59% accepted at confidence >= 0.98; editor vote latency wait about 6 days.\n- Anth.us: 75 votes; lower bound 87.5% (near the 0.9 target).\n- Threat Intelligence, Shipped, Pilobolus: no learnable human votes yet; Data Parade: site mid-move (its own sessions).\nHow to compare after: run `papyrus references accept-automatically --site SITE --dry-run` (read-only; operator lane, AWS SSO) before the context binding revision ships and again once the site has collected a comparable number of editor votes on verdicts decided under the new revision. Honest limit: the learner pools every vote today, so a clean after-number needs the votes split by the binding revision of the decision they voted on. That split is not built; it is the one code change E still needs, and it must be a separate change to auto_accept.py (not touched by this work). Until then the read is the pooled bound over time plus the by-confidence-band acceptance, with the revision boundary date recorded here when the deploy happens.",
+      "created_at": "2026-12-12T21:00:45.894914Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet",
+        "name": "cluster-context"
+      }
+    }
+  ],
   "created_at": "2026-12-12T20:39:58.703270Z",
-  "updated_at": "2026-12-12T20:39:58.703306Z",
+  "updated_at": "2026-12-12T21:00:45.895273Z",
   "closed_at": null,
   "agent": {
     "platform": "claude-code",
