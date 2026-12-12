@@ -536,7 +536,7 @@ class SiteSession:
         return result
 
     def logout(self):
-        # Keep the public binding as a signed-out marker: never silently downgrade to IAM.
+        # Only the session goes here; the `logout` command then unregisters the site (`_forget`). A request for it is refused, never sent on the AWS lane.
         return self._session.logout()
 
 
@@ -637,6 +637,14 @@ def _note_site(config: AuthConfig) -> None:
         print(warning, file=sys.stderr, flush=True)
 
 
+def _forget(config: AuthConfig) -> dict:
+    """After a logout, the site is no longer registered: its entry (and recorded person) go, so signing in under any name of the site is never blocked by it."""
+    with _registry_lock():
+        _write_registry([entry for entry in load_registry() if entry.publication != config.publication])
+    record_person(config.publication, None)
+    return {'registry_entry_removed': True}
+
+
 def _register(config: AuthConfig) -> None:
     """Record a site after its sign-in. When it cannot be recorded, the session just made is signed out: a failed login leaves nothing behind."""
     try:
@@ -694,7 +702,7 @@ def command(arguments: list[str]) -> int:
         return _run_each(_login_targets(args), log_in)
     targets = _existing_targets(args, all_by_default=args.action != 'logout')
     if args.action == 'logout':
-        return _run_each(targets, lambda config: session_for(config).logout() | {'publication': config.publication})
+        return _run_each(targets, lambda config: session_for(config).logout() | {'publication': config.publication} | _forget(config))
     def whoami(config):
         session = session_for(config)
         if not args.no_renew:
