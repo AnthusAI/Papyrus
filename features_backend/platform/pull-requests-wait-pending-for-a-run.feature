@@ -1,0 +1,41 @@
+Feature: A pull request with no result yet is pending with its queue position, never green
+  The checks ts and python are posted by a run on our own hardware, one pull request at a time. Until that run has finished on the exact head
+  commit, both checks are pending and say where the pull request stands in the queue, so it cannot merge and nobody wonders whether anything is
+  happening. A skipped check would count as passing a required one (PPY-173f00), so nothing is ever skipped, a documentation-only change included.
+  A pull request from a fork never joins the queue: its code does not run on our hardware.
+
+  Scenario: A new pull request is pending with its position
+    Given three open pull requests from this repository with no results
+    When the queue is marked
+    Then ts and python are pending on each of them
+    And their descriptions say position 1 of 3, 2 of 3 and 3 of 3 in the order the oldest update runs first
+
+  Scenario: The release pull request goes first
+    Given a pull request into develop updated long ago and a pull request into main updated just now
+    When the queue is marked
+    Then the pull request into main is position 1
+
+  Scenario: A finished pull request leaves the queue
+    Given a pull request whose head commit already has success for ts and python
+    When the queue is marked
+    Then it is not in the queue and nothing is posted to it
+
+  Scenario: Marking again changes nothing
+    Given a pull request already pending at its position
+    When the queue is marked again
+    Then no new status is posted
+
+  Scenario: A new push starts over
+    Given a pull request with results on its old head commit
+    When its head commit changes
+    Then the new head commit is pending at its position
+
+  Scenario: A fork pull request is never queued
+    Given an open pull request whose head repository is a fork
+    When the queue is marked
+    Then it is not in the queue and nothing is posted to it
+
+  Scenario: An agent joins the queue without running anything
+    Given an open pull request from this repository with no results
+    When an agent enqueues that pull request
+    Then it is pending at its position and no suite was started

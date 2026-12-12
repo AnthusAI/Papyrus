@@ -33,6 +33,7 @@ A release says whether it affects sites, red changes cannot merge, and a deploy 
 - [Papyrus releases say whether they affect the sites](release-classification.feature)
 - [A red change cannot be merged to the release branches or published](merges-and-releases-need-green-tests.feature)
 - [A run on our own hardware reports under the names the branch rules require](local-run-posts-required-checks.feature)
+- [A pull request with no result yet is pending with its queue position, never green](pull-requests-wait-pending-for-a-run.feature)
 - [A change to the deploy roles is checked by machine, not by a click](pipeline-role-changes-need-no-approval-click.feature)
 - [A Papyrus site gets a pull request when a new release is out](consumer-bump-automation.feature)
 - [A failed Amplify build is read before anything is retried](amplify-job-log.feature)
