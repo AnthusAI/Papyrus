@@ -44,7 +44,7 @@ def world(context):
     return context.dry
 
 
-def add(context, *, day, section, vector=True):
+def add(context, *, day, section, vector=True, metadata=None):
     state = world(context)
     number = state.count
     state.count += 1
@@ -53,7 +53,8 @@ def add(context, *, day, section, vector=True):
     row.update(feed_keys(row))
     state.backend.rows[row["id"]] = row
     if vector:
-        state.vectors[vector_key(row["lineageId"])] = {"referenceSummaryMessageId": f"message-{number}"}
+        # What the vector writer stores for a Reference with no extracted text: summary text from a curation attachment and no summary Message id.
+        state.vectors[vector_key(row["lineageId"])] = metadata if metadata is not None else {"vectorKind": "reference_summary", "summarySource": "curation", "summary": f"Summary {number}."}
     return row
 
 
@@ -93,6 +94,23 @@ def step_two_years(context):
 @given("an accepted Reference in Security with no vector")
 def step_no_vector(context):
     add(context, day="2026-05-12", section="security", vector=False)
+
+
+@given("an accepted Reference in Security whose summary vector carries no summary text")
+def step_no_text(context):
+    add(context, day="2026-05-13", section="security", metadata={"vectorKind": "reference_summary", "summarySource": "curation", "summary": "  "})
+
+
+@then('the answer counts it under "no text" and does not sample it')
+def step_counts_no_text(context):
+    answer = world(context).answer
+    assert answer["leftOut"] == {"no text": 1} and answer["ready"] == 5 and answer["inScope"] == 6, answer
+
+
+@then("the Reference whose summary came from curation, with no summary Message id, is counted ready")
+def step_curation_ready(context):
+    answer = world(context).answer
+    assert answer["ready"] == answer["inScope"] and answer["ready"] > 0 and not answer["leftOut"], answer
 
 
 @given("{count:d} ready References in scope")

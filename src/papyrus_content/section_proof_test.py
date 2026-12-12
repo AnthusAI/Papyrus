@@ -140,3 +140,56 @@ def test_the_selector_report_carries_its_held_out_confidence_pairs_for_calibrati
     assert len(calibration["pairs"]) == 11 and sum(1 for _confidence, agreed in calibration["pairs"] if agreed) == 10
     assert all(isinstance(confidence, float) and 0 <= confidence <= 1 for confidence, _agreed in calibration["pairs"])
     assert all("calibration" not in entry for entry in report["fitClassifiers"]), "only the selector names a Section"
+
+
+def test_a_section_set_with_more_than_the_engines_bound_of_placements_proves_with_each_fold_primed_within_the_bound(tmp_path):
+    from papyrus_content import section_proof
+    from papyrus_content.section_teaching_selection import ENGINE_PRIMING_BOUND
+
+    steering = prepared(tmp_path)
+    client = build_client([f"security advisory {index}" for index in range(160)], [f"cloud notice {index}" for index in range(120)])
+    primed = []
+    real = section_proof.run_priming_proof
+
+    def recording(fold, **options):
+        primed.append((len(fold["teachingPool"]), {example.label for example in options["priming_examples"]}, len(options["priming_examples"])))
+        return real(fold, **options)
+
+    with mock.patch.object(section_proof, "run_priming_proof", recording):
+        report, _model = prove(client, steering, selector_only=True)
+    assert report["selector"]["status"] == "proven"
+    assert report["selector"]["withTeaching"]["decided"] == 280
+    assert len(primed) == 5
+    for pool_size, labels, count in primed:
+        assert pool_size > ENGINE_PRIMING_BOUND          # every fold's whole pool is more than the engine accepts...
+        assert 0 < count <= ENGINE_PRIMING_BOUND         # ...so the fold is primed with the selection that fits
+        assert labels == {"security", "cloud"}           # and the selection keeps every Section represented
+
+
+def test_the_bounded_selection_keeps_every_section_and_prefers_the_newest_choices():
+    from papyrus_content.section_teaching_selection import select_bounded_teaching
+
+    choices = ([(f"a{index:03d}", "a", f"2026-01-{1 + index % 28:02d}T00:00:00Z") for index in range(300)]
+               + [(f"b{index:03d}", "b", "2026-02-01T00:00:00Z") for index in range(30)]
+               + [("c000", "c", "2020-01-01T00:00:00Z")])
+    selected = select_bounded_teaching(choices, section=lambda choice: choice[1], chosen_at=lambda choice: choice[2], identity=lambda choice: choice[0])
+    assert len(selected) == 200
+    assert {choice[1] for choice in selected} == {"a", "b", "c"}
+    assert sum(1 for choice in selected if choice[1] == "b") == 30 and sum(1 for choice in selected if choice[1] == "a") == 169
+    newest_a = sorted((choice for choice in choices if choice[1] == "a"), key=lambda choice: (choice[2], choice[0]), reverse=True)[:169]
+    assert {choice for choice in selected if choice[1] == "a"} == set(newest_a)
+    assert selected == select_bounded_teaching(list(reversed(choices)), section=lambda choice: choice[1], chosen_at=lambda choice: choice[2],
+                                               identity=lambda choice: choice[0])
+
+
+def test_the_engine_still_refuses_more_than_the_bound_this_rule_is_written_for():
+    from decision_flywheel import Item, LabeledItem
+    from decision_flywheel.priming_context import encode_priming
+
+    from papyrus_content.section_teaching_selection import ENGINE_PRIMING_BOUND
+
+    task = mock.Mock(validate_target=lambda item: None, labels=("x",))
+    examples = [LabeledItem(Item(f"i{index}", {}), "x", "trusted", {}) for index in range(ENGINE_PRIMING_BOUND + 1)]
+    encode_priming({"c": examples[:ENGINE_PRIMING_BOUND]}, {"c": task})
+    with pytest.raises(ValueError, match="bounded"):
+        encode_priming({"c": examples}, {"c": task})

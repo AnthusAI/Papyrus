@@ -189,6 +189,29 @@ def test_a_reference_nobody_decided_teaches_as_priming_from_a_human_section(tmp_
     assert len(taught(steering)[1]) == 1
 
 
+def test_a_site_with_more_human_section_choices_than_the_engine_primes_teaches_the_bounded_selection(tmp_path):
+    from decision_flywheel import Cyclotron
+    from papyrus_content.site_cyclotron import build_site_cyclotron
+    from papyrus_content.section_teaching_selection import ENGINE_PRIMING_BOUND
+
+    steering = prepared(tmp_path)
+    rows = [reference(f"reference-{index:03d}", f"A {'security' if index % 3 else 'cloud'} article {index}", "accepted") for index in range(260)]
+    client = SweepClient({"Reference": rows})
+    for index, row in enumerate(rows):
+        curate_into_section(client, row, section_id="security" if index % 3 else "cloud", actor_kind="human", at=f"2026-01-01T00:{index // 60:02d}:{index % 60:02d}Z")
+    result = sweep(steering, client, tmp_path)
+    assert result.warnings == []
+    plan = build_site_cyclotron(steering, SECTIONS)
+    with Cyclotron.open(plan.local_path, plan.definition, SectionModel(), review_program=plan.review_program) as cyclotron:
+        primed = {classifier: {row.item.id for row in rows_} for classifier, rows_ in cyclotron.priming_examples.items()}
+    assert 0 < len(primed[SELECTOR]) <= ENGINE_PRIMING_BOUND
+    assert primed[SELECTOR] == primed[FIT_SECURITY] == primed[FIT_CLOUD]
+    kept_labels = {"security" if int(identity.split("-")[1]) % 3 else "cloud" for identity in primed[SELECTOR]}
+    assert kept_labels == {"security", "cloud"}
+    newest = max(primed[SELECTOR])
+    assert newest == "reference-259"   # newest first within a Section
+
+
 def test_shadow_agreement_is_counted_per_classifier_for_honest_human_comparisons_only(tmp_path):
     steering = prepared(tmp_path)
     right, wrong = references()

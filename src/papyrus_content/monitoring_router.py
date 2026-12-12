@@ -131,6 +131,7 @@ RESEARCH_ASSIGNMENTS_LOCK_PREFIX = "LOCK#research-assignments#"   # the same for
 FAN_OUT_TASKS = {"monitor-stories": MONITOR_STORIES_LOCK_PREFIX, "auto-accept": AUTO_ACCEPT_LOCK_PREFIX, "research-assignments": RESEARCH_ASSIGNMENTS_LOCK_PREFIX}   # tasks that run once per publication, each in its own invocation
 LEASE_SECONDS = 660                    # longer than the 600 s Lambda timeout
 JOB_POINTER_PREFIX = "JOB#"            # pk=MONITOR#<id> sk=JOB#<jobId>: which route holds that Cyclotron job (a Decision Ready doorbell reads it)
+REDECIDE_PREFIX = "REDECIDE#"           # pk=MONITOR#<id> sk=REDECIDE#<pub>#<runId>#<bindingRevision>#<sourceId>#<rev>: a decision sent again under the current run (Router.redecide)
 ROUTE_CLAIM_PREFIX = "LOCK#route#"     # pk=MONITOR#<id> sk=LOCK#route#ROUTE#<sourceId>#<rev>: one writer at a time on one route, whatever pass it is
 ROUTE_CLAIM_SECONDS = LEASE_SECONDS    # a claim left by a crashed invocation expires on its own, like the router lock
 TASK_LEASE_SECONDS = {"research-assignments": 960}   # a task with its own, longer Lambda timeout (900 s) holds its lock longer
@@ -1542,6 +1543,7 @@ class Router:
         self.active_publications = None
         self.nowait = False        # live Cyclotron sweeps post and check once; the collect window does the waiting
         self.post_allowed = True   # the collector sets this False: it never sends a new POST
+        self.pointers = True       # redecide() sets this False: its jobs get no Decision Ready pointer
         self.settle_only = config.get("decisions") == "hold"   # a held monitor: its jobs are settled and nothing is ever posted, so a job the lab ended cannot be re-posted
         self.holding = config.get("decisions") == "hold" or (config.get("holdDecisions") is True and not hold_override)   # CONFIG#router holdDecisions: no decide POST; enrichment, polling and feedback still run. hold_override (event holdOverride=false) lifts it for this invocation only
         self.max_decisions, self.posted, self.capped = max_decisions, [], False   # canary: at most max_decisions new decide POSTs this run (combined or per publication); `posted` is what was sent
@@ -1692,6 +1694,8 @@ class Router:
     def point_at(self, job_id: str, disc: dict):
         """After the route records the job: the pointer a Decision Ready doorbell finds the route by, and the safety-net collect finds an overdue
         job by (due DECISION_OVERDUE_SECONDS after it was posted). Written second, so a job is never lost to it."""
+        if not self.pointers:
+            return   # a redecision's job is settled by the call that posted it; no bell or safety-net collect may hand it to the story's own route
         self._pointers[job_id] = job_pointer(self.monitor_id, job_id, disc, self.now, self.now + DECISION_OVERDUE_SECONDS)
         self.store.put_any(self.monitor_id, self._pointers[job_id])
 
@@ -2171,6 +2175,69 @@ class Router:
             set_routing(self.store, self.monitor_id, disc, "decided", PARTITION_DECIDED)
 
     # live ---------------------------------------------------------------------------------------------
+
+    def redecide(self, publication_id: str, source_ids: list[str]) -> dict:
+        """Operator task: send `decide` for named stories to ONE publication's binding under the CURRENT run and binding revision, for stories whose
+        decision for that publication was made under an earlier run (so the current run holds no decision for the story and cannot learn from the
+        editors' votes on it). It goes through the same decide code and the same request id as any decide, so a repeat is the same request.
+        It changes nothing the story already has: the route (its jobs, decision, delivery and curation) is left as it is, and the answer is kept in
+        its own `REDECIDE#` row. When the story's Reference was delivered to the publication, the delivery row is marked so the feedback pass sends the
+        editor's vote again against the new decision (a new request id; a vote never marked keeps the id it has always had)."""
+        result = {"publicationId": publication_id, "decided": 0, "alreadyHeld": 0, "notFound": [], "failed": {}, "stoppedBy": None, "posted": 0}
+        publication = self.publications.get(publication_id)
+        if self.config["mode"] != "live" or self.cyclotron is None or publication is None:
+            return {**result, "status": "error", "reason": "a live Cyclotron monitor with that publication is required"}
+        if self.holding or not self.post_allowed:
+            return {**result, "status": "error", "reason": "this monitor holds decisions"}
+        run = self.config["cyclotron"]
+        self.pointers = False
+        delivered = {row["sourceId"]: row for row in self.store.query_prefix(self.monitor_id, f"DELIV#{publication_id}#")}
+        for source_id in dict.fromkeys(source_ids):
+            if self.time_left() < MIN_REMAINING_SECONDS:
+                result["stoppedBy"] = "time_budget"
+                break
+            routes = sorted(self.store.query_prefix(self.monitor_id, f"ROUTE#{source_id}#"), key=lambda row: row["sk"])
+            route = routes[-1] if routes else None
+            disc = route and self.store.get_any(self.monitor_id, f"DISC#{source_id}#{route['sk'].rsplit('#', 1)[1]}")
+            if not disc or not route.get("decision"):
+                result["notFound"].append(source_id)
+                continue
+            held = (route.get("jobs") or {}).get(publication_id) or {}
+            if held.get("checked") and held.get("runId") == run["runId"] and str(held.get("bindingRevision")) == str(run["bindingRevision"]):
+                result["alreadyHeld"] += 1   # the story's own decision was made under this run and binding already
+                continue
+            sk = f"{REDECIDE_PREFIX}{publication_id}#{run['runId']}#{run['bindingRevision']}#{source_id}#{route['sk'].rsplit('#', 1)[1]}"
+            shadow = self.store.get_any(self.monitor_id, sk)
+            if shadow is None:
+                shadow = {"pk": pk(self.monitor_id), "sk": sk, "publicationId": publication_id, "sourceId": source_id}
+            self._persisted[sk] = row_digest(shadow)
+            with self.route_claim(disc) as held_claim:
+                if not held_claim:
+                    result["failed"][source_id] = "route is being worked on"
+                    continue
+                try:
+                    self.decide_binding(publication, disc, shadow, item_id_for(self.monitor_id, source_id))
+                except StopSweep as stop:
+                    result["stoppedBy"] = stop.code
+                    break
+                except NotPosting:
+                    result["stoppedBy"] = "not_posting"
+                    break
+                except Exception as error:  # noqa: BLE001 - one story's refusal must not stop the others
+                    result["failed"][source_id] = short(error)
+                    continue
+            checked = shadow["jobs"][publication_id]["checked"]
+            shadow["jobs"][publication_id]["via"] = shadow["jobs"][publication_id].get("via", VIA_PUBLICATION)
+            shadow["decisionId"], shadow["decidedAt"] = checked["decisionId"], _iso(self.now)
+            self.save(shadow, force=True)
+            row = delivered.get(source_id)
+            if row is not None and row.get("redecidedRunId") != run["runId"]:
+                self.store.put_any(self.monitor_id, {**row, "redecidedRunId": run["runId"], "redecidedAt": _iso(self.now)})
+            result["decided"] += 1
+        result["posted"] = len(self.posted)
+        result["status"] = "complete" if not result["stoppedBy"] and not result["failed"] else "partial"
+        print(json.dumps({"redecide": result["status"], "monitorId": self.monitor_id, **result}))
+        return result
 
     def decide(self, disc: dict, route: dict) -> None:
         """One `decide` per binding. Jobs are recorded before and after sending; POST is never repeated.
@@ -3341,7 +3408,8 @@ class Router:
         updated_at = str(reference.get("curationStatusUpdatedAt") or reference.get("updatedAt") or "")
         explanation = str(reference.get("curationStatusReason") or "").strip()
         label = publication["positiveLabel"] if status == "accepted" else publication["negativeLabel"]
-        identity = [row["referenceId"], status, updated_at] + ([explanation] if explanation else [])
+        identity = [row["referenceId"], status, updated_at] + ([explanation] if explanation else []) \
+            + ([f"redecided:{row['redecidedRunId']}"] if row.get("redecidedRunId") else [])   # a decision sent again under a newer run: the vote goes again, against it
         body = {"contractVersion": CONTRACT_VERSION, "operation": "feedback",
                 "requestId": sha256("\n".join(identity).encode()).hexdigest(),
                 "payload": {"bindingRevision": self.config["cyclotron"]["bindingRevision"], "itemId": row["itemId"],
@@ -3616,7 +3684,13 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
         rung = router.deliver_job(job_id)
         router.settle_lab_backoff()
         return {"monitorId": monitor_id, "runId": run_id, "counts": router.counts, **rung}
-    if publication_id is not None:
+    if task == "redecide":
+        ids = source_ids
+        if publication_id not in {p["publicationId"] for p in config["publications"]} or not isinstance(ids, list) or not 1 <= len(ids) <= 100 \
+                or any(not isinstance(i, str) or not SOURCE_ID.match(i) for i in ids):
+            return {"monitorId": monitor_id, "runId": run_id, "status": "error", "reason": "redecide needs a publicationId of this monitor and 1 to 100 sourceIds"}
+        lock_sk = f"LOCK#redecide#{publication_id}"
+    elif publication_id is not None:
         # One publication of a per-publication task (the daily monitor-stories, the hourly auto-accept): validated against the monitor's config, and
         # locked per publication so the runs of one monitor's publications (each up to the Lambda's 10 minutes) neither wait for each other nor hold up
         # the monitor's route pass.
@@ -3630,6 +3704,14 @@ def run_router(store, monitor_id: str = "hn", *, now: float | None = None, owner
     try:
         if task == "reopen-stale-finals":
             return {"monitorId": monitor_id, "runId": run_id, "status": "complete", "reopened": reopen_stale_finals(store, monitor_id, now)}
+        if task == "redecide":
+            if cyclotron is None and config["mode"] == "live" and config.get("cyclotron") is not None:
+                cyclotron = (cyclotron_factory or (lambda c: CyclotronClient(c, sign=sigv4_signer(c, assume_invoker(c)))))(config)
+            router = Router(store, config, monitor_id=monitor_id, now=now, run_id=run_id, cyclotron=cyclotron, appsync=appsync, deliver=deliver,
+                            context_receipt=context_receipt, time_left=time_left, enricher=enricher, max_decisions=max_decisions, hold_override=hold_override)
+            done = router.redecide(publication_id, source_ids)
+            router.settle_lab_backoff()
+            return {"monitorId": monitor_id, "runId": run_id, **done}
         if task == "backfill-job-pointers":
             return {"monitorId": monitor_id, "runId": run_id, "status": "complete", **backfill_job_pointers(store, monitor_id, now)}
         if cyclotron is None and config["mode"] == "live" and config.get("cyclotron") is not None:

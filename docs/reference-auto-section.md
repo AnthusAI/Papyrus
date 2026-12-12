@@ -139,5 +139,6 @@ and AWS credentials for the store snapshot in the private bucket, like `decide-s
 - Stories as labelled data: a Story an editor filed in a Section, and the References it is `based_on`, would add labels where References have
   few.
 - The console does not yet show who set a Section or offer a Section control; the CLI and the MCP tool do.
+- Which choices prime a classifier (`src/papyrus_content/section_teaching_selection.py`): the engine accepts at most 200 primed examples per classifier and one decision request of at most 32,000 bytes, and every primed example is in each request, so a site with more placed choices than fit must choose. Teaching the live cyclotron and priming each proof fold choose through the same function: stratified by Section so every Section stays represented, newest choice first within a Section, dealt one per Section in turn, stopping at the count bound or at the longest run whose request the engine still accepts (room is left for a longer target). Teaching also takes back earlier primed choices the rule no longer selects. Neither bound is raised.
 - Teaching on a person's Section choice: the store is taught by `references teach-site-sections`, so a choice made after it is not learned until it is run again (PPY-f4a7c0).
 - One threshold for all Sections: a Section the selector is worse at shares the threshold the others earn.
