@@ -1,6 +1,6 @@
 Feature: Picture work runs on a person's sign-in, never with AWS credentials
   Putting a picture on a Story goes through the site's image door, which admits an editor's sign-in and records the client the person signed in through.
-  AWS credentials carry neither, so an operator does picture work signed in, like any editor (Ryan, 2026-12-11, PPY-7ddedb). Every images command and
+  AWS credentials carry neither, so an operator does picture work signed in, like any editor. Every images command and
   stories save-revision-from-files is refused on the AWS lane before anything reaches the site, and the refusal's usage line is how to sign in.
   Docs: docs/operating-without-aws.md (Pictures).
 
