@@ -23,6 +23,7 @@ SITE_DOCUMENT_MAX_BYTES = 4*1024
 SITE_DOCUMENT_TIMEOUT_SECONDS = 5
 _BUCKET = re.compile(r'^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$')
 _IDENTITY_POOL = re.compile(r'^[a-z]{2}(?:-[a-z]+)+-\d:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$')
+_VECTOR_INDEX_ARN = re.compile(r'^arn:aws:s3vectors:[a-z0-9-]+:\d{12}:bucket/[A-Za-z0-9._-]+/index/[A-Za-z0-9._-]+$')
 _VERSION = re.compile(r'^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]{1,40})?$')
 _not_served: set[str] = set()
 
@@ -55,7 +56,7 @@ def parse(raw: bytes) -> dict | None:
         found['single_publication'] = declared
     # Public like the rest: the media bucket is private (access is by the identity pool's role) and the pool id authorizes nothing
     # without a signed-in token. A value that is not shaped like one is left out, so a bad value never reaches an S3 call.
-    for name, pattern in (('media_bucket', _BUCKET), ('identity_pool_id', _IDENTITY_POOL)):
+    for name, pattern in (('media_bucket', _BUCKET), ('identity_pool_id', _IDENTITY_POOL), ('vector_index_arn', _VECTOR_INDEX_ARN)):
         value = data.get(name)
         if isinstance(value, str) and pattern.match(value):
             found[name] = value

@@ -147,7 +147,9 @@ def topics_fit(flags: list[str]) -> None:
     bucket = os.environ.get("PAPYRUS_SEARCH_DOCUMENT_BUCKET") or storage_bucket_from_amplify_outputs()
     if not bucket:
         raise ValueError("This site's storage bucket is not known here; sign in to the site with papyrus login or set PAPYRUS_SEARCH_DOCUMENT_BUCKET.")
-    arn = (os.environ.get("PAPYRUS_S3_VECTOR_INDEX_ARN") or vector_index._vector_index_from_outputs() or "").strip()
+    from . import env as site_env
+
+    arn = site_env.vector_index_arn()
     if not arn:
         raise ValueError("This site's vector index is not known here (PAPYRUS_S3_VECTOR_INDEX_ARN).")
     store = topic_runs.Store(boto3.client("s3"), bucket)

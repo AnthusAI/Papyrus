@@ -424,6 +424,46 @@ def ask_single_publication(context):
     world.single_publication = _try(world, env.site_single_publication)
 
 
+PUBLISHED_VECTOR_INDEX = 'arn:aws:s3vectors:us-east-1:000000000000:bucket/example-vectors/index/example-index'
+
+
+@when('the CLI asks whether the site serves one publication after the operator names "{host}" with the leading site flag')
+def ask_single_publication_after_naming(context, host):
+    world = _world(context)
+    _consume_leading_flags(['--site', host, 'x', 'y'])
+    world.single_publication = _try(world, env.site_single_publication)
+
+
+@given('"{host}" publishes its vector index in its site file')
+def publishes_vector_index(context, host):
+    _world(context).documents[host] = {'vector_index_arn': PUBLISHED_VECTOR_INDEX}
+
+
+@when('the vector index is read')
+def read_vector_index(context):
+    world = _world(context)
+    os.environ.pop('PAPYRUS_S3_VECTOR_INDEX_ARN', None)
+    world.vector_index = _try(world, env.vector_index_arn)
+
+
+@when('the vector index is read after the operator names "{host}" with the leading site flag')
+def read_vector_index_after_naming(context, host):
+    world = _world(context)
+    os.environ.pop('PAPYRUS_S3_VECTOR_INDEX_ARN', None)
+    _consume_leading_flags(['--site', host, 'x', 'y'])
+    world.vector_index = _try(world, env.vector_index_arn)
+
+
+@then('it is the one "{host}" published')
+def vector_index_published(context, host):
+    assert context.selection.vector_index == PUBLISHED_VECTOR_INDEX, context.selection.vector_index
+
+
+@then('no vector index is known')
+def no_vector_index(context):
+    assert not context.selection.vector_index, context.selection.vector_index
+
+
 @then('the site is said to serve one publication')
 def serves_one_publication(context):
     assert context.selection.error is None, context.selection.error
