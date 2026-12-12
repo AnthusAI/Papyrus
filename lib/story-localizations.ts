@@ -128,3 +128,12 @@ export async function readLocalizations(request: LocalizationRequest, groups: re
   }
   return found;
 }
+
+/** The Translate menu's words for one enabled language: its tag and where its translation stands (`es-419 · up to date`, `ja · asked`, `zh-Hans · out of date`). */
+export function translateChoiceText(row: { language: string; request: { state?: string | null } | null; translation: { status?: string | null } | null; upToDate: boolean }): string {
+  if (row.upToDate) return `${row.language} · up to date`;
+  const asked = row.request?.state;
+  if (asked === "wanted" || asked === "started" || asked === "waiting") return `${row.language} · asked, in progress`;
+  if (row.translation) return `${row.language} · out of date`;
+  return row.language;
+}
