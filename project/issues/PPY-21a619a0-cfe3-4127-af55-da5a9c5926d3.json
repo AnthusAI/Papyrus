@@ -1,0 +1,20 @@
+{
+  "id": "PPY-21a619a0-cfe3-4127-af55-da5a9c5926d3",
+  "title": "Sliding-scale automatic acceptance: a high confidence bar at first, moved by editor evidence",
+  "description": "Decision (Ryan 2026-12-12, voice): remove the rule that nothing is auto-accepted until a site's Wilson lower bound on editors accepting positive verdicts reaches autoAccept.precision. 'I don't want that rule.' Replace it with a sliding scale: the confidence bar is high at first and moves as calibration evidence grows. On sites with no curation (TI, Shipped, Pilobolus): 'we'll understand that we'll get some noise, and we'll get less noise because in the beginning we will have higher thresholds.' Waiting for votes first 'would go for months without getting any automatically accepted references, which doesn't work.'\n\nDesign (option 1, chosen):\n- A Bayesian prior that takes the Cyclotron's confidence at face value, worth a few pseudo-votes, combined with editors' votes. The bar is the lowest confidence whose credible acceptance rate clears the target.\n- With no votes it is high. Where editors confirm, it falls (Anth.us: 95% of positive verdicts accepted at every confidence). Where they contradict, it rises (MoM: 59% accepted at confidence >= 0.98, 93 votes), so evidence can raise the bar as well as lower it. Ryan was shown this before choosing option 1.\n- With no editor votes there is no learned wait, so a site with none waits zero; the learned wait returns as votes arrive (the wait itself is PPY-9588a2).\n- Shared engine rule for every site; per site only configuration (target, starting bar, prior weight).\n- Provenance unchanged: auto:cyclotron, curationActorKind cyclotron, never an editor label.\n\nMeasured 2026-12-12 (editor acceptance of positive verdicts by confidence band):\n- MoM: <0.60 68%, 0.60-0.80 62%, 0.80-0.95 80%, 0.95-0.98 43%, >=0.98 59%.\n- Anth.us: 89-100% in every band.",
+  "type": "story",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T19:10:09.510003Z",
+  "updated_at": "2026-12-12T19:10:09.510433Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
