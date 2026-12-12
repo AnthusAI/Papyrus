@@ -425,3 +425,8 @@ def test_discovery_accepts_the_published_broker_and_remote_callback():
     published = asdict(site('shipped.anth.us')) | {'broker_endpoint': 'https://broker.example.test', 'remote_callback_uri': 'https://shipped.anth.us/cli/callback'}
     config = discover('shipped.anth.us', opener=Opener(published))
     assert config.broker_endpoint == 'https://broker.example.test' and config.remote_callback_uri == 'https://shipped.anth.us/cli/callback'
+
+
+def test_a_public_host_and_its_newsroom_host_are_one_site():
+    from papyrus_content.cli_user_auth import site_aliases
+    assert site_aliases('shipped.anth.us') == site_aliases('newsroom.shipped.anth.us') == {'https://shipped.anth.us', 'https://newsroom.shipped.anth.us'}
