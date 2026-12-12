@@ -1246,6 +1246,54 @@ LIST_OPERATIONS: tuple[Operation, ...] = (
 
 OPERATIONS = OPERATIONS + LIST_OPERATIONS
 
+_LIST_ID = text("The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters).")
+_LIST_ENTRY = {"type": "object", "description": "One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), requireReviewedSource, "
+               "workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list."}
+_LISTS_RESULT = record({"version": whole(minimum=0, description="The list settings' version; 0 is a site that has never saved one."), "lists": {"type": "object", "description": "The lists by id, each as stored."},
+                        "changed": flag("Whether this call saved a new version.")}, ("version", "lists"))
+
+LIST_SETTINGS_OPERATIONS: tuple[Operation, ...] = (
+    Operation(
+        "announcements_lists_show", ("lists", "show"), "Show the site's newsletter and subscription lists: each list's cadence, time, time zone, rule, working document and rung.", "read",
+        obj({"list": _LIST_ID}), _LISTS_RESULT, ("not_found",),
+        (Example({}, {"version": 2, "lists": {"weekly": {"name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": ["article"], "tags": [], "minStars": 3},
+                                                       "requireReviewedSource": True, "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "emptyPeriod": "nothing"}}}),),
+        group="announcements", positional=("list",),
+        notes="The `lists` document of the site: one version for every change, each with who, when and why. A site that has never saved one is version 0 with no lists.",
+    ),
+    Operation(
+        "announcements_lists_check", ("lists", "check"), "Check a list's settings without saving them: every check a save makes, and what would change.", "read",
+        obj({"list": _LIST_ID, "entry": _LIST_ENTRY}, ("list", "entry")),
+        record({"version": whole(minimum=0), "list": text(), "action": choice("add", "change", "remove"), "changed": {"type": "object", "description": "Each field that would change, with its value now and after."},
+                "unchanged": flag(), "entry": {"type": ["object", "null"]}}, ("version", "list", "action", "changed", "unchanged")), ("constraint_conflict",),
+        (Example({"list": "daily", "entry": {"name": "Daily summary", "cadence": "daily", "sendAt": {"time": "07:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": ["article"], "tags": [], "minStars": 3},
+                                            "requireReviewedSource": True, "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "rung": "prepare"}},
+                 {"version": 2, "list": "daily", "action": "add", "changed": {"name": {"from": None, "to": "Daily summary"}}, "unchanged": False, "entry": {"name": "Daily summary"}}),),
+        group="announcements", positional=("list",), document_flags=(("entry", "--entry-file"),),
+        notes="What `lists update --dry-run` runs. A rule under three stars is refused (constraint_conflict); an every-item list that names a time, or a story working document on a daily list is refused in words.",
+    ),
+    Operation(
+        "announcements_lists_update", ("lists", "update"), "Add a list or replace one whole. A new list with a cadence and a time needs this and nothing else: no code and no deploy beyond the schedule reconcile.", "write",
+        obj({"list": _LIST_ID, "entry": _LIST_ENTRY, "reason": REASON}, ("list", "entry", "reason")), _LISTS_RESULT, ("constraint_conflict", "stale_version"),
+        (Example({"list": "daily", "entry": {"name": "Daily summary", "cadence": "daily", "sendAt": {"time": "07:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": ["article"], "tags": [], "minStars": 3},
+                                            "requireReviewedSource": True, "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "rung": "prepare"}, "reason": "The Machines on Machines daily summary."},
+                 {"version": 3, "lists": {"daily": {"name": "Daily summary"}}, "changed": True}),),
+        group="announcements", positional=("list",), document_flags=(("entry", "--entry-file"),), agent_rung=PERSON_ONLY, agent_refusal="blocked",
+        notes="An admin who is a person; an agent is blocked at every rung, and an editor is not authorized. Every change is a new version of the lists with who, when and why, checked against the version it started from "
+              "(stale_version when another admin saved first). Changing a list's time changes the schedule at the next reconcile and the next send, never what was already decided. `--dry-run` is `lists check`. "
+              "A new list starts empty: nobody is enrolled by it (consent is per reader, `papyrus readers`).",
+    ),
+    Operation(
+        "announcements_lists_delete", ("lists", "delete"), "Remove a list from the site's settings. Its schedule entry goes at the next reconcile; what it already decided stays.", "write",
+        obj({"list": _LIST_ID, "reason": REASON}, ("list", "reason")), _LISTS_RESULT, ("stale_version",),
+        (Example({"list": "daily", "reason": "Not wanted."}, {"version": 4, "lists": {}, "changed": True}),),
+        group="announcements", positional=("list",), agent_rung=PERSON_ONLY, agent_refusal="blocked",
+        notes="An admin who is a person; an agent is blocked at every rung. Readers' memberships live in the notifications records and are not changed here.",
+    ),
+)
+
+OPERATIONS = OPERATIONS + LIST_SETTINGS_OPERATIONS
+
 RATING_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "ratings_set", ("set",), "Give a Story a star rating, 1 to 5. Only a person rates; an agent suggests with ratings_suggest.", "write",

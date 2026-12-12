@@ -174,6 +174,20 @@ def _review_handler(name: str) -> Handler:
 
 HANDLERS.update({name: _review_handler(name) for name in REVIEW_OPERATIONS})
 
+# The list settings (PPY-d99539): show, check, set and remove the site's lists. They read the site store and, on the signed-in lane, send a change to the site's function; imported by the call like the review.
+LIST_SETTINGS_OPERATIONS = ("announcements_lists_show", "announcements_lists_check", "announcements_lists_update", "announcements_lists_delete")
+
+
+def _list_settings_handler(name: str) -> Handler:
+    def handler(arguments: dict, caller: Caller) -> Outcome:
+        from papyrus_content.announcements.list_settings_handlers import signed_in_handlers
+
+        return signed_in_handlers()[name](arguments, caller)
+    return handler
+
+
+HANDLERS.update({name: _list_settings_handler(name) for name in LIST_SETTINGS_OPERATIONS})
+
 # The editing window (PPY-e8ec54): versions, candidates, pinned blocks and unlock of a Delivery, imported by the call for the same reason.
 EDIT_OPERATIONS = ("announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_versions", "announcements_preview", "announcements_unlock", "announcements_example", "announcements_preferred",
                   "announcements_thread_show", "announcements_thread_start", "announcements_thread_save", "announcements_schedule")

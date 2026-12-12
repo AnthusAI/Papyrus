@@ -36,11 +36,23 @@
       "text": "Merged to develop in PR #1701. Open: events seen arriving in the real GA4 property (needs a deployed site with a measurement id and a person watching DebugView). Question for Ryan: kind carries list ids, not the notification kind; the script asset is named with a -v1 suffix because the secret scanner reads an at-sign version suffix as an address.",
       "created_at": "2026-11-19T07:24:30.742209Z",
       "comment_type": "default"
+    },
+    {
+      "id": "c78f2f41-e2fc-4c81-9435-908963635aa3",
+      "author": "home",
+      "text": "Left open on purpose: the build is merged (PR #1701) and features_backend/readers/analytics-events.feature passes (9 scenarios), but the acceptance needs a person to see the events arrive in the live GA4 property. STEP FOR A PERSON (about five minutes): (1) On a site with a GA4 measurement id and the notifications plugin deployed, open https://<site>/notifications/ in Chrome with the Google Analytics Debugger extension on, or add ?debug_mode=1 to the page. (2) In GA4 (Admin > DebugView) pick that device. (3) Accept analytics in the consent banner, then focus and submit the subscribe form with a throwaway address. DebugView should show subscribe_start and subscribe_submitted with parameters kind, form and page_type and no address; page_location must have no query string. (4) Open the confirmation link from the mail: subscribe_confirmed appears once, and not again on reload. (5) Open the manage page, change a list: preferences_changed. (6) Unsubscribe: unsubscribe. (7) Repeat with analytics declined: only cookieless pings, no client id stored. If all of that holds, close this issue. QUESTION FOR RYAN: the event parameter kind carries list ids (for example weekly), not the notification kind (story.published or roundup). Keep it that way, or should kind carry the notification kind and a second parameter, list, carry the list ids?",
+      "created_at": "2026-12-12T13:17:55.199078Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T12:46:03.322044Z",
-  "updated_at": "2026-11-19T07:24:46.095664Z",
+  "updated_at": "2026-12-12T13:17:55.199382Z",
   "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude Code"
+  },
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

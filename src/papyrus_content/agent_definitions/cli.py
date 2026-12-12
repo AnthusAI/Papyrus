@@ -354,6 +354,17 @@ def _policy_store_for_site(client):
     return AgentPolicyStore(site_store)
 
 
+def list_settings_store_for_site(client):
+    """The site's list settings: read from the site store, and on the signed-in lane every change sent to the site's agent-policy function, which writes with its own role."""
+    from papyrus_content.list_cadence.store import ListSettingsStore, RemoteListSettingsStore
+    from papyrus_content.user_auth_mode import user_auth_requested
+
+    site_store = _site_store_for(client)
+    if user_auth_requested():
+        return RemoteListSettingsStore(site_store, _policy_function_sender(client))
+    return ListSettingsStore(site_store)
+
+
 def _lists_for_site(client, site_store_for=None) -> dict:
     """The periodic lists of the site (``list_cadence.schedule.wanted``): each is a schedule entry the group must hold. A site that has never saved list settings has none.
     List settings are stored per tenant (``tenants/<tenant>/site/lists/``), so an untenanted site (no tenant: Shipped, Pilobol.us; the client's

@@ -28,10 +28,10 @@ assert.deepEqual(
       Sid: ADMIN_AGENT_POLICY_GRANT_SID,
       Effect: "Allow",
       Action: "s3:GetObject",
-      Resource: `${BUCKET_ARN}/tenants/*/site/agents/*`,
+      Resource: [`${BUCKET_ARN}/tenants/*/site/agents/*`, `${BUCKET_ARN}/tenants/*/site/lists/*`],
     },
   ],
-  "exactly one statement: get on the agent policy prefix, no put, no delete, no list, nothing else",
+  "exactly one statement: get on the agent policy and the lists prefixes, no put, no delete, no list, nothing else",
 );
 assert.equal(policy.Properties.Roles.length, 1, "attached to one role");
 const attached = JSON.stringify(policy.Properties.Roles);
