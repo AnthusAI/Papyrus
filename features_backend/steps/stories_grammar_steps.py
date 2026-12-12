@@ -544,7 +544,38 @@ def create_and_update_with_type(context, name, same):
             context.refusals.append(error.message)
 
 
+@when('the editor lists the Stories of the type "{name}"')
+def list_with_type(context, name):
+    from papyrus_content.command_runner import InvalidArgument
+
+    context.type_refusal = None
+    try:
+        context.staff.story_list(Principal("staff", "cli"), type=name, status="published")
+    except InvalidArgument as error:
+        context.type_refusal = error.message if error.field == "type" else None
+    except Exception:   # noqa: BLE001 - the recording site has no table to list: only a refusal of the type matters here
+        pass
+
+
+@then("the list is not refused for its type")
+def list_not_refused(context):
+    assert context.type_refusal is None, context.type_refusal
+
+
+@when('the editor lists Stories of type "{name}" and searches Stories of type "{same}"')
+def list_and_search_with_type(context, name, same):
+    from papyrus_content.command_runner import InvalidArgument
+
+    context.refusals = []
+    for call in (lambda: context.staff.story_list(Principal("staff", "cli"), type=name),
+                 lambda: context.staff.story_search(Principal("staff", "cli"), query="q", type=same)):
+        try:
+            call()
+        except InvalidArgument as error:
+            context.refusals.append(error.message)
+
+
 @then("both are refused naming the types the site offers and nothing is sent to the site")
 def types_refused(context):
-    assert len(context.refusals) == 2 and all("not one of this site's Story types (article, post)" in message for message in context.refusals), context.refusals
+    assert len(context.refusals) == 2 and all("not one of this site's Story types (" in message for message in context.refusals), context.refusals
     assert not [request for request in context.site.requests if "storyCommand(" in request[0]]

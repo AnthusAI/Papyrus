@@ -165,6 +165,7 @@ An agent or the Papyrus CLI connects to a site by authorizing against it. Backen
 - [Readers connect an agent when the public site and the CMS use different origins](mcp/split-origin-reader.feature)
 - [Manage my agent connections](mcp/connections.feature)
 - [Optional MCP App cards](mcp/cards.feature)
+- [A person adds a picture from the MCP App](mcp/upload-widget.feature)
 - [The newsroom queue as a view](mcp-app-queue.feature)
 - [Sites publish their public CLI login values](cli-login-discovery.feature)
 - [A site switches on remote CLI login](cli-remote-login-site.feature)

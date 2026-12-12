@@ -1,0 +1,20 @@
+{
+  "id": "PPY-382e33db-dd2b-43ae-acbd-b4d28274625c",
+  "title": "images apply on Machines on Machines fails with S3 HeadObject 403 in the image function (6.14.1)",
+  "description": "Found 2026-12-12 retrying the Arthur Samuel checkers-photo trial (PPY-5a22d9, PPY-4d70c7) on Machines on Machines after the 6.14.1 deploy. images candidates create --url https://upload.wikimedia.org/... now succeeds (candidate fetched, 4000x3000, checks pass): the Wikimedia 429 is fixed. images apply then answers service_unavailable ('A permission or storage check could not be made'). The image function log (papyrusimageservice) shows 'image operation failed: image_apply ClientError: An error occurred (403) when calling the HeadObject operation: Forbidden' at 08:24, 08:29 and 08:29 UTC. apply_server.py head_object(Bucket=self.bucket, Key=key): a 403 (not 404) on HeadObject means the function's role lacks s3:ListBucket, or the bucket or key prefix is not one it may read. Next: find which bucket and key, and grant it in amplify/ (declared permission, no fallback). Retry on the same candidate after.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T08:31:26.052994Z",
+  "updated_at": "2026-12-12T08:31:26.053262Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

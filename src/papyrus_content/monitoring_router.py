@@ -63,6 +63,8 @@ from .automation_gate import (
     expired,
     in_flight_count,
     limits_of,
+    MANUAL_PREFIX,
+    STAGE_ROW_PREFIX,
     manual_prefix,
     matching_automation,
     oldest_deferred,
@@ -2665,25 +2667,27 @@ class Router:
     def settle_expired(self):
         """Asks the runner to close each run whose row is still in flight after its timeout, the grace and the queue's settling delivery
         (automation_gate.expired): its outcome was never recorded and no wake of it is left. The runner records it `failed` with the outcome
-        `unknown` and writes the row, which frees the slot and starts the next deferred item (procedure_runner.start_next_deferred). Asked once per
-        row (`settleRequestedAt`), and again only after another full window; a failure here never fails the sweep."""
-        for publication in self.publications.values():
-            for trigger in publication.get("procedureTriggers") or []:
-                try:
-                    rows = self.store.query_prefix(self.monitor_id, trigger_prefix(publication["publicationId"], trigger["procedureKey"]))
-                    for row in rows:
-                        if not isinstance(row.get("request"), dict) or not expired(row, now=self.now):
-                            continue
-                        asked = row.get("settleRequestedAt")
-                        if asked and not expired({**row, "startedAt": asked}, now=self.now):
-                            continue
-                        if self.start_procedure is None:
-                            raise RuntimeError("no procedure runner is configured for this router")
-                        self.start_procedure(settle_request(row))
-                        self.store.update_fields(self.monitor_id, row["sk"], {"settleRequestedAt": _iso(self.now)})
-                        self.counts["procedureSettleRequested"] += 1
-                except Exception:
-                    continue
+        `unknown` and writes the row, which frees the slot and starts the next deferred item (procedure_runner.start_next_deferred). Whoever
+        started the run, its row is read: a monitor's trigger row, a run started by hand (`MANUAL#`) and a Stage Bot's claim (`STAGE#`) all carry the
+        request that started them (PPY-e9f21f). Asked once per row (`settleRequestedAt`), and again only after another full window; a failure
+        here never fails the sweep."""
+        prefixes = [trigger_prefix(publication["publicationId"], trigger["procedureKey"])
+                    for publication in self.publications.values() for trigger in publication.get("procedureTriggers") or []]
+        for prefix in (*prefixes, MANUAL_PREFIX, STAGE_ROW_PREFIX):
+            try:
+                for row in self.store.query_prefix(self.monitor_id, prefix):
+                    if not isinstance(row.get("request"), dict) or not expired(row, now=self.now):
+                        continue
+                    asked = row.get("settleRequestedAt")
+                    if asked and not expired({**row, "startedAt": asked}, now=self.now):
+                        continue
+                    if self.start_procedure is None:
+                        raise RuntimeError("no procedure runner is configured for this router")
+                    self.start_procedure(settle_request(row))
+                    self.store.update_fields(self.monitor_id, row["sk"], {"settleRequestedAt": _iso(self.now)})
+                    self.counts["procedureSettleRequested"] += 1
+            except Exception:
+                continue
 
     def retry_deferred(self):
         """Starts the items an earlier run deferred at an automation's concurrency limit, oldest first, while there is

@@ -1,7 +1,7 @@
 {
   "id": "PPY-41cc4f99-c0e9-4030-9268-8739a0076505",
   "title": "Public Trending block on the publication front end (per-site setting)",
-  "description": "Precomputed file, no per-view backend calls; rising topics last 7/14 days with sparkline; marks and legend, not colour alone; off by default; editor-accepted topics only.",
+  "description": "Milestone 6 of PPY-2bb2a9 (parked). Blocked by PPY-cd3a78.\n\nRyan 2026-11-08: a per-site setting, off by default; editor-accepted topics only; a precomputed file with no backend call per view; direction by mark and legend, not colour alone.\n\nChanged by the 12-12 plan: no fixed \"last 7 or 14 days\". The block reads the publication's kept-fresh default analysis and shows accepted topics that have a significant rising window, saying the window found, with a sparkline of daily counts. The file is rewritten when that analysis is refreshed, never per view. No star value and no \"accepted automatically\" label. Layout is reviewed on the LAN preview before any release.\n\n```gherkin\nFeature: Public Trending block\n\n  Scenario: Only accepted topics are public\n    Given the Trending block is on for a site\n    Then it lists accepted topics only, from a precomputed file\n    And direction is shown by a mark with a legend\n\n  Scenario: Off by default\n    Given a site that has not turned the block on\n    Then no Trending file is written and no page changes\n\n  Scenario: Nothing rising shows nothing\n    Given no accepted topic has a significant rising window\n    Then the block is not shown\n```",
   "type": "story",
   "status": "open",
   "priority": 2,
@@ -9,11 +9,21 @@
   "creator": null,
   "parent": "PPY-d0f0282f-0949-4f47-93ba-a9839e98154c",
   "labels": [],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "target": "PPY-cd3a78b9-5ccc-4896-8c77-c7c978a03eeb",
+      "type": "blocked-by"
+    }
+  ],
   "comments": [],
   "created_at": "2026-11-08T16:56:49.306375Z",
-  "updated_at": "2026-11-08T16:56:49.306402Z",
+  "updated_at": "2026-12-12T06:53:25.137179Z",
   "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "trend-discovery planning agent"
+  },
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
