@@ -1,7 +1,7 @@
 Feature: A person requires native covers at a terminal, checked against what the site's backend reports
   The console's "Require the Story cover on single X posts" setting is also a flag of `papyrus announcements settings update` and `settings check`:
   `--require-native-image`. Whether the sender can upload a cover is what the site's backend reports in its X status (`capabilities.nativeImageUpload`,
-  read from the Caducus installed where the posts are sent), never what the caller's own install has (PPY-dc0ae8). The setting is refused until the connected
+  read from the Caducus installed where the posts are sent), never what the caller's own install has. The setting is refused until the connected
   account has the permission to upload media and the price list holds a mediaUpload price. Messages and help name the commands as they are typed today.
 
   Background:
