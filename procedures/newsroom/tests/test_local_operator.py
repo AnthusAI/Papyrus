@@ -108,21 +108,12 @@ class Typed:
     def isatty(self):
         return self.tty
 
-    def fileno(self):
-        return 99
-
     def readline(self):
         self.reads += 1
         if not self.answers:
             return ""   # end of input
         answer = self.answers.pop(0)
         return (answer(self.cloud.created[-1]["name"]) if callable(answer) else answer)
-
-
-@pytest.fixture(autouse=True)
-def no_real_terminal_flush(monkeypatch):
-    """The fake terminals have no real file descriptor, so the default flush's tcflush must not reach one."""
-    monkeypatch.setattr(lo.termios, "tcflush", lambda fd, what: None)
 
 
 def name_back(name):
@@ -164,23 +155,25 @@ def test_input_typed_before_the_prompt_is_discarded_before_the_answer_is_read():
     assert stdin.flushes == [0]      # flushed once, before the first read
 
 
-def test_the_default_flush_discards_pending_terminal_input_only_on_a_terminal(monkeypatch):
+def test_the_default_flush_discards_pending_terminal_input_only_for_a_real_terminal(monkeypatch):
     calls = []
     monkeypatch.setattr(lo.termios, "tcflush", lambda fd, what: calls.append((fd, what)))
+    monkeypatch.setattr(lo.os, "isatty", lambda fd: fd == 7)
 
-    class Tty:
-        def __init__(self, tty):
-            self.tty = tty
-
-        def isatty(self):
-            return self.tty
+    class Stdin:
+        def __init__(self, fd):
+            self.fd = fd
 
         def fileno(self):
-            return 7
+            if self.fd is None:
+                raise io.UnsupportedOperation("fileno")
+            return self.fd
 
-    lo.discard_pending_input(Tty(False))
+    lo.discard_pending_input(Stdin(None))      # no descriptor at all
+    lo.discard_pending_input(Stdin(9))         # a descriptor that is not a terminal
+    lo.discard_pending_input(object())         # not even a fileno method
     assert calls == []
-    lo.discard_pending_input(Tty(True))
+    lo.discard_pending_input(Stdin(7))
     assert calls == [(7, lo.termios.TCIFLUSH)]
 
 

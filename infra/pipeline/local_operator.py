@@ -114,10 +114,15 @@ def discard_pending_input(stdin) -> None:
     """Throw away whatever was typed before now, so only keys pressed after the prompt appears can answer it.
 
     A stray Return, or a word typed while a long step (an `npm ci`) ran before the prompt, is already buffered by the terminal and would
-    otherwise be read as the answer and cancel the change set. Standard input that is not a terminal has nothing to discard.
+    otherwise be read as the answer and cancel the change set. Standard input with no real file descriptor, or one that is not a terminal,
+    has nothing to discard.
     """
-    if stdin.isatty():
-        termios.tcflush(stdin.fileno(), termios.TCIFLUSH)
+    try:
+        fd = stdin.fileno()
+    except (AttributeError, OSError, ValueError):
+        return
+    if os.isatty(fd):
+        termios.tcflush(fd, termios.TCIFLUSH)
 
 
 class Confirmer:
