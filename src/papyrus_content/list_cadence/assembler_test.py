@@ -197,3 +197,11 @@ def test_the_procedures_answer_names_what_it_did_and_the_version_it_wrote():
     site = Site(qualified=[story("tide-tables")])
     answer = assembler.assemble_issue("tide-tables", "v1", "rated", environ=run_environment("newsletter"), services=site.services, now=NOW)
     assert answer["lists"][0]["added"] == ["tide-tables"] and "run_outcome" not in answer and answer["writes"][0]["operation"] == "announcements_draft"
+
+
+def test_a_story_published_a_month_ago_and_rated_today_is_new_for_the_next_issue_and_never_offered_again():
+    facts = reader({"old-tides": ("2026-11-17T07:00:00Z", "2026-10-10T00:00:00Z")})
+    args = dict(candidate_of=lambda name: story(name).candidate, facts_of=facts.__getitem__, origin=ORIGIN)
+    first = list(assembler.qualified_stories(iter(rows(("old-tides", "2026-11-17T07:00:00Z"))), "2026-11-16T04:00:00Z", **args))   # the last issue went on the 16th
+    later = list(assembler.qualified_stories(iter(rows(("old-tides", "2026-11-17T07:00:00Z"))), "2026-11-23T04:00:00Z", **args))   # the issue that carried it went on the 23rd
+    assert [item.lineage for item in first] == ["old-tides"] and later == []
