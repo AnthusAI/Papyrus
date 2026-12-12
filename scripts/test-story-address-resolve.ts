@@ -11,18 +11,19 @@ type Row = { id: string; lineageId: string; versionNumber: number; versionState:
 function site(claims: Record<string, { itemLineageId: string; languageGroupId: string }>, items: Row[]) {
   const asked: string[] = [];
   const client: GraphqlClient = {
-    async graphql(options: Record<string, unknown>) {
+    async graphql(options: Record<string, unknown>): Promise<never> {
       const query = String(options.query);
       const variables = options.variables as Record<string, unknown>;
       asked.push(query.match(/\{\s*(\w+)\(/)?.[1] ?? query);
-      if (query.includes("getPublicIdClaim")) return { data: { getPublicIdClaim: claims[String(variables.id)] ?? null } };
+      const answer = (data: Record<string, unknown>) => ({ data }) as never;   // the fake answers only the three queries the resolver makes
+      if (query.includes("getPublicIdClaim")) return answer({ getPublicIdClaim: claims[String(variables.id)] ?? null });
       if (query.includes("listItemsByLanguageGroupAndLanguage")) {
         const language = (variables.language as { eq: string }).eq;
-        return { data: { listItemsByLanguageGroupAndLanguage: { items: items.filter((row) => row.languageGroupId === variables.group && row.language === language) } } };
+        return answer({ listItemsByLanguageGroupAndLanguage: { items: items.filter((row) => row.languageGroupId === variables.group && row.language === language) } });
       }
       if (query.includes("listItemsByLineageAndVersion")) {
         const rows = items.filter((row) => row.lineageId === variables.lineageId).sort((left, right) => right.versionNumber - left.versionNumber);
-        return { data: { listItemsByLineageAndVersion: { items: rows, nextToken: null } } };
+        return answer({ listItemsByLineageAndVersion: { items: rows, nextToken: null } });
       }
       throw new Error(`unexpected query ${query}`);
     },

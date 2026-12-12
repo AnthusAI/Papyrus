@@ -58,10 +58,17 @@
         "model": "claude-opus-5-5",
         "name": "Papyrus PM session"
       }
+    },
+    {
+      "id": "fd4cd21d-8517-4fe0-86ab-eebfc5b0c50a",
+      "author": "home",
+      "text": "2026-12-11: #2548 merged to develop (1ad65ba57); not released yet. The tenant-id backfill now sends every partner field its write pulls in, from all of the model's composite sort keys.\n- COMPOSITE_SORT_KEYS lists every composite sort key of every model the command reaches: Assignment, CategoryKeyword, Message, ModelAttachment. A test holds the map equal to all data schemas.\n- kept_fields is the closure of what the stamp names (updatedAt, tenantId). For Assignment that is updatedAt, createdAt, priority and status: status#updatedAt brings status, status#createdAt brings createdAt, priority#createdAt brings priority.\n- A row with a needed partner empty is listed as 'unwritable' and left; there is no fallback write.\n- The behave fake resolver now enforces AppSync's rule on every composite key. The old fake checked only keys holding updatedAt, which is why #2451 passed.\n- adopt-tenant-data: a test holds that none of its five models has a composite sort key.\n\nLeft: stamp the 15 Distinctive Assignment rows after the release that carries #2548 and Distinctive's bump to it. Read-only scan 2026-12-11: all 15 rows have status, createdAt and priority set, so none will be unwritable. Run papyrus --auth iam --site distinctive-mark.com system content backfill-tenant-id --tenant distinctive --models Assignment, dry run first, then --apply. Close this after that run.",
+      "created_at": "2026-12-11T23:57:31.060815Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T23:14:49.226943Z",
-  "updated_at": "2026-12-11T03:21:02.462685Z",
+  "updated_at": "2026-12-11T23:57:31.061778Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -38,35 +38,49 @@ A draft that uses pictures can carry them in the same command. Put the picture f
 pass `--images <folder>`:
 
 ```bash
-papyrus stories save-revision-from-files <lineage --version-id <version-id>> --body-file draft.md --images ./pictures \
-  --reason "added the architecture diagram" [--author-label "ChatGPT"] [--dry-run]
+papyrus stories save-revision-from-files <lineage> --version-id <version-id> --body-file draft.md --images ./pictures \
+  --reason "added the architecture diagram" [--dry-run]
 ```
 
-Every local picture the text uses is uploaded exactly as the newsroom editor's "Insert image" does it: a `MediaAsset`
-row on the new version (id `media-<version id>-<first 10 hex of sha256 of the stored path>`, the same id the editor and
-the Markus import derive) and an S3 object at `media/assets/<story slug>/<file name>` (the same on a tenant site). The saved text then points at
-those stored paths. What counts as a picture:
+Your sign-in is enough: the command needs no AWS credentials, no bucket name and no identity pool. It works in two halves.
+
+1. **On your machine** it finds every local picture the text uses, checks each one, and refuses a stale `--version-id`
+   before anything leaves the machine. A picture whose content the Story already stores keeps its stored path and is not
+   uploaded again. Each new picture gets an upload slot (the same one `papyrus images uploads create` asks for), its bytes
+   are put there, and its address in the text becomes the upload id.
+2. **On the site** one call (`image_story_save`, run by the site's image function with its own rights) checks each upload
+   from the stored bytes, copies it to `media/assets/<story slug>/<file name>` (the same on a tenant site), puts the stored
+   paths in the text, and saves the version with a `MediaAsset` row per picture in one DynamoDB transaction. The row's id is
+   `media-<version id>-<first 10 hex of sha256 of the stored path>`, the same id the editor and the Markus import derive; it
+   records who added the picture (you, through `cli`, and the agent your provenance names), when, its original file name and
+   its SHA-256. A save stores all of its pictures or none: one bad upload refuses the whole save and nothing is recorded.
+
+The version records you, through the command line, as the person who saved it (with the agent your provenance names), as
+`stories save-revision` does. The hosted tools do not offer this command, because it reads a folder: an agent there brings a
+picture in with `images candidates create` (an upload or a web address) and puts it on the Story with `images apply`.
+
+What counts as a picture:
 
 - an `::image{src="..."}` line, or a Markdown `![...](...)`, whose `src` is a relative path that resolves to a file inside the folder (web addresses, absolute paths, and paths the folder does not hold are left alone; the latter are listed as `image-unresolved`);
-- its dark version, if any: a file named like the light one with `.dark` before the extension (`figure.png`, `figure.dark.png`), or the file named by `srcDark="..."`. It is uploaded too and the `::image{}` line gets an explicit `srcDark` with the stored path. `srcDark="none"` keeps pairing off. A Markdown `![]()` has no `srcDark`, so its dark file is uploaded but only an `::image{}` line can show it.
-- the card pictures in the front matter (`image`, `cover`, `ogImage`, `thumbnail` and their Night counterparts `imageDark`, `coverDark`, `thumbnailDark`): a file name found in the folder is uploaded and replaced by its stored path, and a stored path whose picture was numbered (`assets/<slug>/chart.png` became `chart-2.png` because the folder now holds a different `chart.png`) is moved to the new path, so the card and the social image name the file that was just uploaded. A web address and a rendition path are left alone. A dry run lists each move as `front-matter`. Spec: `features_backend/stories/story-version-images.feature`.
+- its dark version, if any: a file named like the light one with `.dark` before the extension (`figure.png`, `figure.dark.png`), or the file named by `srcDark="..."`. It is stored too and the `::image{}` line gets an explicit `srcDark` with the stored path. `srcDark="none"` keeps pairing off. A Markdown `![]()` has no `srcDark`, so its dark file is stored but only an `::image{}` line can show it.
+- the card pictures in the front matter (`image`, `cover`, `ogImage`, `thumbnail` and their Night counterparts `imageDark`, `coverDark`, `thumbnailDark`): a file name found in the folder is stored and replaced by its stored path (`imageDark: cover.dark.png` goes with `image: cover.png` as its dark twin), and a stored path whose picture was numbered (`assets/<slug>/chart.png` became `chart-2.png` because the folder now holds a different `chart.png`) is moved to the new path, so the card and the social image name the file that was just stored. A web address and a rendition path are left alone. A dry run lists each move as `front-matter`. Spec: `features_backend/stories/story-version-images.feature`.
 - on the site, a card, a hero or any `<img>` whose address is a stored picture with renditions shows the rendition the article page shows (`features_backend/site/card-rendition-images.feature`), so a card never depends on the original file being in the site store; the social image tags keep the picture as written.
 
-A text change to a Story that already has pictures needs no `--images`: `stories save-revision` and `stories update` (title, subtitle, blurb, slug, section, type), from the hosted tools or the command line, give the new version a `MediaAsset` row for every stored picture the body and front matter still name, in the same DynamoDB transaction that writes the version, and a picture the text no longer names is not carried. A picture the Story does not store is refused by path before anything is written; a text that names more pictures than one transaction holds (97) is refused in words. Spec: `features_backend/stories/story-save-keeps-pictures.feature`.
+A text change to a Story that already has pictures needs no `--images`: `stories save-revision` and `stories update` (title, subtitle, blurb, slug, section, type), from the hosted tools or the command line, give the new version a `MediaAsset` row for every stored picture the body and front matter still name, in the same DynamoDB transaction that writes the version, and a picture the text no longer names is not carried. `stories save-revision-from-files` without `--images` saves through the same transaction. A picture the Story does not store is refused by path before anything is written; a text that names more pictures than one transaction holds (97) is refused in words. Spec: `features_backend/stories/story-save-keeps-pictures.feature`.
 
-Everything is checked before any write: at most 10 MB per file; a PNG, JPEG, GIF, WebP, AVIF or SVG picture; and a dark
-version whose width-to-height ratio is within 0.5% of the light one's. A rejection names each bad file and saves
-nothing. `--dry-run` prints one line per file (light or dark, source file, media id, stored path, size, and which light
-picture a dark one belongs to) and writes nothing, to the backend or to S3. Like any save, each run records another draft
-version.
+Everything is checked before any upload: at most 10 MB per file; a PNG, JPEG, GIF, WebP, AVIF or SVG picture; and a dark
+version whose width-to-height ratio is within 0.5% of the light one's. A rejection names each bad file and uploads and
+saves nothing. A figure (a picture with a `<name>.figure.json` beside it) with no dark picture is a `figure-light-only`
+warning, or a refusal where the site requires dark figures. `--dry-run` prints one line per file (light or dark, source
+file, media id, stored path, size, and which light picture a dark one belongs to) and asks the site for nothing. Like any
+save, each run records another draft version.
 
-**Re-runs and stable paths.** Running the command again with the same files reuses the same stored paths and S3 objects:
-a file whose content is already stored for the story (any of its versions) keeps its exact `srcPath`, and the object is
-only re-uploaded when the picture changed (compared by sha256). A name that already holds *different* content is never
-overwritten; the new file gets `-2`, `-3`, as the editor numbers it. `MediaAsset` rows are keyed by story **version**
-(the table is queried by item id, and the editor and the version carry-forward derive `media-<version id>-<hash of
-srcPath>` the same way), so each saved version has its own rows pointing at the same objects; a row id repeats only for
-the same version and path.
+**Re-runs and stable paths.** Running the command again with the same files reuses the same stored paths and objects and
+uploads nothing: a file whose content is already stored for the story (any of its versions) keeps its exact `srcPath`.
+A name that already holds *different* content is never overwritten; the site gives the new file `-2`, `-3`, as the editor
+numbers it. `MediaAsset` rows are keyed by story **version** (the table is queried by item id, and the editor and the
+version carry-forward derive `media-<version id>-<hash of srcPath>` the same way), so each saved version has its own rows
+pointing at the same objects; a row id repeats only for the same version and path.
 
 **Where the files live, and whether that moves.** The key is `media/assets/<slug>/<file>` with the slug the story has when
 the file is first stored; a story with no real slug yet has the generated `draft-unsectioned-<hash>` slug and the CLI
@@ -78,8 +92,8 @@ their URLs stay the same, after publish. A later slug change only affects pictur
 `MediaAsset` row and the site's renditions all name a picture by its `srcPath` (`assets/<slug>/<file>`), and the renditions
 function makes them from the object's key without `media/`, so the key and the `srcPath` must say the same thing. A tenant
 site is told apart by its rows and its own backend and site bucket (see [multi-tenancy.md](multi-tenancy.md#story-pictures-and-the-one-key-rule)).
-`renditions.media_key_for_source` is the one function that makes the key; the editor, `save-version --images` and the repair
-below use it.
+`renditions.media_key_for_source` is the one function that makes the key; the editor, the image function (for `images apply` and
+`save-revision-from-files --images`) and the repair below use it.
 
 **Publishing needs the renditions.** A publish is refused before anything is written when a picture's renditions are not in
 the site store yet; the refusal names the picture and gives the command that asks for them. A picture uploaded a moment ago
@@ -97,12 +111,12 @@ papyrus stories repair-image-paths --story <lineage> --write   # copies inside t
 ```
 
 It reads every version's `MediaAsset` rows, copies each object whose key is not `media/<srcPath>` to that key inside the
-bucket (a server-side copy, the same access `--images` uses), and updates the rows' `storagePath`. The copies make the bucket
+bucket (a server-side copy with the caller's own access to the bucket), and updates the rows' `storagePath`. The copies make the bucket
 announce new objects, so the renditions are made as for an upload. The old objects are left where they are. A source object
 that is missing is reported and its rows are left alone; the command exits non-zero. It plans by default and writes only
 with `--write` (unlike most mutation commands, which write unless given `--dry-run`).
 
-Both sign-in lanes work, and they reach S3 differently:
+The repair (and `papyrus system pages create-renditions`) works on both sign-in lanes, and they reach S3 differently. `save-revision-from-files --images` uses neither: its pictures go through upload slots and the site's image function, as described above.
 
 | Lane | Rows (`MediaAsset`) | S3 objects |
 | --- | --- | --- |
@@ -116,7 +130,7 @@ is not from a supported provider of this identity pool". The user lane needs the
 its public `/.well-known/papyrus-site.json` (`media_bucket`, `identity_pool_id`; both public, the bucket is private and reachable only
 through the pool's role), and the CLI uses them for the site it is signed in to. An explicit `--bucket` / `PAPYRUS_MEDIA_BUCKET` and
 `--identity-pool-id` / `PAPYRUS_IDENTITY_POOL_ID` win, and so does an `amplify_outputs.json` of the chosen site. A site that has not
-been rebuilt on a release that publishes them fails with a message that names the site and says to pass the flag or variable. The `createModelAttachmentUpload` presigned-URL mutation cannot serve this command: it only
+been rebuilt on a release that publishes them fails with a message that names the site and says to pass the flag or variable. The `createModelAttachmentUpload` presigned-URL mutation cannot serve the repair: it only
 issues keys under `newsroom/payloads` and `media/payloads`, never `media/assets`.
 
 **Publishing from the CLI.** `papyrus stories publish --id <item-id>` writes the published records and then projects the

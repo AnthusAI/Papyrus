@@ -143,7 +143,19 @@ def source_model(table_name: str) -> str:
     return table_name.partition("-")[0]
 
 
-def process_publication_stream(records, *, client_for, schedule, projects):
+def request_draft_preview(old_image, new_image, *, schedule, wanted) -> bool:
+    """Ask for a Story's draft page to be built again when an Item change can change it (``projection/draft_trigger.py``). True when a task was asked for."""
+    from .projection.draft_trigger import draft_preview_task
+
+    task = draft_preview_task(old_image, new_image)
+    if task is None or not wanted():
+        return False
+    if not schedule(task, "a Story changed: its draft preview"):
+        raise RuntimeError("The changed Story's draft preview was not queued.")
+    return True
+
+
+def process_publication_stream(records, *, client_for, schedule, projects, previews=None):
     import boto3
     import os
     from .spime_settings import spime_rollout_at
@@ -180,8 +192,9 @@ def process_publication_stream(records, *, client_for, schedule, projects):
                     from .localize.dispatch import decode_image
                     model = source_model(table_name)
                     if model == "Item":
-                        capture_item_activity(record, decode_image(record["dynamodb"].get("OldImage")),
-                                              decode_image(record["dynamodb"].get("NewImage")), tenant_id=client.tenant_id, table=table, db=db)
+                        old_image, new_image = decode_image(record["dynamodb"].get("OldImage")), decode_image(record["dynamodb"].get("NewImage"))
+                        capture_item_activity(record, old_image, new_image, tenant_id=client.tenant_id, table=table, db=db)
+                        request_draft_preview(old_image, new_image, schedule=schedule, wanted=lambda: previews is not None and projects() and previews())
                     else:
                         capture_source(record, model, tenant_id=client.tenant_id, thread_of=lambda key: client.get_record("MessageThread", key),
                                        item_of=lambda key: client.get_record("Item", key), dynamo=db, activity_table=table,

@@ -12,7 +12,7 @@ import { applySiteCostTags } from "./cost-attribution";
 import { addSharedStackDeny } from "./shared-stack-deny";
 import { PERMISSIONS_BOUNDARY_ENV, addPermissionsBoundary } from "./permissions-boundary";
 import { SCOPED_BUILD_ROLE_GRANTS_POLICY_ID, buildRoleDescription, buildRoleManagedPolicies, resolveBuildRoleKind, scopedBuildRoleStatements } from "./build-role";
-import { AmplifyAppShellSiteConfig, PROSPECTUS_PAPYRUS_SITE_ROUTES, ReaderCustomHeaderRule, hasCmsApp, hasReceiptGate, resolveCiReceiptSource, resolveCiReceiptsPath, resolveGithubStatusTokenParameterName, isStagingEnabled, resolveRedirectSubDomainPrefix, resolveCmsHostName, resolveSiteOrigin, githubOidcSubjects, resolveGithubRepository, resolveProspectusAccountsEndpoint, resolveProspectusSessionSealingParameterName, resolveReaderPollSecretParameterName, resolveRevalidateSecretParameterName, resolveStackName, resolveStagingDomainName, resolveChatStackName, chatExportName, CHAT_EXPORTED_RESOURCES, CHAT_ENVIRONMENT_NAMES, CHAT_PRIVATE_ASSISTANT_ID, CHAT_PRIVATE_ASSISTANT_NAME, resolveStoragePreviewPrefix, resolveBuildTimeoutMinutes, hostedZoneIdFromEnvironment, HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE } from "./site-config";
+import { AmplifyAppShellSiteConfig, PROSPECTUS_PAPYRUS_SITE_ROUTES, ReaderCustomHeaderRule, hasCmsApp, hasReceiptGate, resolveCiReceiptSource, resolveCiReceiptsPath, resolveGithubStatusTokenParameterName, isStagingEnabled, resolveRedirectSubDomainPrefix, resolveCmsHostName, resolveSiteOrigin, githubOidcSubjects, resolveGithubRepository, resolveProspectusAccountsEndpoint, resolveProspectusSessionSealingParameterName, resolveReaderPollSecretParameterName, resolveRevalidateSecretParameterName, resolveStackName, resolveStagingDomainName, resolveStagingSiteOrigin, resolveChatStackName, chatExportName, CHAT_EXPORTED_RESOURCES, CHAT_ENVIRONMENT_NAMES, CHAT_PRIVATE_ASSISTANT_ID, CHAT_PRIVATE_ASSISTANT_NAME, resolveStoragePreviewPrefix, resolveBuildTimeoutMinutes, hostedZoneIdFromEnvironment, HOSTED_ZONE_ID_ENVIRONMENT_VARIABLE } from "./site-config";
 
 function environmentVariables(variables: Record<string, string>): amplify.CfnBranch.EnvironmentVariableProperty[] {
   return Object.entries(variables).map(([name, value]) => ({ name, value }));
@@ -276,21 +276,27 @@ export class AmplifyAppShellStack extends Stack {
     const productionOrigin = cmsHostName
       ? `https://${cmsHostName}/`
       : Fn.join("", ["https://main.", cmsApp.attrDefaultDomain, "/"]);
+    // The compute adapter's request URL is https://localhost:3000, so the site names its own public origin.
+    // A site served by its own edge (cms.siteOrigin) has no Amplify domain, so the edge host is its origin; its staging
+    // host on the edge, when it has one, is cms.stagingSiteOrigin.
+    const siteOrigin = resolveSiteOrigin(config);
+    const edgeStagingOrigin = resolveStagingSiteOrigin(config);
+    const consoleOrigin = config.cms.consoleOrigin;
+    const stagingDefaultOrigin = Fn.join("", ["https://staging.", cmsApp.attrDefaultDomain, "/"]);
     const stagingOrigin = stagingDomainName
       ? `https://${stagingDomainName}/`
-      : Fn.join("", ["https://staging.", cmsApp.attrDefaultDomain, "/"]);
-    // The compute adapter's request URL is https://localhost:3000, so the site names its own public origin.
-    // A site served by its own edge (cms.siteOrigin) has no Amplify domain, so the edge host is its origin.
-    const siteOrigin = resolveSiteOrigin(config);
-    const consoleOrigin = config.cms.consoleOrigin;
+      : edgeStagingOrigin ? `${edgeStagingOrigin}/` : stagingDefaultOrigin;
     const productionSiteOrigin = cmsHostName ? `https://${cmsHostName}` : siteOrigin ?? Fn.join("", ["https://main.", cmsApp.attrDefaultDomain]);
-    const stagingSiteOrigin = stagingDomainName ? `https://${stagingDomainName}` : Fn.join("", ["https://staging.", cmsApp.attrDefaultDomain]);
+    const stagingSiteOrigin = stagingDomainName
+      ? `https://${stagingDomainName}`
+      : edgeStagingOrigin ?? Fn.join("", ["https://staging.", cmsApp.attrDefaultDomain]);
     const sharedRootDomain = config.cms.domainPrefix !== undefined;
     const defaultOriginsToAllow = [
       ...(config.cms.domainName ? [] : [productionOrigin]),
       ...(siteOrigin ? [`${siteOrigin}/`] : []),
       ...(consoleOrigin && consoleOrigin !== siteOrigin ? [`${consoleOrigin}/`] : []),
-      ...(stagingEnabled && !stagingDomainName ? [stagingOrigin] : []),
+      ...(stagingEnabled && !stagingDomainName ? [stagingDefaultOrigin] : []),
+      ...(edgeStagingOrigin ? [`${edgeStagingOrigin}/`] : []),
     ];
     const oauthRedirectUrls = defaultOriginsToAllow.length === 0
       ? config.cms.environment.PAPYRUS_OAUTH_REDIRECT_URLS
@@ -375,9 +381,7 @@ export class AmplifyAppShellStack extends Stack {
           PAPYRUS_SITE_ORIGIN: stagingSiteOrigin,
           ...stagingMode,
           ...prospectusEnvironment,
-          NEXT_PUBLIC_PAPYRUS_STAGING_URL: stagingDomainName
-            ? `https://${stagingDomainName}`
-            : Fn.join("", ["https://staging.", cmsApp.attrDefaultDomain]),
+          NEXT_PUBLIC_PAPYRUS_STAGING_URL: stagingSiteOrigin,
         }),
       });
 

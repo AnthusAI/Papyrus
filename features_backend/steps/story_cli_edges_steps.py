@@ -66,8 +66,8 @@ def _create_fails(context):
 
 @when("the story edge checks save a new version and the save fails")
 def _save_version_fails(context):
-    _go(context, f"stories save-revision-from-files {_lineage(context)} --version-id {context.world.current['id']} --reason r", operator=True, body="Body",
-        patches=[mock.patch("papyrus_content.story_commands.save_story_version", side_effect=ModuleNotFoundError("No module named 'markusmd'"))])
+    _go(context, f"stories save-revision-from-files {_lineage(context)} --version-id {context.world.current['id']} --reason r", body="Body",
+        patches=[mock.patch("papyrus_content.images.apply_server.save_story_version", side_effect=ModuleNotFoundError("No module named 'markusmd'"))])
 
 
 @when('the story edge checks move the Story to "{stage}"')

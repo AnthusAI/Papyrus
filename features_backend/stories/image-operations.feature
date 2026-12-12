@@ -15,7 +15,7 @@ Feature: One table of image operations that every front end is generated from
 
   Scenario: Each front end covers exactly the operations in the table
     Then the command spec, the TypeScript types and the docs each list the same operations as the table, in the same order, and the skill block lists the command of each one an agent can run
-    And the table has the 27 operations the design describes
+    And the table has the 28 operations the design describes
     And the generate operation offers a speed of auto, standard or batch
 
   Scenario Outline: The command and the MCP tool give identical JSON for the same request

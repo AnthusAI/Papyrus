@@ -86,3 +86,10 @@ Feature: Apply an account from a local checkout
     When the baseline is applied in local mode
     Then it creates no GitHub OIDC provider and no role trusted to a repository
     And it creates the two CloudFormation service roles the operator passes with --role-arn
+
+  Scenario: A stack another deployer runs without a service role keeps running without one
+    Given a stack in the config with "callerCredentials": true (a site's edge stack, which its Amplify build updates without a role)
+    When the operator applies it
+    Then the change set is created with no service role, so CloudFormation acts with the operator's credentials and no role is associated with the stack
+    And it is shown and typed back like every other change set
+    But the GitHub Actions mode refuses such a stack, --role-arn beside it is refused, and a callerCredentials that is not true or that sits beside a serviceRoleName is a config error

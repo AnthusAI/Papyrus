@@ -17,13 +17,11 @@ from .options import normalize_positive_integer, normalize_string, parse_boolean
 from .story_reporting import (
     STAGE_MOVES_KEY,
     STORY_MESSAGE_KINDS,
-    advance_stage,
     published_story_version,
     append_story_message,
     move_story_stage,
     current_story_version,
     repair_story_versions,
-    save_story_version,
     story_messages,
     utc_now_iso,
     story_references,
@@ -81,6 +79,7 @@ def _site_requires_dark_figures(client) -> bool:
         ) from error
 
 
+<<<<<<< HEAD
 def save_version(client, lineage_id: str, *, expected: str, body: str, reason: str, images: str | None = None, front_matter: str | None = None,
                  advance: bool = False, stage: str | None = None, author: str = "papyrus-cli") -> dict:
     """``papyrus stories save-revision-from-files``: save the next version of a Story from a body file and a folder of pictures. Returns what was saved.
@@ -159,6 +158,8 @@ def save_version(client, lineage_id: str, *, expected: str, body: str, reason: s
             "measurements": measurements, "check": check_saved_version_best_effort(record["id"]), "warnings": warnings, **follow_up(client, lineage_id)}
 
 
+=======
+>>>>>>> origin/develop
 def stories_measure(flags: list[str]) -> None:
     """papyrus stories measure-text [--story <lineage>] [--body-file <file>] [--front-matter-file <file>] [--language <tag>] [--json]
 

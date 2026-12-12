@@ -273,6 +273,19 @@ const feedSourceText = readFileSync(path.join(root, "src/papyrus_content/item_ch
 for (const variable of ["PAPYRUS_AGENT_PUBLICATION_ID", "PAPYRUS_TENANT_ID", "PAPYRUS_SITE_BUCKET", "PAPYRUS_GRAPHQL_ENDPOINT"]) assert.ok(feedSourceText.includes(`"${variable}"`), `the feed reads ${variable}`);
 assert.ok(readFileSync(path.join(root, "src/papyrus_content/agent_listeners.py"), "utf8").includes('KIND = "listeners"'), "the index kind the policy reads (tenants/<tenant>/site/listeners/) is the kind the deploy writes");
 
+// Draft previews (PPY-afcd94): on a site that serves them the feed may invoke the content-actions function, and that one function only, to ask for a changed
+// Story's draft page; the name it calls is the one the handler reads. Without the setting it may invoke nothing (checked above: no lambda:Invoke).
+const draftScratch = new Stack(new App(), "draft-feed-scratch", { env: { account: "123456789012", region: "us-east-1" } });
+const contentActionsArn = "arn:aws:lambda:us-east-1:123456789012:function:sample-content-actions";
+agentPieces(SAMPLE_BRAND, { itemChangeFeed: { ...feedSource, draftPreviewFunction: { name: "sample-content-actions", arn: contentActionsArn } } })
+  .find((piece) => piece.id === "item-change-feed")!.add(new Construct(draftScratch, "item-change-feed"));
+const draftTemplate = Template.fromStack(draftScratch);
+const draftPolicy = JSON.stringify(Object.values(draftTemplate.findResources("AWS::IAM::Policy")));
+assert.ok(draftPolicy.includes("lambda:InvokeFunction") && draftPolicy.includes(contentActionsArn), "it may invoke content-actions");
+assert.ok(!draftPolicy.includes("function:*"), "and no other function");
+assert.equal(Object.values(draftTemplate.findResources("AWS::Lambda::Function"))[0].Properties.Environment.Variables.PAPYRUS_DRAFT_PREVIEW_FUNCTION, "sample-content-actions");
+assert.ok(readFileSync(path.join(root, "amplify/functions/item-change-feed/handler.py"), "utf8").includes('"PAPYRUS_DRAFT_PREVIEW_FUNCTION"'), "the handler reads the name the piece sets");
+
 // The change feeds piece (slice B3, PPY-9b9e64): one function with its role and policy, and one mapping for each stream the feed reads itself.
 const feedsScratch = new Stack(new App(), "feeds-scratch", { env: { account: "123456789012", region: "us-east-1" } });
 const feedsPiece = pieces.find((piece) => piece.id === "change-feeds");

@@ -106,6 +106,23 @@ def type_for_new_story(environ: Mapping[str, str] | None = None) -> str:
     return default_story_type(environ) or UNTYPED_ITEM_TYPE
 
 
+def _site_urls(environ: Mapping[str, str] | None = None) -> dict:
+    environment = os.environ if environ is None else environ
+    directory = (environment.get(SITE_STATIC_DIRECTORY_ENV) or "").strip()
+    if directory:
+        found: Path | None = Path(directory)
+    else:
+        found = Path("web") if Path("web/projection.json").is_file() else None
+    return dict(read_projection_settings(found).get("urls") or {})
+
+
+def draft_previews_on(environ: Mapping[str, str] | None = None) -> bool:
+    """Whether the site serves an unpublished Story at its own id address as a draft preview: an id site (``urls.storyAddress: "id"``) that has not turned
+    previews off (``urls.draftPreviews: false``). Read from the site's ``projection.json``, as :func:`stories_addressed_by_id` is; no request is made."""
+    urls = _site_urls(environ)
+    return urls.get("storyAddress") == "id" and urls.get("draftPreviews", True) is not False
+
+
 def stories_addressed_by_id(environ: Mapping[str, str] | None = None) -> bool:
     """Whether the site addresses its Stories by id (``urls.storyAddress: "id"`` in its ``projection.json``). Then a slug is only the decoration after the id
     in a Story's public address, so it can change at any time; on any other site, or with no ``projection.json`` found, a published Story's slug is locked."""

@@ -41,7 +41,7 @@ papyrus stories export-files --story LINEAGE --version 2 --body-file old-body.md
 Writes the stored body and front matter of the **current** version (the one `stories show` calls current), or with `--version N` of that exact immutable version (`stories versions list` lists the numbers). Edit from these files, never from the live page or its Markdown twin: those have rewritten picture paths and no citation data. The files are exactly what `stories save-revision --body-file --front-matter-file` takes back, and a picture path in them is the stored path, which a save without `--images` keeps. Saving them unchanged still makes a new version (`stories save-revision` never skips a save) whose text equals the one pulled. A Story with no stored front matter gets an empty front matter file. It prints `stories export-files LINEAGE version N ITEM_ID state body FILE front matter FILE` (`--json` prints the same facts as JSON). An unknown Story or version is an error and writes no file. Do not reach into `papyrus_content` internals to read a version.
 
 ### Save a version
-**Lane:** both (`save-revision-from-files`, which uploads pictures, needs the operator lane). **Writes:** yes, immediately (no `--dry-run`).
+**Lane:** both; `save-revision-from-files` (command line only, because it reads a folder) needs only your sign-in. **Writes:** yes, immediately (no `--dry-run`).
 
 ```sh
 papyrus stories save-revision LINEAGE --version-id <version-id> --body-file body.md --reason "First draft"

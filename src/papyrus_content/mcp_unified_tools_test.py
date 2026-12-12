@@ -130,7 +130,7 @@ def test_approve_and_reject_send_accept_and_reject_to_the_decide_handler():
 
 def test_a_command_not_in_available_commands_is_unavailable():
     staff = Recorder()
-    staff.available_commands = frozenset(staff.available_commands - {"stories save-revision", "references search"})
+    staff.available_commands = frozenset(staff.available_commands - {"stories save-revision", "stories save-revision-from-files", "references search"})   # the second is command line only (hosted_commands)
     answer = run(staff, "papyrus_write", command="stories save-revision s1 --version-id v --reason r", body="x")
     assert (answer["error"]["code"], answer["error"]["message"]) == ("unavailable", "papyrus stories save-revision is not available on this site.")
     assert run(staff, "papyrus", command="references search x")["error"]["code"] == "unavailable"

@@ -82,5 +82,19 @@ def handler(event: dict[str, Any], context: Any = None, *, index=None, send=None
     result = item_change_feed.handle(event.get("Records", []), decode=decode_image, listeners=lambda: (index or listener_index(site)).document(),
                                      send=send or wake_sender(), site=site, record_activity=record_activity,
                                      gate=gate or (wake_gate(site, environment) if event.get("Records") else None))
-    print(json.dumps({"event": "papyrus_item_change_feed", "records": len(event.get("Records", [])), "wakesSent": result["wakesSent"], "failed": len(result["batchItemFailures"])}))
-    return {"batchItemFailures": result["batchItemFailures"]}
+    failures = result["batchItemFailures"]
+    if draft_function := (environment.get("PAPYRUS_DRAFT_PREVIEW_FUNCTION") or "").strip():
+        # A site that serves draft previews: ask content-actions to build each changed Story's draft page (papyrus_content.projection.draft_trigger).
+        from papyrus_content.projection.draft_trigger import request_from_records
+
+        failures = request_from_records(event.get("Records", []), decode=decode_image, send=draft_preview_sender(draft_function), tenant_id=site.tenant_id, failed=failures)
+    print(json.dumps({"event": "papyrus_item_change_feed", "records": len(event.get("Records", [])), "wakesSent": result["wakesSent"], "failed": len(failures)}))
+    return {"batchItemFailures": failures}
+
+
+def draft_preview_sender(function_name: str):
+    """One asynchronous invocation of content-actions per task (the same call content-actions makes to schedule its own tasks)."""
+    import boto3
+
+    client = boto3.client("lambda")
+    return lambda payload: client.invoke(FunctionName=function_name, InvocationType="Event", Payload=json.dumps(payload).encode("utf-8"))

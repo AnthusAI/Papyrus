@@ -1,6 +1,6 @@
-"""Apply and unapply from the command line and the hosted tools: one call to the site's image door (PPY-c0f89e).
+"""Apply, unapply and a Story save with pictures, from the command line and the hosted tools: one call to the site's image door (PPY-c0f89e, PPY-beea64).
 
-``image_apply`` and ``image_unapply`` run in the image function (``images/apply.py``), which holds the rights to copy the file into the site's media and to save the Story's next
+``image_apply``, ``image_unapply`` and ``image_story_save`` run in the image function (``images/apply.py``, ``images/story_save.py``), which holds the rights to copy the file into the site's media and to save the Story's next
 version. This side only asks, with the person's own token, and hands back the function's answer unchanged: the same envelope, the same refusals. The caller's declared provenance
 rides in the input and is verified by the function against the token's sign-in client, as a Story save's is.
 """
@@ -14,7 +14,7 @@ from papyrus_content.story_provenance import current_provenance
 
 from .handlers import Caller, Handler, ImageOperationError, Outcome
 
-APPLY_OPERATIONS = ("image_apply", "image_unapply")
+APPLY_OPERATIONS = ("image_apply", "image_unapply", "image_story_save")
 IMAGE_WRITE_MUTATION = "mutation ImageWrite($op: String!, $input: AWSJSON, $requestId: ID!, $actorKind: String) { imageWrite(op: $op, input: $input, requestId: $requestId, actorKind: $actorKind) }"
 
 

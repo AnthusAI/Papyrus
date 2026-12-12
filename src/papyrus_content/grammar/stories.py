@@ -34,12 +34,19 @@ VERBS: tuple[Verb, ...] = (
          "Save a new immutable version of a Story. --version-id is the current version-id that stories show printed; if the Story has changed since, the save is refused as a stale revision, so read the Story again and retry. --reason says why the text changed. Give the Markdown in the tool's body field rather than the command line. --front-matter replaces the YAML front matter.",
          ('papyrus stories save-revision story-1 --version-id v-3 --reason "Tighten the opening"',), positionals=(ID,), flags=REV_FLAGS, body="body"),
     Verb("stories:save-revision-from-files", "stories", "save-revision-from-files", "Write & Edit", "Save a new version of a Story from a body file and a folder of pictures.",
-         "Save a new version from the Markdown in the body (on the command line, --body-file PATH) and upload the pictures it names from the folder --images, as the newsroom editor's Insert image does: "
-         "the stored paths replace the local ones in the body, and a figure with no dark picture is refused where the site requires one. The version is saved with a measurement of its size, structure and sourcing, then checked. "
+         "Save a new version from the Markdown in the body (on the command line, --body-file PATH) with the pictures it names from the folder --images, as the newsroom editor's Insert image does. "
+         "The body's ::image lines and Markdown pictures, and the front matter's card pictures (image, cover, thumbnail and the social image, and their dark twins), that name a file in the folder are uploaded "
+         "with NAME.dark.EXT (or the file the image line names as its dark source) as the dark picture; each is checked first (at most 10 MB, a PNG, JPEG, GIF, WebP, AVIF or SVG picture, a dark picture of the same shape), and "
+         "a figure with no dark picture is refused where the site requires one. A picture the Story already holds keeps its stored path and is not uploaded again. Each new picture is put "
+         "through an upload slot, and the site then checks it, stores it under assets/<story slug>/ and saves the version with its rows in one step: all the pictures or none. "
+         "The version is saved with a measurement of its size, structure and sourcing, then checked. "
          "--version-id is the current version-id that stories show printed; a stale one is refused before anything is uploaded. --advance moves the Story to the next stage with the save; --stage names one. "
-         "Runs only with AWS credentials (papyrus --auth iam): the pictures are written to the site's storage.",
-         ('papyrus stories save-revision-from-files story-1 --version-id v-3 --reason "Add the cover" --images ./pictures',),
-         positionals=(ID,), flags=VER_FLAGS, body="body", lane=OPERATOR_WRITE),
+         "--dry-run prints one line per picture (its file, stored path and size) and uploads and saves nothing. "
+         "Your sign-in is enough. The hosted tools do not offer this command because it reads a folder on your machine; there, bring a picture in with images candidates create "
+         "and put it on the Story with images apply.",
+         ('papyrus stories save-revision-from-files story-1 --version-id v-3 --reason "Add the cover" --images ./pictures',
+          'papyrus stories save-revision-from-files story-1 --version-id v-3 --reason "Add the cover" --images ./pictures --dry-run'),
+         positionals=(ID,), flags=VER_FLAGS, body="body"),
     Verb("stories:update", "stories", "update", "Write & Edit", "Change a Story's title, blurb, slug, section or type.",
          f"Save a new version that changes only the fields given (at least one): --title, --subtitle and --blurb go in the front matter; --slug is lowercase words joined by hyphens and must be free in the section; --section is an id, slug or name; --type is the Story type. "
          f"A published Story gets a new draft: its address moves only when that draft is published. On a site that addresses its Stories by id a new slug never moves the address: the id stays, only the slug after it changes, and the old slug keeps working. {STALE}",
@@ -258,8 +265,17 @@ def _move_stage_lines(result: dict, arguments: dict) -> list[str]:
 
 def _save_from_files_lines(result: dict, arguments: dict) -> list[str]:
     lineage = result["lineageId"]
+<<<<<<< HEAD
     return ["\t".join(["stories", "save-revision-from-files", lineage, f"version {result['versionNumber']}", result["versionId"]]),
             *_console_rows("save-revision-from-files", result, result.get("versionNumber"), f"exactly the version just saved (version {result['versionNumber']}); it says when a newer version exists"),
+=======
+    pictures = list(result.get("lines") or [])
+    if result.get("dryRun"):
+        return [*pictures, *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or []),
+                f"stories\tsave-revision-from-files\t{lineage}\tdry run: nothing was uploaded or saved"]
+    return [*pictures, "\t".join(["stories", "save-revision-from-files", lineage, f"version {result['versionNumber']}", result["versionId"]]),
+            *_console_rows("save-revision-from-files", lineage, result["versionId"], f"editor page of the version just saved (version {result['versionNumber']})"),
+>>>>>>> origin/develop
             *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or []), *_follow_up_lines(result)]
 
 

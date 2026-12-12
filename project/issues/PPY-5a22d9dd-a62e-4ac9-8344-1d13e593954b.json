@@ -10,9 +10,31 @@
   "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "5a90ff29-33e1-4aac-90eb-1954c7e51982",
+      "author": "home",
+      "text": "Fixed by PR #2523 (merged to develop 2026-12-11, not released). wireImageService gives the image function PAPYRUS_TENANT_ID on a dedicated site with a tenant, as wireAutomationView does; PAPYRUS_AGENT_TENANT_ID is gone and the follow-up timers read PAPYRUS_TENANT_ID. Found independently on MoM with 6.12.0 and sign-in only: candidates create --file worked (person's session), images apply gave service_unavailable, candidates create --url gave not_found; the function log said 'Editorial record tenant does not match the configured authoring scope'. Gherkin: image-apply-signed-in.feature 'On a site whose records carry a tenant...' (fails on develop before the fix). Left: the 'another tenant's Story is still not_found' scenario is not written; release + MoM deploy, then rerun apply and --url on a test draft. The announcements door runs in the same function and now reads as the tenant: check it on MoM after deploy.",
+      "created_at": "2026-12-11T22:44:52.837124Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "04d83984-14ce-43a6-ab48-d19f31499b51",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2554 (branch fix/PPY-5a22d9-picture-tenant): image-service gets PAPYRUS_TENANT_ID on a dedicated tenant site, none on a shared stack. Gherkin image-picture-tenant.feature, unit and CDK wire tests added. Not merged or released.",
+      "created_at": "2026-12-11T23:44:28.731145Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8da8e7f5-470e-420f-a982-604dfe22306e",
+      "author": "home",
+      "text": "Fixed on develop by 485c89902 (another session, 3:31 PM Eastern, with a scenario in image-apply-signed-in.feature); our PR #2554 closed as a duplicate. Closes after the next release reaches Machines on Machines and the checkers-photo trial on the Arthur Samuel draft succeeds.",
+      "created_at": "2026-12-11T23:45:49.180626Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T21:12:25.754964Z",
-  "updated_at": "2026-12-11T21:12:32.300858Z",
+  "updated_at": "2026-12-11T23:45:49.180941Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

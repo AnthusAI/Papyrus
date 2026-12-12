@@ -971,7 +971,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
                   ? <Link className="newsroom-article-link-button" data-newsroom-article-current-version href={getNewsroomNavHref(currentVersionHref, demo)}>Open the current version</Link>
                   : <button className="newsroom-article-link-button" onClick={() => setActiveArticleId(latestVersion?.id ?? activeArticleId)} type="button">Open the latest version</button>}
               </p> : null}
-              {newsroomPath && !isNew ? <p className="newsroom-article-story-link" data-newsroom-story-link>
+              {newsroomPath && !isNew && !embedded ? <p className="newsroom-article-story-link" data-newsroom-story-link>
                 Link to this Story (it opens the current version):{" "}
                 <Link data-newsroom-story-link-href href={getNewsroomNavHref(newsroomPath, demo)}>{toPublicNewsroomPath(newsroomPath)}</Link>{" "}
                 <button className="newsroom-article-link-button" data-newsroom-story-link-copy type="button"
