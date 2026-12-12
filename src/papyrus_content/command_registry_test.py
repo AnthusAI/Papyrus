@@ -806,6 +806,8 @@ FIELD_VERB = re.compile(r"^(set|clear)-[a-z]+(-[a-z]+)*$")
 
 #: A verb outside the closed set is a real domain action no list, show or create says. Add one only with its reason here.
 DOMAIN_VERBS = {
+    "worklist": "the fact-check step's answer sheet: the sources and passages a version cites, to be answered; a read that is not a list or a show of a record",
+    "record": "check the answers of the fact-check step against the text and the sources and record the result only when every one holds: neither create nor update",
     "members": "lists the sampled References that belong to one topic: a membership read, not a list of topics or of one kind of record",
     "model": "Fits (or, with --dry-run, previews) a topic analysis: neither a list nor a show nor a create, and it is the plan of record's own verb (PPY-2bb2a9).",
     "adopt": "make a candidate Concept an accepted one: neither create nor approve",

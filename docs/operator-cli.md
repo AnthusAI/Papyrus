@@ -485,6 +485,8 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories procedure show <id> [--verbose]` | Show where a Story stands in its procedure and what is next. | editorial | MCP and CLI |
 | `papyrus stories steps complete <id> --step VALUE [--state done|skipped|not_applicable] [--reason VALUE] [--note VALUE] [--evidence VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Mark one step of a Story's checklist. | editorial | MCP and CLI |
 | `papyrus stories references link <id> --reference VALUE --role consulted|cited|based_on [--note VALUE] [--citation-key VALUE]` | Link a Reference to a Story with a role. | editorial | MCP and CLI |
+| `papyrus stories citations worklist <id> [--version N]` | Print a Story's citation worklist as data. | editorial | MCP and CLI |
+| `papyrus stories citations record <id> --body TEXT [--version N]` | Check and record a Story's citation check. | editorial | MCP and CLI |
 | `papyrus stories references unlink <id> --reference VALUE` | Take a Reference link back from a Story. | editorial | MCP and CLI |
 | `papyrus stories concepts link <id> --concept VALUE [--note VALUE]` | Tag a Story with an accepted Concept. | editorial | MCP and CLI |
 | `papyrus stories concepts unlink <id> --concept VALUE` | Take a Concept tag back from a Story. | editorial | MCP and CLI |
@@ -510,7 +512,6 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories list-link-problems [--story VALUE] [--legacy-only] [--json]` | List Story links and concept tags that are not the official shape. | cli | CLI only |
 | `papyrus stories backfill-checklists [--dry-run] [--page-size N] [--stage VALUE]` | Add the procedure checklist to Stories that lack one. | operator | CLI only |
 | `papyrus stories check-lenses --story VALUE [--static VALUE] [--no-network] [--json] [--lens people|agents|search|social]` | Check a Story's audience lenses. | cli | CLI only |
-| `papyrus stories check-facts --story VALUE [--worklist-file VALUE] [--record VALUE] [--agent VALUE] [--actor-label VALUE] [--dry-run] [--json] [--version N]` | Print or record the fact-check worklist of a Story. | cli | CLI only |
 | `papyrus stories measure-text [--story VALUE] [--body TEXT] [--body-file VALUE] [--front-matter VALUE] [--front-matter-file VALUE] [--language VALUE] [--json]` | Measure a Story's text: size, structure and sourcing. | cli | CLI only |
 | `papyrus stories write-outline --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Outline a Story with the writing model. | operator | CLI only |
 | `papyrus stories write-draft --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Draft a Story's body with the writing model. | operator | CLI only |

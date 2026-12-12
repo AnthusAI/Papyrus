@@ -6,7 +6,7 @@ from ._wrapped import wrapped
 from .knowledge import _options, _choice
 
 GROUP = Group("stories", "Editorial & Visuals", "Stories: read, write, check, link, rate, schedule and publish.",
-              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True, sub_nouns={"versions": "A Story's saved versions.", "preview": "A Story's draft in the site's layout.", "localizations": "A Story's translations.", "evidence": "The evidence linked to a Story.", "procedure": "Where a Story stands in its procedure and what is next.", "steps": "A Story's checklist steps.", "references": "The References a Story cites.", "concepts": "The Concepts a Story is tagged with.", "related": "The Stories a Story goes with.", "history": "A Story's public history.", "page": "A Story's published page.", "notes": "Notes on a Story.", "links": "Suggested links for a Story.", "scheduled": "Stories with a scheduled publish time.", "times": "Suggested publish times.", "rating": "A Story's star rating, suggested and confirmed."})
+              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True, sub_nouns={"citations": "A Story's citation check: its worklist and its record.", "versions": "A Story's saved versions.", "preview": "A Story's draft in the site's layout.", "localizations": "A Story's translations.", "evidence": "The evidence linked to a Story.", "procedure": "Where a Story stands in its procedure and what is next.", "steps": "A Story's checklist steps.", "references": "The References a Story cites.", "concepts": "The Concepts a Story is tagged with.", "related": "The Stories a Story goes with.", "history": "A Story's public history.", "page": "A Story's published page.", "notes": "Notes on a Story.", "links": "Suggested links for a Story.", "scheduled": "Stories with a scheduled publish time.", "times": "Suggested publish times.", "rating": "A Story's star rating, suggested and confirmed."})
 
 VER_FLAGS = {"expectedCurrentVersionId": "version-id"}
 VERSION_NOTE = "--version-id is the current version-id that stories show printed; a stale one is refused, so read the Story again and retry."
@@ -81,6 +81,16 @@ VERBS: tuple[Verb, ...] = (
     Verb("stories:references-link", "stories", "link", "Checklist & Links", "Link a Reference to a Story with a role.",
          "Link the Reference --reference (its id) to the Story as consulted, cited or based_on (--role). Linking again changes the role, except that based_on is never weakened. --citation-key sets the key the text cites it by; --note says why.",
          ("papyrus stories references link story-1 --reference ref-9 --role cited --citation-key smith2026",), positionals=(ID,), sub_noun="references"),
+    Verb("stories:citations-worklist", "stories", "worklist", "Checklist & Links", "Print a Story's citation worklist as data.",
+         "The fact-check step, part one: each source the version cites (its address) and each cited passage with the sources it cites, every answer empty, and a digest that ties the answers to this exact text. "
+         "--version N asks for saved version N; without it the current version. Read the sources, then fill in the answers and record them with stories citations record.",
+         ("papyrus stories citations worklist story-1", "papyrus stories citations worklist story-1 --version 3"), positionals=(ID,), sub_noun="citations", flags={"version": "version"}),
+    Verb("stories:citations-record", "stories", "record", "Checklist & Links", "Check and record a Story's citation check.",
+         "The fact-check step, part two. Give the worklist with its answers filled in, as JSON or YAML, as the tool's body (on the command line, --body-file PATH): for each source say it exists, "
+         "what kind it is and whether it is the most primary one, and for each cited passage quote, word for word, the line of the source that supports it. Code checks each quoted line is in the source as read, "
+         "each source answers at its address, and every passage and source was answered. A check with no finding is recorded on the version and closes the fact-check step by you; any finding is listed and nothing is recorded. "
+         "A change to the text afterwards leaves the step open until the check is recorded again.",
+         ("papyrus stories citations record story-1",), positionals=(ID,), sub_noun="citations", flags={"version": "version"}, body="body"),
     Verb("stories:references-unlink", "stories", "unlink", "Checklist & Links", "Take a Reference link back from a Story.",
          "Take the link between the Story and the Reference --reference back. The link is kept as superseded and is written again if you link the pair again. A link that is not there is reported and nothing changes.",
          ("papyrus stories references unlink story-1 --reference ref-9",), positionals=(ID,), sub_noun="references"),
@@ -168,8 +178,6 @@ VERBS: tuple[Verb, ...] = (
             "Operator backfill; --dry-run previews it.", "--dry-run", lane=OPERATOR_WRITE, writes=True, options=_options(repeated="stage", whole="page-size", switch="dry-run"), note=""),
     wrapped("stories", "check-lenses", "story_commands:stories_lens_check", "Checklist & Links", "Check a Story's audience lenses.",
             "Check the people, agents, search and social lenses; fix the findings before closing a lens step.", "--story story-1 --lens people", lane=CLI_ANY, writes=False, options=_options(text="story static", switch="no-network json", lens=_choice("people", "agents", "search", "social")), required=("story",), note=""),
-    wrapped("stories", "check-facts", "story_commands:stories_fact_check", "Checklist & Links", "Print or record the fact-check worklist of a Story.",
-            "The fact-check step: print the worklist of the cited sources and passages, or check and record the filled-in answers.", "--story story-1", lane=CLI_ANY, writes=True, options=_options(text="story worklist-file record agent actor-label", positive="version", switch="dry-run json"), required=("story",), note=""),
     wrapped("stories", "measure-text", "story_commands:stories_measure", "Checklist & Links", "Measure a Story's text: size, structure and sourcing.",
             "Plain measurements of the text from Humanus, and the change from another version. Guidance, never a limit. Read only.", "--story story-1", lane=CLI_ANY, writes=False, options=_options(text="story body body-file front-matter front-matter-file language", switch="json"), note=""),
     wrapped("stories", "write-outline", "story_writing:stories_outline", "Write & Edit", "Outline a Story with the writing model.",
