@@ -14,4 +14,6 @@ Put the brief below in every brief you give to an agent that changes this reposi
 4. No new cap, time window, baseline entry, suppression, fallback or second reader. If a schema changes: the index added is named, both resource counts are printed, and the release order is stated.
 5. After the merge: the `develop` run for the merge commit is green; one closing comment is on the task; the worktree and its environment are removed; the report says "merged to develop, not released".
 
+The gate: never run the full suite yourself and never post `ts` or `python` statuses by hand; push, or `scripts/ci-queue enqueue <pr>`, and read [ci-local-gate.md](ci-local-gate.md) when a status is missing.
+
 See also: [AGENTS.md](../AGENTS.md) (branching, merging and releasing) and [agent-rules-detail.md](agent-rules-detail.md).
