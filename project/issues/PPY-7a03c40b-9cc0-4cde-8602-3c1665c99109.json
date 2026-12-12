@@ -3,17 +3,25 @@
   "title": "Operator newsletter stack: CostAccount parameter changes no resource, so the 6.13.0 stack-deploy stops",
   "description": "Release 6.13.0 stack-deploy run 48912996909 STOPPED on papyrus-newsletter-sending-operators: CostAccount (PPY-25e0d7) is used only by the SNS topic's tags, and the operator stack uses EventTransport=eventbridge, so no topic exists. The change set has no resource changes, CloudFormation refuses it, and the deployer (PPY-9d5663) stops rather than let the stored definition drift. This blocks every stack in the run, including the papyrus-agent-runtime switch update that lists Machines on Machines. Same pattern as PPY-2ffab8. Fix: tag the stack's ConfigurationSet and EmailIdentity with the four cost tags (tagUpdatable, not create-only), so the change is a Modify in place. Other stacks in the run checked read-only: no other parameter-only drift (dmarc stacks have identical templates; agent-runtime Sites changes an SSM parameter resource).",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-05957342-0e6d-4775-82a6-82349f36b113",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7dfa5ead-5b20-461a-bdb1-b335d4f404d5",
+      "author": "home",
+      "text": "Verified 2026-12-12: the fix is #2562 (merged 02:10 UTC, tags the operator stack's SES resources with CostAccount so the change set has a Modify). The 6.14.0 release stack-deploy, run 48919492903 on main (Merge of #2564), completed success. The prior run, 48912996909 (6.13.0), is the one that stopped.",
+      "created_at": "2026-12-12T07:00:23.688965Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T01:42:29.902459Z",
-  "updated_at": "2026-12-12T01:42:32.274017Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T07:00:23.845173Z",
+  "closed_at": "2026-12-12T07:00:23.845134Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
