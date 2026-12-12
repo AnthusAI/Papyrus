@@ -87,7 +87,7 @@ import { contentActions, contentActionsBundledSettings, contentActionsRequiremen
 import { knowledgeQuery } from "./functions/knowledge-query/resource";
 import { wireReferenceWordIndex } from "./functions/reference-word-index/wire";
 import { allowSearchDocumentBuild, addSearchDocumentOnDeploy } from "./functions/search-document/build-on-deploy";
-import { allowSearchDocumentRead, allowTopicRunsAccess, allowSearchDocumentRelay, itemStreamPlan, wireSearchDocument } from "./functions/search-document/wire";
+import { allowStoryLeadsRead, allowSearchDocumentRead, allowTopicRunsAccess, allowSearchDocumentRelay, itemStreamPlan, wireSearchDocument } from "./functions/search-document/wire";
 import { manageUserRole } from "./functions/manage-user-role/resource";
 import { tenantClaims } from "./functions/tenant-claims/resource";
 import { applyTenantSessionClaims } from "./auth/tenant-session-claims";
@@ -1259,6 +1259,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
       allowSearchDocumentRelay(referenceWordIndex.consumer, sharedSearch ? searchDocument.fn.functionName : searchDocument.functionName, [referenceStreamArn]);
     }
     if (mcpTools) allowSearchDocumentRead(mcpTools.fn, storageBucket, { removeStories: true, tenantDocuments: sharedSearch });
+    if (mcpTools) allowStoryLeadsRead(mcpTools.fn, storageBucket);   // `ideas leads list` reads the one file the router writes (PPY-92e946)
     if (mcpTools) allowTopicRunsAccess(mcpTools.fn, storageBucket);   // `topics model | list | show | members` keep runs and analyses under topics/ (PPY-db5dfc)
   }
   // `--since today` on the lists starts the day in the site's own time zone, the one `papyrus today` reads.

@@ -19,6 +19,10 @@ export const storage = defineStorage({
     "search/*": [
       allow.groups(["editor", "admin"]).to(["read"]),
     ],
+    // The day's story leads (PPY-92e946): one file the router writes; the signed-in command line reads it with its identity-pool credentials.
+    "ideas/*": [
+      allow.groups(["editor", "admin"]).to(["read"]),
+    ],
     // Topic analyses (PPY-db5dfc): the signed-in command line reads a run and its analysis; the tools function and an operator's fit write them.
     "topics/*": [
       allow.groups(["editor", "admin"]).to(["read"]),

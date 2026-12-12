@@ -185,6 +185,18 @@ def approval_waiting(facts: Facts) -> dict | None:
     return {"request": found["reviewRequestId"], "outcome": outcome}
 
 
+def leads_listed(facts: Facts) -> dict | None:
+    """``ideas leads list`` returned story leads: the first one's id, so the hint can name the lead to read."""
+    leads = facts.result.get("leads") if isinstance(facts.result, dict) else None
+    first = leads[0].get("leadId") if leads and isinstance(leads[0], dict) else None
+    return {"lead": first} if isinstance(first, str) and first else None
+
+
+def no_leads_found(facts: Facts) -> bool:
+    """``ideas leads list`` returned no story leads at all: nothing is detected yet, which is what curation (accepting References) changes."""
+    return isinstance(facts.result, dict) and facts.result.get("count") == 0 and not facts.result.get("leads")
+
+
 def uncovered_topic_shown(facts: Facts) -> dict | None:
     """``topics show`` found a topic with no linked Story: its label, so the hint can start an idea from it."""
     topic = facts.result.get("topic") if isinstance(facts.result, dict) else None
@@ -202,6 +214,8 @@ def topic_has_new_evidence(facts: Facts) -> dict | None:
 
 
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "leads_listed": leads_listed,
+    "no_leads_found": no_leads_found,
     "uncovered_topic_shown": uncovered_topic_shown,
     "topic_has_new_evidence": topic_has_new_evidence,
     "approval_waiting": approval_waiting,
