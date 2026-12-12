@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "8e78b2b9-bab2-46dc-a151-0ad60115750c",
+  "issue_id": "PPY-f778d302-18d4-4a07-aeef-31101a8942e9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:59:37.010Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Fork PRs and the security test",
+    "description": "Document and test that no fork code runs on the gate machine: the worker filters by head repository, the verify workflow checks out nothing from the PR, the runner serves only `ci-gate.yml`, and a fork PR's gate is red with the adoption instructions. Adoption procedure: a maintainer reads the diff, pushes the content to a branch in this repository, the worker receipts that tree, and the fork PR's check goes green because the code tree matches. Test once with a real fork PR.\n\n## Acceptance criteria\n- A fork PR never triggers a fetch of fork refs on the gate machine (log evidence).\n- A fork PR shows red `ts`/`python` with the adoption message and cannot merge.\n- After adoption of the same tree, the fork PR's checks pass.\n- A PR that edits `ci-gate.yml`, `scripts/ci-receipt`, or `allowed_signers` does not change the verification that gates it.\n\n## Gherkin\nFeature: Fork code never runs on our hardware\n  Scenario: A fork PR stays red until a maintainer adopts it\n    Given a pull request from a fork\n    When the gate runs\n    Then ts and python fail with the adoption instructions\n  Scenario: Adoption satisfies the fork PR\n    Given a maintainer pushed the reviewed content to a branch in this repository\n    When the worker receipts that tree\n    Then the fork pull request's checks pass\n  Scenario: A pull request cannot weaken its own gate\n    Given a pull request that edits the gate workflow\n    When the gate runs\n    Then the base branch's workflow is the one that runs\n",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+    "labels": [
+      "ci"
+    ]
+  }
+}
