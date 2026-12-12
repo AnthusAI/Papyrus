@@ -600,6 +600,7 @@ Procedures, their runs and agents.
 | `papyrus procedures overdue wake <id> --record Delivery|ReviewRequest --reason VALUE` | Wake now one Overdue record. | editorial | MCP and CLI |
 | `papyrus procedures pause [<agent>] --reason VALUE` | Pause one agent, or every agent on the site. | editorial | MCP and CLI |
 | `papyrus procedures resume [<agent>] --reason VALUE` | Resume one agent, or the site. | editorial | MCP and CLI |
+| `papyrus procedures adopt <id> --responsibility VALUE [--rung VALUE]` | Adopt a procedure onto a standing responsibility. | editorial | MCP and CLI |
 | `papyrus procedures runs undo <run> --reason VALUE` | Undo what one run wrote. | editorial | MCP and CLI |
 | `papyrus procedures validate-definitions --dir VALUE [--core VALUE]` | Check a folder of agent definition files offline. | cli | CLI only |
 | `papyrus procedures apply-definitions [--dir VALUE] [--core VALUE] [--root VALUE] [--site-registry VALUE] [--dry-run] [--check]` | Apply the agent definitions to the site, as its deploy does. | operator | CLI only |
@@ -617,7 +618,6 @@ Procedures, their runs and agents.
 | `papyrus procedures check-reference-action-contract` | Check the Reference action contract. | operator | CLI only |
 | `papyrus procedures create-automation [--id VALUE] [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--dry-run] [--json]` | Create an automation record. | operator | CLI only |
 | `papyrus procedures update-automation --id VALUE [--title VALUE] [--description VALUE] [--procedure VALUE] [--enabled VALUE] [--input VALUE] [--kind VALUE] [--monitor VALUE] [--publication VALUE] [--config VALUE] [--on-stage VALUE] [--next-stage VALUE] [--timeout-seconds VALUE] [--max-concurrent VALUE] [--max-hops VALUE] [--dry-run] [--json]` | Change an automation record. | operator | CLI only |
-| `papyrus procedures adopt --id VALUE --responsibility VALUE [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE] [--dry-run] [--json]` | Name the standing responsibility an automation fills. | cli | CLI only |
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
 | `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | cli | CLI only |

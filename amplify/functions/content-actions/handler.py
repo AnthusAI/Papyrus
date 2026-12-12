@@ -1312,6 +1312,42 @@ def agent_request_story_publish_action(arguments: dict, identity: dict, *, clien
                                lineage=lineage, expected=expected, actor=who.actor, single_publication=current_tenant_context().single_publication)
 
 
+def adopt_automation_action(arguments: dict, identity: dict, *, client=None) -> dict:
+    """Adopt an automation onto a responsibility. An admin who is a person at the newsroom adopts at once (and, with ``approvedRequestId``, carries out the approval
+    of an agent's request: only that adoption). Any other caller (a CLI or MCP session, a procedure) files the adoption gate's review request and nothing changes
+    (``automation_adoption.request_adoption``): a person approves it in the Notification Center."""
+    from papyrus_content import automation_adoption as adoption
+    from papyrus_content.automations import AutomationError
+    from papyrus_content.images.handlers import Caller
+    from papyrus_content.staff_groups import claim_groups
+
+    _require_agent_staff(identity)
+    automation_id, responsibility = arguments.get("automationId"), arguments.get("responsibility")
+    if not all(isinstance(value, str) and value.strip() for value in (automation_id, responsibility)):
+        raise PublishError("invalid-input", "An automation and a responsibility are required.")
+    rung = arguments.get("rung") if isinstance(arguments.get("rung"), str) and arguments.get("rung") else None
+    if client is None: client, _ = create_authoring_client()
+    from papyrus_content.story_provenance import editing_as, verified_declaration
+
+    who = story_command_caller(identity, client)
+    try:
+        if who.lane == "newsroom-session":
+            groups = {group.lower() for group in claim_groups((identity.get("claims") or {}).get("cognito:groups"))}
+            if "admin" not in groups:
+                raise PublishError("not-authorized", "Only an admin adopts an automation. An editor can approve a request, and an admin completes it.")
+            if arguments.get("approvedRequestId"):
+                request = adoption.require_approved_adoption(client, str(arguments["approvedRequestId"]), automation_id, responsibility)
+                rung = rung or adoption.requested_rung(request)
+            caller = Caller(kind="person", subject=str(identity["sub"]), is_admin=True)
+            return {"ok": True, **adoption.adopt(client, caller, automation_id, responsibility, apply=arguments.get("dryRun") is not True), "rung": rung}
+        actor = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
+        label = actor.get("agentProduct") or who.actor
+        with editing_as(actor):
+            return {"ok": True, **adoption.request_adoption(client, automation_id, responsibility, rung=rung, actor=str(label))}
+    except AutomationError as error:
+        raise PublishError("adoption-refused", str(error)) from error
+
+
 def _stale_story_message(client, lineage: str, expected: str, found: dict | None) -> str:
     """What an agent needs to recover from a refused save: the version it expected, the Story's working version now, and the command that reads it again."""
     from papyrus_content.story_reporting import current_story_version
@@ -1533,6 +1569,8 @@ def _handle_field(event):
             return story_command_action(arguments, event)
         if field == "agentRequestStoryPublish":
             return agent_request_story_publish_action(arguments, event.get("identity") or {})
+        if field == "adoptAutomation":
+            return adopt_automation_action(arguments, event.get("identity") or {})
         if field == "agentSaveStoryDraft":
             return agent_save_story_draft_action(arguments, event.get("identity") or {})
         if field in {"saveItemDraft", "publishItem", "unpublishItem", "createStoryFromReference", "moveStoryStage"}:

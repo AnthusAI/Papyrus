@@ -62,7 +62,7 @@ raised above `off` in the site's policy, starts nothing: the run is recorded as 
 1. In the router config, name the site's `tenantId` and `siteBucket` on its publication (the site's media bucket; the policy body is at
    `tenants/<tenant>/site/agents/<version>.json` in it).
 2. Adopt each automation (an admin who is a person, signed in with `papyrus login`). Dry run first:
-   `papyrus procedures adopt --id AUTOMATION_ID --responsibility KEY --dry-run`, then the same without `--dry-run`. Adopting sets no rung.
+   an admin uses the Adopt control on the newsroom's Automation page (responsibility and rung in one action), or an agent runs `papyrus procedures adopt AUTOMATION_ID --responsibility KEY --rung RUNG` and an admin approves the request it files in the Notification Center. Adopting sets no rung unless one is asked for.
 3. Write the policy line for that responsibility at the rung that matches today's behaviour, with a reason. **Ryan approves the rung;
    an engineer never picks it.** (`papyrus procedures set-rung --id AGENT --rung RUNG --reason TEXT`, a dry run until `--apply`; see
    [the first agent](#the-first-agent-rating-on-machines-on-machines-ppy-d85860) for what it checks and the storage permission it needs.)
@@ -178,14 +178,14 @@ What a deploy cannot show, and a person checks once on a real site: with the ann
 
 ## The announce agent's definition (PPY-e3bb2b)
 
-`core/announce.yaml` (procedure `announce_story`, registered with the engine's procedures in the same release) is the second core definition. The build of every site that takes this release creates the automation `announce`, **disabled**, with its registered copy, and the next listener-index write lists it under `Item/stage_entered` (`stage=published`) and `Item/rated` (`stage=published`). The site's agent policy starts it at `off`, so the runner refuses its wakes until a person adopts it (`papyrus procedures adopt --id announce --responsibility announce`) and sets a rung. A site that already has its own automation named `announce` that the deploy did not create is stopped by `papyrus procedures apply-definitions` before anything is written (the plan names it). This release also removes the publish path's call to the newsletter and notifications functions: the plugins no longer give `content-actions` their names or an invoke grant, so a site's newsletter alerts and `story.published` notices stop being raised from a publish until PPY-58d962 replaces them with the Delivery of an Announcement.
+`core/announce.yaml` (procedure `announce_story`, registered with the engine's procedures in the same release) is the second core definition. The build of every site that takes this release creates the automation `announce`, **disabled**, with its registered copy, and the next listener-index write lists it under `Item/stage_entered` (`stage=published`) and `Item/rated` (`stage=published`). The site's agent policy starts it at `off`, so the runner refuses its wakes until a person adopts it (`papyrus procedures adopt announce --responsibility announce`) and sets a rung. A site that already has its own automation named `announce` that the deploy did not create is stopped by `papyrus procedures apply-definitions` before anything is written (the plan names it). This release also removes the publish path's call to the newsletter and notifications functions: the plugins no longer give `content-actions` their names or an invoke grant, so a site's newsletter alerts and `story.published` notices stop being raised from a publish until PPY-58d962 replaces them with the Delivery of an Announcement.
 
 ## The translation agent's definition
 
 `core/translate.yaml` (procedure `story.localize`, responsibility `translate`, ceiling `draft`) is the third core definition. Since the run gate (PPY-c8175e) a translation automation with no responsibility or a rung of `off` starts nothing (`not_adopted`), and only an agent with a definition can be given a rung, so translations ran nowhere until it shipped. Its runs are started by the translation dispatcher (`wakes: {dispatcher: localization}`): the listener index and the schedules leave it out, so no feed wakes it. A site's translation automation is named for the site (`SITE.story-localize`), so `papyrus procedures apply-definitions` registers the definition on **the automation a person adopted as `translate`** when there is one (two adopted automations stop the build), and creates a disabled `translate` automation only when none is adopted. Adopt first, then deploy, then set the rung:
 
 ```sh
-papyrus procedures adopt --id SITE.story-localize --responsibility translate
+papyrus procedures adopt SITE.story-localize --responsibility translate
 papyrus procedures set-rung --id translate --rung draft --reason "..."
 ```
 
@@ -216,8 +216,8 @@ Before the first run (each is a separate decision or piece of work):
 The first run, in this order, signed in with `papyrus login` as an admin, `--site machines-on-machines`:
 
 ```
-papyrus --site machines-on-machines procedures adopt --id rate --responsibility rate --dry-run
-papyrus --site machines-on-machines procedures adopt --id rate --responsibility rate
+papyrus --site machines-on-machines procedures adopt rate --responsibility rate --dry-run
+papyrus --site machines-on-machines procedures adopt rate --responsibility rate
 papyrus --site machines-on-machines procedures set-rung --id rate --rung observe --reason "<Ryan's reason>"            # dry run: prints before and after
 papyrus --site machines-on-machines procedures set-rung --id rate --rung observe --reason "<Ryan's reason>" --apply    # sets rate to observe
 papyrus --site machines-on-machines procedures update-automation --id rate --monitor hn --publication machines-on-machines --enabled true

@@ -998,6 +998,14 @@ const schema = a.schema({
     .authorization((allow) => [allow.groups(contentWriteGroups)])
     .handler(functionHandler("contentActions", contentActions)),
 
+  // Adopting an automation onto a responsibility: an admin at the newsroom adopts at once; an agent's request files the adoption gate's review request (automation_adoption.py).
+  adoptAutomation: a
+    .mutation()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups)])
+    .handler(functionHandler("contentActions", contentActions)),
+
   unpublishItem: a
     .mutation()
     .arguments({ input: a.json().required() })

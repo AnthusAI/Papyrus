@@ -39,6 +39,9 @@ export type PublishItemResult = {
   url?: string;
 };
 export type UnpublishItemResult = { ok: true; changed: boolean };
+/** An admin adopting an automation onto a responsibility, or carrying out the approval of an agent's request (`approvedRequestId`); the site adopts only what that request names. */
+export type AdoptAutomationInput = { automationId: string; responsibility: string; rung?: string | null; approvedRequestId?: string };
+export type AdoptAutomationResult = { ok: true; automationId: string; responsibility: string; changed: boolean; applied: boolean; rung?: string | null; note?: string };
 export type MoveStoryStageInput = { lineageId: string; stage: string; reason?: string | null };
 export type MoveStoryStageResult = { ok: true; changed: boolean; stage: string };
 
@@ -146,6 +149,7 @@ export type ContentActionsTransport = {
     scheduleItem: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     createStoryFromReference: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
     correctReferenceCapture: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
+    adoptAutomation: (args: { input: string }, options: { authMode: "userPool" }) => Promise<GraphqlEnvelope>;
   };
 };
 
@@ -211,6 +215,9 @@ export function createContentActionsClient(transport: ContentActionsTransport) {
       const { preview: _preview, ...sent } = input;
       return parseActionResponse(await transport.mutations.createStoryFromReference({ input: JSON.stringify(sent) }, USER_POOL));
     },
+    async adoptAutomation(input: AdoptAutomationInput): Promise<AdoptAutomationResult> {
+      return parseActionResponse(await transport.mutations.adoptAutomation({ input: JSON.stringify(input) }, USER_POOL));
+    },
     async unpublishItem(id: string, approvedRequestId?: string): Promise<UnpublishItemResult> {
       return parseActionResponse(await transport.mutations.unpublishItem({ input: JSON.stringify(approvedRequestId ? { id, approvedRequestId } : { id }) }, USER_POOL));
     },
@@ -238,4 +245,5 @@ export const scheduleZone = () => contentActionsClient().scheduleZone();
 export const setStoryStep = (input: SetStoryStepInput) => contentActionsClient().setStoryStep(input);
 export const unpublishItem = (id: string, approvedRequestId?: string) => contentActionsClient().unpublishItem(id, approvedRequestId);
 
+export const adoptAutomation = (input: AdoptAutomationInput) => contentActionsClient().adoptAutomation(input);
 export const correctReferenceCapture = (input: CorrectReferenceCaptureInput) => contentActionsClient().correctReferenceCapture(input);

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "7e0f5e06-612f-4447-a22d-cd44c2dc2636",
+  "issue_id": "PPY-461323c9-721a-4c2d-a9cb-93f8d425c231",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T12:42:06.744Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Adopt a procedure without the CLI: an Adopt control and an agent's request a person approves",
+    "description": "Decision (Ryan, 2026-12-12): a person must be able to adopt a procedure without the command line, and an agent must be able to ask for it over the CLI or the hosted MCP tools. Build both.\n\nWhy: adoption was CLI only (papyrus procedures adopt), so adopting the Shipped release-catalog procedure needed a terminal, AWS-side knowledge and a provenance export. Ryan: \"nobody could ever use this.\"\n\nDesign (reuses the publish gate; no parallel mechanism):\n1. The newsroom Automation page gets an Adopt control for admins: responsibility picker plus the rung choice, one action. It calls the content-actions function adoptAutomation (admin who is a person at the newsroom), then sets the rung through the agent-policy function, the only writer of the policy.\n2. An agent's adoption (papyrus procedures adopt over the CLI or hosted tools) files one hard_gate review request rr-adopt-<automation>-<responsibility>, raised by adoption-gate, and answers approval-required. An admin approves it in the Notification Center, which adopts the automation and sets the rung the agent asked for (require_approved_adoption mirrors require_approved_request). Reject or feedback leaves it unadopted (approval-rejected). An agent never answers it (reviews answer refuses). A signed-in CLI session is asked the same way; only the operator AWS lane adopts at once.\nSpecs: features_backend/agents/automation-adoption-approval.feature; console: scripts/test-automation-adopt.ts. Console layout needs Ryan's LAN preview before release.\nFollow-up: once released, the Shipped release-catalog procedure is adopted through this path, not the shipped-adopt-release-catalog.sh script.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

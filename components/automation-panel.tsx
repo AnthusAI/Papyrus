@@ -5,12 +5,14 @@ import { generateClient } from "aws-amplify/data";
 import { agentBudgetApi, createDemoBudgetApi, type AgentBudgetApi } from "../lib/agent-budget";
 import { agentPokeInApi, createDemoPokeInApi, type AgentPokeInApi } from "../lib/agent-poke-in";
 import { agentRungsApi, createDemoRungsApi, type AgentRungsApi } from "../lib/agent-rungs";
+import { adoptWithRung } from "../lib/adoption";
 import { loadAutomationOverview, runAutomationNow } from "../lib/automation-client";
 import { FIXTURE_AUTOMATION_OVERVIEW } from "../lib/automation-fixture";
 import type { AutomationResult } from "../lib/automation-overview";
 import type { BudgetHandlers, BudgetViewState } from "./agent-budget-control";
 import type { PausesState, PokeInHandlers } from "./agent-poke-in-control";
 import type { RungHandlers, RungsState } from "./agent-rung-control";
+import type { AdoptHandlers } from "./automation-adopt-control";
 import { AutomationView } from "./automation-view";
 
 const REFRESH_MILLISECONDS = 60_000;
@@ -143,6 +145,21 @@ export function AutomationPanel({ isDemo }: { isDemo: boolean }) {
     },
   };
 
+  const adoptHandlers: AdoptHandlers | undefined = isDemo ? undefined : {
+    rungs,
+    onAdopt: async (automationId, responsibility, rung, reason) => {
+      const { adoptAutomation } = await import("../lib/content-actions-client");
+      const said = await adoptWithRung({ automationId, responsibility, rung, reason }, { adopt: adoptAutomation, rungs: rungsApi });
+      try {
+        setResult(await loadAutomationOverview());   // the automation is adopted now: show it so
+        await readRungs();
+      } catch {
+        /* the next refresh will */
+      }
+      return said;
+    },
+  };
+
   const budgetHandlers: BudgetHandlers = {
     budget,
     onPreview: (amountUsd, period, reason) => budgetApi.preview(amountUsd, period, reason),
@@ -155,5 +172,5 @@ export function AutomationPanel({ isDemo }: { isDemo: boolean }) {
     },
   };
 
-  return <AutomationView result={result} selectedId={selectedId} onSelect={setSelectedId} demo={isDemo} onRunNow={runNow} pokeIn={pokeIn} rungs={rungHandlers} budget={budgetHandlers} />;
+  return <AutomationView result={result} selectedId={selectedId} onSelect={setSelectedId} demo={isDemo} onRunNow={runNow} pokeIn={pokeIn} rungs={rungHandlers} adopt={adoptHandlers} budget={budgetHandlers} />;
 }

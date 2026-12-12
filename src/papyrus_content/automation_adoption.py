@@ -56,6 +56,93 @@ def adopt(client, caller: Caller, automation_id: str, responsibility: str, *, ap
     return {**result, "applied": True}
 
 
+RAISED_BY = "adoption-gate"
+REQUEST_PREFIX = "rr-adopt-"
+RUNG_LINK = "adopt-rung"   # the link of the request that carries the rung the agent asked for; a person's approval in the console applies it with the adoption
+
+
+def request_id(automation_id: str, responsibility: str) -> str:
+    """The one review request about adopting this automation as this responsibility: ``rr-adopt-<automation id>-<responsibility>``."""
+    from .review_requests import REQUEST_ID
+
+    found = f"{REQUEST_PREFIX}{automation_id}-{responsibility}".lower()
+    if not REQUEST_ID.match(found):
+        raise AutomationError(f"automation id {automation_id!r} cannot name a review request: use lowercase letters, digits, dots, dashes and underscores.")
+    return found
+
+
+def requested_rung(request: dict[str, Any]) -> str | None:
+    """The rung an agent's adoption request asked for, or None."""
+    link = next((entry for entry in request.get("links") or [] if entry.get("type") == RUNG_LINK), None)
+    return str(link["id"]) if link else None
+
+
+def _validated(client, automation_id: str, responsibility: str, rung: str | None) -> dict[str, Any]:
+    from .agent_rungs import RUNGS
+
+    if responsibility not in BY_KEY:
+        raise AutomationError(f"{responsibility!r} is not a responsibility. Choose one of: {', '.join(sorted(BY_KEY))}.")
+    if rung is not None and rung not in RUNGS:
+        raise AutomationError(f"{rung!r} is not a rung. Choose one of: {', '.join(RUNGS)}.")
+    row = client.get_record("Automation", automation_id)
+    if not row:
+        raise AutomationError(f"automation {automation_id} does not exist.")
+    current = row.get("responsibility") or None
+    if current and current != responsibility:
+        raise AutomationError(f"automation {automation_id} is already adopted as {current}; it is not changed to {responsibility}.")
+    return row
+
+
+def request_adoption(client, automation_id: str, responsibility: str, *, rung: str | None = None, actor: str) -> dict[str, Any]:
+    """An agent's adoption: file (or find) the one ``hard_gate`` review request a person answers in the Notification Center, as the publish gate does
+    (``publish_gate._person_approval``). Raises ``PublishError`` ``approval-required`` naming the request; nothing is adopted. Returns, with no change, when the
+    automation is already adopted as this responsibility, or when a person has approved the request (the console carries the adoption out)."""
+    from . import review_requests as rr
+    from .publish_gate import _person_approval
+
+    row = _validated(client, automation_id, responsibility, rung)
+    if (row.get("responsibility") or None) == responsibility:
+        return {"automationId": automation_id, "responsibility": responsibility, "changed": False, "applied": False, "requested": False,
+                "note": "Already adopted as this responsibility; there is nothing to approve."}
+    prefix = request_id(automation_id, responsibility)
+    ceiling = f" at the rung {rung}" if rung else ""
+
+    def raise_request(found_id: str) -> dict[str, Any]:
+        links = [{"type": "automation", "id": automation_id, "label": automation_id}]
+        if rung:
+            links.append({"type": RUNG_LINK, "id": rung, "label": f"rung {rung}"})
+        return rr.raise_review(
+            client, request_id=found_id, subject={"type": "automation", "id": automation_id}, mode="hard_gate", raised_by=RAISED_BY, links=links,
+            reason=f"Approve adopting {automation_id} as {responsibility}",
+            ask=(f"{actor} (an agent) asked to adopt the automation {automation_id} as the standing responsibility {responsibility}{ceiling}. Nothing has changed. "
+                 "Approve to adopt it now" + (f" and set the rung to {rung}" if rung else "; the rung stays off until an admin sets one") + "; reject to leave it unadopted."))
+
+    approve = "an admin approves it in the Notification Center, which adopts it; asking again changes nothing until then."
+    _person_approval(
+        client, prefix, raise_request=raise_request, details={"automationId": automation_id, "responsibility": responsibility, "action": "adopt"},
+        pending_words=f"Adopting an automation waits for a person. Review request {{request}} is already waiting: {approve}",
+        raised_words=f"Adopting an automation waits for a person. Review request {{request}} was filed: {approve}",
+        rejected_words=f"A person did not approve adopting {automation_id} as {responsibility} (review request {{request}}).")
+    return {"automationId": automation_id, "responsibility": responsibility, "changed": True, "applied": False, "requested": False, "approved": True,
+            "note": "A person approved this; the console adopts it when an admin approves there. Check `papyrus procedures show` for the responsibility."}
+
+
+def require_approved_adoption(client, request_id_value: str, automation_id: str, responsibility: str) -> dict[str, Any]:
+    """The console carrying out an approval: the request must be the adoption gate's, about this automation and responsibility, and approved by a person.
+    Raises ``AutomationError`` otherwise, so an approval never adopts anything else."""
+    from . import review_requests as rr
+    from .publish_gate import APPROVER_PERSON, approver_kind_of
+
+    row = client.get_record("ReviewRequest", request_id_value)
+    request = rr.read_review(row) if row else None
+    prefix = request_id(automation_id, responsibility)
+    if request is None or request.get("raisedBy") != RAISED_BY or not (request_id_value == prefix or request_id_value.startswith(f"{prefix}-")):
+        raise AutomationError(f"Review request {request_id_value} is not about adopting {automation_id} as {responsibility}, so nothing was adopted.")
+    if request["outcome"] != "approved" or approver_kind_of(request) != APPROVER_PERSON:
+        raise AutomationError(f"Review request {request_id_value} is not approved by a person, so nothing was adopted.")
+    return request
+
+
 def run_command(options: dict[str, Any], *, as_json: bool, apply: bool) -> None:
     import json
     import os

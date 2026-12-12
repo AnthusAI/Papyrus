@@ -5,7 +5,7 @@ import type { ReferenceAttachmentRecord, ReferenceRecord } from "../lib/category
 import type { EmailDecisionResult, MonitoringEmailDetails, MonitoringEmailSummary } from "../lib/monitoring-overview";
 import type { ReviewLoad } from "../lib/review-client";
 import { recentDecisions } from "../lib/notification-feed";
-import { answerReasonUpdate, answerUpdate, applyReviewUpdate, cyclotronAutoDecided, ideaIdsOf, isIdeaBatch, publishGateAction, type AnswerInput, type ReviewRequest } from "../lib/review-requests";
+import { adoptionGateAction, answerReasonUpdate, answerUpdate, applyReviewUpdate, cyclotronAutoDecided, ideaIdsOf, isIdeaBatch, publishGateAction, type AnswerInput, type ReviewRequest } from "../lib/review-requests";
 import type { RelevanceDecisionView } from "../lib/relevance-decisions";
 import { learnConfidenceThreshold, shapingThisWeek } from "../lib/needs-me-ranking";
 import { buildNeedsMeItems, type LinkDecision } from "../lib/needs-me-items";
@@ -55,6 +55,8 @@ export type NotificationApi = {
   saveRatingReview: (request: ReviewRequest, update: Record<string, unknown>) => Promise<ReviewRequest>;
   /** Carries out a person's approval of a publish-gate request: publishes (or takes down) the very version it names (`publishGateAction`). Optional: without it an approval only records the answer. */
   applyPublishApproval?: (request: ReviewRequest) => Promise<void>;
+  /** Carries out a person's approval of an adoption-gate request: adopts the automation onto the responsibility it names, and sets the rung the agent asked for (`adoptionGateAction`). Optional: without it an approval only records the answer. */
+  applyAdoptionApproval?: (request: ReviewRequest) => Promise<string>;
   /** Email submissions held for review (Monitoring's own read). Optional: a site without monitoring has none. */
   loadHeldEmails?: () => Promise<MonitoringEmailSummary[]>;
   loadEmail?: (receiptId: string) => Promise<MonitoringEmailDetails>;
@@ -83,6 +85,15 @@ const liveApi: NotificationApi = {
     const client = await import("../lib/content-actions-client");
     if (action.kind === "unpublish") await client.unpublishItem(action.versionId, request.id);
     else await client.publishItem(action.versionId, request.id);
+  },
+  applyAdoptionApproval: async (request) => {
+    const action = adoptionGateAction(request);
+    if (!action) return "";
+    const [{ adoptAutomation }, { adoptWithRung }, rungs] = await Promise.all([import("../lib/content-actions-client"), import("../lib/adoption"), import("../lib/agent-rungs")]);
+    const { generateClient } = await import("aws-amplify/data");
+    const client = generateClient({ authMode: "userPool" });
+    return adoptWithRung({ ...action, reason: `Approved in the Notification Center: ${request.id}`, approvedRequestId: request.id },
+      { adopt: adoptAutomation, rungs: rungs.agentRungsApi((req) => client.graphql(req) as Promise<unknown>) });
   },
   loadHeldEmails: async () => {
     const { loadMonitoringPage } = await import("../lib/monitoring-client");
@@ -387,6 +398,16 @@ export function NotificationCenter({
       } catch (error) {
         const why = error instanceof Error && error.message ? ` ${error.message}` : "";
         throw new Error(`Approved, but the ${action.kind === "unpublish" ? "page was not taken down" : "version was not published"}.${why} Open the Story to ${action.kind} it.`);
+      }
+    }
+    // Approving an adoption-gate request adopts the automation (and sets the rung asked for) now, as this admin: the answer alone would leave it waiting.
+    const adoption = input.decision === "approve" ? adoptionGateAction(saved) : null;
+    if (adoption && api.applyAdoptionApproval) {
+      try {
+        await api.applyAdoptionApproval(saved);
+      } catch (error) {
+        const why = error instanceof Error && error.message ? ` ${error.message}` : "";
+        throw new Error(`Approved, but ${adoption.automationId} was not adopted.${why} An admin can adopt it on the Automation page.`);
       }
     }
   }, [actorLabel, api, keep, markRead]);
