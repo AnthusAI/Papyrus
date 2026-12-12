@@ -29,6 +29,7 @@
     "newsroom.rotating.section.selector": "rotating_section_selector.tac",
     "ontology.concept-profiler": "ontology_concept_profiler.tac",
     "ontology.relationship-explainer": "ontology_relationship_explainer.tac",
+    "assign_section": "assign_section.tac",
     "rate_items": "rate_items.tac",
     "references.curate": "reference_curation.tac",
     "review_deadline": "review_deadline.tac",
@@ -585,6 +586,33 @@
         ]
       },
       "defaults": {}
+    },
+    "assign_section": {
+      "title": "Assign a Reference's Section",
+      "category": "newsroom",
+      "description": "The section agent's run for one wake: when a Reference is accepted, decide its Section once with the site cyclotron's section selector and, at a rung the site allows and when the confidence is at or above the threshold learned from the site's approved Section proof, set it. Never changes a Section a person set or cleared.",
+      "parameterSchema": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "type": "string",
+            "description": "accepted (a Reference was accepted), from the wake"
+          },
+          "what": {
+            "type": "string",
+            "description": "What changed, as the wake key names it"
+          },
+          "subject": {
+            "type": "object",
+            "description": "The record the wake is about: kind Reference and its lineage id"
+          }
+        },
+        "required": []
+      },
+      "defaults": {
+        "change": "",
+        "what": ""
+      }
     },
     "rate_items": {
       "title": "Rate Unrated Stories",

@@ -170,9 +170,14 @@ _SPECS = {
                            help="Suggest related References and Concepts from the vector index, written as suggested links. Needs PAPYRUS_S3_VECTOR_INDEX_ARN; it fails signed in. "
                                 "Editors use stories links suggest and knowledge related list."),
     "accept-automatically": _Spec({"site": _TEXT, "corpus-key": _TEXT, "positive-label": _TEXT, "precision": _NUMBER, "latency-quantile": _NUMBER, "dry-run": _SWITCH}, ("site",)),
-    "assign-sections-automatically": _Spec({"config": _TEXT, "doctrine": _TEXT, "all": _SWITCH, "worker": _TEXT, "dry-run": _SWITCH, "json": _SWITCH},
+    "teach-site-sections": _Spec({"corpus-key": _TEXT, "tenant": _TEXT, "bucket": _TEXT, "json": _SWITCH}, ("corpus-key",),
+                                 help="Teach the site's cyclotron from every Section choice a person made and save its store to the site's bucket, where the section agent reads it. "
+                                      "Run it when a site is set up and when its Sections change."),
+    "assign-sections-automatically": _Spec({"config": _TEXT, "doctrine": _TEXT, "all": _SWITCH, "worker": _TEXT, "dry-run": _SWITCH, "json": _SWITCH, "corpus-key": _TEXT, "tenant": _TEXT,
+                                            "bucket": _TEXT},
                                            help="Give each accepted Reference with no section (and no person's clear) the section the site cyclotron is sure of, by the threshold learned from the "
-                                                "approved Section proof. --doctrine is required unless --dry-run; --all reads the whole accepted partition."),
+                                                "approved Section proof. --doctrine is required unless --dry-run; --all reads the whole accepted partition. "
+                                                "With --corpus-key and no --config it uses the site's own derived settings, store and proof (the ones the section agent uses), and needs no doctrine."),
     "curate": _Spec({"corpus": _TEXT, "status": {"type": "string", "enum": ["pending", "accepted", "rejected", "archived", "all"]}, "limit": _INTEGER, "force": _SWITCH, "dry-run": _SWITCH,
                      "start-grobid": _SWITCH, "grobid-url": _TEXT, "json": _SWITCH}, ("corpus",)),
     "curate-recent": _Spec({"corpus-key": _TEXT, "reference": _MANY, "since-hours": _INTEGER, "since": _TEXT, "all": _SWITCH, "max-count": _INTEGER, "scan-limit": _INTEGER, "max-parallel": _INTEGER,
@@ -214,9 +219,11 @@ _SPECS = {
                            help="Prove priming helps on the held-out set. --teach-from reviews teaches from the frozen teaching pool, catalog from the accepted priming examples (with --catalog, "
                                 "--list-id and --classifiers) and both from reviews first."),
     "prove-priming-cross-validated": _Spec({"folds-file": _TEXT, "output": _TEXT, "schedule": _TEXT, "config": _TEXT, "doctrine": _TEXT}, ("folds-file", "output")),
-    "prove-site-sections": _Spec({"proof-id": _TEXT, "output": _TEXT, "folds": _INTEGER, "apply": _SWITCH, "config": _TEXT, "sections-file": _TEXT, "tenant": _TEXT}, ("proof-id",),
+    "prove-site-sections": _Spec({"proof-id": _TEXT, "output": _TEXT, "folds": _INTEGER, "apply": _SWITCH, "config": _TEXT, "sections-file": _TEXT, "tenant": _TEXT, "corpus-key": _TEXT,
+                                  "bucket": _TEXT}, ("proof-id",),
                                  help="Dry run by default: reads the human-placed References, prints the label counts and which classifiers are provable, and makes no model call. "
-                                      "--apply calls the configured decision model and writes the report to --output."),
+                                      "--apply calls the configured decision model and writes the report to --output. With --corpus-key and no --config it proves the site's own Sections and, with --apply, "
+                                      "saves the report where the section agent reads the site's approved proof."),
     "list-duplicates": _Spec({"format": {"type": "string", "enum": ["text", "json"]}, "groups": _SWITCH, "skip-text-hashes": _SWITCH}),
     "list-link-problems": _Spec({"reference": _TEXT, "corpus-id": _TEXT, "legacy-only": _SWITCH, "json": _SWITCH},
                                 help="List Reference concept tags that are not the official shape (the older link word, no public page). Name one Reference with --reference or a corpus with --corpus-id."),
@@ -296,6 +303,7 @@ VERBS += _rows((
     ("promote-to-article", "Curate", _COMMANDS + "references_promote", "Save a draft article from a monitor record's Reference.", False, True),
     ("suggest-links", "Links", _COMMANDS + "references_suggest_links", "Suggest related References and Concepts from the vector index.", False, True),
     ("accept-automatically", "Classify & prove", _COMMANDS + "references_auto_accept", "Run the router's automatic acceptance against one site.", False, True),
+    ("teach-site-sections", "Classify & prove", "section_on_accept:references_teach_site_sections", "Teach the site cyclotron from people's Section choices.", False, True),
     ("assign-sections-automatically", "Classify & prove", "site_auto_section:references_auto_section", "Give accepted References the section the site is sure of.", True, True),
     ("curate", "Classify & prove", "reference_curation:references_curate", "Curate a corpus's References with the site's rules.", False, True),
     ("curate-recent", "Classify & prove", _GROUP_COMMANDS + "references_curate_recent", "Curate the References that arrived recently.", False, True),
