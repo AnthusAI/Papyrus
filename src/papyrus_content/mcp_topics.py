@@ -31,9 +31,24 @@ def default_vector_reader() -> Callable[[list[str]], Mapping[str, Mapping[str, A
     return lambda keys: vector_index._get_vector_metadata(arn, keys)
 
 
+def default_vector_data_reader() -> Callable[[list[str]], Any]:
+    """The vector index's data read (key, float32 data and metadata) for the site's index, the one ``topics fit`` uses."""
+    from papyrus_knowledge_query import vector_index
+    from . import env
+
+    arn = env.vector_index_arn()
+    if not arn:
+        from .command_runner import Unavailable
+
+        raise Unavailable("This site's vector index is not known here; sign in to the site with papyrus login.")
+    return lambda keys: vector_index._get_vectors(arn, keys)
+
+
 class StaffTopics:
     #: A stand-in for the vector metadata read (tests); None reads the site's index.
     vector_metadata_reader: Callable[[list[str]], Mapping[str, Mapping[str, Any]]] | None = None
+    #: A stand-in for the vector data read (tests); None reads the site's index.
+    vector_data_reader: Callable[[list[str]], Any] | None = None
 
     def topics_model(self, principal, *, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None, dryRun=False) -> dict:
         from . import topic_dry_run, topic_sample
@@ -140,6 +155,29 @@ class StaffTopics:
         if record["status"] != topic_runs.FINISHED:
             return record, None
         return record, topic_runs.read_analysis(store, record["runId"])
+
+    def topics_context(self, principal, *, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None) -> dict:
+        """Place the pending References into a finished analysis's clusters and store the context (PPY-2a8d9a): which cluster each falls in or that it is outside every cluster, and each cluster's
+        accepted References, pending References and published Stories with their stars. Read by index and by key; computed once per run and only extended afterward."""
+        from . import topic_context
+        from .command_runner import NotFound
+        from .editorial_context import hosted_publication
+
+        record, analysis = self._topic_analysis(principal, run=run, section=section, period=period, fromDay=fromDay, toDay=toDay, sample=sample, seed=seed)
+        if record is None:
+            raise NotFound("No finished analysis for those parameters; start one with papyrus topics model.")
+        if analysis is None:
+            return {"run": record["runId"], "status": record["status"], "note": f"The run is {record['status']}; place pending References once it is finished."}
+        publication = hosted_publication(self.client)
+        document = topic_context.context_run(self._topic_store(principal), record["runId"], client=self.client, corpus_id=publication["corpusId"],
+                                             read_vectors=self.vector_data_reader or default_vector_data_reader())
+        if document["outcome"] != "ok":
+            return {"run": record["runId"], **document}
+        return {"run": record["runId"], "analysisCreatedAt": document["analysisCreatedAt"], "placedAt": document["createdAt"], "pendingPlaced": document["pendingPlaced"],
+                "pendingRead": document["pendingRead"], "pendingWithoutVector": document["pendingWithoutVector"], "outsideEveryCluster": document["outsideEveryCluster"],
+                "clusters": [{"topicId": topic["topicId"], "label": topic["label"], "accepted": topic["accepted"], "pending": topic["pending"],
+                              "stories": topic["stories"]} for topic in document["topics"]],
+                "note": "Pending References are placed into the clusters of the accepted References' analysis (inside the nearest cluster they reach, else outside every cluster). Only new pending References were read."}
 
     def topics_list(self, principal, *, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None, uncovered=False) -> dict:
         from . import topic_analysis

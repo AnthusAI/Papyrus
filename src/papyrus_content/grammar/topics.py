@@ -22,6 +22,12 @@ VERBS: tuple[Verb, ...] = (
          "read through the links for those References only. A run where most documents fall in no topic ends 'not enough to cluster' with its counts.",
          ("papyrus topics list --run topics-0123456789abcdef", "papyrus topics list --section security --period quarter"),
          flags={"fromDay": "from", "toDay": "to"}),
+    Verb("topics:context", "topics", "context", "Analyse", "Place the pending References into an analysis's clusters.",
+         "Take a finished analysis (--run RUN, or the same scope flags as `topics list`) and place every pending Reference into its clusters: inside the nearest cluster it reaches, or outside every cluster. "
+         "A cluster's reach is taken from its own accepted members (the least similar member to its centre), so no threshold is set by hand. For each cluster it reports the accepted References, the pending "
+         "References inside it and the published Stories linked to its members with their star ratings: the facts the Cyclotron is given as context for a pending Reference. It reads the pending References by index and "
+         "their summary vectors by key, only for the pending References it has not placed under this run before; no score is computed and no model is called. The result is stored beside the run.",
+         ("papyrus topics context --run topics-0123456789abcdef",), flags={"fromDay": "from", "toDay": "to"}),
     Verb("topics:show", "topics", "show", "Read", "Show one topic: keywords, trend window and example References.",
          "Show one topic of an analysis, chosen like `topics list` (--run, or the same scope flags), with its trend window, its representative References, the Stories linked to its members (with stage, status and link roles) and, for a covered topic, "
          "the members whose source date is after the Story's last version (new evidence). The member list is `topics members`.",
