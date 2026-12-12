@@ -24,7 +24,7 @@ Feature: Every link to a Story names its current slug, and a link in a Story's b
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
     And the English article "the-sound" is published
     When the English article "the-sound" is published again with the slug "the-sound-now"
-    And the roundup is drafted from the site's sitemap
+    And the roundup is drafted from the site's URL settings
     Then the roundup links the article "the-sound" to "https://machines.example.test/articles/8100ac59/the-sound-now/"
 
   Scenario: An X announcement names the current slug and the link guard accepts the slug it was locked with
