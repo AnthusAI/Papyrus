@@ -47,7 +47,7 @@ NOT_LIVE = "This site is not open to search or to AI readers yet (it asks them t
 #: What this module does not run, and why, by check key.
 NOT_RUN = {
     "P3": "needs the decision model", "P4": "needs the decision model", "P5": "needs the decision model", "P9": "needs a picture-reading model and a person",
-    "P11": "runs through the editorial check", "P12": "a person decides", "P13": "runs through the fact check (the fact_check step, papyrus stories check-facts)", "P14": "a person decides",
+    "P11": "runs through the editorial check", "P12": "a person decides", "P13": "runs through the fact check (the fact_check step, papyrus stories citations record)", "P14": "a person decides",
     "P15": "needs this site's own history of Stories", "A6": "needs the decision model", "A7": "needs the decision model", "A12": "after publishing",
     "A14": "a person decides", "S3": "needs the decision model", "S8": "needs the rest of the site", "S9": "needs the decision model",
     "S10": "needs the decision model", "S11": "needs the decision model", "S12": "after publishing", "S13": "Papyrus has no view of what search engines have indexed",

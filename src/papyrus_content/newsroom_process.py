@@ -75,12 +75,12 @@ STEPS: tuple[Step, ...] = (
          "papyrus stories write-draft --story {story}", LIVE, False,
          "A version newer than the outline; a person can save their own with papyrus stories save-revision. Share a review link: after each save, show the editor the Story's console link, which opens its current version (the story console row of stories save-revision, or papyrus links --story LINEAGE on the command line), before asking for anything."),
     Step("fact_check", "copywriting", "Fact-check agent", "Fact-check the draft",
-         "papyrus stories check-facts --story {story}", LIVE, False,
+         "papyrus stories citations worklist {story}", LIVE, False,
          "Every citation, by an agent following the citation-check skill (papyrus skills show citation-check), proved by code: confirm each cited source exists, quote the line in it that "
          "supports each passage citing it, and replace a blog or news write-up with the most primary source there is (official transcript, government record, "
-         "original paper, the organization's own report). A claim no source supports is fixed or cut. `papyrus stories check-facts --story {story}` prints the "
-         "worklist; `--record answers.yaml` checks the answers against the text and the sources and closes the step only when every one holds. It cannot be "
-         "marked done by hand; a person can record an exception with a reason. Recording the answers runs on the command line only.",
+         "original paper, the organization's own report). A claim no source supports is fixed or cut. `papyrus stories citations worklist {story}` returns the "
+         "worklist; `papyrus stories citations record {story}` (the filled-in answers are its body) checks them against the text and the sources and closes the step only when every one holds. It cannot be "
+         "marked done by hand; a person can record an exception with a reason.",
          versioned=True),
     Step("copy_edit", "copywriting", "Copywriter with Humanus", "Copy-edit the draft",
          "papyrus guidelines versions check --item <current version id>", LIVE, False,

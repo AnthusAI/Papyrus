@@ -71,7 +71,7 @@ export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; 
   { key: "research", title: "Research the Story", command: "papyrus assignments research-multi <assignment id>", required: true },
   { key: "outline", title: "Write the outline after the research", command: "papyrus stories write-outline --story {story}", required: true },
   { key: "draft", title: "Write the draft", command: "papyrus stories write-draft --story {story}", required: true },
-  { key: "fact_check", title: "Fact-check the draft", command: "papyrus stories check-facts --story {story}", required: true },
+  { key: "fact_check", title: "Fact-check the draft", command: "papyrus stories citations worklist {story}", required: true },
   { key: "copy_edit", title: "Copy-edit the draft", command: "papyrus guidelines versions check <current version id>", required: true },
   { key: "review_people", title: "Reviewed for readers", command: "papyrus stories steps complete {story} --step review_people --state done --note <findings>", required: true },
   { key: "review_reader_agents", title: "Reviewed for AI reader agents", command: "papyrus stories steps complete {story} --step review_reader_agents --state done --note <findings>", required: true },
