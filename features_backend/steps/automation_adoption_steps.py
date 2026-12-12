@@ -153,3 +153,45 @@ def shown_not_adopted(context, responsibility):
 def shown_adopted(context):
     (row,) = context.site.rows.values()
     assert au.read_record(row)["adopted"] is True
+
+
+def move(context, who, automation_id, current, responsibility, *, apply=True, instructed=False):
+    context.error = None
+    words = {"on_instruction_of": "rating-agent", "quote": "Move it back under writing and copy-edit.", "agent": "Claude Code"} if instructed else {}
+    try:
+        context.result = adopt(context.site, CALLERS[who], automation_id, responsibility, apply=apply, moving_from=current, **words)
+    except au.AutomationError as error:
+        context.error = error
+
+
+@when('an admin moves "{automation_id}" from "{current}" to "{responsibility}"')
+def admin_moves(context, automation_id, current, responsibility):
+    move(context, "admin", automation_id, current, responsibility)
+
+
+@when('an admin moves "{automation_id}" from "{current}" to "{responsibility}" with a dry run')
+def admin_moves_dry_run(context, automation_id, current, responsibility):
+    move(context, "admin", automation_id, current, responsibility, apply=False)
+
+
+@when('an agent moves "{automation_id}" from "{current}" to "{responsibility}" on the instruction of the admin')
+def agent_moves_instructed(context, automation_id, current, responsibility):
+    move(context, "agent", automation_id, current, responsibility, instructed=True)
+
+
+@then('the result says it was "{responsibility}"')
+def result_was(context, responsibility):
+    assert context.error is None, context.error
+    assert context.result["was"] == responsibility and context.result["changed"], context.result
+
+
+@then('the adoption is refused saying it is adopted as "{current}", not "{named}"')
+def refused_wrong_current(context, current, named):
+    assert context.error is not None, context.result
+    assert f"is adopted as {current}, not {named}" in str(context.error), str(context.error)
+
+
+@then("the result records the admin's instruction")
+def records_instruction(context):
+    assert context.error is None, context.error
+    assert "Move it back under writing and copy-edit." in context.result.get("instruction", ""), context.result
