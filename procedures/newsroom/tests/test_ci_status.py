@@ -69,7 +69,7 @@ def test_ci_local_refuses_report_on_a_dirty_worktree(tmp_path):
     repo = tmp_path / "r"
     (repo / "scripts").mkdir(parents=True)
     (repo / "infra" / "pipeline").mkdir(parents=True)
-    for relative in ("scripts/ci-local", "infra/pipeline/ci_status.py", "infra/pipeline/reuse_green_tests.py", "infra/pipeline/ts-test-seconds.json"):
+    for relative in ("scripts/ci-local", "infra/pipeline/ci_status.py", "infra/pipeline/ci_lock_check.py", "infra/pipeline/reuse_green_tests.py", "infra/pipeline/ts-test-seconds.json"):
         (repo / relative).write_text((ROOT / relative).read_text(encoding="utf-8"), encoding="utf-8")
     git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
     git("init", "-q")
