@@ -11,7 +11,7 @@ dependencies = [
     # The `papyrus` CLI imports humanus at import time, and Papyrus is
     # integrating it more deeply, so it is a base dependency (Ryan, 2026-10-05).
     "humanus >=0.42.0,<0.43",
-    "biblicus >=1.15.0,<2",
+    "biblicus >=1.17.0,<2",
     # `papyrus stories save-version` (and every save that derives bodyIr) imports markusmd, so a plain
     # `pipx install papyrus-newsroom` needs it (PPY-a4ae21).
     "anthus-markus >=0.7.0,<1.0.0",
@@ -42,7 +42,7 @@ priming = ["fastapi >=0.115,<1", "uvicorn >=0.30,<1", "strawberry-graphql[fastap
 # site's own Tactus procedures (`papyrus procedures seed-required`), which parses them with tactus, so tactus is here.
 markus = ["tactus >=0.56.0,<1"]
 newsroom = [
-    "biblicus[dspy,markitdown,neo4j,ner,openai,topic-modeling,web] >=1.15.0,<2",
+    "biblicus[dspy,markitdown,neo4j,ner,openai,topic-modeling,web] >=1.17.0,<2",
     "boto3[crt] >=1.34.0,<2.0.0",
     "markitdown[all] >=0.1.0,<1.0.0",
     "tiktoken >=0.12.0,<0.13.0",
