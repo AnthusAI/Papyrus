@@ -211,9 +211,13 @@ def not_yet_provable_report(skeleton: dict[str, Any], reason: str) -> dict[str, 
 def run_section_proof(placed_references: Sequence[tuple[Mapping[str, Any], str]], sections: Sequence[Mapping[str, Any]],
                       steering_config: Mapping[str, Any], *, model, proof_id: str, publication: str,
                       model_identity: str | None = None, fold_count: int = DEFAULT_FOLD_COUNT,
-                      dry_run: bool = False, ran_at: str | None = None,
+                      dry_run: bool = False, ran_at: str | None = None, selector_only: bool = False,
                       on_classifier: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
-    """Prove the selector and every fit classifier by cross-validation, or only report which are provable when dry_run."""
+    """Prove the selector and every fit classifier by cross-validation, or only report which are provable when dry_run.
+
+    ``selector_only`` proves the selector alone: the automatic Section learns its threshold from the selector's held-out decisions, and the fit classifiers' proofs
+    cost a model call per held-out Reference for each Section.
+    """
     ran_at = ran_at or _now()
     ordered_sections = enabled_sections_in_order(sections)
     enabled_section_ids = [str(section["id"]) for section in ordered_sections]
@@ -224,6 +228,8 @@ def run_section_proof(placed_references: Sequence[tuple[Mapping[str, Any], str]]
     classifier_reports = []
     for specification in plan.definition.classifiers:
         is_selector = is_section_selector_classifier_id(specification.id)
+        if selector_only and not is_selector:
+            continue
         labeled = labeled_references_for_classifier(placed_references, specification.id, enabled_section_ids)
         counts = label_counts(labeled, specification.labels)
         section_id = None if is_selector else section_id_by_fit_classifier[specification.id]
@@ -337,21 +343,32 @@ def references_prove_site_sections(flags: list[str]) -> None:
     options = parse_options(flags)
     tenant_id = tenant_id_from_options(options)
     apply = bool(options.get("apply"))
-    if not isinstance(options.get("proof-id"), str) or (apply and not isinstance(options.get("output"), str)):
-        raise ValueError("references prove-site-sections requires --proof-id <id>, and --output <report.json> with --apply.")
-    config_path = options.get("config") if isinstance(options.get("config"), str) else None
-    steering_config = require_steering_config(config_path)
-    if not steering_config.get("siteCyclotron"):
-        raise ValueError("This publication's steering config has no siteCyclotron block; see docs/cyclotron-priming.md.")
-    steering_config = tenant_site_cyclotron_steering(steering_config, tenant_id)
-    if tenant_id:
-        client, _ = create_authoring_client(tenant_id)
-        sections = newsroom_sections_of_tenant(client, tenant_id)
-    else:
-        sections_file = options.get("sections-file") if isinstance(options.get("sections-file"), str) \
-            else default_sections_path(config_path)
-        sections = load_newsroom_section_seeds(sections_file)
+    derived = bool(options.get("corpus-key")) and not options.get("config")
+    if not isinstance(options.get("proof-id"), str) or (apply and not derived and not isinstance(options.get("output"), str)):
+        raise ValueError("references prove-site-sections requires --proof-id <id>, and --output <report.json> with --apply (or --corpus-key, which saves it to the site's bucket).")
+    if derived:
+        # The site's own Sections and settings (section_on_accept.derived_steering): the report is saved where the section agent reads the site's approved proof.
+        from .reference_section import sections_of
+        from .section_on_accept import cli_steering
+
+        steering_config, _tenant, _bucket, _corpus = cli_steering(options, optimizer=False)
         client, _ = create_authoring_client()
+        sections = [{**row, "enabled": row.get("enabled") is not False and row.get("enabledStatus") != "disabled"} for row in sections_of(client)]
+        config_path = None
+    else:
+        config_path = options.get("config") if isinstance(options.get("config"), str) else None
+        steering_config = require_steering_config(config_path)
+        if not steering_config.get("siteCyclotron"):
+            raise ValueError("This publication's steering config has no siteCyclotron block; see docs/cyclotron-priming.md.")
+        steering_config = tenant_site_cyclotron_steering(steering_config, tenant_id)
+        if tenant_id:
+            client, _ = create_authoring_client(tenant_id)
+            sections = newsroom_sections_of_tenant(client, tenant_id)
+        else:
+            sections_file = options.get("sections-file") if isinstance(options.get("sections-file"), str) \
+                else default_sections_path(config_path)
+            sections = load_newsroom_section_seeds(sections_file)
+            client, _ = create_authoring_client()
     fold_count = int(options["folds"]) if isinstance(options.get("folds"), str) else DEFAULT_FOLD_COUNT
     plan = build_site_cyclotron(steering_config, sections)
     placed_references = collect_human_placed_references(
@@ -365,10 +382,16 @@ def references_prove_site_sections(flags: list[str]) -> None:
                                model=decision_model_from_environment(plan) if apply else None,
                                proof_id=options["proof-id"], publication=steering_config["publication"]["name"],
                                model_identity=decision_model_identity(plan) if apply else None,
-                               fold_count=fold_count, dry_run=not apply, on_classifier=print_classifier)
+                               fold_count=fold_count, dry_run=not apply, selector_only=derived, on_classifier=print_classifier)
     if not apply:
         print(f"references\tprove-site-sections\tdry-run\tplaced\t{report['labels']['humanPlacedReferences']}")
         return
-    Path(options["output"]).parent.mkdir(parents=True, exist_ok=True)
-    Path(options["output"]).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"references\tprove-site-sections\t{options['output']}")
+    if derived:
+        from .relevance_sweep import S3SnapshotStore
+        from .section_on_accept import store_proof
+
+        print(f"references\tprove-site-sections\tsaved\t{store_proof(S3SnapshotStore(), steering_config, report)}")
+    if isinstance(options.get("output"), str):
+        Path(options["output"]).parent.mkdir(parents=True, exist_ok=True)
+        Path(options["output"]).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"references\tprove-site-sections\t{options['output']}")

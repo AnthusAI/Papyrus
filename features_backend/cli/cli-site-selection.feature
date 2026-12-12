@@ -205,6 +205,33 @@ Feature: An editor picks a signed-in site and runs any newsroom command from any
     When the CLI asks whether the site serves one publication
     Then the site is not said to serve one publication
 
+  Scenario: An operator on the IAM lane who names the site gets that site's one-publication declaration
+    Given the person is signed in to "a.anth.us" only
+    And the operator chose the IAM lane
+    And "a.anth.us" publishes the tenant "machines-on-machines" and declares that it serves one publication
+    When the CLI asks whether the site serves one publication after the operator names "a.anth.us" with the leading site flag
+    Then the site is said to serve one publication
+
+  Scenario: The site's vector index comes from its site file, for topics model on the signed-in lane
+    Given the person is signed in to "a.anth.us" only
+    And "a.anth.us" publishes its vector index in its site file
+    When the vector index is read
+    Then it is the one "a.anth.us" published
+
+  Scenario: An operator on the IAM lane who names the site gets that site's vector index
+    Given the person is signed in to "a.anth.us" only
+    And the operator chose the IAM lane
+    And "a.anth.us" publishes its vector index in its site file
+    When the vector index is read after the operator names "a.anth.us" with the leading site flag
+    Then it is the one "a.anth.us" published
+
+  Scenario: An operator who named no site never borrows a signed-in site's vector index
+    Given the person is signed in to "a.anth.us" only
+    And the operator chose the IAM lane
+    And "a.anth.us" publishes its vector index in its site file
+    When the vector index is read
+    Then no vector index is known
+
   Scenario: The sign-in file is not given any new field
     Given the person is signed in to "a.anth.us" only
     When the person asks which public files the CLI reads from "a.anth.us"

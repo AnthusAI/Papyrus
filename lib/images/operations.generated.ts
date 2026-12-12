@@ -97,6 +97,7 @@ export type ImageOperationName =
   | "stories_record_citation_check"
   | "stories_check_version"
   | "references_curate"
+  | "references_section_assign"
   | "agents_pause"
   | "agents_resume"
   | "agents_pauses"
@@ -2742,6 +2743,17 @@ export type ReferencesCurateResult = {
   stages?: Record<string, unknown>;
 };
 
+/** Give one accepted Reference the Section the site's cyclotron is sure of, when its confidence is at or above the threshold learned from the site's approved Section proof. */
+export type ReferencesSectionAssignInput = {
+  /** The Reference's lineage id. */
+  reference: string;
+};
+
+export type ReferencesSectionAssignResult = {
+  id: string;
+  section?: string | null;
+};
+
 /** Pause one agent, or every agent on the site, with a reason: its next run starts nothing and its run record says why. */
 export type AgentsPauseInput = {
   /** The agent's name in the agent policy (its responsibility, such as announce). Leave it out for every agent on the site. */
@@ -3025,6 +3037,7 @@ export interface ImageOperations {
   stories_record_citation_check: { input: StoriesRecordCitationCheckInput; result: StoriesRecordCitationCheckResult };
   stories_check_version: { input: StoriesCheckVersionInput; result: StoriesCheckVersionResult };
   references_curate: { input: ReferencesCurateInput; result: ReferencesCurateResult };
+  references_section_assign: { input: ReferencesSectionAssignInput; result: ReferencesSectionAssignResult };
   agents_pause: { input: AgentsPauseInput; result: AgentsPauseResult };
   agents_resume: { input: AgentsResumeInput; result: AgentsResumeResult };
   agents_pauses: { input: AgentsPausesInput; result: AgentsPausesResult };
@@ -3131,6 +3144,7 @@ export const IMAGE_OPERATIONS = {
   stories_record_citation_check: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories citations record" },
   stories_check_version: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
   references_curate: { effect: "spend", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "references", command: "papyrus references curate" },
+  references_section_assign: { effect: "write", agentAllowed: true, agentRung: "publish_soft", agentRefusal: "human_required", group: "references", command: "papyrus images (no command offers it yet)" },
   agents_pause: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures pause" },
   agents_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures resume" },
   agents_pauses: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures pauses list" },
