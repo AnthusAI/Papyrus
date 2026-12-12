@@ -24,6 +24,7 @@ Reads are batched and retried, publishing a story costs the same on any site, an
 - [The newsroom summary keeps its counts without recounting](newsroom-summary.feature)
 - [Recounting the newsroom summary from the command line](newsroom-summary-recount-command.feature)
 - [The monthly Amplify cost is checked from one command](amplify-cost-check.feature)
+- [After a release, one read-only command runs the checks that prove it](post-release-verify.feature)
 - [A dedicated site reports what each model call used to Prospectus cost accounting](cost-accounting-reports.feature)
 
 ## Releases and deploys
