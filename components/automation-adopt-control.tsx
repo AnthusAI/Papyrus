@@ -50,26 +50,26 @@ export function AdoptControl({ automationId, suggested, handlers }: { automation
   }
 
   return (
-    <div data-adopt={automationId} data-adopt-state="loaded" role="group" aria-label={`Adopt ${automationId}`}>
+    <div className="grid max-w-md gap-3" data-adopt={automationId} data-adopt-state="loaded" role="group" aria-label={`Adopt ${automationId}`}>
       <p className="inline-flex items-center gap-1.5" data-adopt-status>
         <Plug aria-hidden="true" size={16} />
         {`${automationId} is not adopted, so the agent policy does not govern it and the runner starts nothing for it.`}
       </p>
-      <label>
+      <label className="grid gap-1">
         Responsibility it fills
         <select value={selected} onChange={(event) => { setResponsibility(event.target.value); setRung(""); }} data-adopt-responsibility>
           <option value="">Choose…</option>
           {agents.map((agent) => <option key={agent.id} value={agent.responsibility}>{agent.responsibility}</option>)}
         </select>
       </label>
-      <label>
+      <label className="grid gap-1">
         How far it may go
         <select value={rung} onChange={(event) => setRung(event.target.value)} disabled={!chosen} data-adopt-rung>
           <option value="">Leave it as it is ({chosen ? rungText(chosen.rung) : "off"})</option>
           {(chosen?.choices ?? []).filter((choice) => choice !== chosen?.rung).map((choice) => <option key={choice} value={choice}>{rungText(choice)}</option>)}
         </select>
       </label>
-      <label>
+      <label className="grid gap-1">
         Reason
         <input type="text" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Why it is adopted at this level" data-adopt-reason />
       </label>
