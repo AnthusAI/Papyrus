@@ -13,12 +13,12 @@ from papyrus_content.editorial_context import hosted_publication
 from papyrus_content.images.handlers import Caller, Handler, ImageOperationError, Outcome
 
 from .records import now_iso
+from papyrus_content import story_address
 
 if TYPE_CHECKING:
     from papyrus_content.agent_policy import AgentPolicyStore
 
 DEFAULT_PAGE = 25
-STYLE_ENV = "ITEM_URL_STYLE"
 
 
 def _publication(client: Any) -> str:
@@ -77,7 +77,7 @@ def explain(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     if not tenant or policy is None:
         raise ImageOperationError("service_unavailable", "The site's tenant is not known: sign in to the site so the policy of one site is read.")
     try:
-        story = load_story(client, arguments["story"], item_url_style=os.environ.get(STYLE_ENV, "html"))
+        story = load_story(client, arguments["story"], addresses=story_address.from_environment(os.environ))
     except (ValueError, KeyError, IndexError) as error:
         raise ImageOperationError("not_found", f"No Story {arguments['story']!r} on this site.") from error
     functions = functions or Functions(client)

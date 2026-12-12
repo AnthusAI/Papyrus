@@ -82,10 +82,9 @@ def test_the_sitemap_names_a_story_by_its_id_and_never_by_a_guess():
     assert public_paths.id_published_path("https://x.test", "now", ID, fetch=lambda url: sitemap) == f"/articles/{ID}/now/"
     assert public_paths.id_published_path("https://x.test", "plain", "0a1b2c3d", fetch=lambda url: sitemap) is None   # a Story with no id page is not guessed
     public_paths._cache.clear()
-    assert public_paths.published_path("https://x.test", "now", "/articles/now/", fetch=lambda url: sitemap, public_id=ID) == f"/articles/{ID}/now/"
     assert public_paths.canonical_published_path("https://x.test", "old", "/articles/old/", fetch=lambda url: sitemap, public_id=ID) == f"/articles/{ID}/now/"
     # without an id the slug finds the page, as it always did
-    assert public_paths.published_path("https://x.test", "plain", "/x/plain/", fetch=lambda url: sitemap) == "/articles/plain/"
+    assert public_paths.canonical_published_path("https://x.test", "plain", "/x/plain/", fetch=lambda url: sitemap) == "/articles/plain/"
 
 
 def test_an_unreadable_sitemap_is_asked_for_once_and_names_nothing():

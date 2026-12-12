@@ -4,6 +4,7 @@ import { listMcpAppResources, readMcpAppResource, withMcpAppMetadata } from "../
 import * as story from "../lib/mcp/views/story";
 import * as reference from "../lib/mcp/views/reference";
 import * as queue from "../lib/mcp/views/queue";
+import * as preview from "../lib/mcp/views/preview";
 import * as upload from "../lib/mcp/views/upload";
 
 const resources = listMcpAppResources();
@@ -43,12 +44,21 @@ assert.match(html, /availableDisplayModes:\['inline','fullscreen'\]/);
 assert.match(html, /ui\/request-display-mode/);
 assert.match(html, /ui\/update-model-context/);
 // Every view is registered in the app under the name its module gives, and exports the commands it may send as grammar words.
-for (const view of [story, reference, queue, upload]) {
+for (const view of [story, reference, queue, upload, preview]) {
   assert.match(html, new RegExp(`views\\.${view.viewName} = `));
   assert.ok(view.commands.length > 0 && view.commands.every(words => /^[a-z]+( [a-z-]+)*$/.test(words)), view.viewName);
 }
 // The server offers each view the commands the view exports (src/papyrus_content/mcp_tools.py VIEW_COMMANDS); features_backend/mcp/mcp-views.feature checks the same against the grammar.
 const serverSource = readFileSync(new URL("../src/papyrus_content/mcp_tools.py", import.meta.url), "utf8");
 const offered = Object.fromEntries([...serverSource.matchAll(/^    "([a-z]+)": \(((?:"[^"]+",? ?)+)\),$/gm)].map(([, name, words]) => [name, [...words.matchAll(/"([^"]+)"/g)].map(word => word[1])]));
-for (const view of [story, reference, queue, upload]) assert.deepEqual(offered[view.viewName], [...view.commands], `the server offers the ${view.viewName} view what it exports`);
+for (const view of [story, reference, queue, upload, preview]) assert.deepEqual(offered[view.viewName], [...view.commands], `the server offers the ${view.viewName} view what it exports`);
+// The preview draws the site's own layout: its resource lists the site's public origin and the picture preview host to load from, connects nowhere and frames nothing.
+const siteOrigin = "https://news.example", pictureHost = "https://bucket.s3.us-east-1.amazonaws.com";
+const previewResource = readMcpAppResource(resources[0].uri, { previewDomains: [siteOrigin, pictureHost, siteOrigin] }).contents[0]._meta.ui as Record<string, any>;
+assert.deepEqual(previewResource.csp.resourceDomains, [siteOrigin, pictureHost]);
+assert.deepEqual(previewResource.csp.connectDomains, []);
+assert.equal(previewResource.csp.frameDomains, undefined);
+assert.equal(previewResource.preferredDisplayMode, undefined);
+assert.deepEqual(listMcpAppResources({ previewDomains: [siteOrigin] })[0]._meta.ui.csp.resourceDomains, [siteOrigin]);
+for (const bad of ["*", "http://news.example", "https://news.example/path", "news.example"]) assert.throws(() => readMcpAppResource(resources[0].uri, { previewDomains: [bad] }), /exact HTTPS origins/);
 console.log("MCP App resource checks passed");

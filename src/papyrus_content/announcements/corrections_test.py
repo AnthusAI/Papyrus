@@ -89,4 +89,4 @@ def test_an_announcement_of_several_stories_cannot_have_its_post_checked():
             return [{"objectLineageId": "a", "predicate": "announces"}, {"objectLineageId": "b", "predicate": "announces"}]
 
     with pytest.raises(corrections.CannotCheck, match="2 Stories"):
-        corrections.story_of(Links(), "announcement-1", item_url_style="html")
+        corrections.story_of(Links(), "announcement-1", addresses=None)

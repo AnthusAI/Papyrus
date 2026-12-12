@@ -16,7 +16,6 @@ The floors under every rule (nothing under three stars, a five only from a perso
 """
 from __future__ import annotations
 
-import os
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -24,12 +23,12 @@ from typing import Any, Mapping
 
 from papyrus_content.content_item_lifecycle import RETIRED_INTO_KEY, RETIRED_STAGE, is_story_item_type
 from papyrus_content.item_stars import effective_rating
-from papyrus_content.item_front_matter import front_matter as _front_matter, item_path
+from papyrus_content.item_front_matter import front_matter as _front_matter
+from papyrus_content.story_address import NO_SETTINGS, SiteAddresses
 from papyrus_content.story_published_dates import recorded_publishes
 from papyrus_content.story_public_id import PublicIdError, story_public_id
 from papyrus_content.story_reporting import current_story_version, published_story_version, story_versions
 
-from .public_paths import published_path
 from .rules import OFF
 
 
@@ -59,8 +58,9 @@ class StoryFacts:
     dek: str
     summary: str
     body: str
-    path: str
+    path: str   # the public path of the Story's page from the site's URL settings (``story_address``), "" when it is not known; never rebuilt from the slug
     slug: str = ""
+    no_path: str = ""   # when ``path`` is "": why the address is not known, in words
     public_id: str = ""   # the Story's public id (``story_public_id``): what finds its page on a site that addresses Stories by id, whatever the slug is now
     rated_by: str = ""   # who gave the rating (the Story's starRatedBy); a five is counted only from a person (review_policy.floor_refusal)
     rated_at: str = ""   # when the current rating was given (the Story's starRatedAt)
@@ -85,8 +85,11 @@ def _line(value: Any) -> str:
     return " ".join(str(value or "").split())
 
 
-def load_story(client: Any, lineage_id: str, *, item_url_style: str, site_origin: str | None = None) -> StoryFacts:
-    """The facts of one Story: its head (rating, retirement), its live version (text). One lineage query and one get; no table is listed."""
+def load_story(client: Any, lineage_id: str, *, addresses: SiteAddresses | None) -> StoryFacts:
+    """The facts of one Story: its head (rating, retirement), its live version (text). One lineage query and one get; no table is listed.
+
+    Its ``path`` is the address the projector gives its page, worked out from the site's URL settings (``addresses``), the same whether or not the page is
+    up yet; with no settings, or no page under them, it is "" and ``no_path`` says why. It is never rebuilt from the section and the slug (PPY-8086a8)."""
     versions = story_versions(client, lineage_id)
     head = current_story_version(client, lineage_id, versions)
     live = published_story_version(client, lineage_id, versions)
@@ -96,6 +99,8 @@ def load_story(client: Any, lineage_id: str, *, item_url_style: str, site_origin
     front = _front_matter(source)
     summary = _line(front.get("summary") or front.get("description") or "")
     retired = head.get("stage") == RETIRED_STAGE and bool(_metadata(head).get(RETIRED_INTO_KEY))
+    slug = str(source.get("slug") or "")
+    path, no_path = story_path(addresses, item_type=str(source.get("type") or head.get("type") or ""), section=source.get("section") or None, slug=slug, public_id=public_id)
     return StoryFacts(
         lineage_id=lineage_id,
         item_id=str(source["id"]),
@@ -109,9 +114,9 @@ def load_story(client: Any, lineage_id: str, *, item_url_style: str, site_origin
         dek=_line(source.get("deck") or front.get("dek") or front.get("deck") or ""),
         summary=summary,
         body=str(source.get("bodyMarkus") or ""),
-        path=published_path((site_origin if site_origin is not None else os.environ.get("SITE_ORIGIN", "")).strip(), str(source.get("slug") or ""),
-                            item_path(source.get("section") or None, str(source.get("slug") or ""), item_url_style), public_id=public_id),
-        slug=str(source.get("slug") or ""),
+        path=path or "",
+        slug=slug,
+        no_path=no_path,
         public_id=public_id,
         rated_by=str(head.get("starRatedBy") or ""),
         rated_at=str(head.get("starRatedAt") or ""),
@@ -120,6 +125,17 @@ def load_story(client: Any, lineage_id: str, *, item_url_style: str, site_origin
         cover_dark=_first(front, COVER_DARK_FIELDS),
         cover_alt=_line(front.get(COVER_ALT_FIELD) or ""),
     )
+
+
+def story_path(addresses: SiteAddresses | None, *, item_type: str, section: str | None, slug: str, public_id: str) -> tuple[str | None, str]:
+    """The Story's public path and, when there is none, why: ``(path, "")`` or ``(None, words)``."""
+    if addresses is None:
+        return None, NO_SETTINGS
+    path = addresses.path(item_type=item_type, section=section, slug=slug, public_id=public_id)
+    if path is None:
+        where = f"the {item_type or 'untyped'} type" + (f" in the {section} section" if section else "")
+        return None, f"the site's URL settings give no page to {where}" + ("" if slug else " (the Story has no slug)") + ", so the Story has no public address to link to"
+    return path, ""
 
 
 def _public_id(client: Any, row: Mapping[str, Any]) -> str:

@@ -232,6 +232,8 @@ def qualified_stories(rows: Iterable[Mapping[str, Any]], since: str | None, *, c
         if candidate is None or candidate.translation:
             continue
         facts = facts_of(lineage)
+        if not facts.path:
+            continue   # a Story with no page under the site's URL settings has nothing to link to (StoryFacts.no_path says why)
         times = [at for at in (records.utc(facts.rated_at), records.utc(facts.first_published_at)) if at]
         if not times:
             continue
@@ -249,7 +251,8 @@ def default_services(environ: Mapping[str, str]) -> Services:
     from papyrus_content.agent_policy.run_gate import SiteCatalogue
     from papyrus_content.announcements.deliveries import Deliveries
     from papyrus_content.announcements.eligibility import load_story
-    from papyrus_content.announcements.handlers import ORIGIN_ENV, STYLE_ENV, Functions
+    from papyrus_content.announcements.handlers import ORIGIN_ENV, Functions
+    from papyrus_content.story_address import from_environment
     from papyrus_content.graphql_authoring import create_authoring_client
     from papyrus_content.site_store import SiteStore
 
@@ -264,10 +267,10 @@ def default_services(environ: Mapping[str, str]) -> Services:
         raise AssemblerError(f"Set {ORIGIN_ENV} to the site's public address so a blurb can link to the Story.")
     client, _ = create_authoring_client()
     settings = ListSettingsStore(SiteStore(boto3.client("s3"), bucket, SiteCatalogue(client)))
-    style = environ.get(STYLE_ENV, "html")
+    addresses = from_environment(environ)
 
     def facts_of(lineage: str) -> Any:
-        return load_story(client, lineage, item_url_style=style)
+        return load_story(client, lineage, addresses=addresses)
 
     def qualified(since: str | None) -> Iterator[Qualified]:
         types = issue_types_of(settings.read(tenant).document)

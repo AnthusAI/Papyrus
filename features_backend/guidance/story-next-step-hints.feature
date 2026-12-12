@@ -31,3 +31,13 @@ Feature: A Story's next step is a hint with the exact command
     When the answer to "stories save-revision" for the Story is built
     Then a hint "stories.next.draft" of kind "recommended" has a command that starts "papyrus stories save-revision story-1"
     And the answer has no suggest list
+
+  Scenario Outline: A saved revision points to the draft in the site's layout
+    Given a Story whose open steps are "draft"
+    When the answer to "<write>" for the Story is built
+    Then a hint "<id>" of kind "recommended" has a command that starts "papyrus stories preview show story-1"
+
+    Examples:
+      | write                            | id                         |
+      | stories save-revision            | stories.preview.after-save |
+      | stories save-revision-from-files | stories.preview.after-save |

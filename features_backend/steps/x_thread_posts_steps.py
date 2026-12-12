@@ -22,6 +22,7 @@ from papyrus_content.announcements import edit_handlers, thread  # noqa: E402
 from papyrus_content.announcements.decisions import Announcements  # noqa: E402
 from papyrus_content.announcements.deliveries import Plan  # noqa: E402
 from papyrus_content.announcements.delivery_text import entry_of  # noqa: E402
+from papyrus_content.announcements.eligibility import load_story  # noqa: E402
 from papyrus_content.announcements.link_reads import StoryRef  # noqa: E402
 from papyrus_content.images.handlers import Caller, execute  # noqa: E402
 
@@ -33,10 +34,11 @@ AGENT = Caller(kind="agent", subject="announce")
 
 def handlers(context):
     edit_handlers._publication = lambda client: "publication"   # the publication's key is read from the site's own record, which these specs do not build
-    from x_article_thread_steps import site_sitemap
+    from x_article_thread_steps import site_addresses
 
     return edit_handlers.signed_in_handlers(client_factory=lambda: context.backend, files=context.files, clock=lambda: context.now, settings=lambda client: context.functions.read(),
-                                            rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []}, sitemap=site_sitemap(context))
+                                            rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []},
+                                            stories=lambda client, lineage: load_story(client, lineage, addresses=site_addresses(context)))
 
 
 def door(context, operation, arguments, caller=PERSON):

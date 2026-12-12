@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5c583a8e-4100-421a-ac82-3636908cc1d8",
+  "issue_id": "PPY-932f1a42-7cfc-4599-b217-1709a2969b26",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T11:31:35.894Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Flaky: 'Two concurrent projections never run at the same time' overlapped by 0.2s in CI",
+    "description": "Release #2602 (12-12), python-behave shard 2: features_backend/site/projection-lease.feature:53 failed with overlapping runs [(272.98, 273.18), (272.98, 273.18)]; a rerun passed. Either the lease lets two projections in at once under load (a real bug) or the step's timing is racy. Find which.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from papyrus_content.editorial_context import hosted_publication
 from papyrus_content.images.handlers import Caller, Handler, ImageOperationError, Outcome
+from papyrus_content import story_address
 
 if TYPE_CHECKING:
     from papyrus_content.agent_policy import AgentPolicyStore
@@ -165,7 +166,7 @@ def versions_show(client: Any, arguments: dict, caller: Caller, policy: AgentPol
 
 
 def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, rules: Any = None, *,
-            settings: Callable | None = None, stories: Callable | None = None, environ: Any = None, sitemap: Callable[[str], str] | None = None) -> Outcome:
+            settings: Callable | None = None, stories: Callable | None = None, environ: Any = None) -> Outcome:
     """A Delivery's words (or words not yet saved) as the channel shows them, with the checks that apply. Reads only: nothing is saved, sent or spent.
 
     ``rules(client, section, language, channel)`` reads the writing guidelines resolved for the channel; the site's own guideline store when None. A thread is shown post by post
@@ -205,7 +206,7 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
     answer = channel_preview.preview(row["channel"], str(text), resolved["document"], language=arguments.get("language"))
     if row["channel"] == "x" and thread.is_thread(row):
         shown = _thread_preview(client, row, Versions(deliveries), arguments, int(arguments["version"]) if arguments.get("version") is not None else int(row["version"]), settings, stories,
-                                environ, sitemap)
+                                environ)
         if shown is not None:
             answer["thread"] = shown
             answer["passed"] = bool(answer["passed"] and shown["passed"])
@@ -217,8 +218,9 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
 # --- a thread as posts (PPY-6e1170) -------------------------------------------------------------------------------------------------------------
 
 
-def _story_of(client: Any, row: dict[str, Any], stories: Callable[[Any, str], Any] | None = None) -> Any:
-    """The one Story a Delivery is about, as the live site shows it: its published illustrations are what a thread's pictures are chosen from."""
+def _story_of(client: Any, row: dict[str, Any], stories: Callable[[Any, str], Any] | None = None, environ: Any = None) -> Any:
+    """The one Story a Delivery is about, as the live site shows it: its published illustrations are what a thread's pictures are chosen from. Its address is named from the
+    site's URL settings in ``environ`` (this function's environment when None)."""
     import os
 
     from . import link_reads
@@ -230,28 +232,18 @@ def _story_of(client: Any, row: dict[str, Any], stories: Callable[[Any, str], An
         return stories(client, lineages[0])
     from .eligibility import load_story
 
-    return load_story(client, lineages[0], item_url_style=os.environ.get("ITEM_URL_STYLE") or "html", site_origin="")
+    return load_story(client, lineages[0], addresses=story_address.from_environment(os.environ if environ is None else environ))
 
 
-def _story_link(story: Any, origin: str, sitemap: Callable[[str], str] | None = None) -> str:
-    """The link a thread carries: the Story's published canonical URL with the announcement's tags (PPY-f20ac2). It is the address the Story's page names as its canonical link, read
-    from the site's sitemap, which the projector writes from the same address (``item_url`` and ``story_public_path``: ``/articles/<slug>/``, or ``/<base>/<id>/<slug>/`` on a site that
-    addresses Stories by id), and the address the send-time link guard checks (``link_guard.verify_delivery``). It is never rebuilt from the section and the slug for a published Story: when
-    the sitemap cannot say, nothing is saved. A Story that is not published yet has no page; its link is the address it is expected at, and threads save-revision accepts its canonical one once it
-    is published."""
-    from . import public_paths
+def _story_link(story: Any, origin: str) -> str:
+    """The link a thread carries: the Story's public address with the announcement's tags. The address is the one the projector gives the Story's page, worked out from the
+    site's URL settings (``StoryFacts.path``, PPY-8086a8), the same before and after the Story publishes, and the address the send-time link guard checks against the sitemap
+    (``link_guard.verify_delivery``). When the address is not known nothing is saved; it is never rebuilt from the section and the slug."""
     from .post import tagged_link
 
-    fetch = sitemap or public_paths.fetch_text
-    public_id = str(getattr(story, "public_id", "") or "")
-    if story.published:
-        path = public_paths.canonical_published_path(origin, str(story.slug or ""), str(story.path or ""), fetch=fetch, public_id=public_id)
-        if not path:
-            raise ImageOperationError("service_unavailable", f"The published address of {story.lineage_id} could not be read from {origin}/sitemap.xml, so the thread's link cannot be made. "
-                                      "Nothing was saved; try again once the Story's page is listed there.")
-    else:
-        path = public_paths.published_path(origin, str(story.slug or ""), str(story.path or ""), fetch=fetch, public_id=public_id)
-    return tagged_link(origin + path)
+    if not story.path:
+        raise ImageOperationError("service_unavailable", f"The thread's link cannot be made for {story.lineage_id}: {story.no_path}. Nothing was saved.")
+    return tagged_link(origin + story.path)
 
 
 def _site_origin(environment: Any, carried: str | None = None) -> str:
@@ -266,12 +258,13 @@ def _site_origin(environment: Any, carried: str | None = None) -> str:
     return f"{parts.scheme}://{parts.netloc}" if parts.scheme in ("http", "https") and parts.netloc else ""
 
 
-def _thread_link(story: Any, carried: str | None, environ: Any = None, sitemap: Callable[[str], str] | None = None) -> str | None:
-    """The link a saved, shown or previewed thread must carry: the Story's canonical one (``_story_link``) on the site's origin; the link it carries when no origin is known at all."""
+def _thread_link(story: Any, carried: str | None, environ: Any = None) -> str | None:
+    """The link a saved, shown or previewed thread must carry: the Story's own (``_story_link``) on the site's origin; the link it carries when the origin or the Story's address is
+    not known where this runs (a read on the command line, which has neither the site's origin nor its URL settings). The send-time link guard checks it before anything goes."""
     import os
 
     origin = _site_origin(os.environ if environ is None else environ, carried)
-    return _story_link(story, origin, sitemap) if origin else carried
+    return _story_link(story, origin) if origin and story.path else carried
 
 
 def _settings_of(client: Any, settings: Callable[[Any], dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -284,7 +277,7 @@ def _settings_of(client: Any, settings: Callable[[Any], dict[str, Any]] | None =
 
 
 def thread_show(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, *, stories: Callable | None = None,
-                environ: Any = None, sitemap: Callable[[str], str] | None = None) -> Outcome:
+                environ: Any = None) -> Outcome:
     """A thread Delivery's posts as a document to edit: each post's words, kind and picture, the Story's link (its published canonical URL, which the last post must carry, whatever
     an older version carries) and the illustrations a post may carry (its cover and its figures). Reads only."""
     from . import thread
@@ -299,15 +292,15 @@ def thread_show(client: Any, arguments: dict, caller: Caller, policy: AgentPolic
         posts = Versions(deliveries).thread_posts(row, number)
     except RecordError as refused:
         raise _refused(refused) from refused
-    story = _story_of(client, row, stories)
+    story = _story_of(client, row, stories, environ)
     available = thread.story_illustrations(story)
-    document = thread.document_of(row["id"], number, posts, available, link=_thread_link(story, thread.canonical_link(posts), environ, sitemap))
+    document = thread.document_of(row["id"], number, posts, available, link=_thread_link(story, thread.canonical_link(posts), environ))
     return Outcome({"id": row["id"], "version": number, "headVersion": int(row["version"]), "link": document["link"], "posts": document["posts"],
                     "illustrations": document["illustrations"], "yaml": thread.document_yaml(document)}, _publication(client))
 
 
 def thread_save(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, *,
-                stories: Callable | None = None, environ: Any = None, sitemap: Callable[[str], str] | None = None) -> Outcome:
+                stories: Callable | None = None, environ: Any = None) -> Outcome:
     """Save the whole thread as the next version: the posts as given, refused with every problem in words (and nothing saved) when the thread that would be saved breaks a rule. The link
     the last post must carry is the Story's published canonical URL (``_story_link``), so a thread started with a wrong one is corrected by saving the right one. A person's save is
     theirs and pinned; an agent's (recorded as ``{person} via cli (NAME)``) replaces what it or threads create wrote and keeps what a person pinned. A thread draft whose Story is already
@@ -325,13 +318,13 @@ def thread_save(client: Any, arguments: dict, caller: Caller, policy: AgentPolic
     if arguments.get("replaces") is None:
         raise ImageOperationError("invalid_input", "A save names the version it replaces (replaces): read the thread first (threads show).", details={"path": "replaces"})
     by = _acting(caller, arguments, "A thread is saved for a signed-in person: nobody is signed in, so nothing was saved.") if caller.kind == "agent" else _by(caller)
-    story = _story_of(client, row, stories)
+    story = _story_of(client, row, stories, environ)
     available = thread.story_illustrations(story)
     versions = Versions(deliveries)
     try:
         carried = thread.canonical_link(versions.thread_posts(row))
         saved = versions.save_thread(row["id"], replaces=int(arguments["replaces"]), posts=arguments.get("posts"), available=available, by=by, owner=_owner(caller), now=now,
-                                     link=_thread_link(story, carried, environ, sitemap))
+                                     link=_thread_link(story, carried, environ))
         if saved.saved and story.published and story_thread.is_hand_written(saved.row) and saved.row.get("state") == "drafted":
             ready, _ = story_thread.release(deliveries, saved.row, choice=None, text=deliveries.text(saved.row) or "", by=by, now=now)
             saved = replace(saved, row=ready)
@@ -354,7 +347,7 @@ def _account_of(client: Any, account: Callable[[Any], str | None] | None = None)
 
 
 def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, now: str | None = None, timers: Any = None, *,
-                 stories: Callable | None = None, account: Callable[[Any], str | None] | None = None, environ: Any = None, sitemap: Callable[[str], str] | None = None) -> Outcome:
+                 stories: Callable | None = None, account: Callable[[Any], str | None] | None = None, environ: Any = None) -> Outcome:
     """A person, or an agent acting for the signed-in person, writes the Story's X thread before the Story publishes (PPY-0459bb): the Story's X Delivery as a draft, made by the person (recorded as ``{person} via cli (agent)`` for an agent), on the Story's one Announcement. With no ``posts`` it
     starts empty (the one post that carries the Story's link, for the posts to be written before it); with ``posts`` they are saved as given, refused with every problem in words. Review still decides whether it goes out.
 
@@ -374,7 +367,7 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
     lineage = str(arguments["story"])
     environment = os.environ if environ is None else environ
     try:
-        story = stories(client, lineage) if stories is not None else load_story(client, lineage, item_url_style=environment.get("ITEM_URL_STYLE") or "html", site_origin="")
+        story = stories(client, lineage) if stories is not None else load_story(client, lineage, addresses=story_address.from_environment(environment))
     except (KeyError, ValueError, IndexError) as unknown:
         raise ImageOperationError("not_found", f"No Story {lineage!r} on this site.") from unknown
     if story.retired:
@@ -385,7 +378,7 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
     account_id = _account_of(client, account)
     if not account_id:
         raise ImageOperationError("constraint_conflict", "No X account is connected to this site, so there is no account to post from. Nothing was saved.")
-    link = _story_link(story, origin, sitemap)
+    link = _story_link(story, origin)
     available = thread.story_illustrations(story)
     try:
         posts = None if arguments.get("posts") is None else thread.validate(thread.parse_posts(arguments["posts"], available), link=link, available=available)
@@ -402,7 +395,7 @@ def thread_start(client: Any, arguments: dict, caller: Caller, policy: AgentPoli
 
 
 def _thread_preview(client: Any, row: dict[str, Any], versions: Any, arguments: dict, number: int, settings: Callable | None, stories: Callable | None,
-                    environ: Any = None, sitemap: Callable[[str], str] | None = None) -> dict[str, Any] | None:
+                    environ: Any = None) -> dict[str, Any] | None:
     """The thread as X will show it: each post numbered N/M with its weight, picture and checks, the checks of the whole, and what it would cost. None when the words are not a thread."""
     from . import thread
     from .post import MAXIMUM_WEIGHT, too_long_by, weighted_length
@@ -418,9 +411,9 @@ def _thread_preview(client: Any, row: dict[str, Any], versions: Any, arguments: 
             posts = versions.thread_posts(row, number)
     except (RecordError, thread.ThreadMismatch):
         return None
-    story = _story_of(client, row, stories)
+    story = _story_of(client, row, stories, environ)
     available = thread.story_illustrations(story)
-    link = _thread_link(story, thread.canonical_link(versions.thread_posts(row, int(row["version"]))), environ, sitemap)
+    link = _thread_link(story, thread.canonical_link(versions.thread_posts(row, int(row["version"]))), environ)
     found = thread.analyze(posts, link=link, available=available)
     shown = []
     for index, post in enumerate(posts):
@@ -580,7 +573,7 @@ EDIT_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_thread_start"
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_factory: Callable[[Any], AgentPolicyStore] | None = None, files: Any = None,
                        clock: Callable[[], str] | None = None, rules: Callable[[Any, str | None, str | None, str], dict] | None = None, door: bool | None = None,
-                       stories: Callable[[Any, str], Any] | None = None, settings: Callable[[Any], dict] | None = None, sitemap: Callable[[str], str] | None = None) -> dict[str, Handler]:
+                       stories: Callable[[Any, str], Any] | None = None, settings: Callable[[Any], dict] | None = None) -> dict[str, Handler]:
     """Each call opens the signed-in person's own client. ``files`` is where a Delivery's words are read and written (the Delivery's own attachments when None); ``clock`` answers the time as UTC text (the real time when None); a spec passes fakes for both."""
     def factory():
         if client_factory is not None:
@@ -600,9 +593,9 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
             return function(client, arguments, caller, policy_factory(client) if policy_factory else None, files, clock() if clock else None)
         return handler
 
-    handlers = {**EDIT_HANDLERS, "announcements_preview": partial(preview, rules=rules, stories=stories, settings=settings, sitemap=sitemap),
-                "announcements_thread_show": partial(thread_show, stories=stories, sitemap=sitemap), "announcements_thread_save": partial(thread_save, stories=stories, sitemap=sitemap),
-                "announcements_thread_start": partial(thread_start, stories=stories, sitemap=sitemap), "announcements_schedule": partial(schedule, settings=settings)}
+    handlers = {**EDIT_HANDLERS, "announcements_preview": partial(preview, rules=rules, stories=stories, settings=settings),
+                "announcements_thread_show": partial(thread_show, stories=stories), "announcements_thread_save": partial(thread_save, stories=stories),
+                "announcements_thread_start": partial(thread_start, stories=stories), "announcements_schedule": partial(schedule, settings=settings)}
     return {name: wrap(function, name) for name, function in handlers.items()}
 
 

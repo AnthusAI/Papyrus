@@ -108,8 +108,9 @@ def test_a_post_is_seeded_with_the_preview_image_and_an_article_is_not():
     assert post["image"] == "seeded"
     assert body.splitlines()[0] == '::image{src="https://blog.example.com/og/clef.png" alt="Clef decision models" credit="Image: Example Blog"}'
     assert OWN_TEXT.strip() in body
-    article = make(client, slug="clef-article")
-    assert article["image"] == "not a post" and "::image" not in client.get_record("Item", article["itemId"])["bodyMarkus"]
+    other = backend()   # a Reference that already has a Story is not given a second one, so the article is made on its own data
+    article = make(other, slug="clef-article")
+    assert article["image"] == "not a post" and "::image" not in other.get_record("Item", article["itemId"])["bodyMarkus"]
 
 
 def test_a_post_whose_reference_has_no_preview_has_no_image():

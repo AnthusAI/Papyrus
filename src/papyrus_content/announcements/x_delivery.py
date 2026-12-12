@@ -19,12 +19,14 @@ from .rules import ON
 from .withdrawals import Withdrawals
 from .x_channel import XChannel
 from .x_runner import SpendControl, XRunner
+from papyrus_content.story_address import SiteAddresses
+
 from .eligibility import StoryFacts, load_story
 from .link_guard import verify_delivery
 
 
 def x_runner(deliveries: Deliveries, announcements: Any, control: SpendControl, broadcaster: Broadcaster | None, *, by: str = "deliver",
-             site_origin: str = "", item_url_style: str = "html", fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None,
+             site_origin: str = "", addresses: SiteAddresses | None = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None,
              story_loader: Callable[..., StoryFacts] = load_story) -> XRunner | None:
     settings = control.current()
     if broadcaster is None:
@@ -40,16 +42,16 @@ def x_runner(deliveries: Deliveries, announcements: Any, control: SpendControl, 
 
     channel = XChannel(broadcaster, budget_wait_until=budget_wait_until)
     def guard(row: Any, text: str) -> Any:
-        return verify_delivery(deliveries.client, row, text, site_origin=site_origin, item_url_style=item_url_style,
+        return verify_delivery(deliveries.client, row, text, site_origin=site_origin, addresses=addresses,
                                fetch_page=fetch_page, fetch_image=fetch_image, fetch_sitemap=fetch_sitemap, story_loader=story_loader)
 
     return XRunner(deliveries, Withdrawals(deliveries, announcements, removers=lambda row: channel), channel, control, by=by, link_guard=guard, site_origin=site_origin)
 
 
 def send_due(deliveries: Deliveries, announcements: Any, control: SpendControl, broadcaster: Broadcaster | None, now: str | None = None, *,
-             site_origin: str = "", item_url_style: str = "html", fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None,
+             site_origin: str = "", addresses: SiteAddresses | None = None, fetch_page: Any = None, fetch_image: Any = None, fetch_sitemap: Any = None,
              story_loader: Callable[..., StoryFacts] = load_story) -> list[dict[str, Any]]:
     """Send the X Deliveries that are due. Returns each Delivery as written; empty when X is off."""
-    runner = x_runner(deliveries, announcements, control, broadcaster, site_origin=site_origin, item_url_style=item_url_style,
+    runner = x_runner(deliveries, announcements, control, broadcaster, site_origin=site_origin, addresses=addresses,
                       fetch_page=fetch_page, fetch_image=fetch_image, fetch_sitemap=fetch_sitemap, story_loader=story_loader)
     return runner.send_due(now) if runner is not None else []

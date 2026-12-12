@@ -22,6 +22,7 @@ from .writers import (
     DEFAULT_LIVE_S_MAXAGE_SECONDS,
     FALLBACK_HTML_S_MAXAGE_SECONDS,
     CloudFrontInvalidator,
+    ReadOnlyPageWriter,
     S3PageWriter,
     normalize_output_prefix,
     TargetedCloudFrontInvalidator,
@@ -174,6 +175,24 @@ def live_s_maxage_seconds(environment: Mapping[str, str]) -> int:
     return int(configured) if configured else DEFAULT_LIVE_S_MAXAGE_SECONDS
 
 
+def _source_and_projector(client: Any, environment: Mapping[str, str]) -> tuple[PublishedContentSource, SiteProjector]:
+    source = PublishedContentSource(client)
+    source.star_store = star_store_from_environment(environment)
+    return source, load_projector(environment)
+
+
+def read_context_from_environment(client: Any, environ: Mapping[str, str] | None = None, *, s3_client: Any = None) -> ProjectionContext:
+    """The context of a render that only reads: the same source and projector as ``context_from_environment``, over a store that refuses every write, with no
+    projection lease and no edge invalidation, and no item states kept. Only ``project`` and the other entry points write, and none is called with it."""
+    environment = os.environ if environ is None else environ
+    bucket = (environment.get(SITE_BUCKET_ENV) or "").strip()
+    if not bucket:
+        raise ValueError(f"{SITE_BUCKET_ENV} is not set; this site has no s3-projection publication.")
+    source, projector = _source_and_projector(client, environment)
+    store = S3PageWriter(bucket, s3_client, html_s_maxage_seconds(environment), normalize_output_prefix(environment.get(OUTPUT_PREFIX_ENV)), live_prefixes(), live_s_maxage_seconds(environment))
+    return ProjectionContext(source=source, projector=projector, writer=ReadOnlyPageWriter(store), keep_state=False)
+
+
 def context_from_environment(
     client: Any,
     environ: Mapping[str, str] | None = None,
@@ -195,9 +214,7 @@ def context_from_environment(
     else:
         invalidator = None
     output_prefix = normalize_output_prefix(environment.get(OUTPUT_PREFIX_ENV))
-    source = PublishedContentSource(client)
-    source.star_store = star_store_from_environment(environment)
-    projector = load_projector(environment)
+    source, projector = _source_and_projector(client, environment)
     return ProjectionContext(
         source=source,
         projector=projector,

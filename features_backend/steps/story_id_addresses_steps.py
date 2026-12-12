@@ -24,6 +24,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
         sys.path.insert(0, str(entry))
 
 from papyrus_content.item_language import localization_lineage_id  # noqa: E402
+from papyrus_content.story_address import SiteAddresses  # noqa: E402
 from papyrus_content.projection.deploy_render import deploy_render  # noqa: E402
 from papyrus_content.projection.engine import DeletionGuard, DeletionRefused, ProjectionContext, project, project_all  # noqa: E402
 from papyrus_content.projection.item_state import read_item_state  # noqa: E402
@@ -76,6 +77,7 @@ class IdSite:
             urls["storyAddress"] = self.address
         if self.draft_previews is not None:
             urls["draftPreviews"] = self.draft_previews
+        self.urls = urls   # what the deploy hands the functions as SITE_URLS_JSON
         projection = {
             "site": {"name": "Machines on Machines", "description": "Machines writing about machines.", "productionUrl": ORIGIN, "language": "en"},
             "urls": urls,
@@ -825,7 +827,7 @@ def step_guard_checks(context):
     edge = _Edge(site)
     context.edge, context.guard_refusal, context.verified = edge, None, None
     try:
-        context.verified = verify_delivery(site.client, {"announcementId": "ann-1"}, context.locked_text, site_origin=ORIGIN, item_url_style="directory",
+        context.verified = verify_delivery(site.client, {"announcementId": "ann-1"}, context.locked_text, site_origin=ORIGIN, addresses=SiteAddresses.from_urls(site.urls),
                                            fetch_page=edge.page, fetch_image=edge.image, fetch_sitemap=read, story_loader=load_story)
     except LinkGuardRejected as refusal:
         context.guard_refusal = refusal
