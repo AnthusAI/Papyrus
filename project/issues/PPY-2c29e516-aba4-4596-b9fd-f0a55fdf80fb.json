@@ -21,10 +21,23 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "bc89ec54-e160-4783-a1d7-d71a6340a032",
+      "author": "home",
+      "text": "Decisions (Ryan, 2026-12-12, relayed by the coordinator). (a) Story working documents are opt-in per list: a list's workingDocument stays 'delivery' until Ryan switches it; Distinctive and Shipped keep the Delivery document until he does so after a LAN preview, because the console editing surface changes from the Delivery editor to the Story editor. Reasoning: a live weekly issue must not change under editors without a preview. (b) The four PPY-4108ef rules stand: any editor may remove an item or edit copy; a removal needs a one-line reason; an edit after approval returns the issue to draft; a late-rated Story counts as new for the next issue. (c) The slots live in the issue Story's body as blocks with the same marks as the Delivery document; Assembly operates on Story versions; the email Delivery is rendered from the approved Story version at lock time, so there are not two copies that can drift. Plan: a version store for the issue Story with the interface Assembly already uses (row, text, conditional _write) over story_reporting.save_story_version (expected_current_id and atomic_persist give the stale-version check); the Assembly takes the store; the assembler creates the period's issue Story under the roundup:<list>:<period> key for a story list; approval names a Story version and the Delivery is written from it; an edit after approval clears the approval; after the send the Story is published (publishItem), replacing the archive_item that makes it from the sent words.",
+      "created_at": "2026-12-12T13:08:00.528936Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:19.166495Z",
-  "updated_at": "2026-11-16T22:43:52.731760Z",
+  "updated_at": "2026-12-12T13:08:00.529270Z",
   "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude Code"
+  },
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {
