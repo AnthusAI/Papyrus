@@ -76,6 +76,13 @@ export const IMAGE_SERVICE_MEDIA_PREFIX = "media/assets/";
 export const IMAGE_SERVICE_MEDIA_ACTIONS = ["s3:GetObject", "s3:PutObject"];
 
 /**
+ * Apply asks `HeadObject` whether a `media/assets/` key is taken, and S3 answers a key that does not exist with 403, not 404, to a caller that cannot list the bucket: so the first apply of any
+ * picture failed with "403 Forbidden" (PPY-3ff949). `s3:ListBucket` on the bucket is what turns that answer into the 404 the placer reads as "free". It is granted on the bucket itself, without a
+ * `s3:prefix` condition, because the condition does not apply to a HeadObject check and would leave the 403. It lets the function list key names, never read or write any beyond the prefixes above.
+ */
+export const IMAGE_SERVICE_LIST_ACTIONS = ["s3:ListBucket"];
+
+/**
  * What apply needs to save the Story's next version in one conditional transaction, handed in by the site backend, which owns the tables, the Story activity table and the sign-in client
  * ids: the same wiring the stories commands have in content-actions, so the two never differ.
  */
@@ -115,6 +122,7 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
       resources: [`${bucket.bucketArn}/${IMAGE_SERVICE_MEDIA_PREFIX}*`],
     }),
   );
+  lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: IMAGE_SERVICE_LIST_ACTIONS, resources: [bucket.bucketArn] }));
   if (storyWriting) storyWriting(lambda);
   setModelKeyParameter(lambda, corrections.openAiKeyParameter);
   if (corrections.openAiKeyParameter !== undefined) {
