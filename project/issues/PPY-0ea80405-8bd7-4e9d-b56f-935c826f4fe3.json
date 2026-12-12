@@ -10,9 +10,22 @@
   "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8500e8aa-1181-4ffc-bab2-efc5a017c1e5",
+      "author": "home",
+      "text": "Root cause: copy_edit IS recorded (evidence: copy-edit check; MANN v3 done). fact_check stays open because it closes only on a stored citationCheck (check-facts --record, command line only) and the Distinctive fact-check bot has no tool that stores it. Fix PR #2570: shared check_and_record plus Tactus tools papyrus_story_citation_worklist and papyrus_record_story_citation_check (operation stories_record_citation_check, rung draft). Then Distinctive-web ruling_fact_check.tac must call them (after release and bump). Open question for Ryan: ruling stories never close direction, research, outline (no Assignment) and the agreed design says agents never mark not-applicable.",
+      "created_at": "2026-12-12T06:46:23.370512Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    }
+  ],
   "created_at": "2026-12-12T06:24:51.479998Z",
-  "updated_at": "2026-12-12T06:25:00.103324Z",
+  "updated_at": "2026-12-12T06:46:23.370778Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
