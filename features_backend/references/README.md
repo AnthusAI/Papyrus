@@ -112,6 +112,5 @@ Index-only reads, audits and the mail domain checks for email intake.
 Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
 
 <!-- generated:chapter-features -->
-- [A Reference never stores a NULL for an index key attribute](reference-null-index-keys.feature)
 - [A Reference with no source date is placed by its arrival date](topic-date.feature)
 <!-- /generated:chapter-features -->
