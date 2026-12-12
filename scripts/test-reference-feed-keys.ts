@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { schema } from "../amplify/data/schema";
-import { referenceContentNeededKey, referenceFeedKeys, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, starFeedKeyFor, type ReferenceFeedKeyInput, type ReferencePublicKeyInput } from "../lib/reference-feed-keys";
+import { referenceContentNeededKey, referenceFeedKeys, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, referenceTopicScopeKey, referenceTopicScopePatch, sourceDay, starFeedKeyFor, type ReferenceFeedKeyInput, type ReferencePublicKeyInput } from "../lib/reference-feed-keys";
 
 type Vector = { name: string; reference: ReferenceFeedKeyInput & { starRating?: number | null; medium?: string | null; captureState?: string | null; captureReason?: string | null }; mediumFeedKey?: string | null; contentNeededKey?: string | null; keys: ReturnType<typeof referenceFeedKeys>; starFeedKey?: string | null };
 const vectors = (JSON.parse(readFileSync(join(process.cwd(), "scripts/fixtures/reference-feed-key-vectors.json"), "utf8")) as { feed: Vector[] }).feed;
@@ -13,6 +13,16 @@ for (const vector of vectors) {
   if ("mediumFeedKey" in vector) assert.equal(referenceMediumFeedKey(vector.reference), vector.mediumFeedKey, vector.name);
   if ("contentNeededKey" in vector) assert.equal(referenceContentNeededKey(vector.reference), vector.contentNeededKey, vector.name);
 }
+// The topic scope key (PPY-bbb4d0): the same vectors as its Python twin.
+const topicVectors = (JSON.parse(readFileSync(join(process.cwd(), "scripts/fixtures/reference-feed-key-vectors.json"), "utf8")) as { topicScope: { name: string; reference: Parameters<typeof referenceTopicScopeKey>[0]; topicScopeKey: string | null }[] }).topicScope;
+for (const vector of topicVectors) assert.equal(referenceTopicScopeKey(vector.reference), vector.topicScopeKey, vector.name);
+const scoped = { id: "r", corpusId: "c", curationStatus: "accepted", sourcePublishedAt: "2026-03-14", curationSectionId: "security", topicScopeKey: "c#security" };
+assert.deepEqual(referenceTopicScopePatch(scoped, { curationSectionId: "policy" }), { topicScopeKey: "c#policy" });
+assert.deepEqual(referenceTopicScopePatch(scoped, { curationSectionId: null }), { topicScopeKey: "c#none" });
+assert.deepEqual(referenceTopicScopePatch(scoped, { curationStatus: "rejected" }), { topicScopeKey: null });
+assert.deepEqual(referenceTopicScopePatch({ ...scoped, topicScopeKey: null, curationStatus: "pending" }, { curationStatus: "rejected" }), {});
+assert.equal(sourceDay("2026-03-14T01:02:03Z"), "2026-03-14");
+assert.equal(sourceDay("2026-13-01"), null);
 // A held content-needed key moves with a vote and leaves on archive; a vote on a video that holds none names no content field.
 const held = { id: "r", corpusId: "c", curationStatus: "pending", medium: "video", mediumFeedKey: "c#video#pending", contentNeededKey: "c#video#needs_content#pending" };
 assert.deepEqual(referenceMediumKeyPatch(held, { curationStatus: "accepted" }), { mediumFeedKey: "c#video#accepted", contentNeededKey: "c#video#needs_content#accepted" });

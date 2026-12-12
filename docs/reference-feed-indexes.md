@@ -216,3 +216,7 @@ Order: deploy the data API (schema and indexes) and the engine, dry-run, write, 
 ## Rollout
 
 The Python client now asks for these fields on every Reference read and write, so a site's backend must have the schema before the engine that carries these writers reaches that site's tools: deploy the data API first, then the router and operator tools. Adding the indexes makes DynamoDB build them from existing items, which have no keys until the backfill runs: the page sees only References the backfill or a writer has keyed. The star index is the same: until the backfill runs, Quality and a minimum show only References starred since `setReferenceStars` began writing `starFeedKey`. A site whose schema lacks the star index fails a Quality or minimum read with an error and a Retry (the feed and Newest are unaffected); the Python client drops `starFeedKey` from its reads on such a site (`NEWER_REFERENCE_FIELDS`) rather than failing every Reference read.
+
+## The topic scope index
+
+A sparse sixth index, `listReferencesByTopicScopeAndSourcePublishedAt`, reads a Section and a period of source dates as one range query for topic analyses. See [the topic scope index](topic-scope-index.md); `papyrus references backfill-feed-keys` sets its key on existing References.

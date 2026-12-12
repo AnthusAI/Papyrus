@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from .reference_feed_keys import (accept_probability, content_needed_key, feed_keys, medium_feed_key, medium_key_patch, moved_content_key,
+from .reference_feed_keys import (accept_probability, content_needed_key, feed_keys, medium_feed_key, medium_key_patch, moved_content_key, topic_scope_key, topic_scope_patch, source_day,
                                   original_prediction_fields, public_feed_keys, public_key_patch, stale_feed_keys, stale_star_feed_key, star_feed_key)
 
 PUBLIC_VECTORS = json.loads((Path(__file__).resolve().parents[2] / "scripts" / "fixtures" / "public-feed-key-vectors.json").read_text())
@@ -12,7 +12,7 @@ VECTORS = _VECTOR_FILE["feed"]
 def test_the_keys_match_the_vectors_the_typescript_twin_is_tested_against():
     for vector in VECTORS:
         # never carries the star key: callers spread it on partial patches; the medium key is checked on its own below
-        assert {key: value for key, value in feed_keys(vector["reference"]).items() if key not in ("mediumFeedKey", "contentNeededKey", "publicFeedKey", "publicOrderKey")} == vector["keys"], vector["name"]
+        assert {key: value for key, value in feed_keys(vector["reference"]).items() if key not in ("mediumFeedKey", "contentNeededKey", "publicFeedKey", "publicOrderKey", "topicScopeKey")} == vector["keys"], vector["name"]
         if "contentNeededKey" in vector:
             assert content_needed_key(vector["reference"]) == vector["contentNeededKey"], vector["name"]
         if "mediumFeedKey" in vector:
@@ -182,3 +182,33 @@ def test_the_public_key_patch_follows_the_vote_and_names_nothing_for_an_ordinary
 def test_the_feed_key_backfill_leaves_the_public_keys_to_their_own_backfill():
     reference = {"id": "r", "corpusId": "c", "curationStatus": "accepted", "createdAt": "2026-10-28T12:00:00Z"}
     assert "publicFeedKey" not in stale_feed_keys(reference)
+
+
+def test_the_topic_scope_key_matches_the_vectors_the_typescript_twin_is_tested_against():
+    for vector in _VECTOR_FILE["topicScope"]:
+        assert topic_scope_key(vector["reference"]) == vector["topicScopeKey"], vector["name"]
+
+
+def test_the_topic_scope_key_is_sparse_in_feed_keys():
+    accepted = {"id": "r", "corpusId": "c", "curationStatus": "accepted", "sourcePublishedAt": "2026-03-14", "curationSectionId": "s"}
+    assert feed_keys(accepted)["topicScopeKey"] == "c#s"
+    assert "topicScopeKey" not in feed_keys({**accepted, "curationStatus": "pending"})   # never an explicit null on a row that has none
+    assert feed_keys({**accepted, "curationStatus": "archived", "topicScopeKey": "c#s"})["topicScopeKey"] is None   # cleared where held
+    assert stale_feed_keys({**accepted, **{key: value for key, value in feed_keys(accepted).items()}}) == {}
+
+
+def test_the_topic_scope_patch_moves_clears_and_names_nothing_for_an_ordinary_row():
+    held = {"id": "r", "corpusId": "c", "curationStatus": "accepted", "sourcePublishedAt": "2026-03-14", "curationSectionId": "security", "topicScopeKey": "c#security"}
+    assert topic_scope_patch(held, curationSectionId="policy") == {"topicScopeKey": "c#policy"}
+    assert topic_scope_patch(held, curationSectionId=None) == {"topicScopeKey": "c#none"}
+    assert topic_scope_patch(held, curationStatus="rejected") == {"topicScopeKey": None}
+    assert topic_scope_patch(held, curationStatus="archived") == {"topicScopeKey": None}
+    pending = {"id": "r", "corpusId": "c", "curationStatus": "pending", "sourcePublishedAt": "2026-03-14"}
+    assert topic_scope_patch(pending, curationStatus="accepted") == {"topicScopeKey": "c#none"}
+    assert topic_scope_patch(pending, curationStatus="rejected") == {}
+    assert topic_scope_patch({**pending, "sourcePublishedAt": None}, curationStatus="accepted") == {}
+
+
+def test_source_day_accepts_only_a_real_iso_day():
+    assert source_day("2026-03-14") == "2026-03-14" and source_day("2026-03-14T01:02:03Z") == "2026-03-14" and source_day(" 2026-03-14 01:02 ") == "2026-03-14"
+    assert source_day("2026-3-14") is None and source_day("2026-13-01") is None and source_day("2026-03-14x") is None and source_day(None) is None and source_day("") is None

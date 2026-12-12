@@ -77,8 +77,10 @@ REFERENCE_FIELDS = (
     "sourcePublishedAt sourceUpdatedAt retrievedAt inboundCitationCount outboundCitationCount "
     "importRunId importedAt createdAt curationStatus "
     "curationStatusKey curationStatusUpdatedAt curationStatusUpdatedBy curationStatusReason curationReasonCode curationActorKind curationSectionId curationSectionUpdatedAt curationSectionUpdatedBy curationSectionActorKind curationSectionReason curationSectionDecisionRelationId curationShareable curationDelegation curationDecisionRelationId starRating starRatedAt starRatedBy newsroomFeedKey reviewedFeedKey "
-    "discoveredByMonitorId discoveryDetails discoveryRule feedStateKey feedArrivalAt predictedAcceptProbability predictionDecidedAt predictionSortKey starFeedKey captureState captureReason contentNeededKey medium evidenceLevel playlistUrl mediumFeedKey thumbnailPath publicFeedKey publicOrderKey cardImage cardSummary cardSiteName cardPageTitle updatedAt"
+    "discoveredByMonitorId discoveryDetails discoveryRule feedStateKey feedArrivalAt predictedAcceptProbability predictionDecidedAt predictionSortKey starFeedKey captureState captureReason contentNeededKey medium evidenceLevel playlistUrl mediumFeedKey thumbnailPath publicFeedKey publicOrderKey cardImage cardSummary cardSiteName cardPageTitle topicScopeKey updatedAt"
 )
+# What the topic scope index projects (amplify/data/schema.ts, PPY-bbb4d0): a scope read asks for these and nothing else, so it reads index pages and no table rows.
+TOPIC_SCOPE_FIELDS = "id lineageId versionNumber contentHash topicScopeKey sourcePublishedAt"
 REFERENCE_ATTACHMENT_FIELDS = (
     "id referenceId referenceLineageId referenceVersionNumber referenceVersionKey role sortKey storagePath "
     "sourceUri filename mediaType byteSize sha256 etag importRunId importedAt metadata"
@@ -676,6 +678,12 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
         "partitionKey": "mediumFeedKey",
         "fields": REFERENCE_FIELDS,
     },
+    "referencesByTopicScopeAndSourceDate": {
+        "field": "listReferencesByTopicScopeAndSourcePublishedAt",
+        "partitionKey": "topicScopeKey",
+        "sortKey": "sourcePublishedAt",
+        "fields": TOPIC_SCOPE_FIELDS,
+    },
     "referencesByContentNeededAndArrival": {
         "field": "listReferencesByContentNeededAndArrival",
         "partitionKey": "contentNeededKey",
@@ -954,13 +962,14 @@ MUTATIONS = {model: _model_mutations(model) for model in LIST_DEFINITIONS}
 
 # Reference, Item and NewsroomSection fields newer than some deployed sites (Stories got the same three star fields a Reference has; a section got coreConcepts). One router serves sites on different versions, so a site whose
 # schema does not have these yet is read without them instead of failing every Reference read.
+TOPIC_SCOPE_KEY_FIELD = "topicScopeKey"
 PUBLIC_REFERENCE_FIELDS = ("publicFeedKey", "publicOrderKey", "cardImage", "cardSummary", "cardSiteName", "cardPageTitle")   # the public-blocks attributes (docs/plans/public-blocks-from-indexes.md)
-NEWER_REFERENCE_FIELDS = ("starRating", "starRatedAt", "starRatedBy", "starFeedKey", "captureState", "coreConcepts", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", *PUBLIC_REFERENCE_FIELDS)
+NEWER_REFERENCE_FIELDS = ("starRating", "starRatedAt", "starRatedBy", "starFeedKey", "captureState", "coreConcepts", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, *PUBLIC_REFERENCE_FIELDS)
 _UNDEFINED_NEWER_FIELD = re.compile(r"FieldUndefined: Field '(?:" + "|".join(NEWER_REFERENCE_FIELDS) + r")' in type")
 _NEWER_FIELD_SELECTION = re.compile(r"(?<![$\w])(?:" + "|".join(NEWER_REFERENCE_FIELDS) + r")\b\s*")
 # The medium fields are derived from the address and rebuilt by `papyrus references backfill-medium`, so a write that names them to a site whose data API does
 # not have them yet is sent again without them (one router serves sites on different versions) instead of failing the Reference write.
-MEDIUM_REFERENCE_FIELDS = ("medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", *PUBLIC_REFERENCE_FIELDS)
+MEDIUM_REFERENCE_FIELDS = ("medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, *PUBLIC_REFERENCE_FIELDS)
 _UNDEFINED_MEDIUM_INPUT = re.compile(r"field name '(?:" + "|".join(MEDIUM_REFERENCE_FIELDS) + r")'")
 
 

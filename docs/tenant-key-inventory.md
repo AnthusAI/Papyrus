@@ -17,8 +17,8 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 
 ## Counts
 
-- 74 models, 233 indexes.
-- Indexes by class: tenant-prefixed 43, corpus-prefixed 15, record-id 71, global 104.
+- 74 models, 234 indexes.
+- Indexes by class: tenant-prefixed 43, corpus-prefixed 16, record-id 71, global 104.
 - Indexes that list a tenant once prefixed: 76; dense indexes: 106.
 - Models: 61 with an index that lists a tenant, 5 that need a tenantId index (the list for PPY-1ce06f), 3 global by design, 5 with no tenantId field.
 
@@ -77,7 +77,7 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 | `ReaderReport` | 2 | yes | `listReaderReportsByTenant` |
 | `ReaderSubmission` | 2 | yes | `listReaderSubmissionsByDomainAndCreatedAt`, `listReaderSubmissionsByModerationAndCreatedAt` |
 | `ReaderVote` | 1 | yes | `listReaderVotesByTenant` |
-| `Reference` | 15 | yes | `listReferencesByCorpusAndExternalItem` |
+| `Reference` | 16 | yes | `listReferencesByCorpusAndExternalItem` |
 | `ReferenceAttachment` | 5 | yes | `listReferenceAttachmentsByTenant` |
 | `ReviewReadMark` | 1 | yes | `listReviewReadMarksByTenant` |
 | `ReviewRecipientRule` | 1 | yes | `listReviewRecipientRulesByTenant` |
@@ -220,6 +220,7 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 | `tenantSlug` | tenant-prefixed | open | `Item`, `PublishedItem` |
 | `threadId` | record-id | open | `Message` |
 | `threadKind` | global | closed | `MessageThread` |
+| `topicScopeKey` | corpus-prefixed | open | `Reference` |
 | `type` | global | closed | `NewsroomSection`, `Tag` |
 | `typeStatus` | tenant-prefixed | closed | `Item`, `PublishedItem` |
 | `userProfileId` | record-id | open | `UserIdentity`, `UserRoleAssignment` |
@@ -408,6 +409,7 @@ An index lists a tenant when its keys cover every row of the tenant and one or a
 | `Reference` | `listReferencesByStarFeedAndArrival` | `starFeedKey` | `feedArrivalAt` | corpus-prefixed | open | no | no |
 | `Reference` | `listReferencesByMediumFeedAndArrival` | `mediumFeedKey` | `feedArrivalAt` | corpus-prefixed | open | no | no |
 | `Reference` | `listReferencesByContentNeededAndArrival` | `contentNeededKey` | `feedArrivalAt` | corpus-prefixed | open | no | no |
+| `Reference` | `listReferencesByTopicScopeAndSourcePublishedAt` | `topicScopeKey` | `sourcePublishedAt` | corpus-prefixed | open | no | no |
 | `ReferenceAttachment` | `listReferenceAttachmentsByTenant` | `tenantId` | `id` | tenant-prefixed | one | no | yes |
 | `ReferenceAttachment` | `listReferenceAttachmentsByReferenceLineageAndSortKey` | `referenceLineageId` | `sortKey` | record-id | open | yes | no |
 | `ReferenceAttachment` | `listReferenceAttachmentsByReferenceVersionAndSortKey` | `referenceVersionKey` | `sortKey` | record-id | open | yes | no |

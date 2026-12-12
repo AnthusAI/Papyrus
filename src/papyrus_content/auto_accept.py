@@ -29,7 +29,7 @@ from .tenant_knowledge_keys import REFERENCE_REVIEWED_FEED_KEY, global_key
 from .batched_reads import chunks, current_relations_of_many
 from . import request_meter
 from .ideas.digest import parse_time, relations_of, relevance_of
-from .reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch
+from .reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch, topic_scope_patch
 from .reference_vote import CYCLOTRON, RULE, RULE_ACTOR, vote_fields
 
 AUTO_ACTOR = "auto:cyclotron"
@@ -200,7 +200,7 @@ def accept_reference_automatically(client: Any, reference: Mapping[str, Any], *,
         "curationStatusUpdatedAt": now, "curationStatusUpdatedBy": actor, "curationStatusReason": reason,
         **vote_fields(recorded_actor_kind),
         "reviewedFeedKey": global_key(REFERENCE_REVIEWED_FEED_KEY), "feedStateKey": feed_state_key({**current, "curationStatus": "accepted"}),   # a vote moves it to the rated feed; its prediction stays
-        **medium_key_patch(current, curationStatus="accepted"), **public_key_patch(current, curationStatus="accepted"), "updatedAt": now})
+        **medium_key_patch(current, curationStatus="accepted"), **public_key_patch(current, curationStatus="accepted"), **topic_scope_patch(current, curationStatus="accepted"), "updatedAt": now})
     return True
 
 

@@ -6,7 +6,9 @@ its curation status, takes the Cyclotron's current ``relevance_decision_is`` dec
 prediction, and writes only those fields: it changes no vote, no curation field and no relation. A Reference that already has a
 prediction keeps it. Archived References get no feed-state key; one that somehow has a key loses it. ``starFeedKey`` (the star
 partition, ``<corpusId>#stars#<n>``) is set from ``starRating`` where it differs and cleared where a Reference has a key but no stars.
-``captureState`` (how much content the newsroom holds: full, thin, none, running) is set from the Reference's attachments by the rule in
+``topicScopeKey`` (the topic scope index, ``<corpusId>#<sectionId>``, PPY-bbb4d0) is set on a current, accepted, not archived Reference whose ``sourcePublishedAt`` begins with
+an ISO day, moved when its Section or status says otherwise and cleared where a Reference holds one it should not (``topicScopeKeysChanged`` counts them; a dry run reports the
+count and writes nothing). ``captureState`` (how much content the newsroom holds: full, thin, none, running) is set from the Reference's attachments by the rule in
 ``reference_capture_state.py``, which reads them only for a Reference that could have a capture (not an archived one with the field empty);
 a Reference with no capture keeps the field empty and writes nothing, and a stale value on one that now has none is cleared (never set to
 ``none``). Nothing it writes is derived from anything but the Reference, its status, its decision and its attachments, so running it again writes nothing.
@@ -74,7 +76,7 @@ def planned_capture_state(client: Any, reference: dict[str, Any]) -> dict[str, A
 def backfill_feed_keys(client: Any, *, corpus_id: str, positive_label: str = "include", dry_run: bool = False,
                        progress: Callable[[str], None] = lambda line: None) -> dict[str, Any]:
     counts = {"corpusId": corpus_id, "dryRun": dry_run, "scanned": 0, "changed": 0, "predictionsRecorded": 0, "unpredicted": 0,
-              "keysCleared": 0, "starKeysChanged": 0, "captureStatesChanged": 0, "alreadyRight": 0, "written": 0}
+              "keysCleared": 0, "starKeysChanged": 0, "topicScopeKeysChanged": 0, "captureStatesChanged": 0, "alreadyRight": 0, "written": 0}
     for status in STATUSES:
         for reference in client.list_by_index("referencesByCurationStatusKey", f"{corpus_id}#{status}"):
             if not reference or reference.get("versionState", "current") != "current":
@@ -87,6 +89,7 @@ def backfill_feed_keys(client: Any, *, corpus_id: str, positive_label: str = "in
             counts["changed"] += 1
             counts["predictionsRecorded"] += int("predictionDecidedAt" in fields)
             counts["starKeysChanged"] += int("starFeedKey" in fields)
+            counts["topicScopeKeysChanged"] += int("topicScopeKey" in fields)
             counts["captureStatesChanged"] += int("captureState" in fields)
             counts["keysCleared"] += int(fields.get("feedStateKey", True) is None and bool(reference.get("feedStateKey")))
             if not (reference.get("predictionDecidedAt") or "predictionDecidedAt" in fields):
