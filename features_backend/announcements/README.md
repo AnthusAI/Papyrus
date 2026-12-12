@@ -113,6 +113,7 @@ The same records carry email: alerts, cadences, roundups and assembled issues.
 
 - [A list carries its cadence, time, time zone and rule as data](list-cadence.feature)
 - [A reader picks one cadence of the same items](cadence-family.feature)
+- [A daily summary list sends one summary a day through the weekly assembly, lock and send](daily-summary.feature)
 - [An email alert is the email Delivery of a Story's Announcement](email-alerts-on-the-new-records.feature)
 - [An email Delivery holds counts that match Caducus's records](delivery-counts.feature)
 - [A newsletter is assembled: slots fill as Stories qualify](newsletter-assembly.feature)

@@ -111,7 +111,7 @@ def one_wait(context, agent, moment):
 # --- a wake fills the coming issue ----------------------------------------------------------------------------------------------------------------
 
 
-def _open(context, rung, working):
+def _open(context, rung, working, *, list_id="weekly", cadence="weekly", send_at=None, key=KEY, now="2026-11-17T09:00:00Z"):
     from papyrus_content.announcements.decisions import Announcements
     from papyrus_content.announcements.deliveries import Deliveries
     from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles, RecordsBackend
@@ -120,12 +120,13 @@ def _open(context, rung, working):
     context.backend = backend
     context.deliveries = Deliveries(backend, MemoryDeliveryFiles(backend))
     context.announcements = Announcements(backend, context.deliveries)
-    entry = {"name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
+    entry = {"name": list_id.title(), "cadence": cadence, "sendAt": send_at or {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
              "workingDocument": working, "template": "roundup", "agent": "assembler", **({"issueType": "roundup-issue"} if working == "story" else {})}
-    context.asm_lists = validate_document({"schemaVersion": 1, "lists": {"weekly": entry}})
+    context.asm_lists = validate_document({"schemaVersion": 1, "lists": {list_id: entry}})
     context.asm_policy = {"schemaVersion": 1, "agents": {"newsletter": {"rung": rung}}}
     context.asm_qualified, context.asm_asked, context.asm_answers, context.asm_decisions = [], [], [], []
-    context.now = "2026-11-17T09:00:00Z"
+    context.asm_list_id, context.asm_key = list_id, key
+    context.now = now
 
 
 @given('a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "{rung}"')
@@ -151,7 +152,7 @@ def _qualified(row, at):
 @given("these Stories have qualified")
 @when("these Stories have qualified")
 def qualified(context):
-    context.asm_qualified = [_qualified(row, "2026-11-16T10:00:00Z") for row in context.table]
+    context.asm_qualified = [_qualified(row, row.get("at") or "2026-11-16T10:00:00Z") for row in context.table]
 
 
 def _services(context):
@@ -179,7 +180,8 @@ def wakes(context):
     context.asm_answers.append(assembler.assemble_issue("story-1", "story-1-v1", "stage_entered", "stage_entered.published", "published", environ=environment, services=_services(context), now=context.now))
 
 
-def _issue_row(context, key=KEY):
+def _issue_row(context, key=None):
+    key = key or context.asm_key
     announcement = context.announcements.by_dedupe_key(key)
     assert announcement is not None, f"no Announcement {key}"
     (row,) = [row for row in context.deliveries.live_for_announcement(announcement["id"]) if row["channel"] == "email"]
@@ -190,7 +192,8 @@ def _last(context):
     return context.asm_answers[-1]
 
 
-def _list(context, list_id="weekly"):
+def _list(context, list_id=None):
+    list_id = list_id or context.asm_list_id
     return next(item for item in _last(context)["lists"] if item["list"] == list_id)
 
 
@@ -218,6 +221,7 @@ def went_out(context, moment):
 def coming_issue(context, key):
     assert _list(context)["issue"] == key, _last(context)
     _issue_row(context, key)
+    context.asm_key = key   # the issue the next steps are about
 
 
 @then('the coming issue holds the slots "{names}" in that order')
