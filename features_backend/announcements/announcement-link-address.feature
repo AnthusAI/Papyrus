@@ -2,7 +2,7 @@ Feature: An X post links to the Story's page at the address the site's URL setti
   The projector names every Story's page from the urls settings of the site's projection.json: the style, the base path, the URL group of the Story's section
   or type, and on a site that addresses Stories by id the Story's public id. The announce agent and the announcement door are given the same settings
   (SITE_URLS_JSON) and name the page from them, so the link is right before the page is in the sitemap and whatever section the Story is in. Nothing is
-  rebuilt from the section and the slug (PPY-8086a8). When the address is not known, nothing is drafted and the wake says why; the link guard still checks
+  rebuilt from the section and the slug. When the address is not known, nothing is drafted and the wake says why; the link guard still checks
   the page against the live sitemap before anything is sent.
 
   Background:
