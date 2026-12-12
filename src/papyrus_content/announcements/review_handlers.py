@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Callable, Mapping
 
 from papyrus_content.editorial_context import hosted_publication
 from papyrus_content.images.handlers import Caller, Handler, ImageOperationError, Outcome
+from papyrus_content import story_address
 
 if TYPE_CHECKING:   # the policy package imports the operation table, which imports this module's handlers: the real imports are made inside the calls
     from papyrus_content.agent_policy import AgentPolicyStore
@@ -176,7 +177,7 @@ def correct(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
         return fact_check.llm_judge(openai_llm(model=DEFAULT_LLM_MODEL), model=DEFAULT_LLM_MODEL)
 
     try:
-        facts = story or (lambda: corrections.story_of(client, old["announcementId"], item_url_style=environment.get("ITEM_URL_STYLE", "html")))
+        facts = story or (lambda: corrections.story_of(client, old["announcementId"], addresses=story_address.from_environment(environment)))
         checks = corrections.check_words(old, arguments["text"], story=facts, site_origin=origin, judge=made_judge)
         by = caller.subject or "papyrus-cli"
         words = corrections.words(old, arguments["text"], story=facts, site_origin=origin)
@@ -198,7 +199,7 @@ def _retired(client: Any, announcement: str, environ: Mapping[str, str] | None) 
 
     environment = os.environ if environ is None else environ
     lineages = sorted({link["objectLineageId"] for link in link_reads.stories_of_announcement(client, announcement)})
-    return bool(lineages) and all(load_story(client, lineage, item_url_style=environment.get("ITEM_URL_STYLE", "html")).retired for lineage in lineages)
+    return bool(lineages) and all(load_story(client, lineage, addresses=story_address.from_environment(environment)).retired for lineage in lineages)
 
 
 def withdraw(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore, files: Any = None, removers: Callable[[Mapping[str, Any]], Any] | None = None,
@@ -315,7 +316,7 @@ def retry_delivery(client: Any, arguments: dict, caller: Caller, policy: AgentPo
 
 
 def door_write_handlers(client: Any, files: Any = None, timers: Any = None, environ: Mapping[str, str] | None = None, settings: Callable[[Any], dict] | None = None,
-                        account: Callable[[Any], str | None] | None = None, sitemap: Callable[[str], str] | None = None) -> dict[str, Handler]:
+                        account: Callable[[Any], str | None] | None = None) -> dict[str, Handler]:
     """The door's handlers over the service function's own client. None of them reads the agent policy, so no policy store is opened; a Delivery's words are its own
     attachments (``deliveries.AttachmentFiles``), uploaded through presigned slots. ``timers`` are the site's follow-up timers for its Deliveries
     (``delivery_timers.DeliveryTimers``): a review change, a release, an edit or an unlock that moves a Delivery's due time moves its timer, so it is sent at its time."""
@@ -332,9 +333,9 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     for name in DOOR_EDIT_OPERATIONS:
         function = partial(EDIT_HANDLERS[name], settings=settings) if name == "announcements_schedule" else EDIT_HANDLERS[name]   # the post spacing a schedule reads is the site's settings
         if name == "announcements_thread_start":
-            function = partial(EDIT_HANDLERS[name], environ=environ, account=account, sitemap=sitemap)   # the Story's link is made on this function's own SITE_ORIGIN, from its sitemap
+            function = partial(EDIT_HANDLERS[name], environ=environ, account=account)   # the Story's link is made on this function's own SITE_ORIGIN and SITE_URLS_JSON
         elif name == "announcements_thread_save":
-            function = partial(EDIT_HANDLERS[name], environ=environ, sitemap=sitemap)   # the link a saved thread must carry is the Story's canonical URL on the same origin
+            function = partial(EDIT_HANDLERS[name], environ=environ)   # the link a saved thread must carry is the Story's address on the same origin
         handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files, timers=timers))(function)
     return handlers
 

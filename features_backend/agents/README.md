@@ -52,6 +52,7 @@ Agents start from changes, timers and schedules. Each wake has a key, runs once 
 - [A paid step waits for quiet before it starts; a free step does not](coalescing-window.feature)
 - [Agents that wake each other stop at the owner's limit](agent-loop-guard.feature)
 - [A deferred monitor item is retried under its own wake key](deferred-item-wake-key.feature)
+- [A deferred monitor item is retried where the site is now, not where it was when it was deferred](deferred-item-site-location.feature)
 - [The once-only create is proved on a real site with one command](wake-guard-check.feature)
 
 ## Asking a person and waiting for one
@@ -71,6 +72,7 @@ A run has a status and one of five outcomes. This group covers how an outcome is
 - [The console shows a run's outcome as an icon and its words](run-outcome-display.feature)
 - [An interrupted run is settled and Outcome unknown is a state](run-settle.feature)
 - [A run with no outcome after its time is closed, and a freed slot starts the next deferred item](run-expiry.feature)
+- [A held monitor trigger is skipped with a reason, never by hand](skip-trigger-row.feature)
 - [A unit of work longer than one run finishes across several runs](run-continuation.feature)
 - [A run's input, output and error are kept in S3](run-bodies-in-s3.feature)
 - [The runs that need a person are one sparse index](run-indexes.feature)

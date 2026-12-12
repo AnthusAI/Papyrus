@@ -29,6 +29,7 @@ Settings, the rule list, the floors no setting can lower, and the agent that sta
 - [The three-star floor and the no-machine-five rule hold under every policy](announcement-review-floors.feature)
 - [A human review stamp is a person's review of the current version](announcement-human-review-stamp.feature)
 - [A publication can require its cover on the X post](native-cover-announcement.feature)
+- [A person requires native covers at a terminal, checked against what the backend reports](native-cover-settings-cli.feature)
 - [The announce agent listens for the changes that start an Announcement](announce-agent-definition.feature)
 - [A page going live and a rating change reach the announce agent durably](announce-durable-triggers.feature)
 - ["Why was this Story not announced?" has an answer](announcement-explain.feature)
@@ -52,6 +53,7 @@ How the machine words a post and what it checks before a person sees it.
 - [An X post carries only hashtags with real activity](announcement-hashtags.feature)
 - [A draft does not repeat what the account already said](announcements-x-no-repeat.feature)
 - [A Delivery blocked on its link check is rechecked when the site address changes](announcement-link-recheck.feature)
+- [An X post links to the address the site's URL settings give the Story, never a guessed one](announcement-link-address.feature)
 - [Manual mode: Papyrus drafts, a person posts and records the address](delivery-manual-mode.feature)
 
 ## Editing a Delivery before it goes

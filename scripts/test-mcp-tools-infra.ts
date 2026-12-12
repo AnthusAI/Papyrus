@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { App, Stack } from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
 import { Code, Function as LambdaFunction, Runtime } from 'aws-cdk-lib/aws-lambda';
-import { addMcpTools, mcpBrowserOptions, readerPublication } from '../amplify/mcp-tools/resource';
+import { addMcpTools, mcpBrowserOptions, mcpToolsOutput, readerPublication } from '../amplify/mcp-tools/resource';
 const app = new App(); const stack = new Stack(app, 'Test', { env: { account: '123456789012', region: 'us-east-1' } });
 const reader = new LambdaFunction(stack, 'Reader', { runtime: Runtime.PYTHON_3_12, handler: 'index.handler', code: Code.fromInline('def handler(event, context): pass') });
 addMcpTools(stack, { origin: 'https://cms.example', invokerRoleArn: 'arn:aws:iam::123456789012:role/site-compute' }, { endpoint: 'https://graphql.example/graphql', tenant: '', publication: readerPublication('https://public.example'), reader, referenceSingleTenant: true }, Code.fromInline('def handler(event, context): pass'));
@@ -13,6 +13,9 @@ template.hasResourceProperties('AWS::IAM::Policy', { PolicyDocument: { Statement
 assert.equal(readerPublication(undefined), ''); assert.equal(readerPublication('https://example.test/path'), ''); assert.equal(readerPublication('http://example.test'), '');
 
 assert.deepEqual(mcpBrowserOptions({}), { appsEnabled: false, allowedOrigins: [] });
+// The draft preview's places to load from travel in the deployment output, never in a function's environment (the tools function holds no site files and reaches the projector through the site).
+assert.deepEqual(mcpToolsOutput({ functionArn: 'arn' }, {}, undefined, ['https://news.example', 'https://bucket.s3.us-east-1.amazonaws.com']).previewDomains, ['https://news.example', 'https://bucket.s3.us-east-1.amazonaws.com']);
+assert.equal('previewDomains' in mcpToolsOutput({ functionArn: 'arn' }, {}), false);
 assert.deepEqual(mcpBrowserOptions({ PAPYRUS_MCP_APPS: 'true', PAPYRUS_MCP_ALLOWED_ORIGINS: 'https://one.example,https://two.example' }).allowedOrigins, ['https://one.example', 'https://two.example']);
 for (const bad of ['*', 'http://one.example', 'https://one.example/path']) assert.throws(() => mcpBrowserOptions({ PAPYRUS_MCP_ALLOWED_ORIGINS: bad }));
 
@@ -84,3 +87,8 @@ assert.equal(policyActions(off).some((action: string) => ['amplify:ListJobs', 'd
 // The hosted tools function never writes storage (PPY-c0f89e): putting a picture on a Story runs in the image function, which holds the one grant.
 import { toolsFunctionStorage } from './picture-storage-grants';
 assert.equal(toolsFunctionStorage().some((statement) => statement.actions.some((action) => /^s3:(Put|Delete|Abort|\*)/.test(action))), false, 'the hosted tools function holds no storage write');
+
+// The draft preview needs nothing more in the tools function: no projector settings and no function of the page publisher (the site draws it through storyCommand).
+assert.equal(toolsVariables(off).PAPYRUS_CONSOLE_URL, 'https://cms.example/newsroom', 'the console address an answer gives a Story');
+assert.equal(Object.keys(toolsVariables(off)).some(name => /PROJECTOR|STATIC_DIR|CONTENT_ACTIONS/.test(name)), false);
+assert.equal(Object.keys(toolsVariables(on)).some(name => /PROJECTOR|STATIC_DIR|CONTENT_ACTIONS/.test(name)), false);

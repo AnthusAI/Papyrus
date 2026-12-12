@@ -32,6 +32,9 @@ STORY_WRITE_OPERATIONS = {
     "papyrus_link_concepts": "stories_link_concepts",
     "papyrus_record_editor_review": "stories_record_review",
     "papyrus_check_story_version": "stories_check_version",
+    "papyrus_open_story_assignment": "stories_open_assignment",
+    "papyrus_record_story_research": "stories_record_research",
+    "papyrus_save_story_outline": "stories_save_version",
     "papyrus_record_story_citation_check": "stories_record_citation_check",
     "papyrus_localize_story": "translations_save",
     "papyrus_curate_reference": "references_curate",
@@ -54,12 +57,25 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "papyrus_search_concepts": "reads",
     "papyrus_story_version": "reads",
     "papyrus_story_versions": "reads",
+    "papyrus_stories_citing_source": "reads",
     "papyrus_story_citation_worklist": "reads",
     "papyrus_editor_review_inputs": "reads",
     "papyrus_reference": "reads",
     "papyrus_reference_associations": "reads",
     "papyrus_find_story": "reads",
 }
+
+
+def _plain_lua_data(value: Any) -> Any:
+    """A Lua array reaches a tool as a dict keyed 1..n (Tactus 0.56 turns an agent's lists into Lua tables, and its tool
+    call turns every table into a dict). Turn those back into lists, all the way down."""
+    if isinstance(value, dict):
+        if value and all(isinstance(key, int) and not isinstance(key, bool) for key in value) and sorted(value) == list(range(1, len(value) + 1)):
+            return [_plain_lua_data(value[key]) for key in sorted(value)]
+        return {key: _plain_lua_data(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_plain_lua_data(item) for item in value]
+    return value
 
 
 def _ask_the_gate(tool: str, stage: str = "") -> None:
@@ -186,11 +202,12 @@ def papyrus_assemble_issue(story: str = "", version: str = "", change: str = "",
 
 
 def papyrus_create_story(title: str, section: str, author_label: str, stage: str = "reporting", summary: str = "", based_on_references: str = "",
-                         story_type: str = "") -> dict:
+                         story_type: str = "", variation: str = "") -> dict:
     """Create a story (a new item lineage) in a section at the idea, assignment or reporting stage.
     story_type is one of the site's Story types (the site's storyTypes in its projection.json, for example release, article or post); empty takes the site's default.
-    Pass the Reference ids the story is based on, comma separated, in based_on_references: each is linked to the story.
-    Returns its lineage id, first version id, stage and type."""
+    Pass the Reference ids the story is based on, comma separated, in based_on_references: each is linked to the story. A Reference that already has a Story
+    based on it is refused, naming that Story: work on it instead. Only a variation of it (the id of an offered or accepted StoryVariation, in variation) asks
+    for another. Returns its lineage id, first version id, stage and type."""
 
     _ask_the_gate("papyrus_create_story")
 
@@ -200,8 +217,15 @@ def papyrus_create_story(title: str, section: str, author_label: str, stage: str
 
     item_type = checked_story_type(story_type.strip()) if story_type and story_type.strip() else None
     client, _ = create_authoring_client()
+    references = [value.strip() for value in based_on_references.split(",") if value.strip()]
+    if references:
+        from papyrus_content.story_reporting import current_reference
+        from papyrus_content.story_source_dedupe import ensure_source_unclaimed
+
+        rows = [current_reference(client, reference_id) for reference_id in references]
+        ensure_source_unclaimed(client, [str(row.get("lineageId") or row["id"]) for row in rows if row], variation=variation or None)   # before anything is created
     item = create_story(client, title=title, section_key=section or None, stage=stage, summary=summary or None, actor=author_label, item_type=item_type)
-    for reference_id in [value.strip() for value in based_on_references.split(",") if value.strip()]:
+    for reference_id in references:
         link_reference_to_story(client, item["lineageId"], reference_id, role="based_on", actor=author_label)
     return {"lineageId": item["lineageId"], "versionId": item["id"], "stage": item.get("stage"), "type": item.get("type")}
 
@@ -253,6 +277,7 @@ def papyrus_link_stories(story: str, see_also_stories: Any, author_label: str, n
     a failure is a warning in `rerenderWarnings`, never an error. The change shows on the site within about five minutes."""
 
     _ask_the_gate("papyrus_link_stories")
+    see_also_stories, see_also_references = _plain_lua_data(see_also_stories), _plain_lua_data(see_also_references)
 
     from papyrus_content.graphql_authoring import create_authoring_client
     from papyrus_content.story_links import link_reference_set, link_story_set, resolve_link_references, resolve_link_targets, resolve_story
@@ -285,6 +310,7 @@ def papyrus_link_concepts(target_kind: str, target: str, concepts: Any, author_l
     A story whose tag was newly written is re-rendered at once with no purge (`rerendered`; a failure is in `rerenderWarnings`, never an error); a Reference has no public page, so nothing is re-rendered."""
 
     _ask_the_gate("papyrus_link_concepts")
+    concepts = _plain_lua_data(concepts)
 
     from papyrus_content.concept_tags import tag_with_concepts
     from papyrus_content.graphql_authoring import create_authoring_client
@@ -549,6 +575,7 @@ def papyrus_record_editor_review(story: str, version: str, review: dict, model: 
     state or stage change, never publishing."""
 
     _ask_the_gate("papyrus_record_editor_review")
+    review = _plain_lua_data(review)
 
     from datetime import datetime, timezone
 
@@ -563,6 +590,54 @@ def papyrus_record_editor_review(story: str, version: str, review: dict, model: 
                          at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
 
 
+def papyrus_stories_citing_source(reference: str) -> list[dict]:
+    """Read only. The Stories already linked to a Reference (its id or lineage id), each with the role it links it by (consulted, cited, based_on). Use it before
+    making a Story from a source: a decision that already has a Story is updated, not made again. An empty list means no Story is linked to it."""
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_real_steps import stories_citing_source
+
+    client, _ = create_authoring_client()
+    return stories_citing_source(client, reference)
+
+
+def papyrus_open_story_assignment(story: str, direction: str, author_label: str, title: str = "", corpus_key: str = "") -> dict:
+    """Open the research Assignment of a Story the run is making from a finding: its instructions are the direction (what the Story is to find out), and it works
+    on this Story. This is what the Story's direction step reads. corpus_key names the corpus when the site has more than one (empty: the site's own). Returns the assignment id."""
+
+    _ask_the_gate("papyrus_open_story_assignment")
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_real_steps import open_assignment
+
+    client, _ = create_authoring_client()
+    return open_assignment(client, story, direction=direction, actor=author_label, title=title, corpus_key=corpus_key)
+
+
+def papyrus_record_story_research(assignment: str, summary: str, sources: Any, author_label: str) -> dict:
+    """Record what the run found as the Assignment's research packet: a summary of the findings and the sources it read, a list of {url, title}. This is what the
+    Story's research step reads. Record it after reading the sources and before writing the outline."""
+
+    _ask_the_gate("papyrus_record_story_research")
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_real_steps import record_research
+
+    client, _ = create_authoring_client()
+    return record_research(client, assignment, summary=summary, sources=list(sources or []), actor=author_label)
+
+
+def papyrus_save_story_outline(story: str, body_markus: str, reason: str, author_label: str) -> dict:
+    """Save an outline of the Story as a version and mark that version as the Story's outline (its outline step). Save the draft afterwards with
+    papyrus_save_story_version: a version after the outline is the draft. Never publishes, never changes the stage."""
+
+    _ask_the_gate("papyrus_save_story_outline")
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_real_steps import save_outline
+
+    client, _ = create_authoring_client()
+    return save_outline(client, story, body_markus=body_markus, reason=reason, actor=author_label)
 def papyrus_story_citation_worklist(story: str, version: str = "") -> dict:
     """The citation check's worklist for a Story version (the current one when ``version`` is empty): each source the version cites and each cited passage, with
     every answer empty, and the digest that ties answers to this exact text. Fill it in, then record it with papyrus_record_story_citation_check."""

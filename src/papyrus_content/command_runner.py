@@ -269,6 +269,7 @@ from .staff_visuals import StaffFigureCommands, StaffImageCommands   # PPY-9ee13
 from .staff_guidelines import StaffGuidelineCommands   # PPY-9ee137: guidelines
 from .staff_system import StaffSystemReads   # PPY-7f1d9e: system
 from .skills import StaffSkillCommands   # PPY-41bb26: skills list and show
+from .file_requests import StaffFileRequests   # PPY-c08b0b: files request
 
 
 DIRECT_REVIEW_REFERENCE_MUTATION = """mutation ReviewReference($referenceId: ID!, $action: String!, $note: String, $reasonCode: String, $agentLabel: String) {
@@ -312,6 +313,7 @@ class StaffReads(
     StaffSystemReads,
     StaffStoryCommands,
     StaffSkillCommands,
+    StaffFileRequests,
 ):
     """Read through the same scoped GraphQL client used by the operator library."""
 
@@ -440,7 +442,8 @@ class StaffReads(
             raise RuntimeError("The site did not confirm the Reference rating.")
         return {"rating": result["setReferenceStars"], **self.reference_get(principal, lineageId=lineage_id)}
 
-    def _story_versions(self, lineage_id: str) -> list[dict]:
+    def _story_versions(self, lineage_id: str, *, ignore_other_tenants: bool = False) -> list[dict]:
+        """Every saved version of a Story. A row of another tenant is refused as a mismatch, or with ``ignore_other_tenants`` is left out (so the Story reads as not there)."""
         from .editorial_context import _check_tenant
         operation = """query StoryVersions($lineageId: ID!, $limit: Int!) {
           listItemsByLineageAndVersion(lineageId: $lineageId, limit: $limit) {
@@ -452,6 +455,8 @@ class StaffReads(
         if page.get("nextToken"):
             raise ValueError("Story has too many versions to resolve safely.")
         rows = [row for row in page.get("items", []) if row and row.get("lineageId") == lineage_id]
+        if ignore_other_tenants:
+            rows = [row for row in rows if (row.get("tenantId") or None) == (getattr(self.client, "tenant_id", None) or None)]
         for row in rows:
             _check_tenant(self.client, row)
         return rows
@@ -603,6 +608,35 @@ class StaffReads(
             raise NotFound(f"Story {_shown(lineageId)} was not found.")
         return {"versions": [_version_fields(row) for row in sorted(rows, key=lambda r: int(r.get("versionNumber") or 0), reverse=True)],
                 "note": "Metadata only. Read one version's text with stories show and its version number."}
+
+    def story_preview_show(self, principal: Principal, *, lineageId: str, version: int | None = None, full: bool = False) -> dict:
+        """A saved version of a Story drawn in the site's layout. The Story is read here with the caller's own token (a Story of another site is not found), then
+        the site draws that version with its projector (the ``preview`` operation of ``storyCommand``), which writes nothing. ``full`` only asks the command line to print the markup."""
+        _identity(principal)
+        if principal.kind != "staff":
+            raise ToolForbidden("Only the site's staff can preview a draft.")
+        rows = self._story_versions(lineageId, ignore_other_tenants=True)
+        if not rows:
+            raise NotFound(f"Story {_shown(lineageId)} was not found.")
+        if version is None:
+            row = (working_rows(rows) or rows)[0]
+        else:
+            found = [candidate for candidate in rows if int(candidate.get("versionNumber") or 0) == version]
+            if not found:
+                raise NotFound(f"Version {version} of Story {_shown(lineageId)} was not found.")
+            row = found[0]
+        drawn = self._story_operation(principal, "preview", {"lineageId": lineageId, "version": str(int(row.get("versionNumber") or 0))})
+        fields = _story_fields(row)
+        from .console_links import ConsoleLinkError, resolve_console_url, story_newsroom_path, story_url
+
+        try:   # the Story's address in the newsroom console, for a host that cannot draw the layout; absent where the site does not say where its console is
+            console = story_url(resolve_console_url(published=lambda _key: None), story_newsroom_path(row))
+        except ConsoleLinkError:
+            console = None
+        return {"preview": {"lineageId": lineageId, "title": row.get("title") or row.get("headline"), "dek": fields.get("dek"), "versionNumber": int(row.get("versionNumber") or 0),
+                            "versionId": row["id"], "versionState": row.get("versionState"), "revision": _revision(row), "markup": drawn["markup"],
+                            "stylesheets": drawn["stylesheets"], "bodyClass": drawn.get("bodyClass", ""), "origin": drawn["origin"],
+                            **({"consoleUrl": console} if console else {})}}
 
     def story_evidence_list(self, principal: Principal, *, lineageId: str, limit: int = 20, nextToken: str | None = None) -> dict:
         self._story_current(principal, lineageId=lineageId)

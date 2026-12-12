@@ -1,0 +1,43 @@
+{
+  "id": "PPY-c33768f1-aea0-467e-aaf8-068d59cafa83",
+  "title": "Distinctive: a deferred monitor item retried after config changed is still refused no_site_policy",
+  "description": "Item 1. The brief guessed the monitor path sends no tenant. Found instead: the router sends tenantId/siteBucket for new deliveries (PPY-e5ccf1, router config in Git, live CONFIG#router has them), but a deferred item is retried with the request stored on its row when it was deferred (automation_gate.retry_request, used by monitoring_router.retry_deferred and procedure_runner.start_next_deferred). Eight rulings deferred 2026-12-10 12:02Z carry requests with no tenant; three were retried and refused: 90647853-EXA_19 (Dec 10 20:41Z), 91294720-OPP_22 (Dec 11 08:41Z), 97254212-EXA_27 (Dec 11 20:41Z). Fix: a retry takes appsyncEndpoint, openaiKeyParameter, tenantId and siteBucket from the router publication as it is now. Related: PPY-a0bed2 (web-distinctive router config into Git).",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-a0bed292-0835-4d75-9a85-dd3113bf55f0",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [
+    {
+      "id": "375db751-025e-4547-9d1e-86c56f786468",
+      "author": "home",
+      "text": "Root cause (verified in production, read-only): the router config already names tenant distinctive and its bucket (PPY-e5ccf1). The three no_site_policy failures were retries of deferred rows (90647853-EXA_19, 91294720-OPP_22, 97254212-EXA_27) whose stored request, written Dec 10 12:02Z, has no tenantId/siteBucket; automation_gate.retry_request sent it unchanged from both retry_deferred and start_next_deferred. Six rows remain deferred (97674016-EXA_14, 97676476-EXA_22, 98235957-EXA_16, 98253465-EXA_14, 98369547-EXA_13, 98373316-EXA_11). Fix PR #2568. Needs release and Distinctive bump; item 5 (PPY-e6734e) follows.",
+      "created_at": "2026-12-12T06:46:22.923665Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    }
+  ],
+  "created_at": "2026-12-12T06:24:51.292740Z",
+  "updated_at": "2026-12-12T06:46:22.924276Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "distinctive-automated-newsroom lead"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

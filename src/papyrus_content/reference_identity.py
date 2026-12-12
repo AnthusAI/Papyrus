@@ -58,6 +58,8 @@ def canonical_url_key(value: Any) -> str | None:
     if port is not None and port != _DEFAULT_PORTS[parts.scheme]:
         host += f":{port}"
     path = parts.path.rstrip("/") or "/"
+    if host == "ttab-reading-room.uspto.gov" and path.startswith("/ttab-document//"):
+        path = "/ttab-document/" + path[len("/ttab-document//"):].lstrip("/")   # one TTAB decision at its two addresses (reference_intake_validation.py)
     query = urlencode(sorted(parse_qsl(parts.query, keep_blank_values=True)))
     return f"url:{host}{path}" + (f"?{query}" if query else "")
 

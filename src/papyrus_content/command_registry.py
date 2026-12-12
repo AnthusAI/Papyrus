@@ -110,6 +110,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),
     _command("stories", "show", STAFF, "story_get", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
     _command("stories", "versions-list", STAFF, "story_versions_list", LINEAGE),
+    _command("stories", "preview-show", STAFF, "story_preview_show", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "full": {"type": "boolean"}}),
     _command("stories", "evidence-list", STAFF, "story_evidence_list", LINEAGE, PAGE),
     _command("stories", "procedure-show", STAFF, "story_procedure_show", LINEAGE, {"verbose": {"type": "boolean"}}),
     # PPY-50ce3b: the Story is optional here and required of anyone who is not an operator (the handler says so); queue, status, type and section narrow one Story's list.
@@ -234,8 +235,9 @@ from .command_sets import guidelines as _cs_guidelines  # noqa: E402
 from .command_sets import system as _cs_system  # noqa: E402
 
 from .command_sets import skills as _cs_skills  # noqa: E402
+from .command_sets import files as _cs_files  # noqa: E402
 
-REGISTRY = REGISTRY + _cs_images.COMMANDS + _cs_figures.COMMANDS + _cs_guidelines.COMMANDS + _cs_system.COMMANDS + _cs_skills.COMMANDS
+REGISTRY = REGISTRY + _cs_images.COMMANDS + _cs_figures.COMMANDS + _cs_guidelines.COMMANDS + _cs_system.COMMANDS + _cs_skills.COMMANDS + _cs_files.COMMANDS
 # --- end images, figures, guidelines and system command sets ---
 # --- remaining editorial groups (PPY-e509d3): the two rating commands that run rows of the operation table ---
 from .registry_automation import operation_command  # noqa: E402
@@ -415,6 +417,7 @@ from .grammar import (  # noqa: E402
 )
 from .grammar import images as _images, figures as _figures, guidelines as _guidelines  # noqa: E402
 from .grammar import skills as _skills  # noqa: E402
+from .grammar import files as _files  # noqa: E402
 # --- remaining editorial groups (PPY-e509d3) ---
 from .grammar import ideas as _ideas  # noqa: E402
 from .grammar import editions as _editions  # noqa: E402
@@ -439,6 +442,7 @@ _GROUP_MODULES = (
     _figures,
     _guidelines,
     _skills,
+    _files,
     _sites,
     _session,
     _system,

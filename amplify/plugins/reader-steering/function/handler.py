@@ -334,7 +334,10 @@ def canonical_source_url(value: Any) -> str:
         port = parts.port
         if port is not None and port != {"http": 80, "https": 443}[parts.scheme.lower()]:
             host += f":{port}"
-        return urlunsplit((parts.scheme.lower(), host, parts.path or "/", parts.query, ""))
+        path = parts.path or "/"
+        if host == "ttab-reading-room.uspto.gov" and path.startswith("/ttab-document//"):
+            path = "/ttab-document/" + path[len("/ttab-document//"):].lstrip("/")   # one TTAB decision at its two addresses
+        return urlunsplit((parts.scheme.lower(), host, path, parts.query, ""))
     except (ValueError, UnicodeError) as error:
         raise InvalidUrl("source_uri must be a valid HTTP(S) URL without credentials.") from error
 

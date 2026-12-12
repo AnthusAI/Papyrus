@@ -15,6 +15,12 @@ class IntakeError(ValueError):
     pass
 
 
+#: The TTAB Reading Room serves one decision at two addresses, with and without a doubled slash after ``ttab-document`` (``ttab-document//legal-proceeding/...``: the
+#: double slash the site itself links). Both give the same PDF, so both are one source: the single-slash form is the monitor's own address for the decision.
+TTAB_READING_ROOM_HOST = "ttab-reading-room.uspto.gov"
+TTAB_DOCUMENT_DOUBLE_SLASH = "/ttab-document//"
+
+
 def canonical_source_url(value: Any) -> str:
     if not isinstance(value, str) or len(value) > 4096 or any(ord(c) <= 32 for c in value):
         raise IntakeError("source_uri must be an HTTP(S) URL without whitespace.")
@@ -28,8 +34,11 @@ def canonical_source_url(value: Any) -> str:
         port = parts.port
         if port is not None and port != {"http": 80, "https": 443}[parts.scheme.lower()]:
             host += f":{port}"
+        path = parts.path or "/"
+        if host == TTAB_READING_ROOM_HOST and path.startswith(TTAB_DOCUMENT_DOUBLE_SLASH):
+            path = "/ttab-document/" + path[len(TTAB_DOCUMENT_DOUBLE_SLASH):].lstrip("/")   # one decision, one address
         # Preserve path/query semantics; fragments never identify a fetched resource.
-        return urlunsplit((parts.scheme.lower(), host, parts.path or "/", parts.query, ""))
+        return urlunsplit((parts.scheme.lower(), host, path, parts.query, ""))
     except (ValueError, UnicodeError) as error:
         raise IntakeError("source_uri must be a valid HTTP(S) URL without credentials.") from error
 

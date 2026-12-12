@@ -14,6 +14,7 @@ This group covers what a Story is, what types it can have, and how it is created
 - [An editor chooses a Story's type from the command line](story-type-flag.feature)
 - [A Story's deck is always the dek of its front matter](item-deck.feature)
 - [A Story based on a Reference is linked to it and written in our own words](story-from-reference.feature)
+- [A source that already has a Story is not given a second one](story-from-source-dedupe.feature)
 - [A Story made with a Reference keeps the link and says when it could not be made](story-create-with-assignment.feature)
 - [An editor deletes an unpublished Story with a record of why](story-delete.feature)
 
@@ -43,6 +44,7 @@ Editors and agents reach Stories through one command grammar, and the lists matc
 - [A Story can hold several variations to choose from](story-variations.feature)
 - [Basic content measurements of a Story](story-measurements.feature)
 - [A Story with pictures is saved through the site](story-save-keeps-pictures.feature)
+- [A new Story's first save from its empty draft is accepted](story-first-save-from-empty.feature)
 
 ## Assignments hand work between responsibilities
 
@@ -76,6 +78,7 @@ Code proves what it can and agents or people judge the rest.
 - [The copy-edit gate fixes only what is mechanical](copy-edit-gate.feature)
 - [Everything a model writes from sources is fact checked in layers](fact-check.feature)
 - [Every citation is checked before a Story publishes](story-fact-check.feature)
+- [A Story a run makes from a finding closes direction, research and outline by their records](story-real-steps.feature)
 - [check-lenses reports what code can check for the four audiences](lens-check.feature)
 
 ## Pictures and figures
@@ -105,6 +108,7 @@ Review requests and approval gates put a person in the path where a site wants o
 - [A site can require a person's approval before anything publishes](publish-approval-gate.feature)
 - [An agent's change to a live Story waits for a person](live-story-change-approval.feature)
 - [A publish request works for a Story that was never saved](publish-request-never-saved.feature)
+- [Approving a publish request also confirms the review and the suggested stars](publish-review-and-rating-together.feature)
 - [A publish refused by the checklist says so in a way a script can read](publish-checklist-open.feature)
 
 ## Publishing and scheduling

@@ -120,6 +120,7 @@ import { addStorageBackups } from "./storage-backups/construct";
 import { storage } from "./storage/resource";
 import type { PapyrusSite } from "../lib/define-site";
 import { connectToSiteApi } from "./site-api-access";
+import { readSiteUrls } from "./publication/site-urls";
 
 export type DefineSiteBackendOptions = {
   /**
@@ -1055,8 +1056,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     custom: {
       publicForms: { endpoint: publicFormsEndpoint },
       ...(mcpOAuth ? { mcpOAuth: { ...mcpOAuth, ...(mcpStaffProvider && mcpStaffClient ? { staff: { clientId: mcpStaffProvider.clientId, redirectUri: mcpStaffProvider.redirectUri, authorizeEndpoint: cognitoAuthorizeEndpoint(backend.auth.stack) } } : {}) } } : {}),
-      // The App may put a picture straight to the upload slot's address, on the site's own storage host and no other (PPY-c08b0b).
-      ...(mcpTools ? { mcpTools: mcpToolsOutput(mcpTools, process.env, storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix)) } : {}),
+      // The draft preview loads the site's stylesheets, fonts and pictures from the site's public origin, and pictures not yet public from the storage bucket's preview addresses.
+      ...(mcpTools ? { mcpTools: mcpToolsOutput(mcpTools, process.env, storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix), [...(s3ProjectionPublication?.environment.PAPYRUS_SITE_PUBLIC_URL ? [s3ProjectionPublication.environment.PAPYRUS_SITE_PUBLIC_URL] : []), storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix)]) } : {}),
       // Lets the operator CLI re-project on publish without PAPYRUS_PUBLICATION_KIND / PAPYRUS_CONTENT_ACTIONS_FUNCTION (PPY-0c0b75).
       publication:
         s3ProjectionPublication !== undefined
@@ -1123,7 +1124,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // A pending Reference someone links to a Story, a concept or another Reference is accepted: a stream consumer on the SemanticRelation records.
   if (tenancyMode !== "shared") wireLinkedReferenceAcceptance(backend);
   wireImageService(backend, tenancyMode !== "shared" ? { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId } : undefined,
-    { openAiKeyParameter: site.agents?.openAiKeyParameter, siteOrigin: (process.env.PAPYRUS_SITE_ORIGIN ?? "").trim() || undefined },
+    { openAiKeyParameter: site.agents?.openAiKeyParameter, siteOrigin: (process.env.PAPYRUS_SITE_ORIGIN ?? "").trim() || undefined, siteUrls: readSiteUrls(publication?.staticDir) },
     // Apply saves the Story's next version with its pictures' rows in one conditional transaction, as the stories commands do, and tells the command line, the hosted tools and the
     // newsroom apart by the sign-in client the token names. The bucket name is already on this function (wire.ts), so it is not set again here.
     (imageLambda) => {

@@ -104,6 +104,7 @@ npx tsx scripts/test-mcp-oauth-clients.ts
 npx tsx scripts/test-mcp-split-reader.ts
 npx tsx scripts/test-mcp-consent-secret.ts
 npx cucumber-js --profile mcpCards
+npx cucumber-js --profile mcpUploadWidget
 npx cucumber-js --profile mcpTransport
 npx cucumber-js --profile mcpOAuth
 npx cucumber-js --profile mcpConnections

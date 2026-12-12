@@ -67,18 +67,18 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements unlock delivery-9",), positionals=(D,)),
     _v("threads show", "Edit Deliveries", "Show a thread Delivery as the posts to edit.",
        "Print a thread Delivery as a YAML document (--json for the data): its delivery and version, the Story's link, the posts (each with text, kind lead, illustration, summary or link, and picture with source, "
-       "dark source, alt and caption, or null) and the illustrations a post may carry. --version reads an older version. Edit the posts, then save-thread with the document as the body.",
+       "dark source, alt and caption, or null) and the illustrations a post may carry. --version reads an older version. Edit the posts, then threads save-revision with the document as the body.",
        ("papyrus announcements threads show delivery-9", "papyrus announcements threads show delivery-9 --version 2"), positionals=(D,)),
     _v("threads create", "Edit Deliveries", "Write the X thread for a Story before it publishes.",
        "Write the X thread for a Story that is not yet published (or is): its X Delivery as a draft, made by you, on the Story's one Announcement, which goes out when the Story publishes, at the time "
        "schedule gives it, under the publication's review and whatever the Story's rating. With no body it starts with only the post that carries the Story's link, to write the posts before; a body (--body-file F, or - for "
-       "standard input) of posts, as show-thread prints them, saves them as given. An automatic single post that has not gone is replaced by it; a Story already announced on X, or whose announcement was "
-       "withdrawn, is refused in words, because a thread would be a second announcement. Then show-thread, save-thread, preview-delivery and schedule take the Delivery it names. A person, or an agent acting for the signed-in person (--agent NAME records it as {person} via cli (NAME)); whether the thread then goes out is the publication's review, as for any Delivery.",
+       "standard input) of posts, as threads show prints them, saves them as given. An automatic single post that has not gone is replaced by it; a Story already announced on X, or whose announcement was "
+       "withdrawn, is refused in words, because a thread would be a second announcement. Then threads show, threads save-revision, deliveries preview and schedule take the Delivery it names. A person, or an agent acting for the signed-in person (--agent NAME records it as {person} via cli (NAME)); whether the thread then goes out is the publication's review, as for any Delivery.",
        ("papyrus announcements threads create slow-water",), positionals=(S,), body="changes"),
     _v("threads save-revision", "Edit Deliveries", "Save the whole thread as the Delivery's next version.",
-       "Save the thread as the Delivery's next version: the body (--body-file F, or - for standard input) is the YAML or JSON document show-thread prints, whose posts are saved; --replaces is the version you read. "
+       "Save the thread as the Delivery's next version: the body (--body-file F, or - for standard input) is the YAML or JSON document threads show prints, whose posts are saved; --replaces is the version you read. "
        "It is refused, with every problem in words and nothing saved, unless the Story's link is once in the last post and nowhere else, every picture is one of the Story's published illustrations with alt text "
-       "and used once, every post fits X's weight and there are at least two posts. Posts may be added, removed and reordered, and pictures attached, replaced or removed. The link is the Story's published canonical address (link in show-thread). An agent acting for the signed-in person (--agent NAME records it as {person} via cli (NAME)) replaces what an agent or threads create wrote and keeps what a person pinned; the thread as it would be saved is the one checked.",
+       "and used once, every post fits X's weight and there are at least two posts. Posts may be added, removed and reordered, and pictures attached, replaced or removed. The link is the Story's published canonical address (link in threads show). An agent acting for the signed-in person (--agent NAME records it as {person} via cli (NAME)) replaces what an agent or threads create wrote and keeps what a person pinned; the thread as it would be saved is the one checked.",
        ("papyrus announcements threads save-revision delivery-9 --replaces 3",), positionals=(D,), body="changes"),
     _v("schedule", "Edit Deliveries", "Move a Delivery's release to a time.",
        "Move a Delivery's release (and its lock, which keeps its distance) to --at: an ISO time with its offset, or a local time such as \"2026-12-14 09:00\" with --zone America/New_York. Refused for a past time, a time with no "
@@ -88,7 +88,7 @@ VERBS: tuple[Verb, ...] = (
        "Say how far what a person changed in an announcement should reach, so later drafts follow it: --scope is this one Delivery (written with an underscore), its channel, its kind or the whole publication. With no scope the edit stays a candidate that "
        "changes nothing." + PERSON, ("papyrus announcements examples create delivery-9 --scope channel --reason \"Shorter is better\"",), positionals=(D,)),
     _v("set-preferred-version", "Edit Deliveries", "Save how a sent Delivery should have read.",
-       "Save how a Delivery that went out should have read (the body) as a preferred version that is never sent. It teaches later drafts and changes no public text. --replaces is the version that went; --scope and --reason are as for record-example." + PERSON,
+       "Save how a Delivery that went out should have read (the body) as a preferred version that is never sent. It teaches later drafts and changes no public text. --replaces is the version that went; --scope and --reason are as for examples create." + PERSON,
        ("papyrus announcements set-preferred-version delivery-9 --replaces 2 --scope kind",), positionals=(D,), body="text"),
     _v("release", "Send & Correct", "Release a Delivery now.", "Hand a Delivery to its channel now, ahead of its release time.", ("papyrus announcements release delivery-9",), positionals=(D,)),
     _v("retry", "Send & Correct", "Try a failed Delivery again.",
@@ -118,7 +118,7 @@ VERBS: tuple[Verb, ...] = (
        "set the scalar ones and win over the document. Every rule is checked and every problem listed." + PERSON,
        ("papyrus announcements settings update --mode on",), body="changes"),
     _v("settings check", "Control & Budget", "Check a settings change without saving it.",
-       "Check a settings change and show the settings as they would be, saving nothing. It takes the same flags and body as update-settings.", ("papyrus announcements settings check --mode on",), body="changes"),
+       "Check a settings change and show the settings as they would be, saving nothing. It takes the same flags and body as settings update.", ("papyrus announcements settings check --mode on",), body="changes"),
     _v("review show", "Control & Budget", "Show the announcement review policy.", "Show the publication's announcement review and each override, and what a channel, kind and list would get with --channel, --kind and --list.",
        ("papyrus announcements review show --channel x",)),
     _v("set-review", "Control & Budget", "Set the announcement review.",

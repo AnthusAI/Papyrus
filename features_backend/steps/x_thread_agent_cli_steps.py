@@ -199,6 +199,11 @@ def _mom_article(context, stars, lineage, section, path):
             if row.get("lineageId") == lineage:
                 row["metadata"] = json.dumps({"frontMatterYaml": front})
     context.site_pages = {lineage: path}
+    # The site's URL settings put Articles under their own segment, as Machines on Machines does; the Story's address comes from them, never from its section.
+    context.site_urls = {"style": "directory", "types": {"article": {"base": "articles"}}}
+    from x_article_thread_steps import site_addresses
+
+    assert site_addresses(context).path(item_type="article", section=section, slug=lineage, public_id="") == path, "the step's URL settings serve the Story at its path"
 
 
 def _thread_row(context):

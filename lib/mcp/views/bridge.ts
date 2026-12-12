@@ -28,6 +28,10 @@ const ICONS = {
   'shield-check': '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
   'pen-line': '<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+  'image-plus': '<path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/>',
+  'file-image': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><circle cx="10" cy="12" r="2"/><path d="m20 17-1.296-1.296a2.41 2.41 0 0 0-3.408 0L9 22"/>',
+  'loader-circle': '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
   'circle-alert': '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
 };
 function icon(name, filled) { const span = document.createElement('span'); span.className = 'icon'; span.setAttribute('aria-hidden','true'); span.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="' + (filled ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>'; return span; }
@@ -86,8 +90,8 @@ function layout() {
 }
 function saving(message) { status.textContent = message || 'Saving…'; status.className = ''; }
 function tellAgent(sentence, facts) { request('ui/update-model-context',{content:[{type:'text',text:sentence}],structuredContent:facts}).catch(() => {}); }
-function draw(name, data, again = false) { const view = views[name]; if (!view) { clearView(); return; } if (!again) selection++; shown = name; shownData = data; main.hidden = false; document.body.style.padding = ''; for (const section of [details,actions,extra,queueBody]) section.replaceChildren(); back.hidden = history.length === 0; view.draw(data); layout(); }
-function clearView() { selection++; shown = null; shownData = null; current = null; history = []; main.hidden = true; document.body.style.padding = '0'; layout(); send('ui/notifications/size-changed',{height:0}); }
+function draw(name, data, again = false) { const view = views[name]; if (!view) { clearView(); return; } if (!again) selection++; if (shown && shown !== name && views[shown] && views[shown].leave) views[shown].leave(); shown = name; shownData = data; main.hidden = false; document.body.style.padding = ''; for (const section of [details,actions,extra,queueBody]) section.replaceChildren(); back.hidden = history.length === 0; view.draw(data); layout(); }
+function clearView() { selection++; if (shown && views[shown] && views[shown].leave) views[shown].leave(); shown = null; shownData = null; current = null; history = []; main.hidden = true; document.body.style.padding = '0'; layout(); send('ui/notifications/size-changed',{height:0}); }
 function navigate(name, data, meta) { if (shown) history.push({name:shown,data:shownData,available:[...available]}); updateAvailable(meta); draw(name,data); }
 async function openRecord(type, id) { const token = selection; const result = await read([type === 'story' ? 'stories' : 'references','show',id]); if (token !== selection) return; navigate(type,result.data,result.meta); }
 back.append(icon('arrow-left'),document.createTextNode('Back')); back.className = 'btn quiet';

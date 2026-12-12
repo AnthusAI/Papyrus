@@ -20,6 +20,17 @@ Feature: One identity gate for References
       | https://example.org/a/b?trk=public_post_comment-text   |
       | https://example.org/a/b?mc_cid=1&_hsenc=2&ref_src=3     |
 
+  Scenario Outline: One TTAB decision at its two addresses is one identity
+    Given a Reference for the address "https://ttab-reading-room.uspto.gov/ttab-document/legal-proceeding/90647853/decision/EXA_19.pdf"
+    When a source arrives as "<form>"
+    Then the two share an identity key
+    And the source is stored under the single-slash address
+
+    Examples:
+      | form                                                                                          |
+      | https://ttab-reading-room.uspto.gov/ttab-document//legal-proceeding/90647853/decision/EXA_19.pdf |
+      | https://TTAB-Reading-Room.uspto.gov/ttab-document///legal-proceeding/90647853/decision/EXA_19.pdf |
+
   Scenario: A different path or query is a different page
     Given a Reference for the address "https://example.org/a/b"
     When a source arrives as "https://example.org/a/b?page=2"

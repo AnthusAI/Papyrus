@@ -65,9 +65,15 @@ Feature: An editor creates a Story from any Reference in one tap
     Then no second Story is made
     And the existing Story is offered
 
-  Scenario: A second Story is made only on purpose
+  Scenario: Asking for another Story on purpose is still refused, naming the first
     Given an editor created a Story from the Reference
     When the editor chooses to create another Story from the Reference
+    Then the Story is refused because the Reference already has one, naming the first Story
+
+  Scenario: A second Story is made only through a variation of the first
+    Given an editor created a Story from the Reference
+    And the first Story has an offered variation
+    When the editor chooses to create another Story from the Reference through that variation
     Then a second Story is made with its own address
 
   Scenario: A summary that repeats the source's words is left out

@@ -12,9 +12,17 @@
     "announcements"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "17ccdc59-5fef-4572-9394-f7d813784d4d",
+      "author": "home",
+      "text": "Decision (Ryan, 2026-12-12, relayed by the coordinating session): the proposed default stands. When the Story is already published, the first save that leaves a valid thread (two or more posts, checks passed) makes the Delivery ready under the publication's review, at the release time the person set with schedule (or now); until then the Story editor and versions list say it waits for its first complete save. To be built after PPY-8086a8.",
+      "created_at": "2026-12-12T08:37:58.882609Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T20:45:07.111374Z",
-  "updated_at": "2026-12-11T20:45:11.050649Z",
+  "updated_at": "2026-12-12T08:37:58.895731Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

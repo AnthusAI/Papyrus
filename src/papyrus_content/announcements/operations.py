@@ -107,7 +107,7 @@ def _check_native_image_connection(services: Services, proposed: Mapping[str, An
 
 
 def check_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
-    """The settings the changes would make, every rule checked and each rule's ``effectiveFrom`` set as a save would set it; nothing is written (``settings check``, ``settings set --dry-run``)."""
+    """The settings the changes would make, every rule checked and each rule's ``effectiveFrom`` set as a save would set it; nothing is written (``settings check``, ``settings update --dry-run``)."""
     proposed = proposed_settings(services, changes)
     _check_native_image_connection(services, proposed)
     return services.control.settings.checked(proposed, services.control.connection().get("connection") or NOT_CONNECTED)
@@ -137,6 +137,9 @@ def preview(services: Services, lineage_id: str) -> dict[str, Any]:
     story = services.x.story(lineage_id)
     decision = verdict(story, {**settings, "mode": settings["mode"] if settings["mode"] != OFF else "dry_run"})
     eligible, reason = decision.eligible, decision.reason
+    if not story.path:
+        return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": "", "post": "", "link": "", "weight": 0, "checks": [], "passed": False,
+                "failures": [f"No post was built: {story.no_path}."], "sent": False}
     link = tagged_link(services.x.site_origin().rstrip("/") + story.path)
     learned = services.x.learned() if services.x.learned is not None else None
     try:

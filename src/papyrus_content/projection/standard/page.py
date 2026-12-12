@@ -107,6 +107,7 @@ class StandardPage:
     tags: dict = field(default_factory=dict)    # tag index: tag -> entries
     showcase: tuple = ()                        # showcase page: the ShowcaseSite records, sorted
     site: HookSite | None = None                # the site-wide view the item-level hooks also get
+    preview: bool = False                       # True only while a saved draft is drawn for the preview (`stories preview show`); a hook that draws controls that need the live page (actions, forms) leaves them out
     page_actions: str = ""                      # the page-actions markup core would place (empty when off or when the page has no twin), for hooks that compose their own body
     wiki_stamp: str = ""                        # wiki pages: the review stamp and any superseded notice, placed above the text
     wiki_footer: str = ""                       # wiki pages: "Updated", the data link and the suggest-an-edit form, placed below the text
