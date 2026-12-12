@@ -72,6 +72,8 @@ def alert_drafter(story_of: Callable[[str], Any], origin: Callable[[], str]) -> 
     def draft(_lists: Sequence[Any], candidates: Sequence[Any], _notes: Sequence[Any]) -> str:
         (candidate,) = candidates   # an every-item email is about one Story
         story = story_of(candidate.story.lineage_id)
+        if not story.path:
+            raise ValueError(f"The email about {story.lineage_id} was not drafted: {story.no_path}.")
         base = origin().rstrip("/")
         return alert_body(urlsplit(base).netloc or base, story.title, base + story.path, story.dek, first_paragraph(story.body))
 

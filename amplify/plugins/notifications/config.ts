@@ -1,4 +1,5 @@
 import { COMPUTE_ROLE_ARN_ENVIRONMENT_VARIABLE, environmentOrConfigured } from "../../deploy-identifiers";
+import { readSiteUrls } from "../../publication/site-urls";
 import {
   COMPUTE_ROLE_ARN,
   HOSTNAME,
@@ -18,7 +19,7 @@ import {
   type NewsletterRule,
   type NewsletterTheme,
 } from "../newsletter/config";
-import type { PluginRequest } from "../types";
+import type { PluginRequest, PluginResolveOptions } from "../types";
 
 export type NotificationsTheme = NewsletterTheme;
 
@@ -62,6 +63,8 @@ export type NotificationsConfig = {
   /** How long a stranger's address is held unconfirmed and the confirmation link works, in hours (default 72, the newsletter's promise). */
   confirmWindowHours: number;
   itemUrlStyle: ItemUrlStyle;
+  /** The `urls` settings of the site's projection.json, when it has one: the announce agent names a Story's page from them (`SITE_URLS_JSON`, PPY-8086a8). */
+  siteUrls?: Record<string, unknown>;
   /** `papyrus-<siteId>` unless overridden: the sending stack's configuration set, shared with the newsletter. */
   configurationSet: string;
   /**
@@ -140,7 +143,7 @@ function legacyNewsletterLinks(raw: unknown): boolean {
   return raw;
 }
 
-export function resolveNotificationsConfig(request: PluginRequest): NotificationsConfig {
+export function resolveNotificationsConfig(request: PluginRequest, options: PluginResolveOptions = {}): NotificationsConfig {
   return inThisPlugin(() => {
     const raw = record(typeof request === "string" ? { name: request } : request, "settings", KNOWN_KEYS);
     const siteId = matching(raw.siteId, "siteId", NEWSLETTER_SITE_ID, "a lowercase site id (letters, digits, hyphens), the SiteId of the sending stack");
@@ -171,6 +174,7 @@ export function resolveNotificationsConfig(request: PluginRequest): Notification
       consent: text(raw.consent, "consent", 500),
       confirmWindowHours: confirmWindowHours(raw.confirmWindowHours),
       itemUrlStyle: itemUrlStyle(raw.itemUrlStyle),
+      ...(() => { const siteUrls = readSiteUrls(options.staticDir, options.baseDirectory); return siteUrls === undefined ? {} : { siteUrls }; })(),
       configurationSet: matching(raw.configurationSet, "configurationSet", SES_NAME, "an SES configuration set name", `papyrus-${siteId}`),
       legacyNewsletterLinks: legacyNewsletterLinks(raw.legacyNewsletterLinks),
     };

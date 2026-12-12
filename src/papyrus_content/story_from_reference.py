@@ -206,9 +206,13 @@ def create_story_from_references(
     item_id: str | None = None,
     source_text_reader: SourceTextReader | None = None,
     seed_image: bool = False,
+    variation: str | None = None,
     now: str | None = None,
 ) -> dict[str, Any]:
     """Saves the draft story for one or more References, links each to it as ``based_on``, and returns what happened.
+
+    A Reference that already has a Story based on it is refused (``StoryAlreadyBasedOnSource``, naming that Story) unless ``variation`` names a variation of it
+    (story_source_dedupe.py).
 
     ``body_markus`` is our own text (a story draft's body); without it the body is a brief for the copywriter. A body that copies the
     Reference's text raises ``StoryCopiedFromReference`` before anything is written. A ``post`` also gets the first Reference's preview
@@ -225,6 +229,10 @@ def create_story_from_references(
     story_id = item_id or item_id_for(section, slug)
     existing = client.get_record("Item", story_id)
     created = existing is None
+    if created:
+        from .story_source_dedupe import ensure_source_unclaimed
+
+        ensure_source_unclaimed(client, [str(row.get("lineageId") or row["id"]) for row in rows], variation=variation)
     image = "not a post"
     copy_check = "passed"
     if created:
@@ -473,6 +481,7 @@ def create_story_from_reference(
     actor: str,
     item_type: str | None = None,
     again: bool = False,
+    variation: str | None = None,
     summary_of: Callable[[str], str] | None = None,
     source_text_reader: SourceTextReader | None = None,
     now: str | None = None,
@@ -498,6 +507,10 @@ def create_story_from_reference(
     existing = story_rows(client, lineage)
     if existing and not again:
         return {"created": False, "existing": existing, "referenceLineageId": lineage}
+    if existing:   # `again` is a request for a variation of what is there, never a second Story by itself (story_source_dedupe.py)
+        from .story_source_dedupe import ensure_source_unclaimed
+
+        ensure_source_unclaimed(client, [lineage], variation=variation)
     preview = preview_of(client, reference)
     title = re.sub(r"\s+", " ", str(reference.get("title") or "")).strip() or host_of(reference.get("sourceUri")) or "Untitled story"
     section = obvious_section(client)
@@ -512,7 +525,7 @@ def create_story_from_reference(
         front = {"title": title, SEEDED_FROM_KEY: {"kind": "reference", "referenceLineageId": lineage, "summary": state, "by": actor}}
         return create_story_from_references(
             client, references=[reference], section=section or "", slug=slug, title=title, actor=actor, body_markus=start_body(text, attribution),
-            item_type=item_type, front_matter=front, source_text_reader=source_text_reader, seed_image=True, now=now, item_id=item_id_for(section, slug),
+            item_type=item_type, front_matter=front, source_text_reader=source_text_reader, seed_image=True, variation=variation, now=now, item_id=item_id_for(section, slug),
         )
 
     state = "included" if summary else "none"

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .content_item_lifecycle import CONTENT_ITEM_STAGES, RETIRED_INTO_KEY, RETIRED_STAGE, head_stage_fields, is_story_item_type
+from . import story_address
 from .publishing import _parse_json_object, unpublish_item, utc_now_iso
 from .record_helpers import to_aws_json
 from .story_reporting import current_story_version, published_story_version, story_versions
@@ -165,7 +166,7 @@ def withdraw_announcements(client, lineage_id: str, actor: str) -> None:
 
     from .announcements.retirement import WITHDRAWN, withdraw_for_story
 
-    for result in withdraw_for_story(client, lineage_id, by=actor, item_url_style=os.environ.get("ITEM_URL_STYLE", "html")):
+    for result in withdraw_for_story(client, lineage_id, by=actor, addresses=story_address.from_environment(os.environ)):
         label = "withdrew" if result["outcome"] == WITHDRAWN else "NOT withdrawn"
         print(f"stories\tretire\t{label}\t{result['delivery']}\t{result['words']}")
 

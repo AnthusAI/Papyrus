@@ -53,8 +53,8 @@ module.exports = {
     format: ["summary"],
   },
   mcpCards: {
-    paths: ["features/mcp/cards.feature", "features/mcp-app-queue.feature"],
-    require: ["features/step_definitions/mcp-cards.steps.js", "features/step_definitions/mcp-app-queue.steps.js"],
+    paths: ["features/mcp/cards.feature", "features/mcp-app-queue.feature", "features/mcp-app-preview.feature"],
+    require: ["features/step_definitions/mcp-cards.steps.js", "features/step_definitions/mcp-app-queue.steps.js", "features/step_definitions/mcp-app-preview.steps.js"],
     format: ["summary"],
   },
   mcpUploadWidget: {

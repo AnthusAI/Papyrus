@@ -137,6 +137,9 @@ def preview(services: Services, lineage_id: str) -> dict[str, Any]:
     story = services.x.story(lineage_id)
     decision = verdict(story, {**settings, "mode": settings["mode"] if settings["mode"] != OFF else "dry_run"})
     eligible, reason = decision.eligible, decision.reason
+    if not story.path:
+        return {"lineageId": lineage_id, "eligible": eligible, "reason": reason, "ruleWords": decision.words, "text": "", "post": "", "link": "", "weight": 0, "checks": [], "passed": False,
+                "failures": [f"No post was built: {story.no_path}."], "sent": False}
     link = tagged_link(services.x.site_origin().rstrip("/") + story.path)
     learned = services.x.learned() if services.x.learned is not None else None
     try:

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "4d294289-b0f6-47ab-a49d-7622884ade77",
+  "issue_id": "PPY-e6734e2f-82c3-436f-b5aa-0afc6c59db2b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:24:52.041Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Re-deliver the TTAB rulings held since 2026-12-10 (data step, dry run first)",
+    "description": "Item 5. After item 1 is live on Distinctive: re-deliver every ruling held since 2026-12-10, including the three refused no_site_policy. Dry run, show Ryan the list, then apply.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "distinctive-automated-newsroom lead"
+    }
+  }
+}

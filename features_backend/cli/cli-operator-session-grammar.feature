@@ -66,3 +66,18 @@ Feature: Sign-in, pods, system analysis, accounts and the design system run on t
     When the agent runs "figures design show" on the papyrus tool
     Then the tool answers with the design system at version 2
     And the command line prints the same design system as lines
+
+  Scenario: Signing in needs no provenance declaration
+    Given no provenance is declared in the shell
+    And the CLI records the functions that commands wrap
+    When the person types "papyrus login newsroom.new.example"
+    Then the CLI succeeds with exit code 0
+    And the function of "login" received the words "newsroom.new.example"
+
+  Scenario: The other session commands need no provenance declaration either
+    Given no provenance is declared in the shell
+    And the CLI records the functions that commands wrap
+    When the person types "papyrus whoami --no-renew"
+    And the person types "papyrus logout --all"
+    Then the function of "whoami" received the words "--no-renew"
+    And the function of "logout" received the words "--all"
