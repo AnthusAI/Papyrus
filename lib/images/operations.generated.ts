@@ -86,6 +86,7 @@ export type ImageOperationName =
   | "stories_link_related"
   | "stories_link_concepts"
   | "stories_record_review"
+  | "stories_complete_step"
   | "stories_check_version"
   | "references_curate"
   | "agents_pause"
@@ -2496,6 +2497,22 @@ export type StoriesRecordReviewResult = {
   verdict?: string;
 };
 
+/** Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: a person closes the review of readers, the records close a step they prove, and an agent never skips or reopens. */
+export type StoriesCompleteStepInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  step: string;
+  note: string;
+  /** The name recorded on what is written. */
+  authorLabel: string;
+};
+
+export type StoriesCompleteStepResult = {
+  story: string;
+  step: string;
+  state: string;
+};
+
 /** Run the editorial checks on one saved version of a Story and read the findings. */
 export type StoriesCheckVersionInput = {
   /** The lineage id of the Story. */
@@ -2796,6 +2813,7 @@ export interface ImageOperations {
   stories_link_related: { input: StoriesLinkRelatedInput; result: StoriesLinkRelatedResult };
   stories_link_concepts: { input: StoriesLinkConceptsInput; result: StoriesLinkConceptsResult };
   stories_record_review: { input: StoriesRecordReviewInput; result: StoriesRecordReviewResult };
+  stories_complete_step: { input: StoriesCompleteStepInput; result: StoriesCompleteStepResult };
   stories_check_version: { input: StoriesCheckVersionInput; result: StoriesCheckVersionResult };
   references_curate: { input: ReferencesCurateInput; result: ReferencesCurateResult };
   agents_pause: { input: AgentsPauseInput; result: AgentsPauseResult };
@@ -2893,6 +2911,7 @@ export const IMAGE_OPERATIONS = {
   stories_link_related: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories related link" },
   stories_link_concepts: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories concepts link" },
   stories_record_review: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
+  stories_complete_step: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories steps complete" },
   stories_check_version: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
   references_curate: { effect: "spend", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "references", command: "papyrus references curate" },
   agents_pause: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures pause" },

@@ -32,6 +32,7 @@ STORY_WRITE_OPERATIONS = {
     "papyrus_link_concepts": "stories_link_concepts",
     "papyrus_record_editor_review": "stories_record_review",
     "papyrus_check_story_version": "stories_check_version",
+    "papyrus_complete_story_step": "stories_complete_step",
     "papyrus_localize_story": "translations_save",
     "papyrus_curate_reference": "references_curate",
     "papyrus_suggest_story_rating": "ratings_suggest",
@@ -53,6 +54,7 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "papyrus_search_concepts": "reads",
     "papyrus_story_version": "reads",
     "papyrus_story_versions": "reads",
+    "papyrus_check_story_lenses": "reads",
     "papyrus_editor_review_inputs": "reads",
     "papyrus_reference": "reads",
     "papyrus_reference_associations": "reads",
@@ -559,6 +561,36 @@ def papyrus_record_editor_review(story: str, version: str, review: dict, model: 
     check = _check_result({"id": version, "lineageId": story}, stored) if stored is not None else None
     return record_review(client, story, version, review, model=model, context_hash=context_hash, check=check,
                          at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+
+
+def papyrus_check_story_lenses(story: str, lens: str = "") -> dict:
+    """Read only. Run the checks of the four review lenses (people, agents, search, social) that code can run on the Story's current version, without the
+    network. Returns each finding with its lens step, state and message, the counts, and the problems that must be fixed before a lens step can close as done.
+    Leave lens empty for all four."""
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.lens_evidence import blockers, load_site, run_checks, story_from_row, summarize
+    from papyrus_content.story_reporting import current_story_version
+
+    client, _ = create_authoring_client()
+    row = story_from_row(current_story_version(client, story))
+    findings = run_checks(row, load_site(None), lens=lens or None, fetch_image=None)
+    return {"story": story, "versionId": row.version_id, "findings": findings, "counts": summarize(findings), "problems": [f"{f['step']}: {f['check']}: {f['message']}" for f in blockers(findings)]}
+
+
+def papyrus_complete_story_step(story: str, step: str, note: str, author_label: str) -> dict:
+    """Mark one step of the Story's checklist done, as this agent, with the findings note the step needs (what you checked and found, what you linked and left
+    out). The checklist's own rules apply: the review of readers (review_people) is closed only by a person, a step the records prove (fact check, illustration,
+    rating) is closed by its records and never by hand, and an agent never skips, marks not applicable or reopens a step. A refused change is raised."""
+
+    _ask_the_gate("papyrus_complete_story_step")
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_checklist import ACTOR_AGENT, set_step
+
+    client, _ = create_authoring_client()
+    row = set_step(client, story, step, "done", actor={"kind": ACTOR_AGENT, "label": author_label}, note=note)
+    return {"story": story, "step": step, "state": row["state"]}
 
 
 def papyrus_localize_story(story: str, language: str, ceiling_usd: float = 0.0, source_version: int = 0, automation_id: str = "", procedure_key: str = "") -> dict:
