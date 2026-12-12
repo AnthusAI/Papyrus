@@ -177,10 +177,20 @@ def live_of(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return list(newest.values())
 
 class Deliveries:
-    def __init__(self, client: Any, files: DeliveryFiles | None = None, timers: DueTimers | None = None):
+    def __init__(self, client: Any, files: DeliveryFiles | None = None, timers: DueTimers | None = None, documents: Any = None):
         self.client = client
         self.files = files or AttachmentFiles(client)
         self.timers = timers
+        self._documents = documents
+
+    @property
+    def documents(self) -> Any:
+        """The store of the issue Stories a Delivery may be rendered from (``issue_story.StoryVersions``): given, else the host's own, made only when a Delivery that follows a Story needs it."""
+        if self._documents is None:
+            from .issue_story import StoryVersions
+
+            self._documents = StoryVersions.from_environment(self.client)
+        return self._documents
 
     # --- reads: every one is an index or a get ----------------------------------------------------------------------------------------------------
 

@@ -3,7 +3,7 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
   ships its definition: it listens for the two changes that make a Story qualify, a Story entering the published stage and a published Story's rating changing, from the Item
   change feed through the site's wake queue, and for nothing else. It is a paid step that waits for the site's quiet window, and its definition says that all of its wakes are
   one timer for the agent, because its run reads every Story that qualified and not the one that woke it. So ten Stories going live in a minute are one wake, and one run fills
-  the coming issue of each periodic list whose working document is the Delivery: the issue for the list's next send time, made once under the same once-only key the list's own
+  the coming issue of each periodic list (over the Delivery's words, or the issue Story's when the list's working document is a Story, list-working-document.feature): the issue for the list's next send time, made once under the same once-only key the list's own
   tick uses, with the Stories that qualified since the list's last sent issue, best rated first. An editor's slots and removals stand, a Story already in the issue is not added
   twice, and a paused agent starts no run at all. It never approves, locks or sends an issue.
 
@@ -155,16 +155,6 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
     When the assembler wakes
     Then there is no Announcement with the once-only key "roundup:weekly:2026-W48"
     And the run says it would add "tide-tables" to the issue of "weekly" and wrote nothing
-
-  Scenario: A list whose issue is a Story on the board is named and left alone
-    Given a weekly list that sends on Monday at 04:00 New York time with an issue Story as its working document, and the policy sets "newsletter" to "prepare"
-    And the clock reads "2026-11-17T09:00:00Z"
-    And these Stories have qualified
-      | story       | stars | title       | dek                     |
-      | tide-tables | 4     | Tide tables | The new tables are out. |
-    When the assembler wakes
-    Then there is no Announcement with the once-only key "roundup:weekly:2026-W48"
-    And the run says the issue of "weekly" is a Story on the board, which the assembler does not fill yet
 
   Scenario: A paused assembler fills nothing
     Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "prepare"
