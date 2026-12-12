@@ -619,6 +619,7 @@ Procedures, their runs and agents.
 | `papyrus procedures adopt --id VALUE --responsibility VALUE [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE] [--dry-run] [--json]` | Name the standing responsibility an automation fills. | cli | CLI only |
 | `papyrus procedures list-attention [--json]` | List the runs that need a person. | cli | CLI only |
 | `papyrus procedures acknowledge-run --run VALUE [--dry-run] [--json]` | Take one run off the attention list. | cli | CLI only |
+| `papyrus procedures skip-trigger --monitor VALUE --source VALUE --reason VALUE [--procedure VALUE] [--dry-run] [--json]` | Close a monitor's waiting item so it is never started. | cli | CLI only |
 <!-- /generated:commands:procedures -->
 
 ### monitors

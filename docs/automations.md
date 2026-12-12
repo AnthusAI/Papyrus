@@ -79,6 +79,7 @@ How a deferred item is retried:
   can never start a second run. A row without the data for a key (no Reference id) is recorded `startFailed` with the
   reason and counted in `procedureStartFailed`; it is not guessed at. Before and after a release, read the count of
   `deferred`, `starting` and `startFailed` trigger rows per site.
+* **Closing a waiting item on purpose.** `papyrus procedures skip-trigger --monitor ID --source SOURCE_ID --reason WHY [--procedure KEY] [--apply]` (a dry run unless `--apply`) closes one trigger row that is `deferred`, `notRunnable` or `startFailed` as `skipped`, with the reason, `skippedBy`, `skippedAt` and the declared provenance, so no sweep or freed slot starts it. A row that is starting, started, running or finished is refused. It uses the monitoring table through the operator's AWS credentials, like Run now. Spec: `features_backend/agents/skip-trigger-row.feature`.
 * Retries happen as often as the router runs (every 15 minutes), one per free slot per run at most.
 * Setting the limit: `papyrus procedures update-automation --id distinctive.ttab --max-concurrent 4`. Clear it with
   `--max-concurrent none`. A record created before this change was given `maxConcurrent: 1` by the old default; if you
