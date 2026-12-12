@@ -47,7 +47,7 @@ class StaffStoryCommands:
     # --- Write & Edit --------------------------------------------------------------------------------------------------------------------------
     def _checked_type(self, value):
         """The ``--type`` of a command, checked against the site's own list of Story types where this process can read it (a checkout's ``projection.json``)."""
-        from .story_types import checked_type_argument
+        from .command_runner import checked_type_argument
 
         return checked_type_argument(value)
 
