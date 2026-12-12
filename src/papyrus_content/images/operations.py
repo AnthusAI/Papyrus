@@ -1508,7 +1508,7 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
         ("not_found", "constraint_conflict"),
         (Example({"story": "story-1", "answers": {"textDigest": "f6e6cb14", "sources": {}, "passages": []}, "authorLabel": "Ruling fact checker"},
                  {"version": "item-story-1-v2", "passed": True, "step": "step done", "findings": []}),),
-        positional=("story",), group="stories", command_line="papyrus stories check-facts --record", agent_rung="draft",
+        positional=("story",), group="stories", command_line="papyrus stories citations record", agent_rung="draft",
         notes="Code checks that each quoted line is in the source as read, and ties the record to the text by a digest: any later change to the text leaves the step open.",
     ),
     Operation(

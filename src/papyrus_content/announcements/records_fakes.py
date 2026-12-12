@@ -29,6 +29,7 @@ class RecordsBackend:
         self.records: dict[str, dict[str, dict[str, Any]]] = {}
         self.reads: list[tuple[str, str]] = []   # (index, partition value) of every index query
         self.gets: list[tuple[str, str]] = []
+        self.batches: list[tuple[str, str, int]] = []   # (index or get, index or model, keys) of every batched request
         self.writes: list[tuple[str, str, str]] = []   # (operation, model, id)
         self._failures: list[tuple[str, str, str]] = []
 
@@ -94,6 +95,24 @@ class RecordsBackend:
             assert sort_key, f"index {index} has no sort key"
             rows = [row for row in rows if _meets(row[sort_key], condition)]
         return copy.deepcopy(sorted(rows, key=lambda row: str(row.get(sort_key) or "")) if sort_key else rows)
+
+    def index_many(self, index: str, keys: list[str], *, limit: int = 100) -> dict[str, list[dict[str, Any]]]:
+        """``list_by_index`` for many partitions, as the real client batches them (25 to one request): each batch is one entry of ``batches``."""
+        unique = [key for key in dict.fromkeys(keys) if key]
+        for offset in range(0, len(unique), 25):
+            self.batches.append(("index", index, len(unique[offset:offset + 25])))
+        definition = INDEX_DEFINITIONS[index]
+        sort_key = definition.get("sortKey")
+        return {key: copy.deepcopy(sorted(self._partition(index, definition, key), key=lambda row: str(row.get(sort_key) or "")) if sort_key else self._partition(index, definition, key))
+                for key in unique}
+
+    def get_many(self, model: str, record_ids: list[str], extra_fields: str = "") -> dict[str, dict[str, Any]]:
+        """``get_record`` for many ids, as the real client batches them (25 to one request): each batch is one entry of ``batches``."""
+        unique = [record_id for record_id in dict.fromkeys(record_ids) if record_id]
+        for offset in range(0, len(unique), 25):
+            self.batches.append(("get", model, len(unique[offset:offset + 25])))
+        table = self.records.get(model, {})
+        return {record_id: copy.deepcopy(table[record_id]) for record_id in unique if record_id in table}
 
     def iterate_newest_first(self, index: str, key: str, *, sort_before: str | None = None, **_: Any) -> Iterator[dict[str, Any]]:
         definition = INDEX_DEFINITIONS[index]

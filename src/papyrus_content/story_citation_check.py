@@ -2,7 +2,7 @@
 
 An agent does the reading and the judging, and code proves what it can. For every source the draft cites, the agent confirms that the source exists,
 quotes the line in it that supports each passage citing it, and looks for the most primary source there is (an official transcript, a government
-record, the original paper, the organization's own report) in place of a blog or a news write-up. ``papyrus stories check-facts --story LINEAGE``
+record, the original paper, the organization's own report) in place of a blog or a news write-up. ``papyrus stories citations worklist LINEAGE``
 prints the worklist; ``--record FILE`` checks the agent's answers against the draft and against the sources themselves, and only a check that
 passes is recorded on the version (metadata ``citationCheck``) and closes the step. The record is tied to the text it checked by a digest, so any
 change to the text leaves the step open until the check is run again. Code never decides that a source supports a claim: it proves that the quoted
@@ -226,7 +226,7 @@ def worklist(*, lineage: str, version_id: str, version_number: int, body: str, e
                 "sourceKind": None,
                 "primary": None,
                 "primarySearch": None,
-                "sourceTextFile": None,
+                "sourceText": None,
             }
             for key in cited_keys
         },
@@ -312,23 +312,14 @@ def _long_enough_to_show_support(quote: str) -> bool:
     return _letters_and_digits(quote) >= MINIMUM_SUPPORTING_QUOTE_LETTERS
 
 
-def _read_checker_supplied_text(path_text: str, answers_directory: Path | None) -> str:
-    path = Path(path_text).expanduser()
-    if not path.is_absolute() and answers_directory is not None:
-        path = answers_directory / path
-    if not path.is_file():
-        raise CitationCheckError(f"The source text file {path_text!r} does not exist.")
-    return text_of_document_bytes(path.read_bytes())
-
-
 def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, version_number: int, body: str, entries: Mapping[str, Mapping[str, Any]],
-                          read_source: SourceReader | None = None, answers_directory: Path | None = None, checked_by: str, checked_at: str) -> CitationCheckOutcome:
+                          read_source: SourceReader | None = None, checked_by: str, checked_at: str) -> CitationCheckOutcome:
     """Checks an agent's answers against the version's text and against the sources, and returns every finding. Passes only with no finding; the record
     it returns then is what is stored on the version."""
     read_source = read_source or fetch_source_reading
     findings: list[dict[str, str]] = []
     if _text(answers.get("textDigest")) != checked_text_digest(body, entries):
-        findings.append(_finding("story", "stale", f"The answers were made for other text than version {version_number}. Run `papyrus stories check-facts` again for the current version."))
+        findings.append(_finding("story", "stale", f"The answers were made for other text than version {version_number}. Ask for the worklist again (`papyrus stories citations worklist`) for the current version."))
         return CitationCheckOutcome(False, findings)
     passages = cited_passages(body)
     cited_keys = list(dict.fromkeys(key for passage in passages for key in passage.citation_keys))
@@ -352,19 +343,18 @@ def verify_citation_check(answers: Mapping[str, Any], *, version_id: str, versio
         if _text(answer.get("exists")).lower() != EXISTENCE_CONFIRMED:
             findings.append(_finding(scope, "exists", f"The checker has not confirmed the source exists (exists: {EXISTENCE_CONFIRMED}) after opening {address}."))
         reading = read_source(address)
-        supplied_file = _text(answer.get("sourceTextFile"))
+        supplied_text = _text(answer.get("sourceText"))   # the source's text, pasted in, for a site that refuses programs
         read_via, text = None, ""
         if reading.outcome == "read" and reading.text.strip():
             read_via, text = READ_FETCHED, reading.text
         elif reading.outcome == "missing":
             findings.append(_finding(scope, "exists", f"{address} answers {reading.detail}: the source is not there. Find where it lives now, or replace or cut the citation."))
-        if supplied_file and reading.outcome != "missing":
-            supplied_text = _read_checker_supplied_text(supplied_file, answers_directory)
+        if supplied_text and reading.outcome != "missing":
             text = "\n".join(part for part in (text, supplied_text) if part)
             read_via = READ_FETCHED if read_via == READ_FETCHED else READ_FROM_CHECKER_FILE
         if read_via is None and reading.outcome != "missing":
             findings.append(_finding(scope, "readable", f"{address} could not be read by a program ({reading.outcome}{', ' + reading.detail if reading.detail else ''}). "
-                                     "Open it in a browser, save its text, and give the file as sourceTextFile."))
+                                     "Open it in a browser, copy its text, and give it as sourceText."))
         if text:
             source_texts[key] = SourceText([text])
         source_kind = _text(answer.get("sourceKind"))
@@ -485,8 +475,8 @@ def step_note(record: Mapping[str, Any]) -> str:
 
 def resolution(lineage: str) -> str:
     """How to close an open Fact-check step, in the words every refusal uses."""
-    return (f"Run the citation check: `papyrus stories check-facts --story {lineage}` prints the worklist; confirm each source, quote the line that supports "
-            f"each cited passage and look for a more primary source, then `papyrus stories check-facts --story {lineage} --record answers.yaml`. "
+    return (f"Run the citation check: `papyrus stories citations worklist {lineage}` returns the worklist; confirm each source, quote the line that supports "
+            f"each cited passage and look for a more primary source, then record the filled-in answers with `papyrus stories citations record {lineage}` (the answers are its body). "
             "A person can record an exception instead with `papyrus stories steps complete --step fact_check --state skipped --reason <why>`.")
 
 
@@ -498,7 +488,7 @@ def story_version_facts(version: Mapping[str, Any]) -> tuple[dict[str, Any], dic
 
 
 def check_and_record(client, lineage: str, version: Mapping[str, Any], answers: Mapping[str, Any], *, actor: Mapping[str, Any], checked_at: str,
-                     apply: bool = True, answers_directory: Path | None = None, read_source: SourceReader | None = None) -> tuple[CitationCheckOutcome, str | None]:
+                     apply: bool = True, read_source: SourceReader | None = None) -> tuple[CitationCheckOutcome, str | None]:
     """Checks an agent's or a person's answers against a version and, when they pass and ``apply`` is set, records the check on that version and closes the
     ``fact_check`` step if the version is the Story's current one. One path for the command line and for a procedure's tool, so a run that does the check
     records the step it did. Returns the outcome and what happened to the step (None when nothing was recorded)."""
@@ -508,7 +498,7 @@ def check_and_record(client, lineage: str, version: Mapping[str, Any], answers: 
 
     metadata, entries, body, number = story_version_facts(version)
     outcome = verify_citation_check(answers, version_id=version["id"], version_number=number, body=body, entries=entries, read_source=read_source,
-                                    answers_directory=answers_directory, checked_by=str(actor["label"]), checked_at=checked_at)
+                                    checked_by=str(actor["label"]), checked_at=checked_at)
     if not (outcome.passed and apply):
         return outcome, None
     stored = client.get_record("Item", version["id"]) or version
@@ -522,3 +512,4 @@ def check_and_record(client, lineage: str, version: Mapping[str, Any], answers: 
         return outcome, "step done"
     except ChecklistError as error:
         return outcome, f"step not changed: {error}"
+

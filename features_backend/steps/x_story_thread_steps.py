@@ -30,7 +30,8 @@ def live_rows(context):
     return [row for row in x_rows(context) if row["state"] != "superseded"]
 
 
-def write_for(context, caller=PERSON, **arguments):
+def thread_posts(context):
+    """The thread a person writes for the Article: a lead, a post for each picture with a text-only summary after the first, and the closing line with the Article's link."""
     link = post.tagged_link(ORIGIN + load_story(context.backend, context.lineage, addresses=site_addresses(context)).path)
     answer = thread_answer(summary_after=SUMMARY_AFTER_FIRST)
     pictures = thread.illustrations(BODY)
@@ -39,6 +40,11 @@ def write_for(context, caller=PERSON, **arguments):
         posts.append({"text": entry["text"], "kind": "summary", "picture": None} if entry["illustration"] == -1
                      else {"text": entry["text"], "kind": "illustration", "picture": pictures[entry["illustration"]].picture()})
     posts.append({"text": f"{answer['closing']}\n\n{link}", "kind": "link", "picture": None})
+    return posts
+
+
+def write_for(context, caller=PERSON, **arguments):
+    posts = thread_posts(context)
     context.thread_refusal = None
     context.envelope = person_door(context, "announcements_thread_start", {"story": context.lineage, **({"posts": posts} if arguments.get("posts", True) else {}), **({"agent": arguments["agent"]} if arguments.get("agent") else {})}, caller)
     if not context.envelope["ok"]:
@@ -215,3 +221,55 @@ def _skeleton(context):
 @then("the announce agent said the thread is not finished")
 def _not_finished(context):
     assert any("not finished" in note for note in context.last.notes), context.last.notes
+
+
+# --- a thread written after its Story published (a thread goes out at its first complete save, under the publication's review) ---------------------------
+
+
+@given("the publication's review cannot be read where the thread is saved")
+def _policy_unreadable(context):
+    context.policy_unreadable = True
+
+
+@when("the person saves the thread with a text-only summary after the first picture")
+def _person_saves(context):
+    row = context.deliveries.get(context.thread_delivery)
+    context.envelope = person_door(context, "announcements_thread_save", {"delivery": row["id"], "replaces": int(row["version"]), "posts": thread_posts(context)})
+    assert context.envelope["ok"], context.envelope
+
+
+@when('the person moves the thread to "{when}"')
+def _person_moves(context, when):
+    answer = person_door(context, "announcements_schedule", {"delivery": context.thread_delivery, "at": when})
+    assert answer["ok"], answer
+
+
+@then("the thread is a draft that waits for its first complete save")
+def _waits_for_save(context):
+    from papyrus_content.announcements.edit_handlers import WAITS_FOR_SAVE
+
+    row = context.deliveries.get(context.thread_delivery)
+    assert row["state"] == "drafted" and story_thread.is_hand_written(row), row
+    assert context.envelope["result"]["waits"] == WAITS_FOR_SAVE and WAITS_FOR_SAVE in context.envelope["result"]["words"], context.envelope
+
+
+@then("the X Delivery is ready under the review the publication's policy gives")
+def _ready_under_policy(context):
+    from papyrus_content.announcements.review_policy import choose
+    from x_article_thread_steps import thread_policy
+
+    row = context.deliveries.get(live_rows(context)[0]["id"])
+    expected = choose(thread_policy(context), channel=story_thread.CHANNEL, kind=story_thread.STORY_PUBLISHED)
+    assert row["state"] == "ready", row
+    assert (row["approval"], row["approvalPolicy"]) == (expected.approval, expected.policy), (row["approval"], row["approvalPolicy"], expected)
+
+
+@then("the X Delivery waits for a person to release it")
+def _waits_for_person(context):
+    row = context.deliveries.get(live_rows(context)[0]["id"])
+    assert row["approval"] == "hard" and row["approvalPolicy"] != story_thread.AWAITING_POLICY, row
+
+
+@then('the thread start says "{words}"')
+def _start_says(context, words):
+    assert context.envelope["ok"] and words in context.envelope["result"]["words"], context.envelope

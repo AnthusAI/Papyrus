@@ -1,6 +1,7 @@
 """The agent-policy function's decision: who may change the agent policy, and the change.
 
-The caller must be an admin whose token was issued to a person-only app client (``actor_identity.credential_is_person``). Answers ``{"ok": true, "version", "document"}``
+The caller must be an admin whose token was issued to a person-only app client (``actor_identity.credential_is_person``), or a person on the site's own CLI client who
+says so (``actor_identity.credential_is_signed_in_cli`` and ``actorKind: person``; the version then records "<who> via cli"). Answers ``{"ok": true, "version", "document"}``
 or ``{"ok": false, "error": code, "message": words}``.
 
 It is also the newsroom console's door to the rung board (``agents_rungs``, ``agents_set_rung``: ``console_rungs``) and to the announcement review (``announcements_review_show`` and ``announcements_review_set``, PPY-e2829f): the review is the ``announce``
@@ -12,7 +13,7 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
-from papyrus_content.actor_identity import credential_is_person
+from papyrus_content.actor_identity import credential_is_person, credential_is_signed_in_cli
 from papyrus_content.images.handlers import Caller
 from papyrus_content.tenancy import TenantError, validate_tenant_id
 
@@ -57,14 +58,21 @@ def handle(event: dict[str, Any], store: AgentPolicyStore, environ: Mapping[str,
     claims = identity.get("claims") or {}
     if "admin" not in groups:
         return refusal("not_authorized", "Only an admin changes the agent policy.")
-    if not credential_is_person(claims, environ):
-        return refusal("human_required", "Only a person signed in to the console changes the agent policy. This credential is not one. Nothing was saved.")
     try:
         raw = (event.get("arguments") or {}).get("input")
         request = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError as error:
+        return refusal("invalid_input", str(error))
+    # A person on the console's client is a person. A person on the site's own CLI client is one too, but only when the command line positively says a person typed it
+    # (actor_identity.actor_kind: an interactive terminal and no agent runtime); any other client, an MCP agent's among them, never is.
+    via_cli = not credential_is_person(claims, environ) and isinstance(request, dict) and request.get("actorKind") == "person" and credential_is_signed_in_cli(identity, environ)
+    if not via_cli and not credential_is_person(claims, environ):
+        return refusal("human_required", "Only a person signed in to the console changes the agent policy. This credential is not one. Nothing was saved.")
+    try:
         if not isinstance(request, dict):
             return refusal("invalid_input", "The request input must be a JSON object.")
-        caller = Caller(kind="person", subject=str(claims.get("email") or identity.get("username") or "console")[:100], is_admin=True)
+        who = str(claims.get("email") or identity.get("username") or "console")[:100]
+        caller = Caller(kind="person", subject=f"{who[:92]} via cli" if via_cli else who, is_admin=True)
         if request.get("op") in ANNOUNCEMENT_REVIEW_OPERATIONS:
             return announcement_review(store, site_tenant_id, caller, request)
         if request.get("op") in ANNOUNCEMENT_LIST_OPERATIONS:

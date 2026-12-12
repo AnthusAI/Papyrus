@@ -120,6 +120,12 @@ class StaffStoryCommands:
             raise _tools().InvalidArgument(_remote(first.get("message"), "The step was not changed."))
         return answer
 
+    def story_citation_worklist(self, principal, *, lineageId, version=None) -> dict:
+        return self._story_operation(principal, "citation_worklist", {"lineageId": lineageId, "version": version})
+
+    def story_record_citation_check(self, principal, *, lineageId, body, version=None) -> dict:
+        return self._story_operation(principal, "record_citation_check", {"lineageId": lineageId, "answers": body, "version": version})
+
     def story_link_reference(self, principal, *, lineageId, reference, role, note=None, citationKey=None) -> dict:
         return self._story_operation(principal, "link_reference", {"lineageId": lineageId, "reference": reference, "role": role, "note": note, "citationKey": citationKey})
 

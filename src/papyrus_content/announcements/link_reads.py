@@ -30,5 +30,15 @@ def announcements_of_story(client, lineage_id: str) -> list[dict[str, Any]]:
 
 def stories_of_announcement(client, announcement_id: str) -> list[dict[str, Any]]:
     """The Stories an Announcement is about, from the subject-state index."""
-    rows = client.list_by_index(BY_SUBJECT, f"{ANNOUNCEMENT_KIND}#{announcement_id}#{CURRENT}")
+    rows = client.list_by_index(BY_SUBJECT, _subject_key(announcement_id))
     return [row for row in rows if row.get("predicate") == ANNOUNCES]
+
+
+def stories_of_announcements(client, announcement_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+    """``stories_of_announcement`` for a page of Announcements, read in batched requests (``index_many``: 25 partitions to one request), not one request each."""
+    found = client.index_many(BY_SUBJECT, [_subject_key(announcement_id) for announcement_id in announcement_ids])
+    return {announcement_id: [row for row in found.get(_subject_key(announcement_id), []) if row.get("predicate") == ANNOUNCES] for announcement_id in announcement_ids}
+
+
+def _subject_key(announcement_id: str) -> str:
+    return f"{ANNOUNCEMENT_KIND}#{announcement_id}#{CURRENT}"
