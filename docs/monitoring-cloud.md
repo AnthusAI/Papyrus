@@ -718,6 +718,15 @@ and delivery keep their shape. A story takes one Cyclotron job instead of one pe
   Other publications' receipts in the same answer are kept on the route.
 - `run_busy` and 503 defer exactly as for a single decide (non-consuming refusals bump `attempt`, giving a new request id).
 - A single remaining binding, and backfill of parked items, use the per-publication `decide`.
+- **Redecide (operator task).** A story decided for a publication under an earlier run leaves the current run with no decision for it, so the
+  editors' votes on its Reference count as `compared` 0 when the run retrains. `{"task":"redecide","monitorId":"hn","publicationId":"anth-us","sourceIds":["..."]}`
+  (1 to 100 source ids of that monitor; its own per-publication lock) sends the per-publication `decide` for those stories to that one binding under the
+  current run and binding revision, with the same request id rules as above (a repeat is the same request and sends nothing). It never touches the story's
+  `ROUTE#` row, its delivery or the Reference's curation: the answer is kept in `REDECIDE#<pub>#<runId>#<bindingRevision>#<sourceId>#<rev>`, no Decision Ready
+  pointer is written (the call polls the job itself; run it again to resume one still running), and a story whose own decision was made under the current run
+  and binding is skipped (`alreadyHeld`). When the story's Reference was delivered to that publication, its `DELIV#` row gets `redecidedRunId`, and the next
+  feedback pass sends the editor's vote again under a new request id (`redecided:<runId>` joins the id's inputs), so the run files the vote against the new
+  decision. It refuses a held monitor. The task returns `decided`, `alreadyHeld`, `notFound`, `failed` (per source id) and `posted`.
 
 The per-publication `requestId` is `sha256(accountId \n runId \n publicationId@bindingRevision \n itemId \n fingerprint)`.
 Both it and the combined id are identical in dry-run and live, so flipping to live cannot duplicate a decision.
