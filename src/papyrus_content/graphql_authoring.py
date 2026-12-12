@@ -504,6 +504,7 @@ mutation AbortModelAttachmentUpload(
 }
 """
 
+DOWNLOAD_SLOT_FIELDS = "ok attachmentId method downloadUrl storagePath mediaType byteSize expiresAt requiredHeaders"
 CREATE_MODEL_ATTACHMENT_DOWNLOAD_MUTATION = """
 mutation CreateModelAttachmentDownload($attachmentId: ID!) {
   createModelAttachmentDownload(attachmentId: $attachmentId) {
@@ -1444,9 +1445,12 @@ class PapyrusGraphQLAuthoringClient:
         by_id = {row["id"]: row for row in rows if row.get("id")}
         return {record_id: by_id[record_id] for record_id in unique_ids if record_id in by_id}
 
-    def get_many(self, model_name: str, record_ids: list[str]) -> dict[str, dict[str, Any]]:
-        """`get_record` for many ids with the same result (`{id: row}`, a missing or foreign-tenant row left out), 25 ids to one request."""
+    def get_many(self, model_name: str, record_ids: list[str], extra_fields: str = "") -> dict[str, dict[str, Any]]:
+        """`get_record` for many ids with the same result (`{id: row}`, a missing or foreign-tenant row left out), 25 ids to one request.
+        ``extra_fields`` are further fields of the model to select with each row, as ``get_record_with_fields`` selects them for one."""
         definition = GET_DEFINITIONS[model_name]
+        if extra_fields:
+            definition = {**definition, "fields": f"{definition['fields']} {extra_fields}"}
         unique_ids = [record_id for record_id in dict.fromkeys(record_ids) if record_id]
         resolved: dict[str, dict[str, Any]] = {}
         for offset in range(0, len(unique_ids), ALIAS_BATCH_SIZE):
@@ -1809,14 +1813,30 @@ class PapyrusGraphQLAuthoringClient:
 
     def create_model_attachment_download(self, attachment_id: str) -> dict[str, Any]:
         result = self.graphql(CREATE_MODEL_ATTACHMENT_DOWNLOAD_MUTATION, {"attachmentId": attachment_id})
-        slot = result.get("createModelAttachmentDownload") or {}
-        headers = slot.get("requiredHeaders")
-        if isinstance(headers, str):
-            try:
-                slot["requiredHeaders"] = json.loads(headers)
-            except json.JSONDecodeError:
-                slot["requiredHeaders"] = {}
-        return slot
+        return _download_slot(result.get("createModelAttachmentDownload") or {})
+
+    def create_model_attachment_downloads(self, attachment_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """``create_model_attachment_download`` for many attachments (``{id: slot}``), 25 to one request: the same field, aliased, so ten downloads are one round trip."""
+        ids = [attachment_id for attachment_id in dict.fromkeys(attachment_ids) if attachment_id]
+        slots: dict[str, dict[str, Any]] = {}
+        for offset in range(0, len(ids), ALIAS_BATCH_SIZE):
+            chunk = ids[offset:offset + ALIAS_BATCH_SIZE]
+            variables = ", ".join(f"$k{index}: ID!" for index in range(len(chunk)))
+            fields = "\n".join(f"  r{index}: createModelAttachmentDownload(attachmentId: $k{index}) {{ {DOWNLOAD_SLOT_FIELDS} }}" for index in range(len(chunk)))
+            result = self.graphql(f"mutation BatchCreateModelAttachmentDownload({variables}) {{\n{fields}\n}}", {f"k{index}": value for index, value in enumerate(chunk)})
+            for index, attachment_id in enumerate(chunk):
+                slots[attachment_id] = _download_slot(result.get(f"r{index}") or {})
+        return slots
+
+
+def _download_slot(slot: dict[str, Any]) -> dict[str, Any]:
+    headers = slot.get("requiredHeaders")
+    if isinstance(headers, str):
+        try:
+            slot["requiredHeaders"] = json.loads(headers)
+        except json.JSONDecodeError:
+            slot["requiredHeaders"] = {}
+    return slot
 
 
 def create_authoring_client(tenant_id: str | None = None, *, site_tenant: bool = True) -> tuple[PapyrusGraphQLAuthoringClient, dict[str, Any]]:
