@@ -16,6 +16,8 @@
 * ``emptyPeriod`` is for a periodic list: ``nothing`` (the default: a period with no qualifying item and nothing a person wrote sends nothing and says so) or ``draft_only``
   (the period's draft is made for a person to fill, and goes only if a person adds words and the rung allows). An every-item list has no period, so it names none.
   No placeholder issue is ever sent.
+* ``quietHours`` (optional, an every-item list only) is ``{"from": "22:00", "until": "07:00", "timeZone": "America/New_York"}``: local hours in which nothing is sent to the list. A message that is
+  ready inside them waits (``waitingFor: quiet hours``) and goes when they end (``quiet_hours.py``). The window may cross midnight. Empty by default: with none, messages go at once.
 * ``rung`` is optional. It can only narrow what the site's agent policy allows (``announce.effective_rung``).
 * ``family`` (optional) names the cadence family: lists that carry the same items at different cadences (every item, daily summary) share one, and a reader holds at most
   one list of a family at a time (slice N2, ``family.py``). A list that names none is its own family, which is how a curated weekly newsletter stays unaffected by a
@@ -45,7 +47,7 @@ LIST_ID = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 AGENT_ID = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 CLOCK = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 TEMPLATE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
-LIST_FIELDS = {"name", "cadence", "sendAt", "timeZone", "rule", "requireReviewedSource", "workingDocument", "template", "agent", "rung", "emptyPeriod", "family", "issueType"}
+LIST_FIELDS = {"name", "cadence", "sendAt", "timeZone", "rule", "requireReviewedSource", "workingDocument", "template", "agent", "rung", "emptyPeriod", "family", "issueType", "quietHours"}
 RULE_FIELDS = {"sections", "types", "tags", "minStars"}
 
 EMPTY_DOCUMENT: dict[str, Any] = {"schemaVersion": SCHEMA_VERSION, "lists": {}}
@@ -104,6 +106,21 @@ def _send_at(value: Any, cadence: str, where: str) -> dict[str, str]:
     return {"time": time}
 
 
+def _quiet_hours(value: Any, where: str) -> dict[str, str]:
+    if not isinstance(value, dict) or set(value) != {"from", "until", "timeZone"}:
+        raise _invalid(f"{where} names from, until and timeZone, such as from 22:00, until 07:00 in America/New_York.")
+    for edge in ("from", "until"):
+        if not isinstance(value[edge], str) or not CLOCK.match(value[edge]):
+            raise _invalid(f"{where}.{edge} must be a local time of day such as 22:00 (24 hours).")
+    if value["from"] == value["until"]:
+        raise _invalid(f"{where} starts and ends at the same time, which would be all day or none: name two different times.")
+    try:
+        ZoneInfo(value["timeZone"])
+    except (ZoneInfoNotFoundError, ValueError, TypeError, OSError):
+        raise _invalid(f"{where}.timeZone must be a time zone name such as America/New_York.") from None
+    return {"from": value["from"], "until": value["until"], "timeZone": value["timeZone"]}
+
+
 def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
     """One list's settings as they are stored, or a refusal in plain words."""
     if not isinstance(list_id, str) or not LIST_ID.match(list_id):
@@ -137,6 +154,10 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
         raise _invalid(f"{where} is an every-item list, which has no period, so it names no emptyPeriod.")
     elif "sendAt" in entry or "timeZone" in entry:
         raise _invalid(f"{where} is an every-item list, so it names no sendAt or timeZone: it is woken by a page going live or a rating changing, not by a clock.")
+    if "quietHours" in entry:
+        if cadence != "each":
+            raise _invalid(f"{where}.quietHours is for an every-item list: a periodic list sends at its own time.")
+        stored["quietHours"] = _quiet_hours(entry["quietHours"], f"{where}.quietHours")
     review = entry.get("requireReviewedSource", False)
     if not isinstance(review, bool):
         raise _invalid(f"{where}.requireReviewedSource must be true or false.")
