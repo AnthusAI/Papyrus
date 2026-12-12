@@ -209,7 +209,7 @@ PUBLISHED_MEDIA_ASSET_FIELDS = (
     "id sourceMediaAssetId tenantId publishedItemId sourceItemId itemLineageId type role sortKey storagePath externalUrl alt "
     "caption credit width height aspectRatio focalX focalY minHeight preferredHeight maxHeight crop wrapsText metadata"
 )
-PUBLIC_ID_CLAIM_FIELDS = "id tenantId publicId languageGroupId itemLineageId claimedAt"
+PUBLIC_ID_CLAIM_FIELDS = "id tenantId publicId languageGroupId itemLineageId claimedAt legacyPaths"
 ITEM_TAG_FIELDS = "id itemId tagId itemType itemStatus tagSlug publishedAt"
 TAG_FIELDS = "id slug label type description"
 SEMANTIC_NODE_FIELDS = (

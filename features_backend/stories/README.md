@@ -103,6 +103,7 @@ Review requests and approval gates put a person in the path where a site wants o
 - [The human review stamp is read from the lineage being published](story-review-stamp.feature)
 - [The reviewer of a published version is on the published record](published-reviewer.feature)
 - [A site can require a person's approval before anything publishes](publish-approval-gate.feature)
+- [An agent's change to a live Story waits for a person](live-story-change-approval.feature)
 - [A publish request works for a Story that was never saved](publish-request-never-saved.feature)
 - [A publish refused by the checklist says so in a way a script can read](publish-checklist-open.feature)
 

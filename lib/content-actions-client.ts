@@ -175,8 +175,9 @@ export function createContentActionsClient(transport: ContentActionsTransport) {
     async saveItemDraft(input: SaveItemDraftInput): Promise<SaveItemDraftResult> {
       return parseActionResponse(await transport.mutations.saveItemDraft({ input: JSON.stringify(input) }, USER_POOL));
     },
-    async publishItem(id: string): Promise<PublishItemResult> {
-      return parseActionResponse(await transport.mutations.publishItem({ input: JSON.stringify({ id }) }, USER_POOL));
+    /** `approvedRequestId` carries out a person's approval of a publish-gate review request: the function publishes only the very version it names. */
+    async publishItem(id: string, approvedRequestId?: string): Promise<PublishItemResult> {
+      return parseActionResponse(await transport.mutations.publishItem({ input: JSON.stringify(approvedRequestId ? { id, approvedRequestId } : { id }) }, USER_POOL));
     },
     async correctReferenceCapture(input: CorrectReferenceCaptureInput): Promise<CorrectReferenceCaptureResult> {
       return parseActionResponse(await transport.mutations.correctReferenceCapture({ input: JSON.stringify(input) }, USER_POOL));
@@ -210,8 +211,8 @@ export function createContentActionsClient(transport: ContentActionsTransport) {
       const { preview: _preview, ...sent } = input;
       return parseActionResponse(await transport.mutations.createStoryFromReference({ input: JSON.stringify(sent) }, USER_POOL));
     },
-    async unpublishItem(id: string): Promise<UnpublishItemResult> {
-      return parseActionResponse(await transport.mutations.unpublishItem({ input: JSON.stringify({ id }) }, USER_POOL));
+    async unpublishItem(id: string, approvedRequestId?: string): Promise<UnpublishItemResult> {
+      return parseActionResponse(await transport.mutations.unpublishItem({ input: JSON.stringify(approvedRequestId ? { id, approvedRequestId } : { id }) }, USER_POOL));
     },
   };
 }
@@ -227,7 +228,7 @@ function contentActionsClient() {
 
 export const deriveMarkus = (input: DeriveMarkusInput) => contentActionsClient().deriveMarkus(input);
 export const saveItemDraft = (input: SaveItemDraftInput) => contentActionsClient().saveItemDraft(input);
-export const publishItem = (id: string) => contentActionsClient().publishItem(id);
+export const publishItem = (id: string, approvedRequestId?: string) => contentActionsClient().publishItem(id, approvedRequestId);
 export const createStoryFromReference = (input: CreateStoryFromReferenceInput) => contentActionsClient().createStoryFromReference(input);
 export const moveStoryStage = (input: MoveStoryStageInput) => contentActionsClient().moveStoryStage(input);
 export const scheduleStory = (input: ScheduleStoryInput) => contentActionsClient().scheduleStory(input);
@@ -235,6 +236,6 @@ export const scheduleList = (input: { storyLineageId: string }) => contentAction
 export const scheduleSuggest = (input: { storyLineageId?: string }) => contentActionsClient().scheduleSuggest(input);
 export const scheduleZone = () => contentActionsClient().scheduleZone();
 export const setStoryStep = (input: SetStoryStepInput) => contentActionsClient().setStoryStep(input);
-export const unpublishItem = (id: string) => contentActionsClient().unpublishItem(id);
+export const unpublishItem = (id: string, approvedRequestId?: string) => contentActionsClient().unpublishItem(id, approvedRequestId);
 
 export const correctReferenceCapture = (input: CorrectReferenceCaptureInput) => contentActionsClient().correctReferenceCapture(input);

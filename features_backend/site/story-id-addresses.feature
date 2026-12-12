@@ -121,27 +121,66 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     And the id site page "articles/the-sound/index.html" is canonical to "/articles/the-sound/"
     And every stored page of the site is the same as for a site that names no address
 
-  Scenario: Switching a site to id addresses deletes the old pages without any redirect
+  Scenario: At the switch a Story published before it keeps a real page at its old address; every other old address is gone, with no redirect
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
     And the English articles "story-01" to "story-12" are published
     And the English article "the-sound" is published with the alias "/old/the-sound/"
     And its Spanish edition "el-sonido" is published
     And the English article "the-other" is published
     And the English article "the-other" is renamed to "the-other-renamed"
-    When the site now addresses its Stories by "id"
+    When the public id claims are claimed and the pre-switch addresses are recorded
+    And the site now addresses its Stories by "id"
     Then the projection is not refused
     And the id site stores the page "articles/8100ac59/index.html"
-    And the id site no longer stores the page "articles/the-sound/index.html"
-    And the id site no longer stores the page "articles/the-sound/index.md"
-    And the id site no longer stores the page "es/articles/el-sonido/index.html"
-    And the id site no longer stores the page "articles/the-other/index.html"
-    And the old address "/articles/the-sound/" is not found
-    And the old address "/articles/the-sound/index.md" is not found
-    And the old address "/old/the-sound/" is not found
-    And the old address "/es/articles/el-sonido/" is not found
+    And the old page "articles/the-sound/index.html" is the same page as "articles/8100ac59/index.html"
+    And the old page "articles/the-sound/index.md" is the same page as "articles/8100ac59/index.md"
+    And the old page "es/articles/el-sonido/index.html" is the same page as "es/articles/8100ac59/index.html"
+    And the id site page "articles/the-sound/index.html" is canonical to "/articles/8100ac59/the-sound/"
+    And the old page "articles/the-other-renamed/index.html" is still served
     And the old address "/articles/the-other/" is not found
+    And the old address "/old/the-sound/" is not found
+    And no id site sitemap lists "/articles/the-sound/"
+    And no id site sitemap lists "/es/articles/el-sonido/"
+    And the id site RSS feed does not link to "/articles/the-sound/"
     And the new address "/articles/8100ac59/the-sound/" is served by the page "articles/8100ac59/index.html"
     And no key other than pages and state was written
+
+  Scenario: A pre-switch Story's old page follows every later publish, and a slug edit adds no old-style page
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
+    And the English article "the-sound" is published
+    When the public id claims are claimed and the pre-switch addresses are recorded
+    And the site now addresses its Stories by "id"
+    And the English article "the-sound" is published again with the slug "the-sound-now"
+    Then the old page "articles/the-sound/index.html" is the same page as "articles/8100ac59/index.html"
+    And the id site page "articles/the-sound/index.html" is canonical to "/articles/8100ac59/the-sound-now/"
+    And the old address "/articles/the-sound-now/" is not found
+
+  Scenario: A Story first published after the switch has no slug-only page
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
+    And the English article "the-sound" is published
+    When the public id claims are claimed and the pre-switch addresses are recorded
+    And the site now addresses its Stories by "id"
+    And the English article "fresh" is published
+    Then the id site stores the page "articles/d098ab5e/index.html"
+    And the old address "/articles/fresh/" is not found
+
+  Scenario: Taking a pre-switch Story down removes its old page with its id page
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
+    And the English article "the-sound" is published
+    When the public id claims are claimed and the pre-switch addresses are recorded
+    And the site now addresses its Stories by "id"
+    And the English article "the-sound" is taken down
+    Then the old address "/articles/the-sound/" is not found
+
+  Scenario: The pre-switch addresses are recorded once, and only for Stories that hold a claim
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug
+    And the English article "the-sound" is published
+    When the pre-switch addresses are recorded
+    Then recording them is refused saying to run the claims backfill first
+    When the public id claims are claimed and the pre-switch addresses are recorded
+    Then the claim of "8100ac59" records the old page "articles/the-sound/index.html" for "en"
+    When the pre-switch addresses are recorded
+    Then recording them is refused saying the set is frozen
 
   Scenario: The deploy render reports no redirect counts
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by slug

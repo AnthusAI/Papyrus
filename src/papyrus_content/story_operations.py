@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Callable
 
+from .console_links import story_newsroom_path
+
 STALE_VERSION = "stale_version"
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LIFECYCLE_STAGES = {"published": "stories publish", "spiked": "stories spike", "retired": "stories retire"}
@@ -332,7 +334,7 @@ def _create(client: Any, arguments: dict, caller: Caller, services: Services) ->
     item = create_story(client, title=arguments["title"], section_key=arguments.get("section"), stage=arguments.get("stage") or "idea",
                         summary=arguments.get("summary"), actor=caller.actor, item_type=item_type, now=_now(services))
     lineage = item["lineageId"]
-    answer: dict[str, Any] = {"lineageId": lineage, "versionId": item["id"], "revision": _revision_after(client, item["id"])}
+    answer: dict[str, Any] = {"lineageId": lineage, "versionId": item["id"], "revision": _revision_after(client, item["id"]), "newsroomPath": story_newsroom_path(item)}
     if arguments.get("reference"):
         try:
             link = link_reference_to_story(client, lineage, arguments["reference"], role="based_on", actor=caller.actor, story=item)
@@ -426,7 +428,8 @@ def _update(client: Any, arguments: dict, caller: Caller, services: Services) ->
                                 change_reason=arguments.get("reason") or "metadata updated", item_type=item_type, overrides=overrides,
                                 expected_current_id=row["id"], atomic_persist=persist, now=_now(services))
     published = _is_published(client, lineage)
-    answer = {"changed": True, "lineageId": lineage, "versionId": record["id"], "versionNumber": record["versionNumber"], "revision": _revision_after(client, record["id"])}
+    answer = {"changed": True, "lineageId": lineage, "versionId": record["id"], "versionNumber": record["versionNumber"], "revision": _revision_after(client, record["id"]),
+              "newsroomPath": story_newsroom_path(record)}
     if published and ("slug" in overrides and overrides["slug"] != row.get("slug") or section != row.get("section") or item_type):
         from .story_types import stories_addressed_by_id
 
@@ -490,6 +493,10 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     if arguments.get("dryRun"):
         return {"lineageId": lineage, "applied": False, "scheduled": plan.scheduled,
                 "changes": [{"label": label, "text": text} for label, text in plan.changes]}
+    if plan.live_id:
+        from .publish_gate import ensure_unpublish_approval
+
+        ensure_unpublish_approval(client, client.get_record("Item", plan.live_id) or {"id": plan.live_id}, actor=caller.actor)   # before anything is written
     if plan.scheduled:
         services.schedule(client).clear_through(plan.lineage_id, None)
     apply_retire(client, plan, actor=caller.actor, now=_now(services))
@@ -502,20 +509,13 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
 
 
 def _publish(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
-    from .publish_gate import APPROVAL_REQUIRED
-    from .publishing import PublishError
-
     lineage = arguments["lineageId"]
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"])
     approver = caller.person if caller.lane == "newsroom-session" else None   # only a person at the Newsroom approves; a CLI or agent session never approves itself
-    try:
-        publish_arguments = {"id": row["id"], "async": True}
-        publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel") if key in arguments})
-        result = services.publish(publish_arguments, caller.actor, approver)
-    except PublishError as error:
-        if error.code == APPROVAL_REQUIRED:
-            raise Refused("approval-required", f"A person must approve this version: papyrus stories request-publish {lineage} --version-id {row['id']}") from error
-        raise
+    publish_arguments = {"id": row["id"], "async": True}
+    publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel") if key in arguments})
+    # A refusal of the gate (approval-required, approval-rejected) is the gate's own words with the review request it filed (publish_gate.py), as is.
+    result = services.publish(publish_arguments, caller.actor, approver)
     return {key: value for key, value in result.items() if key != "ok"} | {"lineageId": lineage, "versionId": row["id"]}
 
 

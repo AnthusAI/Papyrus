@@ -503,6 +503,11 @@ class FakeCloudFormationClient:
         }
         return {"Stacks": [{"Outputs": [{"OutputKey": k, "OutputValue": v} for k, v in outputs.items()]}]}
 
+    def list_stack_resources(self, StackName: str, NextToken: str | None = None) -> dict:
+        """The source's hold is read from its stack's tables and buckets (newsroom_hold_aws); this stack lists none."""
+        self.session.calls.append(("cloudformation", "list_stack_resources"))
+        return {"StackResourceSummaries": []}
+
 
 class FakeSession:
     def __init__(self, account: str, access_key: str, appsync_endpoint: str, bucket: str) -> None:
@@ -993,3 +998,34 @@ def selection_keys_only(context, keys: str) -> None:
 @then('the prefixes are "{prefixes}" and there are no keys')
 def selection_default(context, prefixes: str) -> None:
     assert context.selection == ([prefixes], []), context.selection
+
+
+@given("a source session and a target session in different accounts")
+def sessions_in_two_accounts(context) -> None:
+    make_sessions(context)
+
+
+@when("I run a dry run of copy-backend as JSON")
+def run_json_dry_run(context) -> None:
+    output = run_command(context, COMMAND_BASE)
+    assert context.command_error is None, context.command_error
+    context.command_plan = json.loads(output)
+
+
+@when("I run a dry run of copy-backend as text")
+def run_text_dry_run(context) -> None:
+    context.command_text = run_command(context, [flag for flag in COMMAND_BASE if flag != "--json"])
+    assert context.command_error is None, context.command_error
+
+
+@then("the second line of its output says whether the source newsroom is on hold")
+def text_names_hold(context) -> None:
+    lines = context.command_text.splitlines()
+    assert lines[0].startswith("content copy-backend (dry run, nothing written)"), lines[:2]
+    assert lines[1].startswith("source newsroom: hold state unknown (") and lines[1].endswith("writes may land after this copy"), lines[1]
+
+
+@then("the plan's JSON carries the source hold state")
+def json_names_hold(context) -> None:
+    hold = context.command_plan["sourceHold"]
+    assert hold["state"] == "unknown" and hold["since"] is None and hold["reason"], hold

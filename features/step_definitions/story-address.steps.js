@@ -1,0 +1,24 @@
+const path = require("node:path");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const { Given, When, Then } = require("@cucumber/cucumber");
+
+const root = path.resolve(__dirname, "../..");
+const run = (script, ...args) => promisify(execFile)(process.execPath, ["--import", "tsx", script, ...args], { cwd: root, maxBuffer: 8 * 1024 * 1024 });
+
+Given("a Story with one version in the local preview", function () {});
+Given("a site whose claims and Stories are in a fake data API", function () {});
+for (const when of [
+  "the editor opens its newsroom address",
+  "a second version is saved and the editor opens the Story's newsroom address and then the link of version 1",
+  "the editor opens the newsroom address of an id no Story holds",
+]) When(when, function () {});
+
+// Each outcome runs the named scenario of scripts/test-story-address-ui.ts (a real browser over the local-preview data) or the resolver test.
+const outcomes = {
+  "the Story opens and its link to share is its newsroom address": ["scripts/test-story-address-ui.ts", "current_version"],
+  "the address opens the second version, and version 1's page says a newer version exists and links to the current one": ["scripts/test-story-address-ui.ts", "newer_version"],
+  "the page says no Story has that id and opens no editor": ["scripts/test-story-address-ui.ts", "unknown_id"],
+  "the claim names the Story, a language picks its translation, a version number picks that version, and an unknown id or version is a plain not-found": ["scripts/test-story-address-resolve.ts"],
+};
+for (const [outcome, command] of Object.entries(outcomes)) Then(outcome, { timeout: 120000 }, async function () { await run(...command); });

@@ -16,9 +16,14 @@ on:
 
 # A newer push to the same pull request or branch makes the older run moot. Inside a reusable call github.workflow is the caller's name, so the
 # copy that release.yml and stack-deploy.yml call never cancels, or is cancelled by, the copy this workflow's own push trigger starts.
+#
+# Except on a pull request into main (the release pull request, whose head is develop): other sessions push board-only commits to develop
+# every few minutes, and each one used to cancel the release pull request's run, so ts and python never finished there (PPY-173f00).
+# There a newer push waits for the running run instead of cancelling it; since the reuse key leaves out project/ (reuse_green_tests.py),
+# the waiting run then reuses that green run at once when only the board changed.
 concurrency:
   group: tests-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.base_ref != 'main' }}
 
 permissions:
   contents: read
@@ -178,13 +183,18 @@ jobs:
 
   ts:
     needs: [reuse, ts-check, ts-build, ts-misc, ts-test]
-    if: ${{ !cancelled() && needs.reuse.result == 'success' && needs.reuse.outputs.reused != 'true' }}
+    # Never skipped (PPY-173f00): GitHub counts a skipped check as passing a required one, so a failed `reuse` used to skip this job
+    # and pass the ruleset with nothing tested. It passes only when every job passed or `reuse` succeeded and vouched for an earlier green run.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
-      - name: Every ts job passed
+      - name: Every ts job passed, or an earlier green run on the same code tree was reused
         env:
+          REUSE: ${{ needs.reuse.result }}
+          REUSED: ${{ needs.reuse.outputs.reused }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
+          if [ "$REUSE" = success ] && [ "$REUSED" = true ]; then echo "Reused an earlier green run on the same code tree (see the reuse job's summary)."; exit 0; fi
           echo "$RESULTS"
           for r in $RESULTS; do [ "$r" = success ] || { echo "a ts job did not succeed: $r"; exit 1; }; done
 
@@ -266,12 +276,17 @@ jobs:
 
   python:
     needs: [reuse, python-checks, python-unit, python-behave]
-    if: ${{ !cancelled() && needs.reuse.result == 'success' && needs.reuse.outputs.reused != 'true' }}
+    # Never skipped (PPY-173f00): GitHub counts a skipped check as passing a required one, so a failed `reuse` used to skip this job
+    # and pass the ruleset with nothing tested. It passes only when every job passed or `reuse` succeeded and vouched for an earlier green run.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
-      - name: Every python job passed
+      - name: Every python job passed, or an earlier green run on the same code tree was reused
         env:
+          REUSE: ${{ needs.reuse.result }}
+          REUSED: ${{ needs.reuse.outputs.reused }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
+          if [ "$REUSE" = success ] && [ "$REUSED" = true ]; then echo "Reused an earlier green run on the same code tree (see the reuse job's summary)."; exit 0; fi
           echo "$RESULTS"
           for r in $RESULTS; do [ "$r" = success ] || { echo "a python job did not succeed: $r"; exit 1; }; done

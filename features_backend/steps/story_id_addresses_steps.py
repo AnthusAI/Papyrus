@@ -31,7 +31,7 @@ from papyrus_content.projection.source import PublishedContentSource  # noqa: E4
 from papyrus_content.projection.standard.projector import StandardMarkusProjector  # noqa: E402
 from papyrus_content import public_id_claims  # noqa: E402
 from papyrus_content.publishing import ItemFields, PublishError, project_item_to_published, publish_item, save_item  # noqa: E402
-from papyrus_content.story_public_id import PublicIdError  # noqa: E402
+from papyrus_content.story_public_id import PublicIdError, public_id_for  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402
 from projection_fixtures import RecordingWriter  # noqa: E402
 
@@ -103,7 +103,10 @@ class IdSite:
                 "language": language, "languageGroupId": group or lineage, "contentHash": f"{slug}-{language}-{self.versions[lineage]}",
                 "metadata": metadata, "bodyMarkus": f"{title}.\n" if body is None else body}
         self.client.tables.setdefault("Item", {})[item_id] = item
-        published, _media = project_item_to_published(item, [], published_at=NOW, version_published_at=NOW, version_published_by="t", version_number=self.versions[lineage])
+        # As publish_item does: the claim's frozen pre-switch pages ride on the published row (public_id_claims.LEGACY_PATHS_KEY).
+        claim = self.client.tables.get("PublicIdClaim", {}).get(public_id_for(group or lineage, pinned))
+        published, _media = project_item_to_published(item, [], published_at=NOW, version_published_at=NOW, version_published_by="t", version_number=self.versions[lineage],
+                                                      legacy_paths=public_id_claims.legacy_paths_of(claim))
         self.client.tables.setdefault("PublishedItem", {})[published["id"]] = published
 
     def project(self, item_id: str):
@@ -165,6 +168,7 @@ def step_unsaid_site(context):
 
 
 @given('the English article "{slug}" is published')
+@when('the English article "{slug}" is published')
 def step_english(context, slug):
     site = _built(context)
     site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}")
@@ -1066,3 +1070,65 @@ def step_ten_edits_deleted_nothing(context):
 @then("the site stores the same pages as before")
 def step_same_pages(context):
     assert _site(context).keys() == context.keys_before, sorted(set(_site(context).keys()) ^ set(context.keys_before))
+
+
+# ------------------------------------------------------------------ pre-switch pages (Ryan, 2026-12-11)
+
+@when("the pre-switch addresses are recorded")
+def step_record_pre_switch(context):
+    site = _site(context)
+    context.pre_switch_refusal = None
+    try:
+        context.pre_switch = public_id_claims.run_record_pre_switch(site.client, site.context.projector, apply=True)
+    except public_id_claims.PreSwitchRefused as refusal:
+        context.pre_switch_refusal = refusal
+
+
+@when("the public id claims are claimed and the pre-switch addresses are recorded")
+def step_claim_and_record(context):
+    report = public_id_claims.run_backfill(_site(context).client, apply=True)
+    assert not report["clashes"], report
+    step_record_pre_switch(context)
+    assert context.pre_switch_refusal is None, context.pre_switch_refusal
+
+
+@then("recording them is refused saying to run the claims backfill first")
+def step_record_needs_claims(context):
+    assert context.pre_switch_refusal is not None and "backfill-public-id-claims" in str(context.pre_switch_refusal), context.pre_switch_refusal
+    assert not any(public_id_claims.legacy_paths_of(row) for row in _site(context).client.tables.get("PublicIdClaim", {}).values())
+
+
+@then("recording them is refused saying the set is frozen")
+def step_record_frozen(context):
+    assert context.pre_switch_refusal is not None and "never grow" in str(context.pre_switch_refusal), context.pre_switch_refusal
+
+
+@then('the claim of "{public_id}" records the old page "{key}" for "{tag}"')
+def step_claim_records(context, public_id, key, tag):
+    claim = _site(context).client.tables["PublicIdClaim"][public_id]
+    assert public_id_claims.legacy_paths_of(claim).get(tag) == key, claim
+
+
+@then('the old page "{old}" is the same page as "{key}"')
+def step_same_page(context, old, key):
+    site = _site(context)
+    assert site.exists(old) and site.exists(key), site.keys()
+    assert site.text(old) == site.text(key), f"{old} differs from {key}"
+
+
+@then('the old page "{key}" is still served')
+def step_old_served(context, key):
+    assert _site(context).exists(key), _site(context).keys()
+
+
+@then('the id site RSS feed does not link to "{path}"')
+def step_rss_omits(context, path):
+    assert f"{ORIGIN}{path}<" not in _site(context).text("feed.xml"), path
+
+
+@when('the English article "{slug}" is taken down')
+def step_take_down(context, slug):
+    site = _site(context)
+    site.client.tables["PublishedItem"].pop(f"published-{slug}", None)
+    site.client.tables["Item"][f"{slug}-v1"]["status"] = "draft"
+    site.project(f"{slug}-v1")

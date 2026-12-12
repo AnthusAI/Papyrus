@@ -5,7 +5,7 @@ from typing import Any, Callable
 
 from .command_grammar import CommandLineError, Guide, Help, parse_command, tokenize, usage_line
 from .command_registry import BY_PATH, EDITORIAL, GRAMMAR, GROUPS, OPERATOR_WRITE, READER_TOOLS, STAFF, SYSTEM_READ, Verb
-from .command_runner import GuidanceRequired, InvalidArgument, Principal, ToolForbidden, _identity, _shown, _validate, run_command
+from .command_runner import ApprovalRequired, GuidanceRequired, InvalidArgument, Principal, ToolForbidden, _identity, _shown, _validate, run_command
 from .grammar_help import guide_topic, guide_topics, render_help
 
 def list_tools(principal: Principal, *, staff: Any = None, reader: Callable[[dict], dict] | None = None) -> list[dict[str, Any]]:
@@ -213,10 +213,10 @@ def call_unified_tool(principal: Principal, name: str, arguments: dict, *, staff
             principal = replace(principal, is_agent=True)
         with editing_as(actor):
             result = run_command(principal, verb, parsed.arguments, staff=staff)
-    except GuidanceRequired as error:   # a refusal the grammar explains, with the hint that names the guidance to read (PPY-c2747f)
+    except (GuidanceRequired, ApprovalRequired) as error:   # a refusal the grammar explains, with the hint that names what to read (PPY-c2747f) or who decides
         from .hints import Facts, attach
 
-        return attach(CommandLineError(error.code, error.message, usage_line(verb)).envelope(),
+        return attach(CommandLineError(error.code, error.message, getattr(error, "usage", None) or usage_line(verb)).envelope(),
                       Facts(verb.words, parsed.arguments, result=error.finding, error=error.code, surface="mcp", runnable=lambda found: _runnable(found, staff),
                             is_agent=principal.is_agent, staff=staff))
     except Exception as error:

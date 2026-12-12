@@ -3,7 +3,7 @@
   "title": "A site in an account with no shared procedure runner fails to build from 5.144: the wake queue maps to papyrus-procedure-runner",
   "description": "**Seen 2026-12-11.** Humorus (The Hallucinator, in the DataParade-org Papyrus account) bumped 5.129.0 to 5.144.0. Amplify job 21 failed creating agents/wake-queue/RunnerMapping (AWS::Lambda::EventSourceMapping): 'Function does not exist'. amplify/agents/wake-queue.ts maps every site's wake queue to the fixed function name papyrus-procedure-runner. That Lambda is deployed by the Papyrus release only in papyrus-production. Neither the DataParade-org Papyrus account nor dataparade-prod has it, so the DataParade newsroom will fail the same way on its next bump. The stack rolled back cleanly and the live Humorus site is unchanged. Related: PPY-1a6aa6, PPY-a73cd8.\n\n**Not a fix:** skipping the mapping when the runner is absent (a fallback), or mapping a queue in another account to Anthus's runner (breaks PPY-1a6aa6, 'a deployment in another organisation needs nothing from ours').\n\n**Fix direction (Ryan's 2026-11-11 decision: shared services run inside that account):** the procedure runner (and the agent runtime it now uses) is deployed into every account that hosts a Papyrus site, by a pipeline from Git, not by hand. That needs the account's pipeline roles applied from a template (PPY-a73cd8 under PPY-9bd776). Until then Humorus stays on 5.129.0 and its MCP waits.\n\n**Acceptance.** A Papyrus site in an account other than papyrus-production builds a release with the wake queue, and its wakes run on a runner in its own account.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "2026-12-11: #2491 merged and released (6.11.0). Humorus PR AnthusAI/Humorus#69 turns the shared services on in its account pipeline at v6.12.0; Ryan's budget setup step found nothing to change. Rollout in progress (Humorus release, runner create, 5.144 rebuild, then 6.9 with MCP). Close when Humorus builds on 5.144+.",
       "created_at": "2026-12-11T20:07:25.509066Z",
       "comment_type": "default"
+    },
+    {
+      "id": "59272682-cf65-482e-a5d3-8f833ff53002",
+      "author": "home",
+      "text": "Fixed and verified 2026-12-11 (ET). Humorus Infrastructure run 48864612681 (attempt 3): roles job 150376077289 applied AllowSharedServices; deploy job 150376075723 created humorus-monitoring-table, humorus-procedure-runner-repository and humorus-procedure-runner (Papyrus v6.12.0 account-stacks workflow). Lambda papyrus-procedure-runner exists in the DataParade-org Papyrus account (State Active, LastUpdateStatus Successful, PackageType Image). The app-shell job (build/deploy 150381597203) started Amplify job 22 on Humorus main (9e017b72, @anthusai/papyrus 5.144.0): root stack UPDATE_COMPLETE with the agents stack created (the wake-queue RunnerMapping that failed job 21), job 22 SUCCEED (BUILD, DEPLOY, VERIFY).",
+      "created_at": "2026-12-12T00:32:31.008218Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T12:42:17.509398Z",
-  "updated_at": "2026-12-11T20:07:25.509363Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T00:32:31.169229Z",
+  "closed_at": "2026-12-12T00:32:31.169170Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
