@@ -13,6 +13,8 @@ import {
   isTranslationRow, localizationBadgeText, localizationsBatchQuery, readLocalizations, summarizeLocalizations,
   type LocalizationRequest, type LocalizationRow,
 } from "../lib/story-localizations";
+import { ContentActionFailure, createContentActionsClient, type ContentActionsTransport } from "../lib/content-actions-client";
+import { translateChoiceText } from "../lib/story-localizations";
 import { readStoryStagePage, type StageQueryFetch } from "../lib/story-stage-query";
 
 type Row = ContentItemVersionRecord;
@@ -125,7 +127,7 @@ export const renderPanel = (props) => renderToStaticMarkup(createElement(StoryLo
   return createRequire(import.meta.url)(out) as { renderPanel: (props: unknown) => string };
 }
 
-test("the detail view lists each language with its stage, status, last change and a link, and says starting one is read-only", async () => {
+test("the detail view lists each language with its stage, status, last change and a link, and offers the Translate action", async () => {
   const { renderPanel } = await renderDetail();
   const card = projectContentItemBoard({ contentItemVersions: [story("alpha")] })[0];
   const localizations = { byGroup: new Map([["alpha", summarizeLocalizations([
@@ -139,5 +141,34 @@ test("the detail view lists each language with its stage, status, last change an
   assert.match(html, />published</);
   assert.match(html, /href="\/newsroom\/stories\/[^"]*\/es-419"/);
   assert.match(html, /href="\/newsroom\/stories\/[^"]*\/zh-Hans"/);
-  assert.match(html, /data-localizations-read-only/);
+  assert.match(html, /data-translate-loading/, "the Translate action reads the site's languages when the section opens");
+});
+
+function storyCommandTransport(answer: unknown) {
+  const sent: { operation: string; arguments: Record<string, unknown> }[] = [];
+  const reply = async (args: { input: string }) => { sent.push(JSON.parse(args.input)); return { data: JSON.stringify(answer) }; };
+  return { sent, transport: { queries: {}, mutations: { storyCommand: reply } } as unknown as ContentActionsTransport };
+}
+
+test("Translate asks the Stories operation table's localize, the operation the CLI and MCP run", async () => {
+  const { sent, transport } = storyCommandTransport({ ok: true, lineageId: "alpha", language: "ja", request: { id: "alpha#ja", state: "wanted", sourceVersionId: "v1", sourceVersionNumber: 1, automation: "site.story-localize" } });
+  const answer = await createContentActionsClient(transport).localizeStory("alpha", "ja");
+  assert.deepEqual(sent, [{ operation: "localize", arguments: { lineageId: "alpha", language: "ja" } }]);
+  assert.equal(answer.request.state, "wanted");
+});
+
+test("the languages come from the table's list_localizations, so the menu offers only what the site translates into", async () => {
+  const { sent, transport } = storyCommandTransport({ ok: true, lineageId: "alpha", published: true, languages: [
+    { language: "es-419", request: { state: "saved" }, translation: { versionId: "v", status: "published" }, upToDate: true },
+    { language: "zh-Hans", request: { state: "wanted" }, translation: null, upToDate: false },
+    { language: "ja", request: null, translation: null, upToDate: false },
+  ] });
+  const answer = await createContentActionsClient(transport).listStoryLanguages("alpha");
+  assert.deepEqual(sent, [{ operation: "list_localizations", arguments: { lineageId: "alpha" } }]);
+  assert.deepEqual(answer.languages.map(translateChoiceText), ["es-419 · up to date", "zh-Hans · asked, in progress", "ja"]);
+});
+
+test("the site's refusals are shown as the operation says them: an unpublished Story, a language it does not translate into", async () => {
+  const { transport } = storyCommandTransport({ ok: false, errors: [{ code: "language-not-enabled", message: "'fr' is not a language this site translates into. Enabled: es-419.", line: null }] });
+  await assert.rejects(createContentActionsClient(transport).localizeStory("alpha", "fr"), (error: Error) => error instanceof ContentActionFailure && /not a language this site translates into/.test(error.message));
 });

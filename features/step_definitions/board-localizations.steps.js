@@ -24,7 +24,7 @@ step('the badges read "es-419 ✓ published" and "zh-Hans • draft"', "the badg
 When("an editor opens the Story on the board", function () {});
 step("the Localizations section lists the original, the Spanish translation and the Chinese translation", "the detail view lists each language");
 step("each translation shows its status and last change and has a link that opens it", "the detail view lists each language");
-step("the section says that starting a translation is not a console action yet", "the detail view lists each language");
+step("the section offers a Translate action that reads the site's languages", "the detail view lists each language");
 
 Given("60 Stories on the board and a translation of every other one", function () {});
 step("it makes 3 batched requests and none for a single Story", "a board of 60 Stories reads its localizations in three requests");
@@ -34,3 +34,12 @@ step("the Story shows one Spanish translation at its newest version", "a group w
 
 Given("a Story whose own id ends in two hyphens and a hash", function () {});
 step("the Story is a card and its translation is not", "tenant-prefixed group still tells an original");
+
+Given("a published Story whose site translates into Spanish, Chinese and Japanese", function () {});
+When("an editor chooses Japanese and presses Translate", function () {});
+step('the console asks the Stories operation "localize" for that Story and language', "Translate asks the Stories operation table");
+step('the menu was filled from the operation "list_localizations", so it offers only the site\'s languages', "the languages come from the table");
+
+Given("a Story the site will not translate into French", function () {});
+When("an editor asks for the French translation", function () {});
+step('the refusal "not a language this site translates into" is shown and nothing is requested', "the site's refusals are shown");

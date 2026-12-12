@@ -8,7 +8,7 @@ Feature: A Story is one card on the board, with its localizations on the card an
   own. The card carries a small badge for each language with its state (`es-419 ✓ published`, `zh-Hans • draft`), and the Story's detail view has a Localizations section
   with each language's stage, status, last change and a link that opens it. Which row is the original is read from the rows, never from the shape of an id. The badges
   are read for the cards shown in batched requests of the language-group index (25 groups to a request), never a read for each card and never a scan. Starting a
-  translation is not a console action yet, so the section shows that read-only and says how it is done. These scenarios use synthetic Stories and a fake index that counts
+  translation is the Translate action of the section (below). These scenarios use synthetic Stories and a fake index that counts
   its requests.
 
   Scenario: A published translation is not a card of its own
@@ -27,7 +27,7 @@ Feature: A Story is one card on the board, with its localizations on the card an
     When an editor opens the Story on the board
     Then the Localizations section lists the original, the Spanish translation and the Chinese translation
     And each translation shows its status and last change and has a link that opens it
-    And the section says that starting a translation is not a console action yet
+    And the section offers a Translate action that reads the site's languages
 
   Scenario: A board of sixty Stories reads its localizations in three requests
     Given 60 Stories on the board and a translation of every other one
@@ -43,3 +43,14 @@ Feature: A Story is one card on the board, with its localizations on the card an
     Given a Story whose own id ends in two hyphens and a hash
     When the board loads the Published column
     Then the Story is a card and its translation is not
+
+  Scenario: Translate asks the same operation as the CLI and MCP
+    Given a published Story whose site translates into Spanish, Chinese and Japanese
+    When an editor chooses Japanese and presses Translate
+    Then the console asks the Stories operation "localize" for that Story and language
+    And the menu was filled from the operation "list_localizations", so it offers only the site's languages
+
+  Scenario: A refusal is shown as the operation says it
+    Given a Story the site will not translate into French
+    When an editor asks for the French translation
+    Then the refusal "not a language this site translates into" is shown and nothing is requested
