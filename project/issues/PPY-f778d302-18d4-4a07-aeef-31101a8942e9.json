@@ -1,7 +1,7 @@
 {
   "id": "PPY-f778d302-18d4-4a07-aeef-31101a8942e9",
   "title": "Fork PRs and the security test",
-  "description": "Document and test that no fork code runs on the gate machine: the worker filters by head repository, the verify workflow checks out nothing from the PR, the runner serves only `ci-gate.yml`, and a fork PR's gate is red with the adoption instructions. Adoption procedure: a maintainer reads the diff, pushes the content to a branch in this repository, the worker receipts that tree, and the fork PR's check goes green because the code tree matches. Test once with a real fork PR.\n\n## Acceptance criteria\n- A fork PR never triggers a fetch of fork refs on the gate machine (log evidence).\n- A fork PR shows red `ts`/`python` with the adoption message and cannot merge.\n- After adoption of the same tree, the fork PR's checks pass.\n- A PR that edits `ci-gate.yml`, `scripts/ci-receipt`, or `allowed_signers` does not change the verification that gates it.\n\n## Gherkin\nFeature: Fork code never runs on our hardware\n  Scenario: A fork PR stays red until a maintainer adopts it\n    Given a pull request from a fork\n    When the gate runs\n    Then ts and python fail with the adoption instructions\n  Scenario: Adoption satisfies the fork PR\n    Given a maintainer pushed the reviewed content to a branch in this repository\n    When the worker receipts that tree\n    Then the fork pull request's checks pass\n  Scenario: A pull request cannot weaken its own gate\n    Given a pull request that edits the gate workflow\n    When the gate runs\n    Then the base branch's workflow is the one that runs\n",
+  "description": "The private sites have no outside contributors, so there is nothing to copy; Papyrus is public. Test and document that no fork code runs on the gate machine: the worker filters on head repository and never fetches fork refs; a fork PR has no `ts`/`python` and cannot merge; a comment explains adoption (a maintainer reads the diff, pushes the content to a branch in this repository, and the same code tree reuses that result). Test once with a real fork PR.\n\n## Acceptance criteria\n- Log evidence that no fork ref is fetched.\n- A fork PR cannot merge and says why.\n- After adoption of the same tree the fork PR's checks go green.\n- Only repository writers can post statuses (GitHub's rule), recorded in the docs.\n\n## Gherkin\nFeature: Fork code never runs on our hardware\n  Scenario: A fork PR stays blocked until adopted\n    Given a pull request from a fork\n    When the worker polls\n    Then no ts or python success exists and the PR has an adoption comment\n  Scenario: Adoption satisfies the fork PR\n    Given a maintainer pushed the reviewed content to a branch here\n    When the worker reports that tree\n    Then the fork pull request's checks pass",
   "type": "task",
   "status": "open",
   "priority": 1,
@@ -14,7 +14,7 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-12-12T06:59:37.010731Z",
-  "updated_at": "2026-12-12T06:59:37.010785Z",
+  "updated_at": "2026-12-12T07:03:51.150584Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
