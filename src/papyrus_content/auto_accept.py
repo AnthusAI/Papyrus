@@ -12,6 +12,10 @@ Editors Accept or Reject. This pass accepts a pending Reference on its own when 
 * **Nobody voted in the time editors normally take, learned per publication.** The delay is the ``q``-quantile (a policy setting, default 0.9)
   of the time from delivery (``createdAt``) to a human vote, over the publication's human votes. Without any vote there is no learned wait: it is zero.
 
+* **Arrived after the sliding scale went live on the site.** The first run for a publication records when it started (``since``, one durable row in the
+  monitoring table, written once by compare-and-set, never moved). Only References created at or after it are candidates; the pending pile that predates it
+  is left to editors (or a bulk accept) and counted in the receipt as ``olderPending``. A dry run reports the ``since`` the first real run would record and writes nothing.
+
 Nothing here is a fixed cap or window. The write is the same record shape an editor's accept leaves, except that ``curationStatusUpdatedBy`` is
 ``auto:cyclotron`` (not a person, so the router never sends it to the Cyclotron as an editor's label) and a vote whose
 ``curationActorKind`` is ``cyclotron`` (or ``rule``), recorded on the Reference itself: no Message. An editor can Reject or re-Accept it later; that is then an ordinary human vote. A Reference an editor
@@ -226,20 +230,47 @@ def accept_reference_automatically(client: Any, reference: Mapping[str, Any], *,
     return True
 
 
+SINCE_SK_PREFIX = "STATE#autoAcceptSince#"
+
+
+class SinceRow:
+    """When a publication's sliding scale first ran: one row in the monitoring table, ``STATE#autoAcceptSince#<publicationId>``, written once and never moved."""
+
+    def __init__(self, store: Any, monitor_id: str):
+        self.store, self.monitor_id = store, monitor_id
+
+    def read(self, publication_id: str) -> str | None:
+        row = self.store.get_any(self.monitor_id, SINCE_SK_PREFIX + publication_id)
+        return str(row["since"]) if row and row.get("since") else None
+
+    def record(self, publication_id: str, moment: str) -> str:
+        """Records ``moment`` unless a row exists (compare-and-set); returns the ``since`` that stands."""
+        from .monitoring_cloud import pk
+        self.store.put_new(self.monitor_id, {"pk": pk(self.monitor_id), "sk": SINCE_SK_PREFIX + publication_id, "publicationId": publication_id, "since": moment})
+        return self.read(publication_id) or moment
+
+
 def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping[str, Any], *, now: datetime, dry_run: bool = False,
-                    out_of_time: Callable[[], bool] = lambda: False) -> dict[str, Any]:
+                    out_of_time: Callable[[], bool] = lambda: False, since_row: SinceRow | None = None) -> dict[str, Any]:
     """One pass over one publication. Returns the log record: what was learned, how many candidates, how many accepted, or why it skipped.
 
     ``publication`` needs ``publicationId``, ``corpusId`` and ``positiveLabel``; ``policy`` is a validated ``autoAccept`` block.
+    ``since_row`` keeps the moment the publication's sliding scale first ran; without it only a dry run is possible (a real run needs somewhere to record it).
     """
     from .monitoring_router import human_actor
     now = now.astimezone(timezone.utc)
     moment = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
     result: dict[str, Any] = {"publicationId": publication["publicationId"], "status": "skipped", "dryRun": dry_run,
                               "latencyQuantile": policy["latencyQuantile"], "startBar": policy["startBar"], "floorBar": policy["floorBar"],
-                              "halfLifeVotes": policy["halfLifeVotes"], "threshold": None, "votes": 0,
+                              "halfLifeVotes": policy["halfLifeVotes"], "threshold": None, "votes": 0, "since": None, "sinceRecorded": False, "olderPending": 0,
                               "delaySeconds": None, "latencySamples": 0, "candidates": 0, "accepted": 0, "reason": None}
     corpus_id, positive_label = publication["corpusId"], publication["positiveLabel"]
+    if since_row is None and not dry_run:
+        result["reason"] = "no place to record when the sliding scale started: run it from the router (the CLI only dry-runs it)"
+        return result
+    recorded = since_row.read(publication["publicationId"]) if since_row is not None else None
+    since = recorded or moment   # the first run starts the clock: what is pending now is not a candidate
+    result.update(since=since, sinceRecorded=recorded is not None)
 
     voted = [row for status in ("accepted", "rejected") for row in current_references(client, corpus_id, status)
              if human_actor(str(row.get("curationStatusUpdatedBy") or ""))]
@@ -267,9 +298,15 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     if not votes:
         result["reason"] = f"no editor votes on positive verdicts yet: the bar is the start bar {bar:.1%}"
 
-    waiting = [row for row in current_references(client, corpus_id, "pending")
-               if not human_actor(str(row.get("curationStatusUpdatedBy") or ""))
-               and (age_seconds(row.get("createdAt"), now) if age_seconds(row.get("createdAt"), now) is not None else -1) >= delay]
+    since_moment = parse_time(since)
+    untouched = [row for row in current_references(client, corpus_id, "pending") if not human_actor(str(row.get("curationStatusUpdatedBy") or ""))]
+    created = {id(row): parse_time(str(row.get("createdAt") or "")) for row in untouched}
+    arrived = [row for row in untouched if created[id(row)] is not None and since_moment is not None and created[id(row)] >= since_moment]
+    result["olderPending"] = len(untouched) - len(arrived)
+    waiting = [row for row in arrived if (age_seconds(row.get("createdAt"), now) or 0.0) >= delay]
+    if not dry_run and recorded is None:
+        since = since_row.record(publication["publicationId"], moment)   # only now, and only once: a dry run writes nothing
+        result.update(since=since, sinceRecorded=True)
     result["status"] = "ran"
     request_meter.add_units(len(waiting))
     for group in chunks(waiting):   # as above: 25 References' relations per request

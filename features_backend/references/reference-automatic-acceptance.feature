@@ -12,10 +12,49 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
   on for every publication unless its router configuration says "autoAccept": {"enabled": false}. An automatic acceptance is written
   like an editor's accept, except that its actor is "auto:cyclotron", so the router never sends it to the Cyclotron as an editor's label,
   and its reason says what it rested on. An editor can still Reject or re-Accept it; that is an ordinary vote. A Reference an editor has
-  touched is never changed. The Cyclotron is a fake in these scenarios and nothing touches production.
+  touched is never changed. The sliding scale is for what arrives after it goes live on a site: its first run records when it started, once and
+  for good, and only References created at or after that moment are candidates. The pending pile that predates it is never accepted by it; editors, or
+  a bulk accept, handle that. The Cyclotron is a fake in these scenarios and nothing touches production.
 
   Background:
     Given a router with the publication "anth-us" and no autoAccept setting
+
+  Scenario: A pending backlog that predates the first run is never accepted
+    Given the sliding scale has not run on "anth-us" yet
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference stays pending
+    And the log line for "anth-us" says the sliding scale started at the time of this run, with 1 older pending
+    And the since row for "anth-us" holds the time of the first run
+
+  Scenario: A Reference arriving after the first run, above the bar, is accepted after the wait
+    Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
+    And the sliding scale first ran on "anth-us" 10 days ago
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 95% confidence
+    When the router runs its automatic acceptance
+    Then the Reference is accepted by "auto:cyclotron"
+    And the log line for "anth-us" says the sliding scale started 10 days ago, with 0 older pending
+
+  Scenario: A Reference delivered before the sliding scale started stays pending even above the bar
+    Given the sliding scale first ran on "anth-us" 3 days ago
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference stays pending
+    And the log line for "anth-us" says the sliding scale started 3 days ago, with 1 older pending
+
+  Scenario: The since moment is recorded once and never moves
+    Given the sliding scale has not run on "anth-us" yet
+    When the router runs its automatic acceptance
+    And the router runs its automatic acceptance an hour later
+    Then the since row for "anth-us" holds the time of the first run
+    And the log line for "anth-us" says the sliding scale started at the time of this run, with 0 older pending
+
+  Scenario: A dry run writes no since row
+    Given the sliding scale has not run on "anth-us" yet
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 99% confidence
+    When the operator dry-runs the automatic acceptance for "anth-us"
+    Then the dry run reports it would record the time of the run as since and accept 0
+    And there is no since row for "anth-us"
 
   Scenario: With no votes, only a very confident verdict is accepted, and a site with no editor latency waits zero
     Given a pending Reference delivered 1 day ago that the Cyclotron judged relevant with 99% confidence

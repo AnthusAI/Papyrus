@@ -19,7 +19,7 @@ sys.path.insert(0, str(REPO_ROOT / "procedures" / "newsroom" / "tests"))
 
 import test_monitoring_router as tr  # noqa: E402
 from ideas_fixtures import NOW, reference  # noqa: E402
-from papyrus_content.auto_accept import bar_for, validate_auto_accept  # noqa: E402
+from papyrus_content.auto_accept import SINCE_SK_PREFIX, SinceRow, bar_for, run_auto_accept, validate_auto_accept  # noqa: E402
 from papyrus_content.monitoring_cloud import DynamoStore, run_collection  # noqa: E402
 from papyrus_content.monitoring_router import CyclotronClient, run_router, validate_router_config  # noqa: E402
 from papyrus_content.reference_vote import latest_vote  # noqa: E402
@@ -93,6 +93,21 @@ def step_router(context, publication):
     run_collection(DynamoStore(table), "hn", fetch=lambda url: tr.FEED, now=1000)
     store, cyclotron = tr.setup_router(table)
     context.auto = type("State", (), {"table": table, "store": store, "cyclotron": cyclotron, "client": AutoClient(), "lines": [], "target": None})()
+    set_since(context, publication, 30)   # unless a scenario says otherwise, the sliding scale went live on the site 30 days ago
+
+
+def since_key(publication):
+    return {"pk": "MONITOR#hn", "sk": SINCE_SK_PREFIX + publication}
+
+
+def set_since(context, publication, days_ago):
+    held = world(context)
+    moment = (NOW - timedelta(days=days_ago)).isoformat().replace("+00:00", "Z")
+    held.table.put_item({**since_key(publication), "publicationId": publication, "since": moment})
+
+
+def since_row(context, publication="anth-us"):
+    return world(context).table.get_item(since_key(publication)).get("Item")
 
 
 @given("the publication's autoAccept setting is {setting}")
@@ -133,14 +148,37 @@ def step_reopened(context):
     world(context).client.rows[world(context).target["id"]]["curationStatusUpdatedBy"] = "editor@example.test"
 
 
+@given("the sliding scale first ran on \"{publication}\" {days:d} days ago")
+def step_since(context, publication, days):
+    set_since(context, publication, days)
+
+
+@given("the sliding scale has not run on \"{publication}\" yet")
+def step_no_since(context, publication):
+    world(context).table.items.pop(("MONITOR#hn", SINCE_SK_PREFIX + publication), None)
+
+
+@when("the router runs its automatic acceptance an hour later")
+def step_run_later(context):
+    step_run(context, offset=3600)
+
+
+@when("the operator dry-runs the automatic acceptance for \"{publication}\"")
+def step_dry_run(context, publication):
+    held = world(context)
+    pub = {"publicationId": publication, "corpusId": CORPUS, "positiveLabel": "include"}
+    held.result = run_auto_accept(held.client, pub, validate_auto_accept(publication, None), now=NOW, dry_run=True, since_row=SinceRow(held.store, "hn"))
+    held.lines = [{"autoAccept": held.result["status"], **held.result}]
+
+
 @when("the router runs its automatic acceptance")
-def step_run(context):
+def step_run(context, offset=0):
     held = world(context)
     config = validate_router_config(held.table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
     cyclotron = CyclotronClient(config, sign=lambda m, u, b: {}, http=held.cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
     out = io.StringIO()
     with redirect_stdout(out):
-        held.result = run_router(held.store, "hn", now=NOW.timestamp(), task="auto-accept", cyclotron=cyclotron,
+        held.result = run_router(held.store, "hn", now=NOW.timestamp() + offset, task="auto-accept", cyclotron=cyclotron,
                                  appsync=lambda endpoint: held.client, deliver=tr.Delivery())
     held.lines = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{"autoAccept"')]
 
@@ -387,3 +425,35 @@ def step_stays_accepted(context):
 def step_confirmed(context, days):
     # The record an editor's Accept leaves on an automatically accepted Reference: same status, but the editor is the actor.
     add(context, status="accepted", actor=EDITOR, verdict=0.95, created_days_ago=20, voted_after_days=days)
+
+
+# --- only References that arrive after the sliding scale went live ------------------------------------------------------------------
+
+
+@then('the log line for "{publication}" says the sliding scale started at the time of this run, with {older:d} older pending')
+def step_since_now(context, publication, older):
+    line = line_for(context, publication)
+    assert line["since"] == NOW.isoformat().replace("+00:00", "Z") and line["olderPending"] == older, line
+
+
+@then('the log line for "{publication}" says the sliding scale started {days:d} days ago, with {older:d} older pending')
+def step_since_days(context, publication, days, older):
+    line = line_for(context, publication)
+    assert line["since"] == (NOW - timedelta(days=days)).isoformat().replace("+00:00", "Z") and line["olderPending"] == older and line["sinceRecorded"], line
+
+
+@then('the since row for "{publication}" holds the time of the first run')
+def step_row_first(context, publication):
+    assert since_row(context, publication)["since"] == NOW.isoformat().replace("+00:00", "Z"), since_row(context, publication)
+
+
+@then('there is no since row for "{publication}"')
+def step_row_none(context, publication):
+    assert since_row(context, publication) is None
+
+
+@then('the dry run reports it would record the time of the run as since and accept {count:d}')
+def step_dry_report(context, count):
+    result = world(context).result
+    assert result["status"] == "dry-run" and not result["sinceRecorded"] and result["since"] == NOW.isoformat().replace("+00:00", "Z"), result
+    assert result["candidates"] == count and not world(context).client.written, result
