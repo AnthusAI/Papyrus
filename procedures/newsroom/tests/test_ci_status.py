@@ -19,7 +19,7 @@ TREE = "e" * 40
 
 def report(**results):
     names = [n for g in ci_status.AGGREGATES.values() for n in g]
-    return {"schema": 1, "code_tree": TREE, "base": "", "groups": [{"name": n, "result": results.get(n.replace("-", "_"), "pass"), "seconds": 1} for n in names]}
+    return {"schema": 1, "code_tree": TREE, "base": "", "lock_check": {"ok": True, "mismatches": 0}, "groups": [{"name": n, "result": results.get(n.replace("-", "_"), "pass"), "seconds": 1} for n in names]}
 
 
 def test_no_group_posts_both_success():
@@ -79,3 +79,13 @@ def test_ci_local_refuses_report_on_a_dirty_worktree(tmp_path):
     done = subprocess.run([sys.executable, str(repo / "scripts" / "ci-local"), "--report", str(tmp_path / "out.json"), "--only", "python-checks"], capture_output=True, text=True)
     assert done.returncode != 0 and "refuses to run" in (done.stderr + done.stdout)
     assert not (tmp_path / "out.json").exists()
+
+
+@pytest.mark.parametrize("lock_check", [None, {"ok": False, "mismatches": 3}, {"mismatches": 0}, "ok"])
+def test_a_report_whose_lock_check_did_not_pass_posts_nothing(lock_check):
+    r = report()
+    r.pop("lock_check")
+    if lock_check is not None:
+        r["lock_check"] = lock_check
+    posted, left = ci_status.statuses(r)
+    assert posted == [] and len(left) == 2 and all("lock check" in reason for reason in left)
