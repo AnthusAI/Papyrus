@@ -1759,9 +1759,8 @@ class PapyrusGraphQLAuthoringClient:
         prepared = self._prepared_payload(model_name, input_payload)
         current = self.get_record(model_name, prepared["id"])
         if model_name == "Item":
-            prepared = self._prepared_payload(model_name, with_item_language(input_payload, self._language_source(input_payload, current), self.primary_language()))
-        if not current:
-            prepared = self._prepared_payload(model_name, input_payload, creating=True)
+            input_payload = with_item_language(input_payload, self._language_source(input_payload, current), self.primary_language())
+        prepared = self._prepared_payload(model_name, input_payload, creating=not current)
         mutation = MUTATIONS[model_name]["update" if current else "create"]
         self.graphql(mutation, {"input": prepared})
         return "updated" if current else "created"
