@@ -46,6 +46,15 @@ def declaration(raw, *, agent_only: bool = False) -> dict:
     return {key: value.strip() for key, value in raw.items() if value is not None}
 
 
+def agent_name_of(provenance) -> str | None:
+    """The name an agent note carries when the agent gives none: the declared vendor, product and model (``Anthropic Claude Code claude-opus-5-5``), or None when
+    the declaration is not an agent's or lacks one of the three."""
+    if not isinstance(provenance, dict) or provenance.get("actorKind") != "agent":
+        return None
+    parts = [str(provenance.get(key) or "").strip() for key in ("agentVendor", "agentProduct", "modelName")]
+    return " ".join(parts) if all(parts) else None
+
+
 def cli_declaration() -> dict:
     from .actor_identity import AGENT, actor_kind
 

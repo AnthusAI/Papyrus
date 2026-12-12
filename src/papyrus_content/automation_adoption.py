@@ -28,8 +28,9 @@ def delegated_adopter(caller: Caller, *, person: str, quote: str, agent: str) ->
 
 
 def adopt(client, caller: Caller, automation_id: str, responsibility: str, *, apply: bool, now: str | None = None,
-          on_instruction_of: str = "", quote: str = "", agent: str = "") -> dict[str, Any]:
+          on_instruction_of: str = "", quote: str = "", agent: str = "", moving_from: str = "") -> dict[str, Any]:
     """Name the responsibility ``automation_id`` fills. An admin who is a person adopts, or an agent in that person's session on their named instruction.
+    An automation already adopted as another responsibility moves only when ``moving_from`` names the one it has now, so a move is never by accident.
     Dry run (``apply`` False) writes nothing."""
     instruction = ""
     if caller.kind == "agent" and (on_instruction_of or quote or agent):
@@ -45,8 +46,11 @@ def adopt(client, caller: Caller, automation_id: str, responsibility: str, *, ap
     # The row's own value is the adoption the runner reads. read_record fills in a registered definition's responsibility for display, so
     # comparing against it would report a registered but never-adopted automation as "already adopted" and write nothing (PPY-0b0f90).
     current = row.get("responsibility") or None
-    if current and current != responsibility:
-        raise AutomationError(f"automation {automation_id} is already adopted as {current}; it is not changed to {responsibility}.")
+    if moving_from and moving_from != current:
+        raise AutomationError(f"automation {automation_id} is adopted as {current or 'nothing'}, not {moving_from}. Nothing was changed.")
+    if current and current != responsibility and moving_from != current:
+        raise AutomationError(f"automation {automation_id} is already adopted as {current}; it is not changed to {responsibility}. "
+                              f"To move it, add --from {current}.")
     result = {"automationId": automation_id, "responsibility": responsibility, "was": current, "changed": current != responsibility,
               "applied": False, **({"instruction": instruction} if instruction else {}), "note": "Adopting does not set a rung. Until an admin sets one in the agent policy, the runner records rung_off and starts nothing."}
     if current == responsibility or not apply:
@@ -70,10 +74,10 @@ def run_command(options: dict[str, Any], *, as_json: bool, apply: bool) -> None:
     kind = actor_kind()
     caller = identify(client, Caller(kind=kind))
     result = adopt(client, caller, automation_id, responsibility, apply=apply, on_instruction_of=str(options.get("on-instruction-of") or ""),
-                   quote=str(options.get("quote") or ""), agent=str(options.get("agent") or ""))
+                   quote=str(options.get("quote") or ""), agent=str(options.get("agent") or ""), moving_from=str(options.get("from") or ""))
     if as_json:
         print(json.dumps({"ok": True, "command": "automations adopt", "dryRun": not apply, **result}, indent=2))
         return
     state = "already adopted, nothing to do" if not result["changed"] else ("adopted" if result["applied"] else "dry run, nothing written")
-    print("\t".join(["automations", automation_id, f"responsibility {responsibility}", state]))
+    print("\t".join(["automations", automation_id, f"responsibility {responsibility}", *([f"was {result['was']}"] if result["was"] and result["changed"] else []), state]))
     print(result["note"])

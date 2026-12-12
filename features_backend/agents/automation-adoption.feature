@@ -28,6 +28,31 @@ Feature: Adopting an automation onto a standing responsibility
     Then the adoption is refused saying it is already adopted as "accept"
     And the automation's responsibility is "accept"
 
+  Scenario: An admin moves an adopted automation by naming the responsibility it has now
+    Given "distinctive.ttab" is adopted as "research"
+    When an admin moves "distinctive.ttab" from "research" to "improve"
+    Then the automation's responsibility is "improve"
+    And the result says it was "research"
+    And the agent policy is still version 0
+
+  Scenario: A move dry run writes nothing
+    Given "distinctive.ttab" is adopted as "research"
+    When an admin moves "distinctive.ttab" from "research" to "improve" with a dry run
+    Then the automation's responsibility is "research"
+    And the result says it was "research"
+
+  Scenario: A move that names the wrong current responsibility is refused
+    Given "distinctive.ttab" is adopted as "research"
+    When an admin moves "distinctive.ttab" from "accept" to "improve"
+    Then the adoption is refused saying it is adopted as "research", not "accept"
+    And the automation's responsibility is "research"
+
+  Scenario: An agent moves an adopted automation on its admin's recorded instruction
+    Given "distinctive.ttab" is adopted as "research"
+    When an agent moves "distinctive.ttab" from "research" to "improve" on the instruction of the admin
+    Then the automation's responsibility is "improve"
+    And the result records the admin's instruction
+
   Scenario: An editor cannot adopt
     When an editor adopts "distinctive.ttab" as "accept"
     Then the adoption is refused saying only an admin who is a person adopts

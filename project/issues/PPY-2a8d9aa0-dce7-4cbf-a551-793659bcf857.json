@@ -1,0 +1,20 @@
+{
+  "id": "PPY-2a8d9aa0-dce7-4cbf-a551-793659bcf857",
+  "title": "Add each site's topic-cluster context to the Cyclotron relevance request",
+  "description": "The quality lever for predictions (Ryan 12-12). Papyrus clusters pending References with accepted ones and the site's published Stories (with star ratings), and sends each site its own context field in the shared combined request; each site's classifier reads the common text plus its own field. Needs the pending-pile clustering slice of PPY-2bb2a9 and a Cyclotron classifier input change with a new binding revision. Measure by the auto-accept lower bound per site before and after.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T19:06:36.830284Z",
+  "updated_at": "2026-12-12T19:06:36.830330Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

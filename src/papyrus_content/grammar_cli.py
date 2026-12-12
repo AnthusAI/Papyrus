@@ -196,7 +196,9 @@ def _staff(client, verb: Verb):
     from . import env, user_auth_mode
 
     signed_in = not user_auth_mode.iam_requested()
-    declared = signed_in and bool(getattr(client, "tenant_id", None)) and env.site_single_publication(getattr(client, "endpoint", None))
+    # The declaration is the site's own public file, found for the signed-in site, or on the IAM lane for the site the operator named (`--site`, PAPYRUS_SITE);
+    # an operator who named none gets False from the selection, never a borrowed site's declaration.
+    declared = bool(getattr(client, "tenant_id", None)) and env.site_single_publication(getattr(client, "endpoint", None))
     staff = StaffReads(client, single_publication=declared, decides_as_signed_in_person=signed_in)
     # --- PPY-9ee137, PPY-7f1d9e: whether the signed-in token puts the person in the site's admin group (guidelines are saved, and the system is read, by it) ---
     staff.site_admin = _signed_in_admin(client)

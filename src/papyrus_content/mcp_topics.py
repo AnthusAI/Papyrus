@@ -19,10 +19,11 @@ def _today(time_zone: str | None):
 
 
 def default_vector_reader() -> Callable[[list[str]], Mapping[str, Mapping[str, Any]]]:
-    """The vector index's metadata read: the site's index from the environment (the hosted tools function) or from amplify_outputs.json (the command line)."""
+    """The vector index's metadata read: the site's index from ``env.vector_index_arn`` (the hosted function's environment, the outputs file, or the site file)."""
     from papyrus_knowledge_query import vector_index
+    from . import env
 
-    arn = (os.environ.get("PAPYRUS_S3_VECTOR_INDEX_ARN") or vector_index._vector_index_from_outputs() or "").strip()
+    arn = env.vector_index_arn()
     if not arn:
         from .command_runner import Unavailable
 

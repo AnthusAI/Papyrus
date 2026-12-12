@@ -323,7 +323,17 @@ def story_facts(client, lineage: str, read_check_run: Callable[[str], dict[str, 
         "illustration": illustration,
         "rating": rating,
         "versionTimes": {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions},
+        "textFingerprints": _text_fingerprints(versions),
     }
+
+
+def _text_fingerprints(versions: list[dict[str, Any]]) -> dict[int, str]:
+    from .story_change_kind import text_fingerprints_by_version
+
+    try:
+        return text_fingerprints_by_version(versions)
+    except Exception:  # noqa: BLE001 - without fingerprints a done step simply goes stale as before
+        return {}
 
 
 def _check_run_finished(run: dict[str, Any]) -> bool:
@@ -457,9 +467,12 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
             row["state"] = {"done": DONE, "skipped": SKIPPED, "not_applicable": NOT_APPLICABLE}.get(item.get("state"), NOT_DONE)
             number, basis = recorded_version(item, facts.get("versionTimes") or {})
             row["recordedVersion"], row["recordedBasis"] = number, basis
+            fingerprints = facts.get("textFingerprints") or {}
             if row["versioned"] and row["state"] == DONE and number != current:
                 recorded = f"v{number}" if number is not None else "an unknown version"
-                if not row["manual"] and row["evidence"] == DONE:   # the records prove this step for the current version itself (a passing copy-edit check)
+                if number is not None and fingerprints.get(number) and fingerprints.get(number) == fingerprints.get(current):
+                    row["freshness"] = f"carried: done on v{number}; the text is unchanged in v{current} (only pictures differ)"   # PPY-a2c230
+                elif not row["manual"] and row["evidence"] == DONE:   # the records prove this step for the current version itself (a passing copy-edit check)
                     row["freshness"] = f"current (recorded against {recorded}; the records prove it for v{current})"
                 else:
                     row["state"] = STALE
