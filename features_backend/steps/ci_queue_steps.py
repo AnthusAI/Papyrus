@@ -30,9 +30,9 @@ class FakeGitHub:
         self.statuses = {}  # sha -> context -> status
         self.posted = []
 
-    def add_pr(self, number, updated, base="develop", head_repo=REPO, sha=None):
+    def add_pr(self, number, updated, base="develop", head_repo=REPO, sha=None, draft=False):
         sha = sha or f"{number:040x}"
-        self.prs[number] = {"number": number, "updated_at": updated, "base": {"ref": base, "sha": "b" * 40}, "head": {"sha": sha, "repo": {"full_name": head_repo}}}
+        self.prs[number] = {"number": number, "draft": draft, "updated_at": updated, "base": {"ref": base, "sha": "b" * 40}, "head": {"sha": sha, "repo": {"full_name": head_repo}}}
         return sha
 
     def get(self, path):
@@ -176,3 +176,20 @@ def pending_no_suite(context):
     assert context.marked == [(70, 1)], context.marked
     assert {c: s["state"] for c, s in context.github.statuses[f"{70:040x}"].items()} == {"ts": "pending", "python": "pending"}
     assert context.started == [], context.started
+
+
+@given('a draft pull request from this repository with no results')
+def draft_pr(context):
+    context.github = FakeGitHub()
+    context.github.add_pr(80, "2026-12-12T10:00:00Z", draft=True)
+
+
+@when('it is marked ready for review')
+def marked_ready(context):
+    context.github.prs[80]["draft"] = False
+    context.marked = ci_queue.mark_pending(context.github, REPO)
+
+
+@then('it is in the queue at position 1')
+def in_queue_first(context):
+    assert context.marked == [(80, 1)], context.marked
