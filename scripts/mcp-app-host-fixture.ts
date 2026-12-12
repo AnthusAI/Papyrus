@@ -12,6 +12,8 @@ export type HostOptions = {
   height?: number;
   deviceScaleFactor?: number;
   colorScheme?: "light" | "dark";
+  /** Open the host page on localhost (a secure context, as a real host's page is), so the app can use `crypto.subtle`. */
+  secure?: boolean;
 };
 
 export async function openHost(browser: Browser, html: string, options: HostOptions): Promise<{ page: Page; frame: ReturnType<Page["frameLocator"]>; calls: () => Promise<any[]> }> {
@@ -19,6 +21,7 @@ export async function openHost(browser: Browser, html: string, options: HostOpti
   page.setDefaultTimeout(5000);
   page.on("pageerror", error => console.error(error));
   await page.exposeFunction("hostToolCall", (tool: string, argv: string[]) => (options.onToolCall ?? (() => ({ isError: true, structuredContent: { ok: false, error: { code: "unexpected", message: "Unexpected call", usage: "" } } })))(tool, argv));
+  if (options.secure) { await page.route("http://localhost/", route => route.fulfill({ contentType: "text/html", body: "<!doctype html>" })); await page.goto("http://localhost/"); }
   await page.setContent(`<iframe title="app" style="width:${options.width ?? 800}px;height:${options.height ?? 700}px"></iframe>`);
   await page.evaluate(() => { (window as any).__name = (value: unknown) => value; });
   await page.evaluate(({ source, hostContext, toolInput, toolResult }) => {
