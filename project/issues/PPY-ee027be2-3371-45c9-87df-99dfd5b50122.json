@@ -1,0 +1,22 @@
+{
+  "id": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "title": "Receipt-gated merges: tests run on our own hardware, verified by a signed receipt",
+  "description": "Epic for PPY-a429d2's receipt design (read that story's description for the decision, the LeftBlock and BotSpy findings, the design and the open questions). The story holds the why; these tasks hold the work.",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "ci"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T06:59:32.462367Z",
+  "updated_at": "2026-12-12T06:59:32.462420Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

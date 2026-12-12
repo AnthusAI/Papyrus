@@ -1,0 +1,22 @@
+{
+  "id": "PPY-b02495c3-d95f-4db3-9261-ad03c472fd94",
+  "title": "Shadow mode and cutover plan",
+  "description": "Before anything required changes: run the worker against every open PR and run the gate workflow under non-required names (`ts (receipt, shadow)`, `python (receipt, shadow)`) while hosted CI still gates. Compare results on at least 20 PRs, including one deliberately failing, one board-only, one into main. Report wall-clock from push to receipt versus hosted queue-plus-run. Then the cutover PR (previous task). Rollback is reverting that one PR.\n\n## Acceptance criteria\n- Shadow and hosted results agree on every compared PR; any disagreement is explained and fixed first.\n- Measured push-to-green time on the gate machine is reported next to hosted (median 18, p90 45 min).\n- The cutover is one PR, and reverting it restores hosted gating with no ruleset edit.\n\n## Gherkin\nFeature: Shadow mode proves the gate before it is required\n  Scenario: Shadow and hosted agree\n    Given twenty pull requests checked by both gates\n    When their results are compared\n    Then every pair agrees\n  Scenario: A failing pull request fails the shadow gate\n    Given a pull request with a deliberately failing test\n    When the shadow gate runs\n    Then it is red and names the failing group\n",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "labels": [
+    "ci"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T06:59:36.801784Z",
+  "updated_at": "2026-12-12T06:59:36.801817Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

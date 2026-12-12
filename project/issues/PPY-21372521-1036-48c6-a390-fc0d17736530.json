@@ -1,0 +1,22 @@
+{
+  "id": "PPY-21372521-1036-48c6-a390-fc0d17736530",
+  "title": "Demote hosted tests.yml; wire release.yml and stack-deploy.yml to the receipt",
+  "description": "One PR, merged after shadow mode (next task) agrees: rename the `tests.yml` aggregates to `ts (hosted)` and `python (hosted)` (two checks with one name would both be required), drop its `pull_request` trigger and keep `workflow_dispatch` (informational, within the build spend cap). `release.yml` and `stack-deploy.yml`, which call `tests.yml` before a deploy, require the receipt for the commit's code tree instead; the release back-merge no longer dispatches `tests.yml`. Delete `tests-board-only.yml` once the gate passes board-only PRs. Update `reuse_green_tests.py` to treat a valid receipt as a reuse source.\n\n## Acceptance criteria\n- Exactly one check named `ts` and one named `python` exists on a PR, and it is the gate's.\n- A release's stacks deploy only when the receipt for the merged code tree verifies; with no receipt the deploy waits or fails with the message.\n- The release PR into main reaches green through its develop receipt after board-only develop pushes (PPY-173f00 regression test kept).\n- No ruleset change is needed or made.\n\n## Gherkin\nFeature: Release and deploy rely on the receipt\n  Scenario: A release deploys on a receipted tree\n    Given a merged release whose code tree has a valid receipt\n    When stack-deploy starts\n    Then it proceeds without running the hosted suite\n  Scenario: A release with no receipt does not deploy\n    Given a merged release whose code tree has no receipt\n    When stack-deploy starts\n    Then it stops and names the missing receipt\n  Scenario: Only one ts check exists on a pull request\n    When a pull request is opened\n    Then the checks named ts and python come only from the receipt gate\n",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "labels": [
+    "ci"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T06:59:36.591035Z",
+  "updated_at": "2026-12-12T06:59:36.591068Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

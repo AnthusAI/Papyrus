@@ -1,0 +1,22 @@
+{
+  "id": "PPY-9c048e36-7454-48d3-a212-d270cd161d1d",
+  "title": "Receipt format and Ed25519 signing for a tested code tree",
+  "description": "Build `infra/pipeline/ci_receipt.py` (mint, verify, canonical JSON) and `scripts/ci-receipt` (CLI: `mint`, `verify`, `enqueue`). Reuses `code_tree()`/`commit_tree()` from `infra/pipeline/reuse_green_tests.py` for the key. Signs with `ssh-keygen -Y sign -n papyrus-ci`; verifies against `.github/ci-receipt/allowed_signers` read from the base ref. Fields follow LeftBlock's vocabulary: validator `papyrus-ci-v1`, code_tree, base_sha, merge_sha, result, at, suite (groups with result and seconds), machine (opaque), sig. No hostnames, paths or emails in a receipt.\n\n## Acceptance criteria\n- A receipt for tree T verifies with the public key and fails if any field, the tree, or the signature changes by one byte.\n- A receipt signed by a key not in the base branch's allowed_signers fails; a PR that edits allowed_signers does not change which keys count.\n- A receipt for tree T does not satisfy tree T2, including when only `project/` differs (it does satisfy it, because the key excludes `project/`).\n- Unit tests and the Gherkin below pass.\n\n## Gherkin\nFeature: CI receipts bind a passing run to a code tree\n  Scenario: A valid receipt verifies for its tree\n    Given a receipt signed by the gate key for code tree T\n    When the verifier checks it against the base branch's allowed signers for tree T\n    Then verification succeeds\n  Scenario: A tampered receipt is rejected\n    Given a valid receipt for tree T\n    When one byte of the result or the tree is changed\n    Then verification fails and names the bad signature\n  Scenario: A receipt for another tree is rejected\n    Given a valid receipt for tree T\n    When the verifier checks it for a different code tree\n    Then verification fails and names both trees\n  Scenario: Board changes do not invalidate a receipt\n    Given a valid receipt for the code tree of a commit\n    When only files under project/ change\n    Then the same receipt still verifies\n  Scenario: A key the PR adds does not count\n    Given a pull request that adds its own public key to allowed_signers\n    When a receipt signed by that key is verified against the base branch\n    Then verification fails\n",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "labels": [
+    "ci"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T06:59:35.549173Z",
+  "updated_at": "2026-12-12T06:59:35.549211Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
