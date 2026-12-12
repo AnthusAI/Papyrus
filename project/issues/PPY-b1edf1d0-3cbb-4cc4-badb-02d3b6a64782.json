@@ -72,10 +72,17 @@
       "text": "2026-12-12 applied with Ryan's approval, agent provenance: papyrus --auth iam --site distinctive-mark.com system content backfill-tenant-id --tenant distinctive --models Assignment. Dry run: pending 15 (Assignment rows 15, stamp 15). Apply: written {Assignment: 15}. Read-back dry run: pending writes 0, rows 15, already stamped 15, other tenant 0. The fix (#2548, in 6.14.0) sent every composite-key partner, so no refusal.",
       "created_at": "2026-12-12T08:45:37.598484Z",
       "comment_type": "default"
+    },
+    {
+      "id": "fa5d6961-0676-4fa8-b610-b52e37cc7cf2",
+      "author": "home",
+      "text": "2026-12-12 Distinctive design-system job (failed with 'The conditional request failed' on the main pushes of #82, #83 and #86): cause was item-editorial-doctrine-design-system-v1, written by the release job before the tenant fix, carrying no tenantId. The tenant-scoped publish saw no design system, planned version 1 and its conditional create of the same id failed. With Ryan's approval and agent provenance: adopt-tenant-data --tenant distinctive --models Item. Dry run: pending 1, adopt exactly that id, conflicts 0. Apply: adopted 1. Read-back: pending 0 (already adopted 783); the row has tenantId distinctive, still current, updatedAt unchanged (2026-12-11T13:13:03Z). figures design show now reads Distinctive Mark version 1. Re-ran the failed job (run 48946181763): design-system success ('publish-design-system unchanged, version 1'); deploy and ci also success. No ModelAttachment tenancy problem appeared.",
+      "created_at": "2026-12-12T09:07:05.386573Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T23:14:49.226943Z",
-  "updated_at": "2026-12-12T08:45:39.859900Z",
+  "updated_at": "2026-12-12T09:07:05.389156Z",
   "closed_at": "2026-12-12T08:45:39.856030Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
