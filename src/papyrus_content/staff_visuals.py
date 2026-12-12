@@ -335,13 +335,13 @@ class StaffFigureCommands:
     # --- operator and session groups (PPY-6326a5): an agent reads the design system before it draws, so this is a typed read on the hosted tool too ---
     def figure_show_design_system(self, principal, *, version: int | None = None, guide: bool | None = None) -> dict:
         from .figures import records
-        from .figures.design_system_cli import NEXT, describe_stored, read_stored
+        from .figures.design_system_cli import describe_stored, read_stored
 
         try:
             stored = read_stored(records.open_records(self._site_client()), version)
         except ValueError as error:
             raise _errors().NotFound(str(error)) from error
-        return {"designSystem": describe_stored(stored, guide=bool(guide)) if stored is not None else None, "next": NEXT}
+        return {"designSystem": describe_stored(stored, guide=bool(guide)) if stored is not None else None}   # what to do next is hints (data/hints/figures.yaml)
     # --- end operator and session groups ---
 
     def figure_show_primitives(self, principal, *, withDesignSystem: bool | None = None) -> dict:

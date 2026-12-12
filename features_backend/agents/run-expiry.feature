@@ -34,6 +34,27 @@ Feature: A run with no outcome after its time is closed, and a freed slot starts
     When the router sweeps again a minute later
     Then the router asks the runner to close nothing
 
+  Scenario Outline: A run started another way is closed when its time is up, as a monitor's run is
+    Given a <kind> began long ago and its row still says started
+    When the router sweeps once more
+    Then the router asks the runner to close that <kind>'s run, with the key it was started with, as expired
+    And that row records when the router asked
+
+    Examples:
+      | kind               |
+      | run started by hand |
+      | Stage Bot claim    |
+
+  Scenario Outline: A run started another way and still inside its time is left alone
+    Given a <kind> began just now and its row still says started
+    When the router sweeps once more
+    Then the router asks the runner to close nothing
+
+    Examples:
+      | kind               |
+      | run started by hand |
+      | Stage Bot claim    |
+
   Scenario: The runner closes the dead run as failed with the outcome unknown and runs nothing
     Given the run's record is still started with no outcome
     When the runner receives the request to close it

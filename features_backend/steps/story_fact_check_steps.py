@@ -17,7 +17,7 @@ from papyrus_content.story_citation_check import CITATION_CHECK_METADATA_KEY, So
 from papyrus_content.story_reporting import latest_story_version
 
 from story_checklist_steps import close_required, item, lineage_of
-from story_procedure_steps import client_of, run_command, world
+from story_procedure_steps import client_of, patched, run_command, world
 
 LINEAGE = "story-1"
 
@@ -188,6 +188,35 @@ def records_answers(context):
     path.write_text(yaml.safe_dump(answers(context), sort_keys=False, allow_unicode=True), encoding="utf-8")
     with patch("papyrus_content.story_citation_check.fetch_source_reading", fake_source_reader(context)):
         run_command(context, "stories check-facts", f"--story {LINEAGE} --record {shlex.quote(str(path))} --agent 'Fact-check agent'")
+
+
+@when('the fact-check procedure records the answers with its tool as "{label}"')
+def records_answers_with_tool(context, label):
+    from papyrus_newsroom import tactus_tools
+
+    with patched(context), patch("papyrus_content.story_citation_check.fetch_source_reading", fake_source_reader(context)):
+        context.tool_result = tactus_tools.papyrus_record_story_citation_check(LINEAGE, answers(context), label)
+
+
+@when("the fact-check procedure asks for the worklist with its tool")
+def worklist_with_tool(context):
+    from papyrus_newsroom import tactus_tools
+
+    with patched(context):
+        context.tool_result = tactus_tools.papyrus_story_citation_worklist(LINEAGE)
+    fact_check_state(context)["answers"] = context.tool_result
+
+
+@then('the tool reports the check passed and the step "{step}"')
+def tool_passed(context, step):
+    assert context.tool_result["passed"] is True and context.tool_result["step"] == step, context.tool_result
+
+
+@then('the tool reports the check did not pass, finding "{text}" for "{scope}"')
+def tool_failed(context, text, scope):
+    result = context.tool_result
+    assert result["passed"] is False and result["step"] is None, result
+    assert any(finding["scope"] == scope and text in finding["message"] for finding in result["findings"]), result
 
 
 @then('the citation check found "{text}" for "{scope}"')

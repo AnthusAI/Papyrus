@@ -17,6 +17,12 @@ Feature: Apply an account from a local checkout
     When the operator types any other text, presses return with nothing, or the input ends
     Then our own unexecuted change set is deleted, the command exits non-zero and no later stack is touched
 
+  Scenario: Keys typed before the prompt appears do not answer it
+    Given the operator pressed return or typed a word while an earlier step was still running
+    When the change set is printed and the prompt appears
+    Then that earlier input is discarded and only what is typed after the prompt counts
+    And a wrong name, an empty answer or end of input after the prompt still cancels
+
   Scenario: The command never executes without a person at a terminal
     Given standard input is not a terminal
     When the operator runs the apply command
