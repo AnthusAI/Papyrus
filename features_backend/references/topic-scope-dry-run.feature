@@ -1,6 +1,6 @@
 @backend @topic-scope-dry-run
 Feature: Choose the scope: Section or publication, period, sample
-  A person or agent names a scope (one Section or the whole publication), a period on the source publication date and a sample size, and `topics model --dry-run` says exactly
+  A person or agent names a scope (one Section or the whole publication), a period on the topic date (the source publication date, else the date the Reference arrived) and a sample size, and `topics model --dry-run` says exactly
   which ready References an analysis would read: no fit, no model, no Reference text and no table listing. It reads the topic scope index and the metadata of each Reference's
   summary vector. A Reference is ready here when it is in the scope and has a summary vector; a stale vector or missing text is found when the fit reads the sampled summaries, which
   drops those and records the counts and reasons on the run. Nothing here touches production: the backend is in memory and counts every read.
@@ -19,7 +19,13 @@ Feature: Choose the scope: Section or publication, period, sample
   Scenario: A custom range
     Given ready References in Security dated across two years
     When an editor asks with "--from 2026-03-01 --to 2026-05-31"
-    Then only References with a source date in that range are counted
+    Then only References placed in that range are counted
+
+  Scenario: A Reference with no source publication date is placed by its arrival and the answer says so
+    Given ready References in Security and in Policy dated this quarter
+    And two ready References in Security with no source publication date that arrived this quarter
+    When the same is asked with no Section
+    Then both are in scope and the answer says they were placed by their arrival date
 
   Scenario: Only References with a summary vector are ready, and the answer says what is checked later
     Given ready References in Security and in Policy dated this quarter

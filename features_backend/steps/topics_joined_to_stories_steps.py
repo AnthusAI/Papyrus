@@ -69,7 +69,7 @@ def store_analysis(context, topics, relations, versions):
     rows, report_topics = [], []
     for topic_id, members in topics.items():
         for lineage, day in members:
-            rows.append({"id": lineage, "lineageId": lineage, "versionNumber": 1, "sourcePublishedAt": day, "title": lineage, "url": lineage})
+            rows.append({"id": lineage, "lineageId": lineage, "versionNumber": 1, "sourcePublishedAt": day, "topicDate": day, "datedBy": "source", "title": lineage, "url": lineage})
         report_topics.append({"topic_id": topic_id, "label": f"Topic {topic_id}", "label_source": "llm", "keywords": [{"keyword": f"k{topic_id}", "score": 1}], "document_count": len(members), "document_ids": [m[0] for m in members]})
     analysis = topic_analysis.build_analysis({"topics": report_topics}, rows, {row["id"]: [1.0, 0.0] for row in rows}, site="s", scope="the whole publication", first="2026-04-01", last="2026-06-30", period="quarter",
                                              requested_sample=2000, ready_in_scope=len(rows), seed="k", sample_digest="d", now=__import__("datetime").datetime(2026, 7, 1))

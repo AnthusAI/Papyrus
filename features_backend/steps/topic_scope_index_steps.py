@@ -28,10 +28,10 @@ class Backend:
 
     def list_by_index(self, index, key, *, sort_condition=None, **_):
         self.reads.append((index, key))
-        if index == "referencesByTopicScopeAndSourceDate":
+        if index == "referencesByTopicScopeAndTopicDate":
             low, high = sort_condition["between"]
-            rows = [row for row in self.rows.values() if row.get("topicScopeKey") == key and "sourcePublishedAt" in row and low <= row["sourcePublishedAt"] <= high]   # a row with no sort key attribute is not in the index
-            return [{name: row[name] for name in ("id", "lineageId", "versionNumber", "contentHash", "topicScopeKey", "sourcePublishedAt") if name in row} for row in rows]
+            rows = [row for row in self.rows.values() if row.get("topicScopeKey") == key and low <= row["topicDate"] <= high]
+            return [{name: row[name] for name in ("id", "lineageId", "versionNumber", "contentHash", "topicScopeKey", "topicDate", "sourcePublishedAt") if name in row} for row in rows]
         if index == "newsroomSectionsByEnabledStatus":
             return [{"id": section} for section in ("security", "policy")] if key == "enabled" else []
         if index == "referencesByCurationStatusKey":
@@ -72,7 +72,7 @@ def add(context, number, *, day, section=None, status="accepted", indexed=True, 
     if section:
         row["curationSectionId"] = section
     keys = feed_keys(row)
-    row.update({name: value for name, value in keys.items() if indexed or name != "topicScopeKey"})
+    row.update({name: value for name, value in keys.items() if indexed or name not in ("topicScopeKey", "topicDate")})
     world(context).backend.rows[row["id"]] = row
     return row
 
@@ -109,7 +109,7 @@ def step_read_publication(context):
 
 @then("only that quarter's References are returned")
 def step_only_quarter(context):
-    days = [row["sourcePublishedAt"] for row in world(context).found]
+    days = [row["topicDate"] for row in world(context).found]
     assert days == ["2026-04-01", "2026-05-15", "2026-06-30T23:59:59Z"], days   # both ends are in, and a time on the last day is in
 
 
@@ -121,13 +121,13 @@ def step_every_section(context):
 
 @then("the Reference table is not listed")
 def step_not_listed(context):
-    assert all(index == "newsroomSectionsByEnabledStatus" or index == "referencesByTopicScopeAndSourceDate" for index, _ in world(context).backend.reads), world(context).backend.reads
+    assert all(index == "newsroomSectionsByEnabledStatus" or index == "referencesByTopicScopeAndTopicDate" for index, _ in world(context).backend.reads), world(context).backend.reads
 
 
 @then("the reads are index queries only, one for each partition asked for")
 def step_index_only(context):
     reads = world(context).backend.reads
-    assert reads == [("referencesByTopicScopeAndSourceDate", f"{CORPUS}#security")], reads
+    assert reads == [("referencesByTopicScopeAndTopicDate", f"{CORPUS}#security")], reads
 
 
 @given("a pending Reference, a rejected one and an archived one")
@@ -147,11 +147,12 @@ def step_no_date(context):
     add(context, 1, day=None, section="security")
 
 
-@then("it has the key and the source-date index does not return it")
+@then("it is read on its arrival date")
 def step_no_date_then(context):
     state = world(context)
-    assert all(row.get("topicScopeKey") == f"{CORPUS}#security" for row in state.backend.rows.values())
-    assert read_scope(state.backend, site="example-site", from_day="1900-01-01", to_day="2100-01-01") == []
+    (found,) = read_scope(state.backend, site="example-site", from_day="2026-10-28", to_day="2026-10-28")
+    assert found["topicDate"] == "2026-10-28T12:00:00.000Z" and found["topicScopeKey"] == f"{CORPUS}#security", found
+    assert read_scope(state.backend, site="example-site", from_day="1900-01-01", to_day="2026-10-27") == []
 
 
 @when("an accepted Reference moves from Security to Policy")

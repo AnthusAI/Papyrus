@@ -87,7 +87,7 @@ class StaffTopics:
             self._topic_store(principal), site=publication["key"], scope=answer["scope"], section_id=section_id, first=first, last=last, period=label, requested_sample=size,
             seed=answer["seed"], sample=saved, ready_in_scope=answer["ready"], asked_by=getattr(principal, "subject", "") or "")
         run = started["run"]
-        return {"runId": run["runId"], "status": run["status"], "stored": started["stored"], "scope": answer["scope"], "period": answer["period"], "sampled": answer["sampled"], "counts": answer["counts"],
+        return {"runId": run["runId"], "status": run["status"], "stored": started["stored"], "scope": answer["scope"], "period": answer["period"], "sampled": answer["sampled"], "counts": answer["counts"], "placedBy": answer["placedBy"]["sampled"], "datePlacement": answer["datePlacement"],
                 "note": ("This request was asked before; its stored run is returned and nothing is fitted again." if started["stored"] else
                          "The run is recorded and waits for its fit. Until the shared job stack exists (PPY-4e2423) an operator runs it by hand: papyrus topics fit --run " + run["runId"] + ". Read it with topics list --run " + run["runId"] + ".")}
 
@@ -210,7 +210,7 @@ class StaffTopics:
         from . import topic_stories
 
         joined = topic_stories.join_topics(self.client, [topic])[int(topic["topicId"])]
-        return {"run": record["runId"], "counts": analysis["counts"],
+        return {"run": record["runId"], "counts": analysis["counts"], "datePlacement": analysis["datePlacement"],
                 "topic": {**{key: value for key, value in topic.items() if key != "members"}, "stories": joined["stories"], "covered": bool(joined["stories"]), "newEvidence": joined["newEvidence"]}}
 
     def topics_members(self, principal, *, id, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None, limit=50, nextToken=None) -> dict:

@@ -21,6 +21,11 @@ Feature: Topic analysis for a chosen Section and period
     When the run is fitted and listed
     Then every count reads "of the N sampled" with the fraction and the scope total
 
+  Scenario: The analysis says which date placed each Reference
+    Given a Section with sampled References, ten of which have no source publication date
+    When the run is fitted and listed
+    Then the analysis says 20 were placed by source date and 10 by arrival date
+
   Scenario: The trend is found inside the chosen period
     Given a fitted year analysis where one topic's members cluster in its last days
     Then that topic reports its window and corrected significance as rising

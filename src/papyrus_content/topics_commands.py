@@ -40,7 +40,7 @@ def vector_rows(read: Callable[[list[str]], Sequence[Mapping[str, Any]]], versio
             continue
         identifier = str(version["lineageId"])
         documents.append({"id": identifier, "text": text, "lineageId": identifier, "versionNumber": version.get("versionNumber"), "sourcePublishedAt": version.get("sourcePublishedAt"),
-                          "title": metadata.get("title"), "url": metadata.get("sourceUri") or metadata.get("url")})
+                          "topicDate": version.get("topicDate"), "datedBy": version.get("datedBy"), "title": metadata.get("title"), "url": metadata.get("sourceUri") or metadata.get("url")})
         vectors[identifier] = [float(value) for value in item["data"]["float32"]]
     return documents, vectors, {reason: count for reason, count in dropped.items() if count}
 

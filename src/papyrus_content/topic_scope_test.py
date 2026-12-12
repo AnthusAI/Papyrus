@@ -14,11 +14,11 @@ class Index:
         if index == "newsroomSectionsByEnabledStatus":
             return [{"id": "security"}] if key == "enabled" else [{"id": "retired"}]
         low, high = sort_condition["between"]
-        return [row for row in self.rows if row["topicScopeKey"] == key and low <= row["sourcePublishedAt"] <= high]
+        return [row for row in self.rows if row["topicScopeKey"] == key and low <= row["topicDate"] <= high]
 
 
 def row(identifier, key, day):
-    return {"id": identifier, "topicScopeKey": f"{CORPUS}#{key}", "sourcePublishedAt": day}
+    return {"id": identifier, "topicScopeKey": f"{CORPUS}#{key}", "topicDate": day}
 
 
 def test_a_range_includes_the_whole_last_day_and_refuses_what_is_not_a_day():
@@ -39,11 +39,11 @@ def test_the_publication_is_every_section_and_none_and_a_section_is_one_partitio
 def test_a_section_read_is_one_index_query_and_the_publication_one_for_each_section():
     index = Index([row("a", "security", "2026-05-01"), row("b", "none", "2026-05-02"), row("c", "retired", "2026-05-03"), row("d", "security", "2026-08-01")])
     assert [found["id"] for found in read_scope(index, site="site", section_id="security", from_day="2026-04-01", to_day="2026-06-30")] == ["a"]
-    assert [asked[:2] for asked in index.asked] == [("referencesByTopicScopeAndSourceDate", f"{CORPUS}#security")]
+    assert [asked[:2] for asked in index.asked] == [("referencesByTopicScopeAndTopicDate", f"{CORPUS}#security")]
     index.asked.clear()
     found = read_scope(index, site="site", from_day="2026-04-01", to_day="2026-06-30")
     assert [row_["id"] for row_ in found] == ["a", "b", "c"]   # oldest source date first
-    assert {asked[1] for asked in index.asked if asked[0] == "referencesByTopicScopeAndSourceDate"} == {f"{CORPUS}#security", f"{CORPUS}#retired", f"{CORPUS}#none"}
+    assert {asked[1] for asked in index.asked if asked[0] == "referencesByTopicScopeAndTopicDate"} == {f"{CORPUS}#security", f"{CORPUS}#retired", f"{CORPUS}#none"}
 
 
 def test_a_scope_needs_a_publication():

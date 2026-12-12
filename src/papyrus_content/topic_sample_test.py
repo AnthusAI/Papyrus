@@ -2,14 +2,14 @@ from datetime import date
 
 import pytest
 
-from .topic_sample import default_seed, draw, period_bounds, rank_of, replay, resolve_period, sample_document, share_per_day
+from .topic_sample import default_seed, draw, period_bounds, rank_of, replay, placement_text, resolve_period, sample_document, share_per_day
 
 
 def rows(counts, year_month="2026-04"):
     found = []
     for day, count in counts.items():
         for number in range(count):
-            found.append({"id": f"r-{day}-{number}-v1", "lineageId": f"r-{day}-{number}", "versionNumber": 1, "sourcePublishedAt": f"{year_month}-{day:02d}"})
+            found.append({"id": f"r-{day}-{number}-v1", "lineageId": f"r-{day}-{number}", "versionNumber": 1, "sourcePublishedAt": f"{year_month}-{day:02d}", "topicDate": f"{year_month}-{day:02d}"})
     return found
 
 
@@ -53,7 +53,7 @@ def test_the_newest_references_are_no_more_likely_than_the_oldest():
     taken = {day: 0 for day in days}
     for seed in range(60):
         for row in draw(rows(days), 280, f"seed-{seed}")["rows"]:
-            taken[int(row["sourcePublishedAt"][-2:])] += 1
+            taken[int(row["topicDate"][-2:])] += 1
     newest, oldest = sum(taken[day] for day in range(22, 29)), sum(taken[day] for day in range(1, 8))
     assert newest == oldest == 60 * 70   # exact: the day's share is fixed, not random, so no day (new or old) is over-represented
 
@@ -77,13 +77,25 @@ def test_a_saved_sample_replays_the_original_versions_whatever_changed_after():
     saved = sample_document(drawn, site="s", scope="the whole publication", first="2026-04-01", last="2026-04-30", period="month", requested=40, seed="seed")
     ids = replay(saved)
     scope[0] = {**scope[0], "id": "revised-v2", "versionNumber": 2}
-    scope.append({"id": "imported-v1", "lineageId": "imported", "sourcePublishedAt": "2026-04-03"})
+    scope.append({"id": "imported-v1", "lineageId": "imported", "sourcePublishedAt": "2026-04-03", "topicDate": "2026-04-03"})
     assert replay(saved) == ids and "imported-v1" not in ids and len(ids) == 40
 
 
 def test_rows_with_no_iso_day_are_not_in_a_period_and_a_bad_sample_is_refused():
-    assert draw([{"id": "x", "lineageId": "x", "sourcePublishedAt": "March 3"}], 10, "s")["total"] == 0
+    assert draw([{"id": "x", "lineageId": "x", "topicDate": "March 3"}], 10, "s")["total"] == 0
     for bad in (0, -1, True, "5"):
         with pytest.raises(ValueError):
             draw([], bad, "s")
     assert default_seed("a", "b") == default_seed("a", "b") != default_seed("a", "c")
+
+
+def test_a_reference_with_no_source_date_is_sampled_on_its_arrival_day_and_the_document_says_how_many_were_placed_by_each():
+    scope = [{"id": "a-v1", "lineageId": "a", "sourcePublishedAt": "2026-04-03", "topicDate": "2026-04-03"},
+             {"id": "b-v1", "lineageId": "b", "sourcePublishedAt": None, "topicDate": "2026-04-03T09:15:00.000Z"},
+             {"id": "c-v1", "lineageId": "c", "sourcePublishedAt": "March 3, 2026", "topicDate": "2026-04-04T01:00:00.000Z"}]
+    drawn = draw(scope, 10, "s")
+    assert drawn["total"] == 3 and [day["day"] for day in drawn["perDay"]] == ["2026-04-03", "2026-04-04"] and drawn["perDay"][0]["total"] == 2
+    saved = sample_document(drawn, site="s", scope="the whole publication", first="2026-04-01", last="2026-04-30", period="month", requested=10, seed="s")
+    assert saved["placedBy"] == {"source": 1, "arrival": 2}
+    assert {version["id"]: version["datedBy"] for version in saved["versions"]} == {"a-v1": "source", "b-v1": "arrival", "c-v1": "arrival"}
+    assert "1 of the 3 sampled" in placement_text(saved["placedBy"], 3) and "2 of the 3 sampled" in placement_text(saved["placedBy"], 3)

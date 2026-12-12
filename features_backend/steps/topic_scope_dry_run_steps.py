@@ -29,10 +29,10 @@ class Backend:
         self.reads.append(("index", index))
         if index == "newsroomSectionsByEnabledStatus":
             return [{"id": "security"}, {"id": "policy"}] if key == "enabled" else []
-        assert index == "referencesByTopicScopeAndSourceDate", index
+        assert index == "referencesByTopicScopeAndTopicDate", index
         low, high = sort_condition["between"]
-        return [{name: row[name] for name in ("id", "lineageId", "versionNumber", "contentHash", "topicScopeKey", "sourcePublishedAt")}
-                for row in self.rows.values() if row.get("topicScopeKey") == key and low <= row["sourcePublishedAt"] <= high]
+        return [{name: row[name] for name in ("id", "lineageId", "versionNumber", "contentHash", "topicScopeKey", "topicDate", "sourcePublishedAt") if name in row}
+                for row in self.rows.values() if row.get("topicScopeKey") == key and low <= row["topicDate"] <= high]
 
     def list_records(self, model):
         raise AssertionError(f"the {model} table was listed")
@@ -44,12 +44,12 @@ def world(context):
     return context.dry
 
 
-def add(context, *, day, section, vector=True, metadata=None):
+def add(context, *, day, section, vector=True, metadata=None, arrived=None):
     state = world(context)
     number = state.count
     state.count += 1
     row = {"id": f"reference-r{number}-v1", "lineageId": f"reference-r{number}", "versionNumber": 1, "versionState": "current", "corpusId": CORPUS, "curationStatus": "accepted",
-           "sourcePublishedAt": day, "curationSectionId": section, "contentHash": f"hash-{number}"}
+           "curationSectionId": section, "contentHash": f"hash-{number}", **({"sourcePublishedAt": day} if day else {"feedArrivalAt": arrived, "createdAt": arrived})}
     row.update(feed_keys(row))
     state.backend.rows[row["id"]] = row
     if vector:
@@ -199,7 +199,7 @@ def step_no_fit(context):
     assert answer["dryRun"] is True and "sampled" in answer   # the answer is counts; there is no model anywhere in the path and no write
 
 
-@then("only References with a source date in that range are counted")
+@then("only References placed in that range are counted")
 def step_range(context):
     state = world(context)
     assert [day["day"] for day in state.answer["perDay"]] == ["2026-03-01", "2026-04-15", "2026-05-31"], state.answer["perDay"]
@@ -279,5 +279,20 @@ def step_not_added(context):
 @then("the reads are scope index queries and vector metadata reads, no table listing and no Reference text")
 def step_reads(context):
     state = world(context)
-    assert {kind for kind, _ in state.backend.reads} == {"index"} and {name for _, name in state.backend.reads} == {"referencesByTopicScopeAndSourceDate"}, state.backend.reads
+    assert {kind for kind, _ in state.backend.reads} == {"index"} and {name for _, name in state.backend.reads} == {"referencesByTopicScopeAndTopicDate"}, state.backend.reads
     assert state.vector_reads and all(len(batch) <= 100 for batch in state.vector_reads), state.vector_reads
+
+
+@given("two ready References in Security with no source publication date that arrived this quarter")
+def step_undated(context):
+    for arrived in ("2026-04-05T10:00:00.000Z", "2026-06-30T23:30:00.000Z"):
+        add(context, day=None, section="security", arrived=arrived)
+
+
+@then("both are in scope and the answer says they were placed by their arrival date")
+def step_placed_by_arrival(context):
+    answer = world(context).answer
+    assert answer["inScope"] == 7 and answer["ready"] == 7, answer
+    assert answer["placedBy"]["inScope"] == {"source": 5, "arrival": 2} and answer["placedBy"]["sampled"] == {"source": 5, "arrival": 2}, answer["placedBy"]
+    assert "Placed by arrival date" in answer["datePlacement"] and "2 of the 7 sampled" in answer["datePlacement"], answer["datePlacement"]
+    assert {day["day"] for day in answer["perDay"]} >= {"2026-04-05", "2026-06-30"}, answer["perDay"]   # the last day's late hour is in the period

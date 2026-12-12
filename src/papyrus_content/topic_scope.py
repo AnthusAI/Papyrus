@@ -1,8 +1,9 @@
 """Read the References a topic analysis would look at: a Section (or the whole publication) over a period on the source publication date (PPY-bbb4d0).
 
-One range query per partition of the topic scope index (``listReferencesByTopicScopeAndSourcePublishedAt``, partition ``<corpusId>#<sectionId>``, sort ``sourcePublishedAt``):
+One range query per partition of the topic scope index (``listReferencesByTopicScopeAndTopicDate``, partition ``<corpusId>#<sectionId>``, sort ``topicDate``: the source publication date,
+else the arrival date; Ryan 2026-12-12, PPY-2bb2a9):
 a Section and a period is one query; the whole publication is one query per Section and one for the References with no Section, merged. The index is sparse and holds only
-current, accepted, not archived References that have a source date, and a scope read asks for the index's projected fields only (``graphql_authoring.TOPIC_SCOPE_FIELDS``),
+current, accepted, not archived References (one with no source date is placed by its arrival), and a scope read asks for the index's projected fields only (``graphql_authoring.TOPIC_DATE_FIELDS``),
 so it reads index pages in proportion to the scope and never lists the Reference table. A Reference whose Section was deleted is not read by a publication read: the
 Section list is the set of partitions.
 """
@@ -14,7 +15,7 @@ from typing import Any, Iterable, Mapping
 from .reference_feed_keys import NO_SECTION, source_day
 from .tenant_knowledge_keys import corpus_id_for_key
 
-INDEX = "referencesByTopicScopeAndSourceDate"
+INDEX = "referencesByTopicScopeAndTopicDate"
 PAST_THE_DAY = "~"   # sorts after every time of day that follows an ISO day ("T", " "), so a range that ends on a day includes the whole day
 
 
@@ -44,7 +45,7 @@ def partitions(corpus_id: str, section_ids: Iterable[str] | None, publication_se
 
 def read_scope(client: Any, *, site: str | None = None, corpus_id: str | None = None, section_id: str | None = None, from_day: str | date, to_day: str | date,
                section_ids: Iterable[str] | None = None) -> list[Mapping[str, Any]]:
-    """The projected rows (``id lineageId versionNumber contentHash topicScopeKey sourcePublishedAt``) of the References in the scope, oldest source date first.
+    """The projected rows (``id lineageId versionNumber contentHash topicScopeKey topicDate sourcePublishedAt``) of the References in the scope, oldest topic date first.
 
     ``section_id`` names one Section (``"none"`` for the References with no Section); leave it out for the whole publication. ``section_ids`` is the publication's
     Section list when the caller already holds it (otherwise it is read: two partition reads of the Section status index)."""
@@ -64,4 +65,4 @@ def read_scope(client: Any, *, site: str | None = None, corpus_id: str | None = 
     for key in wanted:
         for row in client.list_by_index(INDEX, key, sort_condition={"between": [low, high]}):
             found.setdefault(str(row["id"]), row)
-    return sorted(found.values(), key=lambda row: (str(row.get("sourcePublishedAt") or ""), str(row["id"])))
+    return sorted(found.values(), key=lambda row: (str(row.get("topicDate") or ""), str(row["id"])))

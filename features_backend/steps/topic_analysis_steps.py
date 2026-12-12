@@ -72,7 +72,7 @@ def world(context):
 
 def references(count, start="2026-10-01", spread=60):
     first = date.fromisoformat(start)
-    return [{"id": f"r{n}", "lineageId": f"l{n}", "versionNumber": 1, "sourcePublishedAt": (first + timedelta(days=n % spread)).isoformat(), "title": f"t{n}", "url": f"u{n}"} for n in range(count)]
+    return [{"id": f"r{n}", "lineageId": f"l{n}", "versionNumber": 1, "sourcePublishedAt": (first + timedelta(days=n % spread)).isoformat(), "topicDate": (first + timedelta(days=n % spread)).isoformat(), "title": f"t{n}", "url": f"u{n}"} for n in range(count)]
 
 
 def stand_in_fit(topics):
@@ -172,7 +172,7 @@ def step_counts(context):
 def step_trend(context):
     state = world(context)
     steady = references(180, start="2025-12-13", spread=365)
-    burst = [{"id": f"b{n}", "lineageId": f"lb{n}", "versionNumber": 1, "sourcePublishedAt": (TODAY - timedelta(days=n % 5)).isoformat(), "title": "b", "url": "b"} for n in range(60)]
+    burst = [{"id": f"b{n}", "lineageId": f"lb{n}", "versionNumber": 1, "sourcePublishedAt": (TODAY - timedelta(days=n % 5)).isoformat(), "topicDate": (TODAY - timedelta(days=n % 5)).isoformat(), "title": "b", "url": "b"} for n in range(60)]
     state.scope_rows = steady + burst
     state.fit = stand_in_fit([[r["id"] for r in steady], [r["id"] for r in burst]])
     state.fit.state = state
@@ -280,3 +280,20 @@ def step_counted(context):
     counted = []
     fit_run(topic_runs.Store(state.bucket, "b"), state.answers[-1]["runId"], read_vectors=vector_reader(state.scope_rows), fit=state.fit, before=lambda: None, count=lambda *args: counted.append(args))
     assert len(counted) == 1 and counted[0][1] == 2 and counted[0][2] > 0
+
+
+@given("a Section with sampled References, ten of which have no source publication date")
+def step_undated(context):
+    state = world(context)
+    state.scope_rows = references(30)
+    for row in state.scope_rows[:10]:
+        row["sourcePublishedAt"] = None   # placed by the day it arrived: the scope index gives it a topic date all the same
+    state.fit = stand_in_fit([[row["id"] for row in state.scope_rows[:15]], [row["id"] for row in state.scope_rows[15:]]])
+    state.fit.state = state
+
+
+@then("the analysis says 20 were placed by source date and 10 by arrival date")
+def step_placed(context):
+    listed = world(context).listed
+    assert listed["placedBy"] == {"source": 20, "arrival": 10}, listed["placedBy"]
+    assert "10 of the 30 sampled" in listed["datePlacement"] and "arrival" in listed["datePlacement"], listed["datePlacement"]
