@@ -45,6 +45,19 @@ class InvalidArgument(ToolError):
     code = "invalid_argument"
 
 
+def checked_type_argument(value: object, static_directory=None) -> str | None:
+    """A command's or tool's ``type`` argument, checked as ``story_types.checked_story_type`` checks ``--type``: ``None`` stays ``None``, and a name the site does not offer
+    (when its own ``projection.json`` list can be read) is an ``InvalidArgument`` naming the types it offers. Nothing here lists types."""
+    if value is None:
+        return None
+    from .story_types import checked_story_type
+
+    try:
+        return checked_story_type(value, static_directory)
+    except ValueError as error:
+        raise InvalidArgument(str(error), field="type") from None
+
+
 class NotFound(ToolError):
     code = "not_found"
 
