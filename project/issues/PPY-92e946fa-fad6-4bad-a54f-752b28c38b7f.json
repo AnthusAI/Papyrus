@@ -1,0 +1,25 @@
+{
+  "id": "PPY-92e946fa-fad6-4bad-a54f-752b28c38b7f",
+  "title": "Read today's context packs on CLI and MCP",
+  "description": "Milestone 1 of PPY-2bb2a9.\n\nAs an editor, or an agent with only the MCP App, I want to read the themes the newsroom's signals find today, so I can see what is already detected before any topic analysis exists.\n\nToday the packs can only be seen with `papyrus ideas generate-from-monitors --dry-run`, which is on the CLI-only lane (src/papyrus_content/grammar/ideas.py). The packs come from `build_packs` (src/papyrus_content/ideas/context_packs.py): conversation, acceptance, resurfaced, hub and cluster signals.\n\nScope:\n- `papyrus ideas packs list` and `papyrus ideas packs show PACK` on the editorial lane, so the hosted `papyrus` tool serves them.\n- Read-only: no model call, no Idea filed, no review request.\n- Each pack: signal, anchor, the window found and its corrected significance, accepted References (pending ones marked as context), and whether an Idea already covers the anchor.\n- Hints in the answer (PPY-439a1a): from `list` to `show`; an empty answer hints at curation.\n- Also correct docs/monitoring-cloud.md, which says only two signals build packs; the code builds five.\n\nAcceptance criteria:\n- An agent with only the MCP connector lists and reads packs on Machines on Machines.\n- The run makes no model call and writes nothing.\n- The grant test for the new verbs lists exactly the fields they read.\n\n```gherkin\nFeature: Read today's context packs\n\n  Scenario: An agent with only the MCP connector reads the packs\n    Given a publication whose signals find two packs\n    When an editor's agent calls \"ideas packs list\" through the hosted papyrus tool\n    Then it gets both packs with signal, anchor and accepted References\n    And the answer carries a hint to \"ideas packs show\" for each\n    And no model is called and nothing is written\n\n  Scenario: A pending Reference is shown as context only\n    Given a pack that holds one pending Reference\n    When the pack is shown\n    Then that Reference is marked \"not yet accepted\"\n\n  Scenario: No packs is a plain answer\n    Given a publication whose signals find nothing\n    When the packs are listed\n    Then the answer says there are none and hints at curation\n\n  Scenario: Another publication's packs are not readable\n    When an editor of one publication asks for another's packs\n    Then nothing of them is returned\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ab001dcb-353d-4aab-948f-b48171735be7",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T06:46:59.982870Z",
+  "updated_at": "2026-12-12T06:52:57.245013Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "trend-discovery planning agent"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

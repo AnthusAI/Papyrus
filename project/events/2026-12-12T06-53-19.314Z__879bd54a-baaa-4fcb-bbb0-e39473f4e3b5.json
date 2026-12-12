@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "879bd54a-baaa-4fcb-bbb0-e39473f4e3b5",
+  "issue_id": "PPY-b080c86d-a74a-4b74-ac44-b3daf11688ce",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T06:53:19.314Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Trending list for each section, from the same precomputed data.",
+        "to": "Milestone 6 of PPY-2bb2a9 (parked). Blocked by PPY-41cc4f.\n\nA trending list for each Section, read from that Section's own kept-fresh default analysis (fitted on the Section's References alone, so its topics are finer than the publication's). Same rules as the block: accepted topics only, a precomputed file, marks and a legend, off by default.\n\n```gherkin\nFeature: Per-section trending\n\n  Scenario: A Section's list comes from its own analysis\n    Given the Trending setting is on and Security has accepted rising topics\n    Then Security's list shows them from Security's default analysis\n\n  Scenario: A Section with no analysis has no list\n    Given a Section whose default analysis ended \"not enough to cluster\"\n    Then no trending list is written for it\n```"
+      }
+    }
+  }
+}

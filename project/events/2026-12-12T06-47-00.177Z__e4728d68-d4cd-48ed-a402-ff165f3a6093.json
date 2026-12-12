@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "e4728d68-d4cd-48ed-a402-ff165f3a6093",
+  "issue_id": "PPY-1d205cca-5403-4c23-8bc8-96a62e978cbf",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:47:00.177Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Topics joined to Stories: what we have not covered",
+    "description": "Being written.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ae5b1f35-4eef-467e-9183-65a62f8e8bd2",
+    "labels": []
+  }
+}
