@@ -752,7 +752,20 @@ steering config, including the decision model and `approvedProofPath`, is
 shared. A tenant with no Sections is refused with the command that seeds them:
 `papyrus knowledge sections import-from-file --tenant <id>`.
 
-- One `decide` per pending Reference answers every classifier. Each answer is
+- The site cyclotron holds the Section selector alone (a site with a single
+  enabled Section has no selector, so its one `section-fit-*` classifier stands
+  in). The engine decides every classifier of a definition in one request of at
+  most 32,000 bytes, and every primed example of every classifier counts
+  against it, so ten binary `section-fit-*` classifiers plus the selector could
+  never fit; the automatic Section needs only the selector's answer and
+  confidence. The engine's way to partition classifiers is a definition of its
+  own, so the binary fit classifiers belong to the proof that asks for them
+  (`references prove-site-sections` without `--corpus-key`), each proved in a
+  request of its own. The proof, teaching and deciding build the selector's
+  request from the same definition, so the proof measures what decide does. A
+  store taught before this change has its `section-fit-*` classifiers retired
+  on the next teach or sweep (labels and priming stay in the store).
+- One `decide` per pending Reference answers the selector. Each answer is
   its own current `SemanticRelation` with predicate `site_decision_is` and
   `classifierId` `<cyclotronId>/<classifier>`, carrying the decision id, label,
   probabilities, version, fingerprint and provenance, and superseding that
@@ -761,9 +774,9 @@ shared. A tenant with no Sections is refused with the command that seeds them:
 - A delegated accept comes from a delegation a person approved: the agent requested it with the retired `references request-delegation` command, keeps the secret in a private file, and a person approves the short code in the Newsroom (see "Getting a delegation without pasting a secret" in `docs/story-reporting.md`). A pending, denied or unapproved delegation is refused.
 - Teaching comes only from an explicit human or delegated accept that names a
   Section (`human_section_for_review`). For a Reference placed in Section S the
-  selector learns S, `section-fit-S` learns `fits`, and every other
-  `section-fit-*` learns `does-not-fit`. This assumes a Reference belongs to a
-  single Section. Agents, unknown actors, rejections and accepts without a
+  selector learns S (the fit classifiers, where a definition holds them, learn
+  `fits` for S and `does-not-fit` for every other Section). This assumes a
+  Reference belongs to a single Section. Agents, unknown actors, rejections and accepts without a
   Section never teach. A Reference the cyclotron never decided teaches as a
   priming example for each classifier; a decided one teaches through one
   checklist review, with the vote id as the review id, so a repeat
