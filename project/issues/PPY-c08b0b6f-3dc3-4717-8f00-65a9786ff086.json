@@ -24,10 +24,17 @@
       "text": "Ryan 2026-12-11, answering 'Defaults': the MCP App's view may connect directly to the site's own storage host for picture uploads, limited to that one host. Server side built here: the deploy writes custom.mcpTools.uploadOrigin (the storage bucket's regional address, the same origin the upload function signs slot addresses on) and the site serves it as the app's csp.connectDomains, with resourceDomains still empty; anything wider than one bucket's exact HTTPS origin is refused. The upload-slot flow the widget uses is the existing one: papyrus_write images uploads create (now with --image-type, PPY-38723e), PUT to uploadUrl with requiredHeaders, then images candidates create --upload. Left for the MCP standards and web panel integration session (PPY-1f0013): the widget UI, the files request command, the text upload slot and the docs/mcp-connect.md and skill text; handoff note in the Papyrus-worktrees _briefs folder (mcp-app-picture-upload-handoff.md).",
       "created_at": "2026-12-11T23:42:57.950294Z",
       "comment_type": "default"
+    },
+    {
+      "id": "77376f68-5683-477d-97e4-e7cde5c21f9f",
+      "author": "home",
+      "text": "Server side merged to develop in PR #2555 (https://github.com/AnthusAI/Papyrus/pull/2555), tests green, not released. Stays open for the widget, the files request command and the text slot (MCP App session).",
+      "created_at": "2026-12-12T00:36:18.364351Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:46:46.540641Z",
-  "updated_at": "2026-12-11T23:42:58.884531Z",
+  "updated_at": "2026-12-12T00:36:18.364617Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

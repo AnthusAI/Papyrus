@@ -350,7 +350,12 @@ class ScheduleService:
         if dry_run:
             return result
         try:
-            ensure_publish_approval(self.client, item, approved_by=caller.person, actor=caller.actor)
+            from .publishing import published_item_id_for
+
+            live = self.client.get_record("PublishedItem", published_item_id_for(lineage_id))
+            if live is not None and live.get("sourceItemId") == item["id"]:
+                live = None   # this version is the live one: scheduling it changes nothing public
+            ensure_publish_approval(self.client, item, approved_by=caller.person, actor=caller.actor, live=live)   # an agent's new version of a live Story waits for a person
         except PublishError as error:
             raise ScheduleError(error.code, error.message) from error
         for other in replaced:   # a Story has one schedule: scheduling this version replaces the earlier one

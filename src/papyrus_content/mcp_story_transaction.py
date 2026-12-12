@@ -24,7 +24,7 @@ def persist_agent_story_version(client: Any, table: str, dynamodb: Any, lineage:
     """Writes the new Item version, the superseding of the expected one, its activity event and the MediaAsset rows of every stored picture it names, in one transaction.
 
     ``added_media_rows(new_item_id)`` gives the rows of pictures this version adds (``images apply``); they join the rows carried forward from earlier versions."""
-    from .story_reporting import carried_media_rows, referenced_media_paths, story_versions
+    from .story_reporting import carried_media_rows, referenced_media_paths, story_versions, version_media_row
 
     if not table or not expected_updated_at:
         raise ValueError("A current version revision and Item table are required.")
@@ -65,7 +65,7 @@ def persist_agent_story_version(client: Any, table: str, dynamodb: Any, lineage:
     from .content_item_lifecycle import HEAD_STAGE_KEY_FIELD
 
     def media_put(row: dict) -> dict:
-        stored = client._prepared_payload("MediaAsset", row)
+        stored = client._prepared_payload("MediaAsset", version_media_row(row, record))
         stored.update({"__typename": "MediaAsset", "createdAt": record["versionCreatedAt"], "updatedAt": record["versionCreatedAt"]})
         if isinstance(stored.get("metadata"), str):
             stored["metadata"] = json.loads(stored["metadata"])

@@ -1,4 +1,5 @@
 """Public id claims: one row per id, a conditional create, owned by a language group."""
+import json
 import sys
 from pathlib import Path
 
@@ -39,7 +40,7 @@ def test_a_story_that_changes_its_pinned_id_releases_the_old_claim():
     first = claim_for_publish(client, item, {"publicId": "0a0a0a0a"}, None)
     previous = {"id": "published-i1", "itemLineageId": "story-1", "languageGroupId": "story-1", "metadata": {"publicId": "0a0a0a0a"}}
     second = claim_for_publish(client, item, {"publicId": "0b0b0b0b"}, previous)
-    assert (first, second) == ("0a0a0a0a", "0b0b0b0b") and list(client.tables["PublicIdClaim"]) == ["0b0b0b0b"]
+    assert (first.public_id, second.public_id) == ("0a0a0a0a", "0b0b0b0b") and list(client.tables["PublicIdClaim"]) == ["0b0b0b0b"]
 
 
 def test_the_backfill_plans_without_writing_and_never_overwrites():
@@ -53,3 +54,56 @@ def test_the_backfill_plans_without_writing_and_never_overwrites():
     written = run_backfill(client, apply=True)
     assert written["claimed"] == 1 and [clash["publicId"] for clash in written["clashes"]] == ["0c0c0c0c"]
     assert client.tables["PublicIdClaim"]["0c0c0c0c"]["languageGroupId"] == "s1"
+
+
+class _Projector:
+    """Answers pre_switch_page_key as the standard projector does for a directory-style site: the slug page and the id page."""
+
+    def pre_switch_page_key(self, summary):
+        return (f"articles/{summary.slug}/index.html", f"articles/{'x' * 8}/index.html") if summary.type == "article" else None
+
+
+def _published(slug, language="en", group=None):
+    return {"id": f"published-{slug}", "itemLineageId": slug, "languageGroupId": group or slug, "language": language, "type": "article",
+            "slug": slug, "section": None, "metadata": {"frontMatterYaml": "title: x\n"}}
+
+
+def test_the_pre_switch_pages_are_written_on_the_claim_and_the_published_row_once():
+    from .public_id_claims import LEGACY_PATHS_KEY, PreSwitchRefused, legacy_paths_of, run_record_pre_switch
+    from .story_public_id import computed_public_id
+
+    client = FakeAuthoringClient()
+    client.tables["PublishedItem"] = {row["id"]: row for row in (_published("the-sound"), _published("el-sonido", "es-419", "the-sound"))}
+    with pytest.raises(PreSwitchRefused, match="backfill-public-id-claims"):
+        run_record_pre_switch(client, _Projector(), apply=True)
+    run_backfill(client, apply=True)
+    planned = run_record_pre_switch(client, _Projector(), apply=False)
+    assert planned["pages"] == 2 and not legacy_paths_of(client.tables["PublicIdClaim"][computed_public_id("the-sound")])
+    run_record_pre_switch(client, _Projector(), apply=True)
+    claim = client.tables["PublicIdClaim"][computed_public_id("the-sound")]
+    assert legacy_paths_of(claim) == {"en": "articles/the-sound/index.html", "es-419": "articles/el-sonido/index.html"}
+    assert client.tables["PublishedItem"]["published-el-sonido"]["metadata"]
+    metadata = client.tables["PublishedItem"]["published-the-sound"]["metadata"]
+    metadata = json.loads(metadata) if isinstance(metadata, str) else metadata
+    assert metadata[LEGACY_PATHS_KEY]["en"] == "articles/the-sound/index.html" and metadata["frontMatterYaml"] == "title: x\n"
+    with pytest.raises(PreSwitchRefused, match="never grow"):
+        run_record_pre_switch(client, _Projector(), apply=True)
+
+
+def test_a_publish_carries_the_claims_pre_switch_pages_and_a_new_story_has_none():
+    from .public_id_claims import LEGACY_PATHS_KEY
+
+    client = FakeAuthoringClient()
+    item = {"id": "i1", "lineageId": "story-1", "languageGroupId": "story-1", "language": "en"}
+    assert claim_for_publish(client, item, {}, None).legacy_paths == {}
+    claim = next(iter(client.tables["PublicIdClaim"].values()))
+    claim[LEGACY_PATHS_KEY] = json.dumps({"en": "articles/old/index.html"})
+    assert claim_for_publish(client, item, {}, None).legacy_paths == {"en": "articles/old/index.html"}
+
+
+def test_the_summary_takes_its_own_languages_pre_switch_page():
+    from .projection.source import summary_from_row
+
+    row = {**_published("el-sonido", "es-419", "the-sound"), "metadata": {"legacyPaths": {"en": "articles/the-sound/index.html", "es-419": "es/articles/el-sonido/index.html"}}}
+    assert summary_from_row(row).legacy_key == "es/articles/el-sonido/index.html"
+    assert summary_from_row(_published("fresh")).legacy_key is None

@@ -120,6 +120,15 @@ def test_a_bare_section_next_to_an_existing_scoped_section_is_left_alone_and_rep
     assert backend.tables["NewsroomSection"]["alpha#mission"]["title"] == "Newer"
 
 
+def test_models_limit_the_adoption_and_an_unknown_model_is_refused_by_name():
+    backend = legacy_backend()
+    client = tenant_client(backend, None)
+    plan = plan_tenant_adoption(client, "alpha", ["MediaAsset"])
+    assert [model.model_name for model in plan.models] == ["MediaAsset"] and plan.pending_writes == 1
+    with pytest.raises(ValueError, match="Reference cannot be adopted"):
+        plan_tenant_adoption(client, "alpha", ["Reference"])
+
+
 def test_the_command_refuses_to_run_without_a_tenant(monkeypatch):
     monkeypatch.delenv("PAPYRUS_TENANT_ID", raising=False)
     with pytest.raises(ValueError):

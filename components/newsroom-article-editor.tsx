@@ -2,7 +2,7 @@
 
 import { ArrowLeftIcon, CheckIcon, CircleDashedIcon, ExternalLinkIcon, GlobeLockIcon, ImagePlusIcon, ImagesIcon, RouteIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -36,7 +36,7 @@ import { bodyWithCover, coverDirective, coverRecord, creditLine, frontMatterWith
 import { FRONT_MATTER_BLURB_KEY, FRONT_MATTER_SUBTITLE_KEY, FRONT_MATTER_TITLE_KEY, frontMatterCanBeEditedAsFields, readFrontMatterText, writeFrontMatterText } from "../lib/front-matter-fields";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ContentActionFailure, type ContentActionError } from "../lib/content-actions-client";
-import { newsroomHref } from "../lib/newsroom-base-path";
+import { newsroomHref, toPublicNewsroomPath } from "../lib/newsroom-base-path";
 import {
   editorTypeChoices,
   typeLabel,
@@ -134,10 +134,14 @@ function failureMessage(error: unknown): string {
 
 const NO_DESK_VALUE = "__no-desk__";
 
-export function NewsroomArticleEditor({ articleId, demo, embedded = false, starsController, onScheduleChanged, onUnsavedChangesChange }: {
+export function NewsroomArticleEditor({ articleId, demo, embedded = false, starsController, onScheduleChanged, onUnsavedChangesChange, currentVersionHref, after }: {
   articleId: string;
   demo: boolean;
   embedded?: boolean;
+  /** On a version page (`/newsroom/stories/<id>/versions/<n>/`): the Story's current-version address, linked when a newer version exists. */
+  currentVersionHref?: string;
+  /** Shown under the editor on its own page (the Story page puts the checklist there). */
+  after?: ReactNode;
   /** The rating store of the surface this editor sits in (the board's), so the card, the drawer and this editor show one rating. Without it the editor keeps its own. */
   starsController?: StoryStarsController;
   /** Called after the editor set, changed or cleared this Story's schedule, so a board can show it on the card. */
@@ -184,6 +188,8 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
   const [mobileTab, setMobileTab] = useState<MobileTab>("preview");
   const [focusedReferenceId, setFocusedReferenceId] = useState<string | null>(null);
   const [lineageId, setLineageId] = useState<string | null>(null);
+  const [newsroomPath, setNewsroomPath] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [latestVersion, setLatestVersion] = useState<{ id: string; number: number } | null>(null);
   const latestVersionNumber = latestVersion?.number ?? null;
   const [changeReason, setChangeReason] = useState("");
@@ -217,6 +223,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
         setLastSavedContent(savedContentFromEditorState(loadedEditorState));
         setBodyIr(null);   // the Preview never carries another version's body over while this one is checked
         setLineageId(article.lineageId ?? null);
+        setNewsroomPath(article.newsroomPath ?? null);
         setAliases(article.aliases);
         setSavedStars(article.starRating ?? null);
         setStarSuggestion(article.starSuggestion ?? null);
@@ -959,7 +966,18 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
               </div>
 
                 {isOlderVersion ? <p className="newsroom-article-older-version" data-newsroom-article-older-version role="status">
-                This is version {editor.versionNumber} of {latestVersionNumber}, shown read-only. <button className="newsroom-article-link-button" onClick={() => setActiveArticleId(latestVersion?.id ?? activeArticleId)} type="button">Open the latest version</button>
+                This is version {editor.versionNumber} of {latestVersionNumber}, and a newer version exists; this one is shown read-only.{" "}
+                {currentVersionHref
+                  ? <Link className="newsroom-article-link-button" data-newsroom-article-current-version href={getNewsroomNavHref(currentVersionHref, demo)}>Open the current version</Link>
+                  : <button className="newsroom-article-link-button" onClick={() => setActiveArticleId(latestVersion?.id ?? activeArticleId)} type="button">Open the latest version</button>}
+              </p> : null}
+              {newsroomPath && !isNew && !embedded ? <p className="newsroom-article-story-link" data-newsroom-story-link>
+                Link to this Story (it opens the current version):{" "}
+                <Link data-newsroom-story-link-href href={getNewsroomNavHref(newsroomPath, demo)}>{toPublicNewsroomPath(newsroomPath)}</Link>{" "}
+                <button className="newsroom-article-link-button" data-newsroom-story-link-copy type="button"
+                  onClick={() => { void navigator.clipboard?.writeText(new URL(toPublicNewsroomPath(newsroomPath), window.location.origin).toString()).then(() => setLinkCopied(true), () => setLinkCopied(false)); }}>
+                  {linkCopied ? "Copied" : "Copy link"}
+                </button>
               </p> : null}
               {!isOlderVersion ? <SeededFromReferenceNote frontMatterYaml={editor.frontMatterYaml} /> : null}
               {!isNew && editor.id && !isOlderVersion && isGeneratedIdeaFrontMatter(editor.frontMatterYaml) ? (
@@ -1286,6 +1304,7 @@ export function NewsroomArticleEditor({ articleId, demo, embedded = false, stars
       pageTitle={pageTitle}
     >
       {body}
+      {after}
     </NewsroomOpsShell>
   );
 }

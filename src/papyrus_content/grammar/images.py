@@ -1,4 +1,6 @@
 """The ``papyrus images`` commands (PPY-9ee137): pictures made for Stories and the publication's visual style."""
+from dataclasses import replace
+
 from . import tolerant
 from ..command_registry import Group, Positional, Verb
 
@@ -82,6 +84,8 @@ VERBS: tuple[Verb, ...] = (
          "Upload a PNG, JPEG or WebP file of up to 10 MB and print its attachment id, for add-style-example. --kind says whether it is an exemplar or a negative. Runs on the command line only.",
          ("papyrus images pictures create ./calm.png --kind exemplar",), positionals=(Positional("path", "path"),), sub_noun="pictures"),
 )
+# Every images command is picture work: it runs on the person's sign-in, never with AWS credentials (PPY-7ddedb, docs/operating-without-aws.md).
+VERBS = tuple(replace(verb, sign_in_only=True) for verb in VERBS)
 
 _NOT_BUILT = "is not built yet. Run papyrus images --help to see what is."
 

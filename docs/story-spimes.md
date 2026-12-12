@@ -34,6 +34,8 @@ For example, a story may have two saved drafts before first publication and a th
 
 Retained headline images can show their public credit in the comparison. For a recorded cover approval that may be published, place the approved public display name in `coverImage.publicApprovalLabel` on the story version. Use the same `coverImage.srcPath` as the headline image and retain the recorded `approvedBy` and `approvedAt` or `pickedBy` and `pickedAt`. The comparison uses the public label. The newsroom account and internal approval fields stay private.
 
+A "Headline image updated" comparison shows the headline picture on both sides. When one side had no headline picture (the first cover, or a cover removed), that side says "No headline image." A development version's pictures are read from its own MediaAsset rows, of its own tenant, and the stored file must match the digest each row records; this holds for a picture put on with `images apply` (the sign-in-only picture tools) and for one saved with its file from the command line. A row with no tenant on a tenant's Story is shown as "Historical picture unavailable."; such rows came from saves by a client with no tenant scope before PPY-716252 and are repaired with `papyrus system content adopt-tenant-data --tenant <id> --models MediaAsset` ([multi-tenancy](multi-tenancy.md#adopting-data-written-before-tenant-scoping)). Spec: `features_backend/site/spime-headline-image.feature`.
+
 Use the site operator CLI after deploying a release that supports the setting. Apply the mode to already projected pages with the normal site-wide re-render and invalidation workflow. Use `--status` to check the re-render if it is still running. The page refresh guard reports the path count before a large invalidation.
 
 ```sh

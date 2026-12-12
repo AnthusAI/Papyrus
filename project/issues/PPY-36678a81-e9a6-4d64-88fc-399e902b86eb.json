@@ -19,10 +19,17 @@
       "text": "2026-12-11 status. Release prerequisites: Papyrus 6.11.0 (MoM's pin) already carries the id route (#2394), slug-lock removal and stable feed ids; the claims backfill ran on all five sites 12-10/11. Merged to develop today, not released: #2521 (verify-addresses) and #2527 (a folder of Markdown files gets a public id; without it MoM's fixture projection aborts with storyAddress id). MoM switch PR AnthusAI/Machines-on-Machines#518 is a DRAFT to develop and must not merge yet. Left, in order: (1) a Papyrus release with #2521 and #2527 and a MoM pin bump; (2) on #518, update MoM's fixture specs to the id addresses: with #2527 and the switch, behave features gives 83 failed and 17 errored scenarios against 0 failed and 1 error on develop without it (the specs read Story pages at /<type>/<slug>/ and expect slug links); (3) URL 11 LAN review by Ryan (needs MoM #517); (4) URL 13 404 logging on for a baseline; (5) merge, deploy, re-project, papyrus system pages verify-addresses --site-url https://machines-on-machines.anth.us, DeployRenderDrift, spot-check X, newsletter and Spanish links, GA4 note.",
       "created_at": "2026-12-11T21:48:27.672080Z",
       "comment_type": "default"
+    },
+    {
+      "id": "88331a6f-9686-43c0-8b92-08ed880d2459",
+      "author": "home",
+      "text": "2026-12-11 Ryan's decision 14 (epic PPY-8b3eb5): at the switch every Story published before it keeps a real page (not a redirect) at its old slug-only address, the same page with a canonical link to the id address; the set is frozen at the switch and never grows; later slug edits add none; a pre-switch Story's old page is rewritten on every publish; Stories first published after the switch get none; sitemaps and feeds list only the id address. Build (branch feat/PPY-36678a-pre-switch-slug-pages): PublicIdClaim.legacyPaths {language: page key}, written once by papyrus system content record-pre-switch-addresses (refused a second time, refused without claims), copied by each publish onto the published row's metadata, where the projector reads it and writes the same page bytes at the frozen key; verify-addresses checks each frozen address (200, same papyrus-source-version marker, canonical = id address). Switch order for MoM changes: release with this; backfill-public-id-claims; record-pre-switch-addresses (site still on slug, keep the --json); then the MoM switch PR, deploy, re-project --all; verify-addresses --pre-switch-file <json>.",
+      "created_at": "2026-12-12T00:37:46.571754Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:17:08.124650Z",
-  "updated_at": "2026-12-11T21:48:27.672396Z",
+  "updated_at": "2026-12-12T00:37:46.572025Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
