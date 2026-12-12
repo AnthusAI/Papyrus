@@ -114,8 +114,7 @@ def _by(caller: Caller) -> str:
 
 
 def handlers(persist_for: Callable[[Any], Callable[..., None]], files: Any = None) -> dict[str, Callable[..., Outcome]]:
-    """The operations over the function's own client. ``persist_for(client)`` is the atomic write of an issue Story's next version: in the function that holds the Item tables it is
-    ``issue_story_door.function_persist`` (the one write path)."""
+    """The operations over the function's own client. ``persist_for(client)`` is the atomic write of an issue Story's next version: in the door and the runner it is ``issue_story_door.through_graphql`` (the site's ``issueStorySave`` mutation: the one write path)."""
     def run(function: Callable[..., Any]):
         def handler(client: Any, arguments: Mapping[str, Any], caller: Caller, policy: Any = None, files_: Any = None, now: str | None = None, timers_: Any = None) -> Outcome:
             from .records import now_iso

@@ -334,7 +334,7 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     # An issue that is a Story (PPY-2c29e5): the same operations as a person's and an agent's, over the function's own client; its write is the one atomic write of the Story's next version.
     from . import issue_ops, issue_story_door
 
-    issue = issue_ops.handlers(lambda built: issue_persist or issue_story_door.function_persist(built, environ), files)   # ``issue_persist`` is a spec's in-memory write; the function's own is the real one
+    issue = issue_ops.handlers(lambda built: issue_persist or issue_story_door.through_graphql(built), files)   # one write path: the site's ``issueStorySave`` mutation (``issue_persist`` is a spec's in-memory stand-in for it)
     for name in ("announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve"):
         handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files))(issue[name])
     for name in DOOR_EDIT_OPERATIONS:

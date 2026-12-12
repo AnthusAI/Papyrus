@@ -1,4 +1,4 @@
-"""How an issue Story is written from the shared procedure runner (PPY-2c29e5).
+"""How an issue Story is written (PPY-2c29e5): by everything but the one function that holds the tables, through the site's ``issueStorySave`` mutation.
 
 The runner holds no site table: the Item and Story-activity tables are each site's own, and the one function that holds them and their grants is the site's ``content-actions``. So the issue
 Story's atomic write is the site's ``issueStorySave`` mutation, which the runner signs with its role, as it does every field it asks of a site (its ``appsync:GraphQL`` grant already covers each
@@ -55,9 +55,3 @@ def runner_documents(client: Any):
 
     return StoryVersions(client, through_graphql(client))
 
-
-def function_persist(client: Any, environ: Mapping[str, str] | None = None, dynamodb: Any = None) -> Callable[[str, str, dict[str, Any], str], None]:
-    """The ``persist`` of ``issue_story.StoryVersions`` in a function that holds the Item tables (content-actions, the image service's write door): the write itself, ``save``. The runner's is ``through_graphql``."""
-    def persist(lineage: str, expected: str, record: dict[str, Any], expected_updated_at: str) -> None:
-        save(client, lineage, expected, record, expected_updated_at, environ=environ, dynamodb=dynamodb)
-    return persist

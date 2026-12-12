@@ -190,7 +190,7 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
     ``files_factory(client)`` supplies where guideline documents are kept (S3 by default); tests pass an in-memory one. ``apply_collaborators`` gives tests the media placer and the Story
     versions apply writes with (by default the site's media bucket and Story table named by this function's environment). ``delivery_timers_factory()`` supplies the site's
     follow-up timers for the announcements write door: by default the ones this function's environment names, and none when a test gives its own client. ``issue_persist`` is a spec's in-memory
-    write of an issue Story's next version (the function's own is ``issue_story_door.function_persist``)."""
+    write of an issue Story's next version (the real one is ``issue_story_door.through_graphql``: the site's issueStorySave mutation)."""
     env = os.environ if env is None else env
     identity = event.get("identity") or {}
     claims = identity.get("claims") or {}
