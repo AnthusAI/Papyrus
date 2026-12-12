@@ -129,6 +129,18 @@ def normalize_site(value: str) -> str:
     return 'https://'+parts.netloc.lower()
 
 
+NEWSROOM_PREFIX = 'newsroom.'
+
+
+def site_aliases(publication: str) -> set[str]:
+    """The origins that name one site: a public host and its newsroom host (`shipped.anth.us` and `newsroom.shipped.anth.us`). A site's login file and sign-in
+    client live on the newsroom host, so a person who typed either name means the same site."""
+    origin = normalize_site(publication)
+    host = origin[len('https://'):]
+    other = host[len(NEWSROOM_PREFIX):] if host.startswith(NEWSROOM_PREFIX) else NEWSROOM_PREFIX+host
+    return {origin, 'https://'+other}
+
+
 def load_config(path: str | Path) -> AuthConfig:
     try:
         data = json.loads(Path(path).read_text())
@@ -204,21 +216,50 @@ def _write_registry(configs: list[AuthConfig], people: dict | None = None) -> No
         temporary.unlink(missing_ok=True)
 
 
-def save_selection(config: AuthConfig) -> None:
-    """Add or update a site in the registry. Public metadata only; also migrates a pre-registry file."""
+def _conflict(sites: list[AuthConfig], config: AuthConfig) -> AuthConfig | None:
+    """A site of another name that already owns this config's API endpoint and is not the same site under its other host name."""
+    aliases = site_aliases(config.publication)
+    return next((other for other in sites if other.publication not in aliases and other.graphql_endpoint == config.graphql_endpoint), None)
+
+
+def check_registrable(config: AuthConfig) -> None:
+    """Refuse before any sign-in starts when another site already owns this API endpoint, so a refused registration never leaves a session behind."""
+    other = _conflict(load_registry(), config)
+    if other is not None:
+        raise AuthError(f'GraphQL endpoint is already registered for {site_host(other)}; refusing to register it for {site_host(config)}. '
+                        f'Run `papyrus logout {site_host(other)}` first if that site really moved.')
+
+
+def save_selection(config: AuthConfig) -> list[AuthConfig]:
+    """Add or update a site in the registry. Public metadata only; also migrates a pre-registry file. The site's other host name (public or newsroom) is the same
+    site: its entry is replaced, never kept beside this one. Returns the entries replaced under the other name, whose sessions the caller signs out."""
     with _registry_lock():
         sites = load_registry()
-        for other in sites:
-            if other.publication != config.publication and other.graphql_endpoint == config.graphql_endpoint:
-                raise AuthError(f'GraphQL endpoint is already registered for {site_host(other)}; refusing to register it for {site_host(config)}. '
-                                f'Run `papyrus logout {site_host(other)}` first if that site really moved.')
-        _write_registry([other for other in sites if other.publication != config.publication]+[config])
+        other = _conflict(sites, config)
+        if other is not None:
+            raise AuthError(f'GraphQL endpoint is already registered for {site_host(other)}; refusing to register it for {site_host(config)}. '
+                            f'Run `papyrus logout {site_host(other)}` first if that site really moved.')
+        aliases = site_aliases(config.publication)
+        replaced = [entry for entry in sites if entry.publication in aliases and entry.publication != config.publication]
+        _write_registry([entry for entry in sites if entry.publication not in aliases]+[config])
+        return replaced
+
+
+def _retire(entries: list[AuthConfig]) -> None:
+    """Sign out, best effort, the sessions of entries that were replaced by the same site's other host name, and drop their recorded person."""
+    for entry in entries:
+        try:
+            session_for(entry).logout()
+        except Exception:   # noqa: BLE001 - the entry is already gone from the registry; a session that cannot be revoked is not a reason to fail a good login
+            pass
+        record_person(entry.publication, None)
 
 
 def registered_site(site: str) -> AuthConfig:
     origin = normalize_site(site)
+    aliases = site_aliases(origin)
     for config in load_registry():
-        if config.publication == origin:
+        if config.publication in aliases:
             return config
     raise AuthError(f'Not signed in to {origin[len("https://"):]}; run `papyrus login {origin[len("https://"):]}`.')
 
@@ -495,7 +536,7 @@ class SiteSession:
         return result
 
     def logout(self):
-        # Keep the public binding as a signed-out marker: never silently downgrade to IAM.
+        # Only the session goes here; the `logout` command then unregisters the site (`_forget`). A request for it is refused, never sent on the AWS lane.
         return self._session.logout()
 
 
@@ -596,6 +637,27 @@ def _note_site(config: AuthConfig) -> None:
         print(warning, file=sys.stderr, flush=True)
 
 
+def _forget(config: AuthConfig) -> dict:
+    """After a logout, the site is no longer registered: its entry (and recorded person) go, so signing in under any name of the site is never blocked by it."""
+    with _registry_lock():
+        _write_registry([entry for entry in load_registry() if entry.publication != config.publication])
+    record_person(config.publication, None)
+    return {'registry_entry_removed': True}
+
+
+def _register(config: AuthConfig) -> None:
+    """Record a site after its sign-in. When it cannot be recorded, the session just made is signed out: a failed login leaves nothing behind."""
+    try:
+        replaced = save_selection(config)
+    except AuthError:
+        try:
+            session_for(config).logout()
+        except Exception:   # noqa: BLE001 - report the refusal, not the cleanup
+            pass
+        raise
+    _retire(replaced)
+
+
 def command(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser(prog='papyrus')
     commands = parser.add_subparsers(dest='action', required=True)
@@ -621,8 +683,9 @@ def command(arguments: list[str]) -> int:
             return _run_each(_login_targets(args), _client_summary)
         if args.remote:
             def log_in_remotely(config):
+                check_registrable(config)
                 result = session_for(config).login_remote(expected_email=args.expect_email)
-                save_selection(config)
+                _register(config)
                 record_person(config.publication, session_for(config).person_id)
                 _note_site(config)
                 return result
@@ -630,15 +693,16 @@ def command(arguments: list[str]) -> int:
         if args.expect_email:
             raise AuthError('--expect-email only applies to `papyrus login --remote`.')
         def log_in(config):
+            check_registrable(config)
             result = session_for(config).login()
-            save_selection(config)
+            _register(config)
             record_person(config.publication, session_for(config).person_id)
             _note_site(config)
             return result
         return _run_each(_login_targets(args), log_in)
     targets = _existing_targets(args, all_by_default=args.action != 'logout')
     if args.action == 'logout':
-        return _run_each(targets, lambda config: session_for(config).logout() | {'publication': config.publication})
+        return _run_each(targets, lambda config: session_for(config).logout() | {'publication': config.publication} | _forget(config))
     def whoami(config):
         session = session_for(config)
         if not args.no_renew:

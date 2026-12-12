@@ -294,7 +294,7 @@ def test_logout_one_site_leaves_the_others_signed_in(world, capsys):
     assert command(['logout', 'a.anth.us']) == 0
     assert world.stores['a.anth.us'].get(world.sessions['https://a.anth.us'].config.key) is None
     assert world.stores['b.anth.us'].get(world.sessions['https://b.anth.us'].config.key) is not None
-    assert len(load_registry()) == 2  # signed-out sites stay listed so a later call cannot fall back to IAM
+    assert [c.publication for c in load_registry()] == ['https://b.anth.us']   # logout unregisters the site, so any name of it can sign in again
 
 
 def test_logout_all_signs_out_everything(world, capsys):
@@ -355,7 +355,7 @@ def test_doctor_flags_signed_out_and_expired_sites(world, capsys):
     world.clock[0] += 4000; world.sessions['https://b.anth.us'].provider.failure = OAuthError('invalid_grant')
     code, text = run_doctor(capsys)
     assert code == 1
-    assert 'signed out; run `papyrus login a.anth.us`' in text and 'expired or revoked; run `papyrus login b.anth.us`' in text
+    assert 'a.anth.us' not in text and 'expired or revoked; run `papyrus login b.anth.us`' in text   # a signed-out site is no longer registered
 
 
 def test_doctor_keeps_a_session_when_the_provider_is_down(world, capsys):
@@ -425,3 +425,8 @@ def test_discovery_accepts_the_published_broker_and_remote_callback():
     published = asdict(site('shipped.anth.us')) | {'broker_endpoint': 'https://broker.example.test', 'remote_callback_uri': 'https://shipped.anth.us/cli/callback'}
     config = discover('shipped.anth.us', opener=Opener(published))
     assert config.broker_endpoint == 'https://broker.example.test' and config.remote_callback_uri == 'https://shipped.anth.us/cli/callback'
+
+
+def test_a_public_host_and_its_newsroom_host_are_one_site():
+    from papyrus_content.cli_user_auth import site_aliases
+    assert site_aliases('shipped.anth.us') == site_aliases('newsroom.shipped.anth.us') == {'https://shipped.anth.us', 'https://newsroom.shipped.anth.us'}
