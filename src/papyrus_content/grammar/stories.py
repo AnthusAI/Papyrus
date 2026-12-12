@@ -265,17 +265,12 @@ def _move_stage_lines(result: dict, arguments: dict) -> list[str]:
 
 def _save_from_files_lines(result: dict, arguments: dict) -> list[str]:
     lineage = result["lineageId"]
-<<<<<<< HEAD
-    return ["\t".join(["stories", "save-revision-from-files", lineage, f"version {result['versionNumber']}", result["versionId"]]),
-            *_console_rows("save-revision-from-files", result, result.get("versionNumber"), f"exactly the version just saved (version {result['versionNumber']}); it says when a newer version exists"),
-=======
     pictures = list(result.get("lines") or [])
     if result.get("dryRun"):
         return [*pictures, *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or []),
                 f"stories\tsave-revision-from-files\t{lineage}\tdry run: nothing was uploaded or saved"]
     return [*pictures, "\t".join(["stories", "save-revision-from-files", lineage, f"version {result['versionNumber']}", result["versionId"]]),
-            *_console_rows("save-revision-from-files", lineage, result["versionId"], f"editor page of the version just saved (version {result['versionNumber']})"),
->>>>>>> origin/develop
+            *_console_rows("save-revision-from-files", result, result.get("versionNumber"), f"exactly the version just saved (version {result['versionNumber']}); it says when a newer version exists"),
             *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or []), *_follow_up_lines(result)]
 
 
