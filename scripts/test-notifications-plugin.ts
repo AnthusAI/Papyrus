@@ -59,7 +59,6 @@ assert.equal(schemaWithPlugins(notificationsPlugin.schemaDefinitions()).transfor
 // Config: defaults, derived names and refusals that stop the synth.
 const config = resolvePlugins([base])[0].config as NotificationsConfig;
 assert.equal(config.configurationSet, "papyrus-example");
-assert.equal(config.itemUrlStyle, "html");
 assert.equal(config.basePath, "");
 assert.equal(config.confirmWindowHours, 72, "the newsletter's promise to readers by default");
 assert.equal(resolveNotificationsConfig({ ...base, confirmWindowHours: 24 } as never).confirmWindowHours, 24);

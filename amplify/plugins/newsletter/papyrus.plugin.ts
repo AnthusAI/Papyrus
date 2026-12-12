@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { SecureStringParameter } from "./secure-string-parameter";
 import { pythonLambdaCode } from "../../functions/shared/python-bundle";
 import type { PapyrusPlugin, PluginManifest, PluginWiringContext } from "../types";
+import { siteUrlsEnvironment } from "../../publication/site-urls";
 import { resolveNewsletterConfig, type NewsletterConfig } from "./config";
 import { newsletterOps } from "./ops/resource";
 import { NEWSLETTER_MUTATIONS, NEWSLETTER_QUERIES, newsletterSchemaDefinitions } from "./schema";
@@ -83,7 +84,7 @@ export function newsletterEnvironment(config: NewsletterConfig, tableName: strin
     FROM_ADDRESS: config.fromAddress,
     FROM_NAME: config.fromName,
     CONFIGURATION_SET: config.configurationSet,
-    ITEM_URL_STYLE: config.itemUrlStyle,
+    ...siteUrlsEnvironment(config.siteUrls),
     ...(config.floorStars === undefined ? {} : { FLOOR_STARS: String(config.floorStars) }),
     LISTS_JSON: JSON.stringify(
       config.lists.map((list) => ({

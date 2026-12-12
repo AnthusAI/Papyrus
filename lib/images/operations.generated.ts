@@ -86,6 +86,7 @@ export type ImageOperationName =
   | "stories_link_related"
   | "stories_link_concepts"
   | "stories_record_review"
+  | "stories_complete_step"
   | "stories_open_assignment"
   | "stories_record_research"
   | "stories_record_citation_check"
@@ -2511,6 +2512,22 @@ export type StoriesRecordReviewResult = {
   verdict?: string;
 };
 
+/** Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: a person closes the review of readers, the records close a step they prove, and an agent never skips or reopens. */
+export type StoriesCompleteStepInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  step: string;
+  note: string;
+  /** The name recorded on what is written. */
+  authorLabel: string;
+};
+
+export type StoriesCompleteStepResult = {
+  story: string;
+  step: string;
+  state: string;
+};
+
 /** Open the research Assignment of a Story made from a finding: its instructions are the direction, and it works on that Story. */
 export type StoriesOpenAssignmentInput = {
   /** The lineage id of the Story. */
@@ -2865,6 +2882,7 @@ export interface ImageOperations {
   stories_link_related: { input: StoriesLinkRelatedInput; result: StoriesLinkRelatedResult };
   stories_link_concepts: { input: StoriesLinkConceptsInput; result: StoriesLinkConceptsResult };
   stories_record_review: { input: StoriesRecordReviewInput; result: StoriesRecordReviewResult };
+  stories_complete_step: { input: StoriesCompleteStepInput; result: StoriesCompleteStepResult };
   stories_open_assignment: { input: StoriesOpenAssignmentInput; result: StoriesOpenAssignmentResult };
   stories_record_research: { input: StoriesRecordResearchInput; result: StoriesRecordResearchResult };
   stories_record_citation_check: { input: StoriesRecordCitationCheckInput; result: StoriesRecordCitationCheckResult };
@@ -2965,6 +2983,7 @@ export const IMAGE_OPERATIONS = {
   stories_link_related: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories related link" },
   stories_link_concepts: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories concepts link" },
   stories_record_review: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
+  stories_complete_step: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories steps complete" },
   stories_open_assignment: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus assignments create" },
   stories_record_research: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus assignments apply-research-packet" },
   stories_record_citation_check: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories check-facts --record" },
