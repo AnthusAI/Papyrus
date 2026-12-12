@@ -236,12 +236,12 @@ def references_auto_accept(flags: list[str]) -> None:
     if not site:
         raise ValueError("references accept-automatically needs --site KEY.")
     policy_input: dict[str, Any] = {}
-    for flag, key in (("precision", "precision"), ("latency-quantile", "latencyQuantile")):
+    for flag, key in (("start-bar", "startBar"), ("floor-bar", "floorBar"), ("half-life-votes", "halfLifeVotes"), ("latency-quantile", "latencyQuantile")):
         if options.get(flag) is not None:
             try:
                 policy_input[key] = float(options[flag])
             except ValueError as error:
-                raise ValueError(f"--{flag} must be a number above 0 and below 1.") from error
+                raise ValueError(f"--{flag} must be a number.") from error
     policy = validate_auto_accept(site, policy_input)
     corpus_key = normalize_string(options.get("corpus-key")) or site
     publication = {"publicationId": site, "corpusId": corpus_id_for_key(corpus_key),

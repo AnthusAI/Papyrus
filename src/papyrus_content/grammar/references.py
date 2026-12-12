@@ -169,7 +169,7 @@ _SPECS = {
     "suggest-links": _Spec({"corpus-id": _TEXT, "reference-id": _TEXT, "dry-run": _SWITCH}, ("corpus-id", "reference-id"),
                            help="Suggest related References and Concepts from the vector index, written as suggested links. Needs PAPYRUS_S3_VECTOR_INDEX_ARN; it fails signed in. "
                                 "Editors use stories links suggest and knowledge related list."),
-    "accept-automatically": _Spec({"site": _TEXT, "corpus-key": _TEXT, "positive-label": _TEXT, "precision": _NUMBER, "latency-quantile": _NUMBER, "dry-run": _SWITCH}, ("site",)),
+    "accept-automatically": _Spec({"site": _TEXT, "corpus-key": _TEXT, "positive-label": _TEXT, "start-bar": _NUMBER, "floor-bar": _NUMBER, "half-life-votes": _NUMBER, "latency-quantile": _NUMBER, "dry-run": _SWITCH}, ("site",)),
     "assign-sections-automatically": _Spec({"config": _TEXT, "doctrine": _TEXT, "all": _SWITCH, "worker": _TEXT, "dry-run": _SWITCH, "json": _SWITCH},
                                            help="Give each accepted Reference with no section (and no person's clear) the section the site cyclotron is sure of, by the threshold learned from the "
                                                 "approved Section proof. --doctrine is required unless --dry-run; --all reads the whole accepted partition."),

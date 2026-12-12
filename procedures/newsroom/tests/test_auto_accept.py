@@ -44,3 +44,38 @@ def test_the_quantile_is_the_nearest_rank():
     assert quantile(list(range(1, 11)), 0.9) == 9
     assert quantile(list(range(1, 11)), 1.0) == 10
     assert quantile([3, 1, 2], 0.5) == 2
+
+
+# --- the sliding scale ----------------------------------------------------------------------------------------------------------
+
+import pytest
+
+from papyrus_content.auto_accept import DEFAULT_FLOOR_BAR, DEFAULT_START_BAR, bar_for, validate_auto_accept
+
+
+def test_with_no_votes_the_bar_is_the_start_bar():
+    assert bar_for(0) == DEFAULT_START_BAR == 0.98
+
+
+def test_the_bar_slides_down_smoothly_toward_the_floor_and_never_up():
+    bars = [bar_for(votes) for votes in range(0, 1000)]
+    assert all(later <= earlier for earlier, later in zip(bars, bars[1:]))
+    assert all(bar > DEFAULT_FLOOR_BAR for bar in bars) and math.isclose(bar_for(10**6), DEFAULT_FLOOR_BAR)
+
+
+def test_the_gap_to_the_floor_halves_every_half_life():
+    gap = lambda votes: bar_for(votes, start_bar=0.98, floor_bar=0.8, half_life_votes=40) - 0.8
+    assert math.isclose(gap(40), gap(0) / 2) and math.isclose(gap(120), gap(0) / 8)
+
+
+def test_the_documented_defaults():
+    assert [round(bar_for(votes), 3) for votes in (0, 25, 75, 179, 500)] == [0.98, 0.953, 0.915, 0.875, 0.851]
+
+
+def test_the_policy_takes_the_curve_settings_and_refuses_the_rest():
+    assert validate_auto_accept("p", None) == {"enabled": True, "latencyQuantile": 0.9, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75.0}
+    assert validate_auto_accept("p", {"startBar": 0.99, "floorBar": 0.9, "halfLifeVotes": 10})["halfLifeVotes"] == 10.0
+    for bad in ({"precision": 0.9}, {"priorWeight": 5}, {"startBar": 1}, {"floorBar": 0}, {"startBar": 0.8, "floorBar": 0.9}, {"halfLifeVotes": 0},
+                {"halfLifeVotes": True}, {"floorBar": "0.8"}, {"maximum": 10}):
+        with pytest.raises(ValueError):
+            validate_auto_accept("p", bad)

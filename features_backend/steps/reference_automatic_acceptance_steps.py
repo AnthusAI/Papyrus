@@ -19,7 +19,7 @@ sys.path.insert(0, str(REPO_ROOT / "procedures" / "newsroom" / "tests"))
 
 import test_monitoring_router as tr  # noqa: E402
 from ideas_fixtures import NOW, reference  # noqa: E402
-from papyrus_content.auto_accept import validate_auto_accept  # noqa: E402
+from papyrus_content.auto_accept import bar_for, validate_auto_accept  # noqa: E402
 from papyrus_content.monitoring_cloud import DynamoStore, run_collection  # noqa: E402
 from papyrus_content.monitoring_router import CyclotronClient, run_router, validate_router_config  # noqa: E402
 from papyrus_content.reference_vote import latest_vote  # noqa: E402
@@ -169,25 +169,29 @@ def step_pending_still(context):
     assert not world(context).client.written
 
 
-@then("its reason names the {confidence}% confidence, the {threshold}% threshold, the {votes:d} votes and the {days:d} day delay")
-def step_reason(context, confidence, threshold, votes, days):
+@then("its reason names the {confidence}% confidence, the bar {bar}% and {votes:d} votes")
+def step_reason(context, confidence, bar, votes):
     reason = target_row(context)["curationStatusReason"]
-    for fact in (f"{confidence}.0% sure", f"{threshold}.0%", f"{votes} editor votes", f"{days}.0 days", "95% lower bound", "estimated accept rate"):
+    for fact in (f"{confidence}% sure", f"bar of {bar}%", f"cast {votes} votes", "slides toward 85.0%"):
         assert fact in reason, (fact, reason)
 
 
-@then('the log line for "{publication}" says status "{status}", threshold {threshold:f}, candidates {candidates:d} and accepted {accepted:d}')
-def step_log(context, publication, status, threshold, candidates, accepted):
-    line = line_for(context, publication)
-    assert (line["status"], line["threshold"], line["candidates"], line["accepted"]) == (status, threshold, candidates, accepted), line
-    assert line["autoAccept"] == status and line["delaySeconds"] and line["precisionLowerBound"] and line["targetPrecision"] == 0.9, line
+@then("its reason names the {days:d}.0 days delay")
+def step_reason_delay(context, days):
+    assert f"within {days}.0 days" in target_row(context)["curationStatusReason"]
 
 
-@then('the log line for "{publication}" says status "{status}" because "{reason}"')
-def step_log_reason(context, publication, status, reason):
+@then('the log line for "{publication}" says status "{status}", {votes:d} votes, bar {bar:f}, candidates {candidates:d} and accepted {accepted:d}')
+def step_log(context, publication, status, votes, bar, candidates, accepted):
     line = line_for(context, publication)
-    assert line["status"] == status and reason in line["reason"], line
-    assert line["accepted"] == 0 and line["threshold"] is None, line
+    assert (line["status"], line["votes"], round(line["threshold"], 2), line["candidates"], line["accepted"]) == (status, votes, bar, candidates, accepted), line
+    assert line["autoAccept"] == status and (line["startBar"], line["floorBar"], line["halfLifeVotes"]) == (0.98, 0.85, 75.0), line
+
+
+@then("the log line has no learned delay")
+def step_no_delay(context):
+    line = line_for(context, "anth-us")
+    assert line["delaySeconds"] is None and line["latencySamples"] == 0, line
 
 
 @then("the log line counts {votes:d} votes")
@@ -202,8 +206,16 @@ def step_no_line(context, publication):
 
 @then("the autoAccept setting {setting} is accepted as written")
 def step_valid(context, setting):
-    expected = {"enabled": True, "precision": 0.9, "latencyQuantile": 0.9, **json.loads(setting)}
-    assert validate_auto_accept("anth-us", json.loads(setting)) == expected
+    expected = {"enabled": True, "latencyQuantile": 0.9, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75.0, **json.loads(setting)}
+    assert validate_auto_accept("anth-us", json.loads(setting)) == {key: float(value) if key != "enabled" else value for key, value in expected.items()}
+
+
+@then('the sites {sites} with no autoAccept setting all slide on the same curve')
+def step_same_rule(context, sites):
+    names = [name.strip().strip('"') for name in sites.replace(" and ", ",").split(",") if name.strip()]
+    policies = [validate_auto_accept(name, None) for name in names]
+    assert len(names) == 3 and all(policy == policies[0] for policy in policies)
+    assert [round(bar_for(votes), 3) for votes in (0, 25, 75, 179, 500)] == [0.98, 0.953, 0.915, 0.875, 0.851]
 
 
 @then("the autoAccept setting {setting} is refused")
