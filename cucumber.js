@@ -241,7 +241,7 @@ module.exports = {
   },
   newsroomAnnouncementsPage: {
     paths: ["features/newsroom-announcements-page.feature"],
-    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js"],
+    require: ["features/support/**/*.js", "features/step_definitions/newsroom-announcements.steps.js", "features/step_definitions/announcement-audit.steps.js"],
     format: ["summary"],
   },
   newsroomDraftEditor: {
@@ -379,7 +379,7 @@ module.exports = {
   // and PAPYRUS_BASE_URL pointing at it.
   storyAnnouncements: {
     paths: ["features/newsroom-story-announcements.feature"],
-    require: ["features/support/**/*.js", "features/step_definitions/story-announcements.steps.js"],
+    require: ["features/support/**/*.js", "features/step_definitions/story-announcements.steps.js", "features/step_definitions/announcement-audit.steps.js"],
     tags: "",
     format: ["summary"],
   },

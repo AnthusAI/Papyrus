@@ -26,3 +26,7 @@
 .ann-more:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .ann-line__edit{display:inline-flex;align-items:center;gap:5px;color:inherit;font-weight:600;text-decoration:underline}
 .ann-line__edit:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.ann-attempts{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.ann-attempts li{display:flex;align-items:flex-start;gap:5px}
+.ann-attempts q{quotes:none;overflow-wrap:anywhere}
+.ann-line__cost{display:inline-flex;align-items:center;gap:4px;font:600 12px/1.4 var(--kb-theme-ui-font)}
