@@ -456,7 +456,10 @@ def test_show_lists_the_guide_and_prints_it_with_guide(tmp_path):
     info = design_system_cli.describe_stored(store.read())
     lines = design_system_cli.show_lines(info)
     assert any(line.endswith("guide\tREADME.md, voice.md, components/Node/README.md") for line in lines)
-    assert any("design show --guide" in line for line in lines)
+    from ..hints import Facts, select
+
+    assert [hint["command"] for hint in select(Facts("figures design show", result={"designSystem": info})) if hint["id"] == "figures.design-show.guide"] == [
+        "papyrus figures design show --guide"]   # the hint names the read that prints the guide
     full = design_system_cli.show_lines(design_system_cli.describe_stored(store.read(), guide=True))
     assert "===== components/Node/README.md =====" in full and "A box for a thing." in full
 

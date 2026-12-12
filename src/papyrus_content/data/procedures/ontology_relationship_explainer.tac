@@ -41,7 +41,9 @@ Procedure {
     },
     function(input)
         local function safe_get(table_like, key)
-            if type(table_like) ~= "table" then
+            -- An agent call returns userdata (a Python object), so index userdata too.
+            local kind = type(table_like)
+            if kind ~= "table" and kind ~= "userdata" then
                 return nil
             end
             local ok, value = pcall(function()

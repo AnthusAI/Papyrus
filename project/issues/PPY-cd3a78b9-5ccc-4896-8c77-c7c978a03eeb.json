@@ -1,7 +1,7 @@
 {
   "id": "PPY-cd3a78b9-5ccc-4896-8c77-c7c978a03eeb",
-  "title": "topics.show, topics.members and save a topic",
-  "description": "Follow-up calls fetch detail only when asked; saving gives a stable id that an editor can accept.",
+  "title": "Save and accept a topic",
+  "description": "Milestone 6 of PPY-2bb2a9 (parked). Blocked by PPY-38e8f3. `topics show` and `topics members` moved to PPY-db5dfc.\n\nAs an editor, I want to accept a topic I trust so it gets a stable identity and can be shown to readers.\n\nScope:\n- `papyrus topics accept TOPIC` (CLI and MCP): makes the topic a Concept through the existing proposals flow, with the topic's members linked to it. An existing Concept can be named instead of creating one.\n- The accepted topic's identity carries across refreshes through Biblicus `topic-identity`; its label is the Concept's name from then on.\n- A topic nobody accepted stays only in the analysis file: no SemanticNode.\n- Only a person's acceptance counts; an agent may suggest.\n\n```gherkin\nFeature: Save and accept a topic\n\n  Scenario: Accepting a topic makes a Concept\n    When an editor accepts a topic over MCP\n    Then a Concept exists with a stable id and the topic's members linked to it\n\n  Scenario: The accepted topic keeps its identity\n    When the default analysis is refreshed\n    Then the matching topic carries the Concept and its name\n\n  Scenario: An agent can only suggest\n    When an agent asks to accept a topic\n    Then a suggestion is recorded for a person to confirm and no Concept is created\n```",
   "type": "story",
   "status": "open",
   "priority": 2,
@@ -9,11 +9,21 @@
   "creator": null,
   "parent": "PPY-d0f0282f-0949-4f47-93ba-a9839e98154c",
   "labels": [],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "target": "PPY-38e8f36b-e4bc-48ac-b893-590aeb71c164",
+      "type": "blocked-by"
+    }
+  ],
   "comments": [],
   "created_at": "2026-11-08T16:56:49.187577Z",
-  "updated_at": "2026-11-08T16:56:49.187619Z",
+  "updated_at": "2026-12-12T06:53:24.721742Z",
   "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "trend-discovery planning agent"
+  },
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

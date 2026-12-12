@@ -202,9 +202,14 @@ def parse_ttab_decisions(body: bytes, *, final_decisions_only: bool = True) -> l
     return parse_ttab_page(body, final_decisions_only=final_decisions_only)[0]
 
 
-def parse_ttab_page(body: bytes, *, final_decisions_only: bool = True) -> tuple[list[SourceItem], int]:
+def parse_ttab_page(body: bytes, *, final_decisions_only: bool = True, without_document: list[str] | None = None) -> tuple[list[SourceItem], int]:
     """`parse_ttab_decisions` plus how many results the page held before the final-decision filter, which is
-    how far the next page starts (and an empty page is the end of the search)."""
+    how far the next page starts (and an empty page is the end of the search).
+
+    A decision the Reading Room lists with no document (`documentId` null: the Board has decided and the PDF is not posted) has nothing to collect, so
+    it is left out and its proceeding number is added to ``without_document``; it is collected when a later search lists its document. It no longer fails
+    the page, which dropped every other decision on it (the `ttab` checks of 2026-12-10 and 2026-12-11 ended `partial` for that reason). A document that is
+    present but malformed, or a missing proceeding number or party, still fails: that is a changed API, not a decision waiting for its PDF."""
     if len(body) > MAX_FEED_BYTES:
         raise ValueError("TTAB decision search response is oversized")
     try:
@@ -217,6 +222,10 @@ def parse_ttab_page(body: bytes, *, final_decisions_only: bool = True) -> tuple[
     for row in payload["results"]:
         document = str(row.get("documentId") or "")
         proceeding = str(row.get("proceedingNumber") or "")
+        if row.get("documentId") is None and proceeding.isdigit():
+            if without_document is not None:
+                without_document.append(proceeding)
+            continue
         party, decision = str(row.get("partyName") or "").strip(), str(row.get("decision") or "").strip()
         if not document.startswith("/legal-proceeding/") or not document.endswith(".pdf") or not proceeding.isdigit() or not party:
             raise ValueError("TTAB decision is missing its document, proceeding number or party")

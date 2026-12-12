@@ -4,7 +4,7 @@ import json
 import pytest
 
 from papyrus_content import monitoring_intake, monitoring_router as mr
-from papyrus_content.monitoring import TTAB_DECISIONS_URL, parse_ttab_decisions, ttab_document_aliases, ttab_search_body
+from papyrus_content.monitoring import TTAB_DECISIONS_URL, parse_ttab_decisions, parse_ttab_page, ttab_document_aliases, ttab_search_body
 from papyrus_content.monitoring_cloud import DynamoStore, _validate_config, run_collection
 from papyrus_content.monitoring_router import RouterStore, run_router, validate_router_config
 
@@ -73,6 +73,13 @@ def test_every_decision_type_is_kept_when_final_decisions_only_is_off():
 def test_error_pages_and_malformed_decisions_are_refused(body):
     with pytest.raises(ValueError):
         parse_ttab_decisions(body)
+
+
+def test_a_decision_with_no_document_is_left_out_and_named_and_does_not_fail_the_page():
+    waiting = {**WEMBY, "documentId": None, "proceedingNumber": 91286343}
+    named = []
+    items, results = parse_ttab_page(search_response(waiting, OVERLAND), without_document=named)
+    assert [item.source_id for item in items] == ["92082396-CAN_53"] and results == 2 and named == ["91286343"]
 
 
 def test_search_body_filters_on_decision_date_and_sorts_on_issue_date():
