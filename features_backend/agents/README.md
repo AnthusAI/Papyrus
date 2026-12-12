@@ -26,6 +26,7 @@ The agent policy holds one rung per responsibility. Only a person changes it, on
 - [A site's agent policy says how far each agent may go](agent-policy.feature)
 - [Only a person signed in to the console changes the agent policy](agent-policy-change.feature)
 - [An admin sets an agent's rung with papyrus procedures set-rung](agent-set-rung.feature)
+- [A person on the operator lane sets an agent's rung](operator-lane-rung.feature)
 - [An admin sets an agent's rung in the newsroom](console-agent-rungs.feature)
 - [Resuming an agent the policy does not name is refused](agent-policy-resume.feature)
 - [A person sees the evidence before raising an agent's rung](promotion-evidence.feature)

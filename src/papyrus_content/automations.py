@@ -264,11 +264,20 @@ def registered_schedule(row: dict[str, Any]) -> dict[str, str] | None:
     return {"cron": schedule["cron"], "timeZone": schedule["timeZone"]} if schedule else None
 
 
+def wakes_on_changes(row: dict[str, Any]) -> bool:
+    """True when the registered definition names changes it listens for (``wakes.changes``). The change feeds wake it through the listener index and the wake
+    queue, so the runner runs it whatever its trigger kind says; a retired definition listens for nothing."""
+    if row.get("definitionRetiredAt"):
+        return False
+    return bool(((_parse(row.get("definition"), None) or {}).get("wakes") or {}).get("changes"))
+
+
 def read_record(row: dict[str, Any]) -> dict[str, Any]:
     """A stored row as the record the CLI and console show, with what is and is not live said in words."""
     trigger = _parse(row.get("trigger"), {})
     kind = str(trigger.get("kind") or "")
-    supported = kind in ACTIVE_KINDS or is_stage_trigger(trigger)
+    on_changes = wakes_on_changes(row)
+    supported = kind in ACTIVE_KINDS or is_stage_trigger(trigger) or on_changes
     return {
         "id": row.get("id"), "title": row.get("title"), "description": row.get("description"),
         "enabled": row.get("enabled") is not False,
@@ -288,7 +297,7 @@ def read_record(row: dict[str, Any]) -> dict[str, Any]:
         "inputTemplate": _parse(row.get("inputTemplate"), {}),
         "limits": without_retired_limits(_parse(row.get("limits"), dict(DEFAULT_LIMITS))),
         "limitsNote": LIMITS_NOTE,
-        "runNow": run_now_availability({"enabled": row.get("enabled") is not False, "kind": kind, "stageTrigger": is_stage_trigger(trigger),
+        "runNow": run_now_availability({"enabled": row.get("enabled") is not False, "kind": kind, "stageTrigger": is_stage_trigger(trigger), "onChanges": on_changes,
                                         "linked": bool((trigger.get("config") or {}).get("monitorId") and (trigger.get("config") or {}).get("publicationId")),
                                         "template": _parse(row.get("inputTemplate"), {})}),
         "createdBy": row.get("createdBy"), "createdAt": row.get("createdAt"),
@@ -312,6 +321,8 @@ def run_now_availability(info: dict[str, Any]) -> dict[str, Any]:
     placeholders = sorted({field for text in template.values() for _, field, _, _ in string.Formatter().parse(str(text)) if field})
     if info.get("stageTrigger"):
         return {"available": False, "reason": "starts when a story enters its stage, not by hand", "needsInput": False, "inputNames": []}
+    if info.get("onChanges") and info["kind"] not in ACTIVE_KINDS:
+        return {"available": False, "reason": "starts when a change it listens for happens, not by hand", "needsInput": False, "inputNames": []}
     if info["kind"] not in ACTIVE_KINDS:
         return {"available": False, "reason": NOT_SUPPORTED, "needsInput": False, "inputNames": []}
     if not info["enabled"]:
