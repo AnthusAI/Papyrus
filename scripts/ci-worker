@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Run the suite for the queue on this machine, one pull request at a time (PPY-61aec4). See infra/pipeline/ci_worker.py.
+exec python3 "$(cd "$(dirname "$0")/.." && pwd)/infra/pipeline/ci_worker.py" "$@"

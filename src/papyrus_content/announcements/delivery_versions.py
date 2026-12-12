@@ -293,11 +293,11 @@ class Versions:
         if entry is None:
             raise NoSuchBlock(f"{row['id']} has no version {number}.")
         if not entry.get(thread.POSTS) and thread.plan_of(row) is None:
-            raise RecordError(f"{row['id']} is a single post, not a thread: its words are saved with save-draft.")
+            raise RecordError(f"{row['id']} is a single post, not a thread: its words are saved with papyrus announcements save-revision.")
         return thread.posts_in(row, entry, self.text_of_version(row, number))
 
     def seed_blocks(self, row: Mapping[str, Any]) -> list[str]:
-        """The blocks of a thread's seed: the one post start-thread writes when no posts are given (the Story's link alone, version 1). It is nobody's words, so it is never a person's pin,
+        """The blocks of a thread's seed: the one post threads create writes when no posts are given (the Story's link alone, version 1). It is nobody's words, so it is never a person's pin,
         though a thread started before PPY-002ba6 recorded it as one; an agent's save replaces it."""
         first = dt.entry_of(row, 1)
         posts = (first or {}).get(thread.POSTS) or []
@@ -313,7 +313,7 @@ class Versions:
         removing and reordering posts and attaching, replacing or removing a picture are all saves. The words are derived from the posts; a save names the version it replaces and follows
         every rule of an ordinary save (the lock, an open attempt, a stale version), refused in words, never dropped.
 
-        An agent's save (``owner`` machine) replaces what an agent or start-thread wrote and keeps a person's pinned posts word for word; the thread that comes out is the one checked, so a
+        An agent's save (``owner`` machine) replaces what an agent or threads create wrote and keeps a person's pinned posts word for word; the thread that comes out is the one checked, so a
         pinned post that breaks a rule, or that does not fit the posts given, refuses the save and names the post for a person to change."""
         row = self.row(delivery_id)
         self._mode(row, replaces, owner, False)   # a Delivery that cannot be edited, or has moved on, says so before the thread is looked at
@@ -326,7 +326,7 @@ class Versions:
                 laid = thread.with_words(structure, text, row["id"])
             except thread.ThreadMismatch as changed:
                 raise thread.ThreadRefused([f"A person pinned words in {row['id']} that are not in the posts you gave, and they are kept word for word, so the thread would not be the one you "
-                                            f"wrote ({changed}); ask a person to change or unpin them (change-pinned-block)"]) from changed
+                                            f"wrote ({changed}); ask a person to change or unpin them (pins update)"]) from changed
             thread.validate(laid, link=expected, available=available)
 
         return self.save(delivery_id, replaces=replaces, text=thread.words_of(checked), by=by, owner=owner, posts=structure, now=now, released=self.seed_blocks, check=check)

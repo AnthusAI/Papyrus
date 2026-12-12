@@ -26,13 +26,15 @@ PAGE = {"limit": LIMIT, "nextToken": STRING}
 from .content_item_lifecycle import CONTENT_ITEM_STAGES, RETIRED_STAGE  # noqa: E402
 
 STAGE = {"type": "string", "enum": [*CONTENT_ITEM_STAGES, RETIRED_STAGE]}
-STORY_DISCOVERY = {"stage": STAGE, "status": STRING, "type": {"type": "string", "enum": ["article", "post"]}, "section": STRING, "minStars": STARS,
+# The Story types a site offers are its own (``storyTypes`` in its projection.json), so the rule names no list; the handler checks the name (``story_types.checked_type_argument``).
+STORY_TYPE = {"type": "string", "minLength": 1}
+STORY_DISCOVERY = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "section": STRING, "minStars": STARS,
                    "since": STRING, "includeArchived": {"type": "boolean"}, "language": STRING,
                    "sort": {"type": "string", "enum": ["quality", "recent", "stars"]}, **PAGE}
 REFERENCE_DISCOVERY = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "section": STRING, "minStars": STARS,
                        "minPrediction": {"type": "number", "minimum": 0, "maximum": 1}, "since": STRING,
                        "sort": {"type": "string", "enum": ["quality", "recent", "stars", "prediction"]}, **PAGE}
-STORY_LIST = {"stage": STAGE, "status": STRING, "type": {"type": "string", "enum": ["article", "post"]}, "since": STRING, **PAGE}
+STORY_LIST = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "since": STRING, **PAGE}
 REFERENCE_LIST = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "since": STRING, "sort": {"type": "string", "enum": ["recent", "prediction"]}, **PAGE}
 # --- end ranked discovery ---
 
@@ -232,8 +234,9 @@ from .command_sets import guidelines as _cs_guidelines  # noqa: E402
 from .command_sets import system as _cs_system  # noqa: E402
 
 from .command_sets import skills as _cs_skills  # noqa: E402
+from .command_sets import files as _cs_files  # noqa: E402
 
-REGISTRY = REGISTRY + _cs_images.COMMANDS + _cs_figures.COMMANDS + _cs_guidelines.COMMANDS + _cs_system.COMMANDS + _cs_skills.COMMANDS
+REGISTRY = REGISTRY + _cs_images.COMMANDS + _cs_figures.COMMANDS + _cs_guidelines.COMMANDS + _cs_system.COMMANDS + _cs_skills.COMMANDS + _cs_files.COMMANDS
 # --- end images, figures, guidelines and system command sets ---
 # --- remaining editorial groups (PPY-e509d3): the two rating commands that run rows of the operation table ---
 from .registry_automation import operation_command  # noqa: E402
@@ -413,6 +416,7 @@ from .grammar import (  # noqa: E402
 )
 from .grammar import images as _images, figures as _figures, guidelines as _guidelines  # noqa: E402
 from .grammar import skills as _skills  # noqa: E402
+from .grammar import files as _files  # noqa: E402
 # --- remaining editorial groups (PPY-e509d3) ---
 from .grammar import ideas as _ideas  # noqa: E402
 from .grammar import topics as _topics  # noqa: E402
@@ -438,6 +442,7 @@ _GROUP_MODULES = (
     _figures,
     _guidelines,
     _skills,
+    _files,
     _sites,
     _session,
     _system,

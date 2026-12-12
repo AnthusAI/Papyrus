@@ -469,6 +469,10 @@ def publish_item(
     original = original_of(client, item)
     if original is not None:
         require_publishable(client, item, original)   # a translation is published only while its original is, and a hold on it is cleared (localization_publish.py)
+    if approved_by:   # a person's approval is the one touchpoint: their review and the stars they confirm are recorded before the checklist is read (publish_touchpoint.py)
+        from .publish_touchpoint import settle
+
+        settle(client, item, person=approved_by)
     try:
         require_checklist_closed(client, item)   # the checklist of this lineage (a Story's or a language's): every required step done, or skipped / not applicable with a reason
     except ChecklistError as error:

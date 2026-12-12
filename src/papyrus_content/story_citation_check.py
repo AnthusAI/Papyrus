@@ -488,3 +488,37 @@ def resolution(lineage: str) -> str:
     return (f"Run the citation check: `papyrus stories check-facts --story {lineage}` prints the worklist; confirm each source, quote the line that supports "
             f"each cited passage and look for a more primary source, then `papyrus stories check-facts --story {lineage} --record answers.yaml`. "
             "A person can record an exception instead with `papyrus stories steps complete --step fact_check --state skipped --reason <why>`.")
+
+
+def story_version_facts(version: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, dict[str, Any]], str, int]:
+    """The metadata, the citation entries, the body and the number of a stored Story version row."""
+    raw = version.get("metadata")
+    metadata = json.loads(raw or "{}") if isinstance(raw, str) else dict(raw or {})
+    return metadata, citation_entries_of_metadata(metadata), version.get("bodyMarkus") or "", int(version.get("versionNumber") or 1)
+
+
+def check_and_record(client, lineage: str, version: Mapping[str, Any], answers: Mapping[str, Any], *, actor: Mapping[str, Any], checked_at: str,
+                     apply: bool = True, answers_directory: Path | None = None, read_source: SourceReader | None = None) -> tuple[CitationCheckOutcome, str | None]:
+    """Checks an agent's or a person's answers against a version and, when they pass and ``apply`` is set, records the check on that version and closes the
+    ``fact_check`` step if the version is the Story's current one. One path for the command line and for a procedure's tool, so a run that does the check
+    records the step it did. Returns the outcome and what happened to the step (None when nothing was recorded)."""
+    from .record_helpers import to_aws_json
+    from .story_checklist import ChecklistError, set_step
+    from .story_reporting import current_story_version
+
+    metadata, entries, body, number = story_version_facts(version)
+    outcome = verify_citation_check(answers, version_id=version["id"], version_number=number, body=body, entries=entries, read_source=read_source,
+                                    answers_directory=answers_directory, checked_by=str(actor["label"]), checked_at=checked_at)
+    if not (outcome.passed and apply):
+        return outcome, None
+    stored = client.get_record("Item", version["id"]) or version
+    stored_metadata = story_version_facts(stored)[0]
+    stored_metadata[CITATION_CHECK_METADATA_KEY] = outcome.record
+    client.update_record("Item", {"id": version["id"], "metadata": to_aws_json(stored_metadata)})
+    if current_story_version(client, lineage)["id"] != version["id"]:
+        return outcome, "recorded on the version"
+    try:
+        set_step(client, lineage, "fact_check", "done", actor=dict(actor), note=step_note(outcome.record))
+        return outcome, "step done"
+    except ChecklistError as error:
+        return outcome, f"step not changed: {error}"

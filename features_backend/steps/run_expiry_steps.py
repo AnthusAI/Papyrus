@@ -159,6 +159,53 @@ def nothing_closed(context):
     assert settle_requests(context) == [], context.sent
 
 
+# --- runs started another way (PPY-e9f21f) -------------------------------------------------------------------------------------------------------
+
+OTHER_STARTS = {"run started by hand": ("MANUAL#distinctive.ttab#", "manual"), "Stage Bot claim": ("STAGE#distinctive.ruling.fact-check#story-1#copywriting#3", "event")}
+
+
+def other_row(context, kind, began):
+    from papyrus_content import wake_keys
+
+    prefix, trigger_kind = OTHER_STARTS[kind]
+    sort_key = prefix + (iso(began) if trigger_kind == "manual" else "")
+    owner = wake_keys.owner("distinctive.ttab", "distinctive.ttab.ruling-analysis")
+    key = wake_keys.manual_key(owner, "0f3a") if trigger_kind == "manual" else wake_keys.change_key(owner, "story-1", 3, "story.stage_entered")
+    request = {"wakeKey": key, "publicationId": "distinctive", "procedureKey": "distinctive.ttab.ruling-analysis", "timeoutSeconds": 840,
+               "trigger": {"kind": trigger_kind, "automationId": "distinctive.ttab", "monitorId": "ttab", "pk": "MONITOR#ttab", "sk": sort_key}}
+    row = {"pk": "MONITOR#ttab", "sk": sort_key, "status": "started", "startedAt": iso(began), "createdAt": iso(began),
+           "automationId": "distinctive.ttab", "request": request}
+    context.table_.put_item(row)
+    context.other_sk, context.other_key = sort_key, key
+
+
+@given("a {kind} began long ago and its row still says started")
+def other_long_ago(context, kind):
+    other_row(context, kind, START - 3 * 3600)
+
+
+@given("a {kind} began just now and its row still says started")
+def other_just_now(context, kind):
+    other_row(context, kind, START + 60)
+
+
+@when("the router sweeps once more")
+def sweep_once_more(context):
+    sweep_at(context, START + 120)
+
+
+@then("the router asks the runner to close that {kind}'s run, with the key it was started with, as expired")
+def asked_to_close_other(context, kind):
+    requests = [request for request in settle_requests(context) if request["trigger"]["sk"] == context.other_sk]
+    assert len(requests) == 1 and requests[0]["settle"] == ag.SETTLE_EXPIRED, context.sent
+    assert requests[0]["wakeKey"] == context.other_key
+
+
+@then("that row records when the router asked")
+def other_recorded_asking(context):
+    assert context.table_.items[("MONITOR#ttab", context.other_sk)].get("settleRequestedAt")
+
+
 # --- the runner ---------------------------------------------------------------------------------------------------------------------------
 
 def settle_request(context):

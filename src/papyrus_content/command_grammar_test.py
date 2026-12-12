@@ -1,6 +1,6 @@
 import pytest
 
-from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, tokenize, usage_line
+from .command_grammar import CommandLineError, Guide, Help, Run, parse_command, tokenize, usage_line, verb_schema
 from .command_registry import BY_PATH
 
 
@@ -132,3 +132,13 @@ def test_help_and_guide_forms_parse_to_requests():
     assert parse("guide getting-started") == Guide("getting-started")
     assert error("guide --nope").usage == "papyrus guide [--list | <topic>]"
     assert isinstance(parse("stories show s1"), Run)
+
+
+def test_story_type_flags_name_no_fixed_list_so_a_site_can_offer_any_type():
+    for words in ("stories list --type release --status published", "stories search x --type release"):
+        run = parse(words)
+        assert isinstance(run, Run) and run.arguments["type"] == "release"
+    for words in ("stories list", "stories search"):
+        verb = BY_PATH[tuple(words.split())]
+        assert "enum" not in verb_schema(verb)["properties"]["type"]
+        assert "article|post" not in usage_line(verb)

@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import termios
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -109,20 +110,38 @@ def render_table(changes: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def discard_pending_input(stdin) -> None:
+    """Throw away whatever was typed before now, so only keys pressed after the prompt appears can answer it.
+
+    A stray Return, or a word typed while a long step (an `npm ci`) ran before the prompt, is already buffered by the terminal and would
+    otherwise be read as the answer and cancel the change set. Standard input with no real file descriptor, or one that is not a terminal,
+    has nothing to discard.
+    """
+    try:
+        fd = stdin.fileno()
+    except (AttributeError, OSError, ValueError):
+        return
+    if os.isatty(fd):
+        termios.tcflush(fd, termios.TCIFLUSH)
+
+
 class Confirmer:
     """Callable for Context.confirm. Prints the change set and returns True only when the operator types the change set name back exactly.
 
     Anything else (other text, an empty line, end of input) is a refusal; the caller then deletes the unexecuted change set. There is no
-    default, no `--yes` and no environment switch: the only way to execute is to type the name.
+    default, no `--yes` and no environment switch: the only way to execute is to type the name. Input typed before the prompt appears is
+    discarded (`flush`), so it can neither confirm nor cancel.
     """
 
-    def __init__(self, stdin=None, out=print):
+    def __init__(self, stdin=None, out=print, flush=discard_pending_input):
         self.stdin = sys.stdin if stdin is None else stdin
         self.out = out
+        self.flush = flush
 
     def __call__(self, stack: str, change_set: str, changes: list[dict]) -> bool:
         self.out(f"\nChange set for {stack}:\n{render_table(changes)}\n")
         self.out(f"To execute it, type the change set name exactly and press return (anything else cancels):\n  {change_set}")
+        self.flush(self.stdin)
         line = self.stdin.readline()
         if line == "":
             self.out("end of input: cancelled")

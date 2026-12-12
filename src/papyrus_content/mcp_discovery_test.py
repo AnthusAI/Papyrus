@@ -229,3 +229,12 @@ def test_a_hosted_search_on_a_site_with_no_document_bucket_says_it_is_not_built(
     unwired.search_document_not_wired = True
     with pytest.raises(ToolForbidden, match="editors and admins"):
         run_command(EDITOR, "stories search", {"query": "school"}, staff=unwired)
+
+
+def test_list_and_search_check_the_type_against_the_types_the_site_offers(tmp_path, monkeypatch):
+    (tmp_path / "projection.json").write_text(json.dumps({"storyTypes": {"types": ["release", "article"]}}))
+    monkeypatch.setenv("PAPYRUS_SITE_STATIC_DIR", str(tmp_path))
+    staff = mcp_discovery.StaffDiscovery()
+    for call in (lambda: staff.story_list(Principal("staff", "cli"), type="essay", status="published"), lambda: staff.story_search(Principal("staff", "cli"), query="q", type="essay")):
+        with pytest.raises(InvalidArgument, match=r"not one of this site's Story types \(release, article\)"):
+            call()

@@ -57,6 +57,32 @@ Feature: Every citation is checked before a Story publishes
     And the checklist item "fact_check" findings quote "Agencies shall use the term Super Intelligence in place of Artificial Intelligence" from "order" for "p1"
     And the checklist item "fact_check" findings say "[@paper] original paper, primary"
 
+  Scenario: A procedure's agent records the check it did, and the step it fills is recorded by that agent
+    Given the Story's checklist exists
+    When the fact-check procedure asks for the worklist with its tool
+    And the checker confirms "order" exists as a primary "government record"
+    And the checker confirms "paper" exists as a primary "original paper"
+    And the checker quotes "Agencies shall use the term Super Intelligence in place of Artificial Intelligence" from "order" for "p1"
+    And the checker quotes "Agencies shall use the term Super Intelligence" from "order" for "p2"
+    And the checker quotes "Most researchers we surveyed disagree with renaming the field" from "paper" for "p2"
+    And the fact-check procedure records the answers with its tool as "Ruling fact checker"
+    Then the tool reports the check passed and the step "step done"
+    And the current version records a passing citation check of 2 passages and 2 sources
+    And the checklist item "fact_check" is "done"
+    And the checklist item "fact_check" was changed by the agent "Ruling fact checker"
+
+  Scenario: A procedure's answers that do not hold record nothing and leave the step open
+    Given the Story's checklist exists
+    When the fact-check procedure asks for the worklist with its tool
+    And the checker answers every source as a primary "government record"
+    And the checker quotes "The order takes effect in thirty days" from "order" for "p1"
+    And the checker quotes "Agencies shall use the term Super Intelligence" from "order" for "p2"
+    And the checker quotes "Most researchers we surveyed disagree with renaming the field" from "paper" for "p2"
+    And the fact-check procedure records the answers with its tool as "Ruling fact checker"
+    Then the tool reports the check did not pass, finding "is not in the source's text" for "passage p1"
+    And the current version records no citation check
+    And the checklist item "fact_check" is "open"
+
   Scenario: A quoted line that is not in the source is refused and nothing is recorded
     Given the Story's checklist exists
     When the checker asks for the worklist

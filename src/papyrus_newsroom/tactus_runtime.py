@@ -19,6 +19,12 @@ from papyrus_knowledge_query.services import build_environment_services
 from papyrus_content.steering import default_corpus_key
 from papyrus_content.model_defaults import DEFAULT_LLM_MODEL, DEFAULT_SMALL_LLM_MODEL
 
+try:
+    # Tactus 0.56 lets procedure code read a host object only through the names its class allows.
+    from tactus.core.lua_object_boundary import EveryPublicAttributeName
+except ImportError:  # tactus is an optional extra
+    EveryPublicAttributeName = None
+
 
 def _jsonable(value: Any) -> Any:
     if value is None or isinstance(value, (str, int, float, bool)):
@@ -247,6 +253,9 @@ def _normalize_known_empty_arrays(value: Any, key: str | None = None) -> Any:
 
 
 class _Namespace:
+    # Procedure code reads the namespace's methods, which are set per instance.
+    lua_readable_attribute_names = EveryPublicAttributeName() if EveryPublicAttributeName else None
+
     def __init__(
         self,
         dispatcher: Callable[[str, str, Any], Any],
@@ -913,6 +922,9 @@ HELPER_BINDINGS: tuple[tuple[str, str, str], ...] = (
 
 class PapyrusRuntimeModule:
     """Tactus host module exposing curated Papyrus newsroom namespaces."""
+
+    # Procedure code reads the namespaces and resolve_uri, which are set per instance; the underscore names stay hidden.
+    lua_readable_attribute_names = EveryPublicAttributeName() if EveryPublicAttributeName else None
 
     def __init__(self, web_ui_context: dict[str, Any] | None = None) -> None:
         self._api_calls: list[str] = []
