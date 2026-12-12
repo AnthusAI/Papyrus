@@ -175,3 +175,12 @@ def test_every_state_a_single_post_has_not_gone_in_can_be_replaced(monkeypatch, 
     world.machine_post(state)
     made(world)
     assert len(world.live()) == 1 and world.live()[0]["draftedBy"] == "human"
+
+
+def test_the_write_door_says_when_it_cannot_read_the_publications_review():
+    """A thread of a published Story is released under the site's policy, read from the site store; a function not told where it is says so (PPY-e05b8a)."""
+    from papyrus_content.images.handlers import ImageOperationError
+
+    for environ in ({}, {"PAPYRUS_SITE_BUCKET": "bucket"}, {"PAPYRUS_TENANT_ID": "tenant"}):
+        with pytest.raises(ImageOperationError, match="cannot be read here"):
+            edit_handlers._publication_policy(object(), environ)

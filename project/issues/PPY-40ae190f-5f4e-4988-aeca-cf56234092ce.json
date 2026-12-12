@@ -1,0 +1,22 @@
+{
+  "id": "PPY-40ae190f-5f4e-4988-aeca-cf56234092ce",
+  "title": "Newsletter roundup links rebuild a Story's address from its section and slug instead of the site's URL settings",
+  "description": "Follow-up to PPY-8086a8 (PR #2597). The X drafter, email alert and announcement door now name a Story's page from the site's URL settings (SITE_URLS_JSON, `story_address.SiteAddresses`), never from its section and slug. The newsletter function's roundup does not: `newsletter/roundup.py` builds `item_path(section, slug, settings.item_url_style)` and corrects it from the sitemap by public id (`public_paths.id_published_path`). On a site whose types live under their own segment (Machines on Machines serves Posts at /posts/<slug>/ and Articles at /articles/<slug>/), a Story not yet in the sitemap gets a rebuilt address that does not exist, and the roundup links to a 404. Fix: the newsletter plugin hands its function SITE_URLS_JSON (read with `readSiteUrls` from projection.json, as the notifications plugin does), the roundup names each Story with `SiteAddresses.path`, a Story with no address is left out with the reason in the draft notes, and the newsletter `itemUrlStyle` setting and ITEM_URL_STYLE go away. Gherkin: a roundup draft links a Post at /posts/<slug>/ before the sitemap lists it; a Story with no page under the URL settings is left out and the notes say why.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [
+    "announcements"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T12:28:03.904537Z",
+  "updated_at": "2026-12-12T12:28:04.060800Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

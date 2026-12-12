@@ -39,6 +39,9 @@ export const IMAGE_SERVICE_FUNCTION_FIELDS = [
   "Query/fields/getUserProfile",
   // The announcements write door: one Delivery read and its review changed (a person's approval), with the row's own revision as the condition.
   "Query/fields/getDelivery",
+  // ...and the publication's review a person's X thread of a published Story goes out under (PPY-e05b8a): the agent policy's catalogue rows, read only; its body is read below.
+  "Query/fields/getSiteDocument",
+  "Query/fields/getSiteDocumentVersion",
   "Mutation/fields/updateDelivery",
   // A person's correction (PPY-e7a232): the next generation of a sent Delivery is created, and the ``supersedes`` relation between the two is written (read, then created or updated).
   "Mutation/fields/createDelivery",
@@ -150,6 +153,8 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     // could not find the Story they were for (PPY-83bba1). A Delivery's follow-up wake names the same tenant.
     lambda.addEnvironment("PAPYRUS_TENANT_ID", followUps.tenantId);
     lambda.addEnvironment("PAPYRUS_SITE_BUCKET", bucket.bucketName);
+    // The agent policy's body (`tenants/<tenant>/site/agents/<version>.json`), read only: the review of a person's X thread of a published Story (PPY-e05b8a).
+    lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/tenants/${followUps.tenantId}/site/agents/*`] }));
     lambda.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
     lambda.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);
   }
