@@ -36,6 +36,9 @@ from .safe_fetch import FetchRefused, SafeFetcher, check_address_text
 from .visual_style import type_sources, type_use
 
 FILE_FOLDER = "newsroom/image-candidates/uploads"
+SLOT_LIFETIME_SECONDS = 24 * 60 * 60
+"""How long the catalog row of an unused upload slot is kept (PPY-38723e). The address itself works for ten minutes; a day leaves room for an agent that puts the bytes and adds the
+candidate in separate turns. DynamoDB removes an expired row some time after this (usually within a few days), and nothing reads it as a picture before its upload completes."""
 _FILENAME = re.compile(r"^[A-Za-z0-9._-]{1,200}$")
 _SHA256 = re.compile(r"^[a-f0-9]{64}$")
 
@@ -149,8 +152,14 @@ class PictureUploads:
     def _path(target: dict, slot: Slot) -> str:
         return f"{FILE_FOLDER}/{target['kind']}/{target['lineageId']}/{slot.stored_name}"
 
+    def _expiry(self) -> int:
+        """When an upload slot issued now expires, in epoch seconds (the Item table's time-to-live attribute)."""
+        issued = datetime.strptime(self.now(), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        return int(issued.timestamp()) + SLOT_LIFETIME_SECONDS
+
     def _attachment(self, path: str, slot: Slot) -> dict:
-        owner = self.store.reserve_file(path)
+        """The attachment a slot stores its file as. Its catalog row must exist: only ``upload_create`` makes one."""
+        owner = self.store.file_owner(path)
         return {"ownerKind": "item", "ownerId": owner, "ownerLineageId": owner, "ownerVersionNumber": None, "ownerVersionKey": semantic_version_key("item", owner),
                 "role": PICTURE_ROLE, "sortKey": "file", "filename": slot.stored_name, "mediaType": slot.media_type, "byteSize": slot.byte_size, "sha256": slot.sha256,
                 "status": "active", "storagePath": model_payload_storage_path("item", owner, PICTURE_ROLE, slot.stored_name)}
@@ -167,14 +176,21 @@ class PictureUploads:
                                       details={"path": "byteSize"})
         if not _SHA256.match(arguments["sha256"].lower()):
             raise ImageOperationError("invalid_input", "sha256 must be 64 hexadecimal characters.", details={"path": "sha256"})
+        if arguments.get("imageType"):
+            self._check_image_type(arguments["imageType"], figure=bool(arguments.get("forFigure")))
+        elif arguments.get("forFigure"):
+            raise ImageOperationError("invalid_input", "forFigure goes with imageType: the image type is what must take figures.", details={"path": "forFigure"})
         slot = Slot(arguments["sha256"].lower(), media_type, arguments["byteSize"], arguments["filename"])
-        started = self.client.create_model_attachment_upload(self._attachment(self._path(arguments["target"], slot), slot))
+        path = self._path(arguments["target"], slot)
+        self.store.reserve_file(path, expires_at=self._expiry())
+        started = self.client.create_model_attachment_upload(self._attachment(path, slot))
         return Outcome({"uploadId": upload_id_of(slot), "uploadUrl": started["uploadUrl"], "requiredHeaders": dict(started.get("requiredHeaders") or {}),
                         "expiresAt": started["expiresAt"]}, publication)
     def _delete(self, path: str, slot: Slot) -> None:
+        """Remove a file that failed its checks. Its catalog row is left to expire at once, as an unused slot's would."""
         attachment = self._attachment(path, slot)
         self.client.abort_model_attachment_upload(self._upload_id_for(attachment), attachment)
-        self.store.forget_file(path)
+        self.store.forget_file(path, expires_at=self._expiry() - SLOT_LIFETIME_SECONDS)
 
     def _upload_id_for(self, attachment: dict) -> str:
         return self.client.create_model_attachment_upload(attachment)["uploadId"]
@@ -182,6 +198,9 @@ class PictureUploads:
     def _complete(self, target: dict, upload: str, field: str) -> tuple[Stored, bytes]:
         slot = read_upload_id(upload, field)
         path = self._path(target, slot)
+        if not self.store.file_reserved(path):
+            raise ImageOperationError("invalid_input", f"{field}: this upload slot has expired or was never issued for this Story. Ask for a new one with images uploads create "
+                                                      "and put the bytes again.", details={"path": field})
         attachment = self._attachment(path, slot)
         upload_id = self._upload_id_for(attachment)
         try:
@@ -194,10 +213,21 @@ class PictureUploads:
         try:
             if data is None:
                 raise PictureProblem("The stored file could not be read back.")
-            return Stored(path, slot, inspect_picture(data, slot.media_type)), data
+            stored = Stored(path, slot, inspect_picture(data, slot.media_type))
         except PictureProblem as problem:
             self._delete(path, slot)
             raise ImageOperationError("invalid_input", f"{field}: {problem}", details={"path": field, "check": "picture"}) from None
+        self.store.keep_file(path)
+        return stored, data
+
+    def _check_image_type(self, key: str, *, figure: bool) -> tuple[dict, str | None]:
+        """The image type, refused when the profile has none by that name or, for a drawn figure, when it takes no figures. Asked before any slot is taken."""
+        types, use = self._image_type(key)
+        if figure and "figure-system" not in type_sources(types, key):
+            raise ImageOperationError("source_not_allowed", f"The image type {key} does not take figures drawn with the figure system.",
+                                      details={"allowed": type_sources(types, key)})
+        return types, use
+
     def _image_type(self, key: str) -> tuple[dict, str | None]:
         document, _, _ = read_current_profile(self.client, self.guideline_files)
         types = (document or {}).get("imageTypes") or {}
@@ -243,10 +273,7 @@ class PictureUploads:
         publication = _publication(self.client)
         target = arguments["target"]
         self._target(target)
-        types, use = self._image_type(arguments["imageType"])
-        if arguments["origin"] == "figure" and "figure-system" not in type_sources(types, arguments["imageType"]):
-            raise ImageOperationError("source_not_allowed", f"The image type {arguments['imageType']} does not take figures drawn with the figure system.",
-                                      details={"allowed": type_sources(types, arguments["imageType"])})
+        types, use = self._check_image_type(arguments["imageType"], figure=arguments["origin"] == "figure")
         checks = [{"name": "format", "passed": True}, {"name": "decodes", "passed": True}, {"name": "size", "passed": True}]
         try:
             light = light_source()

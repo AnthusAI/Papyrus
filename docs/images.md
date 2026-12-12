@@ -1049,7 +1049,7 @@ Ask for an upload address for one picture of a Story or Reference. Put the bytes
 - MCP tool: `image_upload_create`
 - Effect: write
 - Agent may call: from `draft`
-- Note: The address is private storage, never the site's media: the file is stored under a key built from the Story and the SHA-256, signed for this type and length. The hosted tools never take a file path, so an agent puts the bytes to the address itself. On the command line, `images candidates create --file` does all of it.
+- Note: The address is private storage, never the site's media: the file is stored under a key built from the Story and the SHA-256, signed for this type and length. The hosted tools never take a file path, so an agent puts the bytes to the address itself. On the command line, `images candidates create --file` does all of it. A slot nobody uses expires a day after it was issued: its catalog row is removed and its upload id is refused from then on.
 
 Input:
 
@@ -1060,6 +1060,8 @@ Input:
 | `mediaType` | string | yes | The picture's type: image/png, image/jpeg, image/gif, image/webp, image/avif or image/svg+xml. The stored bytes must be this type. |
 | `byteSize` | integer | yes | The file's length in bytes. The address is good for exactly this many. |
 | `sha256` | string | yes | The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once. |
+| `imageType` | string | no | The image type the picture will be filed under, from the profile's imageTypes. Given, it is checked before any address is issued, so a wrong one takes no slot. |
+| `forFigure` | boolean | no | The picture is a drawn figure: the image type must take figures drawn with the figure system. Checked with imageType, before any address is issued. |
 
 Result:
 
@@ -1070,7 +1072,7 @@ Result:
 | `requiredHeaders` | object | yes | Send these headers with the PUT, as they are. |
 | `expiresAt` | string | yes | The address stops working then, ten minutes after it was issued. |
 
-Errors: `not_found`.
+Errors: `image_type_unknown`, `not_found`, `source_not_allowed`.
 
 Example input:
 
@@ -1083,7 +1085,8 @@ Example input:
   "filename": "cover.png",
   "mediaType": "image/png",
   "byteSize": 2097152,
-  "sha256": "0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a"
+  "sha256": "0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a0f3a",
+  "imageType": "cover-illustration"
 }
 ```
 

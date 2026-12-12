@@ -1051,6 +1051,9 @@ def publish_item_action(arguments: dict, actor: str, approved_by: str | None = N
         return drain_publish_queue_action()
     client = authoring_client()
     candidate = client.get_record("Item", arguments["id"]) or {}
+    if arguments.get("approvedRequestId"):   # the console carrying out a person's approval: only that very version publishes (publish_gate.require_approved_request)
+        from papyrus_content.publish_gate import require_approved_request
+        require_approved_request(client, str(arguments["approvedRequestId"]), candidate or {"id": arguments["id"]}, "publish")
     live = client.get_record("PublishedItem", published_item_id_for(candidate.get("lineageId") or arguments["id"]))
     render_preflight(client, arguments["id"])   # a page the site cannot render is refused before any published data is written
     from papyrus_content.spime_publication import PublicationActivity
@@ -1097,6 +1100,9 @@ def remove_schedules(client, item: dict, version_number: int | None) -> dict:
 def unpublish_item_action(arguments: dict, actor: str) -> dict:
     client = authoring_client()
     candidate = client.get_record("Item", arguments["id"]) or {}
+    if arguments.get("approvedRequestId"):   # the console carrying out a person's approval to take this very version down
+        from papyrus_content.publish_gate import require_approved_request
+        require_approved_request(client, str(arguments["approvedRequestId"]), candidate or {"id": arguments["id"]}, "unpublish")
     from papyrus_content.spime_publication import PublicationActivity
     result = unpublish_item(client, arguments["id"], actor=actor, publication_activity=PublicationActivity.for_site(client))
     response = {"ok": True, "changed": result.changed}
@@ -1129,14 +1135,17 @@ def schedule_item_action(arguments: dict, event: dict) -> dict:
     operation = str(arguments.get("operation") or "")
     caller = caller_from_event(event)
     from papyrus_content.spime_settings import spime_rollout_at
-    if operation == "schedule" and spime_rollout_at(client):
+    from papyrus_content.story_provenance import editing_as
+    provenance = None
+    if operation == "schedule" and (spime_rollout_at(client) or arguments.get("provenance") is not None):
         from papyrus_content.story_provenance import verified_declaration
         identity = event.get("identity") or {}
         who = story_command_caller(identity, client)
         provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity.get("sub"), client=client)
         caller = Caller(actor=provenance.get("agentProduct") or who.actor, groups=caller.groups,
                         person=who.person if provenance["actorKind"] == "person" else None)
-    return run_schedule_operation(operation, arguments.get("arguments") or {}, service, caller)
+    with editing_as(provenance):   # an agent scheduling a new version of a live Story meets the publish gate now, not when the timer fires (publish_gate.py)
+        return run_schedule_operation(operation, arguments.get("arguments") or {}, service, caller)
 
 
 def publish_localization_action(client, task: dict) -> dict:

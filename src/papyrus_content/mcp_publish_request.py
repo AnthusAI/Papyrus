@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 from boto3.dynamodb.types import TypeSerializer
 from . import publish_gate
-from .publishing import DryRunClient, PublishError, publish_item
+from .publishing import DryRunClient, PublishError, publish_item, published_item_id_for
 from .publish_commands import refuse_placeholder_slug
 from .projection.runtime import render_preflight
 from .story_reporting import working_rows
@@ -70,7 +70,9 @@ def request_publish(client: Any, dynamodb: Any, item_table: str, review_table: s
     # Never publish here. The gate creates or reuses only an approval request for this content hash.
     proxy = _ConditionalReviewClient(client, dynamodb, item_table, review_table, item)
     try:
-        publish_gate.ensure_publish_approval(proxy, item, approved_by=None, actor=actor)
+        live = client.get_record("PublishedItem", published_item_id_for(lineage))
+        live = None if live is None or live.get("sourceItemId") == expected else live   # an agent's new version of a live Story always asks a person (publish_gate.py)
+        publish_gate.ensure_publish_approval(proxy, item, approved_by=None, actor=actor, live=live)
     except PublishError as error:
         if error.code not in (publish_gate.APPROVAL_REQUIRED, publish_gate.APPROVAL_REJECTED): raise
         if proxy.created:

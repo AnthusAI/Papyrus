@@ -83,3 +83,42 @@ class PublishGateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+AGENT = {"actorKind": "agent", "executionMode": "autonomous", "agentVendor": "V", "agentProduct": "P", "modelName": "M", "modelVersionStatus": "unavailable"}
+
+
+class LiveStoryChangeTests(unittest.TestCase):
+    """An agent's change to a live Story waits for a person (Ryan, 2026-12-11); features_backend/stories/live-story-change-approval.feature has the story."""
+
+    def test_a_translation_follows_its_original_without_a_request(self):
+        from papyrus_content.story_provenance import editing_as
+
+        client = FakeAuthoringClient()
+        item = {"id": "s--es-419-v2", "lineageId": "s--es-419", "languageGroupId": "s", "language": "es-419", "contentHash": "h2", "title": "Nuevo"}
+        live = {"id": "published-s--es-419", "sourceItemId": "s--es-419-v1", "title": "Viejo"}
+        with editing_as(AGENT):
+            publish_gate.ensure_publish_approval(client, item, approved_by=None, actor="P", live=live)   # no request, no refusal
+        self.assertEqual(client.tables.get("ReviewRequest", {}), {})
+
+    def test_what_changed_is_named_in_a_persons_words(self):
+        live = {"title": "Old", "bodyMarkus": "a\n", "metadata": json.dumps({"frontMatterYaml": "title: Old\nblurb: B1\ncoverImage:\n  src: one.png\n"})}
+        item = {"title": "New", "bodyMarkus": "b\n", "metadata": json.dumps({"frontMatterYaml": "title: New\nblurb: B2\ncoverImage:\n  src: two.png\n"})}
+        changes = publish_gate.live_changes(live, item)
+        self.assertEqual([change["field"] for change in changes], ["title", "blurb", "body", "picture"])
+        self.assertEqual(publish_gate.describe_changes(changes), 'title "Old" -> "New"; blurb "B1" -> "B2"; body changed; picture replaced')
+
+    def test_the_grammar_reports_the_gate_as_approval_required_with_the_request(self):
+        from papyrus_content import command_runner
+        from papyrus_content.mcp_story_commands import StaffStoryCommands
+
+        commands = StaffStoryCommands()
+        answer = {"ok": False, "errors": [{"code": "approval-required", "message": "Review request rr-publish-1 was filed."}],
+                  "details": {"reviewRequestId": "rr-publish-1", "versionNumber": 3, "action": "publish"}}
+        with mock.patch("papyrus_content.story_operations.call_story_operation", return_value=answer):
+            commands.client = object()
+            with self.assertRaises(command_runner.ApprovalRequired) as raised:
+                commands._story_operation(None, "publish", {"lineageId": "s", "expectedCurrentVersionId": "s-v3"})
+        self.assertEqual(raised.exception.code, "approval-required")
+        self.assertIn("rr-publish-1", raised.exception.usage)
+        self.assertIn("Notification Center", raised.exception.usage)

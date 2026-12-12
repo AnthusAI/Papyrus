@@ -428,7 +428,6 @@ def publish_item(
     _require_images_present(envelope, media)
 
     existing = client.get_record("PublishedItem", published_id)
-    legacy_paths = claim_public_id_for_publish(client, item, metadata, existing, now)
     existing_metadata = _parse_json_object((existing or {}).get("metadata"))
     already_projected = (existing is not None and existing.get("sourceItemId") == item_id
                          and existing_metadata.get("sourceContentHash") == item.get("contentHash"))
@@ -446,6 +445,7 @@ def publish_item(
         elif not existing or existing.get("sourceItemId") == item_id:
             raise PublishError("correction-needs-revision", "A correction publishes a new version of an earlier public version.")
     if unchanged_publication and item.get("status") == "published":
+        claim_public_id_for_publish(client, item, metadata, existing, now)   # the words are live already; a changed pinned id still moves the claim
         return PublishResult(False, item_id, published_id, existing.get("versionNumber"), public_event_id=public_event_id)
     from .localization_publish import original_of, require_publishable
     from .publish_gate import ensure_publish_approval
@@ -458,7 +458,9 @@ def publish_item(
         require_checklist_closed(client, item)   # the checklist of this lineage (a Story's or a language's): every required step done, or skipped / not applicable with a reason
     except ChecklistError as error:
         raise PublishError("checklist-open", str(error), details={"openSteps": error.open_steps}) from error
-    ensure_publish_approval(client, item, approved_by=approved_by, actor=actor)
+    # An agent publishing over a live version (a new version or a dated correction) always needs a person; the same version again changes nothing public.
+    ensure_publish_approval(client, item, approved_by=approved_by, actor=actor, live=None if already_projected else existing)
+    legacy_paths = claim_public_id_for_publish(client, item, metadata, existing, now)   # the first write of a publish: after every check and the gate
     if item.get("type") == WIKI_PAGE_ITEM_TYPE:
         # A concept's own page is served in every language the site serves, so the concept's name is needed in each (a note in the work list; nothing is named now).
         from .entity_labels.wanted import record_wanted_for_page
@@ -549,6 +551,9 @@ def unpublish_item(client, item_id: str, *, actor: str, now: str | None = None, 
     media_rows = client.list_by_index("publishedMediaAssetsByItemAndSortKey", published_id)
     if published is None and not media_rows and item.get("status") != "published":
         return PublishResult(False, item_id, published_id, (published or {}).get("versionNumber"))
+    from .publish_gate import ensure_unpublish_approval
+
+    ensure_unpublish_approval(client, item, actor=actor)   # an agent taking a live Story down waits for a person; nothing is written before it answers
 
     deleted = _delete_published_media(client, lineage_id, media_rows)
     if published is not None:

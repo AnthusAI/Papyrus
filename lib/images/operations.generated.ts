@@ -575,6 +575,10 @@ export type ImageUploadCreateInput = {
   byteSize: number;
   /** The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once. */
   sha256: string;
+  /** The image type the picture will be filed under, from the profile's imageTypes. Given, it is checked before any address is issued, so a wrong one takes no slot. */
+  imageType?: string;
+  /** The picture is a drawn figure: the image type must take figures drawn with the figure system. Checked with imageType, before any address is issued. */
+  forFigure?: boolean;
 };
 
 export type ImageUploadCreateResult = {

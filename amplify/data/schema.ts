@@ -2650,6 +2650,9 @@ const definitions = {
       scheduleState: a.string(),
       /** The EventBridge Scheduler schedule that publishes this version. */
       scheduleName: a.string(),
+      /** When DynamoDB removes this row, in epoch seconds: the table's time-to-live attribute (amplify/data-table-expiry.ts). Only the catalog row of a picture upload slot that
+       *  is still waiting for its upload carries one, and completing the upload clears it (PPY-38723e). Every other row has none and is never removed this way. */
+      expiresAt: a.timestamp(),
       tags: a.hasMany("ItemTag", "itemId"),
       mediaAssets: a.hasMany("MediaAsset", "itemId"),
       ...(includeEditions ? { editionItems: a.hasMany("EditionItem", "itemId") } : {}),

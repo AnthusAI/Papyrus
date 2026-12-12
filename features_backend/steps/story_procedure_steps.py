@@ -246,7 +246,7 @@ def run_command(context, command, flags):
             except Exception as error:
                 context.succeeded, context.error = False, error
         else:
-            ran = run_stories(site_of(context), f"{command} {flags}", operator=command == "stories save-revision-from-files")
+            ran = run_stories(site_of(context), f"{command} {flags}")
             out.write(ran.out)
             err.write(ran.err)
             if ran.status != 0:

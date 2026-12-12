@@ -39,6 +39,8 @@ class StaffStoryCommands:
         result = call_story_operation(self.client, operation, {key: value for key, value in arguments.items() if value is not None})
         if result.get("ok") is False:
             error = (result.get("errors") or [{}])[0]
+            if error.get("code") in ("approval-required", "approval-rejected") and isinstance(result.get("details"), dict):
+                raise _tools().ApprovalRequired(error["code"], _remote(error.get("message"), "A person must approve this."), result["details"])
             raise getattr(_tools(), _STORY_ERROR_CLASSES.get(error.get("code"), "InvalidArgument"))(_remote(error.get("message"), "The site refused the request."))
         return result
 

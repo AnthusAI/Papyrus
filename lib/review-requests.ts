@@ -45,6 +45,19 @@ export type ReviewRequest = {
 };
 
 export const PROCEEDED_WITHOUT_REVIEW = "proceeded without review";
+/** Who raises the publish gate's requests (src/papyrus_content/publish_gate.py). */
+export const PUBLISH_GATE_RAISER = "publish-gate";
+
+/**
+ * What approving a publish-gate request does: publish the version its link names, or take it down for an `rr-unpublish-` request. Null for any other
+ * request. The console carries it out after saving the answer, and the site checks the request is about that very version (docs/review-requests.md).
+ */
+export function publishGateAction(request: Pick<ReviewRequest, "id" | "raisedBy" | "subject" | "links">): { kind: "publish" | "unpublish"; versionId: string } | null {
+  if (request.raisedBy !== PUBLISH_GATE_RAISER || request.subject.type !== "story") return null;
+  const version = request.links.find((link) => link.type === "story" && typeof link.id === "string" && link.id);
+  if (!version?.id) return null;
+  return { kind: request.id.startsWith("rr-unpublish-") ? "unpublish" : "publish", versionId: version.id };
+}
 const MAX_HISTORY = 50;
 
 function parseJson<T>(value: unknown, fallback: T): T {
