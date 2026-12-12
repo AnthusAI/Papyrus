@@ -1,7 +1,7 @@
 Feature: Release and deploy rely on the statuses the local gate posts
-  PPY-213725 is the cutover. The hosted tests workflow is dispatch only; the worker posts the real `ts` and `python` on every pull request's head
-  commit with the code tree in the description. A release and a stack deploy used to call the hosted suite first; now they look for a success for the
-  code tree of the commit they are about to publish, and stop with a message that names the missing result when there is none. Reverting the
+  The cutover is made: the hosted tests workflow is dispatch only; the worker posts the real `ts` and `python` on every pull request's head
+  commit with the code tree in the description. A release and a stack deploy used to call the hosted suite first; now a stack deploy looks for a success for the
+  code tree of the commit it is about to ship, and stops with a message that names the missing result when there is none. Reverting the
   cutover pull request restores hosted gating; no ruleset changes.
 
   Scenario: A release deploys on a tested tree
@@ -24,9 +24,10 @@ Feature: Release and deploy rely on the statuses the local gate posts
     When the release and the stack deploy check the gate
     Then both stop
 
-  Scenario: The release workflow and the stack deploy run the same check
+  Scenario: The stack deploy runs the check and the release does not wait for hosted tests
     Given the release workflow and the stack deploy workflow
-    Then each has a tests job that runs infra/pipeline/require_tested_tree.py with read access to statuses and calls no workflow
+    Then the stack deploy has a tests job that runs infra/pipeline/require_tested_tree.py with read access to statuses and calls no workflow
+    And the release has no tests job
     And neither starts tests.yml
 
   Scenario: Only one ts check exists on a pull request

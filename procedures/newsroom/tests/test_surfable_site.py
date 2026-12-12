@@ -162,7 +162,8 @@ def test_the_read_uses_indexes_only_and_batches_nothing_it_does_not_need():
     read_site_relations(client, [("item-1", "L1", None), ("item-2", "L2", None)], ["alpha"])
     kinds = {call[0] for call in client.calls}
     assert "list" not in kinds   # no whole-table list
-    assert {call[1] for call in client.calls if call[0] == "list_by_index"} == {"semanticRelationsBySubjectState", "semanticRelationsByObjectState"}
+    # the fake records each batched index read once, as index_many, however many keys it carried
+    assert {call[1] for call in client.calls if call[0] == "index_many"} == {"semanticRelationsBySubjectState", "semanticRelationsByObjectState"}
 
 
 def test_the_newest_published_story_comes_first():
