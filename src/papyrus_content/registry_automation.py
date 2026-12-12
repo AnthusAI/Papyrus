@@ -10,6 +10,7 @@ from .images.operations import BY_NAME
 
 _SCALAR = ("string", "integer", "boolean")
 RUN_LIMIT = {"type": "integer", "minimum": 1, "maximum": 10}   # automations.DEFAULT_RUN_LIMIT: the runs the site returns for one automation
+ENTRY = {"entry": {"type": "string", "minLength": 1}}   # one list's settings as a YAML or JSON document
 CHANGES = {"changes": {"type": "string", "minLength": 1}}      # a YAML or JSON document of the settings that are lists and records, not flags
 
 
@@ -47,7 +48,8 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
         op("budget-show", "announcements_account_status"), op("set-budget", "announcements_settings_set", only=("budget", "billingCycleDay"), required=("budget",)),
         op("settings-show", "announcements_settings_show"), op("settings-update", "announcements_settings_set", extra=CHANGES),
         op("settings-check", "announcements_settings_check", extra=CHANGES), op("review-show", "announcements_review_show"), op("set-review", "announcements_review_set"),
-        op("set-delivery-review", "announcements_delivery_review_set"), op("connection-show", "announcements_account_connect"),
+        op("set-delivery-review", "announcements_delivery_review_set"), op("lists-show", "announcements_lists_show"), op("lists-check", "announcements_lists_check", extra=ENTRY),
+        op("lists-update", "announcements_lists_update", extra=ENTRY), op("lists-delete", "announcements_lists_delete"), op("connection-show", "announcements_account_connect"),
     )
 
 

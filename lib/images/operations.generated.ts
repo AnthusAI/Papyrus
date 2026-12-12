@@ -71,6 +71,10 @@ export type ImageOperationName =
   | "announcements_where"
   | "announcements_recent"
   | "announcements_explain"
+  | "announcements_lists_show"
+  | "announcements_lists_check"
+  | "announcements_lists_update"
+  | "announcements_lists_delete"
   | "ratings_set"
   | "ratings_suggest"
   | "ratings_confirm"
@@ -2252,6 +2256,75 @@ export type AnnouncementsExplainResult = {
   })[];
 };
 
+/** Show the site's newsletter and subscription lists: each list's cadence, time, time zone, rule, working document and rung. */
+export type AnnouncementsListsShowInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list?: string;
+};
+
+export type AnnouncementsListsShowResult = {
+  /** The list settings' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The lists by id, each as stored. */
+  lists: Record<string, unknown>;
+  /** Whether this call saved a new version. */
+  changed?: boolean;
+};
+
+/** Check a list's settings without saving them: every check a save makes, and what would change. */
+export type AnnouncementsListsCheckInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list: string;
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), requireReviewedSource, workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  entry: Record<string, unknown>;
+};
+
+export type AnnouncementsListsCheckResult = {
+  version: number;
+  list: string;
+  action: "add" | "change" | "remove";
+  /** Each field that would change, with its value now and after. */
+  changed: Record<string, unknown>;
+  unchanged: boolean;
+  entry?: Record<string, unknown> | null;
+};
+
+/** Add a list or replace one whole. A new list with a cadence and a time needs this and nothing else: no code and no deploy beyond the schedule reconcile. */
+export type AnnouncementsListsUpdateInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list: string;
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), requireReviewedSource, workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  entry: Record<string, unknown>;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+};
+
+export type AnnouncementsListsUpdateResult = {
+  /** The list settings' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The lists by id, each as stored. */
+  lists: Record<string, unknown>;
+  /** Whether this call saved a new version. */
+  changed?: boolean;
+};
+
+/** Remove a list from the site's settings. Its schedule entry goes at the next reconcile; what it already decided stays. */
+export type AnnouncementsListsDeleteInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list: string;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+};
+
+export type AnnouncementsListsDeleteResult = {
+  /** The list settings' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The lists by id, each as stored. */
+  lists: Record<string, unknown>;
+  /** Whether this call saved a new version. */
+  changed?: boolean;
+};
+
 /** Give a Story a star rating, 1 to 5. Only a person rates; an agent suggests with ratings_suggest. */
 export type RatingsSetInput = {
   /** The lineage id of the Story. */
@@ -2867,6 +2940,10 @@ export interface ImageOperations {
   announcements_where: { input: AnnouncementsWhereInput; result: AnnouncementsWhereResult };
   announcements_recent: { input: AnnouncementsRecentInput; result: AnnouncementsRecentResult };
   announcements_explain: { input: AnnouncementsExplainInput; result: AnnouncementsExplainResult };
+  announcements_lists_show: { input: AnnouncementsListsShowInput; result: AnnouncementsListsShowResult };
+  announcements_lists_check: { input: AnnouncementsListsCheckInput; result: AnnouncementsListsCheckResult };
+  announcements_lists_update: { input: AnnouncementsListsUpdateInput; result: AnnouncementsListsUpdateResult };
+  announcements_lists_delete: { input: AnnouncementsListsDeleteInput; result: AnnouncementsListsDeleteResult };
   ratings_set: { input: RatingsSetInput; result: RatingsSetResult };
   ratings_suggest: { input: RatingsSuggestInput; result: RatingsSuggestResult };
   ratings_confirm: { input: RatingsConfirmInput; result: RatingsConfirmResult };
@@ -2968,6 +3045,10 @@ export const IMAGE_OPERATIONS = {
   announcements_where: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements stories list" },
   announcements_recent: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements history list" },
   announcements_explain: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements explain" },
+  announcements_lists_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists show" },
+  announcements_lists_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists check" },
+  announcements_lists_update: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements lists update" },
+  announcements_lists_delete: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements lists delete" },
   ratings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories set-rating" },
   ratings_suggest: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus stories rating suggest" },
   ratings_confirm: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories rating confirm" },

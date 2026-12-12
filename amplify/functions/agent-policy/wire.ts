@@ -2,7 +2,7 @@ import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import type { ITable } from "aws-cdk-lib/aws-dynamodb";
 import type { Function as LambdaFunction } from "aws-cdk-lib/aws-lambda";
 import { Stack } from "aws-cdk-lib";
-import { ADMIN_AGENT_POLICY_KEY_PATTERN } from "../../agents/admin-policy-grant";
+import { ADMIN_AGENT_POLICY_KEY_PATTERN, ADMIN_LISTS_KEY_PATTERN } from "../../agents/admin-policy-grant";
 import { allowWakeSending } from "../../agents/wake-queue";
 import { connectToSiteApi } from "../../site-api-access";
 
@@ -42,7 +42,7 @@ export function wireAgentPolicy(backend: any, bucketName: string, bucketArn: str
     }),
   );
   lambda.addToRolePolicy(
-    new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject", "s3:PutObject"], resources: [`${bucketArn}/${ADMIN_AGENT_POLICY_KEY_PATTERN}`] }),
+    new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject", "s3:PutObject"], resources: [ADMIN_AGENT_POLICY_KEY_PATTERN, ADMIN_LISTS_KEY_PATTERN].map((pattern) => `${bucketArn}/${pattern}`) }),
   );
   lambda.addToRolePolicy(
     new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucketArn}/${LISTENER_INDEX_KEY_PATTERN}`] }),
