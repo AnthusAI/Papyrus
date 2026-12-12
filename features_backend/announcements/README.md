@@ -150,3 +150,11 @@ Announcement history kept in pods, and searching X with the publication's connec
 - [The single announcement rule becomes a one-rule list](announcement-rules-migration.feature)
 - [Every call the Announcements page makes reaches its operation](announcements-appsync-requests.feature)
 - [The write door runs on what the image service function carries](announcements-write-door-bundle.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [One working document per list: an issue Story or the Delivery](list-working-document.feature)
+<!-- /generated:chapter-features -->
