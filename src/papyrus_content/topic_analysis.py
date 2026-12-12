@@ -38,8 +38,11 @@ TREND = TrendConfig(minimum_baseline_weeks=1)
 
 
 def minimum_topic_size(sample: int) -> int:
-    """The smallest topic, scaled with the sample: 5 at the knowledge run's size, one more for every 250 sampled. PPY-db5dfc's measurement at 500, 2,000 and 5,000 confirms or moves it."""
-    return max(5, math.ceil(sample / 250))
+    """The smallest topic, scaled with the sample: one document in a hundred sampled, never under the knowledge run's 5 (5 at 500, 20 at 2,000, 50 at 5,000).
+
+    Measured on Machines on Machines (PPY-db5dfc, 2026-12-12): one in 250 made 94 topics at 2,000 (the largest only 63 documents); one in 100 gave 31 topics (largest 185) with 17% of the
+    documents in no topic at 2,000, and 29 topics with 28% in no topic at 5,000, each fit about 70 s and under 2.7 GB."""
+    return max(5, math.ceil(sample / 100))
 
 
 def analysis_configuration(*, sample: int, vectors_path: str, dimension: int, extra_stop_words: Sequence[str] = ()) -> dict[str, Any]:

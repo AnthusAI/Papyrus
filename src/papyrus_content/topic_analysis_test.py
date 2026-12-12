@@ -89,10 +89,10 @@ def test_listing_uncovered_topics_and_paging_members():
 
 
 def test_the_minimum_topic_size_scales_with_the_sample_and_the_configuration_names_the_vectors_and_the_label_model():
-    assert minimum_topic_size(500) == 5 and minimum_topic_size(2000) == 8 and minimum_topic_size(5000) == 20
+    assert minimum_topic_size(1) == 5 and minimum_topic_size(500) == 5 and minimum_topic_size(2000) == 20 and minimum_topic_size(5000) == 50 and minimum_topic_size(2001) == 21
     configuration = analysis_configuration(sample=2000, vectors_path="v.json", dimension=1536)
     analysis = configuration["bertopic_analysis"]
-    assert analysis["embeddings"] == {"path": "v.json", "dimension": 1536} and analysis["parameters"]["min_topic_size"] == 8
+    assert analysis["embeddings"] == {"path": "v.json", "dimension": 1536} and analysis["parameters"]["min_topic_size"] == 20
     assert analysis["representation_model"]["model"] == "gpt-6-luna" and analysis["umap_model"]["parameters"]["random_state"] == 42
 
 

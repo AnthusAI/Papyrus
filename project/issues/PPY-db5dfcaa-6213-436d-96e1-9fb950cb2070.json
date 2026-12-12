@@ -22,10 +22,17 @@
       "text": "Built as the plan says, in slices. This PR: the analysis core, the run store, topics model (a run id at once, the same request is the stored run), list/show/members by --run or the same scope flags, the hand-run 'topics fit --run RUN', and the spend brake and ledger write through monitor_stories_spend (agent topic_analysis). Not in it: the stale-summary check at fit time (staleChecked:false on the run, per the decision on PPY-5e07e7) and the 500/2,000/5,000 measurement (after the Biblicus release). Evidence for the Biblicus side: a real fit on 500 Machines on Machines vectors, no torch, 13 topics, 34 s, 497 MB, 14 Luna label calls = 8,322 in and 1,050 out tokens = about 0.0014 USD.",
       "created_at": "2026-12-12T09:36:54.005670Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3701cf25-d66d-415e-bdc1-2b9162fdfe4d",
+      "author": "home",
+      "text": "Measurement 2 (2026-12-12, same data and setup): minimum topic size one in a hundred sampled. 2,000 at 20: 68 s, 2,131 MB, 31 topics (largest 185), 17.3 percent of documents in no topic, 32 label calls, 0.0029 USD. 5,000 at 50: 69 s, 2,605 MB, 29 topics (largest 297), 27.6 percent in no topic, 30 label calls, 0.0025 USD. Coarser, readable topics and outliers under 30 percent at both sizes (one in 250 gave 94 topics at 2,000). Rule changed to max(5, ceil(sample/100)): 5 at 500, 20 at 2,000, 50 at 5,000. Default sample 2,000 stands; memory under 2.7 GB at 5,000, so the 4 GB plan holds.",
+      "created_at": "2026-12-12T15:00:38.699007Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-08T16:56:49.065803Z",
-  "updated_at": "2026-12-12T09:36:54.005989Z",
+  "updated_at": "2026-12-12T15:00:38.701654Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
