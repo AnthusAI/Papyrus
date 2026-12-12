@@ -197,9 +197,6 @@ def no_leads_found(facts: Facts) -> bool:
     return isinstance(facts.result, dict) and facts.result.get("count") == 0 and not facts.result.get("leads")
 
 
-CONDITIONS: dict[str, Callable[[Facts], Any]] = {
-    "leads_listed": leads_listed,
-    "no_leads_found": no_leads_found,
 def uncovered_topic_shown(facts: Facts) -> dict | None:
     """``topics show`` found a topic with no linked Story: its label, so the hint can start an idea from it."""
     topic = facts.result.get("topic") if isinstance(facts.result, dict) else None
@@ -217,6 +214,8 @@ def topic_has_new_evidence(facts: Facts) -> dict | None:
 
 
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "leads_listed": leads_listed,
+    "no_leads_found": no_leads_found,
     "uncovered_topic_shown": uncovered_topic_shown,
     "topic_has_new_evidence": topic_has_new_evidence,
     "approval_waiting": approval_waiting,
