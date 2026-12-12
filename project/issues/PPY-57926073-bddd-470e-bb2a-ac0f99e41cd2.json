@@ -17,10 +17,22 @@
       "text": "Ryan 2026-12-12: (1) Distinctive Mark runs nearly full-auto, generated cover images included, so its imageReview is after_the_fact: an agent's cover does not hold the Story back and a person may review later. Review-first sites keep the hold (publish refuses picture-unreviewed). (2) No extra per-picture cost ceiling: the site's existing budget applies.",
       "created_at": "2026-12-12T15:20:56.203097Z",
       "comment_type": "default"
+    },
+    {
+      "id": "9ba5dcd7-0dcf-4bcb-bc88-1c9dd6f60170",
+      "author": "home",
+      "text": "Ryan 2026-12-12: (1) Distinctive Mark runs nearly full-auto, generated cover images included, so its imageReview is after_the_fact: an agent cover does not hold the Story back and a person may review later. Review-first sites keep the hold (publish refuses picture-unreviewed). (2) No extra per-picture cost ceiling: the site's existing budget applies.",
+      "created_at": "2026-12-12T15:21:18.074077Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Claude Sonnet 5.5",
+        "name": "illustration-tools"
+      }
     }
   ],
   "created_at": "2026-12-12T08:10:54.363250Z",
-  "updated_at": "2026-12-12T15:20:56.204062Z",
+  "updated_at": "2026-12-12T15:21:18.074774Z",
   "closed_at": "2026-12-12T15:15:11.863566Z",
   "agent": {
     "platform": "claude_code",
