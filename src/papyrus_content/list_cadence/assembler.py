@@ -29,6 +29,7 @@ from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 from papyrus_content import agent_run_writes as writes
 from papyrus_content.announcements import edit_windows, issue_story, records
 from papyrus_content.announcements.assembly import Assembly, Filled, Pick
+from papyrus_content.announcements.intake import QUALITY_FLOOR_STARS
 from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.delivery_versions import DROPPED
 from papyrus_content.announcements.records import EMAIL, RecordError
@@ -182,11 +183,15 @@ def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id:
     delivery = _issue_delivery(services.announcements, announcement, services.account_id)
     lineage = issue_story.working_story_of(delivery) or issue_story.issue_lineage(key)
     delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
-    if issue_story.paused(deliveries, delivery):
-        return ListRun(list_id, issue=key, delivery=delivery["id"], note=APPROVED_WAITS, code="approved")
     assembly = Assembly(versions=documents)
     held = [slot["story"] for slot in assembly.slots(lineage)]
     picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
+    if issue_story.paused(deliveries, delivery):
+        # The floor outranks an approval: an entry rated under it is taken out (the one change the inserter makes while the issue is approved), which is an edit, so the approval is taken back.
+        under = [story for story, stars in (services.stars(held) if held else {}).items() if stars < QUALITY_FLOOR_STARS]
+        if not under:
+            return ListRun(list_id, issue=key, delivery=delivery["id"], note=APPROVED_WAITS, code="approved")
+        picks = []
     filled = assembly.fill(lineage, picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now)
     if filled.saved is not None and filled.saved.status == DROPPED:
         return ListRun(list_id, issue=key, delivery=delivery["id"], note=filled.saved.reason or "", code="dropped")
