@@ -625,15 +625,16 @@ COMMANDS = [{'op': 'image_profile_get',
   'agentRung': 'person',
   'agentRefusal': 'blocked',
   'usage': 'papyrus announcements settings update [--mode off|dry_run|on] [--remove-rule N ...] [--require-reviewed-source | '
-           '--no-require-reviewed-source] [--budget TEXT] [--billing-cycle-day N] [--label-confirmed | --no-label-confirmed] [--rules-file PATH] '
-           '[--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--change-rule N [types=VALUE] [sections=VALUE] [min-stars=VALUE]] '
-           '[--input-file PATH] [--dry-run]',
+           '--no-require-reviewed-source] [--require-native-image | --no-require-native-image] [--budget TEXT] [--billing-cycle-day N] '
+           '[--label-confirmed | --no-label-confirmed] [--rules-file PATH] [--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] '
+           '[--change-rule N [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--input-file PATH] [--dry-run]',
   'positional': [],
   'file': None,
   'picture': None,
   'flags': [{'field': 'mode', 'flag': '--mode', 'kind': 'string', 'enum': ['off', 'dry_run', 'on']},
             {'field': 'removeRules', 'flag': '--remove-rule', 'kind': 'array', 'item': 'integer'},
             {'field': 'requireReviewedSource', 'flag': '--require-reviewed-source', 'kind': 'boolean'},
+            {'field': 'requireNativeImage', 'flag': '--require-native-image', 'kind': 'boolean'},
             {'field': 'budget', 'flag': '--budget', 'kind': 'string'},
             {'field': 'billingCycleDay', 'flag': '--billing-cycle-day', 'kind': 'integer'},
             {'field': 'labelConfirmed', 'flag': '--label-confirmed', 'kind': 'boolean'},
@@ -653,21 +654,23 @@ COMMANDS = [{'op': 'image_profile_get',
  {'op': 'announcements_settings_check',
   'group': 'announcements',
   'words': ['settings', 'check'],
-  'summary': 'Check a settings change and show the settings as they would be, saving nothing: the same checks as `settings set`, the same refusals.',
+  'summary': 'Check a settings change and show the settings as they would be, saving nothing: the same checks as `settings update`, the same '
+             'refusals.',
   'effect': 'read',
   'agentAllowed': True,
   'agentRung': 'observe',
   'agentRefusal': 'human_required',
   'usage': 'papyrus announcements settings check [--mode off|dry_run|on] [--remove-rule N ...] [--require-reviewed-source | '
-           '--no-require-reviewed-source] [--budget TEXT] [--billing-cycle-day N] [--label-confirmed | --no-label-confirmed] [--rules-file PATH] '
-           '[--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--change-rule N [types=VALUE] [sections=VALUE] [min-stars=VALUE]] '
-           '[--input-file PATH]',
+           '--no-require-reviewed-source] [--require-native-image | --no-require-native-image] [--budget TEXT] [--billing-cycle-day N] '
+           '[--label-confirmed | --no-label-confirmed] [--rules-file PATH] [--add-rule [types=VALUE] [sections=VALUE] [min-stars=VALUE]] '
+           '[--change-rule N [types=VALUE] [sections=VALUE] [min-stars=VALUE]] [--input-file PATH]',
   'positional': [],
   'file': None,
   'picture': None,
   'flags': [{'field': 'mode', 'flag': '--mode', 'kind': 'string', 'enum': ['off', 'dry_run', 'on']},
             {'field': 'removeRules', 'flag': '--remove-rule', 'kind': 'array', 'item': 'integer'},
             {'field': 'requireReviewedSource', 'flag': '--require-reviewed-source', 'kind': 'boolean'},
+            {'field': 'requireNativeImage', 'flag': '--require-native-image', 'kind': 'boolean'},
             {'field': 'budget', 'flag': '--budget', 'kind': 'string'},
             {'field': 'billingCycleDay', 'flag': '--billing-cycle-day', 'kind': 'integer'},
             {'field': 'labelConfirmed', 'flag': '--label-confirmed', 'kind': 'boolean'},

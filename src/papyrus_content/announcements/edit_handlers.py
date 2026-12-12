@@ -237,7 +237,7 @@ def _story_link(story: Any, origin: str, sitemap: Callable[[str], str] | None = 
     """The link a thread carries: the Story's published canonical URL with the announcement's tags (PPY-f20ac2). It is the address the Story's page names as its canonical link, read
     from the site's sitemap, which the projector writes from the same address (``item_url`` and ``story_public_path``: ``/articles/<slug>/``, or ``/<base>/<id>/<slug>/`` on a site that
     addresses Stories by id), and the address the send-time link guard checks (``link_guard.verify_delivery``). It is never rebuilt from the section and the slug for a published Story: when
-    the sitemap cannot say, nothing is saved. A Story that is not published yet has no page; its link is the address it is expected at, and save-thread accepts its canonical one once it
+    the sitemap cannot say, nothing is saved. A Story that is not published yet has no page; its link is the address it is expected at, and threads save-revision accepts its canonical one once it
     is published."""
     from . import public_paths
     from .post import tagged_link
@@ -310,7 +310,7 @@ def thread_save(client: Any, arguments: dict, caller: Caller, policy: AgentPolic
                 stories: Callable | None = None, environ: Any = None, sitemap: Callable[[str], str] | None = None) -> Outcome:
     """Save the whole thread as the next version: the posts as given, refused with every problem in words (and nothing saved) when the thread that would be saved breaks a rule. The link
     the last post must carry is the Story's published canonical URL (``_story_link``), so a thread started with a wrong one is corrected by saving the right one. A person's save is
-    theirs and pinned; an agent's (recorded as ``{person} via cli (NAME)``) replaces what it or start-thread wrote and keeps what a person pinned. A thread draft whose Story is already
+    theirs and pinned; an agent's (recorded as ``{person} via cli (NAME)``) replaces what it or threads create wrote and keeps what a person pinned. A thread draft whose Story is already
     published is ready once it meets every rule, under the review it has (a person releases a hand-written thread), so nothing waits for the Story to publish again."""
     from dataclasses import replace
 
@@ -323,7 +323,7 @@ def thread_save(client: Any, arguments: dict, caller: Caller, policy: AgentPolic
     deliveries = Deliveries(client, files, timers)
     row = _delivery(deliveries, arguments)
     if arguments.get("replaces") is None:
-        raise ImageOperationError("invalid_input", "A save names the version it replaces (replaces): read the thread first (show-thread).", details={"path": "replaces"})
+        raise ImageOperationError("invalid_input", "A save names the version it replaces (replaces): read the thread first (threads show).", details={"path": "replaces"})
     by = _acting(caller, arguments, "A thread is saved for a signed-in person: nobody is signed in, so nothing was saved.") if caller.kind == "agent" else _by(caller)
     story = _story_of(client, row, stories)
     available = thread.story_illustrations(story)

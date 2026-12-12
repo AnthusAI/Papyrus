@@ -10,6 +10,7 @@ What each kind of monitor reads and how it behaves.
 
 - [A recurring Hacker News monitor registers what it finds](monitoring-hacker-news.feature)
 - [A Hugging Face Hub monitor collects new models](monitoring-huggingface.feature)
+- [A TTAB decision whose document is not posted yet waits, without failing the check](ttab-decision-without-document.feature)
 - [Paper monitors read research feeds and daily papers into one stream](monitoring-paper-feeds.feature)
 - [A site adds a news source without an engine release](monitoring-site-feed-hosts.feature)
 - [A private review queue is filled from public sources](monitoring-private-queue.feature)
