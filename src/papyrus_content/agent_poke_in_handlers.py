@@ -61,7 +61,7 @@ def _policy_change(client, name: str, arguments: dict, caller: Caller) -> dict:
     from .user_auth_mode import user_auth_requested
 
     tenant_id = _tenant(client)
-    request = {"op": name, "agent": arguments.get("agent"), "reason": arguments["reason"], "tenantId": tenant_id}
+    request = {"op": name, "agent": arguments.get("agent"), "reason": arguments["reason"], "tenantId": tenant_id, "actorKind": caller.kind}
     if user_auth_requested():
         return _answer(client.graphql(AGENT_POLICY_CHANGE, {"input": json.dumps(request)})["agentPolicyChange"], "agent-policy function")
     store = AgentPolicyStore(_site_store(client))

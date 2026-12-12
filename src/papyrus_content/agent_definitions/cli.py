@@ -336,6 +336,7 @@ def _site_store_for(client):
 
 def _policy_function_sender(client):
     def send(request: dict) -> dict:
+        request = {"actorKind": actor_kind(), **request}   # the function admits a CLI token only when a person typed the command (actor_identity.actor_kind)
         answer = client.graphql("mutation AgentPolicyChange($input: AWSJSON) { agentPolicyChange(input: $input) }", {"input": json.dumps(request)})["agentPolicyChange"]
         return json.loads(answer) if isinstance(answer, str) else answer
 
