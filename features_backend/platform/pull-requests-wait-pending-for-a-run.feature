@@ -1,7 +1,7 @@
 Feature: A pull request with no result yet is pending with its queue position, never green
   The checks ts and python are posted by a run on our own hardware, one pull request at a time. Until that run has finished on the exact head
   commit, both checks are pending and say where the pull request stands in the queue, so it cannot merge and nobody wonders whether anything is
-  happening. A skipped check would count as passing a required one (PPY-173f00), so nothing is ever skipped, a documentation-only change included.
+  happening. A skipped check would count as passing a required one, so nothing is ever skipped, a documentation-only change included.
   A draft pull request does not join either (it cannot merge, and no limit on age or count is used: only the draft state), and marking it ready queues it. A pull request from a fork never joins the queue: its code does not run on our hardware.
 
   Scenario: A new pull request is pending with its position

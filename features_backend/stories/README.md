@@ -43,6 +43,7 @@ Editors and agents reach Stories through one command grammar, and the lists matc
 - [A Story can hold several variations to choose from](story-variations.feature)
 - [Basic content measurements of a Story](story-measurements.feature)
 - [A Story with pictures is saved through the site](story-save-keeps-pictures.feature)
+- [A new Story's first save from its empty draft is accepted](story-first-save-from-empty.feature)
 
 ## Assignments hand work between responsibilities
 
@@ -76,6 +77,7 @@ Code proves what it can and agents or people judge the rest.
 - [The copy-edit gate fixes only what is mechanical](copy-edit-gate.feature)
 - [Everything a model writes from sources is fact checked in layers](fact-check.feature)
 - [Every citation is checked before a Story publishes](story-fact-check.feature)
+- [An agent closes the checklist steps it did, under the checklist's own rules](agent-completes-checklist-steps.feature)
 - [check-lenses reports what code can check for the four audiences](lens-check.feature)
 
 ## Pictures and figures
@@ -105,6 +107,7 @@ Review requests and approval gates put a person in the path where a site wants o
 - [A site can require a person's approval before anything publishes](publish-approval-gate.feature)
 - [An agent's change to a live Story waits for a person](live-story-change-approval.feature)
 - [A publish request works for a Story that was never saved](publish-request-never-saved.feature)
+- [Approving a publish request also confirms the review and the suggested stars](publish-review-and-rating-together.feature)
 - [A publish refused by the checklist says so in a way a script can read](publish-checklist-open.feature)
 
 ## Publishing and scheduling
