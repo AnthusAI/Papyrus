@@ -22,10 +22,17 @@
       "text": "Built as the plan says, in slices. This PR: the analysis core, the run store, topics model (a run id at once, the same request is the stored run), list/show/members by --run or the same scope flags, the hand-run 'topics fit --run RUN', and the spend brake and ledger write through monitor_stories_spend (agent topic_analysis). Not in it: the stale-summary check at fit time (staleChecked:false on the run, per the decision on PPY-5e07e7) and the 500/2,000/5,000 measurement (after the Biblicus release). Evidence for the Biblicus side: a real fit on 500 Machines on Machines vectors, no torch, 13 topics, 34 s, 497 MB, 14 Luna label calls = 8,322 in and 1,050 out tokens = about 0.0014 USD.",
       "created_at": "2026-12-12T09:36:54.005670Z",
       "comment_type": "default"
+    },
+    {
+      "id": "25bd0848-133b-4a66-8171-f28f3fddb5ff",
+      "author": "home",
+      "text": "Partly done: PR #2598 (merge 66e38bd9e), merged to develop: topics model, list, show, members, hand-run fit, spend brake and ledger. Left: the stale-summary check at fit time (staleChecked is false today); the 500/2,000/5,000 measurement (fit time, peak memory, outlier share, cost) and the default sample and minimum-topic-size rule it supports, after the Biblicus release (blbs-3723d1); the live MCP-only run on Machines on Machines.",
+      "created_at": "2026-12-12T14:58:39.861019Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-08T16:56:49.065803Z",
-  "updated_at": "2026-12-12T09:36:54.005989Z",
+  "updated_at": "2026-12-12T14:58:39.861343Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
