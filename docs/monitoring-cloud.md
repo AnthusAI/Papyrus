@@ -701,7 +701,12 @@ and delivery keep their shape. A story takes one Cyclotron job instead of one pe
   so a retry of the same story with the same binding set reuses it (Cyclotron's idempotency). The contract is part
   of the id because Cyclotron holds a combined request id to the contract it was first sent in. The job is
   stored on the route as `combinedJob` before the POST is sent; an accepted job is resumed by polling only
-  and a POST is never repeated.
+  and a POST is never repeated, with one exception below.
+- **409 "catalog changed; retry the same request id"** means the lab's catalog write lost to another writer's and nothing
+  was queued. The client sends the same POST (same request id) again at once, after the `Retry-After` (else 5 s, at most 10 s)
+  jittered to half or all of it, up to 4 times; each repeat logs `{"cyclotron": "same_request_retry"}`. Still refused after
+  that, the story backs off to a later pass like any other 409 and the refusal is logged (PPY-e8c737). Cyclotron itself now
+  re-applies a queueing write that lost to another writer instead of answering this 409, so it should be rare.
 - **404** on the POST means this Cyclotron has no combined endpoint yet: the router decides that story, and
   every later one in the run, with one `decide` per publication as before (so either side can deploy first).
 - **409 "publication binding changed"** stops the run with `stoppedBy: binding_changed`; the story stays

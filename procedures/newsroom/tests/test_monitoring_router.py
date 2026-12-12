@@ -3466,3 +3466,11 @@ def test_the_safety_net_schedule_starts_one_collect_per_live_cyclotron_monitor_w
     template = (Path(__file__).resolve().parents[3] / "infra" / "monitoring" / "papyrus-monitoring.yaml").read_text()
     schedule = template.split("  HeldRouterCollectSchedule:")[1].split("\n\n")[0]
     assert "State: !Ref DecisionCollectionState" in schedule and '"allMonitors":true' in schedule
+
+
+def test_only_a_409_asking_for_the_same_request_id_is_repeated():
+    asks = CyclotronClient.asks_same_request
+    assert asks(409, {"detail": "catalog changed; retry the same request id"})
+    assert not asks(409, {"detail": "publication binding changed"})
+    assert not asks(503, {"detail": "outcome uncertain; retry the same request id"})   # a 503 pauses the monitor instead
+    assert not asks(409, {"code": "request_conflict"})
