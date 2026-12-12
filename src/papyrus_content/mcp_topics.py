@@ -140,7 +140,7 @@ class StaffTopics:
             return record, None
         return record, topic_runs.read_analysis(store, record["runId"])
 
-    def topics_list(self, principal, *, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None) -> dict:
+    def topics_list(self, principal, *, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None, uncovered=False) -> dict:
         from . import topic_analysis
 
         record, analysis = self._topic_analysis(principal, run=run, section=section, period=period, fromDay=fromDay, toDay=toDay, sample=sample, seed=seed)
@@ -148,7 +148,14 @@ class StaffTopics:
             return {"run": None, "topics": [], "note": "No finished analysis for those parameters. Start one with: papyrus topics model with the same scope flags."}
         if analysis is None:
             return {"run": record["runId"], "status": record["status"], "topics": [], "note": f"The run is {record['status']}; read it again when it is finished.", **({"reason": record["reason"]} if record.get("reason") else {})}
-        return {"run": record["runId"], "status": record["status"], **topic_analysis.list_topics(analysis)}
+        if not uncovered:
+            return {"run": record["runId"], "status": record["status"], **topic_analysis.list_topics(analysis)}
+        from . import topic_stories
+
+        joined = topic_stories.join_topics(self.client, analysis["topics"])
+        listed = topic_analysis.list_topics(analysis, covered={topic_id: bool(row["stories"]) for topic_id, row in joined.items()}, uncovered=True)
+        return {"run": record["runId"], "status": record["status"], **listed,
+                "note": "Topics whose sampled References have no linked Story (any stage, a spiked one included). The link is a Story citing, consulting or built on the Reference; a topic can still be covered by a Story nobody linked."}
 
     def topics_show(self, principal, *, id, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None) -> dict:
         from . import topic_analysis
@@ -161,7 +168,11 @@ class StaffTopics:
             topic = topic_analysis.find_topic(analysis, int(id))
         except (KeyError, ValueError):
             raise NotFound(f"Topic {' '.join(str(id).split())[:40]!r} is not in run {record['runId']}.") from None
-        return {"run": record["runId"], "counts": analysis["counts"], "topic": {key: value for key, value in topic.items() if key != "members"}}
+        from . import topic_stories
+
+        joined = topic_stories.join_topics(self.client, [topic])[int(topic["topicId"])]
+        return {"run": record["runId"], "counts": analysis["counts"],
+                "topic": {**{key: value for key, value in topic.items() if key != "members"}, "stories": joined["stories"], "covered": bool(joined["stories"]), "newEvidence": joined["newEvidence"]}}
 
     def topics_members(self, principal, *, id, run=None, section=None, period=None, fromDay=None, toDay=None, sample=None, seed=None, limit=50, nextToken=None) -> dict:
         from . import topic_analysis
