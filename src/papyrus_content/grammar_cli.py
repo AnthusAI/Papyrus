@@ -258,6 +258,13 @@ def _wrapped_help(verb: Verb) -> str:
     return "Usage: " + render_help(verb.path, cli_runnable, surface="cli")
 
 
+def _is_session_verb(verb: Verb) -> bool:
+    """login, logout, whoami, doctor and links: the session group, which touches no content."""
+    from .grammar.session import VERBS
+
+    return any(verb.noun == session.noun for session in VERBS)
+
+
 def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_guard, client, as_json: bool, out: TextIO) -> int:
     from . import graphql_authoring, request_meter
     from .command_runner import ToolError, ToolForbidden, run_command
@@ -278,7 +285,10 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     except ValueError as error:
         from .story_provenance import provenance_usage
 
-        raise _failure("invalid_provenance", str(error), verb, usage=provenance_usage("cli")) from error
+        # Signing in, signing out and reading who you are are not content writes: they need no declaration of authorship (a declaration that is present is still honoured).
+        if not _is_session_verb(verb):
+            raise _failure("invalid_provenance", str(error), verb, usage=provenance_usage("cli")) from error
+        actor = None
     if enforce_root_guard is not None and not verb.before_site_checks:
         enforce_root_guard(args)
     # --- end operator and session groups ---
@@ -288,7 +298,7 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     choice = None if (client is not None or verb.local or verb.before_site_checks) else _site_for(verb, parsed.site)
     # --- end PPY-7f1d9e ---
     principal = _principal(verb, choice, parsed.arguments)
-    if actor["actorKind"] == "agent":
+    if actor and actor["actorKind"] == "agent":
         from dataclasses import replace
 
         principal = replace(principal, is_agent=True)

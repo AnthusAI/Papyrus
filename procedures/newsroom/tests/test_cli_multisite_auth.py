@@ -80,6 +80,15 @@ def test_discovery_missing_file_says_the_site_does_not_register_the_cli_callback
         discover('shipped.anth.us', opener=Opener(error=error))
 
 
+def test_discovery_missing_file_on_a_public_host_names_the_newsroom_host():
+    error = urllib.error.HTTPError('u', 404, 'nf', {}, BytesIO(b''))
+    with pytest.raises(AuthError, match='try `papyrus login newsroom.shipped.anth.us`'):
+        discover('shipped.anth.us', opener=Opener(error=error))
+    with pytest.raises(AuthError) as raised:
+        discover('newsroom.shipped.anth.us', opener=Opener(error=error))
+    assert 'try `papyrus login' not in str(raised.value)
+
+
 def test_discovery_redirects_are_refused():
     error = urllib.error.HTTPError('u', 302, 'moved', {}, BytesIO(b''))
     with pytest.raises(AuthError, match='redirects are refused'):
