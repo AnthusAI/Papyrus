@@ -10,9 +10,22 @@
   "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0cd0f812-8b36-47d6-8600-91f5f59e14b5",
+      "author": "home",
+      "text": "DECISION (Ryan, relayed by the coordinator): ruling stories get the real steps, no checklist change, no step ever marked not applicable. Reasoning: the agreed design (PPY-959e41) says an agent never skips or marks a step not applicable, so closing direction/research/outline on a ruling must come from the records that prove them. Plan: (1) the TTAB monitor finding becomes the ruling Story's Assignment, which records direction (reuse the Assignment model and any existing monitor-to-assignment path; no parallel one); (2) the analysis run records research, with the opinion as the cited Reference; (3) the run writes an outline and saves it as the outline step.",
+      "created_at": "2026-12-12T06:47:15.301052Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    }
+  ],
   "created_at": "2026-12-12T06:24:51.666199Z",
-  "updated_at": "2026-12-12T06:24:51.666235Z",
+  "updated_at": "2026-12-12T06:47:15.301277Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
