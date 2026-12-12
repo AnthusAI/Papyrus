@@ -153,3 +153,15 @@ Feature: One working document per list: an issue Story or the Delivery
       | document |
       | story    |
       | delivery |
+
+  Scenario: A retired Story leaves the issue, even pinned
+    Given a weekly list whose working document is the "story"
+    And these Stories qualify for the list
+      | story       | stars |
+      | tide-tables | 4     |
+      | slow-water  | 4     |
+    And the assembler runs
+    When "slow-water" is retired
+    And the assembler runs
+    Then the working document does not hold "slow-water"
+    And the working document records that "slow-water" was retired

@@ -264,3 +264,49 @@ def publish_sent(deliveries: Deliveries, row: Mapping[str, Any], *, by: str, now
         publish_item(client, current["id"], actor=by, now=now, approved_by=row.get("approvedBy") if row.get("approvedBy") != "system" else None)
         current = sr.current_story_version(client, lineage)
     return str(current["id"])
+
+
+def record_sent_stories(deliveries: Deliveries, row: Mapping[str, Any], *, now: str | None = None) -> list[str]:
+    """After an issue is sent: the Announcement ``announces`` each Story the issue carried (the existing relation, indexed both ways), so a later issue can tell a Story, or a twin of it, was
+    already sent (``sent_twins``). One upsert per Story at the version looked at; safe to run twice. A Delivery that carries no slots makes none. Returns the Stories."""
+    from . import links
+    from .link_reads import StoryRef
+
+    sendable = dt.sendable_entry(row) if row.get("versions") else None
+    lineage_of_issue = (sendable or {}).get(WORKING_STORY)
+    if lineage_of_issue:   # the Story's own log holds the slots, at the Story version the sent words were rendered from
+        slots = (dt.entry_of(deliveries.documents.row(lineage_of_issue), int(sendable[STORY_VERSION])) or {}).get("stories") or {}
+    else:
+        slots = (sendable or {}).get("stories") or {}
+    if not slots:
+        return []   # an X post or any Delivery that is not an assembled issue carries no slots: nothing is read
+    blocks = dt.split_blocks(deliveries.sent_text(row) or "")
+    sent = [story for url, story in slots.items() if any(url in block for block in blocks)]
+    now = now or now_iso()
+    for lineage in sent:
+        current = sr.current_story_version(deliveries.client, lineage)
+        links.announces(deliveries.client, row["announcementId"], StoryRef(lineage, str(current["id"]), int(current.get("versionNumber") or 1)), now=now)
+    return sent
+
+
+def sent_twins(client: Any, announcements: Any, list_id: str, current_key: str, groups: Mapping[str, str]) -> dict[str, str]:
+    """``{Story: a Story of its group that an earlier issue of this list sent}`` for the Stories in ``groups`` (``{Story: its Reference}``). From the Reference, the other Stories based on it
+    (one indexed read), and for each the Announcements that announce it (one indexed read): an earlier issue of the list that announced one makes it the twin. Nothing is scanned."""
+    from .link_reads import announcements_of_story
+    from ..story_reporting import BASED_ON, stories_based_on_reference
+
+    found: dict[str, str] = {}
+    prefix = f"roundup:{list_id}:"
+    for story, reference in groups.items():
+        for link in stories_based_on_reference(client, reference):
+            sibling = str(link.get("storyLineageId") or "")
+            if link.get("role") != BASED_ON or not sibling or sibling == story:
+                continue
+            for announced in announcements_of_story(client, sibling):
+                announcement = announcements.get(str(announced.get("subjectId")))
+                if announcement and str(announcement.get("dedupeKey") or "").startswith(prefix) and announcement["dedupeKey"] != current_key and announcement.get("state") != "cancelled":
+                    found[story] = sibling
+                    break
+            if story in found:
+                break
+    return found

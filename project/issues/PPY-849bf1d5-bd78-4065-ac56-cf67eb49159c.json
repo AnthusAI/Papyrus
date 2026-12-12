@@ -55,10 +55,17 @@
       "text": "Delivered in the PPY-849bf1 PR (stacked on #2623): the inserter runs on change through the assembler's wake (already folded in the quiet window), at most one entry per same-source group with the first eligible winning and the other listed as a duplicate (group = the smallest Reference a Story is based_on, one indexed read per Story), and admins are flagged at the lock time when the issue has no entries. NOT done, so the issue stays open: a retired Story's entry is not removed (the assembler is not woken by retirement, and the removal reason would be 'retired'), duplicates across issues (an earlier issue's group) are not checked, and the candidate/Left out view in the Story (console, needs Ryan's LAN preview).",
       "created_at": "2026-12-12T13:43:36.519204Z",
       "comment_type": "default"
+    },
+    {
+      "id": "43125294-5b4f-4249-9a8b-e51bbddeb815",
+      "author": "home",
+      "text": "Update (PPY-849bf1 PR #2624): retirement now wakes the assembler (stage_entered retired) and removes a retired Story's entry even when pinned or approved (the issue returns to draft); duplicates across issues are checked through the Announcement's announces links, written when an issue is sent (the existing relation, indexed both ways, no scan). Remaining: the candidate / Left out view in the console (needs Ryan's LAN preview).",
+      "created_at": "2026-12-12T13:57:41.542101Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T12:46:03.122275Z",
-  "updated_at": "2026-12-12T13:43:36.519507Z",
+  "updated_at": "2026-12-12T13:57:41.542406Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -7,6 +7,7 @@ wakes:
   changes:
     - {kind: Item, change: stage_entered, filter: {stage: published}}
     - {kind: Item, change: rated, filter: {stage: published}}
+    - {kind: Item, change: stage_entered, filter: {stage: retired}}
 serialBy: agent
 foldedBy: agent
 paid: true
@@ -17,9 +18,9 @@ operations:
   announcements_draft: draft
 tier: work
 template:
-  trigger: A Story's page goes live (its Item record enters the published stage) or a published Story's rating is set, changed or cleared, both from the Item change feed, through the site's wake queue and after the site's quiet window. Every such wake of the agent waits on ONE timer, whichever Story it is about, so ten Stories that qualify in a minute are one run. Nothing a publish does calls this agent.
+  trigger: A Story's page goes live (its Item record enters the published stage) a published Story's rating is set, changed or cleared, or a Story is retired (its Item record enters the retired stage), all from the Item change feed, through the site's wake queue and after the site's quiet window. Every such wake of the agent waits on ONE timer, whichever Story it is about, so ten Stories that qualify in a minute are one run. Nothing a publish does calls this agent.
   inputs: The site's list settings; for each periodic list whose working document is the Delivery, the list's last sent issue and the Stories that qualified since it (the published head rows newest first, by the site's head stage index, read until a row older than that issue), each as it is when the run starts; the coming issue's Delivery, its slots, pins and removed-Story records; the site policy's rung for the newsletter responsibility. The wake says only that a Story changed; the run decides from what the records say now.
-  decision: For each such list, the coming issue is the one for the list's next send time. A Story the list carries (its rule, a person's rating of at least three stars, a reviewed source where the list requires it) and the issue does not already hold, did not drop, and did not repeat from the last issue, is added as one slot, best rated first, with its blurb (the Story's title as a link to its own page, its dek and its first paragraph). A slot an editor rewrote, swapped in or pinned is never changed, and a Story an editor removed is never added back. A slot whose Story is now rated under three stars leaves. A list whose working document is an issue Story on the board is named and left alone.
+  decision: For each such list, the coming issue is the one for the list's next send time. A Story the list carries (its rule, a person's rating of at least three stars, a reviewed source where the list requires it) and the issue does not already hold, did not drop, and did not repeat from the last issue, is added as one slot, best rated first, with its blurb (the Story's title as a link to its own page, its dek and its first paragraph). A slot an editor rewrote, swapped in or pinned is never changed, and a Story an editor removed is never added back. A slot whose Story is now rated under three stars, or was retired, leaves, even a pinned one. A list whose working document is an issue Story on the board is named and left alone.
   mayWrite:
     - The run record, which at observe lists the slots it would add, with each Story it left out and why
     - The coming issue's Announcement and its empty email draft, once for each list and period (the once-only key roundup:<list>:<period>), only at the rung prepare or above

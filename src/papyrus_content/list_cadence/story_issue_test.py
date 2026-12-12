@@ -183,3 +183,39 @@ def test_two_stories_of_one_source_are_one_entry_the_first_eligible_wins_and_the
     assert filled.added == ["tide-tables", "slow-water"] and filled.left_out == {"tide-tables-again": "a duplicate of tide-tables, which is in the issue"}
     later = site.assembly.fill(site.lineage, picks[:2], by="assembler", now=BEFORE_LOCK, groups=groups)   # a later run offers the twin again: still not added
     assert later.added == [] and "tide-tables-again" in later.left_out and "duplicate" in later.left_out["tide-tables-again"]
+
+
+def test_a_retired_story_leaves_the_issue_even_pinned_and_even_when_approved():
+    from papyrus_content.list_cadence import assembler
+    from papyrus_content.list_cadence.store import ListState
+
+    site = Site()
+    site.fill("tide-tables", "slow-water")
+    version = int(site.documents.row(site.lineage)["version"])
+    site.assembly.pin(site.lineage, "slow-water", replaces=version, by="ada")
+    issue_story.approve(site.deliveries, site.documents, site.delivery["id"], by="ada", now=BEFORE_LOCK)
+    services = assembler.Services(state=lambda: ListState(1, {"lists": {"weekly": site.entry}}), announcements=site.announcements, qualified=lambda since: [],
+                                  stars=lambda lineages: {name: 4 for name in lineages}, account_id="site-one", retired=lambda lineages: [name for name in lineages if name == "slow-water"])
+    (done,) = assembler.assemble(services, policy_rung=lambda list_id: "prepare", now="2026-11-21T09:00:00Z")
+    assert done.removed == ["slow-water"] and site.row().get("approvedVersion") is None
+    assert [record["kind"] for record in site.assembly.removed(site.lineage)] == ["retired"]
+
+
+def test_a_story_whose_twin_an_earlier_issue_sent_is_left_out_as_a_duplicate_across_issues(monkeypatch):
+    from papyrus_content import story_reporting
+
+    site = Site()
+    site.fill("tide-tables")
+    row = issue_story.approve(site.deliveries, site.documents, site.delivery["id"], by="ada", now=BEFORE_LOCK)
+    sent = {**row, "state": "sent"}
+    monkeypatch.setattr(sr, "current_story_version", lambda client, lineage: {"id": f"{lineage}-v1", "versionNumber": 1})
+    assert issue_story.record_sent_stories(site.deliveries, sent, now=SEND) == ["tide-tables"]
+    # The next period's issue: a Story on the same source as "tide-tables" qualifies. Its twin was announced by this issue, which is not the next one.
+    monkeypatch.setattr(story_reporting, "stories_based_on_reference", lambda client, reference: [{"storyLineageId": "tide-tables", "role": "based_on"}, {"storyLineageId": "tides-again", "role": "based_on"}])
+    twins = issue_story.sent_twins(site.backend, site.announcements, "weekly", "roundup:weekly:2026-W49", {"tides-again": "reference-1"})
+    assert twins == {"tides-again": "tide-tables"}
+    assert issue_story.sent_twins(site.backend, site.announcements, "weekly", KEY, {"tides-again": "reference-1"}) == {}   # the issue itself is not an earlier one
+    assert issue_story.sent_twins(site.backend, site.announcements, "daily", "roundup:daily:2026-12-01", {"tides-again": "reference-1"}) == {}   # nor is another list's issue
+    picks = [Pick(story="tides-again", url="https://machines.example/tides-again", blurb="[t](https://machines.example/tides-again) About.", stars=4)]
+    filled = site.assembly.fill(site.lineage, picks, by="assembler", now=SEND, sent_twins=twins)
+    assert filled.left_out == {"tides-again": "a duplicate of tide-tables, which an earlier issue sent"}

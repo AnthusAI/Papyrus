@@ -24,7 +24,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
+from typing import Any, Callable, Collection, Iterable, Iterator, Mapping, Sequence
 
 from papyrus_content import agent_run_writes as writes
 from papyrus_content.announcements import edit_windows, issue_story, records
@@ -91,6 +91,10 @@ class Services:
     edit_settings: Callable[[], Mapping[str, Any]] = lambda: {}
     #: ``lineages -> {lineage: its same-story group}``: a Story in no group is left out of the answer. The first eligible Story of a group is the issue's, and the others are left out as duplicates.
     groups: Callable[[Sequence[str]], Mapping[str, str]] = lambda lineages: {}
+    #: ``lineages -> those of them that were retired``: a retired Story's page is down, so its entry leaves the issue.
+    retired: Callable[[Sequence[str]], Collection[str]] = lambda lineages: ()
+    #: ``(list, this issue's key, {Story: Reference group}) -> {Story: a twin an earlier issue of the list sent}`` (``issue_story.sent_twins``).
+    sent_twins: Callable[[str, str, Mapping[str, str]], Mapping[str, str]] = lambda list_id, key, groups: {}
 
 
 @dataclass
@@ -173,7 +177,7 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
         held = [slot["story"] for slot in assembly.slots(delivery["id"])]
         picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
         filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
-                               groups=services.groups([*held, *(pick.story for pick in picks)]))
+                               groups=services.groups([*held, *(pick.story for pick in picks)]), retired=services.retired(held) if held else (), sent_twins=services.sent_twins(list_id, key, services.groups([pick.story for pick in picks])))
         done.append(_result(services, list_id, key, delivery, filled, by=by, now=now))
     return done
 
@@ -191,12 +195,12 @@ def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id:
     picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
     if issue_story.paused(deliveries, delivery):
         # The floor outranks an approval: an entry rated under it is taken out (the one change the inserter makes while the issue is approved), which is an edit, so the approval is taken back.
-        under = [story for story, stars in (services.stars(held) if held else {}).items() if stars < QUALITY_FLOOR_STARS]
+        under = [story for story, stars in (services.stars(held) if held else {}).items() if stars < QUALITY_FLOOR_STARS] + list(services.retired(held) if held else ())
         if not under:
             return ListRun(list_id, issue=key, delivery=delivery["id"], note=APPROVED_WAITS, code="approved")
         picks = []
     filled = assembly.fill(lineage, picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
-                           groups=services.groups([*held, *(pick.story for pick in picks)]))
+                           groups=services.groups([*held, *(pick.story for pick in picks)]), retired=services.retired(held) if held else (), sent_twins=services.sent_twins(list_id, key, services.groups([pick.story for pick in picks])))
     if filled.saved is not None and filled.saved.status == DROPPED:
         return ListRun(list_id, issue=key, delivery=delivery["id"], note=filled.saved.reason or "", code="dropped")
     delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
@@ -316,7 +320,8 @@ def default_services(environ: Mapping[str, str]) -> Services:
     deliveries = Deliveries(client, timers=site_delivery_timers(environ, client))
     return Services(state=lambda: settings.read(tenant), announcements=Announcements(client, deliveries), qualified=qualified,
                     stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in lineages}, account_id=tenant, edit_settings=functions.read,
-                    groups=lambda lineages: story_groups(client, lineages))
+                    groups=lambda lineages: story_groups(client, lineages), retired=lambda lineages: [lineage for lineage in lineages if facts_of(lineage).retired],
+                    sent_twins=lambda list_id, key, groups: issue_story.sent_twins(client, Announcements(client, deliveries), list_id, key, groups))
 
 
 def story_groups(client: Any, lineages: Sequence[str]) -> dict[str, str]:

@@ -28,7 +28,7 @@ Nothing here decides when to run: the assembler agent (``list_cadence/assembler.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Mapping, Sequence
+from typing import Any, Collection, Mapping, Sequence
 
 from papyrus_content.newsletter import slot_links
 
@@ -40,9 +40,10 @@ from .intake import QUALITY_FLOOR_STARS
 from .records import EMAIL, RecordError, now_iso
 
 
-EXCLUDED, BELOW_FLOOR = "excluded", "below_floor"
+EXCLUDED, BELOW_FLOOR, RETIRED = "excluded", "below_floor", "retired"
 #: Why a Story was left out of a refill, in the words a person reads.
 DUPLICATE_OF = "a duplicate of {story}, which is in the issue"
+DUPLICATE_SENT = "a duplicate of {story}, which an earlier issue sent"
 ALREADY_IN, REMOVED_BY_PERSON, UNDER_FLOOR, BAD_LINK, REPEATS_LAST = "already in the issue", "a person removed it from this issue", "under the three-star floor", "its link is not allowed", "repeats the last issue"
 
 
@@ -144,11 +145,13 @@ class Assembly:
     # --- the machine ----------------------------------------------------------------------------------------------------------------------
 
     def fill(self, delivery_id: str, picks: Sequence[Pick], *, by: str, stars: Mapping[str, int] | None = None, last_issue: str | None = None, now: str | None = None,
-             groups: Mapping[str, str] | None = None) -> Filled:
+             groups: Mapping[str, str] | None = None, retired: Collection[str] = (), sent_twins: Mapping[str, str] | None = None) -> Filled:
         """Add the picks that are new and allowed, and take out the slots whose Story fell under the floor. One version, or none when nothing changed. A refill that finds the Delivery
         has moved on (a person saved, it locked) is dropped and says so: the person's version is newer.
 
         ``stars`` is the current rating of every Story that is in a slot (a Story that is not in it is not asked about); ``last_issue`` is the words of the list's last sent issue.
+        ``sent_twins`` is ``{Story: a Story of its group that an earlier issue sent}``: a pick with one is left out as a duplicate of it, sent in an earlier issue (the same rule across issues).
+        ``retired`` names the Stories in slots that were retired: their page is down, so each leaves the issue, even when pinned, recorded as ``retired`` (not an exclusion by a person).
         ``groups`` is ``{Story: its same-story group}`` for the picks and the Stories in slots: at most one entry per group, the first eligible wins (a Story already in a slot, or an earlier
         pick of this fill), and the later one is left out as a duplicate of it, said (PPY-849bf1)."""
         answer = Filled()
@@ -163,13 +166,21 @@ class Assembly:
             texts, kept = list(blocks), list(flags)
             for url, story in list(stories.items()):
                 index = block_of(texts, url)
-                if index is not None and stars is not None and story in stars and stars[story] < QUALITY_FLOOR_STARS:
+                if index is not None and story in retired:
+                    removed.append({"story": story, "url": url, "kind": RETIRED, "by": by, "at": now or now_iso(), "reason": "the Story was retired"})
+                    del texts[index], kept[index]
+                    del stories[url]
+                    answer.removed.append(story)
+                elif index is not None and stars is not None and story in stars and stars[story] < QUALITY_FLOOR_STARS:
                     removed.append({"story": story, "url": url, "kind": BELOW_FLOOR, "by": by, "at": now or now_iso(), "reason": UNDER_FLOOR})
                     del texts[index], kept[index]
                     del stories[url]
                     answer.removed.append(story)
             held_groups = {groups[story]: story for story in stories.values() if groups and story in groups}
             for pick in picks:
+                if sent_twins and pick.story in sent_twins and block_of(texts, pick.url) is None and not excluded(removed, pick.story) and pick.stars >= QUALITY_FLOOR_STARS:
+                    answer.left_out[pick.story] = DUPLICATE_SENT.format(story=sent_twins[pick.story])
+                    continue
                 twin = held_groups.get(groups[pick.story]) if groups and pick.story in groups else None
                 if twin is not None and twin != pick.story and block_of(texts, pick.url) is None and not excluded(removed, pick.story) and pick.stars >= QUALITY_FLOOR_STARS:
                     answer.left_out[pick.story] = DUPLICATE_OF.format(story=twin)

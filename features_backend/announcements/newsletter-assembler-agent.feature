@@ -16,9 +16,9 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
     And the definition "assembler" names the procedure "assemble_issue"
     And the procedure "assemble_issue" is registered with its file
 
-  Scenario: It listens for a Story going live and for a rating change, and for nothing else
+  Scenario: It listens for a Story going live, a rating change and a Story's retirement, and for nothing else
     When the engine's core definitions are validated
-    Then the assembler listens for a published Story's page going live and its rating changing, and for nothing else
+    Then the assembler listens for a published Story's page going live, its rating changing and a Story's retirement, and for nothing else
 
   Scenario: It is one timer for the agent, one run at a time, and paid
     When the engine's core definitions are validated
