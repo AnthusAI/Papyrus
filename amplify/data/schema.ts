@@ -2225,6 +2225,7 @@ const definitions = {
       // The topic analyses read a Section and a period as one range query (docs/topic-scope-index.md, PPY-bbb4d0): "<corpusId>#<sectionId>" ("<corpusId>#none" without
       // a Section) for a current, accepted, not archived Reference whose `sourcePublishedAt` begins with an ISO day, else null (the attribute absent). Sparse.
       topicScopeKey: a.string(),
+      topicDate: a.string(),
       cardImage: a.string(),
       cardSummary: a.string(),
       cardSiteName: a.string(),
@@ -2248,6 +2249,7 @@ const definitions = {
       index("mediumFeedKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByMediumFeedAndArrival"),
       index("contentNeededKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByContentNeededAndArrival"),
       index("topicScopeKey").sortKeys(["sourcePublishedAt"]).queryField("listReferencesByTopicScopeAndSourcePublishedAt").projection("INCLUDE", ["lineageId", "versionNumber", "contentHash"]),
+      index("topicScopeKey").sortKeys(["topicDate"]).queryField("listReferencesByTopicScopeAndTopicDate").projection("INCLUDE", ["lineageId", "versionNumber", "contentHash", "sourcePublishedAt"]),
     ])
     .authorization((allow) => [
       allow.groups(categoryWriteGroups).to(["read"]),

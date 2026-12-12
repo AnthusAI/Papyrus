@@ -30,10 +30,17 @@
       "text": "Progress: PPY-bbb4d0, PPY-5e07e7, PPY-1d205c, PPY-92e946 delivered and merged to develop; PPY-733be5 closed. Left: PPY-db5dfc measurement and stale check, milestones 4 to 6.",
       "created_at": "2026-12-12T14:58:42.475314Z",
       "comment_type": "default"
+    },
+    {
+      "id": "86965480-960f-42c1-bc4d-992f6184be77",
+      "author": "home",
+      "text": "Ryan 2026-12-12, supersedes the answer to question 4: a Reference with no source publication date is placed by the date it arrived (topic date = source date when it begins with an ISO day, else feedArrivalAt, else createdAt), and the analysis says so. Why: after the null-source-date repair Anth.us showed only 69 References in topic scope, because the scope index held only accepted References with a source date, while thousands of accepted ones (Anth.us 1,727 repaired rows, MoM about 4,211) have none and never appeared in any analysis. Plan: three stories under this initiative, three releases, two of which change the Reference table (DynamoDB allows one index change per deploy per table, and an index cannot change its sort key in place): (1) add the topicDate attribute and a second index (topicScopeKey + topicDate), with every writer, the vectors, the backfill and docs; (2) a release with no table change that moves the readers, the sample record and the dry-run counts to the new index after each site's backfill has run; (3) remove the earlier sourcePublishedAt index in a later deploy. A new attribute is preferred to re-pointing the index at sourcePublishedAt so that sourcePublishedAt keeps its meaning (the publication date the source gave) and a repaired source date is a plain field write.",
+      "created_at": "2026-12-12T22:17:20.535926Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T20:02:53.004216Z",
-  "updated_at": "2026-12-12T14:58:42.680330Z",
+  "updated_at": "2026-12-12T22:17:20.538065Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

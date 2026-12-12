@@ -30,7 +30,7 @@ class Backend:
         self.reads.append((index, key))
         if index == "referencesByTopicScopeAndSourceDate":
             low, high = sort_condition["between"]
-            rows = [row for row in self.rows.values() if row.get("topicScopeKey") == key and low <= row["sourcePublishedAt"] <= high]
+            rows = [row for row in self.rows.values() if row.get("topicScopeKey") == key and "sourcePublishedAt" in row and low <= row["sourcePublishedAt"] <= high]   # a row with no sort key attribute is not in the index
             return [{name: row[name] for name in ("id", "lineageId", "versionNumber", "contentHash", "topicScopeKey", "sourcePublishedAt") if name in row} for row in rows]
         if index == "newsroomSectionsByEnabledStatus":
             return [{"id": section} for section in ("security", "policy")] if key == "enabled" else []
@@ -147,10 +147,10 @@ def step_no_date(context):
     add(context, 1, day=None, section="security")
 
 
-@then("it has no key and no period read returns it")
+@then("it has the key and the source-date index does not return it")
 def step_no_date_then(context):
     state = world(context)
-    assert not any("topicScopeKey" in row for row in state.backend.rows.values())
+    assert all(row.get("topicScopeKey") == f"{CORPUS}#security" for row in state.backend.rows.values())
     assert read_scope(state.backend, site="example-site", from_day="1900-01-01", to_day="2100-01-01") == []
 
 

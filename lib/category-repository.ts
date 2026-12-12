@@ -323,6 +323,7 @@ export type ReferenceRecord = {
   /** The public blocks' index keys and card copies (docs/plans/public-blocks-from-indexes.md). Null unless the row can be public. */
   publicFeedKey?: string | null;
   topicScopeKey?: string | null;
+  topicDate?: string | null;
   publicOrderKey?: string | null;
   cardImage?: string | null;
   cardSummary?: string | null;

@@ -84,7 +84,7 @@ async function main() {
   assert.equal(current().curationSectionUpdatedBy, "editor@example.org via signed-in (Claude)", "who: the signed-in person, with the plain note of the agent that acted through the session");
   assert.ok(typeof current().curationSectionUpdatedAt === "string");
   assert.deepEqual(Object.keys(writes[0].input).sort(), ["curationSectionActorKind", "curationSectionDecisionRelationId", "curationSectionId", "curationSectionReason",
-    "curationSectionUpdatedAt", "curationSectionUpdatedBy", "id", "topicScopeKey"], "only the section, who set it and the topic scope it moves to are written");
+    "curationSectionUpdatedAt", "curationSectionUpdatedBy", "id", "topicDate", "topicScopeKey"], "only the section, who set it and the topic scope it moves to are written");
   assert.equal(current().topicScopeKey, "corpus-fixture#machines-on-machines#security", "the Reference moves to the new Section's topic scope (PPY-bbb4d0)");
   assert.deepEqual([current().curationSectionActorKind, current().curationSectionReason, current().curationSectionDecisionRelationId], ["human", null, null], "a person's choice");
   assert.deepEqual(voteNow(), before, "acceptance, note, feedback and rating are identical");
