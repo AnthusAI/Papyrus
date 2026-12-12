@@ -1,5 +1,5 @@
 Feature: Release and deploy rely on the statuses the local gate posts
-  PPY-213725 is the cutover. The hosted tests workflow is dispatch only; the worker posts the real `ts` and `python` on every pull request's head
+  The cutover is made: the hosted tests workflow is dispatch only; the worker posts the real `ts` and `python` on every pull request's head
   commit with the code tree in the description. A release and a stack deploy used to call the hosted suite first; now they look for a success for the
   code tree of the commit they are about to publish, and stop with a message that names the missing result when there is none. Reverting the
   cutover pull request restores hosted gating; no ruleset changes.

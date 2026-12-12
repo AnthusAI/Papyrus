@@ -1,7 +1,7 @@
 Feature: A red change cannot be merged to the release branches or published as a package
   Agents merge their own pull requests, so nothing but the automatic checks stands between a broken change and the packages every site pins.
   The repository ruleset requires a pull request with the checks ts and python passing before anything reaches main or develop, and the
-  release workflow requires the local gate's success for the commit it is about to publish, not only the package smoke test (the hosted suite is dispatch-only, PPY-213725). Nobody is asked to
+  release workflow requires the local gate's success for the commit it is about to publish, not only the package smoke test (the hosted suite is dispatch-only). Nobody is asked to
   approve anything: a green change merges by itself and a red one waits for a fix.
 
   Scenario: The release job waits for the local gate's result as well as the package smoke test
