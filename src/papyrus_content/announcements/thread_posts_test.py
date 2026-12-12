@@ -16,10 +16,14 @@ from papyrus_content.announcements.deliveries import Deliveries, Plan
 from papyrus_content.announcements.delivery_versions import Versions
 from papyrus_content.announcements.fakes import StoryRecordsBackend
 from papyrus_content.announcements.link_reads import StoryRef
+from papyrus_content.announcements.eligibility import load_story
 from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles
+from papyrus_content.story_address import SiteAddresses
 from papyrus_content.images.handlers import Caller, execute
 
 LINK = "https://machines.example/live?utm_source=x&utm_medium=social&utm_campaign=announcement"
+#: The site's URL settings: clean addresses at the root, so the Story "live" is at /live.
+ADDRESSES = SiteAddresses.from_urls({"style": "clean"})
 NOW, LATER = "2026-12-09T10:00:00Z", "2026-12-14T14:00:00Z"
 BODY = """## One
 
@@ -65,7 +69,8 @@ class World:
         self.announcements = Announcements(self.backend, self.deliveries)
         self.settings = settings if settings is not None else {"prices": PRICES, "spacing": {"x#mom": 60}}
         self.handlers = edit_handlers.signed_in_handlers(client_factory=lambda: self.backend, files=self.files, clock=lambda: NOW, settings=lambda client: self.settings,
-                                                         rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []}, sitemap=self.backend.sitemap())
+                                                         rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []},
+                                                         stories=lambda client, lineage: load_story(client, lineage, addresses=ADDRESSES))
 
     def thread(self, name="thread", posts=None, *, account="mom", release=LATER, approval="hard", structured=True) -> str:
         posts = posts or drafted()

@@ -1276,9 +1276,9 @@ def create_story_from_reference_action(arguments: dict, actor: str) -> dict:
     summaries = ReferenceSummaries(client)
     try:
         result = create_story_from_reference(
-            client, arguments["referenceId"], actor=actor, item_type=arguments.get("itemType") or None, again=bool(arguments.get("again")), summary_of=summaries.read,
+            client, arguments["referenceId"], actor=actor, item_type=arguments.get("itemType") or None, again=bool(arguments.get("again")), variation=arguments.get("variation") or None, summary_of=summaries.read,
         )
-    except ValueError as error:
+    except ValueError as error:   # includes StoryAlreadyBasedOnSource, whose message names the Story that holds the source
         return {"ok": False, "errors": [{"code": "story-not-created", "message": str(error), "line": None}]}
     return {"ok": True, **result}
 
@@ -1395,6 +1395,7 @@ def story_command_caller(identity: dict, client=None) -> StoryCommandCaller:
 
 def story_command_services(client) -> "Services":
     import boto3
+    from papyrus_content.projection.draft_preview import render_saved_version
     from papyrus_content.projection.runtime import load_projector
     from papyrus_content.story_operations import Services
 
@@ -1410,6 +1411,7 @@ def story_command_services(client) -> "Services":
         invalidation_complete=lambda distribution, request: boto3.client("cloudfront").get_invalidation(
             DistributionId=distribution, Id=request)["Invalidation"]["Status"] == "Completed",
         media_bucket=(os.environ.get("PAPYRUS_MEDIA_BUCKET_NAME") or "").strip() or None, s3=boto3.client("s3"), rerender=rerender,
+        preview=lambda authoring, row: render_saved_version(authoring, row, os.environ),   # the draft preview: reads the site, writes nothing, takes no lease
         tenant_id=current_tenant_context().tenant_id,
     )
 

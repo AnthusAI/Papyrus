@@ -6,7 +6,7 @@ from ._wrapped import wrapped
 from .knowledge import _options, _choice
 
 GROUP = Group("stories", "Editorial & Visuals", "Stories: read, write, check, link, rate, schedule and publish.",
-              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True, sub_nouns={"versions": "A Story's saved versions.", "localizations": "A Story's translations.", "evidence": "The evidence linked to a Story.", "procedure": "Where a Story stands in its procedure and what is next.", "steps": "A Story's checklist steps.", "references": "The References a Story cites.", "concepts": "The Concepts a Story is tagged with.", "related": "The Stories a Story goes with.", "history": "A Story's public history.", "page": "A Story's published page.", "notes": "Notes on a Story.", "links": "Suggested links for a Story.", "scheduled": "Stories with a scheduled publish time.", "times": "Suggested publish times.", "rating": "A Story's star rating, suggested and confirmed."})
+              ("Discover", "Write & Edit", "Checklist & Links", "Publish & Lifecycle", "Maintain"), cli_migrated=True, sub_nouns={"versions": "A Story's saved versions.", "preview": "A Story's draft in the site's layout.", "localizations": "A Story's translations.", "evidence": "The evidence linked to a Story.", "procedure": "Where a Story stands in its procedure and what is next.", "steps": "A Story's checklist steps.", "references": "The References a Story cites.", "concepts": "The Concepts a Story is tagged with.", "related": "The Stories a Story goes with.", "history": "A Story's public history.", "page": "A Story's published page.", "notes": "Notes on a Story.", "links": "Suggested links for a Story.", "scheduled": "Stories with a scheduled publish time.", "times": "Suggested publish times.", "rating": "A Story's star rating, suggested and confirmed."})
 
 VER_FLAGS = {"expectedCurrentVersionId": "version-id"}
 VERSION_NOTE = "--version-id is the current version-id that stories show printed; a stale one is refused, so read the Story again and retry."
@@ -17,6 +17,12 @@ VERBS: tuple[Verb, ...] = (
          "Read the current version of a Story: its editorial metadata, linked References and Concepts, rating signals and schedule. --version N reads the text of saved version N instead. "
          "--bucket day, week or none sets the rolling window the signals are counted in. The version-id and revision it prints are what the write commands must quote.",
          ("papyrus stories show story-1", "papyrus stories show story-1 --version 3", "papyrus stories show story-1 --bucket week"), positionals=(ID,), view="story"),
+    Verb("stories:preview-show", "stories", "show", "Discover", "Draw a saved version of a Story in the site's layout.",
+         "Draw one saved version of a Story as its article, the way the site draws its public page: the site's own page build run on the saved text, so a draft that is not published can be read as a reader will see it. "
+         "--version N draws saved version N; without it the Story's current draft is drawn. The result holds the article's markup, the site's stylesheet addresses, the title, the dek, the version number and the revision. "
+         "In the Papyrus app it opens beside the chat and draws the layout; run it again after saving a revision and the view shows the new version. "
+         "On the command line it prints the title and the version and says the layout is drawn in the app; --full prints the markup. It reads and draws only: nothing is saved or published.",
+         ("papyrus stories preview show story-1", "papyrus stories preview show story-1 --version 2", "papyrus stories preview show story-1 --full"), positionals=(ID,), sub_noun="preview", view="preview"),
     Verb("stories:versions-list", "stories", "list", "Discover", "List a Story's saved versions without their text.",
          "List every saved version of a Story: who saved it, when, why and where the Story stood, without the text. Read one version's text with stories show --version N.",
          ("papyrus stories versions list story-1",), positionals=(ID,), sub_noun="versions"),
@@ -310,6 +316,14 @@ def _versions_lines(result: dict, arguments: dict) -> list[str]:
                        str(version.get("versionCreatedBy") or ""), _cell(version.get("changeReason")), str(version["id"])]) for version in result["versions"]]
 
 
+def _preview_lines(result: dict, arguments: dict) -> list[str]:
+    preview = result["preview"]
+    lines = ["\t".join(["stories", "preview-show", str(preview["lineageId"]), f"version {preview['versionNumber']}", _cell(preview.get("title"))])]
+    if arguments.get("full"):
+        return [*lines, preview["markup"]]
+    return [*lines, "note\tThe layout is drawn in the Papyrus app; add --full to print the article's markup here."]
+
+
 def _next_lines(result: dict, arguments: dict) -> list[str]:
     procedure = result["procedure"]
     lineage = arguments.get("lineageId", "")
@@ -379,6 +393,7 @@ TEXT_RENDERERS = {
     "stories save-revision-from-files": _save_from_files_lines,
     "stories show": _show_lines,
     "stories versions list": _versions_lines,
+    "stories preview show": _preview_lines,
     "stories procedure show": _next_lines,
     "stories set-rating": _rating_lines,
     "stories clear-rating": _rating_lines,

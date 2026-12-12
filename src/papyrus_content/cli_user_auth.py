@@ -247,8 +247,9 @@ def discover(site: str, *, opener=None) -> AuthConfig:
             raw = response.read(DISCOVERY_MAX_BYTES+1)
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            raise AuthError(f'{host} does not publish CLI login (its sign-in client does not register the CLI callback). '
-                            'Deploy the site frontend that serves the file, or use `papyrus login --config <public-config.json>`.') from None
+            hint = '' if name.startswith('newsroom.') else f' A site publishes its CLI login on its newsroom host: try `papyrus login newsroom.{name}`.'
+            raise AuthError(f'{host} does not publish CLI login (its sign-in client does not register the CLI callback).{hint} '
+                            'Otherwise deploy the site frontend that serves the file, or use `papyrus login --config <public-config.json>`.') from None
         raise AuthError(f'{host} did not serve its CLI login metadata (HTTP {error.code}); redirects are refused.') from None
     except (OSError, urllib.error.URLError, ValueError):
         raise AuthError(f'Could not reach {host} to read its CLI login metadata; check the name and your connection.') from None

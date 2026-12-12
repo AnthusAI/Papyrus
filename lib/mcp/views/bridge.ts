@@ -90,8 +90,8 @@ function layout() {
 }
 function saving(message) { status.textContent = message || 'Saving…'; status.className = ''; }
 function tellAgent(sentence, facts) { request('ui/update-model-context',{content:[{type:'text',text:sentence}],structuredContent:facts}).catch(() => {}); }
-function draw(name, data, again = false) { const view = views[name]; if (!view) { clearView(); return; } if (!again) selection++; shown = name; shownData = data; main.hidden = false; document.body.style.padding = ''; for (const section of [details,actions,extra,queueBody]) section.replaceChildren(); back.hidden = history.length === 0; view.draw(data); layout(); }
-function clearView() { selection++; shown = null; shownData = null; current = null; history = []; main.hidden = true; document.body.style.padding = '0'; layout(); send('ui/notifications/size-changed',{height:0}); }
+function draw(name, data, again = false) { const view = views[name]; if (!view) { clearView(); return; } if (!again) selection++; if (shown && shown !== name && views[shown] && views[shown].leave) views[shown].leave(); shown = name; shownData = data; main.hidden = false; document.body.style.padding = ''; for (const section of [details,actions,extra,queueBody]) section.replaceChildren(); back.hidden = history.length === 0; view.draw(data); layout(); }
+function clearView() { selection++; if (shown && views[shown] && views[shown].leave) views[shown].leave(); shown = null; shownData = null; current = null; history = []; main.hidden = true; document.body.style.padding = '0'; layout(); send('ui/notifications/size-changed',{height:0}); }
 function navigate(name, data, meta) { if (shown) history.push({name:shown,data:shownData,available:[...available]}); updateAvailable(meta); draw(name,data); }
 async function openRecord(type, id) { const token = selection; const result = await read([type === 'story' ? 'stories' : 'references','show',id]); if (token !== selection) return; navigate(type,result.data,result.meta); }
 back.append(icon('arrow-left'),document.createTextNode('Back')); back.className = 'btn quiet';

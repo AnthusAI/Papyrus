@@ -3,7 +3,7 @@
   "title": "backfill-tenant-id rewrites updatedAt on every row it stamps and fails on Assignment's composite key",
   "description": "**What happened (2026-12-10, stamping Distinctive Mark for PPY-e5ccf1).** `papyrus --auth iam --site distinctive-mark.com system content backfill-tenant-id --tenant distinctive --apply` stopped on Assignment: 'When updating any part of the composite sort key for @index assignmentsByAssigneeKeyAndStatusAndUpdatedAt, you must provide all fields for the key. Missing key: status'. Every row it did stamp got a new updatedAt (verified: all 7 Automation rows and the stamped References read updatedAt 2026-12-10T23:xx UTC, unstamped References keep their 12-06 dates). The run was stopped at about 6:15 PM ET.\n\n**Cause.** tenant_field_backfill sends {id, tenantId}. Amplify's update resolver sets updatedAt to the time of the write unless the input names it, and refuses an update that sets one part of a composite sort key (Assignment status#updatedAt) without the others. The module's docstring promised updatedAt stays as it was; nothing tested it against the resolver's behaviour.\n\n**Design reasoning for the fix.** Stamping must change tenantId and nothing else. The sweep reads each row's updatedAt and the other fields of every composite sort key holding updatedAt, and each write sends them back unchanged, so the timestamp and every index position stay. The composite partners are a map (COMPOSITE_SORT_KEY_PARTNERS) held against every schema by a test, not hand-guessed, so a new composite key fails the test. No fallback: a write the resolver refuses still stops the run.\n\n**Acceptance.** Gherkin: the stamp leaves updatedAt unchanged; an Assignment row is stamped without a refusal; the map equals the schema's composite keys. Then: damage report and recovery plan for the rows already rewritten on Distinctive (point-in-time recovery), the remaining models stamped with the fixed tool after the release.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -65,11 +65,25 @@
       "text": "2026-12-11: #2548 merged to develop (1ad65ba57); not released yet. The tenant-id backfill now sends every partner field its write pulls in, from all of the model's composite sort keys.\n- COMPOSITE_SORT_KEYS lists every composite sort key of every model the command reaches: Assignment, CategoryKeyword, Message, ModelAttachment. A test holds the map equal to all data schemas.\n- kept_fields is the closure of what the stamp names (updatedAt, tenantId). For Assignment that is updatedAt, createdAt, priority and status: status#updatedAt brings status, status#createdAt brings createdAt, priority#createdAt brings priority.\n- A row with a needed partner empty is listed as 'unwritable' and left; there is no fallback write.\n- The behave fake resolver now enforces AppSync's rule on every composite key. The old fake checked only keys holding updatedAt, which is why #2451 passed.\n- adopt-tenant-data: a test holds that none of its five models has a composite sort key.\n\nLeft: stamp the 15 Distinctive Assignment rows after the release that carries #2548 and Distinctive's bump to it. Read-only scan 2026-12-11: all 15 rows have status, createdAt and priority set, so none will be unwritable. Run papyrus --auth iam --site distinctive-mark.com system content backfill-tenant-id --tenant distinctive --models Assignment, dry run first, then --apply. Close this after that run.",
       "created_at": "2026-12-11T23:57:31.060815Z",
       "comment_type": "default"
+    },
+    {
+      "id": "c5903d12-0053-4ee0-b151-efe3a62356be",
+      "author": "home",
+      "text": "2026-12-12 applied with Ryan's approval, agent provenance: papyrus --auth iam --site distinctive-mark.com system content backfill-tenant-id --tenant distinctive --models Assignment. Dry run: pending 15 (Assignment rows 15, stamp 15). Apply: written {Assignment: 15}. Read-back dry run: pending writes 0, rows 15, already stamped 15, other tenant 0. The fix (#2548, in 6.14.0) sent every composite-key partner, so no refusal.",
+      "created_at": "2026-12-12T08:45:37.598484Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "fa5d6961-0676-4fa8-b610-b52e37cc7cf2",
+      "author": "home",
+      "text": "2026-12-12 Distinctive design-system job (failed with 'The conditional request failed' on the main pushes of #82, #83 and #86): cause was item-editorial-doctrine-design-system-v1, written by the release job before the tenant fix, carrying no tenantId. The tenant-scoped publish saw no design system, planned version 1 and its conditional create of the same id failed. With Ryan's approval and agent provenance: adopt-tenant-data --tenant distinctive --models Item. Dry run: pending 1, adopt exactly that id, conflicts 0. Apply: adopted 1. Read-back: pending 0 (already adopted 783); the row has tenantId distinctive, still current, updatedAt unchanged (2026-12-11T13:13:03Z). figures design show now reads Distinctive Mark version 1. Re-ran the failed job (run 48946181763): design-system success ('publish-design-system unchanged, version 1'); deploy and ci also success. No ModelAttachment tenancy problem appeared.",
+      "created_at": "2026-12-12T09:07:05.386573Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T23:14:49.226943Z",
-  "updated_at": "2026-12-11T23:57:31.061778Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T09:07:05.389156Z",
+  "closed_at": "2026-12-12T08:45:39.856030Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

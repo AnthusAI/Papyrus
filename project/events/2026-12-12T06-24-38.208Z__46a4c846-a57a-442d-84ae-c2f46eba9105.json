@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "46a4c846-a57a-442d-84ae-c2f46eba9105",
+  "issue_id": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:24:38.208Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Distinctive Mark completes the whole checklist before any person is asked",
+    "description": "Ryan, 2026-12-11: \"We do want Distinctive Mark to be as automated as possible... more of an automated newsroom. We want it to complete the entire checklist for each new item before any human input is required.\"\n\nDesign reasoning. The first human touchpoint is the publish request. Every checklist step before it runs, and is recorded, without a person. The design is the one Ryan approved on 2026-11-08 (epic PPY-959e41, ~/Projects/knowledge-runs/architecture/story-automation-design-20261108.md): doubt always stops auto-publishing; free checks run at once; paid checks wait about 5 minutes after a person's edit. This epic does not change that design. It makes Distinctive Mark's ruling analysis reach it: a monitor delivery must carry the site's policy location (even for an item that waited), each automation records the checklist step it did, every checklist step up to the publish request has an automation that runs it, and a run that passes its timeout fails. Built from what exists (Amplify, the router, Stage Bots in story_triggers.py, the checklist, the procedure runner); no parallel mechanism, no workaround, no fallback. If any fix would change the agreed design, stop and ask Ryan. Findings: newsroom check of 2026-12-11 5:15 PM ET, site on Papyrus 6.10.0, tenant distinctive.\n\nPlacement: the epic hierarchy forbids an epic under epic PPY-b7cebe, so this epic sits beside it under the same initiative and is linked to it.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-8e13f6a0-1f34-44cb-8379-8f75c8202978",
+    "labels": []
+  }
+}

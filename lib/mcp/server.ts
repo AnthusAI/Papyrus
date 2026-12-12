@@ -3,7 +3,7 @@ import { invokeMcpOAuth, mcpOAuthConfig } from './oauth-runtime';
 import { listMcpAppResources, readMcpAppResource, withMcpAppMetadata } from './apps';
 import { readAmplifyOutputsFile } from '../amplify-outputs-path';
 
-type Config = { functionArn: string; appsEnabled?: boolean; allowedOrigins?: string[]; uploadOrigin?: string };
+type Config = { functionArn: string; appsEnabled?: boolean; allowedOrigins?: string[]; previewDomains?: string[]; uploadOrigin?: string };
 type DomainPrincipal = { kind: 'staff'; subject: string; idToken: string } | { kind: 'reader'; siteSubject: string };
 type DomainRequest = { operation: 'list' | 'call'; principal: DomainPrincipal; name?: string; arguments?: Record<string, unknown> };
 type Options = { oauth?: ReturnType<typeof mcpOAuthConfig>; domain?: Config | null; verify?: typeof invokeMcpOAuth; invoke?: (arn: string, request: DomainRequest) => Promise<unknown> };
@@ -71,6 +71,6 @@ export function createSiteMcpHandler(options: Options = {}) {
       }
       return result as McpToolResult;
     },
-    ...(domain?.appsEnabled ? { listResources: async () => listMcpAppResources({ uploadOrigin: domain.uploadOrigin }), readResource: async (_principal: DomainPrincipal, uri: string) => readMcpAppResource(uri, { uploadOrigin: domain.uploadOrigin }) } : {}),
+    ...(domain?.appsEnabled ? { listResources: async () => listMcpAppResources({ uploadOrigin: domain.uploadOrigin, previewDomains: domain.previewDomains }), readResource: async (_principal: DomainPrincipal, uri: string) => readMcpAppResource(uri, { uploadOrigin: domain.uploadOrigin, previewDomains: domain.previewDomains }) } : {}),
   });
 }

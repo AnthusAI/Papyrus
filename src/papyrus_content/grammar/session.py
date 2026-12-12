@@ -27,15 +27,15 @@ def _session(name: str, summary: str, help_text: str, function: str, examples: t
 
 VERBS: tuple[Verb, ...] = (
     _session("login", "Sign in to a site with Google newsroom sign-in, in a browser.",
-             "Sign in to a site with Google newsroom sign-in in a browser, and keep the session on this machine. Pass the site's host, such as shipped.anth.us. Prints nothing secret. "
+             "Sign in to a site with Google newsroom sign-in in a browser, and keep the session on this machine. Pass the site's host, such as newsroom.shipped.anth.us (a site publishes its CLI sign-in on its newsroom host, not its public one). Prints nothing secret. "
              "On a machine with no browser (a headless or agent session) use --remote: it prints an approval address and a short code and waits up to 10 minutes while a person opens the address "
              "on another device, signs in with Google and approves; --expect-email EMAIL refuses, and stores nothing, unless that person approved; the site must publish a remote sign-in broker. "
              "--print-client only prints which sign-in client the site names (the last four characters of its id), its callback and whether remote login is offered, and signs in to nothing.",
-             "cli_user_auth:login_command", ("papyrus login shipped.anth.us",), writes=True,
+             "cli_user_auth:login_command", ("papyrus login newsroom.shipped.anth.us",), writes=True,
              options={**SITE_SELECTION_OPTIONS, "remote": SWITCH, "expect-email": TEXT, "print-client": SWITCH}, positionals=(SITES,)),
     _session("logout", "Sign out of a site and remove its local session.",
              "Remove the local session of a site, or of every site with --all, and ask the sign-in provider to revoke it.",
-             "cli_user_auth:logout_command", ("papyrus logout shipped.anth.us",), writes=True, options=SITE_SELECTION_OPTIONS, positionals=(SITES,)),
+             "cli_user_auth:logout_command", ("papyrus logout newsroom.shipped.anth.us",), writes=True, options=SITE_SELECTION_OPTIONS, positionals=(SITES,)),
     _session("whoami", "Show who you are signed in as on each site.",
              "Renew the session of each signed-in site and print who you are on it, as JSON. --no-renew prints what is stored locally without renewing or calling the site.",
              "cli_user_auth:whoami_command", ("papyrus whoami", "papyrus whoami --no-renew"), writes=False,
