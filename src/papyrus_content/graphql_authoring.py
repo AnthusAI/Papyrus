@@ -607,7 +607,7 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
         "field": "listItemsByLineageAndVersion",
         "partitionKey": "lineageId",
         "partitionType": "ID",
-        "fields": "id lineageId versionNumber versionState stage status title headline versionCreatedAt updatedAt",
+        "fields": "id lineageId versionNumber versionState stage status title headline starRating versionCreatedAt updatedAt",
     },
     "itemScheduleByLineage": {
         "field": "listItemsByLineageAndVersion",

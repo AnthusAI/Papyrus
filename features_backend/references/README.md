@@ -99,6 +99,7 @@ Index-only reads, audits and the mail domain checks for email intake.
 - [Choose the scope: Section or publication, period, sample](topic-scope-dry-run.feature)
 - [Topic analysis for a chosen Section and period](topic-analysis.feature)
 - [Topics joined to Stories](topics-joined-to-stories.feature)
+- [Cluster context for the pending pile](topic-cluster-context.feature)
 - [Audit the relevance model against editors' decisions](references-audit.feature)
 - [A sending domain publishes its DKIM records from Git](dkim-records.feature)
 - [Every sending domain publishes DMARC](dmarc-report-record.feature)
