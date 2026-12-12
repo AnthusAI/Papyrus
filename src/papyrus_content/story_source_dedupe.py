@@ -10,8 +10,6 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
-BASED_ON_ROLE = "based_on"
-
 
 class StoryAlreadyBasedOnSource(ValueError):
     """The Reference already has a Story based on it. ``existing`` lists them (``lineageId``, ``title``, ``stage``)."""
@@ -23,13 +21,13 @@ class StoryAlreadyBasedOnSource(ValueError):
 
 def stories_holding(client: Any, reference_lineage_ids: Iterable[str], *, besides: str | None = None) -> list[dict[str, Any]]:
     """The Stories ``based_on`` any of the References (by lineage id), except ``besides``: one indexed read for each Reference."""
-    from .story_reporting import latest_story_version, stories_based_on_reference
+    from .story_reporting import BASED_ON, latest_story_version, stories_based_on_reference
 
     found: dict[str, dict[str, Any]] = {}
     for reference in dict.fromkeys(reference_lineage_ids):
         for link in stories_based_on_reference(client, reference):
             lineage = str(link.get("storyLineageId") or "")
-            if link.get("role") != BASED_ON_ROLE or not lineage or lineage == besides or lineage in found:
+            if link.get("role") != BASED_ON or not lineage or lineage == besides or lineage in found:
                 continue
             try:
                 story = latest_story_version(client, lineage)
