@@ -24,6 +24,13 @@
       "comment_type": "default"
     },
     {
+      "id": "a384333c-e01d-4bc5-b893-5f87f49b118b",
+      "author": "home",
+      "text": "Measurement 2026-12-12 on Machines on Machines (real summary vectors and texts, read-only; 1,620 accepted plus pending ones for the larger sizes; Biblicus 1.17.0 code, precomputed vectors, no torch loaded; real gpt-6-luna labels; a laptop, not the 4 vCPU Fargate task; one process per size after warm-up):\n| sample | min topic size (rule at the time: max(5, ceil(n/250))) | wall | peak RSS | topics | outlier share | label calls | tokens in/out | cost |\n| 500 (all accepted) | 5 | 84 s | 1,438 MB | 30 | 0.206 | 31 | 10,876 / 2,988 | 0.0026 USD |\n| 2,000 (1,620 accepted + 380 pending) | 8 | 170 s | 1,293 MB | 94 | 0.208 | 95 | 34,522 / 9,231 | 0.0081 USD |\n| 5,000 (1,620 accepted + 3,380 pending) | 20 | 248 s | 1,815 MB | 78 | 0.230 | 79 | 28,306 / 7,419 | 0.0065 USD |\nReading: time is mostly the sequential label calls (about 1.5 to 2 s each); memory stays under 1.8 GB (plan said under 4 GB); outliers stay near 21 to 23 percent, far below the 50 percent not-enough-to-cluster line; cost is under one cent a fit (plan: about 5 cents). Default sample 2,000 is supported. The minimum-topic-size rule is fine at 500 and 5,000 but makes 2,000 fine-grained (94 topics, largest 63); the next comment records the ceil(sample/100) trial.",
+      "created_at": "2026-12-12T14:57:29.340459Z",
+      "comment_type": "default"
+    },
+    {
       "id": "3701cf25-d66d-415e-bdc1-2b9162fdfe4d",
       "author": "home",
       "text": "Measurement 2 (2026-12-12, same data and setup): minimum topic size one in a hundred sampled. 2,000 at 20: 68 s, 2,131 MB, 31 topics (largest 185), 17.3 percent of documents in no topic, 32 label calls, 0.0029 USD. 5,000 at 50: 69 s, 2,605 MB, 29 topics (largest 297), 27.6 percent in no topic, 30 label calls, 0.0025 USD. Coarser, readable topics and outliers under 30 percent at both sizes (one in 250 gave 94 topics at 2,000). Rule changed to max(5, ceil(sample/100)): 5 at 500, 20 at 2,000, 50 at 5,000. Default sample 2,000 stands; memory under 2.7 GB at 5,000, so the 4 GB plan holds.",

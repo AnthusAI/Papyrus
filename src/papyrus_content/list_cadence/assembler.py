@@ -28,6 +28,7 @@ from typing import Any, Callable, Collection, Iterable, Iterator, Mapping, Seque
 
 from papyrus_content import agent_run_writes as writes
 from papyrus_content.announcements import edit_windows, issue_story, records
+from papyrus_content import story_reporting as sr
 from papyrus_content.announcements.assembly import Assembly, Filled, Pick
 from papyrus_content.announcements.intake import QUALITY_FLOOR_STARS
 from papyrus_content.announcements.decisions import Announcements
@@ -42,7 +43,7 @@ from .family import next_period_start
 from .periods import read_history
 from .settings import PERIODIC
 from .store import ListState
-from .story_issue import make_issue
+from .story_issue import issue_title, make_issue
 
 AGENT = "assembler"
 RESPONSIBILITY = "newsletter"
@@ -189,6 +190,9 @@ def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id:
     documents = deliveries.documents
     delivery = _issue_delivery(services.announcements, announcement, services.account_id)
     lineage = issue_story.working_story_of(delivery) or issue_story.issue_lineage(key)
+    if not sr.story_versions(deliveries.client, lineage):   # the list was switched to a Story after the period's issue began: the Story is made now and starts as the Delivery's words
+        issue_story.ensure_story(deliveries.client, key, title=issue_title(entry, delivery["releaseAt"]), section=None, issue_type=entry["issueType"], by=by, now=now)
+        issue_story.adopt(deliveries, documents, delivery, lineage, by=by, now=now)
     delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
     assembly = Assembly(versions=documents)
     held = [slot["story"] for slot in assembly.slots(lineage)]
