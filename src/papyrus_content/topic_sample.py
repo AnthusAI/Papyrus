@@ -99,7 +99,7 @@ def sample_document(drawn: Mapping[str, Any], *, site: str, scope: str, first: s
     """What is saved with a run so that it replays: the scope, the period, the seed, the fraction, the totals per day and the version id of every sampled Reference."""
     return {"version": 1, "site": site, "scope": scope, "period": {"label": period, "from": first, "to": last}, "requestedSample": requested, "seed": seed,
             "fraction": round(float(drawn["fraction"]), 6), "readyInScope": drawn["total"], "perDay": list(drawn["perDay"]),
-            "versions": [{"id": row["id"], "lineageId": row.get("lineageId"), "versionNumber": row.get("versionNumber")} for row in drawn["rows"]]}
+            "versions": [{"id": row["id"], "lineageId": row.get("lineageId"), "versionNumber": row.get("versionNumber"), "sourcePublishedAt": row.get("sourcePublishedAt")} for row in drawn["rows"]]}
 
 
 def replay(document: Mapping[str, Any]) -> list[str]:

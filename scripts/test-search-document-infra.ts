@@ -14,6 +14,7 @@ import { addMcpTools, mcpToolsOutput } from "../amplify/mcp-tools/resource";
 import { addSearchDocumentOnDeploy, allowSearchDocumentBuild, SEARCH_DOCUMENT_BUILD_TIMEOUT_SECONDS, SEARCH_DOCUMENT_ENSURE_HANDLER_SOURCE, SEARCH_DOCUMENT_ENSURE_TASK } from "../amplify/functions/search-document/build-on-deploy";
 import {
   allowSearchDocumentRead,
+  allowTopicRunsAccess,
   allowSearchDocumentRelay,
   ITEM_STREAM_READERS,
   ITEM_STREAM_READERS_WITHOUT_FEEDS,
@@ -86,6 +87,7 @@ wireSearchDocument(noTenantBackend, { brandId: "shipped", tenantId: "", bucketNa
 const noTenantToolsStack = new Stack(noTenantApp, "McpTools", { env });
 const noTenantTools = addMcpTools(noTenantToolsStack, { origin: "https://cms.example", invokerRoleArn: "arn:aws:iam::123456789012:role/site-compute" }, { endpoint: "https://graphql.example/graphql", tenant: "", publication: "", singlePublication: false }, inline);
 allowSearchDocumentRead(noTenantTools.fn, noTenantBucket, { removeStories: true });
+allowTopicRunsAccess(noTenantTools.fn, noTenantBucket);
 const noTenantAssembly = noTenantApp.synth();
 const noTenantConsumer = Template.fromJSON(noTenantAssembly.getStackByName("search-document").template);
 noTenantConsumer.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "papyrus-shipped-search-document", Environment: { Variables: { PAPYRUS_TENANT_ID: "", [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
@@ -93,6 +95,9 @@ noTenantConsumer.hasResourceProperties("AWS::Lambda::EventSourceMapping", { Even
 const noTenantTools_ = Template.fromJSON(noTenantAssembly.getStackByName("McpTools").template);
 noTenantTools_.hasResourceProperties("AWS::Lambda::Function", { Handler: "handler.handler", Environment: { Variables: { [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
 assert.ok(JSON.stringify(noTenantTools_.findResources("AWS::IAM::Policy")).includes("/search/v1/*"), "the tools function reads search/v1/ on a site with no tenant id");
+// Topic analyses (PPY-db5dfc): the tools function reads and writes the objects under topics/ and nothing wider.
+const topicPolicies = JSON.stringify(noTenantTools_.findResources("AWS::IAM::Policy"));
+assert.ok(topicPolicies.includes("/topics/*"), "the tools function reads and writes topics/");
 
 const toolsStack = new Stack(app, "McpTools", { env });
 const tools = addMcpTools(toolsStack, { origin: "https://cms.example", invokerRoleArn: "arn:aws:iam::123456789012:role/site-compute" }, { endpoint: "https://graphql.example/graphql", tenant: "tenant-one", publication: "", singlePublication: true }, inline);
