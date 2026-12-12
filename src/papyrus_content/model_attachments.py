@@ -447,10 +447,12 @@ def download_attachment_buffer(
     attachment: dict[str, Any],
     *,
     bucket: str | None = None,
+    slot: dict[str, Any] | None = None,
 ) -> bytes | None:
+    """The attachment's bytes. ``slot`` is its download slot when the caller asked for many at once (``create_model_attachment_downloads``)."""
     if not attachment.get("storagePath"):
         return None
-    slot = client.create_model_attachment_download(attachment["id"])
+    slot = slot or client.create_model_attachment_download(attachment["id"])
     if not slot.get("downloadUrl"):
         raise ValueError(f"ModelAttachment {attachment['id']} download slot did not include a URL.")
     headers = {str(key): str(value) for key, value in (slot.get("requiredHeaders") or {}).items()}

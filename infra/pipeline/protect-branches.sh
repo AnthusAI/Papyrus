@@ -9,7 +9,9 @@
 #     reports, passes; a pull request that changes only the board is covered by tests-board-only.yml)
 #   - no force-push, no deletion
 # The bypass differs (Ryan, 2026-12-09):
-#   - main: nobody bypasses it. release.yml's back-merge of main into develop is a pull request from a back-merge/vX branch, tests dispatched on
+#   - main: repository admins may bypass it (Ryan, 2026-12-12: "We can't wait" for the hosted queue). A release PR is merged with the admin
+#     bypass only after the full suite passed locally (scripts/ci-local) on the release commit, until the local CI gate (PPY-a429d2) is on.
+#     release.yml's back-merge of main into develop is a pull request from a back-merge/vX branch, tests dispatched on
 #     it, auto-merge on. That needs the repository settings "Allow GitHub Actions to create pull requests" and "Allow auto-merge".
 #   - develop: repository admins may push directly, so board-only commits (project/, Kanbus) go straight to develop without a pull request.
 #     GitHub cannot limit a bypass to paths, so the rule that code always goes through a pull request is a working rule, not an enforced one.
@@ -59,7 +61,7 @@ ruleset_body() {  # name, branch ref, bypass actors (JSON array), require extra 
 JSON
 }
 
-MAIN_BODY="$(ruleset_body "$MAIN_RULESET" refs/heads/main '[]' true)"
+MAIN_BODY="$(ruleset_body "$MAIN_RULESET" refs/heads/main "[{\"actor_id\": $REPOSITORY_ADMIN_ROLE_ID, \"actor_type\": \"RepositoryRole\", \"bypass_mode\": \"always\"}]" true)"
 DEVELOP_BODY="$(ruleset_body "$DEVELOP_RULESET" refs/heads/develop "[{\"actor_id\": $REPOSITORY_ADMIN_ROLE_ID, \"actor_type\": \"RepositoryRole\", \"bypass_mode\": \"always\"}]" false)"
 
 if [ "$DRY_RUN" = 1 ]; then printf '[%s,\n%s]\n' "$MAIN_BODY" "$DEVELOP_BODY"; exit 0; fi
@@ -81,4 +83,4 @@ apply() {  # name, body, fallback id to rename from
 apply "$MAIN_RULESET" "$MAIN_BODY" "$(ruleset_id "$OLD_RULESET")"
 apply "$DEVELOP_RULESET" "$DEVELOP_BODY"
 gh api "repos/$REPO/rulesets" --jq '.[] | {id, name, enforcement}' || fail "could not read the rulesets back"
-echo "Done. main and develop need a pull request with green ts and python checks; repository admins may push directly to develop only."
+echo "Done. main and develop need a pull request with green ts and python checks; repository admins may bypass both (main only after a local full-suite pass)."

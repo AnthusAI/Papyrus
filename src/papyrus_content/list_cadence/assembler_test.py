@@ -11,7 +11,9 @@ from papyrus_content.announcements.assembly import Assembly
 from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.deliveries import Deliveries
 from papyrus_content.announcements.links import StoryRef
-from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles, RecordsBackend
+from papyrus_content.announcements import issue_story
+from papyrus_content.announcements.fakes import StoryRecordsBackend, story_documents
+from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles
 from papyrus_content.list_cadence import assembler
 from papyrus_content.list_cadence.announce import Candidate
 from papyrus_content.list_cadence.settings import validate_document
@@ -35,8 +37,9 @@ def story(name, stars=4, at="2026-11-16T10:00:00Z", **fields):
 
 class Site:
     def __init__(self, lists=None, qualified=()):
-        backend = RecordsBackend()
-        self.deliveries = Deliveries(backend, MemoryDeliveryFiles(backend))
+        backend = StoryRecordsBackend()
+        self.backend = backend
+        self.deliveries = Deliveries(backend, MemoryDeliveryFiles(backend), documents=story_documents(backend))
         self.announcements = Announcements(backend, self.deliveries)
         self.qualified, self.asked, self.lists = list(qualified), [], lists or document()
         self.services = assembler.Services(state=lambda: ListState(1, self.lists), announcements=self.announcements, qualified=self.ask, stars=lambda lineages: {name: 4 for name in lineages},
@@ -89,10 +92,25 @@ def test_below_the_rung_prepare_it_says_what_it_would_add_and_writes_nothing():
     assert done.would_add == ["tide-tables"] and site.announcements.by_dedupe_key(KEY) is None
 
 
-def test_a_list_whose_issue_is_a_story_on_the_board_is_named_and_left_alone():
-    site = Site(lists=document(workingDocument="story", issueType="roundup-issue"), qualified=[story("tide-tables")])
+def test_a_list_whose_issue_is_a_story_gets_the_periods_issue_story_filled_and_its_delivery_rendered_from_it():
+    site = Site(lists=document(workingDocument="story", issueType="roundup_issue"), qualified=[story("slow-water", 3), story("tide-tables", 5)])
     (done,) = site.run()
-    assert done.note == assembler.STORY_ISSUE and site.announcements.by_dedupe_key(KEY) is None and site.asked == []
+    assert done.added == ["tide-tables", "slow-water"] and done.issue == KEY
+    lineage = issue_story.issue_lineage(KEY)
+    documents = site.deliveries.documents
+    assert [slot["story"] for slot in Assembly(versions=documents).slots(lineage)] == ["tide-tables", "slow-water"]
+    row = issue(site)
+    assert issue_story.working_story_of(row) == lineage and row["state"] == "ready"
+    assert site.deliveries.text(row) == issue_story.render(documents.row(lineage)["_title"], documents.row(lineage)["_body"])
+    assert "[Tide Tables]" in site.deliveries.text(row)
+    (second,) = site.run()
+    assert second.added == [] and len([key for key in site.backend.items if key.startswith(lineage)]) == int(documents.row(lineage)["version"])   # no second issue Story, no new version
+
+
+def test_a_delivery_list_makes_no_issue_story():
+    site = Site(qualified=[story("tide-tables")])
+    site.run()
+    assert not [row for row in site.backend.items.values() if row.get("type") == "roundup_issue"] and issue_story.working_story_of(issue(site)) is None
 
 
 def test_an_every_item_list_has_no_issue():
@@ -179,3 +197,11 @@ def test_the_procedures_answer_names_what_it_did_and_the_version_it_wrote():
     site = Site(qualified=[story("tide-tables")])
     answer = assembler.assemble_issue("tide-tables", "v1", "rated", environ=run_environment("newsletter"), services=site.services, now=NOW)
     assert answer["lists"][0]["added"] == ["tide-tables"] and "run_outcome" not in answer and answer["writes"][0]["operation"] == "announcements_draft"
+
+
+def test_a_story_published_a_month_ago_and_rated_today_is_new_for_the_next_issue_and_never_offered_again():
+    facts = reader({"old-tides": ("2026-11-17T07:00:00Z", "2026-10-10T00:00:00Z")})
+    args = dict(candidate_of=lambda name: story(name).candidate, facts_of=facts.__getitem__, origin=ORIGIN)
+    first = list(assembler.qualified_stories(iter(rows(("old-tides", "2026-11-17T07:00:00Z"))), "2026-11-16T04:00:00Z", **args))   # the last issue went on the 16th
+    later = list(assembler.qualified_stories(iter(rows(("old-tides", "2026-11-17T07:00:00Z"))), "2026-11-23T04:00:00Z", **args))   # the issue that carried it went on the 23rd
+    assert [item.lineage for item in first] == ["old-tides"] and later == []

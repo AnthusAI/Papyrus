@@ -44,6 +44,7 @@ A release says whether it affects sites, red changes cannot merge, and a deploy 
 - [The post-deploy render runs only when it could write different pages](deploy-render-on-change.feature)
 - [The post-deploy render waits for the live schema](deploy-render-schema-wait.feature)
 - [A deploy's render fits in the function and never holds the lease past it](deploy-render-in-parts.feature)
+- [A site behind the shared edge knows its own public address](shared-edge-public-url.feature)
 
 ## The newsroom console and editor
 

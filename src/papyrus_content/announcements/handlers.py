@@ -24,11 +24,12 @@ from .operations import Services
 from .spend import FunctionLedger
 from .x_account import AnnouncementError
 from .x_runner import SpendControl
+from papyrus_content import story_address
 
 if TYPE_CHECKING:   # the X part imports the review policy, which imports the operation table that imports this module
     from .x_announce import XServices
 
-ORIGIN_ENV, STYLE_ENV = "SITE_ORIGIN", "ITEM_URL_STYLE"
+ORIGIN_ENV = "SITE_ORIGIN"
 
 
 class Functions:
@@ -160,8 +161,8 @@ def x_services(client: Any, environ: Mapping[str, str] | None = None, *, model: 
     if model and llm is None:
         llm, judge = _lazy_model()
     functions = functions or Functions(client)
-    style = environment.get(STYLE_ENV, "html")
-    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, item_url_style=style, site_origin=origin()), site_origin=origin,
+    addresses = story_address.from_environment(environment)
+    return XServices(settings=functions.read, connection=functions.status, story=lambda lineage: load_story(client, lineage, addresses=addresses), site_origin=origin,
                      guidelines_for=guidelines_for, llm=llm, judge=judge, model=DEFAULT_LLM_MODEL, learned=learned, guideline_layers=guideline_layers,
                      hashtags=lambda lineage: story_hashtags(client, lineage), activity=site_activity(environment, functions.status), said=said)
 

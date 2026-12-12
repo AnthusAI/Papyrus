@@ -24,6 +24,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT, REPO_ROOT / "procedures" / "newsroom
         sys.path.insert(0, str(entry))
 
 from papyrus_content.item_language import localization_lineage_id  # noqa: E402
+from papyrus_content.story_address import SiteAddresses  # noqa: E402
 from papyrus_content.projection.deploy_render import deploy_render  # noqa: E402
 from papyrus_content.projection.engine import DeletionGuard, DeletionRefused, ProjectionContext, project, project_all  # noqa: E402
 from papyrus_content.projection.item_state import read_item_state  # noqa: E402
@@ -76,6 +77,7 @@ class IdSite:
             urls["storyAddress"] = self.address
         if self.draft_previews is not None:
             urls["draftPreviews"] = self.draft_previews
+        self.urls = urls   # what the deploy hands the functions as SITE_URLS_JSON
         projection = {
             "site": {"name": "Machines on Machines", "description": "Machines writing about machines.", "productionUrl": ORIGIN, "language": "en"},
             "urls": urls,
@@ -710,7 +712,7 @@ def step_reported_address(context, slug, url):
     assert found == url, found
 
 
-# the newsletter roundup and the X announcement read the address from the site's sitemap, as the functions do
+# the newsletter roundup and the X announcement take the address from the site's URL settings, as the functions do; the sitemap only serves the link guard
 
 
 def _sitemap_reader(context):
@@ -731,15 +733,14 @@ def _fresh_sitemap_cache() -> None:
     public_paths._cache.clear()
 
 
-@when("the roundup is drafted from the site's sitemap")
+@when("the roundup is drafted from the site's URL settings")
 def step_roundup(context):
     from types import SimpleNamespace
 
     from papyrus_content.newsletter.roundup import draft_body
     from papyrus_content.newsletter.selection import Candidate, Selection
 
-    _fresh_sitemap_cache()
-    settings = SimpleNamespace(site_origin=ORIGIN, item_url_style="directory", floor_stars=None, sitemap_reader=_sitemap_reader(context))
+    settings = SimpleNamespace(site_origin=ORIGIN, floor_stars=None, addresses=SiteAddresses.from_urls(_site(context).urls))
     rows = [_published_row(context, slug) for slug in ("the-sound",)]
     selection = Selection(included={None: [Candidate(row, 0, 0.0, 0.0) for row in rows]}, left_out=[])
     context.roundup = draft_body(settings, selection)
@@ -825,7 +826,7 @@ def step_guard_checks(context):
     edge = _Edge(site)
     context.edge, context.guard_refusal, context.verified = edge, None, None
     try:
-        context.verified = verify_delivery(site.client, {"announcementId": "ann-1"}, context.locked_text, site_origin=ORIGIN, item_url_style="directory",
+        context.verified = verify_delivery(site.client, {"announcementId": "ann-1"}, context.locked_text, site_origin=ORIGIN, addresses=SiteAddresses.from_urls(site.urls),
                                            fetch_page=edge.page, fetch_image=edge.image, fetch_sitemap=read, story_loader=load_story)
     except LinkGuardRejected as refusal:
         context.guard_refusal = refusal

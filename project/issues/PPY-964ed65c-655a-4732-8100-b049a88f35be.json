@@ -1,0 +1,20 @@
+{
+  "id": "PPY-964ed65c-655a-4732-8100-b049a88f35be",
+  "title": "Delegated authority: recorded, policy-driven approval for production infrastructure changes",
+  "description": "Out of scope now; recorded so the idea is not lost.\n\nDecision (Ryan, 2026-12-12): the human-typed change-set confirmation was removed from the Papyrus local operator (local-apply, app-shell-local, edge and chat-stack paths). His words: \"I'm not reading those tables so this safeguard is not helpful and it's just causing friction... We should remove that restriction and the agent should be able to just get the work done now while we're building.\"\n\nWhat stayed: the allowed-changes.json guard (a Remove or Replace not on the list is refused before executing), the account check, the fresh-checkout check, and the printed change set table in the run log.\n\nOpen question for later: production infrastructure changes should be approved by recorded, policy-driven delegated authority (who or what approved, under which policy, written to an audit record) rather than by a typed prompt a person does not read. Design that when the build phase ends. Changed in the PR \"fix: local change sets run without a typed confirmation; the allowed-changes guard stays\".",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T13:51:00.581125Z",
+  "updated_at": "2026-12-12T13:51:00.581227Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

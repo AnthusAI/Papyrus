@@ -20,7 +20,7 @@ def _upload(client, attachment, body):
     return attachment
 
 
-def _download(client, attachment):
+def _download(client, attachment, **_):
     return client.run_body_files[attachment["id"]] if hasattr(client, "run_body_files") else _real_download(client, attachment)
 
 

@@ -50,7 +50,6 @@ Feature: The remaining stories commands run on the unified grammar
 
     Examples:
       | target                                 | line                          |
-      | story_commands:stories_fact_check      | stories check-facts           |
       | story_commands:stories_head_index      | stories backfill-head-index   |
       | story_writing:stories_outline          | stories write-outline         |
 

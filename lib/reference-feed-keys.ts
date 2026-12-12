@@ -116,6 +116,34 @@ export function referenceMediumKeyPatch(
   return patch;
 }
 
+export const NO_SECTION = "none";
+
+/** The ISO day (YYYY-MM-DD) a stored `sourcePublishedAt` begins with, or null. Python twin: `source_day`. Only such a value sorts correctly as text, so only such a Reference is in the topic scope index. */
+export function sourceDay(value: string | null | undefined): string | null {
+  const text = (value ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}(?:[T ]|$)/.test(text)) return null;
+  const parsed = new Date(`${text.slice(0, 10)}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text.slice(0, 10) ? text.slice(0, 10) : null;
+}
+
+export type ReferenceTopicScopeInput = ReferenceFeedKeyInput & { curationSectionId?: string | null; topicScopeKey?: string | null };
+
+/**
+ * The partition of the topic scope index (PPY-bbb4d0): "<corpusId>#<sectionId>" ("<corpusId>#none" without a Section) for a current, accepted, not archived Reference
+ * with a source date (`sourceDay`); null otherwise. Python twin: `topic_scope_key`.
+ */
+export function referenceTopicScopeKey(reference: ReferenceTopicScopeInput): string | null {
+  if (reference.versionState && reference.versionState !== "current") return null;
+  if (!reference.corpusId || normalizeReferenceCurationStatus(reference.curationStatus) !== "accepted" || sourceDay(reference.sourcePublishedAt) === null) return null;
+  return `${reference.corpusId}#${reference.curationSectionId?.trim() || NO_SECTION}`;
+}
+
+/** `{ topicScopeKey }` for a vote, a Section change or an archive written as a patch; `{}` for a Reference that neither has the key nor will. Python twin: `topic_scope_patch`. */
+export function referenceTopicScopePatch(reference: ReferenceTopicScopeInput, changes: Partial<ReferenceTopicScopeInput> = {}): { topicScopeKey?: string | null } {
+  const wanted = referenceTopicScopeKey({ ...reference, ...changes });
+  return wanted || reference.topicScopeKey ? { topicScopeKey: wanted } : {};
+}
+
 /** A pending row is in the public index only with a stored prediction at or above this. */
 export const RECOMMENDED_FLOOR = 0.5;
 

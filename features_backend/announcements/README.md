@@ -53,6 +53,8 @@ How the machine words a post and what it checks before a person sees it.
 - [An X post carries only hashtags with real activity](announcement-hashtags.feature)
 - [A draft does not repeat what the account already said](announcements-x-no-repeat.feature)
 - [A Delivery blocked on its link check is rechecked when the site address changes](announcement-link-recheck.feature)
+- [An X post links to the address the site's URL settings give the Story, never a guessed one](announcement-link-address.feature)
+- [A newsletter roundup links each Story to the address the site's URL settings give it, never a guessed one](roundup-link-address.feature)
 - [Manual mode: Papyrus drafts, a person posts and records the address](delivery-manual-mode.feature)
 
 ## Editing a Delivery before it goes
@@ -112,6 +114,8 @@ The same records carry email: alerts, cadences, roundups and assembled issues.
 
 - [A list carries its cadence, time, time zone and rule as data](list-cadence.feature)
 - [A reader picks one cadence of the same items](cadence-family.feature)
+- [The site's lists are read and checked by anyone and changed by an admin who is a person, from the command line and the hosted tools](list-settings-commands.feature)
+- [An every-item list holds its messages through its quiet hours and sends them in order afterwards](quiet-hours.feature)
 - [An email alert is the email Delivery of a Story's Announcement](email-alerts-on-the-new-records.feature)
 - [An email Delivery holds counts that match Caducus's records](delivery-counts.feature)
 - [A newsletter is assembled: slots fill as Stories qualify](newsletter-assembly.feature)

@@ -96,5 +96,19 @@
   {"name": "a shared stack refuses a tenant id that is not a tenant id", "mode": "shared", "tenantId": "Alpha Corp", "environmentTenantId": null, "call": "globalKey", "input": "references", "refused": true},
   {"name": "a shared tenant's Reference lists in its own corpus partition", "mode": "shared", "tenantId": "alpha", "environmentTenantId": null, "call": "feedKeys", "input": {"id": "reference-a-v1", "corpusId": "alpha.knowledge-corpus-demo", "curationStatus": "pending", "versionState": "current", "createdAt": "2026-10-28T12:00:00Z"}, "key": {"feedStateKey": "alpha.knowledge-corpus-demo#unrated", "feedArrivalAt": "2026-10-28T12:00:00.000Z", "predictionSortKey": "0.500000#2026-10-28T12:00:00.000Z#reference-a-v1"}},
   {"name": "a shared tenant's star partition starts with its corpus id", "mode": "shared", "tenantId": "alpha", "environmentTenantId": null, "call": "starFeedKey", "input": {"corpusId": "alpha.knowledge-corpus-demo", "stars": 4}, "key": "alpha.knowledge-corpus-demo#stars#4"}
+],
+"topicScope": [
+  {"name": "an accepted Reference with a Section and a source day is in that Section's scope", "reference": {"id": "r", "corpusId": "c", "curationStatus": "accepted", "versionState": "current", "curationSectionId": "security", "sourcePublishedAt": "2026-03-14"}, "topicScopeKey": "c#security"},
+  {"name": "an accepted Reference with no Section is in the none scope", "reference": {"id": "r", "corpusId": "c", "curationStatus": "accepted", "versionState": "current", "sourcePublishedAt": "2026-03-14T08:30:00Z"}, "topicScopeKey": "c#none"},
+  {"name": "a blank Section is no Section", "reference": {"id": "r", "corpusId": "c", "curationStatus": "accepted", "curationSectionId": "  ", "sourcePublishedAt": "2026-03-14 08:30:00"}, "topicScopeKey": "c#none"},
+  {"name": "a pending Reference is in no scope", "reference": {"id": "r", "corpusId": "c", "curationStatus": "pending", "curationSectionId": "security", "sourcePublishedAt": "2026-03-14"}, "topicScopeKey": null},
+  {"name": "a rejected Reference is in no scope", "reference": {"id": "r", "corpusId": "c", "curationStatus": "rejected", "curationSectionId": "security", "sourcePublishedAt": "2026-03-14"}, "topicScopeKey": null},
+  {"name": "an archived Reference is in no scope", "reference": {"id": "r", "corpusId": "c", "curationStatus": "archived", "curationSectionId": "security", "sourcePublishedAt": "2026-03-14"}, "topicScopeKey": null},
+  {"name": "a superseded version is in no scope", "reference": {"id": "r", "corpusId": "c", "curationStatus": "accepted", "versionState": "superseded", "sourcePublishedAt": "2026-03-14"}, "topicScopeKey": null},
+  {"name": "a Reference with no source date is in no scope", "reference": {"id": "r", "corpusId": "c", "curationStatus": "accepted"}, "topicScopeKey": null},
+  {"name": "a source date that is not an ISO day is in no scope", "reference": {"id": "r", "corpusId": "c", "curationStatus": "accepted", "sourcePublishedAt": "March 14, 2026"}, "topicScopeKey": null},
+  {"name": "an impossible day is in no scope", "reference": {"id": "r", "corpusId": "c", "curationStatus": "accepted", "sourcePublishedAt": "2026-02-30"}, "topicScopeKey": null},
+  {"name": "a bare year is in no scope", "reference": {"id": "r", "corpusId": "c", "curationStatus": "accepted", "sourcePublishedAt": "2026"}, "topicScopeKey": null},
+  {"name": "no corpus, no scope", "reference": {"id": "r", "curationStatus": "accepted", "sourcePublishedAt": "2026-03-14"}, "topicScopeKey": null}
 ]
 }

@@ -166,6 +166,7 @@ class SignalRun:
     concept_nodes: Mapping[str, Mapping[str, Any]]
     gate: Any = None
     summaries: Any = None   # the ``ReferenceSummaries`` the packs read; the single-item path reads the same chain
+    held_back: tuple[Pack, ...] = ()   # the packs an idea already covers with nothing new: not offered for drafting, but detected (the packs file lists them)
 
     def queue(self, candidates: list[MonitoredItem]) -> list[QueueEntry]:
         """The packs and the scored single-item candidates in one ordered queue. A candidate with no evidence is not in it."""
@@ -192,5 +193,5 @@ def prepare_signal_run(
     suppression = suppress_repeats(rank_packs(built), inputs.ideas)
     return SignalRun(
         inputs=inputs, packs=suppression.kept, packs_skipped_no_new_evidence=suppression.packsSkippedNoNewEvidence, single_items=single_items,
-        concept_nodes=concept_nodes, gate=gate, summaries=lookups.summaries,
+        concept_nodes=concept_nodes, gate=gate, summaries=lookups.summaries, held_back=suppression.skipped,
     )

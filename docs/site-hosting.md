@@ -373,7 +373,7 @@ export PAPYRUS_AWS_ACCOUNT_ID=<12-digit account id>
 python $PAPYRUS/infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name <stack name> --profile <profile>
 ```
 
-`$PAPYRUS` is a clean checkout of Papyrus at the release tag you pin. The command checks the account and that the checkout is current and pushed, synthesizes, refuses anything but the one expected stack, has the CDK create the change set without executing it, prints it as a table, refuses a Remove or Replace that `allowed-changes.json` does not list, and executes only after you type the change set name back. It never runs without a terminal. The steps, the operator's rights and the order in a first deployment are in [docs/account-pipeline.md](account-pipeline.md#the-app-shell-by-hand). To only look at the diff, from `infra/amplify-app-shell`: `SITE=infra/site.json AWS_PROFILE=<profile> npm run diff` (read-only); `npm run deploy` there refuses and points at the command above.
+`$PAPYRUS` is a clean checkout of Papyrus at the release tag you pin. The command checks the account and that the checkout is current and pushed, synthesizes, refuses anything but the one expected stack, has the CDK create the change set without executing it, prints it as a table, refuses a Remove or Replace that `allowed-changes.json` does not list, and then executes it with no prompt. The steps, the operator's rights and the order in a first deployment are in [docs/account-pipeline.md](account-pipeline.md#the-app-shell-by-hand). To only look at the diff, from `infra/amplify-app-shell`: `SITE=infra/site.json AWS_PROFILE=<profile> npm run diff` (read-only); `npm run deploy` there refuses and points at the command above.
 
 `SITE` is the path to the site's own `infra/site.json`. The stack deploys to the account named by `PAPYRUS_AWS_ACCOUNT_ID` (a 12-digit id in the environment, not in a file) and the region in the file's `aws` block:
 
@@ -1125,7 +1125,7 @@ The environment contract with the Python side:
 | `PAPYRUS_EDGE_INVALIDATION=all` | `cache.invalidation` is `"all"` (the old collapse-to-`/*` purge; billable, discouraged) |
 | (unset) | `cache.invalidation` is unset or `"targeted"`: the default, below |
 | `PAPYRUS_INVALIDATION_MAX_PATHS` | `cache.maxInvalidationPaths` is set (the per-call cap, default 25) |
-| `PAPYRUS_SITE_PUBLIC_URL` | a distribution is created (`distribution.publicOrigin`, else the first alias, else its domain name) |
+| `PAPYRUS_SITE_PUBLIC_URL` | a distribution is created (`distribution.publicOrigin`, else the first alias, else its domain name), or the site is behind `edgeDistributionArn` and its `web/projection.json` declares `site.productionUrl` (that origin; an origin that is not a plain https origin stops the synth) |
 | `PAPYRUS_SITE_PROJECTOR=site_projector` | `projector` is set |
 | `PAPYRUS_SITE_STATIC_DIR=/var/task/site_static` | `staticDir` is set |
 

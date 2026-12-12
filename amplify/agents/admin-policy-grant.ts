@@ -2,7 +2,7 @@ import { Effect, Policy, PolicyStatement, type IRole } from "aws-cdk-lib/aws-iam
 import type { Construct } from "constructs";
 
 /**
- * The signed-in admin's read of the agent policy document (PPY-51ea61; docs/release-5-130-plan.md, 1.5).
+ * The signed-in admin's read of the agent policy document and of the site's lists (PPY-51ea61; docs/release-5-130-plan.md, 1.5).
  *
  * The policy is `tenants/<tenant>/site/agents/<version>.json` in the site's media bucket. The signed-in admin only reads it; every change goes through the agent-policy
  * function (amplify/functions/agent-policy), which refuses a credential that is not a person's. The admin once held the put as well, through the same credentials
@@ -17,13 +17,15 @@ export const ADMIN_AGENT_POLICY_GRANT_STACK_NAME = "admin-agent-policy-grant";
 export const ADMIN_AGENT_POLICY_GRANT_SID = "AdminReadAgentPolicyBody";
 export const ADMIN_AGENT_POLICY_GROUP = "admin";
 export const ADMIN_AGENT_POLICY_KEY_PATTERN = "tenants/*/site/agents/*";
+/** The site's lists (`tenants/<tenant>/site/lists/<version>.json`: each newsletter or subscription list's cadence, time and rule, PPY-d99539): read the same way, changed only through the agent-policy function. */
+export const ADMIN_LISTS_KEY_PATTERN = "tenants/*/site/lists/*";
 
 export function adminAgentPolicyStatement(mediaBucketArn: string): PolicyStatement {
   return new PolicyStatement({
     sid: ADMIN_AGENT_POLICY_GRANT_SID,
     effect: Effect.ALLOW,
     actions: ["s3:GetObject"],
-    resources: [`${mediaBucketArn}/${ADMIN_AGENT_POLICY_KEY_PATTERN}`],
+    resources: [ADMIN_AGENT_POLICY_KEY_PATTERN, ADMIN_LISTS_KEY_PATTERN].map((pattern) => `${mediaBucketArn}/${pattern}`),
   });
 }
 

@@ -766,6 +766,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | listReferencesByStarFeedAndArrival                   | returns nothing of "beta"        |
       | listReferencesByMediumFeedAndArrival                 | returns nothing of "beta"        |
       | listReferencesByContentNeededAndArrival              | returns nothing of "beta"        |
+      | listReferencesByTopicScopeAndSourcePublishedAt       | returns nothing of "beta"        |
       | listReferenceAttachmentsByTenant                     | returns nothing of "beta"        |
       | listReferenceAttachmentsByReferenceLineageAndSortKey | returns nothing of "beta"        |
       | listReferenceAttachmentsByReferenceVersionAndSortKey | returns nothing of "beta"        |

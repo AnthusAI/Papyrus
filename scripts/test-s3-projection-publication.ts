@@ -6,7 +6,9 @@ import vm from "node:vm";
 import { App, Stack } from "aws-cdk-lib";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { addProjectionRetries, addS3ProjectionPublication, type S3ProjectionPublicationProps } from "../amplify/publication/s3-projection";
+import { addProjectionRetries, addS3ProjectionPublication, type S3ProjectionPublicationProps, type S3ProjectionPublicOrigin } from "../amplify/publication/s3-projection";
+import { readSiteProductionUrl } from "../amplify/publication/site-urls";
+import { mcpToolsOutput } from "../amplify/mcp-tools/resource";
 import {
   contentActionsPublicationWiring,
   planS3ProjectionBackend,
@@ -173,10 +175,10 @@ try {
   fs.rmSync(siteRoot, { recursive: true, force: true });
 }
 
-function synthesize(props: S3ProjectionPublicationProps) {
+function synthesize(props: S3ProjectionPublicationProps, publicOrigin?: S3ProjectionPublicOrigin) {
   const app = new App();
   const stack = new Stack(app, "ProjectionHarness", { env: { account: "123456789012", region: "us-east-1" } });
-  const publication = addS3ProjectionPublication(stack, props);
+  const publication = addS3ProjectionPublication(stack, props, undefined, publicOrigin);
   return { template: Template.fromStack(stack), publication };
 }
 
@@ -272,6 +274,51 @@ function oacStatements(template: Template) {
     TreatMissingData: "notBreaching",
   });
 }
+
+// A site behind the shared edge has no distribution here to name its host: the origin the site declares (`site.productionUrl`) is its public address (PPY-47f808).
+{
+  const { publication } = synthesize({ kind: "s3-projection", edgeDistributionArn: edgeArn }, { sharedEdgeOrigin: "https://machines-on-machines.anth.us" });
+  assert.equal(publication.environment.PAPYRUS_SITE_PUBLIC_URL, "https://machines-on-machines.anth.us", "the content-actions function gets the declared origin");
+  assert.equal(publication.environment.PAPYRUS_EDGE_DISTRIBUTION_ID, "E3UMOOJRMY7FK7");
+  const wiring = contentActionsPublicationWiring(publication);
+  assert.equal(wiring.environment.PAPYRUS_SITE_PUBLIC_URL, "https://machines-on-machines.anth.us", "the wiring hands it to the function");
+  // The MCP app's draft preview may load from that origin (site-backend.ts builds previewDomains from this variable).
+  const previewDomains = [publication.environment.PAPYRUS_SITE_PUBLIC_URL];
+  assert.deepEqual(mcpToolsOutput({ functionArn: "arn" }, {}, undefined, previewDomains).previewDomains, ["https://machines-on-machines.anth.us"]);
+  // No declared origin: nothing is set, as before.
+  assert.equal(synthesize({ kind: "s3-projection", edgeDistributionArn: edgeArn }, {}).publication.environment.PAPYRUS_SITE_PUBLIC_URL, undefined);
+  // A site with no edge distribution at all ignores the origin: the variable names an address only where the backend knows the edge.
+  assert.equal(synthesize({ kind: "s3-projection" }, { sharedEdgeOrigin: "https://example.org" }).publication.environment.PAPYRUS_SITE_PUBLIC_URL, undefined);
+  // A distribution of its own still names the host (first alias), not the declared origin.
+  assert.equal(
+    synthesize({ kind: "s3-projection", distribution: { create: true, aliases: ["news.example.org"], certificateArn } }, { sharedEdgeOrigin: "https://example.org" }).publication.environment.PAPYRUS_SITE_PUBLIC_URL,
+    "https://news.example.org",
+  );
+  // An origin that is not a plain https origin is refused, never repaired.
+  for (const wrong of ["http://example.org", "https://example.org/path", "example.org", "https://"]) {
+    assert.throws(() => synthesize({ kind: "s3-projection", edgeDistributionArn: edgeArn }, { sharedEdgeOrigin: wrong }), /must be an https origin/, wrong);
+  }
+}
+
+// The origin comes from the site's web/projection.json (`site.productionUrl`), without a trailing slash.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "production-url-"));
+  try {
+    assert.equal(readSiteProductionUrl(undefined, root), undefined, "no static directory");
+    assert.equal(readSiteProductionUrl("web", root), undefined, "no projection.json");
+    fs.mkdirSync(path.join(root, "web"));
+    fs.writeFileSync(path.join(root, "web", "projection.json"), JSON.stringify({ site: { name: "X" } }));
+    assert.equal(readSiteProductionUrl("web", root), undefined, "no productionUrl");
+    fs.writeFileSync(path.join(root, "web", "projection.json"), JSON.stringify({ site: { productionUrl: "https://machines-on-machines.anth.us/" } }));
+    assert.equal(readSiteProductionUrl("web", root), "https://machines-on-machines.anth.us");
+    fs.writeFileSync(path.join(root, "web", "projection.json"), JSON.stringify({ site: { productionUrl: 7 } }));
+    assert.throws(() => readSiteProductionUrl("web", root), /must be a string/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+// The backend passes it to the publication.
+assert.match(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "../amplify/site-backend.ts"), "utf8"), /sharedEdgeOrigin: readSiteProductionUrl\(publication\.staticDir\)/);
 
 {
   const { template, publication } = synthesize({ kind: "s3-projection", edgeDistributionArn: edgeArn, cache: { invalidation: "off", htmlSMaxAgeSeconds: 60 } });

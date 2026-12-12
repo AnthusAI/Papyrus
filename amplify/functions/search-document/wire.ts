@@ -169,6 +169,31 @@ export function allowSearchDocumentRelay(carrier: LambdaFunction, functionName: 
   );
 }
 
+/** The day's story leads (PPY-92e946, src/papyrus_content/ideas/lead_file.py): the one object the router writes under `ideas/leads/` in the site's storage bucket. */
+export const STORY_LEADS_PREFIX = "ideas/leads/";
+
+/** What the tools function needs to answer `ideas leads list` and `ideas leads show`: read access to that object (and list access with that prefix, so no file answers 404). The router writes it. */
+export function allowStoryLeadsRead(fn: LambdaFunction, bucket: Pick<IBucket, "bucketName" | "bucketArn">): void {
+  fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/${STORY_LEADS_PREFIX}*`] }));
+  fn.addToRolePolicy(
+    new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:ListBucket"], resources: [bucket.bucketArn], conditions: { StringLike: { "s3:prefix": [`${STORY_LEADS_PREFIX}*`] } } }),
+  );
+}
+
+/** Topic analyses (PPY-db5dfc, src/papyrus_content/topic_runs.py): a run, its saved sample and its analysis are objects under `topics/` in the site's storage bucket. */
+export const TOPIC_RUNS_PREFIX = "topics/";
+
+/**
+ * What the tools function needs for `papyrus topics model | list | show | members`: read, list and write on `topics/*` (it records a run and reads the stored analysis; the fit, run by an
+ * operator, writes the analysis). It reads nothing else here.
+ */
+export function allowTopicRunsAccess(fn: LambdaFunction, bucket: Pick<IBucket, "bucketName" | "bucketArn">): void {
+  fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject", "s3:PutObject"], resources: [`${bucket.bucketArn}/${TOPIC_RUNS_PREFIX}*`] }));
+  fn.addToRolePolicy(
+    new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:ListBucket"], resources: [bucket.bucketArn], conditions: { StringLike: { "s3:prefix": [`${TOPIC_RUNS_PREFIX}*`] } } }),
+  );
+}
+
 /**
  * What the tools function needs to answer `stories search` and friends: the document's bucket, read access to the `search/v1/` objects (and list access with that
  * prefix, so a missing shard answers 404), and, to take a deleted Story out of the document at once, the right to write the Stories' shards: `search/v1/stories/*` on a

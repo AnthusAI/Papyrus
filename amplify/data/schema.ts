@@ -833,6 +833,15 @@ const definitions = {
     .authorization((allow) => [allow.groups(contentWriteGroups)])
     .handler(functionHandler("contentActions", contentActions)),
 
+  // The runner's write of an issue Story (docs/design/announcement-delivery-design.md, 2.1.1): the runner holds no site table, so this function makes the atomic write. It accepts only an
+  // IAM principal of the account (issue_story_save_action).
+  issueStorySave: a
+    .mutation()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups), allow.authenticated("identityPool")])
+    .handler(functionHandler("contentActions", contentActions)),
+
   addStoryAgentNote: a
     .mutation()
     .arguments({ input: a.json().required() })
@@ -2213,6 +2222,9 @@ const definitions = {
       // for link previews (a Reference titled with its own address shows it, or a readable name made from the site name and the address, never the address).
       publicFeedKey: a.string(),
       publicOrderKey: a.string(),
+      // The topic analyses read a Section and a period as one range query (docs/topic-scope-index.md, PPY-bbb4d0): "<corpusId>#<sectionId>" ("<corpusId>#none" without
+      // a Section) for a current, accepted, not archived Reference whose `sourcePublishedAt` begins with an ISO day, else null (the attribute absent). Sparse.
+      topicScopeKey: a.string(),
       cardImage: a.string(),
       cardSummary: a.string(),
       cardSiteName: a.string(),
@@ -2235,6 +2247,7 @@ const definitions = {
       index("starFeedKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByStarFeedAndArrival"),
       index("mediumFeedKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByMediumFeedAndArrival"),
       index("contentNeededKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByContentNeededAndArrival"),
+      index("topicScopeKey").sortKeys(["sourcePublishedAt"]).queryField("listReferencesByTopicScopeAndSourcePublishedAt").projection("INCLUDE", ["lineageId", "versionNumber", "contentHash"]),
     ])
     .authorization((allow) => [
       allow.groups(categoryWriteGroups).to(["read"]),

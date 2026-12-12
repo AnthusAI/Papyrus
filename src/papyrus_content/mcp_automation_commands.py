@@ -64,6 +64,16 @@ class StaffAutomationCommands:
             if not isinstance(document, dict):
                 raise tools.InvalidArgument("changes must be a YAML or JSON object of settings.", field="changes")
             arguments = {**document, **arguments}
+        if isinstance(arguments.get("entry"), str):   # one list's settings, given as a YAML or JSON document (a list's entry is an object, not a flag)
+            import yaml
+
+            try:
+                entry = yaml.safe_load(arguments["entry"])
+            except yaml.YAMLError:
+                raise tools.InvalidArgument("entry must be a YAML or JSON document.", field="entry") from None
+            if not isinstance(entry, dict):
+                raise tools.InvalidArgument("entry must be a YAML or JSON object: one list's settings.", field="entry")
+            arguments["entry"] = entry
         # A hosted tool is an agent (is_agent). On the command line the actor is whoever is at the terminal, as it always was: a process with no terminal is an agent.
         caller = caller_from_principal(principal) if principal.is_agent else Caller(kind=actor_kind(), subject=principal.subject or "")
         envelope = execute(name, arguments, caller, self._operation_handlers())

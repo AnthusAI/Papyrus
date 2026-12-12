@@ -28,7 +28,7 @@ const backend = {
     },
   },
 };
-wireAgentPolicy(backend, "example-media-bucket", BUCKET_ARN, ["console-client"], "mom");
+wireAgentPolicy(backend, "example-media-bucket", BUCKET_ARN, ["console-client"], "mom", { web: "console-client", cli: "cli-client", mcp: "mcp-client" });
 
 const template = Template.fromStack(stack);
 const policies = Object.values(template.findResources("AWS::IAM::Policy"));
@@ -51,6 +51,7 @@ assert.match(JSON.stringify(sqs[0].Resource), new RegExp(wakeQueueNames("mom").q
 const reads = allowing("s3:GetObject").map((statement) => JSON.stringify(statement.Resource));
 assert.ok(reads.some((resource) => resource.includes(`${BUCKET_ARN}/${LISTENER_INDEX_KEY_PATTERN}`)), "the listener index is read");
 assert.ok(!allowing("s3:PutObject").some((statement) => JSON.stringify(statement.Resource).includes("listeners")), "the listener index is never written here");
+assert.ok(allowing("s3:PutObject").some((statement) => JSON.stringify(statement.Resource).includes("/site/lists/")), "the site's lists are written here, and only here (PPY-d99539)");
 assert.ok(!allowing("s3:DeleteObject").length, "nothing is deleted");
 
 const environment = template.findResources("AWS::Lambda::Function");
@@ -58,6 +59,9 @@ const variables = (Object.values(environment)[0] as { Properties: { Environment:
 assert.equal(variables.PAPYRUS_GRAPHQL_ENDPOINT, "https://example.test/graphql");
 assert.equal(variables.PAPYRUS_GRAPHQL_AUTH, "iam", "the function signs its own reads: the operator lane");
 assert.equal(variables.PERSON_ONLY_CLIENT_IDS, "console-client");
+assert.equal(variables.CURATION_WEB_CLIENT_ID, "console-client");
+assert.equal(variables.CURATION_CLI_CLIENT_ID, "cli-client", "the site's CLI client, so a person's signed-in command line is told from a console session");
+assert.equal(variables.CURATION_MCP_CLIENT_ID, "mcp-client", "the connected agents' client, which is never a person's");
 const query = allowing("dynamodb:Query").filter((statement) => JSON.stringify(statement.Resource).includes("/index/*"));
 assert.equal(query.length, 1, "the function may query the site document tables' indexes");
 const queried = JSON.stringify(query[0].Resource);

@@ -100,11 +100,20 @@ from .hints.receipts import FLAG_RULE as GUIDANCE   # noqa: E402 - a picture wri
 _STORY_NEW = {"writes": "writes", "signed_in_only": True}   # every new stories command: a write, reached only through the grammar
 # --- end stories group ---
 
+_TOPIC_SCOPE = {"run": STRING, "section": STRING, "period": {"type": "string", "enum": ["week", "month", "quarter", "year"]}, "fromDay": STRING, "toDay": STRING,
+                "sample": {"type": "integer", "minimum": 1}, "seed": STRING}
 REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("references", "search", STAFF, "reference_search", {"query": STRING}, REFERENCE_DISCOVERY),
     _command("references", "show", STAFF, "reference_get", LINEAGE),
     _command("knowledge", "concepts-search", STAFF, "knowledge_concept_search", {}, {"query": STRING, "list": {"type": "boolean"}, **PAGE}),
     _command("knowledge", "concepts-show", STAFF, "knowledge_concept_show", {"id": STRING}),
+    _command("ideas", "leads-list", STAFF, "ideas_leads_list", {}, PAGE),
+    _command("ideas", "leads-show", STAFF, "ideas_leads_show", {"id": STRING}),
+    _command("topics", "model", STAFF, "topics_model", {}, {"section": STRING, "period": {"type": "string", "enum": ["week", "month", "quarter", "year"]}, "fromDay": STRING, "toDay": STRING,
+                                                            "sample": {"type": "integer", "minimum": 1}, "seed": STRING, "dryRun": {"type": "boolean"}}),
+    _command("topics", "list", STAFF, "topics_list", {}, {**_TOPIC_SCOPE, "uncovered": {"type": "boolean"}}),
+    _command("topics", "show", STAFF, "topics_show", {"id": STRING}, _TOPIC_SCOPE),
+    _command("topics", "members", STAFF, "topics_members", {"id": STRING}, {**_TOPIC_SCOPE, **PAGE}),
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),
     _command("stories", "show", STAFF, "story_get", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
     _command("stories", "versions-list", STAFF, "story_versions_list", LINEAGE),
@@ -148,6 +157,9 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
              **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "references-link", STAFF, "story_link_reference", {**LINEAGE, "reference": STRING, "role": ROLE},
              {"note": STRING, "citationKey": STRING}, **_STORY_NEW),
+    _command("stories", "citations-worklist", STAFF, "story_citation_worklist", LINEAGE, {"version": {"type": "integer", "minimum": 1}},
+             **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "citations-record", STAFF, "story_record_citation_check", {**LINEAGE, "body": STRING}, {"version": {"type": "integer", "minimum": 1}}, **_STORY_NEW),
     _command("stories", "references-unlink", STAFF, "story_unlink_reference", {**LINEAGE, "reference": STRING}, **_STORY_NEW),
     _command("stories", "concepts-link", STAFF, "story_link_concept", {**LINEAGE, "concept": STRING}, {"note": STRING}, **_STORY_NEW),
     _command("stories", "concepts-unlink", STAFF, "story_unlink_concept", {**LINEAGE, "concept": STRING}, **_STORY_NEW),
@@ -418,6 +430,7 @@ from .grammar import skills as _skills  # noqa: E402
 from .grammar import files as _files  # noqa: E402
 # --- remaining editorial groups (PPY-e509d3) ---
 from .grammar import ideas as _ideas  # noqa: E402
+from .grammar import topics as _topics  # noqa: E402
 from .grammar import editions as _editions  # noqa: E402
 from .grammar import videos as _videos  # noqa: E402
 from .grammar import readers as _readers  # noqa: E402
@@ -447,6 +460,7 @@ _GROUP_MODULES = (
     _search_verbs,   # verbs only (no GROUP): stories list/search, references list/search (PPY-388a28)
     _stories_extra,  # verbs only (no GROUP): stories rating suggest, confirm-rating, raise-rating-review, backfill-reference-links (PPY-e509d3)
     _ideas,
+    _topics,
     _editions,
     _videos,
     _readers,

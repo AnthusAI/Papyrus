@@ -2,7 +2,7 @@ import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import type { ITable } from "aws-cdk-lib/aws-dynamodb";
 import type { Function as LambdaFunction } from "aws-cdk-lib/aws-lambda";
 import { Stack } from "aws-cdk-lib";
-import { ADMIN_AGENT_POLICY_KEY_PATTERN } from "../../agents/admin-policy-grant";
+import { ADMIN_AGENT_POLICY_KEY_PATTERN, ADMIN_LISTS_KEY_PATTERN } from "../../agents/admin-policy-grant";
 import { allowWakeSending } from "../../agents/wake-queue";
 import { connectToSiteApi } from "../../site-api-access";
 
@@ -25,7 +25,7 @@ export const AGENT_POLICY_FUNCTION_FIELDS = [
  * the site's own wake queue.
  * A first (bootstrap) deploy leaves the tenancy models out, so with no site document tables there is nothing to wire and the function is not yet callable.
  */
-export function wireAgentPolicy(backend: any, bucketName: string, bucketArn: string, personOnlyClientIds: string[], brandId: string): void {
+export function wireAgentPolicy(backend: any, bucketName: string, bucketArn: string, personOnlyClientIds: string[], brandId: string, curationClients: { web?: string; cli?: string; mcp?: string } = {}): void {
   const lambda = backend.agentPolicy.resources.lambda as LambdaFunction;
   const tables = backend.data.resources.tables as Record<string, ITable>;
   if (tables.SiteDocument === undefined || tables.SiteDocumentVersion === undefined) return;
@@ -42,7 +42,7 @@ export function wireAgentPolicy(backend: any, bucketName: string, bucketArn: str
     }),
   );
   lambda.addToRolePolicy(
-    new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject", "s3:PutObject"], resources: [`${bucketArn}/${ADMIN_AGENT_POLICY_KEY_PATTERN}`] }),
+    new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject", "s3:PutObject"], resources: [ADMIN_AGENT_POLICY_KEY_PATTERN, ADMIN_LISTS_KEY_PATTERN].map((pattern) => `${bucketArn}/${pattern}`) }),
   );
   lambda.addToRolePolicy(
     new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucketArn}/${LISTENER_INDEX_KEY_PATTERN}`] }),
@@ -62,4 +62,9 @@ export function wireAgentPolicy(backend: any, bucketName: string, bucketArn: str
   lambda.addEnvironment("SITE_DOCUMENT_TABLE", tables.SiteDocument.tableName);
   lambda.addEnvironment("SITE_DOCUMENT_VERSION_TABLE", tables.SiteDocumentVersion.tableName);
   lambda.addEnvironment("PERSON_ONLY_CLIENT_IDS", personOnlyClientIds.join(","));
+  // The site's own sign-in clients, so a person's signed-in command line (its CLI client, when it has one) is told apart from the console's and from a connected agent's
+  // (src/papyrus_content/curation_caller.py): the CLI client counts as a person's only when the command also says a person typed it. Same names the content-actions function reads.
+  if (curationClients.web) lambda.addEnvironment("CURATION_WEB_CLIENT_ID", curationClients.web);
+  if (curationClients.cli) lambda.addEnvironment("CURATION_CLI_CLIENT_ID", curationClients.cli);
+  if (curationClients.mcp) lambda.addEnvironment("CURATION_MCP_CLIENT_ID", curationClients.mcp);
 }

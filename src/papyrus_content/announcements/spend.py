@@ -21,17 +21,21 @@ TABLE_PARAMETER_ENVIRONMENT = "PAPYRUS_MONITORING_TABLE_PARAMETER"   # the funct
 MICRO = Decimal(1_000_000)
 
 
-def scope_of(account_id: str) -> str:
-    return f"x:{account_id}"
+def scope_of(account_id: str, channel: str = "x") -> str:
+    return f"{channel}:{account_id}"
 
 
 class SpendLedger:
     """The X spend counter over the shared table. ``table`` is the monitoring table (a boto3 Table) and ``tenant_id`` the site's tenant."""
 
-    def __init__(self, table: Any, tenant_id: str, clock: Any = lambda: datetime.now(timezone.utc)) -> None:
+    def __init__(self, table: Any, tenant_id: str, clock: Any = lambda: datetime.now(timezone.utc), channel: str = "x") -> None:
         if not tenant_id:
             raise spend_ledger.SpendError("The X spend counter needs the site's tenant id: set PAPYRUS_TENANT_ID on the site's build.")
-        self.table, self.tenant_id, self.clock = table, tenant_id, clock
+        self.table, self.tenant_id, self.clock, self.channel = table, tenant_id, clock, channel
+
+    def for_channel(self, channel: str) -> "SpendLedger":
+        """The same table keeping another channel's last-send record of an account (``email:<account>``), so an account's spacing is read from its own channel's sends."""
+        return SpendLedger(self.table, self.tenant_id, self.clock, channel)
 
     def spent(self, account_id: str, start: Any) -> str | None:
         held = spend_ledger.spent_in(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id), start=start)
@@ -46,18 +50,18 @@ class SpendLedger:
 
     def last_post(self, account_id: str) -> str | None:
         """When the account last posted, or may have (``spend_ledger.last_post``): None when nothing is recorded yet, an empty string when the record says there is no post."""
-        return spend_ledger.last_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id))
+        return spend_ledger.last_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id, self.channel))
 
     def last_post_slot(self, account_id: str) -> dict | None:
-        return spend_ledger.last_post_slot(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id))
+        return spend_ledger.last_post_slot(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id, self.channel))
 
     def claim_post(self, account_id: str, *, seen: str | None, previous: str, at: str, event_id: str, pacing: dict | None = None) -> bool:
         """Record the account's post time as ``at``, only if the record still says ``seen``. False: another writer got there first."""
-        return spend_ledger.claim_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id), seen=seen, previous=previous, at=at, event_id=event_id, moment=self.clock(), pacing=pacing)
+        return spend_ledger.claim_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id, self.channel), seen=seen, previous=previous, at=at, event_id=event_id, moment=self.clock(), pacing=pacing)
 
     def release_post(self, account_id: str, event_id: str) -> bool:
         """The attempt ``event_id`` was refused, so it made no post: give its slot back."""
-        return spend_ledger.release_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id), event_id=event_id, moment=self.clock())
+        return spend_ledger.release_post(self.table, tenant_id=self.tenant_id, scope=scope_of(account_id, self.channel), event_id=event_id, moment=self.clock())
 
     def reserve_search(self, account_id: str, start: Any, maximum: Decimal, cap: Decimal, moment: datetime, *, purpose: str = "opportunities") -> str | None:
         """Atomically count the page's worst-case charge against its separate, per-cycle read allowance.

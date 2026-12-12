@@ -77,8 +77,10 @@ REFERENCE_FIELDS = (
     "sourcePublishedAt sourceUpdatedAt retrievedAt inboundCitationCount outboundCitationCount "
     "importRunId importedAt createdAt curationStatus "
     "curationStatusKey curationStatusUpdatedAt curationStatusUpdatedBy curationStatusReason curationReasonCode curationActorKind curationSectionId curationSectionUpdatedAt curationSectionUpdatedBy curationSectionActorKind curationSectionReason curationSectionDecisionRelationId curationShareable curationDelegation curationDecisionRelationId starRating starRatedAt starRatedBy newsroomFeedKey reviewedFeedKey "
-    "discoveredByMonitorId discoveryDetails discoveryRule feedStateKey feedArrivalAt predictedAcceptProbability predictionDecidedAt predictionSortKey starFeedKey captureState captureReason contentNeededKey medium evidenceLevel playlistUrl mediumFeedKey thumbnailPath publicFeedKey publicOrderKey cardImage cardSummary cardSiteName cardPageTitle updatedAt"
+    "discoveredByMonitorId discoveryDetails discoveryRule feedStateKey feedArrivalAt predictedAcceptProbability predictionDecidedAt predictionSortKey starFeedKey captureState captureReason contentNeededKey medium evidenceLevel playlistUrl mediumFeedKey thumbnailPath publicFeedKey publicOrderKey cardImage cardSummary cardSiteName cardPageTitle topicScopeKey updatedAt"
 )
+# What the topic scope index projects (amplify/data/schema.ts, PPY-bbb4d0): a scope read asks for these and nothing else, so it reads index pages and no table rows.
+TOPIC_SCOPE_FIELDS = "id lineageId versionNumber contentHash topicScopeKey sourcePublishedAt"
 REFERENCE_ATTACHMENT_FIELDS = (
     "id referenceId referenceLineageId referenceVersionNumber referenceVersionKey role sortKey storagePath "
     "sourceUri filename mediaType byteSize sha256 etag importRunId importedAt metadata"
@@ -502,6 +504,7 @@ mutation AbortModelAttachmentUpload(
 }
 """
 
+DOWNLOAD_SLOT_FIELDS = "ok attachmentId method downloadUrl storagePath mediaType byteSize expiresAt requiredHeaders"
 CREATE_MODEL_ATTACHMENT_DOWNLOAD_MUTATION = """
 mutation CreateModelAttachmentDownload($attachmentId: ID!) {
   createModelAttachmentDownload(attachmentId: $attachmentId) {
@@ -600,6 +603,12 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
         "partitionType": "ID",
         "fields": ITEM_FIELDS,
     },
+    "itemVersionsLightByLineage": {   # a Story's versions without their text (PPY-1d205c: the stage, status and when it last changed)
+        "field": "listItemsByLineageAndVersion",
+        "partitionKey": "lineageId",
+        "partitionType": "ID",
+        "fields": "id lineageId versionNumber versionState stage status title headline versionCreatedAt updatedAt",
+    },
     "itemScheduleByLineage": {
         "field": "listItemsByLineageAndVersion",
         "partitionKey": "lineageId",
@@ -675,6 +684,12 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
         "field": "listReferencesByMediumFeedAndArrival",
         "partitionKey": "mediumFeedKey",
         "fields": REFERENCE_FIELDS,
+    },
+    "referencesByTopicScopeAndSourceDate": {
+        "field": "listReferencesByTopicScopeAndSourcePublishedAt",
+        "partitionKey": "topicScopeKey",
+        "sortKey": "sourcePublishedAt",
+        "fields": TOPIC_SCOPE_FIELDS,
     },
     "referencesByContentNeededAndArrival": {
         "field": "listReferencesByContentNeededAndArrival",
@@ -954,13 +969,14 @@ MUTATIONS = {model: _model_mutations(model) for model in LIST_DEFINITIONS}
 
 # Reference, Item and NewsroomSection fields newer than some deployed sites (Stories got the same three star fields a Reference has; a section got coreConcepts). One router serves sites on different versions, so a site whose
 # schema does not have these yet is read without them instead of failing every Reference read.
+TOPIC_SCOPE_KEY_FIELD = "topicScopeKey"
 PUBLIC_REFERENCE_FIELDS = ("publicFeedKey", "publicOrderKey", "cardImage", "cardSummary", "cardSiteName", "cardPageTitle")   # the public-blocks attributes (docs/plans/public-blocks-from-indexes.md)
-NEWER_REFERENCE_FIELDS = ("starRating", "starRatedAt", "starRatedBy", "starFeedKey", "captureState", "coreConcepts", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", *PUBLIC_REFERENCE_FIELDS)
+NEWER_REFERENCE_FIELDS = ("starRating", "starRatedAt", "starRatedBy", "starFeedKey", "captureState", "coreConcepts", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, *PUBLIC_REFERENCE_FIELDS)
 _UNDEFINED_NEWER_FIELD = re.compile(r"FieldUndefined: Field '(?:" + "|".join(NEWER_REFERENCE_FIELDS) + r")' in type")
 _NEWER_FIELD_SELECTION = re.compile(r"(?<![$\w])(?:" + "|".join(NEWER_REFERENCE_FIELDS) + r")\b\s*")
 # The medium fields are derived from the address and rebuilt by `papyrus references backfill-medium`, so a write that names them to a site whose data API does
 # not have them yet is sent again without them (one router serves sites on different versions) instead of failing the Reference write.
-MEDIUM_REFERENCE_FIELDS = ("medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", *PUBLIC_REFERENCE_FIELDS)
+MEDIUM_REFERENCE_FIELDS = ("medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, *PUBLIC_REFERENCE_FIELDS)
 _UNDEFINED_MEDIUM_INPUT = re.compile(r"field name '(?:" + "|".join(MEDIUM_REFERENCE_FIELDS) + r")'")
 
 
@@ -1429,9 +1445,12 @@ class PapyrusGraphQLAuthoringClient:
         by_id = {row["id"]: row for row in rows if row.get("id")}
         return {record_id: by_id[record_id] for record_id in unique_ids if record_id in by_id}
 
-    def get_many(self, model_name: str, record_ids: list[str]) -> dict[str, dict[str, Any]]:
-        """`get_record` for many ids with the same result (`{id: row}`, a missing or foreign-tenant row left out), 25 ids to one request."""
+    def get_many(self, model_name: str, record_ids: list[str], extra_fields: str = "") -> dict[str, dict[str, Any]]:
+        """`get_record` for many ids with the same result (`{id: row}`, a missing or foreign-tenant row left out), 25 ids to one request.
+        ``extra_fields`` are further fields of the model to select with each row, as ``get_record_with_fields`` selects them for one."""
         definition = GET_DEFINITIONS[model_name]
+        if extra_fields:
+            definition = {**definition, "fields": f"{definition['fields']} {extra_fields}"}
         unique_ids = [record_id for record_id in dict.fromkeys(record_ids) if record_id]
         resolved: dict[str, dict[str, Any]] = {}
         for offset in range(0, len(unique_ids), ALIAS_BATCH_SIZE):
@@ -1794,14 +1813,30 @@ class PapyrusGraphQLAuthoringClient:
 
     def create_model_attachment_download(self, attachment_id: str) -> dict[str, Any]:
         result = self.graphql(CREATE_MODEL_ATTACHMENT_DOWNLOAD_MUTATION, {"attachmentId": attachment_id})
-        slot = result.get("createModelAttachmentDownload") or {}
-        headers = slot.get("requiredHeaders")
-        if isinstance(headers, str):
-            try:
-                slot["requiredHeaders"] = json.loads(headers)
-            except json.JSONDecodeError:
-                slot["requiredHeaders"] = {}
-        return slot
+        return _download_slot(result.get("createModelAttachmentDownload") or {})
+
+    def create_model_attachment_downloads(self, attachment_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """``create_model_attachment_download`` for many attachments (``{id: slot}``), 25 to one request: the same field, aliased, so ten downloads are one round trip."""
+        ids = [attachment_id for attachment_id in dict.fromkeys(attachment_ids) if attachment_id]
+        slots: dict[str, dict[str, Any]] = {}
+        for offset in range(0, len(ids), ALIAS_BATCH_SIZE):
+            chunk = ids[offset:offset + ALIAS_BATCH_SIZE]
+            variables = ", ".join(f"$k{index}: ID!" for index in range(len(chunk)))
+            fields = "\n".join(f"  r{index}: createModelAttachmentDownload(attachmentId: $k{index}) {{ {DOWNLOAD_SLOT_FIELDS} }}" for index in range(len(chunk)))
+            result = self.graphql(f"mutation BatchCreateModelAttachmentDownload({variables}) {{\n{fields}\n}}", {f"k{index}": value for index, value in enumerate(chunk)})
+            for index, attachment_id in enumerate(chunk):
+                slots[attachment_id] = _download_slot(result.get(f"r{index}") or {})
+        return slots
+
+
+def _download_slot(slot: dict[str, Any]) -> dict[str, Any]:
+    headers = slot.get("requiredHeaders")
+    if isinstance(headers, str):
+        try:
+            slot["requiredHeaders"] = json.loads(headers)
+        except json.JSONDecodeError:
+            slot["requiredHeaders"] = {}
+    return slot
 
 
 def create_authoring_client(tenant_id: str | None = None, *, site_tenant: bool = True) -> tuple[PapyrusGraphQLAuthoringClient, dict[str, Any]]:

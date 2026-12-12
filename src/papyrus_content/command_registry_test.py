@@ -670,7 +670,7 @@ def test_operator_write_stories_verbs_are_cli_only():
     staff = StaffReads(client=object())
     operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
     assert [verb.words for verb in operator_only] == ["stories backfill-checklists", "stories write-outline", "stories write-draft", "stories fire-triggers",
-                                                      "stories assign-research", "stories repair-versions", "stories repair-image-paths", "stories backfill-reference-links"]
+                                                      "stories assign-research", "stories repair-versions", "stories repair-image-paths", "stories backfill-reference-links", "stories link-references"]
     assert not any(_runnable(verb, staff) for verb in operator_only)
     wrapped = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE and verb.cli_function]
     assert not any(_runnable(verb, staff) for verb in wrapped)   # command-line wrappers (raise-rating-review) never run on the hosted tools
@@ -806,6 +806,10 @@ FIELD_VERB = re.compile(r"^(set|clear)-[a-z]+(-[a-z]+)*$")
 
 #: A verb outside the closed set is a real domain action no list, show or create says. Add one only with its reason here.
 DOMAIN_VERBS = {
+    "worklist": "the fact-check step's answer sheet: the sources and passages a version cites, to be answered; a read that is not a list or a show of a record",
+    "record": "check the answers of the fact-check step against the text and the sources and record the result only when every one holds: neither create nor update",
+    "members": "lists the sampled References that belong to one topic: a membership read, not a list of topics or of one kind of record",
+    "model": "Fits (or, with --dry-run, previews) a topic analysis: neither a list nor a show nor a create, and it is the plan of record's own verb (PPY-2bb2a9).",
     "adopt": "make a candidate Concept an accepted one: neither create nor approve",
     "request": "ask a person for a file the agent could not fetch: it reads and writes nothing",
     "apply": "put a chosen picture on a Story: it changes the Story, not the picture",

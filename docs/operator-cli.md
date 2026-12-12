@@ -485,6 +485,8 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories procedure show <id> [--verbose]` | Show where a Story stands in its procedure and what is next. | editorial | MCP and CLI |
 | `papyrus stories steps complete <id> --step VALUE [--state done|skipped|not_applicable] [--reason VALUE] [--note VALUE] [--evidence VALUE] [--on-instruction-of VALUE] [--quote VALUE]` | Mark one step of a Story's checklist. | editorial | MCP and CLI |
 | `papyrus stories references link <id> --reference VALUE --role consulted|cited|based_on [--note VALUE] [--citation-key VALUE]` | Link a Reference to a Story with a role. | editorial | MCP and CLI |
+| `papyrus stories citations worklist <id> [--version N]` | Print a Story's citation worklist as data. | editorial | MCP and CLI |
+| `papyrus stories citations record <id> --body TEXT [--version N]` | Check and record a Story's citation check. | editorial | MCP and CLI |
 | `papyrus stories references unlink <id> --reference VALUE` | Take a Reference link back from a Story. | editorial | MCP and CLI |
 | `papyrus stories concepts link <id> --concept VALUE [--note VALUE]` | Tag a Story with an accepted Concept. | editorial | MCP and CLI |
 | `papyrus stories concepts unlink <id> --concept VALUE` | Take a Concept tag back from a Story. | editorial | MCP and CLI |
@@ -510,7 +512,6 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories list-link-problems [--story VALUE] [--legacy-only] [--json]` | List Story links and concept tags that are not the official shape. | cli | CLI only |
 | `papyrus stories backfill-checklists [--dry-run] [--page-size N] [--stage VALUE]` | Add the procedure checklist to Stories that lack one. | operator | CLI only |
 | `papyrus stories check-lenses --story VALUE [--static VALUE] [--no-network] [--json] [--lens people|agents|search|social]` | Check a Story's audience lenses. | cli | CLI only |
-| `papyrus stories check-facts --story VALUE [--worklist-file VALUE] [--record VALUE] [--agent VALUE] [--actor-label VALUE] [--dry-run] [--json] [--version N]` | Print or record the fact-check worklist of a Story. | cli | CLI only |
 | `papyrus stories measure-text [--story VALUE] [--body TEXT] [--body-file VALUE] [--front-matter VALUE] [--front-matter-file VALUE] [--language VALUE] [--json]` | Measure a Story's text: size, structure and sourcing. | cli | CLI only |
 | `papyrus stories write-outline --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Outline a Story with the writing model. | operator | CLI only |
 | `papyrus stories write-draft --story VALUE [--direction VALUE] [--model VALUE] [--dry-run]` | Draft a Story's body with the writing model. | operator | CLI only |
@@ -532,6 +533,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories rating confirm <id> [--stars N]` | Make a Story's suggested stars your rating. | editorial | MCP and CLI |
 | `papyrus stories raise-rating-review --day VALUE [--input-file VALUE] [--dry-run]` | Raise the day's one review of suggested ratings. | cli | CLI only |
 | `papyrus stories backfill-reference-links --site VALUE [--json] [--dry-run] [--role consulted|cited|based_on]` | Link each Story to the References it used (operator backfill). | operator | CLI only |
+| `papyrus stories link-references --file VALUE [--json] [--dry-run]` | Link Stories to References in bulk, from the operator lane. | operator | CLI only |
 <!-- /generated:commands:stories -->
 
 ### assignments
@@ -775,6 +777,10 @@ Social announcements.
 | `papyrus announcements settings show` | Show the announcement settings. | editorial | MCP and CLI |
 | `papyrus announcements settings update [--mode off|dry_run|on] [--require-reviewed-source] [--require-native-image] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Change the announcement settings. | editorial | MCP and CLI |
 | `papyrus announcements settings check [--mode off|dry_run|on] [--require-reviewed-source] [--require-native-image] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
+| `papyrus announcements lists show [<list>]` | Show the site's newsletter and subscription lists. | editorial | MCP and CLI |
+| `papyrus announcements lists check <list> [--entry VALUE]` | Check a list's settings without saving them. | editorial | MCP and CLI |
+| `papyrus announcements lists update <list> --reason VALUE [--entry VALUE]` | Add a list or replace one whole. | editorial | MCP and CLI |
+| `papyrus announcements lists delete <list> --reason VALUE` | Remove a list from the site's settings. | editorial | MCP and CLI |
 | `papyrus announcements review show [--channel VALUE] [--kind VALUE] [--list VALUE]` | Show the announcement review policy. | editorial | MCP and CLI |
 | `papyrus announcements set-review --approval none|soft|hard|inherit --reason VALUE [--channel VALUE] [--kind VALUE] [--list VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Set the announcement review. | editorial | MCP and CLI |
 | `papyrus announcements set-delivery-review <delivery> --approval none|soft|hard [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Change the review of one Delivery that has not gone. | editorial | MCP and CLI |
@@ -1075,6 +1081,8 @@ Generate story ideas and export what editors decided.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
+| `papyrus ideas leads list [--limit N] [--next-token VALUE]` | List the story leads the newsroom's signals found today. | editorial | MCP and CLI |
+| `papyrus ideas leads show <id>` | Show one story lead with its References. | editorial | MCP and CLI |
 | `papyrus ideas write-digest --publication VALUE [--since VALUE] [--status VALUE] [--max-references N] [--excerpts] [--out VALUE] [--json]` | Digest recent References by section and label into a local file. | cli | CLI only |
 | `papyrus ideas generate-from-digest --publication VALUE [--digest VALUE] [--since VALUE] [--status VALUE] [--excerpts] [--max-references N] [--max N] [--store items|json] [--feedback VALUE] [--model VALUE] [--dedupe-threshold N] [--max-cost-usd N] [--story-days N] [--out VALUE] [--report VALUE] [--json]` | Write private story ideas from a digest and file them. | cli | CLI only |
 | `papyrus ideas generate-from-trends --site VALUE --snapshot VALUE [--store items|json] [--dry-run] [--max N] [--trend-config VALUE] [--exclude-host VALUE] [--model VALUE] [--dedupe-threshold N] [--max-cost-usd N] [--story-days N] [--out VALUE] [--report VALUE] [--json]` | File ideas from a weekly knowledge snapshot's trends. | cli | CLI only |
@@ -1083,6 +1091,22 @@ Generate story ideas and export what editors decided.
 | `papyrus ideas export-decisions [--out VALUE]` | Export editors' accept and decline decisions as JSON Lines. | cli | CLI only |
 | `papyrus ideas choose-for-sections [--section VALUE] [--all-sections] [--recent-section VALUE] [--recent-site VALUE] [--max-new-stories N] [--per-days N] [--again] [--model VALUE] [--dry-run] [--json]` | Select Stories for a feed or page by the site's signals. | cli | CLI only |
 <!-- /generated:commands:ideas -->
+
+### topics
+
+<!-- generated:commands:topics -->
+<!-- Generated by scripts/generate_command_docs.py from the command registry. Edit the registry, then run the script. -->
+
+Topic analyses of the References, by Section and period.
+
+| Command | What it does | Lane | Where |
+| --- | --- | --- | --- |
+| `papyrus topics model [--section VALUE] [--period week|month|quarter|year] [--from VALUE] [--to VALUE] [--sample N] [--seed VALUE] [--dry-run]` | Start a topic analysis of a scope and period, or preview it. | editorial | MCP and CLI |
+| `papyrus topics list [--run VALUE] [--section VALUE] [--period week|month|quarter|year] [--from VALUE] [--to VALUE] [--sample N] [--seed VALUE] [--uncovered]` | List an analysis's topics with counts, direction and examples. | editorial | MCP and CLI |
+| `papyrus topics show <id> [--run VALUE] [--section VALUE] [--period week|month|quarter|year] [--from VALUE] [--to VALUE] [--sample N] [--seed VALUE]` | Show one topic: keywords, trend window and example References. | editorial | MCP and CLI |
+| `papyrus topics members <id> [--run VALUE] [--section VALUE] [--period week|month|quarter|year] [--from VALUE] [--to VALUE] [--sample N] [--seed VALUE] [--limit N] [--next-token VALUE]` | List the sampled References that belong to one topic. | editorial | MCP and CLI |
+| `papyrus topics fit --run VALUE` | Fit a recorded topic analysis by hand. | operator | CLI only |
+<!-- /generated:commands:topics -->
 
 ### editions
 

@@ -15,12 +15,16 @@ from papyrus_content.announcements.delivery_versions import Versions
 from papyrus_content.announcements.fakes import StoryRecordsBackend
 from papyrus_content.announcements.link_reads import StoryRef
 from papyrus_content.announcements.records import announcement_id, story_published_key
+from papyrus_content.announcements.eligibility import load_story
 from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles
 from papyrus_content.announcements.review_policy import ReviewChoice
+from papyrus_content import story_address
 from papyrus_content.images.handlers import Caller, execute
 
 NOW, LATER = "2026-12-09T10:00:00Z", "2026-12-14T14:00:00Z"
 ORIGIN = "https://machines.example"
+#: The site's URL settings as the deploy hands them over (``SITE_URLS_JSON``): clean addresses at the root, so the Story "live" is at /live.
+URLS = json.dumps({"style": "clean"})
 BODY = """## One
 
 ::image{src="assets/a/one.png" alt="A box with a secret inside"}
@@ -41,10 +45,11 @@ class World:
         self.deliveries = Deliveries(self.backend, self.files)
         self.announcements = Announcements(self.backend, self.deliveries)
         self.backend.add_story("live", stars=stars, published=published, body=BODY, summary="A secret.")
-        self.handlers = edit_handlers.signed_in_handlers(client_factory=lambda: self.backend, files=self.files, clock=lambda: NOW, sitemap=self.backend.sitemap())
-        self.environ = {"SITE_ORIGIN": ORIGIN}
+        self.environ = {"SITE_ORIGIN": ORIGIN, "SITE_URLS_JSON": URLS}
+        self.handlers = edit_handlers.signed_in_handlers(client_factory=lambda: self.backend, files=self.files, clock=lambda: NOW,
+                                                         stories=lambda client, lineage: load_story(client, lineage, addresses=story_address.from_environment(self.environ)))
         self.handlers["announcements_thread_start"] = lambda arguments, caller: edit_handlers.thread_start(self.backend, arguments, caller, None, self.files, NOW, account=lambda client: "mom",
-                                                                                                           environ=self.environ, sitemap=self.backend.sitemap())
+                                                                                                           environ=self.environ)
 
     def start(self, **arguments):
         return execute("announcements_thread_start", {"story": "live", **arguments}, PERSON, self.handlers)
@@ -170,3 +175,12 @@ def test_every_state_a_single_post_has_not_gone_in_can_be_replaced(monkeypatch, 
     world.machine_post(state)
     made(world)
     assert len(world.live()) == 1 and world.live()[0]["draftedBy"] == "human"
+
+
+def test_the_write_door_says_when_it_cannot_read_the_publications_review():
+    """A thread of a published Story is released under the site's policy, read from the site store; a function not told where it is says so (PPY-e05b8a)."""
+    from papyrus_content.images.handlers import ImageOperationError
+
+    for environ in ({}, {"PAPYRUS_SITE_BUCKET": "bucket"}, {"PAPYRUS_TENANT_ID": "tenant"}):
+        with pytest.raises(ImageOperationError, match="cannot be read here"):
+            edit_handlers._publication_policy(object(), environ)

@@ -36,6 +36,7 @@ from papyrus_content.announcements.link_reads import StoryRef
 from papyrus_content.announcements.records import EMAIL, RecordError
 from papyrus_content.announcements.x_announce import XAnnouncer, XServices
 from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
+from papyrus_content import story_address
 
 from .alert_text import alert_drafter, alert_facts
 from .announce import STORY_PUBLISHED, Candidate, Drafter, Result
@@ -175,7 +176,8 @@ def default_services(environ: Mapping[str, str]) -> Services:
 
     from papyrus_content.announcements.deliveries import Deliveries
     from papyrus_content.announcements.eligibility import load_story
-    from papyrus_content.announcements.handlers import ORIGIN_ENV, STYLE_ENV, Functions, x_services
+    from papyrus_content.announcements.handlers import ORIGIN_ENV, Functions, x_services
+    from papyrus_content.story_address import from_environment
     from papyrus_content.announcements.intake import ChecklistReviewStamps
 
     def origin() -> str:
@@ -184,7 +186,7 @@ def default_services(environ: Mapping[str, str]) -> Services:
             raise StoryWakeError(f"Set {ORIGIN_ENV} to the site's public address so the alert can link to the Story.")
         return value
 
-    draft = alert_drafter(lambda lineage: load_story(client, lineage, item_url_style=environ.get(STYLE_ENV, "html")), origin)
+    draft = alert_drafter(lambda lineage: load_story(client, lineage, addresses=from_environment(environ)), origin)
     functions = Functions(client)
     # Every Delivery this run writes sets its follow-up timer, so a Delivery that may not go yet (its edit window, its review) is sent at its time with nobody looking (deliver_due.py).
     deliveries = Deliveries(client, timers=site_delivery_timers(environ, client))
@@ -217,6 +219,8 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     from papyrus_content.announcements.x_runner import SpendControl
     from papyrus_content.announcements.email_channel import CaducusEmail
     from papyrus_content.announcements.email_delivery import send_due_email
+    from papyrus_content.announcements.records import EMAIL
+    from .quiet_hours import latest_quiet_end
     from papyrus_content.notifications.runtime import build_runtime
 
     functions = functions or Functions(client)
@@ -227,11 +231,12 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     # Email goes to Caducus through the router and delivery log of the site's own notifications function; a site without its email queue has no email channel.
     email = CaducusEmail(wired.router, wired.log, wired.settings.site_id, alert_facts, lists=lists()) if wired is not None else None
     send_args = {"site_origin": (environ.get("SITE_ORIGIN") or "").strip(),
-                 "item_url_style": environ.get("ITEM_URL_STYLE", "html"),
+                 "addresses": story_address.from_environment(environ),
                  "fetch_page": fetch_page, "fetch_image": fetch_image, "fetch_sitemap": fetch_sitemap}
     if story_loader is not None:
         send_args["story_loader"] = story_loader
-    return (lambda now: send_due(deliveries, announcements, control, broadcaster, now, **send_args)), (lambda now: send_due_email(deliveries, email, now))
+    return (lambda now: send_due(deliveries, announcements, control, broadcaster, now, **send_args)), (lambda now: send_due_email(deliveries, email, now, settings=functions.read, posts=control.ledger.for_channel(EMAIL),
+                                                                                                   quiet_until=lambda row, moment: latest_quiet_end(lists(), row.get("audience") or (), moment)))
 
 
 def remote_broadcaster(environ: Mapping[str, str]) -> Any:

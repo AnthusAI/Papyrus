@@ -336,6 +336,7 @@ def _site_store_for(client):
 
 def _policy_function_sender(client):
     def send(request: dict) -> dict:
+        request = {"actorKind": actor_kind(), **request}   # the function admits a CLI token only when a person typed the command (actor_identity.actor_kind)
         answer = client.graphql("mutation AgentPolicyChange($input: AWSJSON) { agentPolicyChange(input: $input) }", {"input": json.dumps(request)})["agentPolicyChange"]
         return json.loads(answer) if isinstance(answer, str) else answer
 
@@ -351,6 +352,17 @@ def _policy_store_for_site(client):
     if user_auth_requested():
         return RemoteAgentPolicyStore(site_store, _policy_function_sender(client))
     return AgentPolicyStore(site_store)
+
+
+def list_settings_store_for_site(client):
+    """The site's list settings: read from the site store, and on the signed-in lane every change sent to the site's agent-policy function, which writes with its own role."""
+    from papyrus_content.list_cadence.store import ListSettingsStore, RemoteListSettingsStore
+    from papyrus_content.user_auth_mode import user_auth_requested
+
+    site_store = _site_store_for(client)
+    if user_auth_requested():
+        return RemoteListSettingsStore(site_store, _policy_function_sender(client))
+    return ListSettingsStore(site_store)
 
 
 def _lists_for_site(client, site_store_for=None) -> dict:
@@ -402,7 +414,7 @@ def set_rung_command(argv: list[str], stdout: TextIO | None = None, client_facto
             return refuse(f"Give {flag}.", path=flag)
     from papyrus_content.agent_policy import PolicyError, set_rung
     from papyrus_content.images.handlers import Caller
-    from papyrus_content.images.profile_handlers import identify
+    from papyrus_content.images.profile_handlers import identify_with_operator as identify
 
     try:
         site_folder = Path(values["--dir"]) if "--dir" in values else Path(release.SITE_FOLDER)
@@ -530,7 +542,7 @@ def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_fac
     from papyrus_content.agent_policy import PolicyError
     from papyrus_content.agent_policy.console_budget import change_budget
     from papyrus_content.images.handlers import Caller
-    from papyrus_content.images.profile_handlers import identify
+    from papyrus_content.images.profile_handlers import identify_with_operator as identify
 
     try:
         client = (client_factory or _client)()
@@ -574,7 +586,7 @@ def set_run_budget(values: dict[str, str], apply: bool, finish, refuse, *, clien
     responsibility = values["--agent"].strip()
     from papyrus_content.agent_policy import PolicyError
     from papyrus_content.images.handlers import Caller
-    from papyrus_content.images.profile_handlers import identify
+    from papyrus_content.images.profile_handlers import identify_with_operator as identify
 
     try:
         client = (client_factory or _client)()

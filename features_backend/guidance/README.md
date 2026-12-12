@@ -18,3 +18,5 @@ Guide: `papyrus guide getting-started`
 - [A refusal's usage line says how to fix what was refused](refusal-usage-says-how-to-fix.feature)
 - [A hint names only what the caller's connection runs](hints-follow-the-surface.feature)
 - [An approval-required refusal says who decides and how to see the answer](approval-required-hints.feature)
+- [Reading the story leads says what to read next](ideas-lead-hints.feature)
+- [Reading a topic says what to do about it](topic-hints.feature)

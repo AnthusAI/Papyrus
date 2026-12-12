@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "886924c4-6c12-4e05-9640-e199768fd41a",
+  "issue_id": "PPY-5773469e-88e0-45da-92b8-dd1fbd83eec4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T12:23:45.848Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Amplify main build fails when the backend deploy runs over one hour: build and GitHub deploy credentials expire at 60 minutes",
+    "description": "A cloud site whose backend deploy runs longer than one hour fails the main build even though the deploy itself succeeds, because the AWS credentials of two separate roles expire at 60 minutes. Related to PPY-d387b9 (a large backend release is never killed by the build timeout): the 120-minute build timeout cannot be used past 60 minutes.\n\nEvidence (p.apyr.us, Amplify app p-apyr-us-cms, main, Papyrus 5.144.0 stage, merge of AnthusAI/p.apyr.us#124 at f3c774b, 2026-12-12):\n- Amplify job 128 started 08:56 UTC. The backend deploy (`ampx pipeline-deploy`, the index backfill of the 5.111-era index stage) printed \"Deployment completed in 3581.48 seconds\" at 10:02:12 and every CloudFormation stack was UPDATE_COMPLETE. The very next command, `npx ampx generate outputs`, failed: \"[CredentialsError] Unable to get backend outputs due to invalid credentials. Caused by: [Error] The security token included in the request is expired\". Build failed at 10:02:13; the 120-minute build timeout (cms.buildTimeoutMinutes) was nowhere near.\n- The GitHub \"deploy / deploy\" job (reusable workflow .github/workflows/amplify-deploy.yml) failed independently at 09:56:33, 63 minutes after it started: `aws amplify get-job` returned ExpiredTokenException while polling \"job 128: RUNNING\". Its role, `${siteId}-github-deploy`, has maxSessionDuration 1 hour (infra/amplify-app-shell/lib/amplify-app-shell.ts, GithubDeployRole) and configure-aws-credentials is called without a longer duration.\n- Re-running the failed GitHub job started job 129, which found nothing to deploy and SUCCEEDED, so the data was fine; only the credentials were the problem.\n\nFix options:\n1. Lengthen the sessions. Raise maxSessionDuration on GithubDeployRole (and any other role that polls a long job) and pass role-duration-seconds to configure-aws-credentials in amplify-deploy.yml, sized from cms.buildTimeoutMinutes. Confirm what session length Amplify gives the build's own service role (it may be fixed, which would make option 2 necessary for the build).\n2. Do not depend on credentials fetched before the long step. In the poll loop of amplify-deploy.yml, re-assume the role when get-job returns ExpiredToken (or every 45 minutes). In the build specs (infra/amplify-app-shell/lib/build-specs.ts), run `ampx generate outputs` before the long `pipeline-deploy`, or split the deploy and the outputs/Next build into steps that each fetch credentials, so a deploy that ran an hour leaves later steps with a fresh session.\n\nEither way, have the staged-bump tool (bump_consumer.py) warn when a stage's backfill is expected to exceed 55 minutes.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "Sonnet 5.5",
+      "name": "Claude Code"
+    }
+  }
+}

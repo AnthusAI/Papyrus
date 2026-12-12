@@ -1,6 +1,6 @@
 ---
 name: citation-check
-description: Do the Fact-check step of a Papyrus Story — for every citation, confirm the source exists, quote the line that supports the sentence citing it, and swap in the most primary source available — then record it with `papyrus stories check-facts --record` (command line only), which proves the quotes and closes the publish gate. Use when `papyrus stories procedure show` names `fact_check`, when someone asks to fact-check, source-check or verify a draft's citations, or before handing any draft to an editor to publish.
+description: Do the Fact-check step of a Papyrus Story — for every citation, confirm the source exists, quote the line that supports the sentence citing it, and swap in the most primary source available — then record it with `papyrus stories citations record`, which proves the quotes and closes the publish gate. Use when `papyrus stories procedure show` names `fact_check`, when someone asks to fact-check, source-check or verify a draft's citations, or before handing any draft to an editor to publish.
 metadata:
   audience: editor
 ---
@@ -22,10 +22,10 @@ A Story cites a source in either of two ways, and both are checked: a `[@key]` m
 ## Steps
 
 1. `papyrus stories procedure show LINEAGE` shows whether `fact_check` is open. Pull the version you are checking (`papyrus stories versions list`, then `stories export-files --version N` if the current one is not the one to publish).
-2. Get the worklist: `papyrus stories check-facts --story LINEAGE --worklist-file answers.yaml` (command line only).
+2. Get the worklist: `papyrus stories citations worklist LINEAGE` (it is data: the version, a digest of its text, each source and each cited passage).
 3. Read every source and fix the draft before answering: rewrite or cut unsupported claims, swap in primary sources (in the front matter `citations`, or in the inline link's address), and save the new version with `stories save-revision`. Every edit makes a new version, so get a fresh worklist after the last edit and fill that one in.
-4. Fill in each source: `exists: confirmed`, `sourceKind`, `primary: true|false`, and `primarySearch` for any source that is not primary. Fill in each passage's `support.KEY` with the exact line. A site that will not give its text to a program (paywall, bot block, a PDF behind a form) needs its text saved from a browser to a file beside the answers, named in `sourceTextFile`.
-5. Dry run, then record: `papyrus stories check-facts --story LINEAGE --record answers.yaml --agent "YOUR NAME" --dry-run` (command line only), fix every `finding` row, and run it again without `--dry-run`. The step closes with your quotes in its note.
+4. Fill in each source: `exists: confirmed`, `sourceKind`, `primary: true|false`, and `primarySearch` for any source that is not primary. Fill in each passage's `support.KEY` with the exact line. A site that will not give its text to a program (paywall, bot block, a PDF behind a form) needs its text copied from a browser into that source's answers as `sourceText`.
+5. Record: `papyrus stories citations record LINEAGE` with the filled-in answers as its body (on the command line `--body-file answers.yaml`). Every finding is listed and nothing is recorded until none is left: fix each and record again. The step closes by you, with your quotes in its note.
 
 ## Rules
 
