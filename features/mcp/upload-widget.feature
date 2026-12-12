@@ -1,7 +1,7 @@
 Feature: A person adds a picture from the MCP App
   A person who is asked for a picture drops it into the app's upload view. The view takes a slot with the same commands as the command line, sends the bytes straight to the
   slot's address on the site's storage host, and gives the agent the candidate's id. A host that cannot take the upload is told so, with the command line to use instead.
-  (PPY-c08b0b; the command that opens the view is not built yet.)
+  The agent opens the view with files request.
 
   Scenario: A person uploads a picture and the agent gets its candidate
     Given the upload view is open for a Story's cover

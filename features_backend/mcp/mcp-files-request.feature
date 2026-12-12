@@ -1,7 +1,7 @@
 Feature: An agent that could not fetch a file asks the person for it
   When an agent cannot fetch a picture (behind a sign-in, on the person's computer, in a chat attachment) it runs files request instead of asking for a workaround. The command
   reads and writes nothing and takes no upload slot. In a host that draws the Papyrus app the result is the upload view; anywhere else the answer is the one line the person
-  runs on the command line. Only pictures are accepted so far. (PPY-c08b0b)
+  runs on the command line. Only pictures are accepted so far.
 
   Scenario: A staff caller gets the upload view for a Story's picture
     Given an editor connected to a site with MCP
