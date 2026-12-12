@@ -73,7 +73,7 @@ STEPS: tuple[Step, ...] = (
          "A person can save their own with papyrus stories save-revision. A later version counts as the draft."),
     Step("draft", "copywriting", "Copywriter", "Write the draft",
          "papyrus stories write-draft --story {story}", LIVE, False,
-         "A version newer than the outline; a person can save their own with papyrus stories save-revision. Share a review link: after each save, show the editor the console link of the exact version (the console row of stories save-revision, or papyrus links --story LINEAGE --version N on the command line), before asking for anything."),
+         "A version newer than the outline; a person can save their own with papyrus stories save-revision. Share a review link: after each save, show the editor the Story's console link, which opens its current version (the story console row of stories save-revision, or papyrus links --story LINEAGE on the command line), before asking for anything."),
     Step("fact_check", "copywriting", "Fact-check agent", "Fact-check the draft",
          "papyrus stories check-facts --story {story}", LIVE, False,
          "Every citation, by an agent following the citation-check skill (papyrus skills show citation-check), proved by code: confirm each cited source exists, quote the line in it that "
@@ -84,7 +84,7 @@ STEPS: tuple[Step, ...] = (
          versioned=True),
     Step("copy_edit", "copywriting", "Copywriter with Humanus", "Copy-edit the draft",
          "papyrus guidelines versions check --item <current version id>", LIVE, False,
-         "A finished editorial check of the current version with no error-level violation. Share a review link: show the editor the console link of the version you checked (and of any version the copy edit saves) before asking to publish.",
+         "A finished editorial check of the current version with no error-level violation. Share a review link: show the editor the Story's console link, which opens its current version, before asking to publish.",
          versioned=True),
     Step("editor_review", "copywriting", "Editor agent", "Editor review", "", OFF, False,
          "Off: needs the editor_review.tac procedure, which no site has on."),

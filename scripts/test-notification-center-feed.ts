@@ -300,7 +300,7 @@ const scenarios: Record<string, () => Promise<void>> = {
       const read = await pane.innerText();
       for (const expected of ["Sparse attention goes open", "A new quantisation paper challenges 4-bit defaults", "Eight new models this week", "2 of 3 still in the Idea column", "Declined: spiked", "from Idea pipeline"]) assert.ok(read.includes(expected), `detail shows: ${expected}`);
       assert.equal(await pane.locator("[data-idea-batch-idea]").count(), 3);
-      assert.equal(await pane.locator('[data-idea-batch-idea="idea-1"] a').getAttribute("href"), "/newsroom/articles/idea-1", "each idea opens its story");
+      assert.equal(await pane.locator('[data-idea-batch-idea="idea-1"] a').getAttribute("href"), "/newsroom/stories/5efb3ae2", "each idea opens its story");
       assert.equal(await pane.locator("[data-idea-batch-open]").getAttribute("href"), "/newsroom/work");
       assert.equal(await pane.locator("[data-needs-me-decision]").count(), 0, "no decision panel: the board decides");
       assert.equal(await pane.getByLabel("Why? (optional)").count(), 0, "and no Why box");
@@ -342,7 +342,7 @@ const scenarios: Record<string, () => Promise<void>> = {
       assert.equal(await pane.locator("[data-review-choice]").count(), 0, "neither has the detail");
       assert.equal(await pane.locator("[data-rating-row]").count(), 3);
       const slow = pane.locator('[data-rating-row="story-a"]');
-      assert.equal(await slow.locator("[data-rating-row-title]").getAttribute("href"), "/newsroom/articles/story-a", "the title opens the Story");
+      assert.equal(await slow.locator("[data-rating-row-title]").getAttribute("href"), "/newsroom/stories/0c8b9f6b", "the title opens the Story");
       for (const expected of ["4 stars suggested", "Why: Better sourced than the usual Story.", "Use 4 stars", "Other stars", "Leave it"]) assert.ok((await slow.innerText()).includes(expected), `the row shows: ${expected}`);
       assert.ok((await pane.locator('[data-rating-row="story-c"]').innerText()).includes("Five-star candidate"), "a five-star candidate says so");
 

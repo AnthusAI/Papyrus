@@ -109,6 +109,9 @@ export type ContentItemVersionRecord = ScheduleFields & {
   headline?: string | null;
   deck?: string | null;
   metadata?: unknown;
+  /** The row's language and its language group (the primary Story's lineage, tenant-prefixed on a shared backend): a translation's newsroom address names both. */
+  language?: string | null;
+  languageGroupId?: string | null;
   slug: string;
   section?: string | null;
   updatedAt?: string | null;

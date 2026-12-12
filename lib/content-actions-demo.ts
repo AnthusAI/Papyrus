@@ -1,5 +1,6 @@
 import { ContentActionFailure } from "./content-actions-client";
 import { siteStoryTypes, typeForNewStory } from "./site-story-types";
+import { storyNewsroomPath } from "./story-newsroom-address";
 import { isLocalPreviewEnabled } from "./local-preview";
 import type {
   DeriveMarkusInput,
@@ -23,7 +24,7 @@ import {
   demoContentHash,
   type DemoArticleRecord,
 } from "./newsroom-demo-articles";
-import { createLocalPreviewEditableArticle, lineageForPreviewVersion, localPreviewScheduleFields, localPreviewSuggestedTime, recordLocalPreviewDesk, recordLocalPreviewVersion, setLocalPreviewSchedule } from "./local-preview-seed";
+import { createLocalPreviewEditableArticle, lineageForPreviewVersion, localPreviewScheduleFields, localPreviewSuggestedTime, recordLocalPreviewDesk, recordLocalPreviewVersion, setLocalPreviewSchedule, recordLocalPreviewStory } from "./local-preview-seed";
 import { createDemoAnnouncementsDoor } from "./announcements-demo";
 import { UNRATED_NOTE, scheduleFromFields } from "./story-schedule";
 import { LOCAL_PREVIEW_TIME_ZONE } from "./schedule-zone";
@@ -184,6 +185,7 @@ export function createDemoArticlesBackend(): ArticlesBackend {
           ]);
         }
         const id = existing?.id ?? `demo-article-new-${(created += 1)}`;
+        if (!existing) recordLocalPreviewStory(id);
         const title = titleFromYaml(input.frontMatterYaml, input.slug);
         const frontMatterYaml = input.frontMatterYaml ?? "";
         const record: DemoArticleRecord = {
@@ -290,6 +292,7 @@ export function createDemoArticlesBackend(): ArticlesBackend {
           contentHash: demoContentHash(frontMatterYaml, bodyMarkus), publishedContentHash: null, versionNumber: null, everPublished: false, updatedAt: new Date().toISOString(),
         });
         storiesFromReference.set(input.referenceId, [...already, id]);
+        recordLocalPreviewStory(id);
         return { ok: true, created: true, itemId: id, lineageId: id, title: hint.title, itemType: input.itemType ?? typeForNewStory(), stage: "copywriting", summary: summaryState, image: hint.imageUrl ? "seeded" : "none", imageCredit: hint.imageUrl && hint.site ? `Image: ${hint.site}` : null };
       },
       async unpublishItem(id: string): Promise<UnpublishItemResult> {
@@ -321,9 +324,11 @@ export function createDemoArticlesBackend(): ArticlesBackend {
     async loadArticle(id: string): Promise<EditableArticle> {
       loadPreviewRecord(id);
       const record = requireRecord(id);
+      const lineageId = createLocalPreviewEditableArticle(record.id)?.lineageId ?? lineageForPreviewVersion(record.id) ?? record.id;   // a Story made here: its first version's id is its lineage
       return {
         id: record.id,
-        lineageId: createLocalPreviewEditableArticle(record.id)?.lineageId ?? lineageForPreviewVersion(record.id),
+        lineageId,
+        newsroomPath: storyNewsroomPath({ lineageId }),
         type: record.type,
         section: record.section,
         slug: record.slug,

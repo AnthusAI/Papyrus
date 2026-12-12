@@ -89,7 +89,7 @@ function Board() {
           onColumnNearEnd={(columnKey) => { window.nearEndCalls.push({ columnKey, loadedCount }); if (mode === "long") setLoadedCount((count) => Math.min(versions.length, count + LONG_PAGE_SIZE)); }} issues={issues} config={config} query={{ type: contentItemBoardType() }} view="board" initialScroll="start"
           selectedIssueId={selected} detailOpen={Boolean(issue)} onSelectIssue={(item) => setSelected(item.id)} ariaLabel="Stories" />}
         {issue && <IssueDetailPanel issue={issue} onClose={() => setSelected(null)} fields={[]}>
-          <NewsroomArticleEditor key={issue.id} articleId={decodeURIComponent(issue.href.split("/").pop() ?? "")} demo embedded />
+          <NewsroomArticleEditor key={issue.id} articleId={issue.versionId ?? ""} demo embedded />
         </IssueDetailPanel>}
       </div>
     </div></IssueIdFormatProvider></main></div>

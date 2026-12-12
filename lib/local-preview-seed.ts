@@ -1,4 +1,5 @@
 import type { AssignmentRecord, MessageRecord, ReferenceRecord, SemanticRelationRecord } from "./category-repository";
+import { storyNewsroomPath } from "./story-newsroom-address";
 import { SHADOW_AGREEMENT_SCHEMA, type ShadowAgreement } from "./cyclotron-suggestions";
 import type { EditableArticle } from "./newsroom-articles";
 import type { MediaAssetRecord } from "./newsroom-media";
@@ -418,6 +419,7 @@ export function createLocalPreviewEditableArticle(id: string): EditableArticle |
     everPublished: version.status === "published",
     starRating: version.starRating ?? null,
     starSuggestion: version.starRating ? null : PREVIEW_STORY_SUGGESTIONS[version.lineageId] ?? null,
+    newsroomPath: storyNewsroomPath(version),
   };
 }
 
@@ -432,6 +434,18 @@ const previewLineageByVersionId = new Map<string, string>();
 export function recordLocalPreviewVersion(lineageId: string, version: TrailVersion): void {
   previewSavedVersions.set(lineageId, [version, ...(previewSavedVersions.get(lineageId) ?? [])]);
   previewLineageByVersionId.set(version.id, lineageId);
+}
+
+const previewCreatedStories = new Set<string>();
+
+/** A Story the local preview made this session (its first version's id is its lineage), so its newsroom address opens it. */
+export function recordLocalPreviewStory(lineageId: string): void {
+  previewCreatedStories.add(lineageId);
+}
+
+/** The lineages the local preview made this session. */
+export function localPreviewCreatedStories(): string[] {
+  return [...previewCreatedStories];
 }
 
 export function lineageForPreviewVersion(versionId: string): string | null {

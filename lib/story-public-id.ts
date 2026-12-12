@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { Sha256 } from "@aws-crypto/sha256-js";
 
 /**
  * The public id of a Story: the short, stable address segment of a site whose Stories live at `/<type base>/<id>/<slug>/`.
@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
  * Computed, never stored: the first eight hex characters of the SHA-256 of the Story's language group (the primary Story's lineage id; a Story of its own is its own
  * group), or of its lineage when the row has no group. Every version of a Story and every translation shares it. A person may pin another with `metadata.publicId`
  * (exactly 8 lowercase hex characters, the one length the edge routes). `src/papyrus_content/story_public_id.py` is the Python twin; scripts/fixtures/story-public-id-cases.json holds the cases both run.
- * Server side only (node:crypto).
+ * Runs in the browser and on the server alike (a synchronous SHA-256 from @aws-crypto/sha256-js), so the console builds newsroom links with it.
  */
 export const PUBLIC_ID_LENGTH = 8;
 const OVERRIDE_SHAPE = /^[0-9a-f]{8}$/;
@@ -26,10 +26,17 @@ export function computedPublicId(groupOrLineageId: string): string {
   if (!groupOrLineageId) {
     throw new PublicIdError("A Story's public id comes from its language group or lineage id, and this Story has neither.");
   }
-  return createHash("sha256").update(groupOrLineageId, "utf8").digest("hex").slice(0, PUBLIC_ID_LENGTH);
+  const hash = new Sha256();
+  hash.update(new TextEncoder().encode(groupOrLineageId));
+  return Array.from(hash.digestSync(), (byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, PUBLIC_ID_LENGTH);
 }
 
 /** `metadata.publicId` when it is set, validated; null when it is not. */
+/** Whether a text is a public id as the newsroom and the edge read it: exactly 8 lowercase hex characters. */
+export function isPublicId(value: string | null | undefined): boolean {
+  return OVERRIDE_SHAPE.test(value ?? "");
+}
+
 export function checkedOverride(value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null;
   const text = String(value);
