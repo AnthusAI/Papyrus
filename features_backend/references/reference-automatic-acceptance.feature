@@ -1,69 +1,78 @@
 @backend @reference-automatic-acceptance
-Feature: A confident prediction nobody voted on is accepted automatically, once the editors' usual time has passed
+Feature: A confident prediction nobody voted on is accepted automatically, on a bar that slides down as editors curate
   A monitor delivers each Reference as pending, with the Cyclotron's verdict: a label and how sure it is. Editors Accept or Reject, but
-  not everything gets a vote. Every few minutes the monitoring router looks at each publication's pending References and accepts one
-  by itself when three things are true. The Cyclotron's verdict is the publication's positive label. The Cyclotron is at least as sure
-  as a threshold learned from this publication's own editors: the smallest confidence at which the editors' votes on positive verdicts
-  show, with 95 percent statistical confidence (the Wilson lower bound), an accept rate at or above the target precision, 90 percent by
-  default. And nobody voted for as long as the editors normally take, learned from this publication's own vote latency: the time from
-  delivery to the vote, at the 90th percentile by default. There are no fixed numbers in it. With too few votes, or votes that
-  disagree, no threshold qualifies and nothing is accepted; the reason goes into one JSON log line per publication per run. The
-  feature is on for every publication unless its router configuration says "autoAccept": {"enabled": false}. An automatic acceptance
-  is written like an editor's accept, except that its actor is "auto:cyclotron", so the router never sends it to the Cyclotron as an
-  editor's label, and its reason says what it rested on. An editor can still Reject or re-Accept it; that is an ordinary vote. A
-  Reference an editor has touched is never changed. The Cyclotron is a fake in these scenarios and nothing touches production.
+  not everything gets a vote. Every hour the automatic acceptance looks at each publication's pending References and accepts one by
+  itself when three things are true. The Cyclotron's verdict is the publication's positive label. The Cyclotron is at least as sure as
+  the bar. And nobody voted for as long as the editors normally take, learned from this publication's own vote latency (the 90th
+  percentile by default), which is zero while no editor has voted. The bar is a sliding scale driven by how much the editors have
+  curated, not by whether they agreed: with no editor votes on positive verdicts it is the start bar, 0.98 by default, and every human
+  vote, accepted or rejected, slides it down along a smooth curve toward the floor bar, 0.85 by default, the gap halving every 75 votes
+  by default. It never rises. Wrong acceptances early on are expected; an editor's Reject is how the Cyclotron gets more accurate, and the
+  bar does not punish it. Every site uses this one rule; only the three curve settings and the wait quantile are per site. The feature is
+  on for every publication unless its router configuration says "autoAccept": {"enabled": false}. An automatic acceptance is written
+  like an editor's accept, except that its actor is "auto:cyclotron", so the router never sends it to the Cyclotron as an editor's label,
+  and its reason says what it rested on. An editor can still Reject or re-Accept it; that is an ordinary vote. A Reference an editor has
+  touched is never changed. The Cyclotron is a fake in these scenarios and nothing touches production.
 
   Background:
     Given a router with the publication "anth-us" and no autoAccept setting
 
-  Scenario: A publication with no autoAccept setting accepts a confident unvoted item once its votes qualify
+  Scenario: With no votes, only a very confident verdict is accepted, and a site with no editor latency waits zero
+    Given a pending Reference delivered 1 day ago that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference is accepted by "auto:cyclotron"
+    And the log line for "anth-us" says status "ran", 0 votes, bar 0.98, candidates 1 and accepted 1
+    And the log line has no learned delay
+    And its reason names the 99.0% confidence, the bar 98.0% and 0 votes
+
+  Scenario: With no votes, a verdict below the start bar stays pending
+    Given a pending Reference delivered 1 day ago that the Cyclotron judged relevant with 95% confidence
+    When the router runs its automatic acceptance
+    Then the Reference stays pending
+    And the log line for "anth-us" says status "ran", 0 votes, bar 0.98, candidates 0 and accepted 0
+
+  Scenario: Confirming votes lower the bar
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
     And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 95% confidence
     When the router runs its automatic acceptance
     Then the Reference is accepted by "auto:cyclotron"
-    And its reason names the 95% confidence, the 90% threshold, the 40 votes and the 2 day delay
-    And the log line for "anth-us" says status "ran", threshold 0.9, candidates 1 and accepted 1
+    And the log line for "anth-us" says status "ran", 40 votes, bar 0.94, candidates 1 and accepted 1
+    And its reason names the 95.0% confidence, the bar 94.0% and 40 votes
+    And its reason names the 2.0 days delay
+
+  Scenario: More curation means a lower bar
+    Given the editors accepted 150 References the Cyclotron was 90% sure were relevant, each within 2 days
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 89% confidence
+    When the router runs its automatic acceptance
+    Then the Reference is accepted by "auto:cyclotron"
+    And the log line for "anth-us" says status "ran", 150 votes, bar 0.88, candidates 1 and accepted 1
+
+  Scenario: Rejections never raise the bar
+    Given the editors rejected 150 References the Cyclotron was 90% sure were relevant, each within 2 days
+    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 89% confidence
+    When the router runs its automatic acceptance
+    Then the Reference is accepted by "auto:cyclotron"
+    And the log line for "anth-us" says status "ran", 150 votes, bar 0.88, candidates 1 and accepted 1
 
   Scenario: Nothing is accepted before the editors' usual time has passed
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
     And a pending Reference delivered 1 day ago that the Cyclotron judged relevant with 95% confidence
     When the router runs its automatic acceptance
     Then the Reference stays pending
-    And the log line for "anth-us" says status "ran", threshold 0.9, candidates 0 and accepted 0
+    And the log line for "anth-us" says status "ran", 40 votes, bar 0.94, candidates 0 and accepted 0
 
-  Scenario: A prediction below the learned threshold stays pending
+  Scenario: A prediction below the bar stays pending
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
     And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 70% confidence
     When the router runs its automatic acceptance
     Then the Reference stays pending
-    And the log line for "anth-us" says status "ran", threshold 0.9, candidates 0 and accepted 0
+    And the log line for "anth-us" says status "ran", 40 votes, bar 0.94, candidates 0 and accepted 0
 
   Scenario: A prediction that the item is not relevant is never accepted
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
     And a pending Reference delivered 5 days ago that the Cyclotron judged not relevant with 99% confidence
     When the router runs its automatic acceptance
     Then the Reference stays pending
-
-  Scenario: Too few votes means nothing is accepted, and the log says why
-    Given the editors accepted 5 References the Cyclotron was 90% sure were relevant, each within 2 days
-    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 95% confidence
-    When the router runs its automatic acceptance
-    Then the Reference stays pending
-    And the log line for "anth-us" says status "skipped" because "no confidence reaches the target precision"
-
-  Scenario: Votes that disagree mean nothing is accepted
-    Given the editors accepted 20 References the Cyclotron was 90% sure were relevant, each within 2 days
-    And the editors rejected 20 References the Cyclotron was 90% sure were relevant, each within 2 days
-    And a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 95% confidence
-    When the router runs its automatic acceptance
-    Then the Reference stays pending
-    And the log line for "anth-us" says status "skipped" because "no confidence reaches the target precision"
-
-  Scenario: Without any editor vote there is no delay to learn, so nothing is accepted
-    Given a pending Reference delivered 5 days ago that the Cyclotron judged relevant with 95% confidence
-    When the router runs its automatic acceptance
-    Then the Reference stays pending
-    And the log line for "anth-us" says status "skipped" because "no editor vote latency yet"
 
   Scenario: A Reference an editor reopened is left alone
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
@@ -72,12 +81,11 @@ Feature: A confident prediction nobody voted on is accepted automatically, once 
     When the router runs its automatic acceptance
     Then the Reference stays pending
 
-  Scenario: An automatic acceptance does not teach the threshold
+  Scenario: An automatic acceptance does not slide the bar
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
     And the Cyclotron accepted 30 more References automatically that it was 95% sure about
     When the router runs its automatic acceptance
-    Then the log line for "anth-us" says status "ran", threshold 0.9, candidates 0 and accepted 0
-    And the log line counts 40 votes
+    Then the log line for "anth-us" says status "ran", 40 votes, bar 0.94, candidates 0 and accepted 0
 
   Scenario: Switching it off with "enabled": false
     Given the publication's autoAccept setting is {"enabled": false}
@@ -87,12 +95,19 @@ Feature: A confident prediction nobody voted on is accepted automatically, once 
     Then the Reference stays pending
     And there is no log line for "anth-us"
 
-  Scenario: The target precision and the delay quantile are settings, and bad values are refused
-    Then the autoAccept setting {"precision": 0.95, "latencyQuantile": 0.5} is accepted as written
-    And the autoAccept setting {"precision": 1.2} is refused
+  Scenario: The start bar, floor bar, half-life and delay quantile are settings, and bad values are refused
+    Then the autoAccept setting {"startBar": 0.99, "floorBar": 0.9, "halfLifeVotes": 10, "latencyQuantile": 0.5} is accepted as written
+    And the autoAccept setting {"startBar": 1.2} is refused
+    And the autoAccept setting {"floorBar": 0} is refused
+    And the autoAccept setting {"startBar": 0.8, "floorBar": 0.9} is refused
+    And the autoAccept setting {"halfLifeVotes": 0} is refused
     And the autoAccept setting {"latencyQuantile": 0} is refused
     And the autoAccept setting {"enabled": "yes"} is refused
+    And the autoAccept setting {"precision": 0.9} is refused
     And the autoAccept setting {"maximum": 10} is refused
+
+  Scenario: Every site uses the same rule
+    Then the sites "anth-us", "threat-intelligence" and "machines-on-machines" with no autoAccept setting all slide on the same curve
 
   Scenario: The router sends nothing about an item it accepted, to the Cyclotron or anyone else
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days

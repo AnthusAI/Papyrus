@@ -15,7 +15,7 @@ from fake_appsync import FakeAppSync
 
 ENDPOINT = "https://example.appsync-api.us-east-1.amazonaws.com/graphql"
 NOW = datetime(2026, 11, 6, 12, 0, tzinfo=timezone.utc)
-POLICY = {"enabled": True, "precision": 0.9, "latencyQuantile": 0.5}
+POLICY = {"enabled": True, "latencyQuantile": 0.5, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75.0}
 PUBLICATION = {"publicationId": "pub", "corpusId": "corpus", "positiveLabel": "include"}
 
 

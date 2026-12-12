@@ -1070,19 +1070,20 @@ executed; until then nothing runs the pass (the receipts, which go back 30 days,
 may carry
 
 ```json
-"autoAccept": {"enabled": true, "precision": 0.9, "latencyQuantile": 0.9}
+"autoAccept": {"enabled": true, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75, "latencyQuantile": 0.9}
 ```
 
-All three keys are optional; with no block, or with `{}`, it runs with those defaults, and `{"enabled": false}` turns it off. `precision` and `latencyQuantile` are numbers above 0 and below 1, unknown keys are refused
-(`validate_router_publications`). Code: `src/papyrus_content/auto_accept.py`; spec: `features_backend/references/reference-automatic-acceptance.feature`.
+All keys are optional; with no block, or with `{}`, it runs with those defaults, and `{"enabled": false}` turns it off. `startBar`, `floorBar` and `latencyQuantile` are numbers above 0 and below 1 (`floorBar` not above `startBar`), `halfLifeVotes` is a number above 0, unknown keys are refused
+(`validate_router_publications`; the old `precision` key is gone). The rule is shared by every site; only these settings differ per site. Code: `src/papyrus_content/auto_accept.py`; spec: `features_backend/references/reference-automatic-acceptance.feature`.
 
-* **Threshold, learned per publication.** Each human vote on a Reference (accepted or rejected, actor a person) whose Cyclotron verdict is the positive label pairs the verdict's
-  `confidence` (stored on the `relevance_decision_is` relation; its `score` when a decision has no confidence) with accepted or rejected. The threshold `t` is the smallest
-  confidence such that, among those votes with confidence at or above `t`, the Wilson 95% lower bound of the accept rate is at least `precision`. If no `t` qualifies (too few votes, or votes that
-  disagree) nothing is accepted and the reason is logged. Automatic acceptances are not votes and never teach the threshold.
-* **Delay, learned per publication.** The nearest-rank `latencyQuantile` of the time from a Reference's `createdAt` to a human vote, over all the publication's human votes. Without any vote, nothing is accepted.
+* **Bar: a sliding scale of how much editors have curated.** The bar is a schedule, not a test of agreement. With no human votes on positive verdicts it is `startBar` (0.98). Each human vote on a Reference whose Cyclotron verdict is the positive label
+  (accepted or rejected alike; the verdict's `confidence`, or its `score` when a decision has no confidence, is only used to recognise a positive verdict) slides it down along
+  `bar = floorBar + (startBar - floorBar) * 0.5 ^ (votes / halfLifeVotes)`: the gap to `floorBar` (0.85) halves every `halfLifeVotes` (75) votes. With the defaults the bar is 0.980 at 0 votes, 0.953 at 25, 0.915 at 75, 0.875 at 179 and 0.851 at 500.
+  It never rises: a rejection is how the Cyclotron gets more accurate (it is sent back as a label, see [Feedback](#feedback)), and the bar does not punish it. Early on the site will accept some wrong References and editors will Reject and Accept more; that is expected.
+  Automatic acceptances are not votes and do not move the bar. Decided by Ryan on 2026-12-12 (PPY-21a619), replacing the Wilson-lower-bound gate that accepted nothing until editors had agreed at length.
+* **Delay, learned per publication.** The nearest-rank `latencyQuantile` of the time from a Reference's `createdAt` to a human vote, over all the publication's human votes. Without any human vote there is no wait: it is zero, so a site with no curation (Threat Intelligence, Shipped) still accepts verdicts at or above the start bar.
 * **Write.** `curationStatus=accepted`, `curationStatusKey`, `reviewedFeedKey`, `curationStatusUpdatedAt`, `curationStatusUpdatedBy="auto:cyclotron"` and a `curationStatusReason` naming the confidence, the
-  threshold, the estimated accept rate, its lower bound, the number of votes and the delay; plus the vote's details on the Reference itself (`curationActorKind` is `cyclotron`, never a human label; no Message is written). A Reference an editor
+  bar, the curve (start, floor, half-life), the number of votes and the delay (or that there is none yet); plus the vote's details on the Reference itself (`curationActorKind` is `cyclotron`, never a human label; no Message is written). A Reference an editor
   touched (any person as the last actor) is left alone.
 * **Feedback.** `auto:cyclotron` is not a person, so [Feedback](#feedback) skips it. An editor who later Rejects or re-Accepts the Reference replaces the actor, and that vote is sent like any other, with the editor's explanation.
 * **Undoing it.** An automatic acceptance is a pending Reference with a different actor, so it is reversible by the ordinary Reject. The newsroom marks it "Accepted automatically" on the card, the list row and the detail (and the reason says why), and a Reject
@@ -1106,7 +1107,7 @@ All three keys are optional; with no block, or with `{}`, it runs with those def
   The cost of a page is the number of accepted References between the newest and the 24th automatic one, so it is cheap while automatic acceptances are a large share of recent acceptances, and grows (never beyond a walk of the accepted partition, 200 rows per read) when they are rare.
   If that ever matters, the fix is a sparse index on a key written only for automatic acceptances (`autoAcceptedKey`, sort `curationStatusUpdatedAt`); a new index on these tables is its own deploy followed by a backfill (see the held PR 1035), so it is deliberately not part of this feature.
   Try it with `npm run dev:preview` and open `/newsroom/references?status=auto-accepted`; the seeded data has both kinds. Tests: `npm run test:auto-accepted-list` and `features_backend/references/reference-automatic-acceptance.feature`.
-* **Log.** One JSON line per publication per run: `{"autoAccept": "ran|skipped|failed|dry-run", "publicationId", "targetPrecision", "latencyQuantile", "threshold", "estimatedPrecision", "precisionLowerBound", "votes", "delaySeconds", "latencySamples", "candidates", "accepted", "reason"}`;
+* **Log.** One JSON line per publication per run: `{"autoAccept": "ran|skipped|failed|dry-run", "publicationId", "startBar", "floorBar", "halfLifeVotes", "latencyQuantile", "threshold" (the bar), "votes", "delaySeconds" (null while no editor has voted), "latencySamples", "candidates", "accepted", "reason"}`;
   the same under `autoAccept` in the run result and receipt (plus `summaryUpdated`, whether the Newsroom summary delta was sent). A rule acceptance logs `{"autoAccept": "rule", "publicationId", "monitorId", "referenceId", "accepted"}`.
 * **Cost.** Reading the votes is one indexed query per voted Reference, and per waiting Reference for candidates, bounded by the run's remaining time (it stops with a logged reason, never fails the run).
 * **IAM.** It needs `listReferencesByCurationStatusKeyAndUpdatedAt` and `updateReference` on each publication's API (`RouterAutoAcceptPolicy`); without them the pass logs `failed` and the run goes on.
