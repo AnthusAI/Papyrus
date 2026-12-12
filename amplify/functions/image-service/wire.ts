@@ -4,7 +4,6 @@ import type { Function as LambdaFunction } from "aws-cdk-lib/aws-lambda";
 import { allowFollowUpTimers } from "../../agents/schedule-group";
 import { setModelKeyParameter } from "../../agents/model-key";
 import { connectToSiteApi } from "../../site-api-access";
-import { siteUrlsEnvironment } from "../../publication/site-urls";
 
 /**
  * What the function reads and writes with its own role, through the site's own API (`allow.resource(imageService)` in the schema grants query and
@@ -103,8 +102,7 @@ export type ImageServiceFollowUps = { brandId: string; tenantId: string };
  * What a person's correction needs to check its words (the facts of an X post are judged by a model): the NAME of the SSM parameter the model key is read from
  * (`agents.openAiKeyParameter`, as the agent runs do: `model-key.ts`) and the site's public origin, which the post's link is built from. Neither is a secret.
  */
-/** `siteUrls`: the `urls` settings of the site's projection.json, from which a thread's link and a preview's link name the Story's page (`SITE_URLS_JSON`, PPY-8086a8). */
-export type ImageServiceCorrections = { openAiKeyParameter?: string; siteOrigin?: string; siteUrls?: Record<string, unknown> };
+export type ImageServiceCorrections = { openAiKeyParameter?: string; siteOrigin?: string };
 
 /** The function's environment: the site's own API, and (for a correction's checks) the name of the model key's parameter, which it reads with its own role and never stores. */
 export function wireImageService(backend: any, followUps?: ImageServiceFollowUps, corrections: ImageServiceCorrections = {}, storyWriting?: ImageServiceStoryWriting): void {
@@ -141,7 +139,6 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     );
   }
   if (corrections.siteOrigin) lambda.addEnvironment("SITE_ORIGIN", corrections.siteOrigin);
-  for (const [name, value] of Object.entries(siteUrlsEnvironment(corrections.siteUrls))) lambda.addEnvironment(name, value);
   lambda.addEnvironment("PAPYRUS_MEDIA_BUCKET_NAME", bucket.bucketName);
   lambda.addEnvironment("papyrusMedia_BUCKET_NAME", bucket.bucketName);
   if (followUps !== undefined && followUps.tenantId !== "") {

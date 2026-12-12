@@ -60,7 +60,7 @@ import { addAgentsStack } from "./agents/stack";
 import { isBootstrapStage, resolveExcludedModelGroups } from "./data/schema";
 import { editorialChecks } from "./functions/editorial-checks/resource";
 import { automationView } from "./functions/automation-view/resource";
-import { imageService } from "./functions/image-service/resource";
+import { imageService, setSiteFilesForImageServiceBundle } from "./functions/image-service/resource";
 import { wireImageService } from "./functions/image-service/wire";
 import { wireAutomationView } from "./functions/automation-view/wire";
 import { wireEntityLabelSync } from "./functions/entity-label-sync/wire";
@@ -120,7 +120,8 @@ import { addStorageBackups } from "./storage-backups/construct";
 import { storage } from "./storage/resource";
 import type { PapyrusSite } from "../lib/define-site";
 import { connectToSiteApi } from "./site-api-access";
-import { readSiteProductionUrl, readSiteUrls } from "./publication/site-urls";
+import { readSiteProductionUrl, readSiteUrls, siteUrlsEnvironment } from "./publication/site-urls";
+import { bundledEnvironmentFile } from "./functions/shared/bundled-environment";
 
 export type DefineSiteBackendOptions = {
   /**
@@ -190,6 +191,9 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // A plugin's structured settings travel in the bundle (papyrus_settings.json), never in the environment, which Lambda caps at 4 KB.
   const bundledSettings = contentActionsBundledSettings(plugins, { livePrefixes: publication?.cache?.livePrefixes });
   const publicationFiles = sharedTier ? [] : publicationPlan.enabled ? publicationPlan.siteFiles : undefined;
+  // The site's URL settings (a thread's link and a preview's link name the Story's page from them) travel in the image-service bundle too (papyrus_environment.json).
+  const imageServiceEnvironment = bundledEnvironmentFile(siteUrlsEnvironment(readSiteUrls(publication?.staticDir)));
+  setSiteFilesForImageServiceBundle(imageServiceEnvironment ? [imageServiceEnvironment] : undefined);
   setSiteFilesForContentActionsBundle(bundledSettings ? [...(publicationFiles ?? []), bundledSettings] : publicationFiles);
   const pluginDefinitions = Object.assign({}, ...plugins.map(({ plugin }) => plugin.schemaDefinitions()));
   const pluginFunctions: Record<never, never> = Object.assign({}, ...plugins.map(({ plugin }) => plugin.functions()));
@@ -1129,7 +1133,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // A pending Reference someone links to a Story, a concept or another Reference is accepted: a stream consumer on the SemanticRelation records.
   if (tenancyMode !== "shared") wireLinkedReferenceAcceptance(backend);
   wireImageService(backend, tenancyMode !== "shared" ? { brandId: siteBackendIdentity.brandId, tenantId: backendTenantId } : undefined,
-    { openAiKeyParameter: site.agents?.openAiKeyParameter, siteOrigin: (process.env.PAPYRUS_SITE_ORIGIN ?? "").trim() || undefined, siteUrls: readSiteUrls(publication?.staticDir) },
+    { openAiKeyParameter: site.agents?.openAiKeyParameter, siteOrigin: (process.env.PAPYRUS_SITE_ORIGIN ?? "").trim() || undefined },
     // Apply saves the Story's next version with its pictures' rows in one conditional transaction, as the stories commands do, and tells the command line, the hosted tools and the
     // newsroom apart by the sign-in client the token names. The bucket name is already on this function (wire.ts), so it is not set again here.
     (imageLambda) => {

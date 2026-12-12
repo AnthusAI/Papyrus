@@ -28,6 +28,9 @@ from .images.profile_handlers import SECTION_STYLE_FIELD, with_client
 from .guidelines.handlers import with_client as guidelines_with_client
 from .guidelines.s3_files import S3DocumentFiles
 from .staff_groups import claim_groups, has_editor_rights
+from .bundled_settings import load_bundled_environment
+
+load_bundled_environment()  # the site's settings travel in the bundle, not the 4 KB Lambda environment (bundled_settings.py)
 
 LOG = logging.getLogger(__name__)
 DOORS = {"imageRead": ("read",), "imageWrite": ("write", "spend"), "guidelinesRead": ("read",), "guidelinesWrite": ("write",), "announcementsRead": ("read",),
