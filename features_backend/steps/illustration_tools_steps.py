@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
-from behave import then, when
+from behave import given, then, when
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 for entry in (REPO_ROOT / "src", REPO_ROOT / "procedures" / "newsroom" / "tests"):
@@ -138,3 +138,43 @@ def picture_refusals_name(context, operation):
 @then("the run's picture gate refusals name nothing")
 def picture_refusals_nothing(context):
     assert not hasattr(context, "picture_log") or refused_operations(context.picture_log) == []
+
+
+@given('the publication\'s image guidelines say pictures are reviewed "{setting}"')
+def review_setting(context, setting):
+    from papyrus_content.images.profile_store import read_current_profile
+
+    backend = context.image_backends["ours"]
+    document, _, _ = read_current_profile(backend, backend.document_files)
+    backend.save_profile_version({**document, "imageReview": setting}, by="admin-account", reason="Set the review setting.")
+
+
+@then("the result says the site reviews after the fact and the cover does not hold the Story back")
+def result_after_the_fact(context):
+    assert context.picture_result["imageReview"] == "after_the_fact" and context.picture_result["publishBlocked"] is False, context.picture_result
+
+
+@then("the result says the site reviews before publishing and the cover is a draft")
+def result_before_publish(context):
+    assert context.picture_result["imageReview"] == "before_publish" and context.picture_result["publishBlocked"] is True, context.picture_result
+
+
+def _publish_check(context):
+    from papyrus_content.publishing import PublishError, _require_agent_pictures_reviewed
+
+    try:
+        _require_agent_pictures_reviewed(context.stories.saved[0]["rows"])
+    except PublishError as error:
+        return error
+    return None
+
+
+@then("publishing the Story is not held by the cover")
+def publish_not_held(context):
+    assert _publish_check(context) is None
+
+
+@then("publishing the Story is held by the cover")
+def publish_held(context):
+    error = _publish_check(context)
+    assert error is not None and error.code == "picture-unreviewed", error
