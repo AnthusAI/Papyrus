@@ -21,13 +21,13 @@ from .markus_renderer.derive import BodyError, derive_body
 from .projection.stored import PROJECTION_METADATA_KEY, projection_metadata
 from .published_reviewer import REVIEWED_BY_KEY, reviewed_by_for_publish
 from .record_helpers import compact_dict, content_hash_for, slugify, to_aws_json
-from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields
+from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields, is_story_item_type
 from .item_stars import assert_no_item_stars
 from .item_front_matter import dek_from_front_matter
 from .item_language import ItemLanguageMissing, item_language, item_language_group
 from .story_types import stories_addressed_by_id
-from .public_id_claims import LEGACY_PATHS_KEY, PublicIdTaken, claim_for_publish
-from .story_public_id import PublicIdError
+from .public_id_claims import LEGACY_PATHS_KEY, PublicIdTaken, claim_for_publish, claim_new_story
+from .story_public_id import PUBLIC_ID_KEY, PublicIdError
 from .wiki_stamp import WIKI_PAGE_ITEM_TYPE, stamp_problems
 
 PUBLISHED_ID_PREFIX = "published-"
@@ -251,6 +251,8 @@ def save_item(
     metadata["source"] = {"path": fields.source_path}
     metadata.update(fields.metadata or {})
     apply_stamp(metadata, fields.machine_write, created=existing is None, now=now)
+    if existing is None and is_story_item_type(fields.type):
+        claim_new_story_for_save(client, {**base, **compact_dict(columns)}, metadata, now)
 
     record = {
         **base,
@@ -386,6 +388,19 @@ def _delete_published_media(client, lineage_id: str, rows: list[dict]) -> list[s
     """Delete the published picture rows of a lineage that its projection no longer keeps; the ids it actually deleted. See ``delete_lineage_row``
     for why a row with no tenant stamp is still the lineage's to delete and a row that is already gone is not a failure."""
     return [row["id"] for row in rows if client.delete_lineage_row("PublishedMediaAsset", row["id"], lineage_id)]
+
+
+def claim_new_story_for_save(client, row: dict, metadata: dict, now: str) -> None:
+    """A Story being created claims its public id before its first row is written (``public_id_claims.claim_new_story``); a computed id that another
+    Story already holds is replaced by a fresh one, pinned in ``metadata``. A pinned id that is malformed or taken refuses the save, and nothing is written."""
+    try:
+        pinned = claim_new_story(client, row, metadata, now=now)
+    except PublicIdError as error:
+        raise PublishError("public-id-invalid", str(error)) from error
+    except PublicIdTaken as error:
+        raise PublishError("public-id-taken", str(error)) from error
+    if pinned:
+        metadata[PUBLIC_ID_KEY] = pinned
 
 
 def claim_public_id_for_publish(client, item: dict, metadata: dict, previous_published: dict | None, now: str) -> dict[str, str]:

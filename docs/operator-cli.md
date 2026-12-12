@@ -1032,7 +1032,7 @@ Deployments, costs and site settings.
 | `papyrus system search-document rebuild [--kind stories|references|all] [--corpus-key VALUE] [--no-text] [--write] [--dry-run] [--tenant VALUE]` | Build the search document from the Stories and References that exist. | operator | CLI only |
 | `papyrus system content recount-newsroom-summary [--dry-run] [--json] [--output VALUE]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [--dry-run] [--json]` | Write the feed keys on records that predate them. | cli | CLI only |
-| `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every published Story. | cli | CLI only |
+| `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every Story, published or not. | cli | CLI only |
 | `papyrus system content record-pre-switch-addresses [--dry-run] [--json]` | Record, once, the old address of each Story at the switch to ids. | cli | CLI only |
 | `papyrus system pages verify-addresses --site-url VALUE [--pre-switch-file VALUE] [--json]` | Check that every Story is served at its id address. | cli | CLI only |
 | `papyrus system content backfill-operational-indexes [--dry-run] [--json]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |

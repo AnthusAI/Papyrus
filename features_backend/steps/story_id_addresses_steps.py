@@ -331,7 +331,7 @@ def step_ids_moved(context, free, taken, slug):
     assert claims[taken]["languageGroupId"] == f"draft-{slug}", claims
 
 
-@when('two editors publish the articles "{first}" and "{second}" pinning the public id "{pinned}" at the same moment')
+@when('two editors create the articles "{first}" and "{second}" pinning the public id "{pinned}" at the same moment')
 def step_race(context, first, second, pinned):
     site = _site(context)
     client = site.client
@@ -340,34 +340,80 @@ def step_race(context, first, second, pinned):
     original = client.create_record_if_absent
 
     def at_the_same_moment(model_name, payload):
-        start.wait()   # both writers are at the conditional create before either performs it
+        if model_name == "PublicIdClaim":
+            start.wait()   # both writers are at the conditional create before either performs it
         with lock:
             return original(model_name, payload)
 
     context.race = {}
 
-    def publish(slug):
+    def create(slug):
         try:
-            publish_item(client, f"draft-{slug}", actor="editor", now=NOW)
+            save_item(client, _fields(slug, pinned), actor="editor", now=NOW)
             context.race[slug] = None
         except PublishError as refusal:
             context.race[slug] = refusal.code
 
-    for slug in (first, second):
-        save_item(client, _fields(slug, pinned), actor="editor", now=NOW)
     with mock.patch.object(client, "create_record_if_absent", at_the_same_moment):
-        workers = [threading.Thread(target=publish, args=(slug,)) for slug in (first, second)]
+        workers = [threading.Thread(target=create, args=(slug,)) for slug in (first, second)]
         for worker in workers:
             worker.start()
         for worker in workers:
             worker.join(timeout=20)
 
 
-@then("exactly one of the two is published and the other is refused as public-id-taken")
+@then("exactly one of the two is created and the other is refused as public-id-taken")
 def step_race_outcome(context):
     outcomes = sorted(str(code) for code in context.race.values())
     assert outcomes == ["None", "public-id-taken"], context.race
     assert len(_site(context).client.tables.get("PublicIdClaim", {})) == 1
+    refused = next(slug for slug, code in context.race.items() if code)
+    assert f"draft-{refused}" not in _site(context).client.tables.get("Item", {}), "a refused creation wrote no Story"
+
+
+# ------------------------------------------------------------------ claimed at creation
+
+@when('an editor creates the draft article "{slug}"')
+def step_create_draft(context, slug):
+    site = _site(context)
+    context.created = save_item(site.client, _fields(slug, None), actor="editor", now=NOW)
+
+
+@when('another Story already holds the id the draft article "{slug}" would compute')
+def step_id_taken_before_creation(context, slug):
+    public_id_claims.claim_public_id(_site(context).client, public_id(f"draft-{slug}"), "someone-else", lineage_id="someone-else")
+
+
+@then('the id the draft article "{slug}" computes belongs to it before it is published')
+def step_claimed_before_publish(context, slug):
+    client = _site(context).client
+    claim = client.tables.get("PublicIdClaim", {}).get(public_id(f"draft-{slug}"))
+    assert claim and claim["languageGroupId"] == f"draft-{slug}", client.tables.get("PublicIdClaim")
+    assert f"draft-{slug}" not in client.tables.get("PublishedItem", {}) and not client.tables.get("PublishedItem"), "nothing was published"
+
+
+@then('the draft article "{slug}" pins a different id of its own, which belongs to it')
+def step_fresh_id(context, slug):
+    client = _site(context).client
+    row = client.tables["Item"][f"draft-{slug}"]
+    pinned = json.loads(row["metadata"]).get("publicId")
+    assert pinned and re.fullmatch(r"[0-9a-f]{8}", pinned) and pinned != public_id(f"draft-{slug}"), row["metadata"]
+    assert client.tables["PublicIdClaim"][pinned]["languageGroupId"] == f"draft-{slug}"
+    assert client.tables["PublicIdClaim"][public_id(f"draft-{slug}")]["languageGroupId"] == "someone-else", "the other Story keeps its id"
+
+
+@given('the draft article "{slug}" was created before claims existed')
+def step_unclaimed_draft(context, slug):
+    site = _built(context)
+    site.client.tables.setdefault("Item", {})[f"{slug}-v1"] = {
+        "id": f"{slug}-v1", "lineageId": slug, "type": "article", "stage": "copywriting", "headStageKey": "copywriting", "versionState": "current",
+        "status": "draft", "slug": slug, "metadata": "{}"}
+
+
+@then('the id the draft article "{slug}" computes belongs to it')
+def step_backfilled_draft(context, slug):
+    claim = _site(context).client.tables.get("PublicIdClaim", {}).get(public_id(slug))
+    assert claim and claim["languageGroupId"] == slug, _site(context).client.tables.get("PublicIdClaim")
 
 
 @given('the English articles "{first}" and "{second}" are published holding the same pinned id "{pinned}" with no claims')

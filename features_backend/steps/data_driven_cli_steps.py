@@ -39,6 +39,13 @@ class BackendClient:
 
     update_record = create_record
 
+    def create_record_if_absent(self, model, record):
+        """The conditional create a public id claim makes when a Story is created."""
+        if record["id"] in self.tables.get(model, {}):
+            return False
+        self.create_record(model, record)
+        return True
+
     def upsert(self, model, record):
         self.create_record(model, record)
 

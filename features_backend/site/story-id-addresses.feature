@@ -54,10 +54,21 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     When an editor publishes the article "other" pinning its public id to "8100ac59"
     Then the id publish is refused as public-id-taken
 
-  Scenario: Two Stories that pin one public id at the same moment cannot both be published
+  Scenario: Two Stories that pin one public id at the same moment cannot both be created
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
-    When two editors publish the articles "left" and "right" pinning the public id "0a0a0a0a" at the same moment
-    Then exactly one of the two is published and the other is refused as public-id-taken
+    When two editors create the articles "left" and "right" pinning the public id "0a0a0a0a" at the same moment
+    Then exactly one of the two is created and the other is refused as public-id-taken
+
+  Scenario: A Story claims its id when it is created, so a draft has a stable address from its first day
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
+    When an editor creates the draft article "fresh"
+    Then the id the draft article "fresh" computes belongs to it before it is published
+
+  Scenario: A new Story whose computed id is already another Story's is given a fresh id, so no two Stories share one
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
+    When another Story already holds the id the draft article "unlucky" would compute
+    And an editor creates the draft article "unlucky"
+    Then the draft article "unlucky" pins a different id of its own, which belongs to it
 
   Scenario: Republishing a Story keeps its claim and changing its pinned id gives the old one up
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
@@ -75,6 +86,14 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     Then it claimed 2 ids, reported 1 clash naming "0c0c0c0c", and exited with status 1
     When the public id claims backfill runs
     Then it claimed 0 ids, reported 1 clash naming "0c0c0c0c", and exited with status 1
+
+  Scenario: The backfill also claims the id of a Story that was never published
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
+    And the English articles "first" and "second" are published holding the same pinned id "0c0c0c0c" with no claims
+    And the draft article "early" was created before claims existed
+    When the public id claims backfill runs
+    Then it claimed 2 ids, reported 1 clash naming "0c0c0c0c", and exited with status 1
+    And the id the draft article "early" computes belongs to it
 
   Scenario: A page that is not a Story cannot sit where the edge would serve a Story
     Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id

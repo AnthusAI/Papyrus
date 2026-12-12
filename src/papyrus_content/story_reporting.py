@@ -364,6 +364,20 @@ def _carry_media_forward(client, new_item_id: str, envelope: dict[str, Any], fro
         client.upsert("MediaAsset", row)
 
 
+def with_claimed_public_id(client, item: dict[str, Any], now: str) -> dict[str, Any]:
+    """A new Story's first row, after its public id is claimed (``public_id_claims.claim_new_story``): unchanged, or with ``metadata.publicId`` pinned when
+    the computed id was another Story's. Called before the row is written, by every path that makes a Story from nothing."""
+    from .public_id_claims import claim_new_story
+    from .story_public_id import PUBLIC_ID_KEY
+
+    metadata = item.get("metadata")
+    metadata = json.loads(metadata) if isinstance(metadata, str) and metadata.strip() else dict(metadata or {}) if isinstance(metadata, dict) else {}
+    pinned = claim_new_story(client, item, metadata, now=now)
+    if not pinned:
+        return item
+    return {**item, "metadata": to_aws_json({**metadata, PUBLIC_ID_KEY: pinned})}
+
+
 def create_story(client, *, title: str, section_key: str | None, stage: str = "idea", summary: str | None = None,
                  actor: str, now: str | None = None, item_type: str | None = None) -> dict[str, Any]:
     """Records a new story (the first Item of a new lineage) at the idea, assignment or reporting stage. ``item_type`` is the Story type (``article``, ``post``,
@@ -386,6 +400,7 @@ def create_story(client, *, title: str, section_key: str | None, stage: str = "i
         lineage_id=lineage_id, title=title, summary=summary or title, section_key=section_key, stage=stage, actor_label=actor, now=now,
         item_type=item_type,
     )
+    item = with_claimed_public_id(client, item, now)
     apply_record_changes(client, build_record_changes(client, [{"modelName": "Item", "expected": item}]))
     from .story_checklist import ensure_for_new_story
 
