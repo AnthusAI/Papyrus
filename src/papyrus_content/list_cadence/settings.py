@@ -36,6 +36,8 @@ from papyrus_content.agent_rungs import RUNGS
 SCHEMA_VERSION = 1
 CADENCES = ("each", "daily", "weekly")
 PERIODIC = ("daily", "weekly")
+from papyrus_content.story_types import TYPE_NAME as STORY_TYPE  # noqa: E402
+
 WORKING_DOCUMENTS = ("story", "delivery")
 EMPTY_PERIODS = ("nothing", "draft_only")
 WEEKDAYS = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
@@ -170,8 +172,8 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
     stored["workingDocument"] = working
     issue_type = entry.get("issueType")
     if working == "story":
-        if not isinstance(issue_type, str) or not TEMPLATE.match(issue_type):
-            raise _invalid(f"{where}.issueType names the Story type of the issue Story (lowercase letters, digits, hyphens and underscores), because the working document is story.")
+        if not isinstance(issue_type, str) or not STORY_TYPE.match(issue_type):
+            raise _invalid(f"{where}.issueType names the Story type of the issue Story (a lowercase letter, then lowercase letters, digits and underscores, as every Story type is), because the working document is story.")
         stored["issueType"] = issue_type
     elif issue_type is not None:
         raise _invalid(f"{where}.issueType is for a list whose working document is story; a delivery list has no issue Story.")

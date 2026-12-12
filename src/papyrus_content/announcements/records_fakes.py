@@ -59,6 +59,12 @@ class RecordsBackend:
         table[record["id"]] = copy.deepcopy({key: value for key, value in record.items() if value is not None})
         self.writes.append(("create", model, record["id"]))
 
+    def create_record_if_absent(self, model: str, record: dict[str, Any]) -> bool:
+        if record["id"] in self.records.get(model, {}):
+            return False
+        self.create_record(model, record)
+        return True
+
     def update_record(self, model: str, record: dict[str, Any]) -> None:
         self._maybe_fail("update", model)
         row = self.records[model][record["id"]]

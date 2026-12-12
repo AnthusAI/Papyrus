@@ -984,6 +984,15 @@ const schema = a.schema({
     .authorization((allow) => [allow.groups(contentWriteGroups)])
     .handler(functionHandler("contentActions", contentActions)),
 
+  // The runner's write of an issue Story (docs/design/announcement-delivery-design.md, 2.1.1): the runner holds no site table, so this function makes the atomic write. It accepts only an
+  // IAM principal of the account (issue_story_save_action).
+  issueStorySave: a
+    .mutation()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups), allow.authenticated("identityPool")])
+    .handler(functionHandler("contentActions", contentActions)),
+
   addStoryAgentNote: a
     .mutation()
     .arguments({ input: a.json().required() })

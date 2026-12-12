@@ -80,7 +80,7 @@ Feature: A list carries its cadence, time, time zone and rule as data
 
   # A weekly list that writes its issue as a Story names the Story's type (issueType); a Story of that type is the list's message, so no list announces it.
   Scenario: A weekly list's own issue Story is never announced as a Story
-    Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
+    Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" and writes its issue as a Story
     And the every-item list "new-stories" with a minimum of 3 stars
     When the issue Story "week-47" of the weekly list goes live at 4 stars in the section "science"
     Then the catalog holds no Announcement

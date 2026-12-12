@@ -111,9 +111,13 @@ def _noticed(blocks: Sequence[str], stories: Mapping[str, str], removed: list[di
 class Assembly:
     """The fill and the curation of one issue, over the Delivery that holds its words."""
 
-    def __init__(self, deliveries: Deliveries):
+    def __init__(self, deliveries: Deliveries | None = None, versions: Any = None):
+        """``versions`` is the store of the issue's words: a Delivery's (``Versions``, the default) or an issue Story's (``issue_story.StoryVersions``). Both give ``row``, ``text`` and the
+        conditional ``_write``, so slots, pins and removals behave the same in both."""
+        if versions is None and deliveries is None:
+            raise ValueError("An assembly works over a Delivery's versions or an issue Story's.")
         self.deliveries = deliveries
-        self.versions = Versions(deliveries)
+        self.versions = versions if versions is not None else Versions(deliveries)
 
     # --- reads ----------------------------------------------------------------------------------------------------------------------------
 
@@ -121,7 +125,7 @@ class Assembly:
         """The issue's slots in order, each with its Story, its owner and whether it is pinned, and the Stories that left it."""
         row = self.versions.row(delivery_id)
         head = dt.head_entry(row)
-        blocks = dt.split_blocks(self.deliveries.text(row) or "")
+        blocks = dt.split_blocks(self.versions.text(row) or "")
         flags = dt.flags_of(head, blocks)
         found = []
         for url, story in slots_of(head).items():
@@ -133,7 +137,7 @@ class Assembly:
     def removed(self, delivery_id: str) -> list[dict[str, Any]]:
         row = self.versions.row(delivery_id)
         head = dt.head_entry(row)
-        blocks = dt.split_blocks(self.deliveries.text(row) or "")
+        blocks = dt.split_blocks(self.versions.text(row) or "")
         return _noticed(blocks, slots_of(head), removed_of(head), head)
 
     # --- the machine ----------------------------------------------------------------------------------------------------------------------

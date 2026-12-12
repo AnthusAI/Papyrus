@@ -5,7 +5,7 @@ feed, through the site's wake queue and from nowhere else: a Story entering the 
 ``foldedBy: agent``, so every one of those wakes waits on ONE quiet-window timer for the agent (``wake_gate.py``): ten Stories qualifying in a minute are one run, and the run takes
 every Story that qualified by the time it starts, not the one that woke it.
 
-**What a run does, for each periodic list whose working document is the Delivery**
+**What a run does, for each periodic list (over the Delivery's words, or the issue Story's when the list's working document is ``story``)**
 
 1. The coming issue is the one for the list's next send time: its once-only key is ``roundup:<list>:<local period>`` (``records.roundup_key``), the key the list's own tick uses, so the
    tick finds the issue the assembler made and does not draft a second one whole.
@@ -16,7 +16,7 @@ every Story that qualified by the time it starts, not the one that woke it.
    removed Story, a Story already in a slot, a Story under the floor, a link that is not the Story's own and a blurb that repeats the last issue's sentences are all left out and said.
 4. A draft that now has words is ready. Nothing is approved, locked or sent here: the approval is the rung's and the lock time is the list's.
 
-Below the rung ``prepare`` nothing is written: the run says what it would add. A list whose working document is an issue Story on the board (PPY-2c29e5, PPY-4108ef) is named and left alone.
+Below the rung ``prepare`` nothing is written: the run says what it would add. A list whose working document is an issue Story (PPY-2c29e5) is filled the same way over the Story's versions (``issue_story.StoryVersions``); its Delivery is rendered from the Story.
 The site's pause and rung are the agent policy, checked by the runner before any of this starts; a paused agent starts no run.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ from datetime import datetime
 from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 from papyrus_content import agent_run_writes as writes
-from papyrus_content.announcements import edit_windows, records
+from papyrus_content.announcements import edit_windows, issue_story, records
 from papyrus_content.announcements.assembly import Assembly, Filled, Pick
 from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.announcements.delivery_versions import DROPPED
@@ -41,13 +41,14 @@ from .family import next_period_start
 from .periods import read_history
 from .settings import PERIODIC
 from .store import ListState
+from .story_issue import make_issue
 
 AGENT = "assembler"
 RESPONSIBILITY = "newsletter"
 TENANT_ENVIRONMENT, BUCKET_ENVIRONMENT = "PAPYRUS_TENANT_ID", "PAPYRUS_SITE_BUCKET"
 INDEX, PUBLISHED = "itemsByHeadStageForRating", "published"   # the published head rows, newest first (rating_agent.py reads the same partition)
 #: Why a list was not filled, in the words a person reads, and the run record's reason codes.
-STORY_ISSUE = "its issue is a Story on the board, which the assembler does not fill yet"
+APPROVED_WAITS = "the issue is approved for its time and unchanged, so the inserter waits until it returns to draft"
 NO_TIME = "its page has no recorded time of going live or of being rated, so nobody can say it qualified after the last issue"
 NOT_DRAFT = "the issue has gone past the point where it can be filled"
 NO_ISSUE_CODE, NOTHING_NEW_CODE, FILLED_CODE = "no_items_reached_bar", "nothing_new", "filled"
@@ -129,8 +130,11 @@ def _issue_delivery(announcements: Announcements, announcement: Mapping[str, Any
     return found[0]
 
 
-def _make_issue(services: Services, key: str, list_id: str, rung: str, send_at: str, *, by: str, now: str) -> dict[str, Any]:
-    """The coming issue's Announcement and its email draft with no words, once: the once-only key finds one made by an earlier wake or by the list's own tick."""
+def _make_issue(services: Services, entry: Mapping[str, Any], key: str, list_id: str, rung: str, send_at: str, *, by: str, now: str) -> dict[str, Any]:
+    """The coming issue's Announcement and its email draft with no words, once: the once-only key finds one made by an earlier wake or by the list's own tick. A list whose working
+    document is a Story also gets the period's issue Story (``story_issue.make_issue``), and its draft's words are the Story's."""
+    if entry.get("workingDocument") == "story":
+        return make_issue(services.announcements, entry, key, rung, send_at, list_id=list_id, account_id=services.account_id, by=by, now=now, trigger="change", edit_settings=services.edit_settings)[0].announcement
     plan = email_plan("", rung, [list_id], account_id=services.account_id, drafted_by=by, state=records.DRAFTED)
     release, plans = edit_windows.apply(settings_of(services.edit_settings), ROUNDUP, [plan], now=now, release_at=send_at)
     outcome = services.announcements.announce(dedupe_key=key, kind=ROUNDUP, stories=[], plans=plans, created_by=by, trigger="change", release_at=release, now=now, stories_optional=True)
@@ -145,9 +149,6 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
     for list_id, entry in sorted(services.state().document["lists"].items()):
         if entry["cadence"] not in PERIODIC:
             continue   # an every-item list has no issue: the announce agent writes its messages
-        if entry.get("workingDocument") == "story":
-            done.append(ListRun(list_id, note=STORY_ISSUE, code="story_issue"))
-            continue
         rung = effective_rung(entry, policy_rung(list_id))
         since = read_history(services.announcements.deliveries, services.account_id, list_id).last_sent_at
         qualified = [story for story in services.qualified(since) if qualifies(entry, story.candidate)[0]]
@@ -158,16 +159,42 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
             continue
         announcement = services.announcements.by_dedupe_key(key)
         if announcement is None:
-            if not qualified:
+            if not qualified and entry.get("workingDocument") != "story":
                 done.append(ListRun(list_id, issue=key, note=NO_ITEMS, code=NO_ISSUE_CODE))
                 continue
-            announcement = _make_issue(services, key, list_id, rung, send_at, by=by, now=now)
+            announcement = _make_issue(services, entry, key, list_id, rung, send_at, by=by, now=now)
+        if entry.get("workingDocument") == "story":
+            done.append(_fill_story(services, entry, key, list_id, announcement, qualified, by=by, now=now))
+            continue
         delivery = _issue_delivery(services.announcements, announcement, services.account_id)
         held = [slot["story"] for slot in assembly.slots(delivery["id"])]
         picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
         filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now)
         done.append(_result(services, list_id, key, delivery, filled, by=by, now=now))
     return done
+
+
+def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id: str, announcement: Mapping[str, Any], qualified: Sequence[Qualified], *, by: str, now: str) -> ListRun:
+    """Fill the period's issue Story: the same fill as a Delivery's (``Assembly``), over the Story's versions. First the Delivery is brought to the Story as it stands (an edit after an
+    approval takes the approval back, so the issue is a draft again); an issue that is approved and unchanged is left alone until it returns to draft."""
+    deliveries = services.announcements.deliveries
+    documents = deliveries.documents
+    delivery = _issue_delivery(services.announcements, announcement, services.account_id)
+    lineage = issue_story.working_story_of(delivery) or issue_story.issue_lineage(key)
+    delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
+    if issue_story.paused(deliveries, delivery):
+        return ListRun(list_id, issue=key, delivery=delivery["id"], note=APPROVED_WAITS, code="approved")
+    assembly = Assembly(versions=documents)
+    held = [slot["story"] for slot in assembly.slots(lineage)]
+    picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
+    filled = assembly.fill(lineage, picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now)
+    if filled.saved is not None and filled.saved.status == DROPPED:
+        return ListRun(list_id, issue=key, delivery=delivery["id"], note=filled.saved.reason or "", code="dropped")
+    delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
+    if delivery.get("state") == records.DRAFTED and delivery.get("textKey"):
+        delivery = deliveries.mark_ready(delivery, by=by, now=now)
+    version = int(filled.saved.row["version"]) if filled.wrote else None
+    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, version=version, code=FILLED_CODE if filled.wrote else NOTHING_NEW_CODE)
 
 
 def _last_issue(assembly: Assembly, services: Services, list_id: str, besides: str) -> str | None:

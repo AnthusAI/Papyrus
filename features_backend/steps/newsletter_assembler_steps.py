@@ -121,7 +121,7 @@ def _open(context, rung, working):
     context.deliveries = Deliveries(backend, MemoryDeliveryFiles(backend))
     context.announcements = Announcements(backend, context.deliveries)
     entry = {"name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
-             "workingDocument": working, "template": "roundup", "agent": "assembler", **({"issueType": "roundup-issue"} if working == "story" else {})}
+             "workingDocument": working, "template": "roundup", "agent": "assembler", **({"issueType": "roundup_issue"} if working == "story" else {})}
     context.asm_lists = validate_document({"schemaVersion": 1, "lists": {"weekly": entry}})
     context.asm_policy = {"schemaVersion": 1, "agents": {"newsletter": {"rung": rung}}}
     context.asm_qualified, context.asm_asked, context.asm_answers, context.asm_decisions = [], [], [], []
@@ -131,11 +131,6 @@ def _open(context, rung, working):
 @given('a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "{rung}"')
 def delivery_list(context, rung):
     _open(context, rung, "delivery")
-
-
-@given('a weekly list that sends on Monday at 04:00 New York time with an issue Story as its working document, and the policy sets "newsletter" to "{rung}"')
-def story_list(context, rung):
-    _open(context, rung, "story")
 
 
 @given('the site\'s agent policy pauses "{responsibility}" because "{why}"')
@@ -289,11 +284,6 @@ def ends_nothing(context, code):
 def would_add(context, story, list_id):
     item = _list(context, list_id)
     assert item["would_add"] == [story] and "delivery" not in item and _last(context)["run_outcome"] == "nothing", item
-
-
-@then('the run says the issue of "{list_id}" is a Story on the board, which the assembler does not fill yet')
-def story_issue(context, list_id):
-    assert _list(context, list_id)["note"] == assembler.STORY_ISSUE and context.asm_asked == [], _list(context, list_id)
 
 
 @then("the runner starts no run, because the agent is paused")
