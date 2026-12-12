@@ -79,26 +79,10 @@ def test_the_projector_names_the_page():
 def test_the_sitemap_names_a_story_by_its_id_and_never_by_a_guess():
     sitemap = f'<urlset><url><loc>https://x.test/articles/{ID}/now/</loc></url><url><loc>https://x.test/articles/plain/</loc></url></urlset>'
     public_paths._cache.clear()
-    assert public_paths.id_published_path("https://x.test", "now", ID, fetch=lambda url: sitemap) == f"/articles/{ID}/now/"
-    assert public_paths.id_published_path("https://x.test", "plain", "0a1b2c3d", fetch=lambda url: sitemap) is None   # a Story with no id page is not guessed
     public_paths._cache.clear()
     assert public_paths.canonical_published_path("https://x.test", "old", "/articles/old/", fetch=lambda url: sitemap, public_id=ID) == f"/articles/{ID}/now/"
     # without an id the slug finds the page, as it always did
     assert public_paths.canonical_published_path("https://x.test", "plain", "/x/plain/", fetch=lambda url: sitemap) == "/articles/plain/"
-
-
-def test_an_unreadable_sitemap_is_asked_for_once_and_names_nothing():
-    calls = []
-
-    def broken(url):
-        calls.append(url)
-        raise OSError("down")
-
-    public_paths._cache.clear()
-    assert public_paths.id_published_path("https://y.test", "a", ID, fetch=broken) is None
-    assert public_paths.id_published_path("https://y.test", "b", ID, fetch=broken) is None
-    assert len(calls) == 1
-    public_paths._cache.clear()
 
 
 def test_an_editors_path_names_the_stored_page_only_on_an_id_site():

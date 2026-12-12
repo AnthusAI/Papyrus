@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { App, Stack } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { Architecture, Code, Function, Runtime } from "aws-cdk-lib/aws-lambda";
@@ -241,6 +243,14 @@ assert.equal(environment.SITE_ORIGIN, "https://news.example.com");
 assert.equal(environment.SITE_BASE_PATH, "");
 assert.equal(newsletterEnvironment(resolveNewsletterConfig(with_({ basePath: "/posts" })), "t", "k").SITE_BASE_PATH, "posts");
 assert.equal(environment.ITEM_URL_STYLE, "html");
+assert.equal(environment.SITE_URLS_JSON, undefined, "a site without projection.json hands over no URL settings");
+// A roundup names each Story's page from the site's own URL settings (PPY-8086a8): the urls block of projection.json, as the projector reads it.
+const siteDirectory = mkdtempSync(path.join(tmpdir(), "papyrus-site-urls-"));
+const siteUrls = { style: "directory", types: { article: { base: "articles", label: "Articles" } } };
+writeFileSync(path.join(siteDirectory, "projection.json"), JSON.stringify({ site: { name: "News" }, urls: siteUrls }));
+const withSite = resolveNewsletterConfig(with_({}), { staticDir: siteDirectory });
+assert.deepEqual(withSite.siteUrls, siteUrls);
+assert.deepEqual(JSON.parse(newsletterEnvironment(withSite, "t", "k").SITE_URLS_JSON), siteUrls, "the function gets the urls block, and only it");
 assert.deepEqual(JSON.parse(environment.LISTS_JSON), [
   {
     id: "weekly", name: "Weekly roundup", description: "The week in review.", kind: "roundup",

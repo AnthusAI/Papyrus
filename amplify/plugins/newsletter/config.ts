@@ -1,5 +1,6 @@
 import { COMPUTE_ROLE_ARN_ENVIRONMENT_VARIABLE, environmentOrConfigured } from "../../deploy-identifiers";
-import type { PluginRequest } from "../types";
+import { readSiteUrls } from "../../publication/site-urls";
+import type { PluginRequest, PluginResolveOptions } from "../types";
 
 export const NEWSLETTER_SITE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const NEWSLETTER_LIST_ID = /^[a-z][a-z0-9-]{0,39}$/;
@@ -91,6 +92,8 @@ export type NewsletterConfig = {
   lists: NewsletterList[];
   /** How the site addresses its item pages (`urls.style` in projection.json): roundup drafts link to published items with it. */
   itemUrlStyle: ItemUrlStyle;
+  /** The `urls` settings of the site's projection.json, when it has one: a roundup draft names each Story's page from them (`SITE_URLS_JSON`, PPY-8086a8). */
+  siteUrls?: Record<string, unknown>;
   /** The site's quality floor (`quality.floorStars` in projection.json, 1 to 5): a roundup draft takes only Stories rated at least this. Absent: no floor. Keep it equal to the site's. */
   floorStars?: number;
   /** `papyrus-<siteId>` unless overridden. */
@@ -274,7 +277,7 @@ function resolveList(raw: unknown, index: number): NewsletterList {
   return { ...base, kind, rule: resolveRule(list.rule, `${label}.rule`), approval };
 }
 
-export function resolveNewsletterConfig(request: PluginRequest): NewsletterConfig {
+export function resolveNewsletterConfig(request: PluginRequest, options: PluginResolveOptions = {}): NewsletterConfig {
   const raw = record(typeof request === "string" ? { name: request } : request, "settings", [...KNOWN_KEYS]);
   const siteId = matching(raw.siteId, "siteId", NEWSLETTER_SITE_ID, "a lowercase site id (letters, digits, hyphens), the SiteId of the sending stack");
   const computeRoleArn = environmentOrConfigured(COMPUTE_ROLE_ARN_ENVIRONMENT_VARIABLE, raw.computeRoleArn);
@@ -304,6 +307,7 @@ export function resolveNewsletterConfig(request: PluginRequest): NewsletterConfi
     theme: resolveTheme(raw.theme),
     lists,
     itemUrlStyle: itemUrlStyle(raw.itemUrlStyle),
+    ...(() => { const siteUrls = readSiteUrls(options.staticDir, options.baseDirectory); return siteUrls === undefined ? {} : { siteUrls }; })(),
     ...(raw.floorStars === undefined ? {} : { floorStars: floorStars(raw.floorStars) }),
     configurationSet: matching(raw.configurationSet, "configurationSet", SES_NAME, "an SES configuration set name", `papyrus-${siteId}`),
     eventTopicName: matching(raw.eventTopicName, "eventTopicName", SES_NAME, "an SNS topic name", `papyrus-newsletter-events-${siteId}`),

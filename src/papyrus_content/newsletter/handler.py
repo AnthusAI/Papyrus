@@ -24,6 +24,8 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
+from papyrus_content.story_address import SiteAddresses, from_environment as site_addresses
+
 from . import addresses, rate, tokens
 from .confirmation import build_confirmation
 from .events import handle_sns
@@ -64,6 +66,7 @@ class Settings:
     lists: tuple[Mapping[str, str], ...]
     theme: Mapping[str, Any]
     item_url_style: str = "html"  # how the site's item pages are addressed (projection.json urls.style), for links in roundup drafts
+    addresses: SiteAddresses | None = None  # the site's URL settings (SITE_URLS_JSON, the urls block of its projection.json): where each Story's page is, for links in roundup drafts
     base_path: str = ""  # projection.json urls.basePath without slashes: the plugin's pages live under it ("" is the root)
     alarm_names: tuple[str, ...] = ()
     floor_stars: int | None = None  # the site's quality floor (projection.json quality.floorStars): roundup drafts take only Stories rated at least this; None: no floor
@@ -80,6 +83,7 @@ class Settings:
             lists=tuple(json.loads(environment["LISTS_JSON"])),
             theme=json.loads(environment["THEME_JSON"]),
             item_url_style=environment.get("ITEM_URL_STYLE", "html"),
+            addresses=site_addresses(environment),
             base_path=environment.get("SITE_BASE_PATH", ""),
             alarm_names=tuple(name for name in environment.get("ALARM_NAMES", "").split(",") if name),
             floor_stars=int(environment["FLOOR_STARS"]) if environment.get("FLOOR_STARS") else None,
