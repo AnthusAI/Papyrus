@@ -1035,7 +1035,7 @@ Deployments, costs and site settings.
 | `papyrus system content export-published --out VALUE [--tenant VALUE] [--drafts] [--clean] [--allow-empty] [--bucket VALUE] [--auth VALUE] [--json]` | Export the published items as Markus files. | operator | CLI only |
 | `papyrus system content copy-backend --source-outputs VALUE --target-outputs VALUE [--source-profile VALUE] [--target-profile VALUE] [--expect-source-account VALUE] [--expect-target-account VALUE] [--s3-transfer VALUE] [--s3-workers N] [--models VALUE] [--s3-prefixes VALUE] [--s3-keys VALUE] [--key-field-defaults VALUE] [--stamp-tenant VALUE] [--manifest-dir VALUE] [--apply] [--dry-run] [--json]` | Copy one backend's content to another. | operator | CLI only |
 | `papyrus system content convert-bodies [--models VALUE] [--dry-run] [--apply] [--json]` | Convert stored bodies to the current format. | operator | CLI only |
-| `papyrus system content adopt-tenant-data --tenant VALUE [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
+| `papyrus system content adopt-tenant-data --tenant VALUE [--models VALUE] [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
 | `papyrus system content backfill-tenant-id --tenant VALUE [--models VALUE] [--apply] [--json]` | Stamp the tenant id on rows written without one. | operator | CLI only |
 | `papyrus system content convert-guideline-files [--apply] [--section VALUE] [--language VALUE]` | Convert the writing guidelines to guideline files, once. | operator | CLI only |
 | `papyrus system corpora check-local [--corpus-key VALUE] [--config VALUE] [--force] [--json]` | Check a corpus's local folder and storage against the steering config. | operator | CLI only |
@@ -1046,8 +1046,9 @@ Deployments, costs and site settings.
 | `papyrus system search-document rebuild [--kind stories|references|all] [--corpus-key VALUE] [--no-text] [--write] [--dry-run] [--tenant VALUE]` | Build the search document from the Stories and References that exist. | operator | CLI only |
 | `papyrus system content recount-newsroom-summary [--dry-run] [--json] [--output VALUE]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [--dry-run] [--json]` | Write the feed keys on records that predate them. | cli | CLI only |
-| `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every published Story. | cli | CLI only |
-| `papyrus system pages verify-addresses --site-url VALUE [--json]` | Check that every Story is served at its id address. | cli | CLI only |
+| `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every Story, published or not. | cli | CLI only |
+| `papyrus system content record-pre-switch-addresses [--dry-run] [--json]` | Record, once, the old address of each Story at the switch to ids. | cli | CLI only |
+| `papyrus system pages verify-addresses --site-url VALUE [--pre-switch-file VALUE] [--json]` | Check that every Story is served at its id address. | cli | CLI only |
 | `papyrus system content backfill-operational-indexes [--dry-run] [--json]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |
 | `papyrus system content prune-attachments [--bucket VALUE] [--prefix VALUE] [--dry-run] [--json]` | Remove stored payloads whose owner record is gone. | cli | CLI only |
 | `papyrus system messages repair-status [--status VALUE] [--max-scan N] [--dry-run] [--json]` | Give Messages that have no status the active status. | cli | CLI only |

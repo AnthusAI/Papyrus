@@ -7,8 +7,8 @@ BASE = "https://newsroom.news.example.test/newsroom"
 
 
 def test_each_kind_has_one_route():
-    assert links.story_version_url(BASE, "item-v2") == f"{BASE}/articles/item-v2"
-    assert links.story_board_url(BASE, "item") == f"{BASE}/articles?open=contentItem%3Aitem"
+    assert links.story_url(BASE, "/stories/0a1b2c3d") == f"{BASE}/stories/0a1b2c3d"
+    assert links.story_version_url(BASE, "/stories/0a1b2c3d", 2) == f"{BASE}/stories/0a1b2c3d/versions/2"
     assert links.reference_url(BASE, "reference-a") == f"{BASE}/references/reference-a"
     assert links.concept_url(BASE, "semantic-node-x") == f"{BASE}/concepts?node=semantic-node-x"
     assert links.assignment_url(BASE, "a-1") == f"{BASE}/assignments/a-1"
@@ -54,9 +54,26 @@ def test_unknown_console_is_an_error_not_a_guess(monkeypatch):
         links.resolve_console_url(published=broken)
 
 
-def test_story_links_without_a_version_only_has_the_drawer():
-    kinds = [link.kind for link in links.story_links(BASE, "item")]
-    assert kinds == ["story-board", "checklist"]
+def test_story_links_without_a_version_only_has_the_current_version_link():
+    assert [link.kind for link in links.story_links(BASE, "/stories/0a1b2c3d")] == ["story"]
+    assert [link.kind for link in links.story_links(BASE, "/stories/0a1b2c3d", 3)] == ["story", "story-version"]
+
+
+def test_the_newsroom_path_is_the_public_id_never_the_slug_or_the_item_id():
+    from papyrus_content.story_public_id import computed_public_id
+
+    lineage = "content-item-who-should-be-able-to-slow-down-ai-680dc2407a262204"
+    row = {"id": f"{lineage}-v4", "lineageId": lineage, "slug": "who-should-slow-ai", "versionNumber": 4}
+    assert links.story_newsroom_path(row) == f"/stories/{computed_public_id(lineage)}"
+    assert links.story_newsroom_path({**row, "metadata": '{"publicId": "0a0a0a0a"}'}) == "/stories/0a0a0a0a"
+
+
+def test_a_translation_shares_the_id_of_its_group_and_names_its_language():
+    from papyrus_content.story_public_id import computed_public_id
+
+    row = {"id": "t-v1", "lineageId": "t", "languageGroupId": "acme#primary", "language": "es-419"}
+    assert links.story_newsroom_path(row) == f"/stories/{computed_public_id('primary')}/es-419"
+    assert links.story_newsroom_path({"id": "primary-v1", "lineageId": "primary", "languageGroupId": "acme#primary", "language": "en"}) == f"/stories/{computed_public_id('primary')}"
 
 
 def test_the_announcements_page_is_under_administration():

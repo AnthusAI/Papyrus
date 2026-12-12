@@ -29,6 +29,20 @@ They must work when the listener does not, so they email through `papyrus-monito
 
 When the old SNS email is removed later (PPY-f66e91), exactly these two stay. The newsletter's bounce and complaint alarms keep their SNS pause actions until PPY-819117.
 
+## Site freshness: published work that is not going live (PPY-2d24fe)
+
+On 2026-12-11 Machines on Machines' listing rebuilds failed for about five and a half hours and its projection dead-letter queue held over 600 dropped renders before anyone noticed. Every site with a projection now has these alarms in its own Amplify stack. None has an alarm action: the listener above hears them, like every alarm in the account, and the SNS email is untouched.
+
+| Alarm (construct name in the site stack) | Fires when | Clears when |
+| --- | --- | --- |
+| `PublishedPagesBehindAlarm` | the site's oldest unfinished build has waited 60 minutes or more without progress | the next check, every 15 minutes, finds it built or moving |
+| `ProjectionDeadLetterGrowthAlarm` | a projection task was sent to the site's projection dead-letter queue in the last hour (messages arriving, not the depth, so an old backlog does not hold it in ALARM) | an hour with no new dead letter |
+| `ScheduledPublishingDeadLetterAlarm` (existing) | a scheduled publish is waiting in the scheduled-publishing dead-letter queue | the queue is empty |
+
+**How freshness is measured.** Every publish, and the pass that renders every item page after a change every page shows, is a job in the projection lock table (`src/papyrus_content/projection/publish_jobs.py`). Every 15 minutes a schedule (`FreshnessCheckSchedule`, in the site's `site-freshness` stack) invokes content-actions with `{"projectionTask": {"task": "freshness-check"}}`. It reads by key only, never a scan and never AppSync: the site's build queue, the item-pages pass and the job of each Story in the queue. A running job, or a pass paused between parts, counts from the start of its latest part; a queued or failed job counts from its request. The oldest wait goes out as the embedded metric `Papyrus/Projection` `UnbuiltPublishMinutes` (dimension `FunctionName`), with the waiting item ids in the same log line (`freshness.waiting`). A quiet site has no job waiting and reports 0, so it never alarms; a long pass that keeps moving (Machines on Machines takes over an hour) stays quiet too. If the check itself fails, the invocation is dead-lettered and `ProjectionDeadLetterGrowthAlarm` fires.
+
+**What it cannot see.** A Story whose own build failed and left the queue is seen only through the dead-letter alarm when its retries run out. Sites in other AWS accounts get the alarms, but no listener hears them there. The alarms reach a site with its next Papyrus pin bump and release; the catalog's triage notes ship with the next `papyrus-monitoring` release (`OperatorCodeKey` only).
+
 ## What deploys, in what order
 
 **Required first on a new AWS account:** a person runs the one-time approver setup (`infra/pipeline/bootstrap.sh --account <12-digit account id> --approver-only`, then `infra/pipeline/create-environment.sh`) so the release has roles to deploy with. After any change to `infra/pipeline/papyrus-stack-pipeline.yaml` the `role-stack-deploy` workflow plans it, checks it automatically and applies it; nobody applies it by hand ([why and how](../infra/pipeline/README.md#changing-the-pipeline-roles-merge-and-the-automatic-check-applies)).

@@ -340,6 +340,11 @@ module.exports = {
     tags: "",
     format: ["summary"],
   },
+  storyAddress: {
+    paths: ["features/newsroom-story-address.feature"],
+    require: ["features/step_definitions/story-address.steps.js"],
+    format: ["summary"],
+  },
   createStory: {
     paths: ["features/newsroom-create-story.feature"],
     require: ["features/step_definitions/create-story.steps.js"],

@@ -4,6 +4,7 @@
  * column of the Stories board: the ideas are decided there (forward = accept, spiked with a reason = decline), not in the card.
  */
 import type { ReferenceRecord } from "./category-repository";
+import { storyNewsroomPath } from "./story-newsroom-address";
 import { referenceDisplayTitle, referenceLineageId } from "./newsroom-references";
 import { normalizeReferenceCurationStatus } from "./reference-policy";
 import { ideaIdsOf, isIdeaBatch, sectionReviews, type ReviewRequest } from "./review-requests";
@@ -122,7 +123,7 @@ export function recentDecisions(requests: ReviewRequest[], references: Reference
       if (!link.decision || !link.id) continue;
       found.set(`${request.id}#${link.id}`, {
         key: `${request.id}#${link.id}`, kind: "idea", word: link.decision.choice === "accept" ? "Accepted" : "Rejected", choice: link.decision.choice,
-        title: link.decision.title ?? link.label ?? link.id, at: link.decision.at, href: link.type === "story" ? getNewsroomNavHref(`/newsroom/articles/${encodeURIComponent(link.id)}`, demo) : null, note: link.decision.why ?? null,
+        title: link.decision.title ?? link.label ?? link.id, at: link.decision.at, href: link.type === "story" ? getNewsroomNavHref(storyNewsroomPath({ lineageId: link.id }), demo) : null, note: link.decision.why ?? null,
       });
     }
     for (const entry of request.answer?.drafts ?? []) {

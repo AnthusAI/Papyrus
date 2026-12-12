@@ -9,7 +9,12 @@ Feature: A green tests run is reused when the code is identical
   Scenario: The same tree already passed
     Given a successful tests run on develop whose tree is T
     When the release pull request or the push to main is tested on tree T
-    Then the ts and python jobs are skipped and the summary links the earlier run
+    Then the heavy jobs are skipped, ts and python pass without being skipped, and the summary links the earlier run
+
+  Scenario: A board-only change keeps the reuse key
+    Given a successful tests run whose code tree, the tree without project/, is T
+    When only files under project/ change and the release pull request is tested again
+    Then the code tree is still T and the earlier run is reused
 
   Scenario: A different tree runs everything
     Given no earlier successful run tested this tree

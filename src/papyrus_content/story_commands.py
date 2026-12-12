@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .console_links import story_links
+from .console_links import story_links, story_newsroom_path
 from .audience_lenses import lens_lines, lens_payload
 from .graphql_authoring import create_authoring_client
 from .newsroom_process import assess, next_lines, print_reminder, step_lines, story_facts
@@ -409,7 +409,7 @@ def operator_story_show(client, lineage_id: str, bucket: str | None = None) -> d
               "messages": story_messages(client, lineage_id), "agentNotes": []}
     if not versions:
         return result
-    result["consoleRows"] = console_row_lines("stories", "show", lambda base: story_links(base, lineage_id, latest["id"], f"editor page of the current version (version {latest.get('versionNumber')})"))
+    result["consoleRows"] = console_row_lines("stories", "show", lambda base: story_links(base, story_newsroom_path(latest)))
     result["signals"] = signals(latest, bucket or DEFAULT_STORY_BUCKET, utc_today())
     result["suggestion"] = _pending_suggestion(client, latest)
     result["claims"] = list(claim_lines(latest))

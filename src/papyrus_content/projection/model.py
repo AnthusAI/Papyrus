@@ -41,6 +41,9 @@ class ItemSummary:
     #: When the live version was published (``versionPublishedAt``): the last real update, since an unchanged republish keeps it. Listings order and
     #: bucket by it (``StandardEntry.recency``), so an updated Story counts as new. None for a directory source or a state written before it existed.
     version_published_at: str | None = None
+    #: The slug-only page key this Story had in its language before the site switched to id addresses (``metadata.legacyPaths``, frozen at the switch by
+    #: ``record-pre-switch-addresses``); the projector keeps the same page there. None for a Story first published after the switch.
+    legacy_key: str | None = None
 
 
 @dataclass(frozen=True)

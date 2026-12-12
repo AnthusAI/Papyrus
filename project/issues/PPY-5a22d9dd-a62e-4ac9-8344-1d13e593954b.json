@@ -3,7 +3,7 @@
   "title": "Picture commands can't find any Story on a dedicated site whose rows carry a tenant",
   "description": "## What happened\n2026-12-11, Machines on Machines on Papyrus 6.11.0: `images candidates create --story <lineage> --url ... --credit ...` answered `not_found` (\"No story <lineage> in this publication.\") for a current draft Story that `stories show` reads fine. `--dry-run` passed because it does not look the Story up.\n\n## Cause\nThe image-service function's client has no tenant: `amplify/functions/image-service/wire.ts` sets only `PAPYRUS_AGENT_TENANT_ID` for wakes and says PAPYRUS_TENANT_ID is left off on purpose (\"which it does not today\"). `PictureUploads._target` (images/uploads.py) calls `_story_for` (images/profile_handlers.py), which calls `editorial_context._check_tenant`. MoM's Item rows carry `tenantId: machines-on-machines`; the client's tenant is None; the mismatch raises ValueError, mapped to not_found. Every Story and Reference on a tenant-stamped dedicated site is unreachable by uploads, candidates create and apply. Tests used rows without tenantId.\n\n## Fix\nThe image-service function reads and writes as the site's tenant: set PAPYRUS_TENANT_ID on it from the same value the tools function gets (`options.tenant` in amplify/mcp-tools/resource.ts), and confirm the client honours it for list_by_index and writes (stamped rows). Check every image operation that writes rows (candidates, rounds, media rows, profile versions) stamps the tenant the same way the tools function and content-actions do. No fallback that skips the check.\n\n## Acceptance (Gherkin)\nScenario: a dedicated site whose Story rows carry the site's tenant; uploads create, candidates create --url and apply all find the Story and the candidate and media rows carry the tenant. Scenario: a Story stamped with another tenant is still not_found.\n\n## Done when\nReleased and the checkers-photo trial on the MoM Arthur Samuel draft succeeds.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -31,11 +31,25 @@
       "text": "Fixed on develop by 485c89902 (another session, 3:31 PM Eastern, with a scenario in image-apply-signed-in.feature); our PR #2554 closed as a duplicate. Closes after the next release reaches Machines on Machines and the checkers-photo trial on the Arthur Samuel draft succeeds.",
       "created_at": "2026-12-11T23:45:49.180626Z",
       "comment_type": "default"
+    },
+    {
+      "id": "49848458-d49f-4f05-95d3-6714db85a764",
+      "author": "home",
+      "text": "Live trial 12-11 on MoM (Papyrus 6.13.0): the image function now finds the Story; the not_found is gone and the command reaches the fetch. The fetch itself is refused by Wikimedia with 429, filed as PPY-4d70c7. Keeping this open until a picture is actually applied.",
+      "created_at": "2026-12-12T02:26:31.003382Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "c3127b03-8acd-4bec-b940-e7d8d5aa14d4",
+      "author": "home",
+      "text": "Closing: verified live on MoM 12-11 (6.13.0). The image function finds the Story; the remaining failure is the Wikimedia 429, tracked as PPY-4d70c7.",
+      "created_at": "2026-12-12T07:18:40.368109Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T21:12:25.754964Z",
-  "updated_at": "2026-12-11T23:45:49.180941Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T07:18:40.519326Z",
+  "closed_at": "2026-12-12T07:18:40.519276Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -143,7 +143,11 @@ def save_from_folder(staff, principal, lineage: str, *, expected: str, body: str
     from .editorial_commands import check_saved_version_best_effort
     from .story_next_commands import follow_up
 
-    return {"lineageId": lineage, "versionId": saved["versionId"], "versionNumber": saved["versionNumber"], "stage": saved.get("stage") or target_stage or latest.get("stage"),
+    from .console_links import story_newsroom_path
+
+    return {"lineageId": lineage, "versionId": saved["versionId"], "versionNumber": saved["versionNumber"],
+            "newsroomPath": saved.get("newsroomPath") or story_newsroom_path(latest),   # the Story's link: its id does not change with a version
+            "stage": saved.get("stage") or target_stage or latest.get("stage"),
             "images": outcomes, "lines": lines, "measurements": saved.get("measurements"), "check": check_saved_version_best_effort(saved["versionId"]), "warnings": warnings,
             **follow_up(client, lineage)}
 

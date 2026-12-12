@@ -44,6 +44,13 @@ class FakeClient:
         self.writes.append(("create", model, payload["id"]))
         self.rows.setdefault(model, {})[payload["id"]] = copy.deepcopy(payload)
 
+    def create_record_if_absent(self, model, payload):
+        """The conditional create a new Story's public id claim makes (public_id_claims.claim_new_story)."""
+        if payload["id"] in self.rows.get(model, {}):
+            return False
+        self.create_record(model, payload)
+        return True
+
     def update_record(self, model, payload):
         self.writes.append(("update", model, payload["id"]))
         self.rows[model][payload["id"]].update(copy.deepcopy(payload))
