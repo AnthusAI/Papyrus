@@ -3,7 +3,7 @@
   "title": "figures design show over MCP pointed to download-design-system and render, which MCP does not offer",
   "description": "Ryan, 2026-12-11, testing 6.12.0 over MCP: figures design show returned next: download-design-system and render, which figures --help over MCP does not list. Cause: the answer carried a hand-written next string (one of the six pre-hint shapes, figures/design_system_cli.NEXT), not a hint, so the surface filter of the hint selector never saw it. Fix: the next string is gone; three hints in data/hints/figures.yaml (read the guide, check a figure, download for a person's machine with words over MCP); the hint checks now build every entry on both surfaces and fail when a hint would name a command that surface's help does not list, or names a command MCP does not run with no words for a person. Names were not stale.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -13,10 +13,18 @@
     "guidance"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ab4bd289-e361-4b65-9d53-ea66a9d01fe7",
+      "author": "home",
+      "text": "Fixed and merged to develop in #2519 (merge commit 97df0ccc2b0579dc99f3f89a650b78c7cfd95816), not released. Cause: names were not stale; figures download-design-system and figures render are command-line only on purpose. figures design show returned a hand-written next string (figures/design_system_cli.NEXT), not a hint, so the hint selector's surface filter and the hint checks never saw it. Before (MCP): result.next = \"papyrus figures download-design-system DIR writes these files to a folder; papyrus figures render FOLDER draws with this design system.\" After (MCP): no next in the answer; hints figures.design-show.guide (papyrus figures design show --guide), figures.design-show.check (papyrus figures check), and figures.design-show.download as words for a person (for: command-line, \"Drawing needs a person's machine: there, papyrus figures download-design-system DIR, then papyrus figures render FOLDER.\"); on the command line the download hint keeps its command. The hint checks now build every table entry on both surfaces and fail when a hint names a command that surface's help does not list, or a command MCP does not run with no words for a person. Spec: features_backend/guidance/hints-follow-the-surface.feature; CI tests ts and python green.",
+      "created_at": "2026-12-12T07:33:26.149143Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T20:18:14.030709Z",
-  "updated_at": "2026-12-11T20:20:08.256641Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T07:33:26.684146Z",
+  "closed_at": "2026-12-12T07:33:26.683891Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
