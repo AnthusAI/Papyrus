@@ -6,6 +6,11 @@ Usage:  scripts/ci-local                      every group
         scripts/ci-local --only python-unit,ts-test
         scripts/ci-local --workers python-unit=4,python-behave=3,ts-test=2
         scripts/ci-local --list
+        scripts/ci-local --sync               first bring the shared virtualenv and node_modules in step with poetry.lock and package-lock.json
+
+Before any group runs, the installed Python packages are compared with poetry.lock (every package in the groups and extras CI installs) and
+node_modules with package-lock.json (top-level packages); on any mismatch ci-local lists each package with its installed and locked version,
+prints the sync command and exits without running a group. --doctor makes the same comparison. The result goes into the --report file.
 
 Each group is one workflow job (or one shard set of it): its steps run in order and stop at the first failure, as a job's do. The
 shards of a job run here as one run over the whole set (the shards together are the whole set). All groups start together; the
@@ -34,6 +39,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "infra" / "pipeline"))
+import ci_lock_check  # noqa: E402  installed packages against the lock files
 import ci_status  # noqa: E402  the groups that make up each required check
 import reuse_green_tests  # noqa: E402  the code tree is the key a result is reported under
 
@@ -137,6 +143,7 @@ def build_groups(workers: dict[str, int]) -> list[Group]:
             Step("Pilot identifiers stay out of application logic", "python procedures/guards/check_pilot_identifiers.py"),
             Step("Procedure registry matches the procedure files", "python -m papyrus_content.procedure_registry"),
             Step("Pending Reference intake handler and concurrency", "pytest -vv procedures/newsroom/tests/test_reference_intake.py"),
+            Step("allowed-changes.json has a person's approval for every change", "pytest -q procedures/newsroom/tests/test_allowed_changes_approvals.py"),
         ], "python-checks"),
         # The ts-check job's two CDK synths run as groups of their own: they are the longest steps and nothing orders them after the rest.
         Group("ts-check", [
@@ -285,7 +292,32 @@ def parse_workers(text: str) -> dict[str, int]:
     return {name.strip(): int(count) for name, count in pairs}
 
 
-def write_report(path: Path, groups: list[Group], results: dict, base: str | None) -> None:
+def lock_mismatches(node_root: Path) -> list[ci_lock_check.Mismatch]:
+    """Installed packages against poetry.lock (read in the shared virtualenv itself) and node_modules against package-lock.json."""
+    python = subprocess.run([str(VENV / "bin" / "python"), "-I", str(REPO / "infra/pipeline/ci_lock_check.py"), "python", str(REPO / "poetry.lock")],
+                            capture_output=True, text=True, env={**os.environ, "PYTHONPATH": ""})
+    if python.returncode != 0:
+        sys.exit("ci-local cannot read the shared virtualenv's installed packages:\n" + python.stderr[-600:])
+    found = [ci_lock_check.Mismatch(**item) for item in json.loads(python.stdout)]
+    for project in ci_lock_check.NODE_PROJECTS:
+        lock = REPO / project / "package-lock.json"
+        if lock.is_file():
+            found += ci_lock_check.node_mismatches_in(lock, node_root / project / "node_modules", project)
+    return found
+
+
+def sync_installs(environment: dict[str, str]) -> None:
+    """The documented sync: poetry install --sync with CI's extras into the shared virtualenv, then npm ci where node is out of step."""
+    env = {**environment, "VIRTUAL_ENV": str(VENV)}
+    print(f"ci-local --sync: {ci_lock_check.SYNC_PYTHON}", flush=True)
+    subprocess.run(ci_lock_check.SYNC_PYTHON, shell=True, cwd=REPO, env=env, check=True)
+    for project in ci_lock_check.NODE_PROJECTS:
+        if any(m.project == project for m in ci_lock_check.node_mismatches_in(REPO / project / "package-lock.json", REPO / project / "node_modules", project)):
+            print(f"ci-local --sync: npm ci in {project}", flush=True)
+            subprocess.run(["npm", "ci"], cwd=REPO / project, env=environment, check=True)
+
+
+def write_report(path: Path, groups: list[Group], results: dict, base: str | None, lock_check: dict) -> None:
     """The run as data: the code tree it describes and each group's result. The posting step decides what that proves (ci_status.statuses)."""
     os.chdir(REPO)
     report = {
@@ -293,6 +325,7 @@ def write_report(path: Path, groups: list[Group], results: dict, base: str | Non
         "code_tree": reuse_green_tests.local_code_tree(),
         "head": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip(),
         "base": base or "",
+        "lock_check": lock_check,
         "groups": [{"name": g.name, "result": "pass" if results[g.name]["ok"] else "fail", "seconds": round(results[g.name]["seconds"], 1)} for g in groups],
     }
     path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -305,6 +338,7 @@ def main() -> int:
     parser.add_argument("--report", metavar="FILE", help="write a JSON report of this run; refuses to run when the worktree has uncommitted changes")
     parser.add_argument("--base", help="the base commit the tree under test was merged onto (recorded in the report)")
     parser.add_argument("--scale-to-cores", action="store_true", help="scale the tuned worker counts (tuned on 10 cores) to this machine's cores; --workers still overrides")
+    parser.add_argument("--sync", action="store_true", help="first sync the shared virtualenv (poetry install --sync with CI's extras) and node_modules (npm ci) to the lock files")
     parser.add_argument("--doctor", action="store_true", help="say what this machine lacks to run the suite (shared virtualenv, node_modules in the main checkout) and exit")
     parser.add_argument("--list", action="store_true", help="list the groups and their worker counts")
     options = parser.parse_args()
@@ -316,7 +350,12 @@ def main() -> int:
         for relative in ("node_modules", "infra/amplify-app-shell/node_modules"):
             if not (MAIN_CHECKOUT / relative).is_dir():
                 missing.append(f"{relative} is missing in the main checkout ({MAIN_CHECKOUT}); run npm ci there once")
-        print("\n".join(missing) if missing else "ci-local: this machine has what the suite needs")
+        if not missing:
+            local = REPO / "node_modules"
+            drift = lock_mismatches(REPO if local.is_dir() else MAIN_CHECKOUT)
+            if drift:
+                missing.append(ci_lock_check.describe(drift))
+        print("\n".join(missing) if missing else "ci-local: this machine has what the suite needs, and it matches the lock files")
         return 1 if missing else 0
     scale = CORES / 10 if options.scale_to_cores else 1
     tuned = {name: max(1, round(count * scale)) for name, count in DEFAULT_WORKERS.items()}
@@ -338,6 +377,13 @@ def main() -> int:
         if dirty:
             sys.exit("ci-local --report refuses to run: a result must describe exactly the committed tree, and this worktree has uncommitted changes:\n" + dirty)
     environment = prepare_workspace()
+    if options.sync:
+        sync_installs(environment)
+    drift = lock_mismatches(REPO)
+    if drift:
+        print("ci-local: " + ci_lock_check.describe(drift), file=sys.stderr)
+        return 2
+    lock_check = {"ok": True, "mismatches": 0}
     log_directory = Path(tempfile.mkdtemp(prefix="ci-local-"))
     print(f"ci-local: {len(groups)} groups on {CORES} cores, starting load {os.getloadavg()[0]:.1f}\nlogs: {log_directory}", flush=True)
     results: dict[str, dict] = {}
@@ -368,7 +414,7 @@ def main() -> int:
         print(f"\n--- {name}: last lines of {results[name]['log']}")
         print("\n".join(tail))
     if options.report:
-        write_report(Path(options.report), groups, results, options.base)
+        write_report(Path(options.report), groups, results, options.base, lock_check)
         print(f"  report: {options.report}")
     print("\nci-local: " + ("FAILED: " + ", ".join(failed) if failed else "all groups passed"))
     return 1 if failed else 0

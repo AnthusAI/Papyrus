@@ -104,7 +104,7 @@ class FakeRepo:
 
 def all_pass(tree=TREE, failed=()):
     names = [n for g in ci_worker.ci_status.AGGREGATES.values() for n in g]
-    return {"schema": 1, "code_tree": tree, "head": "h" * 40, "base": "", "groups": [{"name": n, "result": "fail" if n in failed else "pass", "seconds": 1} for n in names]}
+    return {"schema": 1, "code_tree": tree, "head": "h" * 40, "base": "", "lock_check": {"ok": True, "mismatches": 0}, "groups": [{"name": n, "result": "fail" if n in failed else "pass", "seconds": 1} for n in names]}
 
 
 class FakeRunner:
@@ -124,11 +124,12 @@ class FakeRunner:
 
 def make_worker(context, runner=None, holder=None):
     lease = ci_lease.Lease(context.repo, holder=holder, now=context.clock)
-    return ci_worker.Worker(context.repo, REPO, runner or context.runner, lease, tree_of=lambda sha: context.trees.get(sha, TREE), now=context.clock)
+    return ci_worker.Worker(context.repo, REPO, runner or context.runner, lease, tree_of=lambda sha: context.trees.get(sha, TREE), now=context.clock, names=context.names)
 
 
 def fresh(context, runner=None):
     context.clock = Clock()
+    context.names = ci_queue.GATE_NAMES
     context.repo = FakeRepo(context.clock)
     context.trees = {}
     context.runner = runner or FakeRunner()
@@ -343,3 +344,47 @@ def both_fail(context):
     for check in ci_queue.CHECKS:
         s = status_of(context, context.sha[1], check)
         assert s["state"] == "failure" and "could not run" in s["description"] and "could not prepare" in s["description"], s
+
+
+@given('a pull request waiting for a run and a worker in shadow mode')
+def shadow_waiting(context):
+    fresh(context)
+    context.names = ci_queue.SHADOW_NAMES
+    context.sha[1] = context.repo.add_pr(1, "2026-12-12T08:00:00Z")
+
+
+@given('a pull request with a deliberately failing test and a worker in shadow mode')
+def shadow_failing(context):
+    fresh(context, FakeRunner(report=all_pass(failed=("python-behave",))))
+    context.names = ci_queue.SHADOW_NAMES
+    context.sha[1] = context.repo.add_pr(1, "2026-12-12T08:00:00Z")
+
+
+@given('a pull request whose real ts and python are already success and a worker in shadow mode')
+def shadow_after_real(context):
+    fresh(context)
+    context.names = ci_queue.SHADOW_NAMES
+    context.sha[1] = context.repo.add_pr(1, "2026-12-12T08:00:00Z")
+    context.repo.statuses[context.sha[1]] = {c: {"context": c, "state": "success", "description": "hosted"} for c in ci_queue.CHECKS}
+
+
+@then('ts (local, shadow) and python (local, shadow) are success and no status named ts or python was posted')
+def shadow_names_only(context):
+    for name in ci_queue.SHADOW_NAMES.values():
+        assert status_of(context, context.sha[1], name)["state"] == "success", name
+    assert not {c for _, c, _, _ in context.repo.posted} & {"ts", "python"}, context.repo.posted
+
+
+@then('the shadow python status is failure naming python-behave and the shadow ts status is success')
+def shadow_python_fails(context):
+    py = status_of(context, context.sha[1], "python (local, shadow)")
+    assert py["state"] == "failure" and "python-behave" in py["description"], py
+    assert status_of(context, context.sha[1], "ts (local, shadow)")["state"] == "success"
+    assert not {c for _, c, _, _ in context.repo.posted} & {"ts", "python"}, context.repo.posted
+
+
+@then('the pull request is still run and given shadow results')
+def shadow_still_runs(context):
+    assert context.runner.ran == [1], context.runner.ran
+    assert status_of(context, context.sha[1], "ts (local, shadow)")["state"] == "success"
+    assert status_of(context, context.sha[1], "ts")["description"] == "hosted"

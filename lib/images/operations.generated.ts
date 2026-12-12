@@ -73,6 +73,7 @@ export type ImageOperationName =
   | "announcements_explain"
   | "announcements_lists_show"
   | "announcements_lists_check"
+  | "announcements_lists_switch_check"
   | "announcements_lists_update"
   | "announcements_lists_delete"
   | "ratings_set"
@@ -2289,6 +2290,39 @@ export type AnnouncementsListsCheckResult = {
   entry?: Record<string, unknown> | null;
 };
 
+/** Show what switching a weekly list to an issue Story would produce for the current period, and what stops it. Reads and writes nothing. */
+export type AnnouncementsListsSwitchCheckInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list: string;
+  /** The Story type of the issue Story, a lowercase name the site's Story types hold, for example roundup_issue. */
+  issueType?: string;
+};
+
+export type AnnouncementsListsSwitchCheckResult = {
+  list: string;
+  version?: number;
+  issueType?: string | null;
+  /** True when nothing stops the switch. */
+  ok: boolean;
+  /** What stops the switch, each in words. */
+  blockers: {
+    code: string;
+    words: string;
+  }[];
+  /** What the switch carries or changes. */
+  notes: string[];
+  /** The current period: its once-only key, when it goes and the issue Story's id. */
+  period?: Record<string, unknown> | null;
+  /** Whether the period already has an Announcement and an issue Story. */
+  issue?: Record<string, unknown> | null;
+  /** The period's Delivery now: state, version, approval, blocks, entries and the blocks people wrote or pinned. */
+  delivery?: Record<string, unknown> | null;
+  /** What the Story would start with from the Delivery: its blocks, entries, people's blocks, pins and removals. */
+  adopts?: Record<string, unknown> | null;
+  /** The Stories the inserter would offer the issue, and those the list's rule refuses with why. */
+  inserter?: Record<string, unknown> | null;
+};
+
 /** Add a list or replace one whole. A new list with a cadence and a time needs this and nothing else: no code and no deploy beyond the schedule reconcile. */
 export type AnnouncementsListsUpdateInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
@@ -2942,6 +2976,7 @@ export interface ImageOperations {
   announcements_explain: { input: AnnouncementsExplainInput; result: AnnouncementsExplainResult };
   announcements_lists_show: { input: AnnouncementsListsShowInput; result: AnnouncementsListsShowResult };
   announcements_lists_check: { input: AnnouncementsListsCheckInput; result: AnnouncementsListsCheckResult };
+  announcements_lists_switch_check: { input: AnnouncementsListsSwitchCheckInput; result: AnnouncementsListsSwitchCheckResult };
   announcements_lists_update: { input: AnnouncementsListsUpdateInput; result: AnnouncementsListsUpdateResult };
   announcements_lists_delete: { input: AnnouncementsListsDeleteInput; result: AnnouncementsListsDeleteResult };
   ratings_set: { input: RatingsSetInput; result: RatingsSetResult };
@@ -3047,6 +3082,7 @@ export const IMAGE_OPERATIONS = {
   announcements_explain: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements explain" },
   announcements_lists_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists show" },
   announcements_lists_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists check" },
+  announcements_lists_switch_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists switch-check" },
   announcements_lists_update: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements lists update" },
   announcements_lists_delete: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements lists delete" },
   ratings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories set-rating" },

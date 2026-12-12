@@ -220,6 +220,8 @@ jobs:
       # imports and executes the real Lambda handler, including payload upload.
       - name: Pending Reference intake handler and concurrency
         run: poetry run pytest -vv procedures/newsroom/tests/test_reference_intake.py
+      - name: allowed-changes.json has a person's approval for every change
+        run: poetry run pytest -q procedures/newsroom/tests/test_allowed_changes_approvals.py
 
   # The unit tests as two jobs. A test file's path decides its job (conftest.py, `--shard`), so the two together run every file exactly once.
   python-unit:

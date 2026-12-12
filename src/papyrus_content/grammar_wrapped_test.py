@@ -70,6 +70,8 @@ def test_a_site_set_in_the_environment_that_is_not_signed_in_does_not_refuse_a_v
         arguments = ["--dir", "definitions"]
     if verb.words == "system newsroom hold":
         arguments = ["status", "--outputs", "stack:example"]
+    if verb.words == "system authority digest":
+        arguments = ["--since", "24h"]
     if verb.words == "system pages verify-addresses":
         arguments = ["--site-url", "https://news.example"]
     status = grammar_cli.run([*verb.path, *arguments], out=io.StringIO(), err=err)
