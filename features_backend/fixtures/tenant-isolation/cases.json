@@ -6,7 +6,7 @@
     "modelCases": 512,
     "indexCases": 234,
     "subscriptionCases": 9,
-    "operationCases": 151,
+    "operationCases": 152,
     "functionCases": 82,
     "surfaceCases": 9
   },
@@ -6596,6 +6596,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:issueStorySave",
+      "kind": "operation",
+      "subject": "issueStorySave",
+      "operation": "call-scope",
+      "probe": "alpha calls issueStorySave with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:knowledgeQuery",
       "kind": "operation",
       "subject": "knowledgeQuery",
@@ -9288,6 +9296,11 @@
       "code": "open-operation",
       "subject": "getReaderSettings",
       "note": "callable by private callers, so the handler must scope by the caller's tenant itself"
+    },
+    {
+      "code": "open-operation",
+      "subject": "issueStorySave",
+      "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
     },
     {
       "code": "open-operation",
