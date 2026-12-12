@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "69e5d399-a80c-4d52-a440-280c985f0594",
+  "issue_id": "PPY-425b7f78-40ea-458e-865b-9665df27e7d1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T07:35:11.601Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Side panel: the MCP App's views open in the host's side panel once Claude offers it",
+    "description": "Split out of PPY-1f0013 on 12-12 (Ryan: don't keep the MCP App work open for months waiting on a host feature). The views already show the expand button when the host lists 'fullscreen' in hostContext.availableDisplayModes (lib/mcp/views/bridge.ts). Ryan's Claude doesn't offer it yet. Pending: when a host offers it, check the expand button appears and the view fits the panel on MoM, then close. No work until then.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+    "labels": []
+  }
+}

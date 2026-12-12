@@ -10,7 +10,7 @@ and the time it goes out. It is stored as the Story's X Delivery in the state ``
   so exactly one X Delivery is live and the replaced one can no longer send (the guard that opens an attempt refuses a superseded Delivery).
 * **The single post already went** (sending or sent): refused in words with the post's address. A thread would be a second announcement; that is a decision for a person, not made here.
 * **The single post was withdrawn:** refused too. A person stopped the announcement; a thread would start a new one.
-* **A thread already exists:** it is edited (``save-thread``), not written again.
+* **A thread already exists:** it is edited (``threads save-revision``), not written again.
 
 Nothing here talks to X.
 """
@@ -68,7 +68,7 @@ def _refusal(row: Mapping[str, Any]) -> RecordError | None:
     if state == DELIVERY_WITHDRAWN:
         return AlreadyAnnounced(f"The X announcement of this Story ({row['id']}) was withdrawn; a thread would start a new announcement, which is not made here. Nothing was saved.")
     if is_hand_written(row):
-        return ThreadExists(f"This Story already has a thread draft, {row['id']}. Edit it (show-thread, then save-thread) instead of writing another. Nothing was saved.")
+        return ThreadExists(f"This Story already has a thread draft, {row['id']}. Edit it (threads show, then threads save-revision) instead of writing another. Nothing was saved.")
     return None
 
 

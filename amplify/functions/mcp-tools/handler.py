@@ -75,6 +75,16 @@ def _failure(code: str, message: str, *, unified: bool = False, usage: str = "")
             "structuredContent": {"code": code, "message": message}}
 
 
+_STALE_DETAIL = re.compile(r"stale_(?:version|revision): (Expected [^\n\"]*)")
+_STALE_FALLBACK = "The record changed since you read it. Read it again (papyrus <noun> show <id>) and retry with the version id or revision it shows."
+
+
+def _stale_message(error: BaseException) -> str:
+    """The expected and actual version and the command to read again, when the site's own refusal carries them; otherwise a message an agent can act on."""
+    found = _STALE_DETAIL.search(str(error))
+    return found.group(1) if found else _STALE_FALLBACK
+
+
 def usage(error: BaseException) -> str:
     """The command's usage line, attached by call_unified_tool to a failure that came from the site."""
     return getattr(error, "papyrus_usage", "")
@@ -161,12 +171,12 @@ def handler(event: dict, context: Any) -> dict:
         return _failure(error.code, error.message, unified=unified, usage=usage(error))
     except ValueError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
-            return _failure("stale_revision", "The record changed. Refresh the card and try again.", unified=unified, usage=usage(error))
+            return _failure("stale_revision", _stale_message(error), unified=unified, usage=usage(error))
         # Any other ValueError comes from code that does not promise its text is safe to show, so it is not echoed.
         return _failure("invalid_request", "The request could not be accepted. Run the command with --help." if unified else "The request could not be accepted. Check the tool's arguments against its input schema.", unified=unified, usage=usage(error))
     except GraphQLRequestError as error:
         if "stale_revision" in str(error) or "stale_version" in str(error):
-            return _failure("stale_revision", "The record changed. Refresh the card and try again.", unified=unified, usage=usage(error))
+            return _failure("stale_revision", _stale_message(error), unified=unified, usage=usage(error))
         return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error))
     except Exception as error:
         return _failure("site_error", "The site could not complete the request.", unified=unified, usage=usage(error))
