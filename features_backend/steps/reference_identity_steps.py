@@ -36,6 +36,13 @@ def share_a_key(context):
     assert identity_keys(context.held_row) & identity_keys(context.arriving_row), (context.held_row, context.arriving_row)
 
 
+@then("the source is stored under the single-slash address")
+def stored_single_slash(context):
+    from papyrus_content.reference_intake_validation import canonical_source_url
+
+    assert canonical_source_url(context.arriving_row["sourceUri"]) == canonical_source_url(context.held_row["sourceUri"]) == context.held_row["sourceUri"]
+
+
 @then('the two share no identity key')
 def share_no_key(context):
     assert not (identity_keys(context.held_row) & identity_keys(context.arriving_row))
