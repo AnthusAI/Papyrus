@@ -45,10 +45,17 @@
       "text": "Closing: verified live on MoM 12-11 (6.13.0). The image function finds the Story; the remaining failure is the Wikimedia 429, tracked as PPY-4d70c7.",
       "created_at": "2026-12-12T07:18:40.368109Z",
       "comment_type": "default"
+    },
+    {
+      "id": "bbfffc12-5327-4506-9c36-b4607c2d5171",
+      "author": "home",
+      "text": "2026-12-12 retry on MoM after the 6.14.1 deploy: tenant fix holds and the Wikimedia fetch now works (candidate candidate-url-ce76516bc962 created from upload.wikimedia.org, 4000x3000, checks pass), but images apply fails with S3 HeadObject 403 in the image function. Filed as a new bug under PPY-83bba1. Keeping this open: a picture has not yet applied.",
+      "created_at": "2026-12-12T08:31:27.536534Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T21:12:25.754964Z",
-  "updated_at": "2026-12-12T07:18:40.519326Z",
+  "updated_at": "2026-12-12T08:31:27.536867Z",
   "closed_at": "2026-12-12T07:18:40.519276Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
