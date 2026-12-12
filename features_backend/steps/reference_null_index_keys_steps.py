@@ -158,3 +158,4 @@ def step_dry_count(context):
 @then("the dry run wrote nothing and left the NULL stored")
 def step_dry_nothing(context):
     assert state(context).backend.written == [] and state(context).backend.nulls[ROW_ID] == {"sourcePublishedAt"}
+
