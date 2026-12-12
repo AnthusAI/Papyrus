@@ -99,4 +99,8 @@ for (const name of ["PAPYRUS_AGENT_PUBLICATION_ID", "PAPYRUS_TENANT_ID", "PAPYRU
 assert.ok(!/"PAPYRUS_AGENT_TENANT_ID"/.test(wire), "the tenant is named once, as the function's own");
 assert.match(python, /DeliveryTimers\.from_environment/, "the write door builds the site's Delivery timers");
 
+// A person's X thread of a published Story goes out under the publication's review (PPY-e05b8a): the door reads the agent policy, its catalogue rows and its body, and nothing else of the site store.
+for (const field of ["Query/fields/getSiteDocument", "Query/fields/getSiteDocumentVersion"]) assert.ok(IMAGE_SERVICE_FUNCTION_FIELDS.includes(field), `the function may read ${field}`);
+assert.match(wire, /actions: \["s3:GetObject"\], resources: \[`\$\{bucket\.bucketArn\}\/tenants\/\$\{followUps\.tenantId\}\/site\/agents\/\*`\]/, "it reads the agent policy's body of its own tenant only");
+
 console.log("image service backend: ok");

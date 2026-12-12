@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5138dda9-f3ba-4f19-9d09-e9b6da887d60",
+  "issue_id": "PPY-40ae190f-5f4e-4988-aeca-cf56234092ce",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T12:28:03.904Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Newsletter roundup links rebuild a Story's address from its section and slug instead of the site's URL settings",
+    "description": "",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+    "labels": []
+  }
+}
