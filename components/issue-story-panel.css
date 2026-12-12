@@ -1,0 +1,29 @@
+/* The issue Story's panel. Flat tone fills and rounded rectangles: no borders, no rules. Every state is a mark and words together; a fill only repeats them. */
+.issue{display:grid;gap:16px;max-width:860px;padding:16px}
+.issue h2,.issue h3,.issue p{margin:0}
+.issue__head{display:grid;gap:6px}
+.issue__head h2{display:flex;align-items:center;gap:8px;font:700 20px/1.2 var(--kb-theme-ui-font)}
+.issue__facts{display:flex;flex-wrap:wrap;gap:6px 14px;font:400 13px/1.4 var(--kb-theme-ui-font);opacity:.85}
+.issue__status{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:8px;background:color-mix(in oklab,currentColor 14%,transparent);font:700 13px/1.4 var(--kb-theme-ui-font)}
+.issue__note{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:10px;background:color-mix(in oklab,currentColor 16%,transparent);font:500 13px/1.45 var(--kb-theme-ui-font)}
+.issue__note svg{flex:none;margin-top:2px}
+.issue__card{display:grid;gap:10px;padding:12px;border-radius:12px;background:color-mix(in oklab,currentColor 5%,transparent)}
+.issue__card>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.issue__card>header h3{font:700 15px/1.3 var(--kb-theme-ui-font)}
+.issue__card>header span{font:400 12px/1.4 var(--kb-theme-ui-font);opacity:.78}
+.issue__list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.issue__row{display:grid;gap:5px;padding:10px 12px;border-radius:10px;background:color-mix(in oklab,currentColor 6%,transparent)}
+.issue__row-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font:700 14px/1.35 var(--kb-theme-ui-font)}
+.issue__mark{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:8px;background:color-mix(in oklab,currentColor 10%,transparent);font:600 12px/1.4 var(--kb-theme-ui-font)}
+.issue__blurb{font:400 14px/1.5 var(--kb-theme-ui-font)}
+.issue__why{font:400 12px/1.45 var(--kb-theme-ui-font);opacity:.78}
+.issue__actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.issue__btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border:0;border-radius:8px;background:color-mix(in oklab,currentColor 12%,transparent);color:inherit;font:600 13px var(--kb-theme-ui-font);cursor:pointer}
+.issue__btn[data-primary]{background:color-mix(in oklab,currentColor 86%,transparent);color:Canvas}
+.issue__btn:disabled{opacity:.55;cursor:default}
+.issue__btn:focus-visible,.issue__field:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.issue__field{min-height:40px;padding:6px 10px;border:0;border-radius:8px;background:color-mix(in oklab,currentColor 10%,transparent);color:inherit;font:400 14px var(--kb-theme-ui-font);flex:1 1 220px}
+.issue__form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.issue__problem{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:10px;background:color-mix(in oklab,currentColor 18%,transparent);font:600 13px/1.45 var(--kb-theme-ui-font)}
+.issue__demo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:color-mix(in oklab,currentColor 6%,transparent);font:400 12px/1.45 var(--kb-theme-ui-font)}
+@media (max-width:600px){.issue{padding:16px}}

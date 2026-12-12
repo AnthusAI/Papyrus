@@ -1641,7 +1641,62 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
      command_line="papyrus procedures runs undo",),
 )
 
-OPERATIONS = OPERATIONS + AGENT_OPERATIONS
+# --- the issue Story (PPY-2c29e5, PPY-4108ef, PPY-849bf1): a weekly issue that is a Story, read and steered -----------------------------------------------------
+
+_ISSUE_ENTRY = record({"story": text("The Story's lineage id."), "title": text(), "url": text("The Story's own page."), "blurb": text("The entry's words."), "owner": choice("machine", "human"),
+                       "pinned": flag("True when a person wrote or pinned it: the inserter never changes it."), "block": whole("Its place in the Story body, counting from 1.")},
+                      ("story", "title", "url", "blurb", "owner", "pinned", "block"))
+_ISSUE_LEFT_OUT = record({"story": text(), "title": text(), "kind": choice("excluded", "below_floor", "retired", "duplicate", "other"), "reason": text("Why, in words."),
+                          "by": text("Who removed it, for a removal."), "at": text("When, for a removal.")}, ("story", "title", "kind", "reason"))
+_ISSUE_RESULT = record({"issue": text("The issue Story's lineage id."), "key": {"type": ["string", "null"], "description": "The issue's once-only key, roundup:<list>:<period>."}, "title": text(),
+                        "version": whole("The Story's newest version: the one a change names as replaces."), "status": choice("draft", "approved"),
+                        "approvedBy": {"type": ["string", "null"]}, "sendsAt": {"type": ["string", "null"], "description": "When the issue goes (UTC)."},
+                        "inserter": choice("running", "paused"), "entries": many(_ISSUE_ENTRY), "leftOut": many(_ISSUE_LEFT_OUT, "Each Story not in the issue, with the reason."),
+                        "note": {"type": ["string", "null"], "description": "Why the issue last returned to draft."}},
+                       ("issue", "version", "status", "entries", "leftOut"))
+_ISSUE_EXAMPLE = {"issue": "content-item-roundup-weekly-2026-w48", "key": "roundup:weekly:2026-W48", "title": "Weekly: 2026-W48", "version": 3, "status": "draft", "approvedBy": None,
+                  "sendsAt": "2026-11-23T09:00:00Z", "inserter": "running",
+                  "entries": [{"story": "tide-tables", "title": "Tide tables", "url": "https://machines.example/tide-tables", "blurb": "[Tide tables](https://machines.example/tide-tables) The tables are out.",
+                               "owner": "machine", "pinned": False, "block": 1}],
+                  "leftOut": [{"story": "slow-water", "title": "slow-water", "kind": "excluded", "reason": "off topic this week", "by": "ellie", "at": "2026-11-18T10:00:00Z"}], "note": None}
+_ISSUE_ID = {"issue": text("The issue Story's lineage id."), "replaces": whole("The Story version you read (show gives it).")}
+
+ISSUE_OPERATIONS = (
+    Operation(
+        "announcements_issue_show", ("issues", "show"), "Show a weekly issue that is a Story: its entries and who owns each, what was left out and why, what a person removed, and whether it is approved.", "read",
+        obj({"issue": text("The issue Story's lineage id.")}, ("issue",)), _ISSUE_RESULT, ("not_found",), (Example({"issue": "content-item-roundup-weekly-2026-w48"}, _ISSUE_EXAMPLE),),
+        group="announcements", positional=("issue",),
+        notes="Read this to know the version to name when you change the issue: a change names the version it replaces. An issue is approved for one Story version; an edit after it returns the issue to draft.",
+    ),
+    Operation(
+        "announcements_issue_remove", ("issues", "remove"), "Take an entry out of the issue, saying why in one line. The inserter never adds it back to this issue; it is listed as left out, with who, when and why.", "write",
+        obj({**_ISSUE_ID, "story": text("The entry's Story."), "reason": text("Why, in one line. Required.")}, ("issue", "replaces", "story", "reason")), _ISSUE_RESULT,
+        ("not_found", "stale_version", "constraint_conflict"), (Example({"issue": "content-item-roundup-weekly-2026-w48", "replaces": 3, "story": "slow-water", "reason": "off topic this week"}, _ISSUE_EXAMPLE),),
+        group="announcements", positional=("issue",), agent_rung="draft",
+        notes="An edit after approval returns the issue to draft: it needs approving again.",
+    ),
+    Operation(
+        "announcements_issue_restore", ("issues", "restore"), "Bring back an entry a person removed. A new record says it was restored; the removal stays in the history.", "write",
+        obj({**_ISSUE_ID, "story": text("The Story a person removed.")}, ("issue", "replaces", "story")), _ISSUE_RESULT, ("not_found", "stale_version", "constraint_conflict"),
+        (Example({"issue": "content-item-roundup-weekly-2026-w48", "replaces": 4, "story": "slow-water"}, _ISSUE_EXAMPLE),), group="announcements", positional=("issue",), agent_rung="draft",
+        notes="Only a Story a person removed can be restored. A Story under the floor, a duplicate or an already-sent one is the inserter's rule, not a removal.",
+    ),
+    Operation(
+        "announcements_issue_rewrite", ("issues", "rewrite"), "Rewrite an entry's words. The entry is then a person's and pinned: the inserter never changes, moves or removes it for ordinary reasons.", "write",
+        obj({**_ISSUE_ID, "story": text("The entry's Story."), "blurb": text("The entry's new words, one paragraph that links the Story's own page.")}, ("issue", "replaces", "story", "blurb")), _ISSUE_RESULT,
+        ("not_found", "stale_version", "constraint_conflict"), (Example({"issue": "content-item-roundup-weekly-2026-w48", "replaces": 3, "story": "tide-tables", "blurb": "[Tide tables](https://machines.example/tide-tables) Mine."}, _ISSUE_EXAMPLE),),
+        group="announcements", positional=("issue",), agent_rung="draft",
+        notes="An agent does not change an entry a person wrote or pinned: it is refused (constraint_conflict) and the agent posts a suggestion in the Story's conversation instead.",
+    ),
+    Operation(
+        "announcements_issue_approve", ("issues", "approve"), "Approve the issue as it reads now, for its send time. The inserter waits; an edit after this returns the issue to draft.", "write",
+        obj({"issue": text("The issue Story's lineage id.")}, ("issue",)), _ISSUE_RESULT, ("not_found", "constraint_conflict", "human_required"), (Example({"issue": "content-item-roundup-weekly-2026-w48"}, _ISSUE_EXAMPLE),),
+        group="announcements", positional=("issue",), agent_rung=PERSON_ONLY,
+        notes="An admin only; an agent is told human_required. An issue with no entries cannot be approved.",
+    ),
+)
+
+OPERATIONS = OPERATIONS + ISSUE_OPERATIONS + AGENT_OPERATIONS
 
 BY_NAME = {operation.name: operation for operation in OPERATIONS}
 BY_CLI = {(operation.group, operation.cli): operation for operation in OPERATIONS}

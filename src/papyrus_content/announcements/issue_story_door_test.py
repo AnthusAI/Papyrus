@@ -86,3 +86,12 @@ def test_the_function_refuses_a_caller_that_is_not_an_operator_of_its_account(mo
     handler.INVOKED_FUNCTION_ARN = "arn:aws:lambda:us-east-1:<account-id>:function:content-actions"
     with pytest.raises(PermissionError):
         handler.issue_story_save_action({}, {"claims": {"email": "someone@example.test"}, "sub": "x"})
+
+
+def test_the_announcements_write_door_writes_an_issue_story_only_through_the_site_mutation():
+    """One write path: the door's changes are asks of ``issueStorySave`` (content-actions answers, which holds the Item and activity tables), so the image service needs the field and no table of its own for it."""
+    wire = (REPOSITORY / "amplify/functions/image-service/wire.ts").read_text(encoding="utf-8")
+    assert '"Mutation/fields/issueStorySave"' in wire
+    handlers = (REPOSITORY / "src/papyrus_content/announcements/review_handlers.py").read_text(encoding="utf-8")
+    assert "issue_story_door.through_graphql(built)" in handlers and "function_persist" not in handlers
+    assert not hasattr(door, "function_persist")

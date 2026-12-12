@@ -92,6 +92,11 @@ export type ImageOperationName =
   | "stories_record_citation_check"
   | "stories_check_version"
   | "references_curate"
+  | "announcements_issue_show"
+  | "announcements_issue_remove"
+  | "announcements_issue_restore"
+  | "announcements_issue_rewrite"
+  | "announcements_issue_approve"
   | "agents_pause"
   | "agents_resume"
   | "agents_pauses"
@@ -2610,6 +2615,267 @@ export type ReferencesCurateResult = {
   stages?: Record<string, unknown>;
 };
 
+/** Show a weekly issue that is a Story: its entries and who owns each, what was left out and why, what a person removed, and whether it is approved. */
+export type AnnouncementsIssueShowInput = {
+  /** The issue Story's lineage id. */
+  issue: string;
+};
+
+export type AnnouncementsIssueShowResult = {
+  /** The issue Story's lineage id. */
+  issue: string;
+  /** The issue's once-only key, roundup:<list>:<period>. */
+  key?: string | null;
+  title?: string;
+  /** The Story's newest version: the one a change names as replaces. */
+  version: number;
+  status: "draft" | "approved";
+  approvedBy?: string | null;
+  /** When the issue goes (UTC). */
+  sendsAt?: string | null;
+  inserter?: "running" | "paused";
+  entries: ({
+    /** The Story's lineage id. */
+    story: string;
+    title: string;
+    /** The Story's own page. */
+    url: string;
+    /** The entry's words. */
+    blurb: string;
+    owner: "machine" | "human";
+    /** True when a person wrote or pinned it: the inserter never changes it. */
+    pinned: boolean;
+    /** Its place in the Story body, counting from 1. */
+    block: number;
+  })[];
+  /** Each Story not in the issue, with the reason. */
+  leftOut: ({
+    story: string;
+    title: string;
+    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "other";
+    /** Why, in words. */
+    reason: string;
+    /** Who removed it, for a removal. */
+    by?: string;
+    /** When, for a removal. */
+    at?: string;
+  })[];
+  /** Why the issue last returned to draft. */
+  note?: string | null;
+};
+
+/** Take an entry out of the issue, saying why in one line. The inserter never adds it back to this issue; it is listed as left out, with who, when and why. */
+export type AnnouncementsIssueRemoveInput = {
+  /** The issue Story's lineage id. */
+  issue: string;
+  /** The Story version you read (show gives it). */
+  replaces: number;
+  /** The entry's Story. */
+  story: string;
+  /** Why, in one line. Required. */
+  reason: string;
+};
+
+export type AnnouncementsIssueRemoveResult = {
+  /** The issue Story's lineage id. */
+  issue: string;
+  /** The issue's once-only key, roundup:<list>:<period>. */
+  key?: string | null;
+  title?: string;
+  /** The Story's newest version: the one a change names as replaces. */
+  version: number;
+  status: "draft" | "approved";
+  approvedBy?: string | null;
+  /** When the issue goes (UTC). */
+  sendsAt?: string | null;
+  inserter?: "running" | "paused";
+  entries: ({
+    /** The Story's lineage id. */
+    story: string;
+    title: string;
+    /** The Story's own page. */
+    url: string;
+    /** The entry's words. */
+    blurb: string;
+    owner: "machine" | "human";
+    /** True when a person wrote or pinned it: the inserter never changes it. */
+    pinned: boolean;
+    /** Its place in the Story body, counting from 1. */
+    block: number;
+  })[];
+  /** Each Story not in the issue, with the reason. */
+  leftOut: ({
+    story: string;
+    title: string;
+    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "other";
+    /** Why, in words. */
+    reason: string;
+    /** Who removed it, for a removal. */
+    by?: string;
+    /** When, for a removal. */
+    at?: string;
+  })[];
+  /** Why the issue last returned to draft. */
+  note?: string | null;
+};
+
+/** Bring back an entry a person removed. A new record says it was restored; the removal stays in the history. */
+export type AnnouncementsIssueRestoreInput = {
+  /** The issue Story's lineage id. */
+  issue: string;
+  /** The Story version you read (show gives it). */
+  replaces: number;
+  /** The Story a person removed. */
+  story: string;
+};
+
+export type AnnouncementsIssueRestoreResult = {
+  /** The issue Story's lineage id. */
+  issue: string;
+  /** The issue's once-only key, roundup:<list>:<period>. */
+  key?: string | null;
+  title?: string;
+  /** The Story's newest version: the one a change names as replaces. */
+  version: number;
+  status: "draft" | "approved";
+  approvedBy?: string | null;
+  /** When the issue goes (UTC). */
+  sendsAt?: string | null;
+  inserter?: "running" | "paused";
+  entries: ({
+    /** The Story's lineage id. */
+    story: string;
+    title: string;
+    /** The Story's own page. */
+    url: string;
+    /** The entry's words. */
+    blurb: string;
+    owner: "machine" | "human";
+    /** True when a person wrote or pinned it: the inserter never changes it. */
+    pinned: boolean;
+    /** Its place in the Story body, counting from 1. */
+    block: number;
+  })[];
+  /** Each Story not in the issue, with the reason. */
+  leftOut: ({
+    story: string;
+    title: string;
+    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "other";
+    /** Why, in words. */
+    reason: string;
+    /** Who removed it, for a removal. */
+    by?: string;
+    /** When, for a removal. */
+    at?: string;
+  })[];
+  /** Why the issue last returned to draft. */
+  note?: string | null;
+};
+
+/** Rewrite an entry's words. The entry is then a person's and pinned: the inserter never changes, moves or removes it for ordinary reasons. */
+export type AnnouncementsIssueRewriteInput = {
+  /** The issue Story's lineage id. */
+  issue: string;
+  /** The Story version you read (show gives it). */
+  replaces: number;
+  /** The entry's Story. */
+  story: string;
+  /** The entry's new words, one paragraph that links the Story's own page. */
+  blurb: string;
+};
+
+export type AnnouncementsIssueRewriteResult = {
+  /** The issue Story's lineage id. */
+  issue: string;
+  /** The issue's once-only key, roundup:<list>:<period>. */
+  key?: string | null;
+  title?: string;
+  /** The Story's newest version: the one a change names as replaces. */
+  version: number;
+  status: "draft" | "approved";
+  approvedBy?: string | null;
+  /** When the issue goes (UTC). */
+  sendsAt?: string | null;
+  inserter?: "running" | "paused";
+  entries: ({
+    /** The Story's lineage id. */
+    story: string;
+    title: string;
+    /** The Story's own page. */
+    url: string;
+    /** The entry's words. */
+    blurb: string;
+    owner: "machine" | "human";
+    /** True when a person wrote or pinned it: the inserter never changes it. */
+    pinned: boolean;
+    /** Its place in the Story body, counting from 1. */
+    block: number;
+  })[];
+  /** Each Story not in the issue, with the reason. */
+  leftOut: ({
+    story: string;
+    title: string;
+    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "other";
+    /** Why, in words. */
+    reason: string;
+    /** Who removed it, for a removal. */
+    by?: string;
+    /** When, for a removal. */
+    at?: string;
+  })[];
+  /** Why the issue last returned to draft. */
+  note?: string | null;
+};
+
+/** Approve the issue as it reads now, for its send time. The inserter waits; an edit after this returns the issue to draft. */
+export type AnnouncementsIssueApproveInput = {
+  /** The issue Story's lineage id. */
+  issue: string;
+};
+
+export type AnnouncementsIssueApproveResult = {
+  /** The issue Story's lineage id. */
+  issue: string;
+  /** The issue's once-only key, roundup:<list>:<period>. */
+  key?: string | null;
+  title?: string;
+  /** The Story's newest version: the one a change names as replaces. */
+  version: number;
+  status: "draft" | "approved";
+  approvedBy?: string | null;
+  /** When the issue goes (UTC). */
+  sendsAt?: string | null;
+  inserter?: "running" | "paused";
+  entries: ({
+    /** The Story's lineage id. */
+    story: string;
+    title: string;
+    /** The Story's own page. */
+    url: string;
+    /** The entry's words. */
+    blurb: string;
+    owner: "machine" | "human";
+    /** True when a person wrote or pinned it: the inserter never changes it. */
+    pinned: boolean;
+    /** Its place in the Story body, counting from 1. */
+    block: number;
+  })[];
+  /** Each Story not in the issue, with the reason. */
+  leftOut: ({
+    story: string;
+    title: string;
+    kind: "excluded" | "below_floor" | "retired" | "duplicate" | "other";
+    /** Why, in words. */
+    reason: string;
+    /** Who removed it, for a removal. */
+    by?: string;
+    /** When, for a removal. */
+    at?: string;
+  })[];
+  /** Why the issue last returned to draft. */
+  note?: string | null;
+};
+
 /** Pause one agent, or every agent on the site, with a reason: its next run starts nothing and its run record says why. */
 export type AgentsPauseInput = {
   /** The agent's name in the agent policy (its responsibility, such as announce). Leave it out for every agent on the site. */
@@ -2888,6 +3154,11 @@ export interface ImageOperations {
   stories_record_citation_check: { input: StoriesRecordCitationCheckInput; result: StoriesRecordCitationCheckResult };
   stories_check_version: { input: StoriesCheckVersionInput; result: StoriesCheckVersionResult };
   references_curate: { input: ReferencesCurateInput; result: ReferencesCurateResult };
+  announcements_issue_show: { input: AnnouncementsIssueShowInput; result: AnnouncementsIssueShowResult };
+  announcements_issue_remove: { input: AnnouncementsIssueRemoveInput; result: AnnouncementsIssueRemoveResult };
+  announcements_issue_restore: { input: AnnouncementsIssueRestoreInput; result: AnnouncementsIssueRestoreResult };
+  announcements_issue_rewrite: { input: AnnouncementsIssueRewriteInput; result: AnnouncementsIssueRewriteResult };
+  announcements_issue_approve: { input: AnnouncementsIssueApproveInput; result: AnnouncementsIssueApproveResult };
   agents_pause: { input: AgentsPauseInput; result: AgentsPauseResult };
   agents_resume: { input: AgentsResumeInput; result: AgentsResumeResult };
   agents_pauses: { input: AgentsPausesInput; result: AgentsPausesResult };
@@ -2989,6 +3260,11 @@ export const IMAGE_OPERATIONS = {
   stories_record_citation_check: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories citations record" },
   stories_check_version: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
   references_curate: { effect: "spend", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "references", command: "papyrus references curate" },
+  announcements_issue_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements issues show" },
+  announcements_issue_remove: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements issues remove" },
+  announcements_issue_restore: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements issues restore" },
+  announcements_issue_rewrite: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements issues rewrite" },
+  announcements_issue_approve: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements issues approve" },
   agents_pause: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures pause" },
   agents_resume: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures resume" },
   agents_pauses: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures pauses list" },

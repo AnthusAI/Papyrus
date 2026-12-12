@@ -183,12 +183,14 @@ def _apply_operation(name: str, payload: Any, identity: dict, caller: Caller, en
 
 def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | None = None, files_factory: Callable[[Any], Any] | None = None,
            delivery_files_factory: Callable[[Any], Any] | None = None, delivery_timers_factory: Callable[[], Any] | None = None,
-           opportunity_dispatch: Callable[..., Any] | None = None, picture_fetcher: Any = None, apply_collaborators: dict | None = None) -> dict:
+           opportunity_dispatch: Callable[..., Any] | None = None, picture_fetcher: Any = None, apply_collaborators: dict | None = None,
+           issue_persist: Callable[..., None] | None = None) -> dict:
     """AppSync resolver entry for the four door fields. Returns the envelope as the field's JSON.
 
     ``files_factory(client)`` supplies where guideline documents are kept (S3 by default); tests pass an in-memory one. ``apply_collaborators`` gives tests the media placer and the Story
     versions apply writes with (by default the site's media bucket and Story table named by this function's environment). ``delivery_timers_factory()`` supplies the site's
-    follow-up timers for the announcements write door: by default the ones this function's environment names, and none when a test gives its own client."""
+    follow-up timers for the announcements write door: by default the ones this function's environment names, and none when a test gives its own client. ``issue_persist`` is a spec's in-memory
+    write of an issue Story's next version (the real one is ``issue_story_door.through_graphql``: the site's issueStorySave mutation)."""
     env = os.environ if env is None else env
     identity = event.get("identity") or {}
     claims = identity.get("claims") or {}
@@ -232,7 +234,7 @@ def handle(event: dict, *, env: Any = None, client_factory: Callable[[], Any] | 
             from .announcements.review_handlers import door_write_handlers
 
             timers = delivery_timers_factory() if delivery_timers_factory else (site_delivery_timers(env) if client_factory is None else None)
-            return execute(name, payload, caller, door_write_handlers(client, delivery_files_factory(client) if delivery_files_factory else None, timers, env))
+            return execute(name, payload, caller, door_write_handlers(client, delivery_files_factory(client) if delivery_files_factory else None, timers, env, issue_persist=issue_persist))
         if DOOR_GROUP[door] == "announcements":
             from .announcements.list_handlers import with_client as announcements_with_client
 

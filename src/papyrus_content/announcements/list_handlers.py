@@ -118,7 +118,7 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
 #: What the console's announcements door (``announcementsRead``) serves. ``explain`` reads the site's agent policy and its settings function, which the image service function does not
 #: bind; it is a command and an agents' tool. The two reads of the draft editor (PPY-9c6b89) are the editing operations' own handlers: a Delivery's versions and its channel preview.
 DOOR_OPERATIONS = ("announcements_where", "announcements_recent")
-DOOR_EDITOR_OPERATIONS = ("announcements_versions", "announcements_preview", "announcements_thread_show")
+DOOR_EDITOR_OPERATIONS = ("announcements_versions", "announcements_preview", "announcements_thread_show", "announcements_issue_show")
 DOOR_STATUS_OPERATION = "announcements_account_status"   # the settings page's cycle spend, our post count and the budget suggestion (PPY-8037b8)
 
 
@@ -137,6 +137,9 @@ def with_client(client: Any, clock: Callable[[], str] = now_iso, *, guideline_fi
     served[DOOR_STATUS_OPERATION] = announcement_handlers(client_factory=lambda: client)[DOOR_STATUS_OPERATION]
     reads = {"announcements_versions": edit_handlers.versions_show, "announcements_thread_show": edit_handlers.thread_show,
              "announcements_preview": partial(edit_handlers.preview, rules=lambda built, section, language, channel: resolve_rules(built, section, language, channel, guideline_files))}
+    from . import issue_ops
+
+    reads["announcements_issue_show"] = issue_ops.handlers(lambda built: (lambda *args: None))["announcements_issue_show"]   # a read: no write is made, so the write is never asked for
     for name in DOOR_EDITOR_OPERATIONS:
         served[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, delivery_files))(reads[name])
     return served
