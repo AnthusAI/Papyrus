@@ -27,6 +27,8 @@ from .reference_policy import normalize_reference_curation_status
 from .reference_feed_keys import FEED_KEY_FIELDS, PREDICTION_FIELDS, PUBLIC_KEY_FIELDS, REFERENCE_INDEX_KEY_FIELDS, feed_keys, original_prediction_fields, stale_feed_keys, stale_star_feed_key
 
 STATUSES = ("pending", "accepted", "rejected", "archived")
+# The partition read is by ``curationStatusKey`` and sorted by ``curationStatusUpdatedAt``; DynamoDB refuses a filter on the key of the query itself, and every row has both.
+NULL_CHECKED_KEYS = tuple(name for name in REFERENCE_INDEX_KEY_FIELDS if name not in ("curationStatusKey", "curationStatusUpdatedAt"))
 
 
 def corpus_ids_for(client: Any, *, site: str | None, corpus_keys: str | None, all_corpora: bool) -> list[str]:
@@ -81,7 +83,7 @@ def backfill_feed_keys(client: Any, *, corpus_id: str, positive_label: str = "in
               "keysCleared": 0, "starKeysChanged": 0, "topicScopeKeysChanged": 0, "captureStatesChanged": 0, "nullKeysRemoved": 0, "alreadyRight": 0, "written": 0}
     for status in STATUSES:
         partition = f"{corpus_id}#{status}"
-        null_typed = client.reference_null_typed_fields("referencesByCurationStatusKey", partition, REFERENCE_INDEX_KEY_FIELDS)
+        null_typed = client.reference_null_typed_fields("referencesByCurationStatusKey", partition, NULL_CHECKED_KEYS)
         for reference in client.list_by_index("referencesByCurationStatusKey", partition):
             if not reference or reference.get("versionState", "current") != "current":
                 continue
