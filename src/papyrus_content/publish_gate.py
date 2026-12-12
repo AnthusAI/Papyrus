@@ -228,8 +228,10 @@ def ensure_publish_approval(client, item: dict[str, Any], *, approved_by: str | 
                f"Approve to publish version {version} now; reject to keep the live page as it is.")
         lead = f"This Story is live, and an agent's change to a live Story waits for a person. Nothing public changed (what would change: {summary})."
     else:
+        from .publish_touchpoint import ask_addendum
+
         reason = f"Approve publishing: {_title(item)}"
-        ask = f"Publishing needs a person's approval on this site. Requested by {actor}. Approve to publish version {version} now."
+        ask = f"Publishing needs a person's approval on this site. Requested by {actor}. Approve to publish version {version} now." + ask_addendum(client, item)
         lead = "This site needs a person's approval to publish. Nothing was published."
 
     def raise_request(request_id: str) -> dict[str, Any]:
