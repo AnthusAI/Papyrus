@@ -3,51 +3,38 @@ Feature: Apply an account from a local checkout
   command. The operator signs in with an AWS SSO profile and runs
   `python infra/pipeline/stack_deploy.py local-apply` from a checkout of the deployment repository. The deployer is the same one the GitHub
   Actions mode uses: the same stack-state checks, the same Remove and Replace refusal, the same IMPORT rules. The only addition is a person
-  who reads every change set and types its name back before it runs. The GitHub Actions mode is unchanged.
+  who runs it from a terminal. Every change set is printed as a table and then executes with no prompt (decided by Ryan on 2026-12-12: nobody read the typed-confirmation tables); a Remove or Replace not on allowed-changes.json is still refused. The GitHub Actions mode is unchanged.
   These scenarios are checked by procedures/newsroom/tests/test_local_operator.py.
 
   Scenario: A change set is always shown before it runs
     Given an operator with the account SSO profile and a checkout of the deployment repo
     When they run the apply command
     Then every stack change set is created and printed as a table
-    And nothing executes until the operator types the change set name back exactly
+    And it then executes with no prompt and no terminal needed
 
-  Scenario: A wrong name, an empty answer or end of input aborts
-    Given a change set is printed and waiting for the operator
-    When the operator types any other text, presses return with nothing, or the input ends
-    Then our own unexecuted change set is deleted, the command exits non-zero and no later stack is touched
-
-  Scenario: Keys typed before the prompt appears do not answer it
-    Given the operator pressed return or typed a word while an earlier step was still running
-    When the change set is printed and the prompt appears
-    Then that earlier input is discarded and only what is typed after the prompt counts
-    And a wrong name, an empty answer or end of input after the prompt still cancels
-
-  Scenario: The command never executes without a person at a terminal
-    Given standard input is not a terminal
-    When the operator runs the apply command
-    Then it stops before any AWS call and says it needs a person at a terminal
-    And there is no flag that skips the confirmation
+  Scenario: A change set executes without any input
+    Given a change set that passes the allowed-changes review
+    When the operator runs the apply command with standard input closed or not a terminal
+    Then the change set executes, each stack in turn, and nothing waits for the operator
 
   Scenario: Removes and replaces are refused
     Given a change set that would Remove or Replace a resource not in allowed-changes.json
     When the operator tries to execute it
     Then the change set is deleted unexecuted and the command stops
-    And the operator is never asked to confirm it
+    And nothing is executed
 
   Scenario: A change set with no changes is reported and deleted
     Given a stack whose template and parameters match the live stack
     When the operator runs the apply command
     Then it says there are no changes for that stack, deletes the change set and goes on to the next stack
 
-  Scenario: A parameter-type migration with identical resources is shown, typed and stored
+  Scenario: A parameter-type migration with identical resources is shown and stored
     Given the live budget stack stores its alert address parameter as the name of an SSM parameter
-    And the checkout's template makes it a plain String with an email pattern, and the typed address equals the live subscriber
+    And the checkout's template makes it a plain String with an email pattern, and the address given at apply time equals the live subscriber
     When the operator runs the apply command and CloudFormation creates a change set with no resource changes
     Then the change set is shown as "No resource changes; the stored template and parameters change:" with each parameter difference listed
     And the address itself is never printed
-    And it executes only after the operator types the change set name back, so the new template and parameter are stored
-    And any other answer deletes it unexecuted
+    And it then executes, so the new template and parameter are stored
 
   Scenario: A refused change set is never called nothing to deploy while the stored parameters differ
     Given the same parameter-type migration
@@ -97,5 +84,5 @@ Feature: Apply an account from a local checkout
     Given a stack in the config with "callerCredentials": true (a site's edge stack, which its Amplify build updates without a role)
     When the operator applies it
     Then the change set is created with no service role, so CloudFormation acts with the operator's credentials and no role is associated with the stack
-    And it is shown and typed back like every other change set
+    And it is shown and executed like every other change set
     But the GitHub Actions mode refuses such a stack, --role-arn beside it is refused, and a callerCredentials that is not true or that sits beside a serviceRoleName is a config error

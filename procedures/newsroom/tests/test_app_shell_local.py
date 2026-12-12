@@ -1,4 +1,4 @@
-"""The app-shell CDK stack deployed by hand behind the typed change-set confirmation (story PPY-c22f15, features/app-shell-local-deploy.feature).
+"""The app-shell CDK stack deployed by hand: the change set is printed and executes without a typed confirmation (story PPY-c22f15, features/app-shell-local-deploy.feature).
 
 Nothing here calls AWS or the CDK: the cloud is the fake from test_local_operator.py, the synth and the CDK are a fake command runner, and git runs
 against temporary repositories with a local bare remote.
@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
-from test_local_operator import ACCOUNT, OTHER, FakeCloud, Typed, change, deployment, git, lo, name_back, repos, sd  # noqa: E402,F401  (fixtures)
+from test_local_operator import ACCOUNT, OTHER, FakeCloud, NoInput, change, deployment, git, lo, repos, sd  # noqa: E402,F401  (fixtures)
 
 ROOT = Path(__file__).resolve().parents[3]
 STACK = "demo-app-shell"
@@ -50,10 +50,10 @@ class FakeTools:
         return SimpleNamespace(returncode=self.cdk_exit)
 
 
-def make_ctx(tmp_path, cloud, stdin, tools, allowed=None):
+def make_ctx(tmp_path, cloud, tools, allowed=None):
     messages = []
     ctx = sd.Context(cloud, {"region": "us-east-1", "stacks": []}, allowed or [], lo.run_tag("abc1234"), root=tmp_path, out=messages.append, poll=10, env={},
-                     runner=tools, confirm=lo.Confirmer(stdin, out=messages.append))
+                     runner=tools, show=lambda stack, change_set, changes: lo.print_change_set(stack, change_set, changes, out=messages.append))
     ctx.messages = messages
     return ctx
 
@@ -69,10 +69,10 @@ def commands(tools, word):
 # ------------------------------------------------------------------------------------------------------- the gate
 
 
-def test_the_change_set_is_shown_and_executes_only_after_the_typed_name(tmp_path):
+def test_the_change_set_is_shown_and_executes_without_a_prompt(tmp_path):
     cloud = FakeCloudWithOutputs()
     tools = FakeTools(cloud)
-    ctx = make_ctx(tmp_path, cloud, Typed([name_back], cloud), tools)
+    ctx = make_ctx(tmp_path, cloud, tools)
     assert deploy(tmp_path, ctx) == "deployed"
     assert cloud.log.index("cdk-create:" + STACK) < cloud.log.index("execute:" + STACK)
     shown = "\n".join(ctx.messages)
@@ -84,7 +84,7 @@ def test_the_change_set_is_shown_and_executes_only_after_the_typed_name(tmp_path
 def test_the_cdk_is_told_to_create_the_change_set_and_not_to_execute_it(tmp_path):
     cloud = FakeCloudWithOutputs()
     tools = FakeTools(cloud)
-    deploy(tmp_path, make_ctx(tmp_path, cloud, Typed([name_back], cloud), tools))
+    deploy(tmp_path, make_ctx(tmp_path, cloud, tools))
     synth, cdk = commands(tools, "papyrus-infra")[0], tools.commands[-1]
     assert synth[:4] == ["npx", "papyrus-infra", "synth", "--site"]
     assert cdk[cdk.index("--method") + 1] == "prepare-change-set"
@@ -94,20 +94,10 @@ def test_the_cdk_is_told_to_create_the_change_set_and_not_to_execute_it(tmp_path
     assert all(cwd == tmp_path for cwd in tools.cwds)
 
 
-@pytest.mark.parametrize("answers", [["wrong-name\n"], ["\n"], [], [lambda n: n.upper() + "\n"]], ids=["wrong", "empty", "eof", "case"])
-def test_a_wrong_entry_deletes_our_change_set_and_executes_nothing(tmp_path, answers):
-    cloud = FakeCloudWithOutputs()
-    ctx = make_ctx(tmp_path, cloud, Typed(answers, cloud), FakeTools(cloud))
-    with pytest.raises(sd.Stop, match="not confirmed"):
-        deploy(tmp_path, ctx)
-    assert f"execute:{STACK}" not in cloud.log and cloud.log[-1] == f"delete:{STACK}"
-
-
-
 def test_the_chat_part_synthesizes_the_chat_stack_through_the_same_gate(tmp_path):
     cloud = FakeCloudWithOutputs()
     tools = FakeTools(cloud)
-    ctx = make_ctx(tmp_path, cloud, Typed([name_back], cloud), tools)
+    ctx = make_ctx(tmp_path, cloud, tools)
     assert sd.app_shell_local(ctx, STACK, "infra/site.json", tmp_path / "cdk.out", cwd=tmp_path, part="chat") == "deployed"
     synth = commands(tools, "papyrus-infra")[0]
     assert synth[synth.index("--part") + 1] == "chat"
@@ -117,36 +107,29 @@ def test_the_chat_part_synthesizes_the_chat_stack_through_the_same_gate(tmp_path
 def test_the_shell_part_is_the_default_and_passes_no_part(tmp_path):
     cloud = FakeCloudWithOutputs()
     tools = FakeTools(cloud)
-    deploy(tmp_path, make_ctx(tmp_path, cloud, Typed([name_back], cloud), tools))
+    deploy(tmp_path, make_ctx(tmp_path, cloud, tools))
     assert "--part" not in commands(tools, "papyrus-infra")[0]
 
 
 @pytest.mark.parametrize("bad", [change("Queue", action="Remove"), change("Queue", replacement="True"), change("Queue", replacement="Conditional")])
-def test_remove_and_replace_are_refused_before_any_prompt(tmp_path, bad):
+def test_remove_and_replace_not_on_the_list_are_refused_before_executing(tmp_path, bad):
     cloud = FakeCloudWithOutputs(changes=[bad])
-
-    class Never(Typed):
-        def readline(self):
-            raise AssertionError("no prompt for a refused change set")
-
-    ctx = make_ctx(tmp_path, cloud, Never([], cloud), FakeTools(cloud))
+    ctx = make_ctx(tmp_path, cloud, FakeTools(cloud))
     with pytest.raises(sd.Stop, match="would be"):
         deploy(tmp_path, ctx)
     assert cloud.log[-1] == f"delete:{STACK}" and f"execute:{STACK}" not in cloud.log
 
 
-def test_a_listed_replace_still_needs_the_typed_name(tmp_path):
+def test_a_listed_replace_executes_without_a_prompt(tmp_path):
     cloud = FakeCloudWithOutputs(changes=[change("Queue", replacement="True")])
     allowed = [{"stack": STACK, "logicalId": "Queue", "change": "Replace", "reason": "test"}]
-    ctx = make_ctx(tmp_path, cloud, Typed(["no\n"], cloud), FakeTools(cloud), allowed=allowed)
-    with pytest.raises(sd.Stop, match="not confirmed"):
-        deploy(tmp_path, ctx)
-    assert f"execute:{STACK}" not in cloud.log
+    assert deploy(tmp_path, make_ctx(tmp_path, cloud, FakeTools(cloud), allowed=allowed)) == "deployed"
+    assert f"execute:{STACK}" in cloud.log
 
 
 def test_no_changes_is_reported_and_nothing_executes(tmp_path):
     cloud = FakeCloudWithOutputs(no_changes=True)
-    ctx = make_ctx(tmp_path, cloud, Typed([], cloud), FakeTools(cloud))
+    ctx = make_ctx(tmp_path, cloud, FakeTools(cloud))
     assert deploy(tmp_path, ctx) == "unchanged"
     assert f"execute:{STACK}" not in cloud.log and cloud.log[-1] == f"delete:{STACK}"
     assert any("no changes" in m for m in ctx.messages)
@@ -159,14 +142,14 @@ def test_a_cdk_that_made_no_change_set_is_no_changes(tmp_path):
         raise sd.AwsError("ChangeSetNotFound: the change set does not exist")
 
     cloud.describe_change_set = gone
-    ctx = make_ctx(tmp_path, cloud, Typed([], cloud), FakeTools(cloud))
+    ctx = make_ctx(tmp_path, cloud, FakeTools(cloud))
     assert deploy(tmp_path, ctx) == "unchanged"
     assert f"execute:{STACK}" not in cloud.log
 
 
 def test_a_failed_cdk_run_executes_nothing(tmp_path):
     cloud = FakeCloudWithOutputs()
-    ctx = make_ctx(tmp_path, cloud, Typed([name_back], cloud), FakeTools(cloud, cdk_exit=1))
+    ctx = make_ctx(tmp_path, cloud, FakeTools(cloud, cdk_exit=1))
     with pytest.raises(sd.Failed, match="prepare-change-set failed"):
         deploy(tmp_path, ctx)
     assert f"execute:{STACK}" not in cloud.log
@@ -176,7 +159,7 @@ def test_a_failed_synth_stops_before_the_cdk_runs(tmp_path):
     cloud = FakeCloudWithOutputs()
     tools = FakeTools(cloud, synth_exit=1)
     with pytest.raises(sd.Stop, match="synth failed"):
-        deploy(tmp_path, make_ctx(tmp_path, cloud, Typed([name_back], cloud), tools))
+        deploy(tmp_path, make_ctx(tmp_path, cloud, tools))
     assert not commands(tools, "aws-cdk@" + sd.CDK_VERSION) and cloud.log == []
 
 
@@ -185,7 +168,7 @@ def test_an_assembly_that_is_not_exactly_the_one_stack_never_reaches_the_cdk_or_
     cloud = FakeCloudWithOutputs()
     tools = FakeTools(cloud, stack_names=names)
     with pytest.raises(sd.Stop, match="expected"):
-        deploy(tmp_path, make_ctx(tmp_path, cloud, Typed([name_back], cloud), tools))
+        deploy(tmp_path, make_ctx(tmp_path, cloud, tools))
     assert not commands(tools, "aws-cdk@" + sd.CDK_VERSION) and cloud.log == []
 
 
@@ -193,16 +176,16 @@ def test_a_stack_that_is_busy_or_failed_is_not_touched(tmp_path):
     cloud = FakeCloudWithOutputs(stacks={STACK: {"StackStatus": "UPDATE_IN_PROGRESS", "Parameters": []}})
     tools = FakeTools(cloud)
     with pytest.raises(sd.Stop, match="another change is running"):
-        deploy(tmp_path, make_ctx(tmp_path, cloud, Typed([name_back], cloud), tools))
+        deploy(tmp_path, make_ctx(tmp_path, cloud, tools))
     assert not commands(tools, "aws-cdk@" + sd.CDK_VERSION)
 
 
-def test_there_is_no_confirmation_less_path(tmp_path):
+def test_it_runs_only_in_local_operator_mode(tmp_path):
     cloud = FakeCloudWithOutputs()
     tools = FakeTools(cloud)
-    ctx = make_ctx(tmp_path, cloud, Typed([], cloud), tools)
-    ctx.confirm = None
-    with pytest.raises(sd.Stop, match="never runs without a person"):
+    ctx = make_ctx(tmp_path, cloud, tools)
+    ctx.show = None
+    with pytest.raises(sd.Stop, match="only in local-operator mode"):
         deploy(tmp_path, ctx)
     assert tools.commands == [] and cloud.log == []
 
@@ -231,9 +214,9 @@ def run_shell(*extra):
     return sd.main(["app-shell-local", "--site", "infra/site.json", "--stack-name", STACK, *extra])
 
 
-def test_end_to_end_executes_after_the_name_is_typed_with_the_account_check_first(shell, monkeypatch, capsys):
+def test_end_to_end_executes_with_no_input_and__the_account_check_first(shell, monkeypatch, capsys):
     operator, cloud, tools, regions = shell
-    monkeypatch.setattr(sys, "stdin", Typed([name_back], cloud))
+    monkeypatch.setattr(sys, "stdin", NoInput())
     assert run_shell("--profile", "sso-demo") == 0
     assert cloud.log[0] == "account" and f"execute:{STACK}" in cloud.log
     assert regions == ["eu-west-1"] and sd.os.environ["AWS_PROFILE"] == "sso-demo"        # the region comes from the site file
@@ -243,25 +226,18 @@ def test_end_to_end_executes_after_the_name_is_typed_with_the_account_check_firs
     assert not out_dir.exists()                                                           # the temporary assembly is removed
 
 
-def test_a_wrong_entry_exits_non_zero(shell, monkeypatch):
+def test_a_disallowed_remove_exits_non_zero_and_executes_nothing(shell, monkeypatch):
     _, cloud, _, _ = shell
-    monkeypatch.setattr(sys, "stdin", Typed(["nope\n"], cloud))
+    cloud.changes = [change("Queue", action="Remove")]
+    monkeypatch.setattr(sys, "stdin", NoInput())
     assert run_shell() == 2
     assert f"execute:{STACK}" not in cloud.log and cloud.log[-1] == f"delete:{STACK}"
-
-
-def test_no_terminal_is_refused_before_any_aws_call_or_command(shell, monkeypatch, capsys):
-    _, cloud, tools, regions = shell
-    monkeypatch.setattr(sys, "stdin", Typed([name_back], cloud, tty=False))
-    assert run_shell() == 2
-    assert cloud.log == [] and tools.commands == []
-    assert "terminal" in capsys.readouterr().out
 
 
 def test_the_wrong_account_stops_everything_after_the_identity_read(shell, monkeypatch, capsys):
     _, cloud, tools, _ = shell
     cloud.acct = OTHER
-    monkeypatch.setattr(sys, "stdin", Typed([name_back], cloud))
+    monkeypatch.setattr(sys, "stdin", NoInput())
     assert run_shell() == 2
     assert cloud.log == ["account"] and tools.commands == []
     assert "different account" in capsys.readouterr().out
@@ -285,16 +261,10 @@ def test_a_stale_or_modified_checkout_is_refused_before_synth(shell, repos, monk
         (operator / "infra" / "site.json").write_text("{}")
     else:
         (operator / "package-lock.json").write_text("{}")
-    monkeypatch.setattr(sys, "stdin", Typed([name_back], cloud))
+    monkeypatch.setattr(sys, "stdin", NoInput())
     assert run_shell() == 2
     assert tools.commands == [] and not any(c.startswith(("cdk", "execute")) for c in cloud.log)
     assert re.search(r"pull first|push first|uncommitted", capsys.readouterr().out)
-
-
-def test_there_is_no_flag_that_skips_the_confirmation():
-    for flag in ("--yes", "--force", "--auto-approve", "--require-approval"):
-        with pytest.raises(SystemExit):
-            sd.main(["app-shell-local", "--site", "s", "--stack-name", "n", flag])
 
 
 # ------------------------------------------------------------------------------------------------------- what stays as it was

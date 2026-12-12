@@ -94,39 +94,23 @@ class FakeCloud:
         return self.clock
 
 
-class Typed:
-    """A standard input that answers each prompt with `answers[i]` (a callable gets the cloud's last change set name); isatty says it is a terminal."""
-
-    def __init__(self, answers, cloud=None, tty=True):
-        self.answers, self.cloud, self.tty = list(answers), cloud, tty
-        self.reads = 0
-        self.flushes = []   # the number of reads done before each flush, so a flush can be shown to come before the answer is read
-
-    def flush(self, stdin):
-        self.flushes.append(self.reads)
+class NoInput:
+    """A standard input that is not a terminal and must never be read: change sets execute without a prompt."""
 
     def isatty(self):
-        return self.tty
+        return False
 
     def readline(self):
-        self.reads += 1
-        if not self.answers:
-            return ""   # end of input
-        answer = self.answers.pop(0)
-        return (answer(self.cloud.created[-1]["name"]) if callable(answer) else answer)
+        raise AssertionError("a change set must execute without reading any input")
 
 
-def name_back(name):
-    return name + "\n"
-
-
-def make(tmp_path, cloud, stdin, allowed=None, stacks=None, **kwargs):
+def make(tmp_path, cloud, allowed=None, stacks=None, **kwargs):
     (tmp_path / "q.yaml").write_text(TEMPLATE)
     stacks = stacks or [{"name": "demo-queue", "template": "q.yaml", "capabilities": [], "tags": {"owner": "x"}, "parameters": {"Name": "n"}}]
     config = {"region": "us-east-1", "serviceRoleName": "svc", "stacks": stacks}
     messages = []
     ctx = sd.Context(cloud, config, allowed or [], lo.run_tag("abc1234"), root=tmp_path, out=messages.append, poll=10, start_grace=60, execute_timeout=600,
-                     env={}, confirm=lo.Confirmer(stdin, out=messages.append, flush=getattr(stdin, "flush", lambda s: None)), **kwargs)
+                     env={}, show=lambda stack, change_set, changes: lo.print_change_set(stack, change_set, changes, out=messages.append), **kwargs)
     ctx.messages = messages
     return ctx
 
@@ -136,101 +120,54 @@ def apply_all(ctx):
         sd.deploy_stack(ctx, cfg)
 
 
-# ------------------------------------------------------------------------------------------------------- the confirmation
+# ------------------------------------------------------------------------------------------------------- the printed change set
 
 
-def test_typing_the_change_set_name_back_prints_the_table_and_executes(tmp_path):
+def test_the_change_set_is_printed_as_a_table_and_executes_without_a_prompt(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "stdin", NoInput())
     cloud = FakeCloud()
-    ctx = make(tmp_path, cloud, Typed([name_back], cloud))
+    ctx = make(tmp_path, cloud)
     apply_all(ctx)
     assert cloud.log.index("create:demo-queue") < cloud.log.index("execute:demo-queue")
     shown = "\n".join(ctx.messages)
     assert "Logical id" in shown and "Queue" in shown and "AWS::SQS::Queue" in shown      # the table was printed
     assert cloud.created[0]["name"] in shown and cloud.created[0]["name"].startswith("papyrus-release-local-abc1234-")
+    assert "type the change set name" not in shown
 
 
-def test_input_typed_before_the_prompt_is_discarded_before_the_answer_is_read():
-    stdin = Typed(["local-x\n"])
-    assert lo.Confirmer(stdin, out=lambda m: None, flush=stdin.flush)("demo-queue", "local-x", []) is True
-    assert stdin.flushes == [0]      # flushed once, before the first read
+def test_the_operator_module_has_no_prompt_or_terminal_gate():
+    assert not any(hasattr(lo, name) for name in ("Confirmer", "discard_pending_input", "require_terminal"))
 
 
-def test_the_default_flush_discards_pending_terminal_input_only_for_a_real_terminal(monkeypatch):
-    calls = []
-    monkeypatch.setattr(lo.termios, "tcflush", lambda fd, what: calls.append((fd, what)))
-    monkeypatch.setattr(lo.os, "isatty", lambda fd: fd == 7)
-
-    class Stdin:
-        def __init__(self, fd):
-            self.fd = fd
-
-        def fileno(self):
-            if self.fd is None:
-                raise io.UnsupportedOperation("fileno")
-            return self.fd
-
-    lo.discard_pending_input(Stdin(None))      # no descriptor at all
-    lo.discard_pending_input(Stdin(9))         # a descriptor that is not a terminal
-    lo.discard_pending_input(object())         # not even a fileno method
-    assert calls == []
-    lo.discard_pending_input(Stdin(7))
-    assert calls == [(7, lo.termios.TCIFLUSH)]
-
-
-@pytest.mark.parametrize("answers", [["wrong-name\n"], ["\n"], [], [lambda n: n.upper() + "\n"], [lambda n: " " + n + "\n"]], ids=["wrong", "empty", "eof", "case", "padded"])
-def test_anything_but_the_exact_name_deletes_the_change_set_and_stops(tmp_path, answers):
-    cloud = FakeCloud()
-    ctx = make(tmp_path, cloud, Typed(answers, cloud))
-    with pytest.raises(sd.Stop, match="not confirmed"):
-        apply_all(ctx)
-    assert "execute:demo-queue" not in cloud.log
-    assert cloud.log[-1] == "delete:demo-queue"
-
-
-def test_a_cancelled_stack_stops_before_the_next_stack_is_touched(tmp_path):
+def test_each_stack_executes_in_turn_with_no_prompt(tmp_path):
     cloud = FakeCloud()
     stacks = [{"name": f"demo-{n}", "template": "q.yaml", "capabilities": [], "tags": {}, "parameters": {"Name": "n"}} for n in ("one", "two")]
-    ctx = make(tmp_path, cloud, Typed(["nope\n"], cloud), stacks=stacks)
-    with pytest.raises(sd.Stop):
-        apply_all(ctx)
-    assert [c["stack"] for c in cloud.created] == ["demo-one"]
-
-
-def test_each_stack_is_confirmed_on_its_own(tmp_path):
-    cloud = FakeCloud()
-    stacks = [{"name": f"demo-{n}", "template": "q.yaml", "capabilities": [], "tags": {}, "parameters": {"Name": "n"}} for n in ("one", "two")]
-    ctx = make(tmp_path, cloud, Typed([name_back, name_back], cloud), stacks=stacks)
+    ctx = make(tmp_path, cloud, stacks=stacks)
     apply_all(ctx)
     assert [c for c in cloud.log if c.startswith("execute")] == ["execute:demo-one", "execute:demo-two"]
 
 
 @pytest.mark.parametrize("bad", [change("Queue", action="Remove"), change("Queue", action="Modify", replacement="True"), change("Queue", replacement="Conditional")])
-def test_remove_and_replace_are_refused_and_the_operator_is_never_asked(tmp_path, bad):
+def test_remove_and_replace_not_on_the_list_are_still_refused_and_nothing_executes(tmp_path, bad):
     cloud = FakeCloud(changes=[bad])
-
-    class Never(Typed):
-        def readline(self):
-            raise AssertionError("the operator must not be asked to confirm a refused change set")
-
-    ctx = make(tmp_path, cloud, Never([], cloud))
+    ctx = make(tmp_path, cloud)
     with pytest.raises(sd.Stop, match="would be"):
         apply_all(ctx)
     assert cloud.log[-1] == "delete:demo-queue" and "execute:demo-queue" not in cloud.log
+    assert not any("Change set for" in m for m in ctx.messages)      # refused before the table is printed for execution
 
 
-def test_a_listed_replace_still_needs_the_typed_name(tmp_path):
+def test_a_listed_replace_executes_without_a_prompt(tmp_path):
     cloud = FakeCloud(changes=[change("Queue", replacement="True")])
     allowed = [{"stack": "demo-queue", "logicalId": "Queue", "change": "Replace", "reason": "test"}]
-    ctx = make(tmp_path, cloud, Typed(["no\n"], cloud), allowed=allowed)
-    with pytest.raises(sd.Stop, match="not confirmed"):
-        apply_all(ctx)
-    assert "execute:demo-queue" not in cloud.log
+    apply_all(make(tmp_path, cloud, allowed=allowed))
+    assert "execute:demo-queue" in cloud.log
 
 
 def test_a_change_set_with_no_changes_is_reported_deleted_and_the_next_stack_goes_on(tmp_path):
     cloud = FakeCloud(no_changes=True)
     stacks = [{"name": f"demo-{n}", "template": "q.yaml", "capabilities": [], "tags": {}, "parameters": {"Name": "n"}} for n in ("one", "two")]
-    ctx = make(tmp_path, cloud, Typed([], cloud), stacks=stacks)
+    ctx = make(tmp_path, cloud, stacks=stacks)
     apply_all(ctx)
     assert [c for c in cloud.log if c.startswith("delete")] == ["delete:demo-one", "delete:demo-two"]
     assert not any(c.startswith("execute") for c in cloud.log)
@@ -252,30 +189,21 @@ class MigrationCloud(FakeCloud):
         super().__init__(changes=[], stacks={"demo-queue": {"StackStatus": "UPDATE_COMPLETE", "Parameters": [{"ParameterKey": "Name", "ParameterValue": "n"}]}}, **kwargs)
 
 
-def test_a_parameter_change_with_no_resource_changes_is_shown_for_what_it_is_and_executes_only_when_typed(tmp_path):
+def test_a_parameter_change_with_no_resource_changes_is_shown_for_what_it_is_and_executes(tmp_path):
     cloud = MigrationCloud()
-    ctx = make(tmp_path, cloud, Typed([name_back], cloud))
+    ctx = make(tmp_path, cloud)
     (tmp_path / "q.yaml").write_text(MIGRATED)
     apply_all(ctx)
     assert "execute:demo-queue" in cloud.log
     said = "\n".join(ctx.messages)
     assert 'No resource changes; the stored template and parameters change:\n- parameter Name: AllowedPattern (none) -> "^[a-z]+$"' in said
-    assert said.index("No resource changes") < said.index("To execute it, type the change set name")
-
-
-def test_a_parameter_change_with_no_resource_changes_is_deleted_unexecuted_on_a_wrong_answer(tmp_path):
-    cloud = MigrationCloud()
-    ctx = make(tmp_path, cloud, Typed(["no\n"], cloud))
-    (tmp_path / "q.yaml").write_text(MIGRATED)
-    with pytest.raises(sd.Stop, match="not confirmed"):
-        apply_all(ctx)
-    assert "execute:demo-queue" not in cloud.log and "delete:demo-queue" in cloud.log
+    assert said.index("No resource changes") < said.index("Executing change set")
 
 
 def test_the_role_arn_option_replaces_the_configured_service_role(tmp_path):
     cloud = FakeCloud()
     arn = "arn:aws:iam::" + ACCOUNT + ":role/demo-cloudformation-roles"
-    ctx = make(tmp_path, cloud, Typed([name_back], cloud), role_arn=arn)
+    ctx = make(tmp_path, cloud, role_arn=arn)
     apply_all(ctx)
     assert cloud.created[0]["role"] == arn
 
@@ -283,14 +211,12 @@ def test_the_role_arn_option_replaces_the_configured_service_role(tmp_path):
 CALLER_STACK = [{"name": "demo-queue", "template": "q.yaml", "capabilities": [], "tags": {}, "parameters": {"Name": "n"}, "callerCredentials": True}]
 
 
-def test_a_caller_credentials_stack_passes_no_service_role_and_is_still_typed_back(tmp_path):
+def test_a_caller_credentials_stack_passes_no_service_role_and_executes(tmp_path):
     cloud = FakeCloud()
-    ctx = make(tmp_path, cloud, Typed([name_back], cloud), stacks=CALLER_STACK)
+    ctx = make(tmp_path, cloud, stacks=CALLER_STACK)
     apply_all(ctx)
     assert cloud.created[0]["role"] is None
     assert cloud.log.index("create:demo-queue") < cloud.log.index("execute:demo-queue")
-    with pytest.raises(sd.Stop, match="not confirmed"):
-        apply_all(ctx)
 
 
 def test_a_caller_credentials_stack_refuses_the_github_mode_and_a_role_arn(tmp_path):
@@ -299,7 +225,7 @@ def test_a_caller_credentials_stack_refuses_the_github_mode_and_a_role_arn(tmp_p
     github = sd.Context(cloud, {"region": "us-east-1", "serviceRoleName": "svc", "stacks": CALLER_STACK}, [], "sha-1-1", root=tmp_path, out=lambda m: None, env={})
     with pytest.raises(sd.Stop, match="only local-apply"):
         sd.deploy_stack(github, CALLER_STACK[0])
-    ctx = make(tmp_path, cloud, Typed([name_back], cloud), stacks=CALLER_STACK, role_arn="arn:aws:iam::" + ACCOUNT + ":role/x")
+    ctx = make(tmp_path, cloud, stacks=CALLER_STACK, role_arn="arn:aws:iam::" + ACCOUNT + ":role/x")
     with pytest.raises(sd.Stop, match="--role-arn"):
         apply_all(ctx)
     assert not cloud.created
@@ -319,13 +245,13 @@ def test_the_aws_wrapper_omits_the_role_only_when_there_is_none(tmp_path):
     assert "--role-arn" not in calls[0] and "--role-arn" in calls[1]
 
 
-def test_the_github_mode_has_no_confirmation_and_the_configured_role(tmp_path):
+def test_the_github_mode_prints_nothing_extra_and_uses_the_configured_role(tmp_path):
     cloud = FakeCloud()
     (tmp_path / "q.yaml").write_text(TEMPLATE)
     config = {"region": "us-east-1", "serviceRoleName": "svc", "stacks": [{"name": "demo-queue", "template": "q.yaml", "capabilities": [], "tags": {}, "parameters": {"Name": "n"}}]}
     ctx = sd.Context(cloud, config, [], "sha-1-1", root=tmp_path, out=lambda m: None, env={})
     sd.deploy_stack(ctx, config["stacks"][0])
-    assert ctx.confirm is None and "execute:demo-queue" in cloud.log
+    assert ctx.show is None and "execute:demo-queue" in cloud.log
     assert cloud.created[0]["role"] == f"arn:aws:iam::{ACCOUNT}:role/svc"
 
 
@@ -467,9 +393,9 @@ def run_main(operator, *argv):
     return sd.main([argv[0], "--config", str(operator / "infra" / "stacks.json"), *argv[1:]])
 
 
-def test_local_apply_end_to_end_executes_after_the_name_is_typed(deployment, monkeypatch, capsys):
+def test_local_apply_end_to_end_executes_with_no_input_and_no_terminal(deployment, monkeypatch, capsys):
     operator, cloud = deployment
-    monkeypatch.setattr(sys, "stdin", Typed([name_back], cloud))
+    monkeypatch.setattr(sys, "stdin", NoInput())
     assert run_main(operator, "local-apply", "--profile", "sso-demo") == 0
     assert cloud.log[0] == "account"                       # the identity check is the first AWS call
     assert "execute:demo-queue" in cloud.log
@@ -478,32 +404,18 @@ def test_local_apply_end_to_end_executes_after_the_name_is_typed(deployment, mon
     assert "AWS::SQS::Queue" in capsys.readouterr().out
 
 
-def test_local_apply_with_a_wrong_answer_exits_non_zero_and_executes_nothing(deployment, monkeypatch):
+def test_local_apply_still_refuses_a_remove_or_replace_not_on_the_list(deployment, monkeypatch):
     operator, cloud = deployment
-    monkeypatch.setattr(sys, "stdin", Typed(["nope\n"], cloud))
+    cloud.changes = [change("Queue", action="Remove")]
+    monkeypatch.setattr(sys, "stdin", NoInput())
     assert run_main(operator, "local-apply") == 2
     assert "execute:demo-queue" not in cloud.log and cloud.log[-1] == "delete:demo-queue"
-
-
-def test_local_apply_refuses_without_a_terminal_before_any_aws_call(deployment, monkeypatch, capsys):
-    operator, cloud = deployment
-    monkeypatch.setattr(sys, "stdin", Typed([name_back], cloud, tty=False))
-    assert run_main(operator, "local-apply") == 2
-    assert cloud.log == []
-    assert "terminal" in capsys.readouterr().out
-
-
-def test_there_is_no_flag_that_skips_the_confirmation():
-    with pytest.raises(SystemExit):
-        sd.main(["local-apply", "--yes"])
-    with pytest.raises(SystemExit):
-        sd.main(["local-apply", "--auto-approve"])
 
 
 def test_the_wrong_account_stops_before_any_other_call(deployment, monkeypatch, capsys):
     operator, cloud = deployment
     cloud.acct = OTHER
-    monkeypatch.setattr(sys, "stdin", Typed([name_back], cloud))
+    monkeypatch.setattr(sys, "stdin", NoInput())
     for argv in (["local-apply"], ["plan", "--local"]):
         assert run_main(operator, *argv) == 2
         assert cloud.log == ["account"]
@@ -514,7 +426,7 @@ def test_the_wrong_account_stops_before_any_other_call(deployment, monkeypatch, 
 def test_no_expected_account_stops_before_any_aws_call_but_the_identity_read(deployment, monkeypatch):
     operator, cloud = deployment
     monkeypatch.delenv("PAPYRUS_AWS_ACCOUNT_ID")
-    monkeypatch.setattr(sys, "stdin", Typed([name_back], cloud))
+    monkeypatch.setattr(sys, "stdin", NoInput())
     assert run_main(operator, "local-apply") == 2
     assert cloud.log == []
 
@@ -527,7 +439,7 @@ def test_a_stale_checkout_stops_plan_and_apply_with_exit_2(deployment, repos, mo
     git(colleague, "add", "-A")
     git(colleague, "commit", "-m", "colleague")
     git(colleague, "push", "origin", "HEAD:main")
-    monkeypatch.setattr(sys, "stdin", Typed([name_back], cloud))
+    monkeypatch.setattr(sys, "stdin", NoInput())
     for argv in (["local-apply"], ["plan", "--local"]):
         assert run_main(operator, *argv) == 2
     assert not any(c.startswith(("create", "execute")) for c in cloud.log)
@@ -699,7 +611,7 @@ def test_a_config_can_apply_the_local_baseline_through_the_roles_service_role(tm
     config = {"region": "us-east-1", "serviceRoleName": "demo-cloudformation", "stacks": [stack]}
     sd.validate_config(config)
     messages = []
-    ctx = sd.Context(cloud, config, [], lo.run_tag("abc1234"), root=tmp_path, out=messages.append, env={}, confirm=lo.Confirmer(Typed([name_back], cloud), out=messages.append))
+    ctx = sd.Context(cloud, config, [], lo.run_tag("abc1234"), root=tmp_path, out=messages.append, env={}, show=lambda stack, change_set, changes: lo.print_change_set(stack, change_set, changes, out=messages.append))
     assert sd.selected(config, None, "default") == []                      # not in the account stacks' run: apply it on purpose
     sd.deploy_stack(ctx, sd.selected(config, None, "roles")[0])
     assert cloud.created[0]["role"] == f"arn:aws:iam::{ACCOUNT}:role/demo-cloudformation-roles"

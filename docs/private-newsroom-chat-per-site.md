@@ -94,11 +94,10 @@ key, and the generalized definition then produces the same template:
   `FeatureDefault` output text. All are in-place changes without resource updates. Synthesized from 6.x the
   template also carries the `anthus:*` cost tags on every taggable resource (in-place tag updates) and no longer
   emits CDK's `CDKMetadata` resource (a Remove, which `allowed-changes.json` must list for the stack).
-- Deploy it through the gated local deployer, from the site's repository after `npm ci` (no `chatLambdas`, the code
+- Deploy it through the local deployer, from the site's repository after `npm ci` (no `chatLambdas`, the code
   is pinned; the existing `GatewayRoleArn` is kept, because the CDK reuses a parameter's previous value):
   `python $PAPYRUS/infra/pipeline/stack_deploy.py app-shell-local --part chat --site infra/site.json --stack-name PapyrusChatDataCandidate --profile papyrus-production`.
-  It prints the change set, refuses any Remove or Replace not in `allowed-changes.json`, and executes only after the
-  change set name is typed back.
+  It prints the change set, refuses any Remove or Replace not in `allowed-changes.json`, and then executes with no prompt.
 - Then the app shell for p.apyr.us (step 3) takes over the branch variables that are set by hand today. Until
   that deploy, an app-shell deploy from a site.json without the `chat` block would reset them, so merge the block first.
 - Never deploy `infra/shared-chat-runtime/cdk/PapyrusChatDataCandidate.template.json` (the review candidate) over

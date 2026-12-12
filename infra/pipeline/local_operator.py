@@ -4,7 +4,7 @@ stack_deploy.py does the deploying; this module is what makes it safe to run fro
 
   * the checkout must be current: not behind or diverged from its upstream (apply also refuses unpushed commits), and the infra files must be committed;
   * the AWS credentials must be for the account the operator named (PAPYRUS_AWS_ACCOUNT_ID or AWS_ACCOUNT_ID), checked before any other call;
-  * every change set is printed as a table and executes only after the operator types its name back exactly.
+  * every change set is printed as a table and then executes, with no prompt; a Remove or Replace not on allowed-changes.json is still refused first.
 
 Nothing here talks to AWS and nothing here imports stack_deploy (stack_deploy imports this file, and may run as a script). Git goes through
 `runner`, which tests replace or point at a temporary repository.
@@ -13,8 +13,6 @@ from __future__ import annotations
 
 import os
 import subprocess
-import sys
-import termios
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -97,7 +95,7 @@ def run_tag(short_sha: str, now: datetime | None = None) -> str:
 
 
 def render_table(changes: list[dict]) -> str:
-    """The change set as a plain aligned table: action, logical id, type, replacement. Everything a person must read before typing the name."""
+    """The change set as a plain aligned table: action, logical id, type, replacement. What the run log shows about every change set before it executes."""
     rows = [("Action", "Logical id", "Type", "Replacement")]
     for item in changes:
         if item.get("Type") != "Resource":
@@ -110,50 +108,11 @@ def render_table(changes: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def discard_pending_input(stdin) -> None:
-    """Throw away whatever was typed before now, so only keys pressed after the prompt appears can answer it.
+def print_change_set(stack: str, change_set: str, changes: list[dict], out=print) -> None:
+    """Callable for Context.show. Prints the change set as a table so the run log records what is about to change; nothing is asked.
 
-    A stray Return, or a word typed while a long step (an `npm ci`) ran before the prompt, is already buffered by the terminal and would
-    otherwise be read as the answer and cancel the change set. Standard input with no real file descriptor, or one that is not a terminal,
-    has nothing to discard.
+    Ryan decided on 2026-12-12 that a typed confirmation is not a useful safeguard here (nobody reads the tables), so a change set executes once
+    it is printed. The Remove/Replace review against allowed-changes.json and the account check are what still stop a run.
     """
-    try:
-        fd = stdin.fileno()
-    except (AttributeError, OSError, ValueError):
-        return
-    if os.isatty(fd):
-        termios.tcflush(fd, termios.TCIFLUSH)
-
-
-class Confirmer:
-    """Callable for Context.confirm. Prints the change set and returns True only when the operator types the change set name back exactly.
-
-    Anything else (other text, an empty line, end of input) is a refusal; the caller then deletes the unexecuted change set. There is no
-    default, no `--yes` and no environment switch: the only way to execute is to type the name. Input typed before the prompt appears is
-    discarded (`flush`), so it can neither confirm nor cancel.
-    """
-
-    def __init__(self, stdin=None, out=print, flush=discard_pending_input):
-        self.stdin = sys.stdin if stdin is None else stdin
-        self.out = out
-        self.flush = flush
-
-    def __call__(self, stack: str, change_set: str, changes: list[dict]) -> bool:
-        self.out(f"\nChange set for {stack}:\n{render_table(changes)}\n")
-        self.out(f"To execute it, type the change set name exactly and press return (anything else cancels):\n  {change_set}")
-        self.flush(self.stdin)
-        line = self.stdin.readline()
-        if line == "":
-            self.out("end of input: cancelled")
-            return False
-        answer = line.rstrip("\r\n")
-        if answer != change_set:
-            self.out("that is not the change set name: cancelled")
-            return False
-        return True
-
-
-def require_terminal(stdin=None) -> None:
-    stdin = sys.stdin if stdin is None else stdin
-    if not stdin.isatty():
-        raise Refused("local-apply needs a person at a terminal: it asks you to type each change set name and never runs unattended")
+    out(f"\nChange set for {stack}:\n{render_table(changes)}\n")
+    out(f"Executing change set {change_set}")
