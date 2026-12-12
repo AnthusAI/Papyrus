@@ -38,6 +38,7 @@ async function main() {
     assert.deepEqual(ui.csp, { connectDomains: [origin], resourceDomains: [] });
   }
   assert.deepEqual(readMcpAppResource("ui://papyrus/app").contents[0]._meta.ui.csp, { connectDomains: [], resourceDomains: [] }, "no storage host named: nothing to connect to");
+  assert.deepEqual(readMcpAppResource("ui://papyrus/app", { uploadOrigin: origin, previewDomains: ["https://news.example", origin] }).contents[0]._meta.ui.csp, { connectDomains: [origin], resourceDomains: ["https://news.example", origin] }, "the upload host to connect to; the site and the preview host to load from");
 
   // 4. Only an exact HTTPS origin of a bucket's regional address is accepted; anything wider is refused.
   for (const wrong of ["https://*.amazonaws.com", "https://s3.amazonaws.com", `https://${BUCKET}.s3.us-east-1.amazonaws.com/`, `http://${BUCKET}.s3.us-east-1.amazonaws.com`,
