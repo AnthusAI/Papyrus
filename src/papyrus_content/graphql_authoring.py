@@ -1539,8 +1539,18 @@ class PapyrusGraphQLAuthoringClient:
         return items
 
     def reference_null_typed_fields(self, index_name: str, key_value: str, fields: tuple[str, ...]) -> dict[str, list[str]]:
-        """``{row id: [the named fields stored as the NULL type]}`` for one partition of a Reference index. A stored NULL reads back as null, exactly like an absent attribute, so
-        this asks DynamoDB which rows hold one (a filter on the attribute's type: it reads the partition, like ``list_by_index``, and returns only those rows)."""
+        """``{row id: [the named fields stored as the NULL type]}`` for one partition of a Reference index. A stored NULL reads back as null, exactly like an
+        absent attribute, so this asks DynamoDB which rows hold one (a filter on the attribute's type: it reads the partition, like ``list_by_index``, and returns
+        only those rows). One pass finds the rows with any NULL-typed field; one more pass for each field that reads null on one of them says which fields."""
+        candidates = self._null_typed_rows(index_name, key_value, fields)
+        found: dict[str, list[str]] = {}
+        for name in sorted({name for names in candidates.values() for name in names}):
+            for row_id in self._null_typed_rows(index_name, key_value, (name,)):
+                found.setdefault(row_id, []).append(name)
+        return found
+
+    def _null_typed_rows(self, index_name: str, key_value: str, fields: tuple[str, ...]) -> dict[str, list[str]]:
+        """The rows of one Reference index partition where any of ``fields`` is stored as the NULL type, with the fields that read null on each."""
         index_name, key_value = tenant_scoped_index(self.tenant_id, index_name, key_value)
         definition = INDEX_DEFINITIONS[index_name]
         operation = definition["field"][0].upper() + definition["field"][1:]
