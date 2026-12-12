@@ -1,0 +1,120 @@
+{
+  "id": "PPY-34066258-23ac-46a5-b2d2-1e3a15bb553f",
+  "title": "M1: The new account is code, applied from a local checkout",
+  "description": "As the engineer, I want DataParade main account defined in Git and applied by one local operator command that shows and requires reading every change set, so that every resource there comes from code with no GitHub Actions minutes and no hand-made resource.\n\nRevised 2026-11-30 (Ryan: private repo, no paid Actions minutes, CI local). Plan section 3. Prefix dataparade-news; config in AnthusAI/DataParade-newsroom infra/stacks.json; no account id in Git (PAPYRUS_AWS_ACCOUNT_ID in the shell); budget alert address in an SSM parameter; new sending identity news.dataparade.io; the dataparade.io zone is referenced, never imported. Needs gaps PPY-f19db3 (local mode) and PPY-5d24eb (narrowed bootstrap policy) and the local CI story PPY-9f3e36. Precedent: Humorus infra/README.md.\n\nFeature: The new account is changed only from code\n  Scenario: Plan changes nothing\n    Given the site repository has infra/stacks.json and a clean up-to-date checkout\n    When the operator runs the plan command\n    Then the change sets are created and printed and no resource is changed\n  Scenario: Apply requires reading the change set\n    Given a reviewed change to infra/stacks.json is merged to main locally\n    When the operator runs apply\n    Then each change set is shown and executes only after the operator types its name back\n    And a Remove or Replace not listed in allowed-changes.json stops the run\n  Scenario: The bootstrap is narrowed\n    Given the account is bootstrapped with the Papyrus execution policy\n    Then a deploy cannot change a resource that is not a Papyrus newsroom resource\n  Scenario: No identifier is in Git\n    When the repository is scanned by LeftBlock\n    Then it holds no account id, resource id or email address\nDependencies:\n  blocked-by: PPY-815ed70e-5626-4c89-b451-2fc069806633\n  blocked-by: PPY-5d24eb30-cfc0-421f-8061-7ec325cb8ee2\n  blocked-by: PPY-f19db383-344a-4971-9182-0cf103571896",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m1"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-815ed70e-5626-4c89-b451-2fc069806633",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-5d24eb30-cfc0-421f-8061-7ec325cb8ee2",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-f19db383-344a-4971-9182-0cf103571896",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "ba09c100-2b1d-40aa-a7cc-7b83166d9606",
+      "author": "home",
+      "text": "M0 finding for M1: dataparade-prod has no budget and no CloudTrail trail (nor an org trail), so M1 creates both; SES production access is already on (drop it from person-only steps); CDK is not bootstrapped (first bootstrap can be narrowed); Lambda concurrency is 1000.",
+      "created_at": "2026-11-30T19:45:11.812097Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    },
+    {
+      "id": "4d822d5e-1808-4e6f-806d-3e8fac29dcc4",
+      "author": "home",
+      "text": "M1 prerequisites now merged: G5 PPY-f19db3, G6 PPY-5d24eb, boundary PPY-61e96f, app-shell gate PPY-c22f15. Remaining before the first apply: local CI story PPY-9f3e36 (needed by M2), Ryan's go, and the person-only steps (PPY-71a472). Setting needed in the site: aws.permissionsBoundaryName = dataparade-news-boundary; apply the execution-policy stack before bootstrap.",
+      "created_at": "2026-11-30T22:24:28.700806Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
+    },
+    {
+      "id": "681f243d-2438-4ead-ab05-b2e33f33f3d7",
+      "author": "home",
+      "text": "Progress 2026-11-30: (1) PPY-61e96f (PR 1971, 8b3b1ff7c) and PPY-c22f15 (PR 1970, da9ad1640) merged. Also merged PR 1975 (6edef3748): baseline roles fit a shared account (hyphenated prefix; Route 53, SES, CloudFront scoping). (2) Site PR prepared, draft, not merged: AnthusAI/DataParade-newsroom PR 66 (infra/stacks.json for prefix dataparade-news: roles, budget, CloudTrail, SES news.dataparade.io; local CI with npm run ci, pre-push receipt hook, .leftblock.yml; infra/README). Local CI passed, receipt written. The PR's base is main because develop is 52 commits behind; merging to main triggers the old Amplify auto-build (unchanged code). Legacy identifiers still in the tree (README, AGENTS, site.json, papyrus.config.ts, infra/edge) are excluded from the CI scan until the move PR. (3) Waiting on a Papyrus release containing 1970, 1971, 1975 (v5.157.0 contains only PR 1959 of the local-mode work). Then: plan --local and preview change sets only. Do not close until the stacks exist.",
+      "created_at": "2026-11-30T22:43:42.251297Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
+    },
+    {
+      "id": "ec529499-f05f-4192-bf8e-9672ca63ca9f",
+      "author": "home",
+      "text": "M1 runbook ready 2026-11-30 (nothing applied). Papyrus 5.158.0. Read-only checks of dataparade-prod: no dataparade-news stack, policy or SSM parameter exists; no CDKToolkit; plan --local on the site PR (AnthusAI/DataParade-newsroom PR 66) says roles 2 resources, budget 1, CloudTrail 3, SES 11, all would-create, nothing of the product or the zone touched. Seven steps for Ryan, in order, with exact commands, in plan PR 1955 (section M1 apply runbook, commit 4207b43f7): 1 execution-policy seed (4 IAM managed policies), 2 baseline-local seed (2 service roles), 3 SSM budget alert address, 4 CDK bootstrap with the narrowed policies, 5 budget, 6 CloudTrail, 7 SES news.dataparade.io. Ids (zone, distributions, pool, account) are read at run time into shell variables, not written anywhere. Unverified until it runs: the Route 53 normalized record-name condition, the deny/boundary statements. Keep M1 open until the stacks exist.",
+      "created_at": "2026-12-01T01:06:38.632971Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
+    },
+    {
+      "id": "8c4c3d24-1f17-4b8a-9d32-39dd1fecc885",
+      "author": "home",
+      "text": "Runbook step 3 corrected (plan PR 1955, commit 2225b3e39): no hand-made SSM parameter. The site budget stack takes the alert address as a NoEcho parameter, read from DATAPARADE_BUDGET_ALERT_EMAIL (typed with read -rs just before applying the budget stack). Site PR 66 updated (infra/templates/budget.yaml; plan --local reports the variable unset, as expected; local CI passed, receipt for head 86f63009). Humorus and MoM used a hand-made SSM parameter and no Papyrus command writes it, so that route is dropped. Papyrus follow-up filed so sites need not copy the template.",
+      "created_at": "2026-12-01T01:10:16.733262Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
+    },
+    {
+      "id": "dc64fcbb-5fed-4928-af18-b2ebe6c27d53",
+      "author": "home",
+      "text": "2026-12-02 read of dataparade-prod: the M1 runbook was applied by Ryan on 2026-12-01. Stacks CREATE_COMPLETE: dataparade-news-execution-policy (08:35Z), dataparade-news-account-roles (08:53Z), CDKToolkit with the narrowed policies (09:03Z), dataparade-news-budget (14:37Z), dataparade-news-cloudtrail (14:54Z), dataparade-news-ses (14:56Z). SES identity news.dataparade.io verified, DKIM and MAIL FROM SUCCESS. stack_deploy plan --local (Papyrus 5.161.0, site branch feat/m1-account-as-code) reports 0 added, 0 removed, 0 modified on all three account stacks. Remaining for M1: site PR AnthusAI/DataParade-newsroom#66 is still a draft, unmerged.",
+      "created_at": "2026-12-02T13:39:53.363198Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "claude"
+      }
+    },
+    {
+      "id": "ce3a0c7d-171f-4585-b028-df31b7fc9433",
+      "author": "home",
+      "text": "2026-12-10 closed with evidence. Plan changes nothing: stack_deploy plan --local reported 0 added/removed/modified on all stacks (2026-12-02 read). Apply requires reading: every change since then (execution policy v4-v7, site stacks) went through change sets typed back by the operator. Narrowed bootstrap: CDKToolkit uses the Papyrus execution policy (M3f PPY-5d24eb, closed). No identifier in Git: npm run ci (LeftBlock and secret scan) passes on main 71de459 and the receipt is published.",
+      "created_at": "2026-12-10T08:42:39.248078Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-30T18:17:10.046111Z",
+  "updated_at": "2026-12-10T08:42:39.636876Z",
+  "closed_at": "2026-12-10T08:42:39.636725Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

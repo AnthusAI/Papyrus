@@ -1,0 +1,40 @@
+{
+  "id": "PPY-d9953979-de1c-47f5-a78c-2a745ba545a4",
+  "title": "papyrus CLI parity: subscriptions and connections",
+  "description": "**Milestone:** M3, public email and new stories\n\n**Goal.** `papyrus notifications` beside the other groups in `src/papyrus/operator/group_commands.py` and `src/papyrus/operator/commands/`, through the signed-in CLI with no AWS login. Mutations write unless `--dry-run`, per the CLI's rule. `subscriptions list|add|remove`, `settings show|set`, `history`, `test`; `connections list|remove` for Slack and Discord once live. No raw address in default output.\n\n**Acceptance.**\n`features_backend/operator-cli.feature` scenarios; `docs/operator-cli.md` updated.\n\n**Depends on:** PPY-44721a",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-4d1143fa-c8a4-49ea-8e21-e769600633b7",
+  "labels": [
+    "m3"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-44721afe-c320-47fd-96cf-1e227300b170",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "d8d3b117-41b6-41ed-95d0-6a21ef9b71db",
+      "author": "home",
+      "text": "Re-read against the unified CLI (the issue named src/papyrus/operator, which no longer holds the groups): the commands are rows of the one operation table, so there is no separate papyrus notifications group. Delivered the list-settings write path as announcements_lists_show, _check, _set and _remove (papyrus announcements lists show|check|update|delete): CLI, MCP and the console door run the same handlers. Show and check are open to an agent; set and remove are an admin who is a person, and on the signed-in lane the change is a request to the site's agent-policy function (new list_settings_change), which writes the lists document with its own role; the admin group's S3 read grant and the function's write grant gained tenants/*/site/lists/*. Evidence: list-settings-commands.feature (10 scenarios), list_settings_handlers_test.py (9 tests), test-admin-agent-policy-grant.ts and test-agent-policy-wiring.ts, generated operation files regenerated. NOT in this issue: subscriber commands (subscriptions list|add|remove, history, test) and Slack and Discord connections: subscribers are Caducus records and reader consent is the readers group; no raw address may be printed, so they need their own design and are left to the notification records work. Three tests fail on a clean develop too (ideas list help x2, the tool description word budget).",
+      "created_at": "2026-12-12T13:17:55.842684Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-04T13:14:30.885422Z",
+  "updated_at": "2026-12-12T13:17:55.842974Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

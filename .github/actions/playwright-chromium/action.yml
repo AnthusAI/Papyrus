@@ -1,0 +1,47 @@
+name: playwright-chromium
+description: >-
+  Chromium for Playwright with the system packages it needs. `playwright install --with-deps` downloads about thirty
+  megabytes of fonts and graphics libraries from the Ubuntu mirror on every job, which usually takes fifteen seconds and
+  on a slow mirror took eleven minutes. The downloaded packages are kept in a cache and installed from disk; when there is
+  no cache yet for this runner image, or installing from it fails, the job falls back to the download, so the result is the same either way.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+    # The kept .deb files match the runner image they were downloaded on: a new image can need a newer package
+    # (libasound2t64 1.2.11-1ubuntu0.6 against a kept libasound2-data ubuntu0.5, 2026-12-05), and dpkg then leaves apt
+    # broken for the download as well. So the cache belongs to one image version.
+    - id: runner-image
+      shell: bash
+      run: echo "version=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+    - id: system-packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/playwright-system-packages
+        key: playwright-system-packages-v2-${{ runner.os }}-${{ steps.runner-image.outputs.version }}-${{ hashFiles('package-lock.json') }}
+    # The runner image lists Microsoft's package repository (packages.microsoft.com), which this job never installs from.
+    # When that server answers 403 (2026-12-11, twice), apt-get update fails and so does every browser install. Only the
+    # Ubuntu mirror is needed, so the Microsoft source lists are removed before apt runs.
+    - shell: bash
+      run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+    - shell: bash
+      run: |
+        kept_packages="$HOME/.cache/playwright-system-packages"
+        # apt, not dpkg: the kept files are only what apt downloaded, not what the image already had, so installing
+        # them can need a newer copy of a preinstalled package (libasound2-data 1.2.11-1ubuntu0.6 breaks the image's
+        # libasound2t64 0.5). apt resolves and upgrades that from the mirror; a bare dpkg --install half-installs the
+        # set and leaves apt unable to run the download below as well.
+        if compgen -G "$kept_packages/*.deb" > /dev/null && sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends "$kept_packages"/*.deb; then
+          echo "installed $(ls "$kept_packages"/*.deb | wc -l) system packages from the cache"
+          npx playwright install chromium
+        else
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
+          echo 'Binary::apt::APT::Keep-Downloaded-Packages "true"; APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99-keep-downloaded-packages > /dev/null
+          npx playwright install --with-deps chromium
+          mkdir -p "$kept_packages"
+          rm -f "$kept_packages"/*.deb
+          cp /var/cache/apt/archives/*.deb "$kept_packages"/ 2>/dev/null || echo "apt kept no packages; the next job downloads them again"
+        fi

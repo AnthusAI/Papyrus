@@ -1,0 +1,30 @@
+{
+  "id": "PPY-36ee9616-e5bb-440b-a1c6-743b8f62d317",
+  "title": "Document automations on p.apyr.us (S)",
+  "description": "Every Papyrus feature epic ends with a docs page on the marketing and docs site, p.apyr.us (Papyrus-web).\n\nAdd a page covering automations as they ship:\n- what an automation is (a trigger bound to a procedure);\n- the trigger kinds (monitor today; schedule, event and manual coming);\n- run history;\n- the console Automation page;\n- the papyrus automations CLI.\n\nUse Distinctive Mark's TTAB rulings as the worked example. Update it as later slices land: review points, the Notification Center, story-state bots, the idea pipeline and cross-story checks. Source: docs/automations.md in Papyrus.\n\nThe Papyrus marketing website redesign session owns Papyrus-web. Coordinate with it before editing.\n\nAcceptance: the page is live on p.apyr.us, linked from the docs index, and accurate to the released version.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
+  "labels": [
+    "size-S"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "7b6c2e94-b67d-412a-a32f-da5ecf29ea0a",
+      "author": "home",
+      "text": "Done: the automations page is published on p.apyr.us (Papyrus-web content/automations.md on origin/main).",
+      "created_at": "2026-12-08T21:46:32.799483Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-23T08:05:46.999712Z",
+  "updated_at": "2026-12-08T21:46:32.920330Z",
+  "closed_at": "2026-12-08T21:46:32.920286Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

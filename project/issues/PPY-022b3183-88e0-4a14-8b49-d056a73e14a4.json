@@ -1,0 +1,34 @@
+{
+  "id": "PPY-022b3183-88e0-4a14-8b49-d056a73e14a4",
+  "title": "MoM home: two columns of sections only on very wide displays; quieter Worth Watching; Worth Watching placement",
+  "description": "Ryan's feedback 2026-12-10 on the live MoM home page (Papyrus 6.6.2 newspaper fronts).\n\nWHAT\n1. Two columns of sections: the home page's topic sections (and the Articles/Posts pages' sections, the home top row's 4-column form and the page-header site card's 4 columns) went two across from 1840px designed = 1380 real CSS px (the site scales px by 0.75 from 600px up, tools/scale_css.py). Ryan's M3 window (~2000 px) got the doubled layout and its rows misalign vertically between the columns. Moved to 3200px designed = 2400 real px.\n2. Worth Watching panels (home topic sections and section pages) were var(--brand) (dark navy) round var(--paper) cards: read as a heavy high-contrast outline. Now var(--panel), ink text, cards stay on var(--paper). Existing tokens only.\n3. Investigation (no change made): why Worth Watching sits inside unrelated sections.\n\nDESIGN REASONING\n- 2400 real px: above every laptop window (16-inch MacBook Pro at most space is 2056) and the 2000 px M3 window, so laptops always get the single-column front; an external monitor (2560 QHD and up) gets two columns, where each column is still about as wide as a laptop's single front (~1170+ px). Ryan: the doubled mode only makes sense where the extra column is real, because vertical misalignment between the columns is the big problem. All rules tied to 'two sections across' move together so the home top row, the Articles/Posts pages and the page header's site card keep the same columns as the sections under them. General grid column counts (--mom-cols 4/5/6, briefs, findings) are unchanged.\n- Worth Watching: the panel tone is the same quiet step off the page as Latest Posts and Findings; the heading and the panel still make the videos one group, so it no longer outweighs the stories.\n- Q3 finding: design, not mistagging. web/hooks.py HOME_WORTH_WATCHING_SECTIONS = (agents, music, history) is a fixed list; _home_videos hands the week's best videos overall, two per panel, in that order, with no section filter (its comment: no Reference was filed when written, so a card is 'the next best videos'). Today the panels show unfiled videos (Harari x2 in Agents; 'ChatGPT writes like me' and an Altman talk filed under Safety & Alignment in Music; Studio DRIFT and White Cloud in History) while Agents has 13, Music 16, History 12 filed videos. Proposed fix awaiting Ryan: a section's Worth Watching shows only that section's own videos (the section pages already do: include section=@LABEL@), and the section gets no panel when it has none; general videos stay in the home page's Videos section.\n\nBranch fix/front-two-columns-very-wide in AnthusAI/Machines-on-Machines. LAN preview before any merge (Ryan's rule).",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "machines-on-machines"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "224cb481-71e8-481a-83d8-dcc8f265bdba",
+      "author": "home",
+      "text": "Live 2026-12-10 at 19:28 ET. Path: MoM PR #505 merged to develop (13159dd), release PR #506 merged to main (06a7756), CI and deploy run 48677201056 and Amplify job 220 succeeded at 19:16 ET. The post-deploy render was skipped because the lease was held (see PPY-ad356a), so I re-ran deploy-render at 19:27 ET; it rewrote index.html at 19:28 ET (stylesheet ?v=bb01c4d6424b). Verified on the live site with headless Chromium at 19:29 ET: (1) .rh-features column-count is auto (one column) at 1440 and 2000 px and 2 at 2560 px. (2) All 8 Worth Watching panels are rgb(233,236,240), the --panel token, not the brand colour. (3) Section-only videos: every video in the 8 home panels (security, ai-safety, science, art, agents, gaming, history, music) is on that section's own /<id>/videos/ list; law-policy and full-self-driving have no panel; the Videos section shows 6 of the rest. (4) Width: the panel is 1199 px at 2000 (the front's main column, its right edge on the lead's), 1263 px (full) at 1440, and 1184 px (its column) at 2560. Gherkin in features/home-sections.feature, home-page.feature and articles-page.feature; behave 651 passed, pytest 373 passed.",
+      "created_at": "2026-12-11T00:29:36.623493Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T23:27:17.143436Z",
+  "updated_at": "2026-12-11T00:29:37.135912Z",
+  "closed_at": "2026-12-11T00:29:37.135764Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

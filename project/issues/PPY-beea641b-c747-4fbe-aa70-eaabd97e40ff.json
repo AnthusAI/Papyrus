@@ -1,0 +1,55 @@
+{
+  "id": "PPY-beea641b-c747-4fbe-aa70-eaabd97e40ff",
+  "title": "stories save-revision-from-files --images with sign-in only, through the upload slots; the operator wording and direct bucket upload go",
+  "description": "Epic PPY-83bba1, first slice, story 5 of 6. Inventory row 1. Needs stories 1 and 2. Closes PPY-053885. Do PPY-cfcc83 (pictures named by local file name are carried forward or refused at save) in the same change: it is the same command.\n\n## Problem\n`papyrus stories save-revision-from-files LINEAGE --images DIR` is the documented way to save a draft with its pictures, and it is on the operator lane: \"Runs only with AWS credentials (papyrus --auth iam)\" (src/papyrus_content/grammar/stories.py:36-42); a signed-in editor is refused (src/papyrus_content/grammar_cli.py:179). Underneath it uploads straight to the bucket (src/papyrus_content/story_images.py:599-622, src/papyrus_content/story_commands.py:138-143) and then saves the version with no transaction (story_commands.py:84-90).\n\n## What to build\n- The verb moves to the editorial lane. It plans locally as now (which files the body and front matter use, the dark twins, the checks, `--dry-run`), then for each new picture takes an upload slot and puts the bytes (story 2), and saves once through the server: body, front matter, and the uploaded pictures by upload id, in story 1's transaction. The server copies each to `media/<srcPath>` (story 4's copy) and writes the rows. One version, all pictures or none.\n- The answer keeps its lines (image, front-matter, image-unresolved, figure-light-only, figure-embedded-text).\n- The actor is the signed-in person with `via cli` and the agent's name from provenance, as `stories save-revision` records; the fixed `papyrus-cli` author goes.\n- Clean break: delete the CLI's direct bucket upload for this command (`open_media_store`, `user_lane_s3_client`, `upload_planned_images` for Story pictures) and the `--bucket` and `--identity-pool-id` flags and `PAPYRUS_MEDIA_BUCKET`, `PAPYRUS_IDENTITY_POOL_ID` for it. `papyrus --auth iam` runs the same server path with the operator's identity; there is no second upload. Other callers of the identity-pool store (figure variants, Reference thumbnails, renditions, the search document) are later slice 1 of the epic and stay as they are here.\n- The hosted tools do not offer this verb (it takes a folder); they have `images candidates create` and `images apply`. Say so in its help.\n\n## Acceptance\nFeature file: features_backend/stories/story-version-images.feature gains these; its existing scenarios keep passing on the new path.\n\n```gherkin\nFeature: Save a draft with its pictures, signed in\n  Background:\n    Given I am signed in as an editor of the site and hold no AWS credentials\n    And a folder with cover.png, cover.dark.png, chart.png and chart.figure.json\n    And a draft whose front matter says \"image: cover.png\" and whose body has an image line for chart.png\n\n  Scenario: The folder command works with sign-in only\n    When I run \"papyrus stories save-revision-from-files story-1 --version-id V --body-file draft.md --images ./pictures --reason 'Add the cover'\"\n    Then the command is not refused as an operator command\n    And one new version exists whose text names the stored paths\n    And it has a MediaAsset row for cover.png, cover.dark.png and chart.png\n    And the version's actor is me, via cli\n\n  Scenario: A figure with no dark picture where the site requires one\n    Given the site requires dark figures\n    Then the save is refused naming chart.png and nothing was uploaded or saved\n\n  Scenario: One bad file stops everything\n    Given chart.png is larger than the limit\n    Then the save is refused naming chart.png and no version exists\n\n  Scenario: A stale version id\n    When I save with a version id that is no longer current\n    Then it is refused as stale and no version or MediaAsset row exists\n\n  Scenario: Running it again\n    When I run the same command twice\n    Then the second version names the same stored paths and no file was uploaded again\n\n  Scenario: Dry run\n    When I add --dry-run\n    Then one line per picture is printed and no slot was asked for\n\n  Scenario: The help no longer asks for AWS\n    When I run \"papyrus stories save-revision-from-files --help\"\n    Then the text does not contain \"AWS\" or \"--auth iam\"\n```\n\n- Plus PPY-cfcc83's six scenarios.\n- Docs and text that change with it: src/papyrus_content/grammar/stories.py help; src/papyrus_content/data/agent-cli-guide.md:142 and 148; docs/story-reporting.md \"Saving a draft with its pictures\"; docs/cli-login.md:341-362 (the bucket and identity pool are no longer used for Story pictures); docs/operator-cli.md:169 and its generated table; docs/figures.md:76; .agents/skills/figures/SKILL.md step 7; src/papyrus_content/data/guides/check-a-figure.md:45; docs/story-procedure.md:25 and 76; src/papyrus_content/newsroom_process.py:118 and src/papyrus_content/story_checklist.py:529 (the commands they print).\n\nRules for every story of PPY-83bba1: design and reasons are in the epic. Scenarios run the real command path: the hosted side through `call_unified_tool` (src/papyrus_content/mcp_tools.py:175) with a staff principal, the CLI side through the grammar (`grammar_cli`), never a handler called directly; every Then checks what its sentence says. No fallback path and no second way to do the same thing. Every AWS resource and permission is declared in the backend code (amplify/), none by hand. No table scan. DynamoDB rows hold catalog fields only; bytes stay in S3. No model is chosen or called. No model names in the repository. Merges to develop; says in the issue whether it is released.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-8193812d-5ebf-4eed-98ac-2d7936f5db1d",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-99b0d101-64dd-4787-b820-6dc6028eb592",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-0538854d-75ea-43b0-9858-d4fb40fa4181",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-cfcc83b8-2325-41f7-9e66-17cf517e2dee",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [
+    {
+      "id": "2d8a136d-b0b9-4e9c-a89f-09253e7b7553",
+      "author": "home",
+      "text": "Built in PR #2537 (open, CI running): new image operation image_story_save runs in the image function; the CLI plans locally, takes a slot per new picture and saves once (one version, all pictures or none); --dry-run asks for no slot; help has no AWS; verb is command-line only on the hosted tools; story_commands.save_version and the direct bucket upload for this command are gone. Also fixed: a Story with only its first draft row could not be saved through TransactionalStoryVersions (affected images apply too), and rendition paths in front matter were refused as missing pictures. Not done here: papyrus --auth iam cannot use the image door (filed PPY-7ddedb); PPY-cfcc83 defect 1 (carry-forward by local name). Stage triggers still need operator credentials signed in (logged and skipped, as before). Live check after release.",
+      "created_at": "2026-12-11T22:44:56.975822Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "90de2bc6-3acd-403e-afaa-18e018999842",
+      "author": "home",
+      "text": "PR #2537 merged to develop 2026-12-11 (tests ts and python green after updating onto #2523). Not released. Stays open until the live check on MoM after release: a throwaway draft, sign-in only, a folder with cover.png, cover.dark.png, chart.png and chart.figure.json.",
+      "created_at": "2026-12-11T23:19:44.239383Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T09:40:41.008586Z",
+  "updated_at": "2026-12-11T23:19:44.239827Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "074fb8d3-a6ff-42d9-9be4-f3320937faf5",
+  "issue_id": "PPY-930f6b2f-ff93-4f8c-aed1-913c2dd30dc8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-29T19:37:35.477Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "The translation agent: a core definition bound to the site's translation automation",
+    "description": "",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-462d6ecc-1198-4e24-9709-c950df248026",
+    "labels": []
+  }
+}

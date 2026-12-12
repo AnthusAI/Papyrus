@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "20ffe79c-5839-4110-bb97-17442aeabbce",
+  "issue_id": "PPY-c33768f1-aea0-467e-aaf8-068d59cafa83",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:24:51.292Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Distinctive: a deferred monitor item retried after config changed is still refused no_site_policy",
+    "description": "Item 1. The brief guessed the monitor path sends no tenant. Found instead: the router sends tenantId/siteBucket for new deliveries (PPY-e5ccf1, router config in Git, live CONFIG#router has them), but a deferred item is retried with the request stored on its row when it was deferred (automation_gate.retry_request, used by monitoring_router.retry_deferred and procedure_runner.start_next_deferred). Eight rulings deferred 2026-12-10 12:02Z carry requests with no tenant; three were retried and refused: 90647853-EXA_19 (Dec 10 20:41Z), 91294720-OPP_22 (Dec 11 08:41Z), 97254212-EXA_27 (Dec 11 20:41Z). Fix: a retry takes appsyncEndpoint, openaiKeyParameter, tenantId and siteBucket from the router publication as it is now. Related: PPY-a0bed2 (web-distinctive router config into Git).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "distinctive-automated-newsroom lead"
+    }
+  }
+}

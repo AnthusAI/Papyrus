@@ -1,0 +1,35 @@
+{
+  "id": "PPY-beb03769-2fc2-44bb-b199-103ae7c60f09",
+  "title": "Upload function refuses the editor's PDF upload (role curation-upload-pdf)",
+  "description": "Found 2026-11-29 on Machines on Machines. The newsroom's Upload PDF on a Reference (components/reference-capture-client.ts PDF_UPLOAD_ROLE) and correctReferenceCapture's pdfAttachmentId (src/papyrus_content/reference_curation_store.py EDITOR_PDF_ROLE) both use role curation-upload-pdf, but amplify/functions/model-attachment-upload/handler.ts has no such role in ALLOWED_ROLES and does not allow application/pdf, so createModelAttachmentUpload answers 'Unsupported ModelAttachment role curation-upload-pdf.' The button fails on every deployed site. The Python guard test_attachment_roles_allowlist.py missed it because its role patterns match only [a-z_] and the role has hyphens.\n\nFix: accept curation-upload-pdf with application/pdf only, owned by a Reference only, at most 8,000,000 bytes (MAXIMUM_PDF_BYTES, the size correctReferenceCapture reads). Widen the guard's patterns to hyphenated roles. Extend scripts/test-model-attachment-visual-roles.ts.\n\nDone when the PDF upload succeeds on MoM and the Reference keeps the PDF. Blocks PPY-9f1a97 (CLI attach-pdf).",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5f3f8bfe-d5c2-451d-85bc-6b377ba74622",
+      "author": "ryan",
+      "text": "Branch fix/PPY-beb037-pdf-upload-role. rules.ts: EDITOR_PDF_ROLE curation-upload-pdf takes application/pdf only, Reference owners only, 8,000,000 bytes max; handler.ts registers the role and applies assertEditorPdfUpload. Guard test widened to hyphenated roles (it now names curation-upload-pdf against the old handler). Python upload fake mirrors the rule. Verified: npx tsx scripts/test-model-attachment-visual-roles.ts ok; pytest procedures/newsroom/tests/test_attachment_roles_allowlist.py 2 passed.",
+      "created_at": "2026-11-29T21:16:27.689247Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "00caa893-2ca8-4fb4-b52a-c5d77743f7df",
+      "author": "home",
+      "text": "Closed on code evidence (Ryan 12-03): fixed by PR #1935 (6e335f431), released in 5.154.1; Machines on Machines runs 5.160.0. Not verified by a live upload.",
+      "created_at": "2026-12-03T18:52:02.325478Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-29T21:14:54.807078Z",
+  "updated_at": "2026-12-03T18:52:02.892034Z",
+  "closed_at": "2026-12-03T18:52:02.891799Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

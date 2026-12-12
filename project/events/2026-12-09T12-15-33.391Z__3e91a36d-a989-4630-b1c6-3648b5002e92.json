@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "3e91a36d-a989-4630-b1c6-3648b5002e92",
+  "issue_id": "PPY-c9b8aa65-575d-4441-8f45-9de207288a81",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T12:15:33.391Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Implement deterministic eligibility for development history under Full story spime. Show eligible recorded contributions through the currently published version after ordinary publication, without any additional editorial action. Keep later unpublished work, private notes, ratings, prompts and confidential source information out of public history. Apply the same coverage rules to every story. Preserve existing withdrawal, correction and sensitive-material suppression behavior. Verify that mode downgrades and suppression remove material from public outputs and retained rendition links. Provide no per-story approval, version picker or visibility override.",
+        "to": "Implement deterministic eligibility for development history under Full story spime. Show all eligible retained contributions and revisions through the currently published version, including records predating activation and the public-history rollout, after ordinary publication, without any additional editorial action. Keep later unpublished work, private notes, ratings, prompts and confidential source information out of public history. Apply the same coverage rules to every story. Preserve existing withdrawal, correction and sensitive-material suppression behavior. Verify that mode downgrades and suppression remove material from public outputs and retained rendition links. Provide no per-story approval, version picker or visibility override."
+      }
+    }
+  }
+}

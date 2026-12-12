@@ -1,0 +1,39 @@
+schemaVersion: 1
+id: assembler
+version: 1
+responsibility: newsletter
+procedure: assemble_issue
+wakes:
+  changes:
+    - {kind: Item, change: stage_entered, filter: {stage: published}}
+    - {kind: Item, change: rated, filter: {stage: published}}
+    - {kind: Item, change: stage_entered, filter: {stage: retired}}
+serialBy: agent
+foldedBy: agent
+paid: true
+safeToRepeat: true
+operations:
+  announcements_where: observe
+  announcements_versions: observe
+  announcements_draft: draft
+tier: work
+template:
+  trigger: A Story's page goes live (its Item record enters the published stage) a published Story's rating is set, changed or cleared, or a Story is retired (its Item record enters the retired stage), all from the Item change feed, through the site's wake queue and after the site's quiet window. Every such wake of the agent waits on ONE timer, whichever Story it is about, so ten Stories that qualify in a minute are one run. Nothing a publish does calls this agent.
+  inputs: The site's list settings; for each periodic list whose working document is the Delivery, the list's last sent issue and the Stories that qualified since it (the published head rows newest first, by the site's head stage index, read until a row older than that issue), each as it is when the run starts; the coming issue's Delivery, its slots, pins and removed-Story records; the site policy's rung for the newsletter responsibility. The wake says only that a Story changed; the run decides from what the records say now.
+  decision: For each such list, the coming issue is the one for the list's next send time. A Story the list carries (its rule, a person's rating of at least three stars, a reviewed source where the list requires it) and the issue does not already hold, did not drop, and did not repeat from the last issue, is added as one slot, best rated first, with its blurb (the Story's title as a link to its own page, its dek and its first paragraph). A slot an editor rewrote, swapped in or pinned is never changed, and a Story an editor removed is never added back. A slot whose Story is now rated under three stars, or was retired, leaves, even a pinned one. A list whose working document is an issue Story on the board is named and left alone.
+  mayWrite:
+    - The run record, which at observe lists the slots it would add, with each Story it left out and why
+    - The coming issue's Announcement and its empty email draft, once for each list and period (the once-only key roundup:<list>:<period>), only at the rung prepare or above
+    - One new version of the coming issue's Delivery for each run, naming the version it replaced, only at the rung prepare or above and only while the Delivery can be edited
+  mustNever:
+    - Change or remove a slot a person rewrote, swapped in or pinned, or add back a Story an editor removed
+    - Put a Story rated under three stars in an issue
+    - Write a link into a blurb that is neither the Story's own page nor in the Story
+    - Approve, lock, release or send an issue; the lock time and the approval are a person's and the policy's
+    - Overwrite a version a person saved after the run read the Delivery; a save that finds a newer version is dropped and says so
+  seenAndReversed: In the Announcements list and on the issue's own editor, where each slot shows who owns it, whether it is pinned and which Stories were removed; the run record names each Story it added, left out or took out. An editor drops, rewrites, swaps, reorders or pins any slot, and each is the next version of the Delivery, so the version before it is kept.
+  records: One run record per wake, with the policy version and rung it ran under, and for each list the issue, the Stories added, the Stories left out with the reason, and the slots taken out.
+  fails: Closed. A run that cannot read the lists, the Stories or the Delivery writes nothing and ends failed, and the same wake runs again; the once-only key of the issue and the check of each Story already in a slot keep a retry from adding anything twice.
+  costAndBound: No model call. One read of the list settings, one read of the head stage index (newest first, stopping at the last sent issue), one read of each Story that qualified, and for each list one Delivery version. No count limits the Stories read, and the read ends at the last sent issue.
+  measured: How many slots a person rewrites, swaps or drops before the issue goes, and how many a person pins. The measure is a later task and has no spec yet.
+  gherkin: [newsletter-assembler-agent.feature, newsletter-assembly.feature, coalescing-window.feature]

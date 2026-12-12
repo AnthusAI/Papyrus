@@ -1,0 +1,25 @@
+{
+  "id": "PPY-dc23fa46-4be1-43a9-a4cd-f29d54892173",
+  "title": "Hosted figure render: an agent connected only over MCP draws a figure's light and dark pictures and stores them on the Story (PPY-74ef89)",
+  "description": "Part of PPY-74ef89 (item 3, hosted rendering). Gap found by PPY-f28b43 (2026-12-11), which hands the design system to the agent over MCP.\n\nWhy: Ryan wants everything possible through the MCP App, with no code folder and no coding agent. After PPY-f28b43 an MCP-only agent can read the whole design system (--with-design-system) and check its figure source with the hosted figures check, but it still cannot finish a figure:\n\n- figures render (light and dark PNGs, the measured checks: phone text size, contrast under each label, overlaps) needs Playwright and Chromium on the caller's machine and a local figure folder. It is in HOSTED_UNAVAILABLE_COMMANDS.\n- Saving needs picture bytes: images uploads create gives an upload slot the caller must PUT bytes to, and images candidates create --figure reads a local SLUG.figure.json. An MCP-only agent has no PNG to put.\n- figures directive show reads a local folder (figures check already returns the ::image line, so that one is covered).\n- figures variants create (a translation's figure variant) renders locally too.\n\nBuild: a hosted render that takes figure.svg (body) and figure.json (--metadata), draws both themes with the site's stored design system (fonts embedded from the store) in the cloud, runs the same checks, and on success stores the two pictures and the figure record as an image candidate on the Story (or answers the problems), so images apply can put it in place. One renderer and one set of checks for everyone. Needs Gherkin specs.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-74ef89b9-b85e-4bfa-b174-34d812df9bfe",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-11T13:16:34.625635Z",
+  "updated_at": "2026-12-11T13:16:52.128304Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

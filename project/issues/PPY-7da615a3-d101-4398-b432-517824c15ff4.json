@@ -1,0 +1,82 @@
+{
+  "id": "PPY-7da615a3-d101-4398-b432-517824c15ff4",
+  "title": "Publish spime product and setup documentation on the public Papyrus site",
+  "description": "Explain the three modes, how a site administrator selects one policy for the whole publication, and how templates present the eligible history. Include a worked example from the first recorded contribution to publication and correction, plus provenance limits, gaps in retained history and the existing sensitive-material suppression workflow. Explain that enabling Full includes eligible records already on the site, regardless of when that mode was enabled, and does not reset the history. Explain that ordinary publication applies the policy automatically without story-by-story configuration or history approval. Verify the deployed page and links.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-02227e22-29ee-45dd-93aa-1e2bfc1b1b49",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-ffdf4858-9717-4639-a456-27d72d72b356",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-7a647a59-c1f7-414e-9610-d36600a223ff",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-0d7a92c1-8352-4edc-b4e7-e0e5c2be6b41",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [
+    {
+      "id": "18748637-177f-4050-aa3b-74e9b3df52f1",
+      "author": "ryan",
+      "text": "Draft public product guide and navigation are in https://github.com/AnthusAI/p.apyr.us/pull/121. Site test suite and CI-style typecheck passed. Publish with the engine release.",
+      "created_at": "2026-12-09T12:34:37.657535Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "9b51587e-b438-416d-8fe8-ec7c9a265996",
+      "author": "ryan",
+      "text": "Ryan asked to track public documentation independently so the feature can close when released. The guide remains in the linked draft PR and this issue moves under the public documentation epic.",
+      "created_at": "2026-12-09T13:02:29.156519Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "00c88a02-60fe-45ba-92f1-a4155d43cb48",
+      "author": "ryan",
+      "text": "The public p.apyr.us guide is in the Papyrus-web marketing publisher at https://github.com/AnthusAI/Papyrus-web/pull/70, mirrored in papw-e87f40. Local static build and 44 publication tests passed, and the iPad preview is ready. Ryan requested revisions before release. The unused legacy Next-route PR was reverted by AnthusAI/p.apyr.us#122.",
+      "created_at": "2026-12-09T17:23:10.050323Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "bf5b104c-d9aa-49fd-855a-aca2e9737c01",
+      "author": "ryan",
+      "text": "Live at https://p.apyr.us/story-spimes.html after Papyrus-web #70 and #71, Amplify job 64. The guide defines Sterling’s term, explains three site-wide modes and initial expansion, and links the verified Machines on Machines comparison and operator guide. All 44 publication tests passed, the iPad layout was approved, and the public page and example link were verified.",
+      "created_at": "2026-12-09T17:32:42.436318Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T11:53:01.218116Z",
+  "updated_at": "2026-12-09T17:32:42.766778Z",
+  "closed_at": "2026-12-09T17:32:42.766760Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

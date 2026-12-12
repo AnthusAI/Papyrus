@@ -1,0 +1,28 @@
+{
+  "id": "PPY-3b965d2d-57d2-4b2b-9140-4743c436ac21",
+  "title": "Mermaid diagrams render on every standard site by default",
+  "description": "Fenced mermaid blocks render as diagrams on projected pages: self-hosted lazy loader plus library, source kept as a readable pre and verbatim in the Markdown twin, strict security level, accessible, theme tokens, no colour coding. Config: mermaid.enabled. Specs: features_backend/mermaid-diagrams.feature, scripts/test-mermaid-browser.ts. Docs: docs/building-a-papyrus-static-site.md.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "64f3b4a5-9f37-4b28-a66c-fda7d6b92a8f",
+      "author": "home",
+      "text": "Done on develop: feat: render Mermaid diagrams on every standard site by default (363fafca9).",
+      "created_at": "2026-12-08T21:31:11.219008Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-30T20:29:00.109696Z",
+  "updated_at": "2026-12-08T21:31:11.353825Z",
+  "closed_at": "2026-12-08T21:31:11.353792Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

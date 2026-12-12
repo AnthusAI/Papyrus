@@ -1,0 +1,48 @@
+schemaVersion: 1
+record: Translation
+title: Translation
+summary: >-
+  A published Story in a site with other languages has one translation for each language, and each is in exactly one state: wanted, translating, ready, published or
+  stale. A source edit marks only the changed blocks stale; a block a person corrected is pinned until its English changes; no translation is held or failed: the translator
+  agent revises against the checks until it judges the translation done, and a run that reaches its budget waits and resumes.
+stages:
+  - id: wanted
+    title: Wanted
+    mover: translate
+    person: never
+    text: A publish wants one translation for each language the site publishes. A translation whose last run failed or stopped is wanted again and is retried by the dispatcher.
+    nobodyActs:
+      kind: moves_on
+      text: The dispatcher starts the run for the wanted translation; one run for each Story and language, never a table walk.
+  - id: translating
+    title: Translating
+    mover: translate
+    person: never
+    nobodyActs:
+      kind: moves_on
+      text: The translator agent translates the changed blocks only, then revises against the checks' findings (dismissing, with a reason, any it judges wrong) until it declares the translation done, and the run ends in ready. A run that reaches its budget waits and resumes where it stopped; a run that dies is wanted again.
+  - id: ready
+    title: Ready
+    mover: translate
+    person: by_policy
+    rung: publish_soft
+    text: The translation is saved, since the translator agent declared it done and every check that blocks was fixed or dismissed with a recorded reason. Below the rung publish_soft a person publishes it; at that rung it is published.
+    nobodyActs:
+      kind: stays
+      counted: true
+      text: A ready translation nobody publishes stays ready and is counted; it never publishes by itself below the rung.
+  - id: published
+    title: Published
+    mover: translate
+    person: never
+    nobodyActs:
+      kind: moves_on
+      text: The translation is live. A new source version makes it stale.
+  - id: stale
+    title: Stale
+    mover: translate
+    person: never
+    text: The source changed after the translation was made. Only the blocks that changed are marked stale and translated again; a block a person corrected is pinned and a changed source block under it is a conflict a person settles, never an overwrite.
+    nobodyActs:
+      kind: moves_on
+      text: A new source version raises one wake for the translator, which makes the translation wanted for the changed blocks only.

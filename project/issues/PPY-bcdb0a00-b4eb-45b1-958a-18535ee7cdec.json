@@ -1,0 +1,23 @@
+{
+  "id": "PPY-bcdb0a00-b4eb-45b1-958a-18535ee7cdec",
+  "title": "Style example pictures from MCP: images examples create takes an upload instead of a local path",
+  "description": "Epic PPY-83bba1 inventory row 10 (later slice 1). `images pictures create` takes a local path only and is withheld from the hosted tools (staff_visuals.py HOSTED_UNAVAILABLE_COMMANDS), so an agent in Claude or ChatGPT cannot add an example or avoid-this picture to the visual style. Build: `images examples create --upload U` (and --url, through the safe fetch) beside the existing attachment id; `images pictures create` stays the CLI convenience over the same slot. Acceptance: through call_unified_tool, an admin adds an example from an upload slot; a non-admin is refused.\n\nRules: as every story of PPY-83bba1 (design and reasons in the epic). Gherkin through the real command path (hosted: call_unified_tool with a staff principal; CLI: grammar_cli), no fallback or second way, every AWS permission declared in amplify/, no table scan, bytes in S3 only. Verified live on Machines on Machines with sign-in only and AWS_PROFILE unset.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [
+    "cli",
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T22:43:56.084733Z",
+  "updated_at": "2026-12-11T22:43:56.084788Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

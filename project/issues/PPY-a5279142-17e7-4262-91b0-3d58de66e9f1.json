@@ -1,0 +1,40 @@
+{
+  "id": "PPY-a5279142-17e7-4262-91b0-3d58de66e9f1",
+  "title": "Consumer bump: wait for npm and show papyrus-infra stderr when the build spec cannot be printed",
+  "description": "2026-12-09: the MoM bump failed about a minute after 5.181.1 reached npm with only 'papyrus-infra 5.181.1 could not print the cms-production build spec'; a rerun minutes later passed (registry propagation). bump_consumer.py now waits (bounded, 5 min) until npm view returns the new version before regenerating amplify.yml, and the failure message carries the command's stderr.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "556bec4c-5923-41fd-925c-c896ea2234ac",
+      "author": "home",
+      "text": "Branch fix/bump-consumer-print-buildspec-stderr, PR https://github.com/AnthusAI/Papyrus/pull/2332 into develop. Verified locally: consumer-bump-automation.feature 20/20 scenarios, bump_consumer unit tests 11/11. Not merged; takes effect for sites after the next Papyrus release (bump-consumer.yml reads main).",
+      "created_at": "2026-12-09T15:00:06.095077Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "6ad9a259-112d-4fc1-885f-32e4b528b872",
+      "author": "home",
+      "text": "Merged to develop via #2332 and released in 5.182.0 (2026-12-09). The 5.182.0 MoM bump ran clean with no npm-propagation failure.",
+      "created_at": "2026-12-09T17:52:35.645424Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T14:56:58.001317Z",
+  "updated_at": "2026-12-09T17:52:35.855648Z",
+  "closed_at": "2026-12-09T17:52:35.855257Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "Opus 5.5",
+    "name": "Claude Code desktop"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

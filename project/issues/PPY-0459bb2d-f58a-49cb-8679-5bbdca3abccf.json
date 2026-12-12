@@ -1,0 +1,44 @@
+{
+  "id": "PPY-0459bb2d-f58a-49cb-8679-5bbdca3abccf",
+  "title": "Write the X thread with the article; publish uses it, never drafts a duplicate",
+  "description": "See PPY-09ee86 design decisions (2026-12-09). Behaviour: (1) from the Story editor, an X announcement step lets the editor write a thread before publication (posts, pictures from the article, alt, send time), stored with the Story as its X Delivery draft; (2) on publish the announce flow uses that Delivery as the one X announcement for the Story, at the editor's time, with approval as configured; it drafts nothing for X; (3) no hand-written thread: the existing single-post announcement; (4) automatic thread drafting is off; (5) a hand-written thread sends whatever the Story's rating. Builds on PPY-6e1170 (structured posts, show/save-thread, schedule) and PPY-151d6e (console thread editor). Gherkin: write before publish, publish sends it once at the set time; no hand-written thread gives one single post; never two X announcements for a Story; a 3-star Story with a hand-written thread still sends it.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [
+    "PPY-3a265b"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c777ff22-4286-4f44-b4d9-f03145848397",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2370 (branch feature/PPY-0459bb-thread-with-article, into develop; carries #2365's commit as its base). Built: start-thread / announcements_thread_start (person only), the Story editor X announcement step, publish releases the person-written X Delivery, a thread supersedes an unsent single post, refused once a post went or was withdrawn; the articleThreads setting and thread drafter removed. Gherkin: announcement-story-thread.feature (every order of events, one X Delivery), newsroom-story-x-thread.feature. Open for Ryan (in the PR body): approval of a thread follows the publication policy at publish (hard until then); a thread for an already-published Story with no X Delivery waits for the next announce wake.",
+      "created_at": "2026-12-09T22:08:30.560030Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "c7b85917-e484-4957-8566-93052e1e669f",
+      "author": "home",
+      "text": "merged to develop via #2370, not released",
+      "created_at": "2026-12-09T23:32:46.256314Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "b6479259-d939-4216-bce2-07a7bdb6a52d",
+      "author": "home",
+      "text": "Verified and closed 2026-12-11. Code: PR #2370 (threads create / announcements_thread_start, the Story editor X announcement step, publish releases the person-written X Delivery, a thread supersedes an unsent single post, refused once a post went or was withdrawn, articleThreads setting and thread drafter removed). In 6.11.0 (MoM) and 6.12.0. Specs on develop: announcement-story-thread.feature (14 scenarios: written before publish goes once at the set time; no thread gives one single post; a 3-star Story with a thread still sends it; the machine never drafts a thread; every order of publish, republish, correction and double wake gives one X Delivery), cucumber newsroomStoryXThread 3/3, story_thread_test.py, scripts/test-story-x-thread.ts 4/4. Live on MoM (read-only): settings show no longer offers articleThreads as a setting (a stale stored articleThreads: false remains in the settings document until the next save drops it). Follow-up filed: PPY-e05b8a, a thread written after its Story published waits for an announce wake that may never come (the PR body open choice; needs Ryan to confirm the default). The other open choice (a thread takes the publication review at publish, hard until then) matches decision 6 and stands.",
+      "created_at": "2026-12-11T20:56:08.657613Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T21:34:23.225141Z",
+  "updated_at": "2026-12-11T20:56:09.009941Z",
+  "closed_at": "2026-12-11T20:56:09.009905Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

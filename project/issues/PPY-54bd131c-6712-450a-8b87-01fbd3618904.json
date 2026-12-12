@@ -1,0 +1,30 @@
+{
+  "id": "PPY-54bd131c-6712-450a-8b87-01fbd3618904",
+  "title": "Remove desk vocabulary from procedures and procedure keys (S)",
+  "description": "'Desk' is retired vocabulary: Ryan said on 2026-10-21 to use 'section', and attribution is just 'AI'. It survives about 103 times across procedures/ and the procedure registry, including the CLI key edition-plan.rotating-desk and rotating_section_selector's header ('rotating desk selector').\n\nFix:\n- Rename to section wording, for example edition-plan.rotating-section.\n- Keep the old CLI key as a deprecated alias for one release.\n- Remove 'desk' from prompts, so AI output never echoes it.\n\nAcceptance:\n- A grep test: no 'desk' anywhere in procedures/ or the registry, apart from the alias line.\n- The old key still works and prints a deprecation note.",
+  "type": "chore",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
+  "labels": [
+    "size-S"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0a8fdab8-2d4a-45e9-9990-4ebc071a6a7f",
+      "author": "home",
+      "text": "UI copy and docs prose are done in #688 (2026-10-24). Left for this story, identifiers only: NewsDeskTab, NewsDeskShellState, newsroomDeskKind, deskId/deskTitle/deskKey, the \"desks\" tab id and /newsroom/desks route, components/news-desk-*.tsx with news-desk-* CSS and data-news-desk-* attributes, desk references in procedures/newsroom/*.tac, the 'Desk Doctrine'/'Desk: <title>' editorial-context text in amplify/functions/shared/editorial-context.ts (consumed by procedures and asserted in test_newsroom_tools.py), Gherkin step text, code comments, and seed/publication content.",
+      "created_at": "2026-10-24T19:56:51.112302Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-23T05:52:55.286504Z",
+  "updated_at": "2026-10-24T19:56:51.112324Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

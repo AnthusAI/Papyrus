@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "c599fb29-cb6b-424c-95b2-e7247d06a0ff",
+  "issue_id": "PPY-36fbc2a7-85a3-4936-9894-5287903c3fda",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:24:14.906Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Editors can attribute human and AI work across story mutations",
+    "description": "Feature: Attribute editorial work\nScenario: An AI edits for a signed-in person\nGiven a configured interactive AI session and a person with an approved public display name\nWhen the AI edits the story and the eligible revision is published\nThen the stored record distinguishes the AI from the authenticated person\nAnd an expanded public entry shows the AI product and model details and the approved human display name\nScenario: View a legacy revision\nGiven a revision with no recorded actor classification\nWhen its public entry is opened\nThen its classification is unknown",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

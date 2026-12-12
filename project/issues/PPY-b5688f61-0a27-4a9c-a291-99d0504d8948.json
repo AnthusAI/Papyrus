@@ -1,0 +1,35 @@
+{
+  "id": "PPY-b5688f61-0a27-4a9c-a291-99d0504d8948",
+  "title": "Article bodies show the Night image when Light is picked by hand on a dark system",
+  "description": "In src/papyrus_content/markus_renderer/images.py DARK_VARIANT_CSS, the dark rule is :root:not([data-theme]):not(.dark) inside a prefers-color-scheme dark media query. The app's hand-picked Light sets class light / light-theme (no data-theme, no dark class), so on a dark system the media rule still hides the Day image and shows Night. Fix: also exclude :root.light, :root.light-theme and [data-theme=light], as the card CSS in markus-components.css does. Found while doing PPY-7d34fa.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "363f994b-09db-4a2c-86d9-a0b01056502f",
+      "author": "home",
+      "text": "Done on develop: 454309f28 stores the Night picture of a card's figure at publish time.",
+      "created_at": "2026-12-08T21:20:30.894761Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "dd452f0c-a674-4622-a8a6-71b5f5751ca1",
+      "author": "home",
+      "text": "Done on develop: 454309f28 stores the Night picture of a card's figure at publish time.",
+      "created_at": "2026-12-08T21:20:48.226989Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-05T05:02:53.882158Z",
+  "updated_at": "2026-12-08T21:20:48.227281Z",
+  "closed_at": "2026-12-08T21:20:31.007807Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,27 @@
+{
+  "id": "PPY-23608b5c-1e80-4313-9f97-b09172e7c687",
+  "title": "T2: Humorus adopts the definition for plan, status and docs; retire the hand-written M1 runbook",
+  "description": "After S9 ships: Humorus (GitHub mode) adopts infra/account.yaml for plan, status and docs; its pipeline is unchanged, and its hand-written stacks.json is replaced by the generated one when the owner chooses. The hand-written M1 apply runbook in docs/plans/dataparade-newsroom-account-move.md is replaced by a pointer to papyrus account (DataParade itself moves onto the definition in S1). Acceptance: Humorus papyrus account plan reports no changes against its live account (read-only); the runbook text is gone from the plan doc.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-0758a16e-fe9e-46e7-9313-12b8bc4312c1",
+  "labels": [
+    "account-operator"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-86b39cd0-385c-4c5d-8e55-c70c4cd246ab",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-01T14:46:16.037705Z",
+  "updated_at": "2026-12-01T15:02:26.802321Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

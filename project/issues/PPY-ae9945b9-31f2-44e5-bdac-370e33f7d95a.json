@@ -1,0 +1,38 @@
+{
+  "id": "PPY-ae9945b9-31f2-44e5-bdac-370e33f7d95a",
+  "title": "15 · Finish operator and designer docs and close the epic",
+  "description": "Document template syntax with both modes, provenance setup, retention/disclosure, local preview, historical coverage limits and takedown operations. Link production verification and Ryan’s acceptance. Close tasks and epic only after their outcomes land.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-ad864168-c8e4-4cd9-a8fa-b4e6785b5e72",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "65ab77a0-d5d6-4148-83b8-c0ef347023ce",
+      "author": "ryan",
+      "text": "Designer syntax, coverage, provenance, corrections, suppression and staff query are documented in docs/story-spimes.md, landed in #2273. The Machines on Machines README documents the local fixture and read-only production preview. Production proof and Ryan acceptance are recorded on PPY-ad8641.",
+      "created_at": "2026-12-09T02:06:18.264820Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-08T17:22:43.221967Z",
+  "updated_at": "2026-12-09T02:06:18.352839Z",
+  "closed_at": "2026-12-09T02:06:18.352822Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

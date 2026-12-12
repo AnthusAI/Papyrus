@@ -1,0 +1,35 @@
+{
+  "id": "PPY-1e732a03-5217-48e8-991e-0148ff5962aa",
+  "title": "Papyrus 5.99.0 cost tags do not deploy: data stack hits a CloudFormation limit",
+  "description": "2026-11-09: Machines on Machines job 80 (app d260vp72hqglnc) rolled the data stack back (UPDATE_ROLLBACK_COMPLETE, production unchanged) with 'Limit on the number of resources in a single stack operation exceeded' on about 60 table nested stacks: the cost tags touch every table in one deploy. Also the backend refuses to build without the Amplify branch variable PAPYRUS_SITE_ID unless the app-shell stack was deployed first (set by hand on Machines on Machines). Fix: apply the tags in smaller steps (stagger nested stacks, or several releases), and make a site build without PAPYRUS_SITE_ID fall back or fail with a clear step. Machines on Machines is pinned to 5.98.0 until fixed; the article rail, concepts row and citations to our own stories wait for it.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6bd9810f-7831-4994-9b4a-cb7607292703",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "9bfa02fe-8333-4c9d-9820-836ba644e458",
+      "author": "home",
+      "text": "Done on develop: PR #1343 (52b247512) tags a site backend in waves that fit one CloudFormation operation.",
+      "created_at": "2026-12-08T21:20:39.828577Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "e9506484-8376-4d26-b8c8-f946aa720d04",
+      "author": "home",
+      "text": "Done on develop: PR #1343 (52b247512) tags a site backend in waves that fit one CloudFormation operation.",
+      "created_at": "2026-12-08T21:20:53.538038Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-09T15:42:53.819995Z",
+  "updated_at": "2026-12-08T21:20:53.538361Z",
+  "closed_at": "2026-12-08T21:20:39.941730Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

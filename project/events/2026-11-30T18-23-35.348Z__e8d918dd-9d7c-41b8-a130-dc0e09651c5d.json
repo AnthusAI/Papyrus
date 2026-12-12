@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "e8d918dd-9d7c-41b8-a130-dc0e09651c5d",
+  "issue_id": "PPY-71a472d8-37f2-4094-a410-5fb79ae5c963",
+  "event_type": "field_updated",
+  "occurred_at": "2026-11-30T18:23:35.348Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Write the exact one-time steps for Ryan, in order, with commands: baseline apply with --no-execute-changeset then apply; CDK bootstrap check (narrowed CloudFormationExecutionPolicies recommended); connect the GitHub App to the new Amplify app and restore build spec and branch variables afterwards; Google client (papyrus site google-secrets set); SSM SecureStrings; budget alert address parameter; SES production access if sandboxed. Use placeholders for account ids.",
+        "to": "Write the exact one-time steps for Ryan, in order, with commands, from a local checkout: baseline apply with --no-execute-changeset then apply; the narrowed bootstrap policy then cdk bootstrap with it (PPY-5d24eb); connect the GitHub App to the new Amplify app and restore build spec and branch variables afterwards; Google client (papyrus site google-secrets set); SSM SecureStrings including the commit-status token; budget alert address parameter; SES production access if sandboxed. Placeholders for account ids; no GitHub OIDC setup."
+      }
+    }
+  }
+}

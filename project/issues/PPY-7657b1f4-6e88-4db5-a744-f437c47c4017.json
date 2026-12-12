@@ -1,0 +1,33 @@
+{
+  "id": "PPY-7657b1f4-6e88-4db5-a744-f437c47c4017",
+  "title": "Agent runtime: the hold comes off, the release creates the runtime",
+  "description": "Ryan gave the go on 2026-12-11 (after the Lambda baseline: 2,877 runs in 30 days, max 844 s of 900 s, 8 runs within a minute of the limit). The hold line leaves infra/pipeline/stacks.json; Sites stays empty, so no site moves.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-df594e8c-a364-4838-9598-8d6daa315935",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "79d41a15-af0b-471d-bf42-a55214d1fc9a",
+      "author": "home",
+      "text": "2026-12-11: done. papyrus-agent-runtime reached CREATE_COMPLETE in the 6.12.0 release's stack-deploy. RuntimeArn arn:aws:bedrock-agentcore:us-east-1:<account>:runtime/papyrus_agent_runtime-nB70OT6XyV. Two permission gaps were fixed on the way: #2498 (list the asset prefix so a missing zip is 404) and #2514 (CreateAgentRuntimeEndpoint on runtime/* with the papyrus tag). The failed ROLLBACK_COMPLETE stack was deleted before the retry. /papyrus/agent-runtime/switch holds the ARN with sites empty: no site is routed to the runtime yet.",
+      "created_at": "2026-12-11T20:07:24.515506Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T09:51:25.463089Z",
+  "updated_at": "2026-12-11T20:07:24.654640Z",
+  "closed_at": "2026-12-11T20:07:24.654609Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Cloud thread"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

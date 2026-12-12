@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "a51ca627-1c4d-4606-8542-14817be0ba5e",
+  "issue_id": "PPY-2270fccb-6686-42c7-8e0f-85e1bf111f3a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:29:16.041Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Every answer can carry hints: one field, one data table, one renderer",
+    "description": "## What\nAdd the optional `hints` list to the JSON envelope (beside `result` on a success, beside `error` on a refusal) and the tab-separated `hint` lines to text mode. Hint entries live in `src/papyrus_content/data/hints/<group>.yaml`; named conditions live in code; one selector fills the command from the answer and applies the limits. Design: epic PPY-439a1a and sections 5.2 to 5.4 of ~/Projects/Papyrus-worktrees/_briefs/agent-guidance-design.md.\n\nFields of a hint: id, kind (required, recommended, related, skill), command, tool, needs, body, why, learn, for. At most three, required first, one per id. Absent, not empty, when there is nothing to say. No hint text is written in a handler. A failure computing a hint never changes the result.\n\nProves itself on one entry in this story: after `figures check` succeeds on the command line, recommend `papyrus figures render FOLDER`.\n\nFiles: new `src/papyrus_content/hints/` (select.py, conditions.py), `src/papyrus_content/data/hints/figures.yaml`, `mcp_tools.call_unified_tool` and `grammar_cli` (attach and print), `docs/mcp.md`, `docs/operator-cli.md`.\n\n## Acceptance\n```gherkin\nFeature: An answer can carry hints about what to do next\n  A hint names a real command with this answer's values filled in, says in one sentence why, and never runs anything.\n\n  Scenario: A successful command carries a hint in JSON\n    Given a hint is defined after \"figures check\" when the check passed\n    When an agent runs \"figures check\" with a figure that passes, as JSON on the command line\n    Then the envelope has \"ok\" true and its usual \"result\"\n    And the envelope's \"hints\" holds one hint of kind \"recommended\" whose command starts with \"papyrus figures render\"\n    And the hint has a \"why\" of one sentence\n\n  Scenario: The same hint in text mode\n    When an agent runs \"figures check\" with a figure that passes, as text\n    Then the last line starts with \"hint\", then \"recommended\", then the command, then the why, separated by tabs\n\n  Scenario: Nothing to say\n    When an agent runs \"skills list\"\n    Then the envelope has no \"hints\" key\n\n  Scenario: Never more than three, required first\n    Given five hints apply to one answer and one of them is required\n    When the answer is built\n    Then it carries three hints and the first is the required one\n\n  Scenario: A hint over MCP names the tool that runs it\n    Given a staff member is connected to a site's MCP server\n    When a hint names a command that writes\n    Then the hint's \"tool\" is \"papyrus_write\"\n\n  Scenario: A step this connection cannot run is words for a person\n    Given a staff member is connected to a site's MCP server\n    When the agent sends \"figures check\" with a figure that passes to the papyrus tool\n    Then no hint carries the command \"papyrus figures render\"\n    And one hint has \"for\" set to \"command-line\" and says a person draws the pictures on a machine with Chrome\n\n  Scenario: A broken condition never breaks the command\n    Given a hint's condition raises an error\n    When the command runs\n    Then its result is unchanged and it carries no hints\n```",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-439a1a15-2e2c-4b1a-a515-fbd1ce484e36",
+    "labels": [
+      "mcp",
+      "cli",
+      "guidance"
+    ]
+  }
+}

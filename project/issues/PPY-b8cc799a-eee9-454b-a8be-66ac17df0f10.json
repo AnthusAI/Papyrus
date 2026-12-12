@@ -1,0 +1,28 @@
+{
+  "id": "PPY-b8cc799a-eee9-454b-a8be-66ac17df0f10",
+  "title": "Deploy shared stacks from the release pipeline instead of hand-run change sets",
+  "description": "Ryan, 2026-11-04, on papyrus-monitoring change sets: 'why are you manually creating change sets? Wouldn't that be a commit that we push through DevOps?' Today AGENTS.md says shared stacks are hand-run with a change set. Standing rule: public repos run Actions CI, then OIDC-triggered AWS CD, and merges to main deploy. Build it: a release to main builds and uploads the router and operator zips, then deploys papyrus-monitoring and the other shared stacks with GitHub OIDC, using a narrow role. A rollback-failed stack and an unexpected replacement must stop and alert. A dry run prints the change set on the PR.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c3872ad8-578a-4c7f-ab82-542e9eeb3ee6",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #1199 from AnthusAI/feat/stack-pipeline (01cc8629a).",
+      "created_at": "2026-12-08T21:24:39.162823Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-04T21:46:00.841022Z",
+  "updated_at": "2026-12-08T21:24:39.278918Z",
+  "closed_at": "2026-12-08T21:24:39.278883Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

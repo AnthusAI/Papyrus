@@ -1,0 +1,28 @@
+{
+  "id": "PPY-8d94e0b1-cfba-43a4-96ed-d893f2fe8482",
+  "title": "Ranked link-suggestion queue in Needs me with Accept/Reject and reason",
+  "description": "",
+  "type": "sub-task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-41134cac-0ca4-4ba0-9ad2-67a7a22aa859",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "48fc601c-59ec-43fd-9171-a9f99c35ef51",
+      "author": "home",
+      "text": "Done on develop: feat: link suggestions in Needs me, and full-screen phone detail sheets (PPY-8d94e0, PPY-fb6ab4) (5cab3b6ca).",
+      "created_at": "2026-12-08T21:30:59.021267Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-02T05:03:08.989229Z",
+  "updated_at": "2026-12-08T21:30:59.150467Z",
+  "closed_at": "2026-12-08T21:30:59.150432Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

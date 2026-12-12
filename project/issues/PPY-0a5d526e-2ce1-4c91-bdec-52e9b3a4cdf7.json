@@ -1,0 +1,35 @@
+{
+  "id": "PPY-0a5d526e-2ce1-4c91-bdec-52e9b3a4cdf7",
+  "title": "Research-run References get junk titles, raw URLs and reasons that say nothing",
+  "description": "Found on the 18 References the Machines on Machines research assignment linked to its Story, 2026-11-03.\n\n- Titles copied from search results: '[2204.06974] Planting Undetectable Backdoorsin Machine ...', 'seL4 | Proceedings of the 2013 IEEE Symposium on Security and ...', 'Language-Based Information-Flow Security - CS@Cornell', 'Theory of Computer Science' (a course handout).\n- Session junk kept in the address: link.springer.com/...?error=cookies_not_supported&code=<uuid>, which also defeats URL dedupe.\n- Mirrors instead of the record: ar5iv rather than arXiv, a personal copy rather than the DOI. The direction asked for primary sources, but Rice's theorem is Wikipedia and a slide handout.\n- The context pack shows 'Accepted because: Found by perplexity (undecidability proof)': a search provider's name as an editorial reason.\n- The Confused Deputy shows 'Accepted because: This doesn't seem to relate to AI/ML or be a computing principle that generalizes', which reads as a reason for rejecting it. I have not confirmed its stored status; whichever it is, the label is wrong.\n\nExpected: clean the title and URL, prefer the canonical record, keep a discovery note apart from an accept reason. Related: PPY-24fdf4, PPY-f8ff49.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "6469426d-4e5d-401e-945b-e706f1b60f58",
+      "author": "home",
+      "text": "Done on develop: 96199f940 research runs file clean References with real titles.",
+      "created_at": "2026-12-08T21:20:34.662823Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "25815d3b-9f6f-4c76-88d4-ded8d3577cf5",
+      "author": "home",
+      "text": "Done on develop: 96199f940 research runs file clean References with real titles.",
+      "created_at": "2026-12-08T21:20:50.467842Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-04T03:31:39.637012Z",
+  "updated_at": "2026-12-08T21:20:50.468117Z",
+  "closed_at": "2026-12-08T21:20:34.776385Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

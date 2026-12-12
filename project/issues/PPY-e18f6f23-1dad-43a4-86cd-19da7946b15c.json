@@ -1,0 +1,61 @@
+{
+  "id": "PPY-e18f6f23-1dad-43a4-86cd-19da7946b15c",
+  "title": "Release 6.7.1 and roll five sites (MoM, Shipped, TI, Distinctive, Anth.us); drop cms.mcp.oauthClients",
+  "description": "",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c6cfe68f-5114-4732-b79e-67c0f0b6ddf4",
+      "author": "home",
+      "text": "6.7.0 released from #2450 (endymion). 6.7.1 = #2449 via release PR #2453, merged 7:21 PM ET; #2451 held (python-unit failure). Sites roll on 6.7.1 in order MoM, Shipped, TI, Distinctive, Anth.us. Order per site: bump PR (also removes cms.mcp.oauthClients), release, deploy, then app-shell change set (6.6.x builds require PAPYRUS_MCP_OAUTH_CLIENTS, 6.7.x ignore it), then backfill-public-id-claims (create-only, updatedAt safe).",
+      "created_at": "2026-12-11T00:21:29.629432Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f3e991f3-db2d-454f-9dfd-c5e764f0a233",
+      "author": "home",
+      "text": "6.7.1 live on all five sites (ET): Shipped 9:05 PM (job 146), TI 9:07 (job 119), MoM 9:09 (job 221, also carried MoM #505/#498), Anth.us 9:21 (job 99), Distinctive 9:23 (job 103). backfill-public-id-claims written with 0 clashes: Shipped 475, TI 17 (+1 held), MoM 288 (+48 held), Anth.us 130, Distinctive 39. App-shell change sets (drop PAPYRUS_MCP_OAUTH_CLIENTS, buildspec pin): MoM, Shipped, TI waiting for Ryan's typed names; Distinctive, Anth.us pending a free terminal tab. Next: 6.7.2 after Papyrus #2460.",
+      "created_at": "2026-12-11T02:28:12.476661Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f9622c03-796d-4654-87b8-bd8fda88fbb3",
+      "author": "home",
+      "text": "6.7.2 (#2461): live MoM 10:18 PM, Anth.us 10:20, Distinctive 10:17, TI 10:37; Shipped job 147 FAILED the synth env budget (content-actions ~3519/3500 est; #2454 added a third copy of the storage bucket name). Fix #2464: content-actions names the bucket once (search document writer reads PAPYRUS_MEDIA_BUCKET_NAME; no papyrusMedia_BUCKET_NAME there), Gherkin + tests, budget unchanged. Released as 6.8.0 (#2465, also #2463, #2457). 6.8.0 bumps and releases merged on all five at 11:25-11:28 PM; builds running. 6.7.1 app-shell change sets for MoM/Shipped/TI still await typed names; Distinctive/Anth.us app-shell not yet run (no free terminal tab).",
+      "created_at": "2026-12-11T04:31:56.694049Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "19eac312-ab7d-4386-b68e-1bed5e49a6b5",
+      "author": "home",
+      "text": "6.8.0 live on all five (ET): TI 11:43 PM (job 121), Distinctive 11:43 (105), Shipped 11:48 (148; content-actions env 2,795 B, no duplicate bucket names), MoM 11:56 (223), Anth.us 11:57 (101). Remaining: 6.7.1 app-shell change sets for MoM (papyrus-release-local-c4dbff6-20261211T015057Z), Shipped (papyrus-release-local-9c420fb-20261211T015231Z), TI (papyrus-release-local-41d9912-20261211T015612Z) await Ryan's typed names in their terminal tabs; Distinctive and Anth.us app-shell (drop PAPYRUS_MCP_OAUTH_CLIENTS from branch env) not yet run; the stale variable is ignored by 6.7+.",
+      "created_at": "2026-12-11T04:58:15.388082Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "cf9f6e71-d6d8-4f0b-964f-7aa975f8098b",
+      "author": "home",
+      "text": "2026-12-11: done. All five sites (MoM, Shipped, TI, Distinctive, Anth.us) went to 6.8.0 with cms.mcp.oauthClients removed; the app-shell change sets were typed by Ryan (MoM, Shipped and TI at 03:34 ET, Distinctive and Anth.us at 03:49 ET). MCP with client ID metadata documents verified on all five, and Ryan re-added all five connectors.",
+      "created_at": "2026-12-11T20:07:25.063511Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T00:21:23.700276Z",
+  "updated_at": "2026-12-11T20:07:25.218092Z",
+  "closed_at": "2026-12-11T20:07:25.218059Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "release agent"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,207 @@
+"""The assembler's run over the in-memory records (the behaviour is features_backend/announcements/newsletter-assembler-agent.feature)."""
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from papyrus_content.announcements import records
+from papyrus_content.announcements.assembly import Assembly
+from papyrus_content.announcements.decisions import Announcements
+from papyrus_content.announcements.deliveries import Deliveries
+from papyrus_content.announcements.links import StoryRef
+from papyrus_content.announcements import issue_story
+from papyrus_content.announcements.fakes import StoryRecordsBackend, story_documents
+from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles
+from papyrus_content.list_cadence import assembler
+from papyrus_content.list_cadence.announce import Candidate
+from papyrus_content.list_cadence.settings import validate_document
+from papyrus_content.list_cadence.store import ListState
+
+NOW = "2026-11-17T09:00:00Z"   # a Tuesday; the weekly list sends on Monday at 04:00 in New York, which is 09:00 UTC on 2026-11-23
+KEY = "roundup:weekly:2026-W48"
+ORIGIN = "https://machines.example"
+
+
+def document(**changes):
+    entry = {"name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York",
+             "rule": {"sections": [], "types": [], "tags": [], "minStars": 3}, "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "rung": "prepare", **changes}
+    return validate_document({"schemaVersion": 1, "lists": {"weekly": entry}})
+
+
+def story(name, stars=4, at="2026-11-16T10:00:00Z", **fields):
+    candidate = Candidate(StoryRef(name, f"{name}-v1", 1), "machines", "article", [], stars, True)
+    return assembler.Qualified(candidate, name.replace("-", " ").title(), f"About {name}.", "", f"{ORIGIN}/{name}", "", at) if not fields else assembler.Qualified(candidate, **fields)
+
+
+class Site:
+    def __init__(self, lists=None, qualified=()):
+        backend = StoryRecordsBackend()
+        self.backend = backend
+        self.deliveries = Deliveries(backend, MemoryDeliveryFiles(backend), documents=story_documents(backend))
+        self.announcements = Announcements(backend, self.deliveries)
+        self.qualified, self.asked, self.lists = list(qualified), [], lists or document()
+        self.services = assembler.Services(state=lambda: ListState(1, self.lists), announcements=self.announcements, qualified=self.ask, stars=lambda lineages: {name: 4 for name in lineages},
+                                           account_id="site-one")
+
+    def ask(self, since):
+        self.asked.append(since)
+        return list(self.qualified)
+
+    def run(self, rung="prepare", now=NOW):
+        return assembler.assemble(self.services, policy_rung=lambda list_id: rung, now=now)
+
+
+def issue(site):
+    announcement = site.announcements.by_dedupe_key(KEY)
+    (row,) = [row for row in site.deliveries.live_for_announcement(announcement["id"]) if row["channel"] == "email"]
+    return row
+
+
+def test_a_wake_fills_the_coming_issue_with_the_stories_that_qualified_best_first():
+    site = Site(qualified=[story("slow-water", 3), story("tide-tables", 5)])
+    (done,) = site.run()
+    assert done.issue == KEY and done.added == ["tide-tables", "slow-water"] and done.version == 1
+    row = issue(site)
+    assert row["state"] == "ready" and [slot["story"] for slot in Assembly(site.deliveries).slots(row["id"])] == ["tide-tables", "slow-water"]
+    text = site.deliveries.text(row)
+    assert text.startswith(f"[Tide Tables]({ORIGIN}/tide-tables) About tide-tables.") and "\n\n" in text
+
+
+def test_a_second_wake_adds_only_what_is_new_and_leaves_a_pinned_slot_alone():
+    site = Site(qualified=[story("tide-tables")])
+    site.run()
+    row = issue(site)
+    Assembly(site.deliveries).rewrite(row["id"], "tide-tables", f"[A person's words]({ORIGIN}/tide-tables) Mine.", replaces=1, by="ada", url=f"{ORIGIN}/tide-tables", now=NOW)
+    site.qualified = [story("tide-tables"), story("old-maps")]
+    (done,) = site.run()
+    assert done.added == ["old-maps"] and done.left_out == {"tide-tables": "already in the issue"}
+    assert "A person's words" in site.deliveries.text(issue(site))
+
+
+def test_nothing_qualified_and_no_issue_makes_nothing():
+    site = Site()
+    (done,) = site.run()
+    assert done.code == "no_items_reached_bar" and site.announcements.by_dedupe_key(KEY) is None and assembler.declaration([done])["run_outcome"] == "nothing"
+
+
+def test_below_the_rung_prepare_it_says_what_it_would_add_and_writes_nothing():
+    site = Site(qualified=[story("tide-tables")])
+    (done,) = site.run(rung="observe")
+    assert done.would_add == ["tide-tables"] and site.announcements.by_dedupe_key(KEY) is None
+
+
+def test_a_list_whose_issue_is_a_story_gets_the_periods_issue_story_filled_and_its_delivery_rendered_from_it():
+    site = Site(lists=document(workingDocument="story", issueType="roundup_issue"), qualified=[story("slow-water", 3), story("tide-tables", 5)])
+    (done,) = site.run()
+    assert done.added == ["tide-tables", "slow-water"] and done.issue == KEY
+    lineage = issue_story.issue_lineage(KEY)
+    documents = site.deliveries.documents
+    assert [slot["story"] for slot in Assembly(versions=documents).slots(lineage)] == ["tide-tables", "slow-water"]
+    row = issue(site)
+    assert issue_story.working_story_of(row) == lineage and row["state"] == "ready"
+    assert site.deliveries.text(row) == issue_story.render(documents.row(lineage)["_title"], documents.row(lineage)["_body"])
+    assert "[Tide Tables]" in site.deliveries.text(row)
+    (second,) = site.run()
+    assert second.added == [] and len([key for key in site.backend.items if key.startswith(lineage)]) == int(documents.row(lineage)["version"])   # no second issue Story, no new version
+
+
+def test_a_delivery_list_makes_no_issue_story():
+    site = Site(qualified=[story("tide-tables")])
+    site.run()
+    assert not [row for row in site.backend.items.values() if row.get("type") == "roundup_issue"] and issue_story.working_story_of(issue(site)) is None
+
+
+def test_an_every_item_list_has_no_issue():
+    every = validate_document({"schemaVersion": 1, "lists": {"each": {"name": "Each", "cadence": "each", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
+                                                                       "workingDocument": "delivery", "template": "alert", "agent": "announce"}}})
+    assert Site(lists=every, qualified=[story("a")]).run() == []
+
+
+def send(site, row, at):
+    """The Delivery as it stands after its one attempt closed as sent."""
+    site.deliveries._change(row, {"state": "sent", "attempts": json.dumps([{"number": 1, "at": at, "outcome": "sent", "closedAt": at}])}, by="worker", note="sent", now=at)
+
+
+def test_the_stories_asked_for_are_those_after_the_lists_last_sent_issue():
+    site = Site(qualified=[story("tide-tables")])
+    site.run()
+    sent = issue(site)
+    send(site, sent, "2026-11-18T09:00:00Z")
+    site.asked.clear()
+    site.run(now="2026-11-19T09:00:00Z")
+    assert site.asked == [records.utc("2026-11-18T09:00:00Z")]
+
+
+def test_a_story_rated_under_the_floor_since_leaves_the_issue():
+    site = Site(qualified=[story("tide-tables"), story("slow-water")])
+    site.run()
+    site.qualified = []
+    site.services.stars = lambda lineages: {name: 2 if name == "slow-water" else 4 for name in lineages}
+    (done,) = site.run()
+    assert done.removed == ["slow-water"]
+
+
+def rows(*specs):
+    return [{"id": f"{name}-v1", "lineageId": name, "updatedAt": updated} for name, updated in specs]
+
+
+def reader(times):
+    facts = {name: SimpleNamespace(rated_at=rated, first_published_at=published, title=name.title(), dek="A dek.", body="Words here.\n\nMore.", path=f"/{name}") for name, (rated, published) in times.items()}
+    return facts
+
+
+def test_qualified_stories_reads_newest_first_and_stops_at_a_row_not_updated_since_the_last_issue():
+    seen = []
+    facts = reader({"new": ("", "2026-11-17T08:00:00Z"), "rated": ("2026-11-17T07:00:00Z", "2026-11-01T00:00:00Z"), "old": ("", "2026-11-10T00:00:00Z"), "never": ("", "")})
+
+    def candidate_of(name):
+        seen.append(name)
+        return story(name).candidate
+
+    found = list(assembler.qualified_stories(iter(rows(("new", "2026-11-17T08:00:00Z"), ("rated", "2026-11-17T07:00:00Z"), ("old", "2026-11-10T00:00:00Z"), ("never", "2026-11-09T00:00:00Z"))),
+                                             "2026-11-12T00:00:00Z", candidate_of=candidate_of, facts_of=facts.__getitem__, origin=ORIGIN + "/"))
+    assert [item.lineage for item in found] == ["new", "rated"] and seen == ["new", "rated"]
+    assert found[0].url == f"{ORIGIN}/new" and found[0].paragraph == "Words here." and found[0].qualified_at == "2026-11-17T08:00:00Z"
+
+
+def test_a_story_with_no_recorded_time_is_left_out_and_a_translation_is_never_a_new_story():
+    facts = reader({"undated": ("", ""), "dated": ("", "2026-11-17T08:00:00Z")})
+    translation = Candidate(StoryRef("dated", "dated-v1", 1), None, "article", [], 4, True, translation=True)
+    found = list(assembler.qualified_stories(iter(rows(("undated", "2026-11-17T09:00:00Z"), ("dated", "2026-11-17T08:00:00Z"))), None,
+                                             candidate_of=lambda name: translation if name == "dated" else story(name).candidate, facts_of=facts.__getitem__, origin=ORIGIN))
+    assert found == []
+
+
+def run_environment(responsibility, rung="prepare"):
+    from papyrus_content.agent_gate.run_context import to_environment
+    from papyrus_content.agent_policy.resolve import PolicyState
+
+    return to_environment("run-1", responsibility, PolicyState(1, {"schemaVersion": 1, "agents": {responsibility: {"rung": rung}}}), None)
+
+
+def test_a_wake_that_is_not_a_story_changing_is_refused():
+    with pytest.raises(assembler.AssemblerError, match="woken when a Story enters the published stage"):
+        assembler.assemble_issue("a", "v1", "approved", environ=run_environment("newsletter"), services=Site().services)
+
+
+def test_a_run_that_is_not_the_newsletter_responsibilitys_is_refused():
+    with pytest.raises(assembler.AssemblerError, match="adopted as the responsibility"):
+        assembler.assemble_issue("a", "v1", "rated", environ=run_environment("announce"), services=Site().services)
+    with pytest.raises(assembler.AssemblerError, match="adopted as the responsibility"):
+        assembler.assemble_issue("a", "v1", "rated", environ={}, services=Site().services)
+
+
+def test_the_procedures_answer_names_what_it_did_and_the_version_it_wrote():
+    site = Site(qualified=[story("tide-tables")])
+    answer = assembler.assemble_issue("tide-tables", "v1", "rated", environ=run_environment("newsletter"), services=site.services, now=NOW)
+    assert answer["lists"][0]["added"] == ["tide-tables"] and "run_outcome" not in answer and answer["writes"][0]["operation"] == "announcements_draft"
+
+
+def test_a_story_published_a_month_ago_and_rated_today_is_new_for_the_next_issue_and_never_offered_again():
+    facts = reader({"old-tides": ("2026-11-17T07:00:00Z", "2026-10-10T00:00:00Z")})
+    args = dict(candidate_of=lambda name: story(name).candidate, facts_of=facts.__getitem__, origin=ORIGIN)
+    first = list(assembler.qualified_stories(iter(rows(("old-tides", "2026-11-17T07:00:00Z"))), "2026-11-16T04:00:00Z", **args))   # the last issue went on the 16th
+    later = list(assembler.qualified_stories(iter(rows(("old-tides", "2026-11-17T07:00:00Z"))), "2026-11-23T04:00:00Z", **args))   # the issue that carried it went on the 23rd
+    assert [item.lineage for item in first] == ["old-tides"] and later == []

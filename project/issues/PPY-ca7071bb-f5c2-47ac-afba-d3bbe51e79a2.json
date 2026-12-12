@@ -1,0 +1,35 @@
+{
+  "id": "PPY-ca7071bb-f5c2-47ac-afba-d3bbe51e79a2",
+  "title": "Source icons: find the real icon on the server instead of guessing /favicon.ico",
+  "description": "Live newsroom showed blank white logo tiles: brookings.edu/favicon.ico is a fully transparent 16x16 placeholder, cacm.acm.org refuses outside requests. Fix: /api/newsroom/source-icon reads the home page's <link rel=icon> tags (touch icon, then largest), passes the image through, falls back to /favicon.ico only above a placeholder size, letter mark otherwise. SSRF-guarded via fetchPublic.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3c8e2ec0-df4d-4d4b-8391-cdcb0548d111",
+      "author": "home",
+      "text": "Done on develop: ce6fe74ac finds each source's real icon on the server.",
+      "created_at": "2026-12-08T21:20:35.838706Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "16aad460-c236-4607-8bf6-a56e9b607a86",
+      "author": "home",
+      "text": "Done on develop: ce6fe74ac finds each source's real icon on the server.",
+      "created_at": "2026-12-08T21:20:51.163724Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-28T15:49:45.151339Z",
+  "updated_at": "2026-12-08T21:20:51.163946Z",
+  "closed_at": "2026-12-08T21:20:35.955260Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,57 @@
+{
+  "id": "PPY-accca488-2eef-4745-bd47-5147ae681545",
+  "title": "Combine newsprint identity with mobile app navigation",
+  "description": "Keep newsprint styling. Add viewport app shell, persistent mobile navigation, accessible sheets and independent workspace scrolling. Verify existing local synthetic workflows.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-7a0ac806-eb1a-4481-a010-928bf12d9b11",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "9f405086-0554-499d-b457-1d25d932877f",
+      "author": "home",
+      "text": "Reviewable checkpoint: viewport shell and mobile navigation/sheet browser check pass. Actual original CMS workspace/article components imported unchanged into synthetic demo routes; policies, sections, users/merge controls and topic proposals rendered. Build, isolated TypeScript/ESLint and 8 gateway/catalog tests pass. Full CMS workflow QA and production backend mapping remain pending; original demo state resets on reload. Ryan requires preserving taxonomy, concepts, knowledge, merges, curation, policies and other original CMS capabilities; no claim of completed parity.",
+      "created_at": "2026-10-15T02:32:27.901156Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.1-Sol",
+        "name": "Unified Newsroom Review"
+      }
+    },
+    {
+      "id": "bcbd9028-1372-4435-82c5-5726054f96c9",
+      "author": "home",
+      "text": "stale: no activity since 2026-10-15; the organizer-only shell (#368) and Kanbus themes (#379) have since changed the newsroom shell, so re-scope before reopening. (2026-10-20 board triage)",
+      "created_at": "2026-10-20T14:05:38.962782Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-reconcile"
+      }
+    },
+    {
+      "id": "59377e59-121e-4851-9d40-9205cdcea680",
+      "author": "home",
+      "text": "Closed per Ryan 2026-12-08: stale October local prototype, dropped.",
+      "created_at": "2026-12-09T00:23:21.544869Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-15T02:14:03.420723Z",
+  "updated_at": "2026-12-09T00:23:21.667080Z",
+  "closed_at": "2026-12-09T00:23:21.667041Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.1-Sol",
+    "name": "Unified Newsroom Review"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

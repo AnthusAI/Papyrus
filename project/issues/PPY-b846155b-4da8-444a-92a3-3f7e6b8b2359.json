@@ -1,0 +1,39 @@
+{
+  "id": "PPY-b846155b-4da8-444a-92a3-3f7e6b8b2359",
+  "title": "Amplify SSR uses localhost:3000 as the site origin: Prospectus sign-in and same-origin checks break",
+  "description": "request.nextUrl.origin is https://localhost:3000 on Amplify WEB_COMPUTE. Sign-in redirect_uri, redirects, runtime site origin and Origin checks (lib/curation-routes.ts, lib/prospectus-sign-in-routes.ts) all use it. Fix: PAPYRUS_SITE_ORIGIN from trusted config via one helper (never from request headers); loopback dev fallback only when SITE_ENV is development; fail closed (503 site_origin_not_configured) otherwise; IaC sets it from the site host.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "ef4f16e5-fe66-482e-a458-2a880ca4db77",
+      "author": "home",
+      "text": "Done on develop: PR #487 (aa11ff76f).",
+      "created_at": "2026-12-08T21:20:36.309703Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4c5a2bfa-2c4c-4c5b-8bb8-588fa5d33a9f",
+      "author": "home",
+      "text": "Done on develop: PAPYRUS_SITE_ORIGIN is the trusted site origin (amplify.yml, .env.example, amplify/auth/prospectus-google-client.ts); landed by PR #487 (aa11ff76f).",
+      "created_at": "2026-12-08T21:20:54.901672Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-21T19:02:30.791052Z",
+  "updated_at": "2026-12-08T21:20:54.901928Z",
+  "closed_at": "2026-12-08T21:20:36.424166Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet-5-5"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

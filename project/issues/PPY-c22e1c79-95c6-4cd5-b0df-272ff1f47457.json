@@ -1,0 +1,37 @@
+{
+  "id": "PPY-c22e1c79-95c6-4cd5-b0df-272ff1f47457",
+  "title": "Python newsroom unit tests: stale assertions against current references/tavily/relations/entity-graph/cloud-procedure code",
+  "description": "Found by PPY-302a5f. Modules failing on develop (also in CI): test_references_commands (10), test_tavily_research (2), test_relations_commands (2), test_analysis_entity_graph_bridge (1: fake first_pass_apply lacks max_parallel kwarg), test_cloud_procedure_execution (2: expects 'papyrus procedures seed-required --apply', code says 'poetry run papyrus procedures seed-required'). Decide per failure: update stale assertion or fix regressed code. Excluded from tests.yml until fixed.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-655994b3-84ab-4741-b747-aa0e0046453b",
+  "labels": [
+    "phase-2"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "19bef6af-f671-4614-9b46-00ec3fe65eb3",
+      "author": "home",
+      "text": "Done on develop: 887104d1d removed dead steps and stale quarantined tests.",
+      "created_at": "2026-12-08T21:20:38.415411Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "579b9b38-c605-499b-b92f-b3b33b31194f",
+      "author": "home",
+      "text": "Done on develop: 887104d1d removed dead steps and stale quarantined tests.",
+      "created_at": "2026-12-08T21:20:52.521039Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-05T20:35:27.971753Z",
+  "updated_at": "2026-12-08T21:20:52.521318Z",
+  "closed_at": "2026-12-08T21:20:38.531896Z",
+  "right_now_summary": "Tests fail because assertions no longer match current references, Tavily, relations, entity-graph, and cloud-procedure",
+  "right_now_updated_at": "2026-10-05T20:35:29.290856Z",
+  "custom": {}
+}

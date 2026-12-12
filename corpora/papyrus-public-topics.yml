@@ -1,0 +1,43 @@
+schemaVersion: 1
+topics:
+  - key: ai-capability-shift
+    title: AI Capability Shift
+    shortTitle: Capability Shift
+    description: How AI lowers barriers to reconnaissance, automation, and sustained attack work against ordinary targets.
+    rank: 1
+
+  - key: sensitive-data-estate
+    title: Sensitive Data Estate
+    shortTitle: Data Estate
+    description: Training data, embeddings, prompts, logs, notebooks, and AI/ML derivatives that concentrate sensitive context.
+    rank: 2
+
+  - key: cloud-exposure
+    title: Cloud Exposure
+    shortTitle: Cloud Exposure
+    description: Storage sensitivity, access boundaries, encryption posture, and cross-account sharing in cloud AI/ML workloads.
+    rank: 3
+
+  - key: identity-blast-radius
+    title: Identity Blast Radius
+    shortTitle: Blast Radius
+    description: Authentication, service accounts, separation patterns, and credential paths that define damage containment.
+    rank: 4
+
+  - key: model-supply-chain
+    title: Model Supply Chain
+    shortTitle: Supply Chain
+    description: Dependencies, model artifacts, third-party integrations, and provenance in AI/ML pipelines.
+    rank: 5
+
+  - key: incident-lessons
+    title: Incident Lessons
+    shortTitle: Incidents
+    description: Attack patterns, breach writeups, advisories, and research findings that reveal moving risk.
+    rank: 6
+
+  - key: defensive-checks
+    title: Defensive Checks
+    shortTitle: Checks
+    description: Recurring inspectable controls, lessons registers, and behavior-changing practices for defenders.
+    rank: 7

@@ -1,0 +1,61 @@
+{
+  "id": "PPY-2c29e516-aba4-4596-b9fd-f0a55fdf80fb",
+  "title": "One working document per list",
+  "description": "The assembler and editors work on one document per issue. For a list set to `story`, it is the issue Story on the board all period (Ryan's living issue), and the email Delivery renders an approved version of it; after the send it is published to the archive. For a list set to `delivery`, it is the Delivery's own text versions and there is no archive page. Slots, pins and removed-item records use the same block marks in both, so one assembler serves weekly and daily.\n\n**Acceptance criteria**\n- A weekly issue is a Story on the board during the week.\n- A daily summary makes no Story and no archive page.\n- Pins and removals behave the same in both.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- list-working-document.feature: a `story` list creates one issue Story per period; a `delivery` list creates none; a pinned slot survives a refill in both; a removed item is never re-added in both.\n\n**Infrastructure as code touched:** None.\n\n**Part of:** Newsletters and subscriptions: weekly, daily and every new item. Slice code N10 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-79c915eb-2aff-4c77-9d00-042848ad6fa3",
+  "labels": [
+    "always-on-agents"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-4d74d9e4-2ae2-48b2-a298-b2aab6fc5c7e",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-e8ec54ca-25b4-455a-acff-cb941a8fdbc9",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "bc89ec54-e160-4783-a1d7-d71a6340a032",
+      "author": "home",
+      "text": "Decisions (Ryan, 2026-12-12, relayed by the coordinator). (a) Story working documents are opt-in per list: a list's workingDocument stays 'delivery' until Ryan switches it; Distinctive and Shipped keep the Delivery document until he does so after a LAN preview, because the console editing surface changes from the Delivery editor to the Story editor. Reasoning: a live weekly issue must not change under editors without a preview. (b) The four PPY-4108ef rules stand: any editor may remove an item or edit copy; a removal needs a one-line reason; an edit after approval returns the issue to draft; a late-rated Story counts as new for the next issue. (c) The slots live in the issue Story's body as blocks with the same marks as the Delivery document; Assembly operates on Story versions; the email Delivery is rendered from the approved Story version at lock time, so there are not two copies that can drift. Plan: a version store for the issue Story with the interface Assembly already uses (row, text, conditional _write) over story_reporting.save_story_version (expected_current_id and atomic_persist give the stale-version check); the Assembly takes the store; the assembler creates the period's issue Story under the roundup:<list>:<period> key for a story list; approval names a Story version and the Delivery is written from it; an edit after approval clears the approval; after the send the Story is published (publishItem), replacing the archive_item that makes it from the sent words.",
+      "created_at": "2026-12-12T13:08:00.528936Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4740d815-5a4e-45ee-8c05-4cc50cfb4e00",
+      "author": "home",
+      "text": "Built in the roundup-story PR (PPY-2c29e5): newsletter/announcements/issue_story.py (StoryVersions over story_reporting.save_story_version with expected_current_id; one issue Story per roundup:<list>:<period> key; Delivery rendered from the Story at approval and lock time; publish after the send), list_cadence/story_issue.py (tick and assembler make the same Story, Announcement and Delivery), Assembly takes the store. Opt-in per list; Delivery lists unchanged. Spec: features_backend/announcements/list-working-document.feature.",
+      "created_at": "2026-12-12T13:36:41.646710Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3fc035b5-9734-43ad-bf8e-d6efdfae7fc8",
+      "author": "home",
+      "text": "Delivered in the roundup-story PR: issue_story.py (StoryVersions over save_story_version with expected_current_id; one issue Story per roundup:<list>:<period> key; Delivery rendered from the Story at approval and lock time; Story published after the send), list_cadence/story_issue.py (tick and assembler make the same Story, Announcement and Delivery), Assembly takes the store. Opt-in per list; Delivery lists unchanged. Spec: features_backend/announcements/list-working-document.feature.",
+      "created_at": "2026-12-12T13:36:52.351050Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-16T22:43:19.166495Z",
+  "updated_at": "2026-12-12T13:36:52.351786Z",
+  "closed_at": "2026-12-12T13:36:42.416252Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

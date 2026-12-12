@@ -1,0 +1,33 @@
+{
+  "id": "PPY-aede4bbf-7e1f-4821-96ca-8dc6a38ca472",
+  "title": "papyrus system content backfill-tenant-id times out on large models",
+  "description": "AppSync reports DynamoDB:ApiCallTimeoutException (10 s limit on one DynamoDB call) in a 200 answer for a scan page of a large table (Reference, ModelAttachment, ReferenceAttachment, SemanticRelation on Shipped). The read retry did not treat it as transient, so the dry run failed. Fix: retry the same page, then shrink the page, never skip a row.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "5030adb8-a3f7-4099-a095-097d82c93864",
+      "author": "home",
+      "text": "2026-12-11: fixed in #2504 (AppSync DynamoDB:ApiCallTimeoutException retried from the same nextToken; page size halves to a floor of 25; never skips or re-reads a page), shipped in 6.11.0. Verified: the full Shipped dry run read Reference 5345, ModelAttachment 11370, ReferenceAttachment 15923 and SemanticRelation 40886 with other tenant 0; the apply is running.",
+      "created_at": "2026-12-11T20:07:24.789152Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T15:15:28.121650Z",
+  "updated_at": "2026-12-11T20:07:24.924261Z",
+  "closed_at": "2026-12-11T20:07:24.924232Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "Sonnet 5.5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,402 @@
+{
+ "description": "Golden cases for the edge routes: the shared spec of the viewer-request function and its Python twin. Run by scripts/test-redirect-and-index-function.mjs against amplify/publication/redirect-and-index.js and by src/papyrus_content/edge_routes_test.py against src/papyrus_content/edge_routes.py. With storyAddressId the viewer function's id route rewrites <base>/<id>/<slug>/ (and its index.html, index.md and <slug>.md forms) to the id's page before the index document: a rewrite, never a redirect, and nothing is looked up. The edge keeps no redirect store. expect is a pattern-rule redirect (trailing slash, configured rules) or the rewritten uri.",
+ "rules": [
+  {
+   "p": "^/blog/([^/]+)/$",
+   "t": "/articles/$1/",
+   "s": 301,
+   "x": []
+  },
+  {
+   "p": "^/(?!(?:.*/)?index\\.html$)(.+)\\.html$",
+   "t": "/$1/",
+   "s": 301,
+   "x": [
+    "/404.html"
+   ]
+  },
+  {
+   "p": "^/((?:[^/]+/)*[^/.]+)$",
+   "t": "/$1/",
+   "s": 301,
+   "x": [
+    "/404"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "name": "id only serves",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "any slug serves the id page",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "another slug serves the id page",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/another-slug-entirely/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "slug index.html serves the id page",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/index.html",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "slug index.md serves the id twin",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/index.md",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "slug.md serves the id twin",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug.md",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "the id page's own twin passes through",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/index.md",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "the id page's own index passes through",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/index.html",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "Accept text/markdown gets index.md for a slug address",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/",
+   "accept": "text/markdown",
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "Accept text/markdown gets index.md for the id address",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/",
+   "accept": "text/markdown",
+   "expect": {
+    "uri": "/articles/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "a language prefix and a translated segment match by shape",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/es/articulos/0a1b2c3d/otro-titulo/",
+   "accept": null,
+   "expect": {
+    "uri": "/es/articulos/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "a translated slug.md serves the id twin",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/es/articulos/0a1b2c3d/otro-titulo.md",
+   "accept": null,
+   "expect": {
+    "uri": "/es/articulos/0a1b2c3d/index.md"
+   }
+  },
+  {
+   "name": "no base at all",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/0a1b2c3d/x/",
+   "accept": null,
+   "expect": {
+    "uri": "/0a1b2c3d/index.html"
+   }
+  },
+  {
+   "name": "a missing trailing slash on a slug address still 301s",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug",
+   "accept": null,
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/0a1b2c3d/any-slug/"
+    }
+   }
+  },
+  {
+   "name": "a missing trailing slash on the id address still 301s",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d",
+   "accept": null,
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/0a1b2c3d/"
+    }
+   }
+  },
+  {
+   "name": "a pattern rule still applies",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/blog/hello/",
+   "accept": null,
+   "expect": {
+    "redirect": {
+     "status": 301,
+     "location": "/articles/hello/"
+    }
+   }
+  },
+  {
+   "name": "a slug that is not an id is untouched",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/hello/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/hello/index.html"
+   }
+  },
+  {
+   "name": "uppercase hex is not an id",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0A1B2C3D/x/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0A1B2C3D/x/index.html"
+   }
+  },
+  {
+   "name": "seven hex characters is not an id",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3/x/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3/x/index.html"
+   }
+  },
+  {
+   "name": "nine hex characters is not an id",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d4/x/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d4/x/index.html"
+   }
+  },
+  {
+   "name": "two segments after the id is not an id route",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/a/b/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/a/b/index.html"
+   }
+  },
+  {
+   "name": "a page number that looks like an id has no slug",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/page/12345678/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/page/12345678/index.html"
+   }
+  },
+  {
+   "name": "flag off: a slug address is just a path",
+   "flags": {
+    "storyAddressId": false,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/any-slug/index.html"
+   }
+  },
+  {
+   "name": "flag off: the directory twin rule applies as before",
+   "flags": {
+    "storyAddressId": false,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/0a1b2c3d/any-slug.md",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/0a1b2c3d/any-slug/index.md"
+   }
+  },
+  {
+   "name": "a retired Story's id address is just a path: no redirect, the object store answers not found",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/ffffffff/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/ffffffff/index.html"
+   }
+  },
+  {
+   "name": "a retired Story's slug address is rewritten to its id page and answers not found there",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/ffffffff/any-slug/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/ffffffff/index.html"
+   }
+  },
+  {
+   "name": "an old slug-only address is a plain path: the frozen pre-switch page of a Story is served there, any other answers not found; never a redirect",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/articles/old-post/",
+   "accept": null,
+   "expect": {
+    "uri": "/articles/old-post/index.html"
+   }
+  },
+  {
+   "name": "a long path is a plain path",
+   "flags": {
+    "storyAddressId": true,
+    "negotiateMarkdown": true,
+    "directoryTwins": true
+   },
+   "uri": "/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/",
+   "accept": null,
+   "expect": {
+    "uri": "/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/index.html"
+   }
+  }
+ ]
+}

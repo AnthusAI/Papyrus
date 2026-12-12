@@ -1,0 +1,34 @@
+{
+  "id": "PPY-26ba0c8f-8329-4989-8182-d14b5a950ee9",
+  "title": "Kept-fresh analyses file cited Ideas, or say why not",
+  "description": "Milestone 5 of PPY-2bb2a9. Blocked by PPY-38e8f3 and PPY-1d205c.\n\nThis is the semi-autonomous end of the chain: monitor run, ingestion stage, automatic acceptance, refresh, Ideas, with a person needed only to move an Idea forward.\n\nAs an editor, I want a rising topic we have not covered to arrive as an Idea with its evidence, so I can act on it where I already work.\n\nA lead is an Idea: an Item at the idea stage in the Idea column of the Stories board, marked \"Generated\". No separate lead record.\n\nScope:\n- A `topic` signal in the pack builder (src/papyrus_content/ideas/context_packs.py): a topic in a kept-fresh analysis that has a significant rising window, or is new, and has no linked Story, becomes a pack whose anchor is the topic's stable identity.\n- It is ranked with the other signals in the one queue and goes through the same pack drafting, citation check, point check, dedupe, `ideaRules` and gate.\n- A topic that already has an Idea is offered again only with new members (`suppress_repeats`).\n- A rise made of copies of one originating source is not a rise.\n- Pending References may appear as context, never as evidence.\n- An Idea says its counts are of the sampled References in the scope and period.\n- Analyses run on demand never file Ideas.\n- First a dry run for Ryan to read; filing is switched on per site after he approves.\n- Nothing is published; no Section or Concept is created or changed; no announcement is sent.\n\nAcceptance criteria:\n- A dry run on Machines on Machines shows one ordinary case and one no-signal case, reviewed by Ryan.\n- After approval, Ideas appear in the Idea column with at least two accepted References cited each, under one soft review request per run.\n\n```gherkin\nFeature: Topics feed Ideas\n\n  Scenario: A rising uncovered topic becomes a cited Idea\n    Given a kept-fresh analysis with a significantly rising topic, independent accepted References and no linked Story\n    When the idea queue runs\n    Then an Idea is filed at the idea stage citing at least two of them\n    And it describes its counts as measurements of the sampled References\n    And one soft review request covers the run\n\n  Scenario: A rising topic with a Story becomes an update angle\n    Given a rising topic whose members include new evidence for an existing Story\n    Then the Idea names the Story and links the new evidence\n    And the Story itself is not changed\n\n  Scenario: Copies of one report are not a rise\n    Given a topic whose rise consists only of copies of one report\n    Then no Idea is filed for it and the run says why\n\n  Scenario: Pending items are not evidence\n    Given a topic whose accepted evidence is thin and which has a pending Reference\n    Then the pending Reference is labelled as context if mentioned\n    And no Idea cites it\n\n  Scenario: A topic with an Idea returns only with new evidence\n    Given a topic that already has an Idea and no new member\n    Then it is held back and counted\n\n  Scenario: An analysis run by hand files nothing\n    When an editor runs a week analysis by hand\n    Then no Idea is filed from it\n\n  Scenario: Nothing to say is a result\n    Given no topic is rising or new\n    Then no Idea is filed and the run's answer says so\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ab001dcb-353d-4aab-948f-b48171735be7",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-38e8f36b-e4bc-48ac-b893-590aeb71c164",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-1d205cca-5403-4c23-8bc8-96a62e978cbf",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-11T20:03:03.347388Z",
+  "updated_at": "2026-12-12T06:53:24.408161Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "trend-discovery planning agent"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,93 @@
+{
+  "id": "PPY-50d5d6e5-ee81-41e9-8740-5d49ee7f1b6a",
+  "title": "Every checklist step up to the publish request has an automation (outline, editor review, four reviews, Concepts, related content, illustration, rating)",
+  "description": "Item 3. These steps have nothing running them, so stories skip them. Must follow the agreed design in epic PPY-959e41 (eight defaults approved 2026-11-08). Stop and ask Ryan before changing it.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0cd0f812-8b36-47d6-8600-91f5f59e14b5",
+      "author": "home",
+      "text": "DECISION (Ryan, relayed by the coordinator): ruling stories get the real steps, no checklist change, no step ever marked not applicable. Reasoning: the agreed design (PPY-959e41) says an agent never skips or marks a step not applicable, so closing direction/research/outline on a ruling must come from the records that prove them. Plan: (1) the TTAB monitor finding becomes the ruling Story's Assignment, which records direction (reuse the Assignment model and any existing monitor-to-assignment path; no parallel one); (2) the analysis run records research, with the opinion as the cited Reference; (3) the run writes an outline and saves it as the outline step.",
+      "created_at": "2026-12-12T06:47:15.301052Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    },
+    {
+      "id": "c7350c71-955b-4e78-a1d4-b3db4a91a65d",
+      "author": "home",
+      "text": "Item 3 inventory (code on develop): Stage Bots exist (story_triggers.py; Distinctive has fact-check and copy-edit). Tools exist for concepts (papyrus_link_concepts), related content (papyrus_suggest_links, papyrus_link_stories), rating suggestion (papyrus_suggest_story_rating), editor review (editor_review.tac, off everywhere). Missing: the step runner (design phase 3, not built, no board child), outline/direction/research for rulings (Ryan: do the real steps), illustration automation. Design conflicts needing Ryan: review_people is the human review stamp (an agent may close it only on a named person's recorded instruction) and rated counts only a person's rating (a model suggestion does not). Both are agreed-design rules; Ryan's goal says the first human touchpoint is the publish request. I did not decide these.",
+      "created_at": "2026-12-12T06:53:17.221982Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    },
+    {
+      "id": "a949c9c1-ab29-48c3-9333-9737cbd04b5a",
+      "author": "home",
+      "text": "DECISION (Ryan, 'Move them to publish'): agents do every other checklist step automatically. The person's review (review_people) and the star rating happen together at the publish request: one human touchpoint. Agreed rules unchanged: agents suggest stars, the person confirms, only a named person closes review_people. So the publish request for a Distinctive Mark story must show the suggested stars and ask for review and rating in the same step; reuse the existing publish request and rating suggestion. Build: Assignment from the TTAB finding; research and outline recorded by the analysis run; concepts, related content, illustration and the four reviews by Stage Bots or existing tools; rating suggested. Also: ttab_ruling_analysis dedupes only by skill prose (the agent is asked to search the board; no code check and no existing-story lookup by Reference), so add a deterministic dedupe (find the Story already linked to the opinion's Reference before creating).",
+      "created_at": "2026-12-12T06:56:06.453277Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    },
+    {
+      "id": "922c08dc-17fa-4ba5-84da-150826062cee",
+      "author": "home",
+      "text": "Item 3 PRs (all unmerged): Papyrus #2577 (open assignment, record research, save outline, find Stories citing a source = dedupe), #2578 (publish request shows suggested stars; a person's approval confirms them and closes review_people in their name; opt-in setting publishReviewAndRatingTogether; attribution of the rating through the console approval must be verified on staging), #2580 (agent closes steps it did via set_step rules; lens check tool). Distinctive-web draft PR #85 uses them plus a new ruling-finish stage bot and sets the ttab definition's responsibility to improve. Not covered: illustration (no Tactus tool for the image toolchain); dedupe is a lookup tool the agent is told to use, not enforced in code.",
+      "created_at": "2026-12-12T07:12:50.132076Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    },
+    {
+      "id": "90d5a3bc-0699-45da-a7a3-6b1eaf4960a2",
+      "author": "home",
+      "text": "Dedupe is enforced in code (PR feat/story-from-source-dedupe): story_source_dedupe.ensure_source_unclaimed refuses, naming the existing Story, when a Story is created from a Reference that already has a based_on Story. It runs in create_story_from_references, create_story_from_reference(again), papyrus_create_story and the stories_create operation, before anything is created. Only a variation id (an offered or accepted StoryVariation of that Story) opens the way. The ruling analysis must create its Story with based_on_references set to the opinion Reference for this to apply (it linked the opinion as cited before); Distinctive-web #85 is updated for that.",
+      "created_at": "2026-12-12T08:10:54.585207Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    },
+    {
+      "id": "b9d387a7-f76b-4484-8b8a-c8ec1fe2abf3",
+      "author": "home",
+      "text": "Partly done: PRs #2577 (57879f94f), #2578 (3a09552c9), #2580 (d142cd5cf), merged to develop: assignment, research and outline recorded, publish request shows suggested stars, agent closes steps it did. Left: Distinctive-web stage bot and bump, concepts, related content and rating suggestion running as stages, and illustration (PPY-579260).",
+      "created_at": "2026-12-12T14:58:44.356733Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-12T06:24:51.666199Z",
+  "updated_at": "2026-12-12T14:58:44.592189Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "distinctive-automated-newsroom lead"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

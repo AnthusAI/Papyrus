@@ -1,0 +1,28 @@
+{
+  "id": "PPY-b76c33d2-7f15-44b0-b8ce-f76154ede6be",
+  "title": "Seed the paper monitors and run arXiv AI dry",
+  "description": "Mine, after the source types ship: router deploy with Ryan seeing the change set, seed configs and routes, measure accepted counts per site in dry-run before live. Then archive the stubs: the archive runs only after the intake fix is live.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-dd6c50f1-9918-46d6-8148-f1f759d14aea",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "f4f72128-b371-4781-9a83-57efd3eb1e59",
+      "author": "home",
+      "text": "Done on develop: Merge pull request #1136 from AnthusAI/feature/PPY-b76c33-paper-schedules (4f92e18c9).",
+      "created_at": "2026-12-08T21:30:56.739402Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-03T18:47:25.817021Z",
+  "updated_at": "2026-12-08T21:30:56.866414Z",
+  "closed_at": "2026-12-08T21:30:56.866371Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

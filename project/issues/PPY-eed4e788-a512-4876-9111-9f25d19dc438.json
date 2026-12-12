@@ -1,0 +1,20 @@
+{
+  "id": "PPY-eed4e788-a512-4876-9111-9f25d19dc438",
+  "title": "papyrus procedures list times out: the automation overview reads every run body serially, over the 25 s function limit",
+  "description": "**Finding (2026-12-10, verifying Distinctive after its tenant release).** `papyrus --site distinctive-mark.com procedures list` fails with 'Task timed out after 25.00 seconds' from the automation-view function (automationOverview with no automationId). This is the 'Internal error' in the UX report, and it is not caused by the missing tenant: it fails the same way after the tenant release (PAPYRUS_TENANT_ID is set on the function). A local profile of `automations.automation_overview` against Distinctive (IAM, read-only) took 46 s for 7 automations: 104 requests, of which ProcedureRun get x21, run-body attachment list x22 and download x22 (read_run -> run_bodies.with_body for each listed run), Items by lineage x20, and RecentProcedureRuns x7, all serial.\n\n**Direction.** The list view needs no run bodies (summaries live on the row), or reads them only for the one automation asked for; the per-run reads go through batched gets, never one request per run. Indexes over scans; no arbitrary caps. Acceptance: procedures list on a site with 7 automations and ~100 runs answers well inside the function limit, with a test that counts the requests the overview makes.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-b7cebe53-5d4f-4ad4-b67c-d7afb6eb6fa6",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T23:53:50.572966Z",
+  "updated_at": "2026-12-10T23:53:50.573049Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

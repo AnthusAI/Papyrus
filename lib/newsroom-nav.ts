@@ -1,0 +1,39 @@
+import { newsroomHref, toPublicNewsroomPath } from "./newsroom-base-path";
+import { getContentItemName } from "./site-brand";
+
+export type NewsroomNavTabId =
+  | "articles"
+  | "messages"
+  | "assignments"
+  | "references"
+  | "topics"
+  | "concepts"
+  | "administration"
+  | "search"
+  | "desks";
+
+export type NewsroomNavItem = {
+  id: NewsroomNavTabId;
+  label: string;
+  detail: string;
+  href: string;
+};
+
+export const NEWSROOM_OPS_NAV: NewsroomNavItem[] = [
+  { id: "articles", label: getContentItemName().plural, detail: "Drafts & published", href: newsroomHref("articles") },
+  { id: "assignments", label: "Assignments", detail: "Work queue", href: newsroomHref("assignments") },
+  { id: "references", label: "References", detail: "Knowledge base", href: newsroomHref("references") },
+  { id: "messages", label: "Messages", detail: "Forum", href: newsroomHref("messages") },
+  { id: "topics", label: "Topics", detail: "Taxonomy", href: newsroomHref("topics") },
+  { id: "concepts", label: "Concept wiki", detail: "Knowledge graph", href: newsroomHref("concepts") },
+  { id: "search", label: "Search", detail: "Knowledge base", href: newsroomHref("search") },
+  { id: "administration", label: "Administration", detail: "Users & policies", href: newsroomHref("administration") },
+];
+
+export function getNewsroomNavHref(href: string, demo?: boolean): string {
+  const path = toPublicNewsroomPath(href);
+  if (!demo) return path;
+  const url = new URL(path, "http://localhost");
+  url.searchParams.set("demo", "1");
+  return `${url.pathname}${url.search}`;
+}

@@ -1,0 +1,40 @@
+{
+  "id": "PPY-fe0c05de-f2c4-4de3-983f-5b677eff9309",
+  "title": "Lambda environment over 4 KB: content-actions failed Shipped's 6.1.2 deploy",
+  "description": "Root cause: Shipped's production deploy of Papyrus 6.1.2 (Amplify job 142, backend build) failed with 'Lambda was unable to configure your environment variables ... exceeded the 4KB limit. Measured size: 4176 bytes' on data/papyrus-content-actions; the stack rolled back. Between 5.170.0 and 6.1.2 content-actions gained PAPYRUS_PRIVATE_SOURCE_TABLES (a JSON list of six {model, full generated table name} pairs, ~470 bytes deployed), PAPYRUS_STORY_ACTIVITY_TABLE, PAPYRUS_STORY_RELATION_TABLE, PAPYRUS_ITEM_TABLE_ARN and the CURATION_*_CLIENT_ID variables, on top of Shipped's existing PAPYRUS_READER_SNAPSHOT_SETTINGS (a 589-byte JSON copy of the reader-steering config). Nothing checked the size before deploy.\n\nFix (branch fix/lambda-env-budget): structured settings leave the environment. (1) The content-actions bundle gets papyrus_settings.json, generated at synth: each plugin's new contentActionsSettings under plugins.<name> (reader-steering snapshot settings) and publication.livePrefixes (was PAPYRUS_HTML_LIVE_PREFIXES, 278 bytes on MoM); read by papyrus_content/bundled_settings.py. (2) PAPYRUS_PRIVATE_SOURCE_TABLES becomes PAPYRUS_PRIVATE_SOURCE_MODELS (comma-separated model names); the handler derives the model from the stream ARN's table name (<Model>-<apiId>-NONE). (3) amplify/lambda-environment-budget.ts: a synth-time validation fails the build when any function's environment (rendered, incl. Amplify property overrides) is over 3,500 bytes, naming each variable and its size; deploy-time values are estimated per kind (ARN 160, URL/queue 130, name 90, model table name 50), calibrated so Shipped 6.1.2 estimates 4,310 vs 4,176 measured.\n\nEstimated content-actions sizes 6.1.2 -> fix: Shipped 4310 -> 3287, MoM 3508 -> 3230, TI 2778 -> 2344, Distinctive 2641 -> 2207. Gherkin: features_backend/platform/lambda-environment-budget.feature.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c545fde3-8727-4e3e-9ea4-075b111743a1",
+      "author": "home",
+      "text": "Merged to develop: PR #2392 (branch fix/lambda-env-budget, merge d9ecfdf39), 2026-12-10 8:53 AM ET, all checks green (ts, python, consumer-site-build, smoke). Verification: each site's real config synthesized on 6.1.2 and on this change (no bundling): content-actions estimated Shipped 4310->3287, MoM 3508->3230, TI 2778->2344, Distinctive 2641->2207; no other function over 2,600. Full papyrus-infra backend-synth of Shipped/TI/Distinctive on 6.1.2 matched the harness. features_backend/platform/lambda-environment-budget.feature 4/4 locally. Release: in develop->main PR #2395.",
+      "created_at": "2026-12-10T13:54:14.643101Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "0d80e8c4-c497-4d7b-a839-ba0336778847",
+      "author": "home",
+      "text": "Released in Papyrus 6.3.0 (tag v6.3.0, npm @anthusai/papyrus 6.3.0 published 9:55 AM ET; release PR #2395 merged 9:16 AM ET; the run for that merge skipped publishing because main had moved on, and the next Release run published 6.3.0 with this fix). Sites: bump to 6.3.0, not 6.1.2/6.2.0.",
+      "created_at": "2026-12-10T14:56:25.315800Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T13:34:31.007943Z",
+  "updated_at": "2026-12-10T14:56:25.773423Z",
+  "closed_at": "2026-12-10T14:56:25.773023Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,57 @@
+{
+  "id": "PPY-e9f21f4f-5ddd-4b18-9d60-6869f024107a",
+  "title": "Runs that pass their timeout must fail, whoever started them",
+  "description": "Item 4. Probe run 4c2126f9 stayed started for 20.6 hours against an 840-second timeout. PPY-c2763e (closed) made the router close router-started runs after timeout + grace + settling delivery, at the router's next sweep. Gap: runs with no router trigger row and rows only closed at a sweep.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0dd46f58-0233-42f6-87ec-19de4a02f56e",
+      "author": "home",
+      "text": "Root cause: PPY-c2763e's closing reads only a monitor's TRIGGER# rows, at the monitor's sweep (4c2126f9 was closed 20.6 h after it started because that was the first sweep after release). MANUAL# (Run now) and STAGE# (Stage Bot: Distinctive's fact-check and copy-edit) rows were never closed. Fix PR #2571 reads all three. Remaining: runs with no row in the monitor's partition (schedule ticks, agent-definition change wakes) and the sweep cadence; needs a design choice.",
+      "created_at": "2026-12-12T06:46:23.509493Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    },
+    {
+      "id": "281e145f-bdef-450c-904d-981bc61f91aa",
+      "author": "home",
+      "text": "DESIGN CHOICE for Ryan: runs with no row in the monitor partition (schedule ticks, agent-definition change wakes) are never closed when they pass their timeout. PR #2571 covers TRIGGER#, MANUAL# and STAGE# rows only, at the monitor's sweep.\nOption A: the runner closes expired runs itself. On each wake it starts, it queries the ProcedureRun status index (listProcedureRunsByStatusAndRequestedAt, status started) for runs past timeout + grace + settling delivery and records them failed/unknown/expired through run_settle.settle_expired. No new infrastructure, indexed read, covers every kind of run; but only runs when some wake starts, so a quiet site leaves a dead run showing started.\nOption B: one-shot timer per run. At start the runner schedules an EventBridge Scheduler entry (the follow-up timer mechanism continuations already use) for startedAt + expiry that sends the settle wake. Exact timing and covers every run; costs one schedule per run and a stack/IAM change (needs a release).\nOption C: add run expiry to the daily operations-hygiene wake (the overdue recover path). Smallest, but up to 24 h late.\nRecommendation: A now (cheap, no stack change, closes the gap for all runs the next time anything runs, and slots free for the next deferred item), and B only if Ryan wants exact-time failure on quiet sites. I have not built any of them.",
+      "created_at": "2026-12-12T06:47:08.294300Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    },
+    {
+      "id": "7620d444-0b7e-4a10-9424-95f9d39402e0",
+      "author": "home",
+      "text": "Partly done: PR #2571 (merge 36b450c82), merged to develop: the router closes TRIGGER#, MANUAL# and STAGE# runs past their time. Left: runs with no row in the monitor partition (schedule ticks, agent-definition wakes); Ryan's design choice A, B or C is pending.",
+      "created_at": "2026-12-12T14:58:43.622125Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-12T06:24:51.856150Z",
+  "updated_at": "2026-12-12T14:58:43.622473Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "distinctive-automated-newsroom lead"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

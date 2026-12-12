@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "628520e1-b93c-406d-a607-e7e9d293270f",
+  "issue_id": "PPY-22a56610-0357-4256-8f93-0cf65b2c6792",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T16:32:42.689Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Commenting on a Reference accepts it (like rating does)",
+    "description": "Ryan, 2026-12-10: setting a quality rating on a Reference or commenting on it should make it approved; a rating on a not-approved Reference makes no sense. Rating already accepts (docs/mcp.md; reference-curation-grammar.feature, cli-delegated-curation-signed-in.feature), with the 12-09 rule that a person's rejection wins over an agent's star. Commenting: no comment action on References found in the CLI; check whether console Conversations attach to References. Wherever Reference comments exist, a comment by a person accepts a pending, archived or machine-rejected Reference, and an agent's comment doesn't override a person's rejection. Filed open on purpose to limit WIP.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

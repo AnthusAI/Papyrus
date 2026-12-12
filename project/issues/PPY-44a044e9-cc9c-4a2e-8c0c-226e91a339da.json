@@ -1,0 +1,35 @@
+{
+  "id": "PPY-44a044e9-cc9c-4a2e-8c0c-226e91a339da",
+  "title": "Design systems in the native (Claude design system) layout, with a guide, and role-colour checks for calm figures",
+  "description": "Follows PPY-74ef89. Papyrus reads a design system folder in the native layout a Claude design system artifact keeps (design-system.json, tokens.json, figures.json, README.md brand book, components/NAME/README.md guidelines, fonts, examples), publishes every text file and keeps the brand book and guidelines as the design system's guide (papyrus figures show-design-system --guide). General figure rules change: the focal mark is a tinted highlight with a focal-mark outline, never an inverted tile; a figure's ground must stand out from the page (new page role, 1.08:1); no pure white or black. Required roles gain page and focal-mark. Spec: features_backend/guidelines/design-system-native-layout.feature.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-6326a5fe-7a39-4179-b123-017e93ee6db2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "b8e6f5f9-23c8-439c-84e8-eafd1a88d695",
+      "author": "unknown",
+      "text": "Branch feature/PPY-44a044-design-system-native-layout, PR https://github.com/AnthusAI/Papyrus/pull/2436 (to develop). Verified: pytest figures 103 passed; pytest -k figure/design/grammar/registry/guide/editorial_context/staff/command/docs 2096 passed; behave design-system-native-layout (7 new), design-system-records, stories/figures, mcp-visual-commands, cli-operator-session-grammar all pass; full behave failures identical to origin/develop in this sandbox. Site side: AnthusAI/Machines-on-Machines#498 (draft, waits for this release and a pin bump). Not merged, not released.",
+      "created_at": "2026-12-10T20:04:51.338004Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "41cd7094-f8ec-4313-905c-7495bbdd9de7",
+      "author": "unknown",
+      "text": "Merged: PR #2436 (merge 220a1cb3) into develop; released in v6.7.0 (release PR #2450). Site side: Machines-on-Machines#498 merged and released; its design system is published. Per-site forks published the same way: Anthus, Distinctive Mark, Shipped (CI publish job) and DataParade (manual publish, version 1). p.apyr.us carries the fork and publish job too; it publishes once that site is on Papyrus 6.7 or later (p.apyr.us#124, handled by the Papyrus implementation thread).",
+      "created_at": "2026-12-11T20:17:13.374134Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T19:47:18.461053Z",
+  "updated_at": "2026-12-11T20:17:13.901228Z",
+  "closed_at": "2026-12-11T20:17:13.900955Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

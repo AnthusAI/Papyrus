@@ -1,0 +1,42 @@
+{
+  "id": "PPY-0eed16fa-74a5-48ef-9598-0f5b1ac86f6c",
+  "title": "9. Privacy scenario for prominence (core)",
+  "description": "No public data file, Markdown twin, llms.txt or feed carries a tier, star value or dwell window; markup carries layout names only.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-3c4b6813-1c71-465e-9a5e-dcc6fc0e9574",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "e63184fe-6a66-481d-bf29-b54d74ddb7a4",
+      "author": "home",
+      "text": "home: PR 2345 on AnthusAI/Papyrus: scenarios in story-prominence-pages.feature and standard-story-star-ranking.feature check no data file, Markdown twin, llms.txt, feed or sitemap carries a tier, star value or dwell. Left in_progress until merged.",
+      "created_at": "2026-12-09T16:26:49.542973Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "6bb0480e-5ba1-4718-9775-f81e52693220",
+      "author": "home",
+      "text": "Merged in #2345 and released in Papyrus 5.182.0, live on MoM since 2026-12-09 2:22 PM Eastern (job 213). MoM's pages adopt it in MoM #476 (tasks 10-12).",
+      "created_at": "2026-12-09T22:36:49.102910Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "6d122658-8b68-44a2-986b-0fe421749052",
+      "author": "home",
+      "text": "Correction 2026-12-09: closed in error. #2345 merged to develop at 11:28 AM but Papyrus 5.182.0 was cut from the release merged at 10:36 AM, so this is NOT released yet (git tag --contains shows no tag). It ships in the next Papyrus release, with MoM #476.",
+      "created_at": "2026-12-09T22:53:16.185901Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T15:52:03.717582Z",
+  "updated_at": "2026-12-09T22:53:16.186108Z",
+  "closed_at": "2026-12-09T22:36:49.225465Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

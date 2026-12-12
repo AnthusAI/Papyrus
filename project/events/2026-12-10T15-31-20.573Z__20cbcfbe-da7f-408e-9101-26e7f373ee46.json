@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "20cbcfbe-da7f-408e-9101-26e7f373ee46",
+  "issue_id": "PPY-03519170-4983-438d-a7c9-647b2cafd748",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-10T15:31:20.573Z",
+  "actor_id": "ryan",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Show illustration changes with public credit and approval in the spime",
+        "to": "Label image changes in the spime and show recorded upload attribution"
+      }
+    }
+  }
+}

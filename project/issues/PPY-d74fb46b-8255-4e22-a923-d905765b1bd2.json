@@ -1,0 +1,126 @@
+{
+  "id": "PPY-d74fb46b-8255-4e22-a923-d905765b1bd2",
+  "title": "Data Parade hosted newsroom and article front end",
+  "description": "Approved by Ryan 2026-10-21. A hosted Papyrus newsroom for Data Parade (focus: technology for shifting privacy and security left) plus a public front-end stub at dataparade.anth.us that carries only articles (and maybe posts). Domain lives in infra/site.json and may move to a dataparade.io host later. Repo DataParade-io/DataParade-newsroom (private). Hosting in papyrus-production 712236451410, Amplify app d35q7zv4zad2we (dataparade-cms), stack amplify-app-shell-dataparade-cms, standard app shell, Papyrus 5.12.0. Styled from the dataparade.io landing site tokens, fonts and logo (newsroom via Kanbus refined-newsprint token overrides; front end via web/css/site-theme.css). Data Parade is a pending output of the shared relevance Cyclotron (PPY-3212f1, PPY-2d77c8). Out of scope: plugging the stub into the main dataparade.io app; changing that app.",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "0ece06f9-f657-427b-8567-1f96d54342bf",
+      "author": "home",
+      "text": "Scope change (Ryan, 2026-10-21, DataParade.anth.us implementation thread): the articles will also be served at dataparade.io/posts by mounting the projection on the dataparade.io CloudFront, so publishing never needs a dataparade.io redeploy. Papyrus side: epic PPY-116551 (urls.basePath, PPY-f8da7a). Data Parade side: PPY-be0f8d (serve under /posts), PPY-b63c46 (mount on dataparade.io, landing reads /posts/_data/latest.json), PPY-e19725 (move the five landing posts). Deploying dataparade.anth.us for testing is in scope; a dataparade.io deploy needs its owner's go-ahead.",
+      "created_at": "2026-10-21T20:30:59.688381Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "DataParade.anth.us implementation"
+      }
+    },
+    {
+      "id": "16c706b0-d916-49d7-bd34-69f3e84fa955",
+      "author": "home",
+      "text": "2026-10-21: Ryan's Google account added to the admin Cognito group of the Data Parade user pool (us-east-1_ewYJ5H4M2) at his request; the five landing posts are now published newsroom articles at dataparade.anth.us/posts.",
+      "created_at": "2026-10-21T22:27:01.526032Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "DataParade.anth.us implementation"
+      }
+    },
+    {
+      "id": "888371c9-3f93-404e-b971-7e6883d1a706",
+      "author": "home",
+      "text": "2026-10-22: starter publication doctrine saved at Ryan's request (papyrus sections doctrine set, dry run first): item-editorial-doctrine-mission-v1 (3 paragraphs, opening with Ryan's sentence) and item-editorial-doctrine-policy-v1 (6 paragraphs: show the work, say what was not tested, deterministic where it counts, ground claims in the system, failures are material, plain language), drawn from dataparade.io and the five posts. Editorial check on the-diagram-is-a-projection: rules ran (108 detectors), classifier ran with 0 detectors (no policy has a classifier question yet), section skipped (no section configuration).",
+      "created_at": "2026-10-22T10:30:43.594328Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "DataParade.anth.us implementation"
+      }
+    },
+    {
+      "id": "f3ebc7e3-0e19-4106-b889-a165ed1bade9",
+      "author": "home",
+      "text": "Board reconciliation 2026-10-22 (live checks 10:30-10:45Z). Mostly done. Live: https://dataparade.anth.us/ 200, /posts/ 200, https://dataparade.io/posts/ 200 and /posts/_data/latest.json 200. Eight child tasks closed. Doctrine (mission and policy) saved 2026-10-22. Remaining: cad5f6 (binding into monitoring and the shared relevance Cyclotron), blocked on Ryan.",
+      "created_at": "2026-10-22T10:45:27.615420Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "874c6d44-a652-4d5b-ae25-eaa2273d4286",
+      "author": "home",
+      "text": "2026-10-22: six judgment policies loaded (Ryan approved the wording from his doc 'Data Parade accepted references'): pack dataparade-judgments 1.1.0 via papyrus editorial policies add (Papyrus 5.23.0, IAM, --actor ryan-approved), all six created at version 1; a second dry run changes nothing; 30 policies total. Judgment lane still does not run: the Amplify app d35q7zv4zad2we has no TYPESAFE_API_KEY or OPENAI_API_KEY secret (only the Google sign-in pair), so the check reports the classifier lane 'unavailable: no decision model is configured'. Ryan to add both secrets on the main branch; then rerun checkItemVersion.",
+      "created_at": "2026-10-22T11:51:14.875760Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "DataParade.anth.us implementation"
+      }
+    },
+    {
+      "id": "b368c709-175c-4e29-abcf-7da2474cbfcb",
+      "author": "home",
+      "text": "2026-10-22 12:14Z: judgment lane runs on Data Parade. The editorial-checks function picked up the shared TYPESAFE_API_KEY/OPENAI_API_KEY (copied by the Papyrus session) on a cold start. Check on the-diagram-is-a-projection: classifier ran (6 detectors), rules ran (108), section skipped. Findings: dp-enforced-measured-or-model violation (warn, p 0.72); dp-checkable-property for review (info, p 0.51).",
+      "created_at": "2026-10-22T12:14:40.478077Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "DataParade.anth.us implementation"
+      }
+    },
+    {
+      "id": "dee96690-a313-405f-9979-1b70a6eb966f",
+      "author": "home",
+      "text": "2026-10-23 stopping point (throttle): live are the articles at dataparade.io/posts, editorial checks with the six judgment questions, the edge 404 and /api pass-through, and the orientation docs and npm test (#16/#17). Open: PPY-41ac86 GA4 with consent (blocked on Ryan's consent choice; branch feature/articles-ga4, draft PR); PPY-cad5f6 (blocked, Cyclotron classifier data-parade-relevance pending). DataParade-io/dataparade#85 is live but still awaits review and merge there. First step on resume: Ryan's consent choice, then merge and deploy feature/articles-ga4 and verify gtag, consent order, banner and Cookie settings live on dataparade.io/posts.",
+      "created_at": "2026-10-23T13:24:55.084246Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "DataParade.anth.us implementation"
+      }
+    },
+    {
+      "id": "01167817-f2d1-42c7-8747-a9151c5048ea",
+      "author": "claude",
+      "text": "Moved back from in progress in the sweep: no child is in progress and no activity since 2026-10-23; paused.",
+      "created_at": "2026-11-20T13:52:20.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "59696023-afa8-4cfc-bfb9-6e1430a99166",
+      "author": "claude",
+      "text": "Back in progress: it has real partial work (some child records shipped and others remain); the earlier pause was wrong.",
+      "created_at": "2026-11-20T14:08:03.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "1c6d77ce-b3cc-4e5a-ae57-56a20349aaf1",
+      "author": "claude",
+      "text": "Moved to open: no merged pull request, no branch and nobody working on it.",
+      "created_at": "2026-11-20T14:10:14.000000Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-21T16:54:14.133658Z",
+  "updated_at": "2026-11-20T14:10:14.000000Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Sonnet 5.5",
+    "name": "dataparade-newsroom"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

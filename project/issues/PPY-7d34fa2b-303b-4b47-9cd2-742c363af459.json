@@ -1,0 +1,35 @@
+{
+  "id": "PPY-7d34fa2b-303b-4b47-9cd2-742c363af459",
+  "title": "Story cards use the Night image when a figure has a Day and Night pair",
+  "description": "Reported by Ryan through the Machines on Machines session, 2026-11-04: story cards take one image, so a figure with a Day and Night pair shows the Day image in Night, and bright white figures appear on the dark home page. Cards should show the Night version when one exists and the reader is in Night. Shared across all sites through the listing include and card rendering. Needs screenshots in both themes.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2f6f2873-5505-414f-9bee-38659c8c243c",
+      "author": "home",
+      "text": "Done on develop: PR #1212 (edb829b83) cards show the Night picture when a figure has a Day and Night pair.",
+      "created_at": "2026-12-08T21:20:31.834601Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8200a6c3-1fab-404c-9336-6a6faf399d8b",
+      "author": "home",
+      "text": "Done on develop: PR #1212 (edb829b83) cards show the Night picture when a figure has a Day and Night pair.",
+      "created_at": "2026-12-08T21:20:48.781120Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-05T00:59:51.041076Z",
+  "updated_at": "2026-12-08T21:20:48.781340Z",
+  "closed_at": "2026-12-08T21:20:31.950561Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

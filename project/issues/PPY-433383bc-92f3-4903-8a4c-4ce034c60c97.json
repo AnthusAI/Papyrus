@@ -1,0 +1,49 @@
+{
+  "id": "PPY-433383bc-92f3-4903-8a4c-4ce034c60c97",
+  "title": "One procedure run contract across Lambda, Fargate and local-pod runtimes (L)",
+  "description": "Define one run contract that every procedure run follows, whatever the trigger and wherever it runs: load the published version, record the run, execute, write back. This replaces the four paths (CLI cloud-source fetch, assignment-action key dispatch, runner Lambda, Fargate construct from PPY-dca7cd).\n\nScope:\n- The shared contract, with three runtimes: the papyrus-procedure-runner Lambda (default); Fargate for procedures marked long or heavy; local pod (the local-pod runtime is built in PPY-93faf2).\n- A per-procedure runtime field (lambda | container | local) on the definition, defaulting to lambda.\n- The Fargate runtime reuses the Step Functions + Fargate construct from PPY-dca7cd, driven by the contract.\n- Guardrails in the contract: a cost estimate per run; the projection lease for anything touching pages, and never reconcile; failure before projection leaves the site unchanged; idempotency keys and a run record.\n- Retire amplify/functions/assignment-action's fixed key dispatch; its kinds run through the contract.\n- The knowledge pipeline is expressed as a container-runtime automation (stale-checkout guard and projection-deletion guard preserved). PPY-dca7cd remains blocked on Ryan's approval to run it in AWS.\n- The trend-story pipeline (PPY-fb4dfa) uses the contract instead of its own runner.\n\nAcceptance criteria:\n- The same procedure runs unchanged on the Lambda and container runtimes and records the same ProcedureRun shape.\n- A deliberate failure on each runtime stops before projection and leaves the site unchanged.\n- assignment-action no longer dispatches by fixed key.\n- CDK assertions for the container runtime; one example automation configured but disabled.\n- Gherkin specs (narrative, complete) required.\n\nDepends on PPY-1b2edd.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-9ff95ba9-0007-412d-9901-7a5c397a69bd",
+  "labels": [
+    "size-L"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-1b2edd12-5a13-4a0a-aff6-5208cb8acfa3",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-70c6e83d-5edc-4d18-802d-d582af9838da",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "691a9a79-2666-423e-a4d0-9b70a9c219d6",
+      "author": "home",
+      "text": "Findings from the local-run exercise (2026-10-23): there is no readiness check, so add 'papyrus knowledge status' to report a site's knowledge config, accepted-reference counts, state location and pins. Site discovery is awkward: AppSync ids live only in nested stacks or the amplify:app-id tag, so add a site registry. The SDK's SSO refresh fails, so export CLI credentials. Ideas dedupe memory and the run ledger are local only. TI isn't ready for a knowledge run: it has no vocabulary, beats or wiki config and only 11 accepted references.",
+      "created_at": "2026-10-23T12:21:50.007379Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a26b6c72-21ed-4fa2-a5bc-bc3c37a9d8df",
+      "author": "home",
+      "text": "Always-on agent standard: the contract's idempotency key and run record are PPY-f58445 and PPY-70c6e8; the default executor is the Lambda runner fed by the wake queue (PPY-567bf9); the container executor is used by the knowledge run (PPY-d9d78a). Local pods run no unattended agents under the standard.",
+      "created_at": "2026-11-16T22:46:06.521929Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-23T05:53:02.372148Z",
+  "updated_at": "2026-11-16T22:46:06.823456Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

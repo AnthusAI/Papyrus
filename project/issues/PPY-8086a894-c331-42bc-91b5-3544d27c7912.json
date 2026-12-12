@@ -1,0 +1,42 @@
+{
+  "id": "PPY-8086a894-c331-42bc-91b5-3544d27c7912",
+  "title": "Drafted X link falls back to a guessed address when the sitemap lacks the Story, and the Delivery stays blocked",
+  "description": "Seen live on Machines on Machines, 2026-12-11 (read-only check, PPY-09ee86 pass). The 4-star Post \"Yoshua Bengio: today's AI has a motive to escape our control, and soon could have the means\" (lineage content-item-a-superintelligence-could-talk-a-whole-country-out-of-switch-65a18b5590322b67) was drafted at 11:25 UTC on its page_live wake with the link https://machines-on-machines.anth.us/ai-safety/yoshua-bengio-ai-motive-to-escape-control.html. Its real address is /posts/yoshua-bengio-ai-motive-to-escape-control/. At send the link guard refused it correctly (\"the post URL is not the Story's canonical published URL\"), and `papyrus announcements blocked list` shows it waiting until the Story, the words or the site address change. Nothing will change, so the Story is never announced.\n\nCause: `public_paths.published_path` (used by `eligibility.load_story` while drafting) returns the address rebuilt from front matter (`item_path(section, slug, ITEM_URL_STYLE)`) when the sitemap does not list the Story yet: a Story just made live, or a sitemap cached for up to 10 minutes (`CACHE_SECONDS = 600`) in a warm function. The rebuilt address cannot be right on MoM: its Posts live under /posts/, which `item_path` cannot produce. This is a fallback the standing rule forbids.\n\nFix shape: drafting resolves the address the way the send-time guard does (`canonical_published_path`: the sitemap, by public id first, no guess). When the sitemap does not yet list the Story, the draft waits (a wait with a retry time, not a block), and a fresh sitemap is read before giving up on a cached one. Then unblock the Bengio Delivery by redrafting it (a person decides whether it still goes).\n\nGherkin: a Story drafted before the sitemap lists it is drafted once the sitemap does, with the canonical link; a cached sitemap that lacks the Story is read again; no draft ever carries an address the sitemap does not list.",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [
+    "announcements"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "9920f6c9-b61e-4fe5-b99c-0b62fd4386d4",
+      "author": "home",
+      "text": "Fix in progress on branch fix/PPY-8086a8-draft-link-address: drafting names the Story's page from the site's urls settings (SITE_URLS_JSON from projection.json, held to the projector's answer by story_address_test.py); no address means nothing is drafted and the wake says why. The stuck Delivery is not touched.",
+      "created_at": "2026-12-12T09:08:39.514630Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "69160f68-0083-4593-936e-24f8e2d19c96",
+      "author": "home",
+      "text": "Fix merged to develop in PR #2597 (merge 8e8c8b3bb; commit 28d53d5d7, not yet released): X post links come from the site's URL settings, never a guessed address. Left: after release, redraft the stuck Bengio Delivery (a person decides whether it still goes), and confirm the wait-with-retry behaviour when no address is known.",
+      "created_at": "2026-12-12T14:58:42.876202Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T20:44:19.575656Z",
+  "updated_at": "2026-12-12T14:58:42.876517Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus",
+    "name": "PPY-09ee86 owner"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

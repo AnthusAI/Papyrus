@@ -1,0 +1,61 @@
+{
+  "id": "PPY-865e8323-0e33-42e8-ada4-f24d5a67c231",
+  "title": "Wake contract and run outcomes",
+  "description": "Every run of every agent has the same shape: a wake comes in with a key, a short run happens, and one of five outcomes is recorded (acted, nothing, asked, failed, unknown). The run record (`ProcedureRun`) is extended; no new table. Done when every run on every site carries a wake key and an outcome, an interrupted run shows as Outcome unknown and is settled without doing the work twice, and run bodies are in S3.\n\n**Design:** `docs/design/always-on-agents-architecture.md`. Companion: `docs/design/announcement-delivery-design.md`.\n\n**Acceptance for the epic:** every child is closed with its acceptance criteria met; Gherkin specs (narrative, complete) for every behaviour change; nothing created by hand in AWS.",
+  "type": "epic",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "labels": [
+    "always-on-agents"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "2678c510-a057-407f-9ecf-6c9b7ee489e5",
+      "author": "claude",
+      "text": "Back in progress: run outcomes work under the always-on agents initiative is live.",
+      "created_at": "2026-11-20T14:19:17Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "cec8789e-8393-4c71-b40d-39669150db04",
+      "author": "ryan",
+      "text": "Back to open 2026-11-22: no task under it is in progress; it closes when its open tasks do.",
+      "created_at": "2026-11-22T04:38:11.082293Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "claude"
+      }
+    },
+    {
+      "id": "3e278256-a406-43c9-82d5-25aa7497d565",
+      "author": "ryan",
+      "text": "Back to in progress 2026-11-22 (Ryan): it is partly done and the work continues; moving it to open only changed how the board looked.",
+      "created_at": "2026-11-22T16:17:50.589279Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "claude"
+      }
+    },
+    {
+      "id": "21bbdc87-b43a-40ea-8011-72c528ab5f7c",
+      "author": "home",
+      "text": "Closed on Ryan's say-so 2026-12-06: all ten children closed.",
+      "created_at": "2026-12-06T22:10:29.063154Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-16T22:42:23.672208Z",
+  "updated_at": "2026-12-06T22:10:29.228825Z",
+  "closed_at": "2026-12-06T22:10:29.228770Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

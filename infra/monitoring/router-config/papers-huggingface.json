@@ -1,0 +1,44 @@
+{
+  "cyclotron": {
+    "accountId": "${Ssm:/papyrus/monitoring/cyclotron/account-id}",
+    "bindingRevision": "5",
+    "endpoint": "${Ssm:/papyrus/monitoring/cyclotron/endpoint}",
+    "maxRequestsPerSecond": 1000,
+    "pollSeconds": 150,
+    "roleArn": "${CyclotronInvokerRoleArn}",
+    "runId": "${Ssm:/papyrus/monitoring/cyclotron/run-id}"
+  },
+  "decisions": "cyclotron",
+  "enabled": true,
+  "mode": "live",
+  "postSinceHours": 48,
+  "publications": [
+    {
+      "appsyncEndpoint": "${AppSyncEndpoint:MachinesOnMachines}",
+      "corpusId": "knowledge-corpus-ai-ml-research",
+      "monitorStories": {
+        "storageBucketName": "amplify-d260vp72hqglnc-ma-papyrusmediabucket0dab24-uow8zgyn0ttn",
+        "vectorIndexArn": "arn:aws:s3vectors:us-east-1:${AccountId}:bucket/amplify-d260vp72hqglnc-ma-papyrusknowledgevectorbu-ki1ewwc0rnpr/index/papyrus-knowledge-machines-on-machines"
+      },
+      "publicationId": "machines-on-machines",
+      "researchAssignments": {
+        "enabled": true
+      },
+      "site": "machines-on-machines.anth.us",
+      "tenantId": "machines-on-machines"
+    },
+    {
+      "appsyncEndpoint": "${AppSyncEndpoint:Shipped}",
+      "corpusId": "knowledge-corpus-shipped",
+      "criteriaSince": "4",
+      "monitorStories": {
+        "storageBucketName": "amplify-dkycd9pntgo6d-mai-papyrusmediabucket0dab24-nari6bccwvpf",
+        "vectorIndexArn": "arn:aws:s3vectors:us-east-1:${AccountId}:bucket/amplify-dkycd9pntgo6d-mai-papyrusknowledgevectorbu-pfhixotw1soz/index/papyrus-knowledge-shipped"
+      },
+      "publicationId": "shipped",
+      "site": "shipped.anth.us",
+      "siteBucket": "amplify-dkycd9pntgo6d-mai-papyrusmediabucket0dab24-nari6bccwvpf",
+      "tenantId": "shipped"
+    }
+  ]
+}

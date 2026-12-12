@@ -1,0 +1,33 @@
+{
+  "id": "PPY-95924d17-80de-4619-8f00-0513eeee89c7",
+  "title": "Tactus tools for a site's cataloging procedure (Shipped release catalog)",
+  "description": "Shipped's release catalog (ship-500224) turns each accepted Reference into a Release Story or into evidence on the Release it is about. The procedure needs: papyrus_create_story with a Story type (types are site data); a read of one Reference; a lookup of a Story by slug in any stage (dedupe on the identity slug, drafts included); the knowledge base's Stories for a Reference; and a rating suggestion under the gate (ratings_suggest, propose). Spec: features_backend/agents/catalog-procedure-tools.feature.\n\nAcceptance: the feature passes; every new tool is classified for the gate; the suggest tool is refused at observe and writes nothing.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "e480354a-ba13-4431-9d8a-f4b8ebe59e98",
+      "author": "home",
+      "text": "Merged to develop in PR 2489 (412e03e). Shipped's release catalog procedure (Shipped PR 186) uses these tools; Shipped's pin must reach the release that carries them.",
+      "created_at": "2026-12-11T14:33:15.037885Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T13:03:11.974123Z",
+  "updated_at": "2026-12-11T14:33:16.191926Z",
+  "closed_at": "2026-12-11T14:33:16.191245Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "shipped-release-catalog"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,239 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Papyrus procedure runner (PPY-a2b94e): one container Lambda, with Tactus installed, that runs a
+  newsroom's published Tactus procedure for one request and records the ProcedureRun in that newsroom.
+  It is the consumer of every site's wake queue (PPY-567bf9): the monitoring router, Run now, the story-stage triggers and translate-on-publish
+  start it by putting a wake on the site's queue (PPY-9a79b5 for the router's procedureTriggers).
+  See docs/procedure-runner.md.
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: The runner image, by digest. The release builds it from this commit (infra/procedures/build_image.py) and passes it; nobody builds or pushes by hand.
+  NewsroomApiIds:
+    Type: CommaDelimitedList
+    Description: >-
+      The AppSync API ids of the newsroom backends in this account whose procedures this runner may run, comma-separated. Never written in a
+      template: Papyrus's release joins the papyrus-monitoring stack's ApiId outputs; a deployment account's pipeline discovers the API of each
+      of its sites (account_discovery.py, appsync.amplifyBranchApis).
+  MonitoringTableName:
+    Type: String
+    Description: The monitoring table, where the runner records each triggered run's outcome on its TRIGGER# row.
+  ReservedConcurrency:
+    Type: Number
+    Default: 0
+    Description: >-
+      At most this many procedures run at once. 0 (the default) leaves it unreserved, for accounts whose
+      Lambda concurrency quota is too low to reserve any (papyrus-production).
+
+Conditions:
+  ReserveConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
+
+Rules:
+  EveryNewsroomApiIdIsNamed:
+    Assertions:
+      - Assert: !Not [!Contains [!Ref NewsroomApiIds, ""]]
+        AssertDescription: NewsroomApiIds must name at least one API id and hold no empty entry.
+
+Resources:
+  RunnerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      Tags:
+        - { Key: "anthus:account", Value: shared }
+        - { Key: "anthus:app", Value: papyrus }
+        - { Key: "anthus:cost-key", Value: shared/papyrus/ }
+      LogGroupName: /aws/lambda/papyrus-procedure-runner
+      RetentionInDays: 30
+
+  RunnerDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      Tags:
+        - { Key: "anthus:account", Value: shared }
+        - { Key: "anthus:app", Value: papyrus }
+        - { Key: "anthus:cost-key", Value: shared/papyrus/ }
+      MessageRetentionPeriod: 1209600
+
+  RunnerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Tags:
+        - { Key: "anthus:account", Value: shared }
+        - { Key: "anthus:app", Value: papyrus }
+        - { Key: "anthus:cost-key", Value: shared/papyrus/ }
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+          # The AgentCore runtime (papyrus-agent-runtime stack) runs the same wakes with this same role, so a run has the same grants wherever it runs.
+          - Effect: Allow
+            Principal: {Service: bedrock-agentcore.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+              ArnLike:
+                "aws:SourceArn": !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/papyrus_agent_runtime-*"
+      Policies:
+        - PolicyName: papyrus-procedure-runner
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Logs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "${RunnerLogGroup.Arn}:*"
+              - Sid: AgentRuntimeLogs
+                Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/papyrus_agent_runtime-*"
+              # Which sites run on AgentCore and in which runtime (agentcore_host.py): one parameter the papyrus-agent-runtime stack writes. The runner
+              # reads it and sends a switched site's wake to that runtime, and nothing else of AgentCore.
+              - Sid: AgentRuntimeSwitch
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/agent-runtime/switch"
+              - Sid: RunWakesOnTheAgentRuntime
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/papyrus_agent_runtime-*"
+                  - !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/papyrus_agent_runtime-*/*"
+              - Sid: FailedInvocations
+                Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt RunnerDeadLetterQueue.Arn
+              - Sid: PublicationOpenAiKeys
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/amplify/shared/*/OPENAI_API_KEY"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/amplify/*/*/OPENAI_API_KEY"
+              - Sid: AgentModelKeyParameters
+                Effect: Allow
+                Action: ssm:GetParameter
+                # The model key of runs a site's change feeds start (PPY-8a374e): the parameter a site names in `agents.openAiKeyParameter`, carried on the wake. Each parameter the
+                # runner may read is named here, one ARN each, and nothing else under /papyrus/. The key is a SecureString under the AWS-managed alias/aws/ssm key,
+                # which needs no kms:Decrypt grant. A site that names another parameter is a change to this list, through Git and the release.
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/shipped/openai-api-key"
+              - Sid: SiteAgentPolicyBody
+                Effect: Allow
+                Action: s3:GetObject
+                # The body of a site's agent policy document, read before each run starts (PPY-c8175e). Only that document's objects, in any site's bucket.
+                Resource: !Sub "arn:${AWS::Partition}:s3:::*/tenants/*/site/agents/*"
+              - Sid: ReadWakeQueues
+                Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                # The runner is the consumer of every site's wake queue (PPY-567bf9): one statement for all sites, by the queue name pattern
+                # `papyrus-<site>-agent-wakes.fifo` (amplify/agents/wake-queue.ts). The dead-letter queues do not match it, so the runner cannot read them.
+                Resource: !Sub "arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:papyrus-*-agent-wakes.fifo"
+              - Sid: TriggerOutcomes
+                Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${MonitoringTableName}"
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ["MONITOR#*"]
+              - Sid: StageTriggerRows
+                Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:Query]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${MonitoringTableName}"
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ["MONITOR#*"]
+              - Sid: SpendLedger
+                Effect: Allow
+                Action: [dynamodb:UpdateItem, dynamodb:PutItem, dynamodb:GetItem]
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${MonitoringTableName}"
+                # The one spend ledger (PPY-fa165c): a finished run's cost is added to its site's and its agent's counters, and a marker says the run was counted, in one
+                # transaction (a transaction needs no action of its own: each item is checked as the put or the update it is). Only keys that start with `SPEND#`.
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ["SPEND#*"]
+              - Sid: PutWakes
+                Effect: Allow
+                Action: [sqs:GetQueueUrl, sqs:SendMessage]
+                # After a story-stage run the runner puts the next stage's wake on the same site's queue instead of invoking itself (PPY-567bf9). Send and look up only; no dead-letter queue matches.
+                Resource: !Sub "arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:papyrus-*-agent-wakes.fifo"
+              - Sid: ContinuationTimers
+                Effect: Allow
+                Action: [scheduler:CreateSchedule, scheduler:UpdateSchedule, scheduler:DeleteSchedule]
+                # A run that cannot finish sets one follow-up timer for its next run (PPY-c023ab), and a run that writes a Delivery's release or lock time, or a soft review's deadline,
+                # sets, moves or clears that record's timer (PPY-e2829f, PPY-9b8e59): create, move or delete an entry named follow-up-* in a site's agent-schedules group, nothing else of the scheduler.
+                Resource: !Sub "arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/papyrus-*-agent-schedules/follow-up-*"
+              - Sid: PassSchedulerRole
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/papyrus-*-agent-scheduler"
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: scheduler.amazonaws.com
+              - Sid: SiteBroadcastFunctions
+                Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:papyrus-notifications-broadcast-*"
+              - Sid: PublicationNewsrooms
+                Effect: Allow
+                Action: appsync:GraphQL
+                # The Query and Mutation fields of each API in NewsroomApiIds: the list is joined with the text that ends one ARN and starts the next, then
+                # split, so the resolved list is <api>/types/Query/fields/* and <api>/types/Mutation/fields/* for each id. A Join delimiter cannot hold a
+                # function, so region and account are `*`: an API id is unique, and AppSync takes IAM-signed calls only from its own account, so this grants
+                # exactly the named APIs of this account.
+                Resource: !Split
+                  - ","
+                  - !Join
+                    - ""
+                    - - "arn:aws:appsync:*:*:apis/"
+                      - !Join ["/types/Query/fields/*,arn:aws:appsync:*:*:apis/", !Ref NewsroomApiIds]
+                      - "/types/Query/fields/*,arn:aws:appsync:*:*:apis/"
+                      - !Join ["/types/Mutation/fields/*,arn:aws:appsync:*:*:apis/", !Ref NewsroomApiIds]
+                      - "/types/Mutation/fields/*"
+
+  RunnerFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: RunnerLogGroup
+    Properties:
+      Tags:
+        - { Key: "anthus:account", Value: shared }
+        - { Key: "anthus:app", Value: papyrus }
+        - { Key: "anthus:cost-key", Value: shared/papyrus/ }
+      FunctionName: papyrus-procedure-runner
+      PackageType: Image
+      Code:
+        ImageUri: !Ref ImageUri
+      Architectures: [arm64]
+      MemorySize: 1024   # peak 302 MB over 2,513 runs (2026-11-19 to 12-10); runs wait on model calls, not CPU (PPY-47d8ed)
+      Timeout: 900
+      EphemeralStorage:
+        Size: 2048
+      ReservedConcurrentExecutions: !If [ReserveConcurrency, !Ref ReservedConcurrency, !Ref AWS::NoValue]
+      Role: !GetAtt RunnerRole.Arn
+      DeadLetterConfig:
+        TargetArn: !GetAtt RunnerDeadLetterQueue.Arn
+      Environment:
+        Variables:
+          TRIGGER_TABLE_NAME: !Ref MonitoringTableName
+          # The account and partition a procedure's follow-up timers name (the site's schedule group, scheduler role and wake queue); the site comes from each wake.
+          PAPYRUS_AWS_ACCOUNT_ID: !Ref AWS::AccountId
+          PAPYRUS_AWS_PARTITION: !Ref AWS::Partition
+
+  RunnerInvokeConfig:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref RunnerFunction
+      Qualifier: $LATEST
+      MaximumRetryAttempts: 0
+      MaximumEventAgeInSeconds: 3600
+
+Outputs:
+  RunnerRoleArn:
+    Description: The runner's role, which the AgentCore runtime (papyrus-agent-runtime) also runs as.
+    Value: !GetAtt RunnerRole.Arn
+  RunnerFunctionName:
+    Value: !Ref RunnerFunction
+  RunnerFunctionArn:
+    Value: !GetAtt RunnerFunction.Arn

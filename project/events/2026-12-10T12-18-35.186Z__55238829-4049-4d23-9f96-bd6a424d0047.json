@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "55238829-4049-4d23-9f96-bd6a424d0047",
+  "issue_id": "PPY-3db4e2e7-7fac-4a36-b2da-b239997b8f1d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T12:18:35.186Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Copy MoM's bump, release-pr and backend-synth workflows and rulesets into TI",
+    "description": "bump-papyrus.yml, release-pr.yml, backend-synth.yml, ci shape of deploy.yml with a synth check; repo settings Allow auto-merge and Actions PR creation; rulesets: ci required on main and develop, synth required on main. Gherkin: features/deploy-on-merge.feature extended.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-8f071066-8d31-4cc9-b385-95ae17107422",
+    "labels": [
+      "threat-intelligence"
+    ],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "ti-assessment"
+    }
+  }
+}

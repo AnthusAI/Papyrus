@@ -1,0 +1,48 @@
+{
+  "id": "PPY-8195a4e2-c9b0-4c9c-963e-871a6c6a3b09",
+  "title": "Anth.us knowledge base as a private pod",
+  "description": "Anth.us stays a cloud newsroom. Its knowledge-base repository (46 story folders) becomes a private typed pod that may feed the newsroom: type the finished articles, then first feed into the Anth.us newsroom after the Pilobolus load. Once a record is edited in the newsroom the newsroom owns it. Permanent ids live on the owner's own address.\n\n**Acceptance criteria**\n- The pod passes pod check and loads privately; nothing is published by the load.\n- First feed into the Anth.us newsroom runs after the Pilobolus wiki load.\n- Uses Gherkin features from slices 12 and 13.\n\nDesign: ~/Projects/papyrus-announcement-delivery-design.md. X feed stays OFF. No real email addresses in specs or fixtures. Every behaviour change ships with narrative Gherkin specs.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-a3649276-9382-47de-8155-ed4be27dd791",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-50a7f594-a703-476f-af89-1d013cbfbaa6",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "b4c412dc-59c3-438a-a3c6-b38e20e36ee9",
+      "author": "home",
+      "text": "lead8: not started. The work is in another repository (the Anth.us knowledge base, 46 story folders at ~/Projects/anthus-semantic-knowledge-base), not in Papyrus, so it is outside this worktree's scope; and its acceptance needs a load into the live Anth.us newsroom after the Pilobolus wiki load, which is a live step. What Papyrus now provides for it: papyrus pod check/load for typed notes (merged), and the Announcement/Delivery notes load as history (PR #1723). Question for Ryan: should the typing of the 46 folders be done by an agent in that repository (a pod needs permanent ids and typed front matter per note, committed there), and may the first private load into Anth.us run once the Pilobolus load is done?",
+      "created_at": "2026-11-19T11:58:05.397319Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "bd39b2d1-5d19-4a29-ad79-5f5ffca6515c",
+      "author": "home",
+      "text": "Done. Anth.us KB is a level 1 private pod (KB PR https://github.com/AnthusAI/anthus-semantic-knowledge-base/pull/6, merged, commit 1a9801c). 14 published articles typed papyrus:Article, Plexus added with see_also links; papyrus pod check: level 1, no problems. 28 reviewed LeftBlock exceptions recorded (14 pod permanent ids, 14 Kanbus story paths). Dry run against newsroom.anth.us: 14 created, 0 updated, 0 unchanged, nothing published. Real private load (operator lane): 14 created, 0 updated, 0 unchanged, nothing published.",
+      "created_at": "2026-12-06T17:38:17.066075Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5"
+      }
+    }
+  ],
+  "created_at": "2026-11-16T21:48:38.975488Z",
+  "updated_at": "2026-12-06T17:38:27.231555Z",
+  "closed_at": "2026-12-06T17:38:17.189181Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet-5-5"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

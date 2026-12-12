@@ -1,0 +1,28 @@
+{
+  "id": "PPY-ac5b412e-366e-44c8-907e-7997866e884b",
+  "title": "Edit a Reference or Story from its conversation card",
+  "description": "Feature: Act from Papyrus cards\nScenario: A card and a chat instruction call the same operation\n  Given a signed-in editor can curate a reference\n  When the editor acts on its card or instructs their agent to act\n  Then the same curation operation applies and shows the updated record\nScenario: A displayed decision is stale\n  Given someone changed a reference since the card was displayed\n  When the editor submits a decision against the displayed version\n  Then the card requests a refresh without replacing the newer decision",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-adf93b3c-46ab-48da-82b8-4add89dad881",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "b2b473d0-6006-44f1-867c-37a66d02ffc4",
+      "author": "home",
+      "text": "Ryan Dec 11: replaced by epic PPY-1f0013 (MCP App: skills from one source, widgets from one view registry, side panel). Closing.",
+      "created_at": "2026-12-11T09:32:01.060607Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-05T20:05:54.251912Z",
+  "updated_at": "2026-12-11T09:32:01.277051Z",
+  "closed_at": "2026-12-11T09:32:01.277008Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

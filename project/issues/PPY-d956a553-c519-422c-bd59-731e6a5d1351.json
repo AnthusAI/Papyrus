@@ -1,0 +1,41 @@
+{
+  "id": "PPY-d956a553-c519-422c-bd59-731e6a5d1351",
+  "title": "Skip link ignores the language's skipToMain string",
+  "description": "On /es/ the skip link reads 'Skip to main content' in English though strings/es-419.json has skipToMain.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "multilingual"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "585410fe-5abe-4d78-b30e-2008942ba50d",
+      "author": "home",
+      "text": "Done on develop: c9e4e9904 renders the skip link from the language's skipToMain string.",
+      "created_at": "2026-12-08T21:20:27.525665Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "7294f4be-fdd5-4f7a-9bb8-db1e8021fe1d",
+      "author": "home",
+      "text": "Done on develop: c9e4e9904 renders the skip link from the language's skipToMain string.",
+      "created_at": "2026-12-08T21:20:46.427449Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-16T12:00:36.805547Z",
+  "updated_at": "2026-12-08T21:20:46.427686Z",
+  "closed_at": "2026-12-08T21:20:27.647767Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet-5-5"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

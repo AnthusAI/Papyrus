@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "733b74ba-f110-4ff3-bf5a-c47d4cec5e9f",
+  "issue_id": "PPY-e9f21f4f-5ddd-4b18-9d60-6869f024107a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:24:51.856Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Runs that pass their timeout must fail, whoever started them",
+    "description": "Item 4. Probe run 4c2126f9 stayed started for 20.6 hours against an 840-second timeout. PPY-c2763e (closed) made the router close router-started runs after timeout + grace + settling delivery, at the router's next sweep. Gap: runs with no router trigger row and rows only closed at a sweep.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "distinctive-automated-newsroom lead"
+    }
+  }
+}

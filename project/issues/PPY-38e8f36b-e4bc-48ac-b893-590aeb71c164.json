@@ -1,0 +1,38 @@
+{
+  "id": "PPY-38e8f36b-e4bc-48ac-b893-590aeb71c164",
+  "title": "Refresh default analyses when a monitor run's ingestion completes",
+  "description": "Milestone 4 of PPY-2bb2a9. Blocked by PPY-952911, PPY-4e2423 and PPY-db5dfc.\n\nAs an editor who may be away for weeks, I want the default analysis of my publication and of each Section to refresh after each monitor run has finished ingesting, so the topics reflect what the monitors found and what the machine accepted, and nothing is fitted on half-ingested References.\n\nScope:\n- A Tactus procedure, `topic_refresh`, on AgentCore, registered in the site's listener index for the `ingestion.completed` change (PPY-952911). It is one consumer of that event; it owns nothing in the event.\n- **Coalesced per site.** The wake key holds the site and the site's coalescing window, so the completions of every monitor in one window make one run.\n- **Which scopes.** Each completion adds the Sections it touched to a small per-site \"changed Sections\" record (a set, added to by a conditional write). The run reads and clears it, and refits the default analysis of each Section in it and of the publication, with the site's default period and sample. Nothing in the set: no fit.\n- **A person's acceptance, rejection, archive or Section change** (the Reference change feed, src/papyrus_content/change_feeds.py) adds the Section to the same record and sends no wake. The next completion, or anyone asking with `topics model`, picks it up.\n- **What a fit reads** is the scope's ready References (accepted, current text, current vector; PPY-2bb2a9 \"Ready\"), drawn as in PPY-5e07e7. An accepted Reference without a current vector is left out and counted.\n- Run 1 starts the fits through PPY-4e2423 and ends. The job's completion wakes run 2, which records each analysis as a named output of the run.\n- A Section whose default analysis ends \"not enough to cluster\" is tried again only when it is in the changed set again.\n- One Notification Center card per run, only when a default analysis has a new topic or a significantly rising one.\n- Analyses run on demand for other periods are not refreshed.\n- Site settings: on or off (off by default), the default period (year), the default sample. Pausing the agent or reaching the site's AI budget defers the run.\n\nAcceptance criteria:\n- Live: after a monitor run whose stage accepted References in one Section, exactly two fits run (that Section and the publication) and their analyses hold those References.\n- A monitor run with no new References starts no fit.\n- A request-count test: a completion with nothing changed reads one small record and starts nothing.\n- Collection, routing, publication and the knowledge run's schedule are unchanged.\n\n```gherkin\nFeature: Default analyses refresh when a monitor run's ingestion completes\n\n  Background:\n    Given the topic refresh is on for a publication\n\n  Scenario: A fit never starts before the run's ingestion stage completes\n    Given a monitor run whose items are still being captured, predicted or delivered\n    Then no fit starts for that publication\n    When the run's ingestion stage completes with References accepted in Security\n    Then the refresh starts\n\n  Scenario: A monitor run with no new References emits completion and starts no fit\n    Given a monitor run that finds nothing new\n    When its ingestion stage completes\n    Then the completion event is sent\n    And no fit starts and no model is called\n\n  Scenario: Only the touched scopes are refitted\n    Given a completed run that accepted References in Security only\n    Then exactly two fits start: Security's default analysis and the publication's\n    And no other Section is refitted\n\n  Scenario: Completions in one window make one refresh\n    Given fourteen monitors complete within the site's window, touching Security and Policy\n    Then one refresh runs, with three fits: Security, Policy and the publication\n\n  Scenario: Pending References are not modeled and do not hold the refresh\n    Given a completed run that left two References pending\n    Then the refresh runs\n    And neither pending Reference is a member of any topic\n\n  Scenario: A run that accepted nothing starts no fit\n    Given a completed run whose References all stayed pending\n    Then no fit starts\n\n  Scenario: A person's acceptance alone starts no fit\n    When an editor accepts a pending Reference in Policy\n    Then no fit starts\n    And the next refresh after an ingestion completion includes Policy\n\n  Scenario: An accepted Reference without a current vector is left out\n    Given an accepted Reference whose summary changed after its vector was made\n    Then the fit does not read it and the run counts it\n\n  Scenario: Other periods are not kept fresh\n    Given an analysis of one week that an editor ran by hand\n    When a monitor run's ingestion completes\n    Then that analysis is not refitted\n\n  Scenario: Off means off\n    Given the topic refresh is off for a publication\n    When a monitor run's ingestion completes\n    Then ingestion and acceptance happen as usual and no fit starts\n\n  Scenario: At the site's AI budget the refresh waits\n    Given the site has reached its weekly AI budget\n    Then the run is deferred and says why\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ae413513-cf83-45d8-9c2a-327232ddd0af",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-952911a9-2e70-40b9-949b-1c5666f88f7d",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-4e2423cd-eb7d-476c-bfd0-525da9ac8011",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-db5dfcaa-6213-436d-96e1-9fb950cb2070",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-11T20:03:02.979439Z",
+  "updated_at": "2026-12-12T06:53:22.520962Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "trend-discovery planning agent"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

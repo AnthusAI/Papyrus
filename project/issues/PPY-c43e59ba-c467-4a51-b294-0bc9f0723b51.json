@@ -1,0 +1,28 @@
+{
+  "id": "PPY-c43e59ba-c467-4a51-b294-0bc9f0723b51",
+  "title": "M3: Read run results consistently and refresh asynchronously",
+  "description": "Outcome: Operators and agents use one typed receipt and artifact-reading contract for monitor, knowledge and Tactus procedure runs: publication and scope, kind and ID, status/times, manifest or inputs, counters, bounded diagnostics and access-checked named outputs. Structured outputs are not debug logs. Adapt existing monitor receipts, knowledge stage records and artifacts, and Tactus procedure outputs in place. This is not an execution-runtime rewrite; coordinate with PPY-433383 and reuse the existing heavy worker path. No new AppSync model, data table, Trends records or migrated storage in the pilot.\n\nCLI and MCP share the operation schema; Tactus calls the same programmatic library. Starting expensive analysis returns a job ID; status and authorized result retrieval are independent. Keep the latest successful pack accessible during a retry or failure. Fit once for equivalent requests; persist privately using existing artifact mechanisms, latest and one previous good pack as proposed retention. Do not let an older completion supersede a newer successful result. Confirm retention, costs and access requirements in review.\n\nDone when the same outcomes can be checked from CLI, MCP and Tactus in a local fixture, including failure, concurrent completions and a denied cross-publication read.",
+  "type": "epic",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "eb79b84e-d48d-457b-832d-a202bd92b131",
+      "author": "home",
+      "text": "Closed without building, 2026-12-12. One receipt contract across monitor, knowledge and procedure runs is not needed: a topic analysis is a procedure run, read with procedures runs show and the topics verbs. Its story PPY-4ffc58 (last good analysis, stale completions, cross-publication reads) moved to PPY-ae4135 with the three-producer outline removed. Plan of record: PPY-2bb2a9.",
+      "created_at": "2026-12-12T06:53:26.657089Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T20:03:02.416180Z",
+  "updated_at": "2026-12-12T06:53:26.789416Z",
+  "closed_at": "2026-12-12T06:53:26.789375Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

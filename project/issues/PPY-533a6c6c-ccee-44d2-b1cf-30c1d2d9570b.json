@@ -1,0 +1,28 @@
+{
+  "id": "PPY-533a6c6c-ccee-44d2-b1cf-30c1d2d9570b",
+  "title": "Related section on the References page detail panel",
+  "description": "",
+  "type": "sub-task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-41134cac-0ca4-4ba0-9ad2-67a7a22aa859",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "4674ea78-b580-4a28-8103-2d94fa302374",
+      "author": "home",
+      "text": "Done on develop: feat: show the Related section on the References page and say skips in plain words (9bb3570f0).",
+      "created_at": "2026-12-08T21:30:58.764633Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-02T05:03:09.074627Z",
+  "updated_at": "2026-12-08T21:30:58.891087Z",
+  "closed_at": "2026-12-08T21:30:58.891046Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

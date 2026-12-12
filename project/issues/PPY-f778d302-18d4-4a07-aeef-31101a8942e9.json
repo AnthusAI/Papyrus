@@ -1,0 +1,22 @@
+{
+  "id": "PPY-f778d302-18d4-4a07-aeef-31101a8942e9",
+  "title": "Fork PRs and the security test",
+  "description": "The private sites have no outside contributors, so there is nothing to copy; Papyrus is public. Test and document that no fork code runs on the gate machine: the worker filters on head repository and never fetches fork refs; a fork PR has no `ts`/`python` and cannot merge; a comment explains adoption (a maintainer reads the diff, pushes the content to a branch in this repository, and the same code tree reuses that result). Test once with a real fork PR.\n\n## Acceptance criteria\n- Log evidence that no fork ref is fetched.\n- A fork PR cannot merge and says why.\n- After adoption of the same tree the fork PR's checks go green.\n- Only repository writers can post statuses (GitHub's rule), recorded in the docs.\n\n## Gherkin\nFeature: Fork code never runs on our hardware\n  Scenario: A fork PR stays blocked until adopted\n    Given a pull request from a fork\n    When the worker polls\n    Then no ts or python success exists and the PR has an adoption comment\n  Scenario: Adoption satisfies the fork PR\n    Given a maintainer pushed the reviewed content to a branch here\n    When the worker reports that tree\n    Then the fork pull request's checks pass",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "labels": [
+    "ci"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T06:59:37.010731Z",
+  "updated_at": "2026-12-12T07:03:51.150584Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

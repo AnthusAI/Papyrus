@@ -1,0 +1,31 @@
+{
+  "id": "PPY-8e3e0533-a5b6-417b-b256-2aeb1fcae35f",
+  "title": "Remove the old-command-name hints (Former table): hard break, unknown words are unknown commands",
+  "description": "## Why\nAGENTS.md (rules table) states \"No backward-compatibility fallbacks for old schema, GraphQL, content, plan or CLI shapes unless the user asks. Clean breaks.\" Ryan, 2026-12-09: old command names must not be handled at all. Hard break; we don't maintain that complexity.\n\nToday the grammar keeps a table of removed CLI words and answers them with \"did you mean\" hints:\n- `class Former` in `src/papyrus_content/command_registry.py:282`, `FORMER_BY_WORDS` and `FORMER_FIRST_WORDS` (~line 463), and a `FORMER` tuple in 18 grammar modules (`grammar/*.py`, 219 entries in all).\n- `command_grammar._former_name` (~line 146) builds the hint.\n- `grammar_cli.py` (~lines 18, 61-65) claims command lines whose first words only a Former names.\n- Tests: `grammar_cli_test.py`, `agent_poke_in_test.py:180-187`, and the registry tests that check Former targets.\n- Features: `features_backend/cli/cli-grammar-front-end.feature`, `cli-automation-groups-renamed.feature`, `cli-visuals-system-grammar.feature`, `features_backend/mcp/mcp-staff-renewal.feature`, `mcp-unified-tools.feature` (any scenario that asserts a former-name hint).\n\n## Change\n- Delete `Former`, every `FORMER` tuple, `FORMER_BY_WORDS`, `FORMER_FIRST_WORDS`, `_former_name` and the grammar_cli claim logic.\n- An old word is then an unknown command and gets exactly the error any unknown command gets: the group listing or usage, built from current verbs only.\n- Delete the scenarios and tests that assert former hints. Do not replace them with anything that names old words.\n- Remove any mention of old names from guides, the skill, docs and help.\n- Change the AGENTS.md row from \"Unenforced\" to name the enforcing test below.\n\n## Acceptance\n- grep for `Former`, `FORMER` and `former_name` in src, lib, app, features_backend and docs returns nothing (the word \"former\" in unrelated prose is fine).\n- A test asserts that the grammar has no table of removed names: `command_registry` exposes no FORMER attribute, and no grammar module defines one.\n- One Gherkin scenario in `features_backend/cli/cli-grammar-front-end.feature`: a removed word (e.g. `stories set-stars`) answers with the ordinary unknown-command error, which names only current commands.\n- All registry tests and CLI/MCP features pass. `refactor:` commit.",
+  "type": "sub-task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-94766fdd-cc2c-426d-afb3-7424d4cb0a8d",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3794dcb3-9e02-4557-adcf-3a442d9c50c3",
+      "author": "home",
+      "text": "Merged to develop via #2359 (caf74dcd6), not released.",
+      "created_at": "2026-12-10T17:33:46.917207Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T16:40:49.563537Z",
+  "updated_at": "2026-12-10T17:33:47.176645Z",
+  "closed_at": "2026-12-10T17:33:47.176209Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

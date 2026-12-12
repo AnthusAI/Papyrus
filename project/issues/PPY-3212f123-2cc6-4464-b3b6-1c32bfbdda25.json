@@ -1,0 +1,241 @@
+{
+  "id": "PPY-3212f123-2cc6-4464-b3b6-1c32bfbdda25",
+  "title": "First recurring Monitor learning slice for Anth.us, Papyrus, TI and Pilobolus",
+  "description": "## Current delivery status\n\nImplementation remains in progress; production two-layer classification and applied feedback are not complete.\n\n- Public HN collection succeeded at 2026-10-20T11:35:17Z: 30 deduplicated private review sources with separate discovery provenance, mode-0600 queue/checkpoint/export files and presentation deduplication. Collection-only staging is distinct from publication Reference intake and full routing.\n- Parent enabled an hourly automation in America/New_York. No first scheduled-run receipt or reliable next-run timestamp has been observed. Parent owns review-batch delivery and scheduled wake coordination; avoid overlapping manual collection.\n- Draft PR https://github.com/AnthusAI/Papyrus/pull/382 is pushed, unmerged. Collector head 4a151214 passed Python/TypeScript/smoke CI. Latest guideline/tracker head bbacf15ce703dc620dbcf583c13f1431226c3c5d has CI running; do not describe the latest head as green until verified.\n- 50 explicit human decisions and their explanations/message provenance are privately preserved and hash-verified. Zero applied feedback, labels, seeds or training. Individual labels and publication policy prose must not appear in public tracker records.\n- Database-guideline propagation is implemented and tested under PPY-6b80ab and PPY-eba9cf: 63 focused Python tests and 24 BDD scenarios/98 steps pass locally with synthetic providers. Source/CLI request evidence is not production deployment or live inference evidence.\n\n## Required architecture and acceptance\n\nThe same immutable discovered source revision must be evaluated once by ONE SHARED REMOTE Cyclotron across four publication-relevance outputs. Only relevant outputs continue to each publication's INTEGRATED Cyclotron, with section-fit outputs and its selector. Preserve shared decision identity plus account/publication/output/binding revision and prediction fingerprint. Independent first-stage engines or a local fallback do not satisfy this contract.\n\nRecurring collection -> persisted discovery/Reference provenance -> correctly scoped real shared decision -> integrated section decisions -> human review -> authorized, verified applied feedback is the intended full slice. Never treat predictions, advisory judgments or received JSON feedback as human-label application. Keep evaluation answers separate from seeds and preserve baseline-before-seeding order.\n\n## Exact remaining gates\n\n1. Verify the hourly automation's first actual run and resulting queue receipt.\n2. Reconcile and normally release the reviewed shared publication-host composition and trusted model-context adapter. Interactive sign-in was verified, but publication routing/provider composition remains undeployed and classifier execution disabled. No live predictions have run.\n3. Verify current account/person/publication grants, shared remote output/binding identities, and each integrated publication's canonical corpus/section bindings. Do not invent namespaces, grants, credentials or predictions.\n4. Review/roll out Papyrus context changes through the normal package/consumer pipeline. The existing editorial-checks role source proposes only private reads getEditorialContext and listKnowledgeCorporaByRoleAndName; no production grant was applied. Reconcile current consumer owner changes, including existing provider-secret fixes, rather than duplicating them.\n5. Under the correct authenticated publication, read current private mission/policy and section overlays, prepare exact preserved-content diffs, and verify effective context/request provenance. Production policy writes and any live model test require the exact target/scope and a bounded approved provider budget. Do not publish private prompt text in traces or artifacts.\n6. Apply received feedback only through the intended authority-bound human-feedback path after correct prediction/output targets and ordering are verified; retain actual applied receipts. No fabricated authority, seeds or synthetic predictions.\n\nOther RSS/headless/source-adapter plans remain design-only unless separately authorized. No merge, infrastructure, publication or deployment action follows from tracker upkeep.",
+  "type": "task",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2d77c845-5fa6-4c94-924b-cf38ae41485c",
+  "labels": [
+    "implementation"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-58f107df-4247-4307-a6a4-1cd4896317a2",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [
+    {
+      "id": "5f463258-3cbd-4284-8d7a-6aba68f7b13d",
+      "author": "home",
+      "text": "Ordered implementation checkpoints are filed: (1) real HN fetch/save/dedup/provenance and scheduling path; (2) real correctly scoped classifier baseline on the human-reviewed batch; (3) existing delegated-human receipt and verified accepted-reference seed comparison after baseline. Ryan now authorizes implementing this bounded first slice; no UI/email/Markus work is needed. Labels are actual human decisions, never invented; preserve holdout/order and report tiny-sample limits. PR367 is open and owns restricted user-session intake; reuse/coordinate it without duplicating handler/schema changes. A real HN RSS batch was fetched at 2026-10-20T03:13:48Z and three candidates presented for publication-specific human review; no labels or training applied. All 55 new records plus amended initiative validated, with 15 unchanged pre-existing board errors. Implementation inspection has begun; a feature branch/draft PR will carry code, with no merge or deploy.",
+      "created_at": "2026-10-20T03:17:18.882894Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "papyrus-monitoring"
+      }
+    },
+    {
+      "id": "cf2f4c2b-8f7c-4334-a6f7-ec19f5b910de",
+      "author": "home",
+      "text": "Implementation started on feature/PPY-3212f1-hn-monitor. Inspected open intake PR367 (restricted editorial-session intake; no handler/schema duplication), active PRs and current source. First real HN RSS fetch returned 12 items, three presented for human publication-specific yes/no with reasons pending. Implementing checkpointed collection and existing-intake adapter first; real scoped baseline must remain before accepted-reference seed tests. No labels fabricated or applied, no production deployment or merge.",
+      "created_at": "2026-10-20T03:18:36.923921Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "papyrus-monitoring"
+      }
+    },
+    {
+      "id": "1d952aa1-2646-48e4-8799-abc8df620ca1",
+      "author": "home",
+      "text": "Historical checkpoint superseded by the current status snapshot. Source intake, scoped routing and private human-feedback preservation were investigated. Individual source judgments, rationale and message provenance are retained privately outside Git; no application, training or publishing receipt is implied. See the latest implementation/verification status and draft PR382.",
+      "created_at": "2026-10-20T03:47:48.379830Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "papyrus-monitoring"
+      }
+    },
+    {
+      "id": "eb188f4f-a3c9-4d21-afe9-b61d6929b54c",
+      "author": "home",
+      "text": "Draft PR: https://github.com/AnthusAI/Papyrus/pull/382 into develop, branch feature/PPY-3212f1-hn-monitor. Implementation commit 2962fc56; architecture correction 81bd5bd2. Not merged or deployed. Prior develop-to-main PR377 is merged; this feature is not in develop/main.\n\nVerified live receipts: Reference reference-knowledge-corpus-ai-ml-research-url-ref-b984a5c544e63137-v1 (HN50154540), reference-knowledge-corpus-ai-ml-research-yt-cnm4zyutwj0-v1 (HN50136126), reference-knowledge-corpus-threat-intelligence-url-ref-55c3c0be518a12ff-v1 (HN50159341). All pending; all private provenance bodies read back with correct HN sourceId/corpusId. No labels, predictions, seed or training applied.\n\nRyan's final architecture is captured in Monitoring epic PPY-2d77c8, pilot task, behavior PPY-b8b15c and feedback PPY-437a10: one shared REMOTE Cyclotron with distinct Papyrus/TI/Anth.us relevance outputs together on each source, then INTEGRATED per-publication Cyclotrons with section-specific outputs. Both require real end-to-end proof. No local first-stage or independent-model fallback.\n\nRemote connection remains unverified/pending, not denied: exact actual central lab/API endpoint, existing account/role grants and three-output binding are unknown. Current Cyclotron-web main README and infra README state static S3/CloudFront marketing, no application server; main/develop source inventory did not expose hosted API, and both Cyclotron/Cyclotron-web have no open PRs. Core does provide multi-output PublicationLab and HTTPPublicationClient: POST /publications/{publication}/operations, cyclotron-publication/v1, decide with bindingRevision and item id/values; it requires an injected authenticated host/verified actor. This source contract is not deployed proof. Existing Papyrus embedded snapshot is inventory only and was not modified. Per-publication integrated section bindings likewise need verification.\n\nNo new persistent access/IAM/infrastructure created. Next real classification must use verified remote host and shared engine, then integrated section engines. Human evaluation labels remain pending and must not seed baseline first. PR367 remains the separate restricted user-session intake/release dependency.\n",
+      "created_at": "2026-10-20T03:51:21.601864Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "papyrus-monitoring"
+      }
+    },
+    {
+      "id": "ecc22423-ae5b-4d93-858e-17b17ce03692",
+      "author": "home",
+      "text": "Historical checkpoint superseded by the current status snapshot. Source intake, scoped routing and private human-feedback preservation were investigated. Individual source judgments, rationale and message provenance are retained privately outside Git; no application, training or publishing receipt is implied. See the latest implementation/verification status and draft PR382.",
+      "created_at": "2026-10-20T04:10:15.861892Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "papyrus-monitoring"
+      }
+    },
+    {
+      "id": "b8241094-23c0-400c-b910-ac7b062bb972",
+      "author": "home",
+      "text": "Current verified checkpoint 2026-10-20: Codex papyrus-monitoring coordinates this work; preserve concurrent Claude/consumer changes. Draft PR https://github.com/AnthusAI/Papyrus/pull/382 head bbacf15ce703dc620dbcf583c13f1431226c3c5d passed all three CI checks (Python, TypeScript, package smoke). Focused local verification: 63 tests; 3 BDD features/24 scenarios/98 steps. Source review remains open; nothing merged or deployed. Private review holds 50 received human decisions, zero applied feedback/learning. Credential-free manual HN collection queued 30; parent reports hourly automation enabled, first automatic receipt still unverified. Full routing/classification is not running. Exact remaining gates: select deployed consumer/release and scoped read permissions; verify authenticated publication/tenant/section data and current context at provider boundary; obtain scoped policy-write/live-provider budget authorization where needed; bind predictions and human authority before feedback application; observe scheduled-run receipt. Keep policy, labels and rationales private.",
+      "created_at": "2026-10-20T12:13:32.568389Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "papyrus-monitoring"
+      }
+    },
+    {
+      "id": "f44de292-658f-418c-9154-8cb2e338d5b7",
+      "author": "home",
+      "text": "Delivery receipt: tracker reconciliation pushed and remote-verified at fbd11dd6c0cb5d2240b4c1df30d41667de75f35d on feature/PPY-3212f1-hn-monitor, draft/open https://github.com/AnthusAI/Papyrus/pull/382 . Public-page issue changes are isolated in 1665a0ab; monitoring reconciliation and safe generated events follow in fbd11dd6. These commits touch tracker records/events only. Nothing merged into develop or main; no develop-to-main PR, rollout or deployment performed. Kanbus parent/status/dependency checks pass for affected records; full-board validation retains the same 15 pre-existing abbreviated missing-target errors. Code head bbacf15c passed Python/TypeScript/package-smoke CI; this later tracker head has not yet completed CI. Public-page implementation and executable acceptance remain unstarted. Other agents’ work and local documentation remain preserved.",
+      "created_at": "2026-10-20T12:15:20.264410Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "papyrus-monitoring"
+      }
+    },
+    {
+      "id": "9cea4091-f166-4c45-afbf-962ba0608b08",
+      "author": "home",
+      "text": "Bounded release/verification bundle saved privately; source ownership checked against active PR386 and PR367 with no direct file overlap, preserving Claude work. Read-only evidence finds legacy consumer job failed at explicit app-ID guard; guard preserved, intended target requires fresh verification before any deployment. Proposed access is only two private editorial-context query reads on the selected consumer function role. Initial verification ceiling is zero provider requests/$0 and zero publication writes. Hash-verified private application preflight contains 50 explicit decisions plus 10 undecided entries kept separate; eight rows have historical intake candidates, zero actual prediction receipts, zero dispatchable/application/training operations. Resolve current account/publication/output bindings, authority and historical ordering before applying any feedback.",
+      "created_at": "2026-10-20T12:25:17.201872Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "papyrus-monitoring"
+      }
+    },
+    {
+      "id": "412ed33f-8289-4a9b-83a1-368ea2fb2210",
+      "author": "home",
+      "text": "Fresh read-only correction: existing papyrus-production SSO works and confirms intended TI app d12wnrx15qbcc2/account712236451410, successful main job43 for merged plugin commit c1adba312f6547e7d15622e3d342327101e5d49e, deployed editorial-checks Lambda/role and API. No target discovery by Ryan is needed. The two proposed private query reads are absent from the deployed role. Canonical corpus, current private doctrine identifiers and six sections verified via IAM operator metadata query; no policy bodies published. However getEditorialContext fails at publication and both selected section scopes with malformed generated data environment configuration in assignment handler. Runtime blocker PPY-5aca7fa9-3384-4df7-9a1b-262489952c48 must be fixed/reviewed before rollout; two plugin reads alone are insufficient. Exact physical targets and proposed grant delta saved in private resolved approval bundle. Existing migration/context records checked open or in_progress, unassigned, soft claims eligible; PR367 does not fix this handler initialization. Codex owns read-only investigation; no migration/domain operation claimed. Zero policy/permission writes, providers or feedback application. Keep acceptance open.",
+      "created_at": "2026-10-20T12:32:03.440003Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "papyrus-monitoring"
+      }
+    },
+    {
+      "id": "6a9cd8be-513c-4ab2-b143-4497229683a6",
+      "author": "home",
+      "text": "Status 2026-10-20: draft PR #382 merged to develop at 2026-10-20 13:14Z (merge df3c99d9), carrying the HN review-queue collector (4a151214, 084c9024), the assignment-handler repairs (a62f611b register handler for generated data configuration, 4b61f853 scope assignment data access), the disabled-file-policy fix (5862a650) and the board receipts through 576203ea. It is on develop only, not yet promoted to main. The six remaining gates in the description are unchanged: first hourly-automation receipt, shared remote Cyclotron composition, grant and binding verification, context rollout, policy diffs under the correct publication, and applied feedback with receipts.",
+      "created_at": "2026-10-20T18:46:24.609792Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "c6dc1093-8644-4dc1-972e-fca8a977e4b7",
+      "author": "home",
+      "text": "Scope decision (Ryan, 2026-10-20): the SHARED remote Cyclotron for publication relevance covers Anthus (Anth.us) and Data Parade (nerdy-stuff screening) together. Distinctive Mark (new Papyrus publication Distinctive, repo Distinctive-web, organization account 'Distinctive Mark') does NOT participate in the shared Cyclotron: it uses its own Cyclotron(s) for everything (relevance and section fit). Any shared-output design here must exclude it.",
+      "created_at": "2026-10-20T20:35:29.311742Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "94182cb9-5bac-426f-a306-6e7b2f14391f",
+      "author": "home",
+      "text": "2026-10-20 Data Parade relevance output, read-only findings. (1) Shared Cyclotron definitions are DATA in the account catalog (Cyclotron docs/hosted-publications.md; save_cyclotron_definition via authenticated console), not code; Papyrus relevanceCyclotron in corpora/*-steering.yml is the per-publication local sweep, not the shared engine. (2) Production check (cyclotron-production 682849160744): bootstrap route POST /publication-runs/bootstrap is deployed (API returns 400 validation), BFF/worker modified 2026-10-20T20:03Z, CYCLOTRON_ALLOW_LIVE=false, no CYCLOTRON_PUBLICATION_TARGETS. The books bucket has no catalog for the Anthus AI Solutions (40abda23) or Data Parade (10dcf52a) accounts, so the shared Cyclotron, its four classifiers and any frozen run do NOT exist in production yet. (3) Cyclotron PR58 already supports a Data Parade style output via target pendingOutputs (status pending_criteria, decide/prime refused, no prediction), so no engine code change is needed. (4) Not applied: writing the definition needs an authenticated Anthus AI Solutions console session (none available to the agent; Chrome extension unresponsive) and the four outputs question/criteria text, which lives in private publication policy and was not invented. Plan once available: under Anthus AI Solutions, save definition with 4 active classifiers plus a Data Parade output marked pending criteria; share read of the Data Parade output to the Data Parade account via the sharing owner; bootstrap the run; set targets with pendingOutputs for Data Parade. Distinctive Mark is excluded (PPY-3106ee), own Cyclotrons. PENDING from Ryan: Data Parade screening criteria and labels, the four current output questions to carry over, and a bounded live-test budget. Live stays disabled, no provider calls made.",
+      "created_at": "2026-10-20T22:10:28.139436Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8c6791a5-f2fa-4107-9a5f-81c5e046927a",
+      "author": "home",
+      "text": "Status 2026-10-21, step 1 (cloud HN collector) done. Dedicated hand-run stack papyrus-monitoring (account 712236451410, us-east-1) deployed from infra/monitoring/papyrus-monitoring.yaml: DynamoDB table (config as data, lease lock, checkpoint, per-item discoveries with routing=collected, run receipts), Lambda papyrus-monitoring-collector, EventBridge schedule papyrus-monitoring-hn-collect rate(15 minutes) with retries and DLQ, error alarm. PRs #401 and #402 merged to develop; carried to main by promotion PR #400. Evidence: first scheduled run (no manual invoke) 2026-10-21T00:44:27Z run 4218c0fb: 30 new, 0 errors; next scheduled run 00:58:56Z run a22d8a46: 0 new, 30 unchanged. Collect-only: no AppSync, no provider keys, nothing delivered to any publication queue. Account Lambda concurrency quota is 10, so reserved concurrency 1 cannot be set; the table lease serializes runs (ReservedConcurrency parameter, default 1, applied as 0). Hourly local automation from earlier work should be retired to avoid duplicate collection (separate queue). Next: step 4, router that reads discoveries with routing=collected (index routing) and delivers only Cyclotron-relevant outputs. Docs: docs/monitoring-cloud.md.",
+      "created_at": "2026-10-21T00:59:26.922680Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f54e3804-980c-4b0b-8c0d-e1138dd3c597",
+      "author": "home",
+      "text": "Status 2026-10-20 (steps 2-3, shared Cyclotron). Changed: the shared Cyclotron now exists under the Anthus AI Solutions account, created with Cyclotron's own definition-save logic using operator credentials (no hand-written storage records). It has three classifiers (Anth.us, p.apyr.us, Threat Intelligence), one definition revision, and per-output priming lists staged. Criteria are drafts awaiting editor approval and are marked as drafts in the definition description. Data Parade is a pending output (no classifier, no predictions). Evidence: definition and item-list readback from the account catalog. Not done: the frozen-run bootstrap and the priming import both need Ryan's signed-in console session; the Papyrus side has no machine credential path to the console yet; the deployed design freezes the item list per run, so a continuous stream needs a Cyclotron change. Next: bootstrap and priming from the signed-in session, then the router stage against the monitoring table.",
+      "created_at": "2026-10-21T01:05:13.399716Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Sonnet 5.5",
+        "name": "Claude Code"
+      }
+    },
+    {
+      "id": "defa2ceb-61f9-4241-8341-8da7a5d44ccb",
+      "author": "home",
+      "text": "Step 4 (router + feedback) status. What changed: PR 417 merged to develop (6f06316): a router Lambda in the papyrus-monitoring stack (own role, zip, schedule cron(7/15 * * * ? *), DLQ, 2 alarms); data-driven CONFIG#router item; dry-run builds and validates decide requests with deterministic requestIds and records receipts, live decides per binding (poll only, every refusal code stops the sweep) and delivers include items through ReferenceIntake; feedback pass behind router.feedback (default false). Change set was additions only (collector unchanged), executed, UPDATE_COMPLETE. Router seeded in dry-run, feedback false. Evidence: one manual dry-run invocation validated 5 discoveries, 3 requests each, receipts under ROUTE# and ROUTERUN#; the Threat Intelligence context hash was read through the router role, so AppSync IAM access works from the new role; Anth.us and p.apyr.us have no stored mission, recorded as contextHash null with reason. Anth.us now has its canonical KnowledgeCorpus (additive single record, read back). Next: Cyclotron invoker role trust update for the router role, ALLOW_LIVE flip, then mode=live (a data change); feedback stays off pending approval.\n",
+      "created_at": "2026-10-21T02:11:20.640471Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "router-worker"
+      }
+    },
+    {
+      "id": "b03890b4-5225-4ca4-8196-7c12db5821d1",
+      "author": "home",
+      "text": "Status 2026-10-21 (loop wiring). Changed: standing run 566df5dc created in the Anthus AI Solutions Cyclotron account by Cyclotron's own bootstrap logic using operator credentials, owner person recorded; 37 of the 50 preserved decisions imported and natively primed (received 37, catalog-accepted 37, native-applied 37: Anth.us 14, p.apyr.us 11, Threat Intelligence 12; 13 Pilobolus decisions skipped, no Cyclotron). Cyclotron v0.30.0 deployed with standing runs, a machine route, and a worker read of the provider key from Secrets Manager (name cyclotron/providers/openai, absent, fails closed). Papyrus router deployed in dry-run (PR 417, 406). Evidence: signed machine call from the router role reached Cyclotron and was refused only because live decisions are off (HTTP 503); dry-run request bodies validated for 5 items. Live decisions remain off pending the owner's own confirmation and the key. Next: key in Secrets Manager, AllowLive=true, router mode=live, then feedback flag.",
+      "created_at": "2026-10-21T02:39:19.978159Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Sonnet 5.5",
+        "name": "Claude Code"
+      }
+    },
+    {
+      "id": "d74d3cf2-bf3d-4595-af58-f796750dd539",
+      "author": "home",
+      "text": "Live switched on 2026-10-21. Cyclotron stack parameter AllowLive=true (change set limited to the function environments); router mode=live and feedback=true in the monitoring table. With the provider key secret absent, a router run stopped with provider_key_unavailable: zero provider calls, items stay collected. Trust boundary for feedback: Cyclotron authenticates only the Papyrus router role (via the machine invoker role); the editor identity (user:<sub> from the Reference curation actor, site name) is asserted by Papyrus and recorded by Cyclotron as asserted, not verified. Feedback applies only to that publication's own output, is idempotent per request, and triggers no optimizer or provider call. Ceilings: 300 total, 100 per day, 300 items. Next: once the secret exists, one bounded pass, then verify delivery into each References queue and one editor decision flowing back.",
+      "created_at": "2026-10-21T02:41:37.042721Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Sonnet 5.5",
+        "name": "Claude Code"
+      }
+    },
+    {
+      "id": "57bb8ed4-26d1-46b8-8715-2fa04a16557c",
+      "author": "claude",
+      "text": "Moved back from in progress in the sweep: no child is in progress and no activity since 2026-10-21; paused.",
+      "created_at": "2026-11-20T14:03:43.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a2c92fbb-f8a5-466b-b9d2-6756b9356caa",
+      "author": "claude",
+      "text": "Back in progress: it has real partial work (an unmerged branch exists); the earlier pause was wrong.",
+      "created_at": "2026-11-20T14:08:03.000000Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "697ee3b3-30eb-4968-8a03-5d8ef833e4e1",
+      "author": "claude",
+      "text": "Closed: the work this record tracked has merged to develop (its pull requests and branches are merged, some as squashes). Anything still open under it is its own child record and stays on the board.",
+      "created_at": "2026-11-20T14:10:14.000000Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-10-20T03:02:31.600249Z",
+  "updated_at": "2026-11-20T14:10:14.000000Z",
+  "closed_at": "2026-11-20T14:10:14.000000Z",
+  "agent": {
+    "platform": "codex",
+    "model": "gpt-6",
+    "name": "papyrus-planning"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {
+    "project_label": "PPY",
+    "source": "shared"
+  }
+}

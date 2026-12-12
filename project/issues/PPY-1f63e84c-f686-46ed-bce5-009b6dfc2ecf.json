@@ -1,0 +1,82 @@
+{
+  "id": "PPY-1f63e84c-f686-46ed-bce5-009b6dfc2ecf",
+  "title": "M2: An empty DataParade newsroom runs on the current Papyrus release in the new account",
+  "description": "As an editor, I want the newsroom console and the public articles host running in the new account on the current Papyrus release, so that the copy and the cutover have a real target.\n\nPlan sections 1 to 3. Deploy the newest stable release (5.156.2 at planning time) in one jump on fresh tables; pin all four places together (package.json, infra/package.json, infra/site.json papyrusVersion, requirements-publication.txt). App shell stack and first build by the local operator command (no GitHub Actions). The app builds and deploys on Amplify own build (autoDeploy false, ci gate leftblock-receipt) with the owning-app guard in amplify.yml. Hosts (decided 2026-11-30): console newsroom.dataparade.io, articles origin articles.dataparade.io, sending identity news.dataparade.io.\n\nFeature: The new newsroom is up and the old one is not disturbed\n  Scenario: The newsroom deploys on the current release\n    Given the account is applied from code and the person-only steps are done\n    When the first build runs both passes\n    Then the newsroom app builds on the pinned current Papyrus release\n    And the console, AppSync, Cognito, buckets and the public distribution exist in the new account\n  Scenario: The old app cannot deploy new code\n    Given both Amplify apps track the same repository and branch\n    When a checked commit is pushed to main\n    Then the old apps build stops at the owning-app guard before ampx pipeline-deploy\n    And the old backend is unchanged\n  Scenario: An unchecked commit builds nowhere\n    Given a commit with no leftblock/ci success status\n    When either app starts a build\n    Then the build stops before npm ci\n  Scenario: The public host serves a page\n    Given a fixture article is projected into the new site bucket\n    When a reader requests articles.dataparade.io over HTTPS\n    Then the page is served with the dataparade.io canonical and a Markdown twin\n    And a missing page returns the styled 404 with status 404",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m2"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-34066258-23ac-46a5-b2d2-1e3a15bb553f",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-9f3e3665-3d2c-428e-addc-aebf1540fbb4",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "1cad92d2-d5f4-4984-8bed-ed836d961586",
+      "author": "home",
+      "text": "Scope note: the new site.json sets no Prospectus keys (no stage ARN, endpoint, session secret or papyrus-dataparade product); CLI login is Google through the site's own Cognito.",
+      "created_at": "2026-11-30T21:40:00.869311Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "builder"
+      }
+    },
+    {
+      "id": "250803ef-7d7d-40a7-9f83-55b57f8e4ced",
+      "author": "home",
+      "text": "2026-12-07: app shell switched to the token-free CI receipt in SSM (LeftBlock 0.11.0, Papyrus 5.171.0); old token parameter deleted; first build (two passes) started.",
+      "created_at": "2026-12-07T14:02:42.480159Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ef41406e-3d27-4d06-a7c3-b747a479e7cc",
+      "author": "home",
+      "text": "2026-12-08 9:15 PM ET: the first build finished both passes on Papyrus 5.177.1 (Amplify job 13 SUCCEED; backend root stack UPDATE_COMPLETE). newsroom.dataparade.io, articles.dataparade.io and dataparade.io return 200 over CloudFront; an unknown articles path returns 404. Always-on agents are off for this site (features.agents false) because this account has no shared procedure runner; real DataParade agents need that runner deployed here first. Remaining: Ryan's first Google sign-in, then the admin/editor group grants.",
+      "created_at": "2026-12-09T02:16:32.442573Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "M1 Papyrus driver"
+      }
+    },
+    {
+      "id": "eeca4e09-8d0b-4018-baef-33aa1ee2db0e",
+      "author": "home",
+      "text": "2026-12-08 10:10 PM ET: Ryan's first Google sign-in worked; his account is now in the admin and editor groups of the newsroom pool. M2 is done once he confirms the console opens.",
+      "created_at": "2026-12-09T03:08:22.111329Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8c52875e-3de0-484d-988d-fa0cac070006",
+      "author": "home",
+      "text": "2026-12-09 5:45 PM ET: all four scenarios met. (1) Deploys on the current release: first build both passes (job 13, 5.177.1), now on 5.182.0 (job 14 SUCCEED); console, AppSync, Cognito, buckets and the public distribution exist; Ryan signed in and confirmed the console. (2) Old app cannot deploy: its build of 32e664a (old app job 62) stopped at the owning-app guard ('does not own the DataParade newsroom stack; stopping before anything deploys'); old backend root stack last updated 2026-11-07. (3) Unchecked commit builds nowhere: empty commit 71de459 pushed with no receipt; new app job 15 FAILED at 'No LeftBlock CI receipt for 71de459…' before npm ci (the receipt was then published so main is clean; no rebuild needed, the code is identical). (4) Public host: articles.dataparade.io pages carry the dataparade.io canonical (5.182.0 publicOrigin), Markdown twin 200 with Accept text/markdown, missing page returns the styled 404 with status 404; and since the M5 cutover the same pages serve through dataparade.io/articles.",
+      "created_at": "2026-12-09T22:43:37.539726Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-30T18:17:10.216776Z",
+  "updated_at": "2026-12-09T22:43:37.948411Z",
+  "closed_at": "2026-12-09T22:43:37.948196Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

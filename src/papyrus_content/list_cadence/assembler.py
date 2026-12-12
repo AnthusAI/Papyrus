@@ -1,0 +1,371 @@
+"""The newsletter assembler agent: on a wake it fills the coming issue's slots (PPY-cb3cc9; definition ``agent_definitions/core/assembler.yaml``).
+
+``announcements/assembly.py`` is the library: slots, pins, drops, refills. This is the agent that calls it. Two facts wake it, both changes to a Story's own record from the Item change
+feed, through the site's wake queue and from nowhere else: a Story entering the published stage and a published Story's rating being set, changed or cleared. Its definition says
+``foldedBy: agent``, so every one of those wakes waits on ONE quiet-window timer for the agent (``wake_gate.py``): ten Stories qualifying in a minute are one run, and the run takes
+every Story that qualified by the time it starts, not the one that woke it.
+
+**What a run does, for each periodic list (over the Delivery's words, or the issue Story's when the list's working document is ``story``)**
+
+1. The coming issue is the one for the list's next send time: its once-only key is ``roundup:<list>:<local period>`` (``records.roundup_key``), the key the list's own tick uses, so the
+   tick finds the issue the assembler made and does not draft a second one whole.
+2. The Stories that qualified are the published head rows newest first, read from the site's head stage index until a row older than the list's last SENT issue (eligibility is "qualified
+   since the last sent Delivery", ``periods.py``), then checked against the list's own rule and the three-star floor (``announce.qualifies``).
+3. With none qualified and no issue yet, nothing is made. Otherwise the issue is made once (an Announcement and an email draft with no words, at the rung's approval) and ``Assembly.fill``
+   adds what is new: best rated first, each with its blurb (the Story's title as a link to its own page, its dek, its first paragraph; a template, not a model). A person's slots, a
+   removed Story, a Story already in a slot, a Story under the floor, a link that is not the Story's own and a blurb that repeats the last issue's sentences are all left out and said.
+4. A draft that now has words is ready. Nothing is approved, locked or sent here: the approval is the rung's and the lock time is the list's.
+
+Below the rung ``prepare`` nothing is written: the run says what it would add. A list whose working document is an issue Story (PPY-2c29e5) is filled the same way over the Story's versions (``issue_story.StoryVersions``); its Delivery is rendered from the Story.
+The site's pause and rung are the agent policy, checked by the runner before any of this starts; a paused agent starts no run.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Callable, Collection, Iterable, Iterator, Mapping, Sequence
+
+from papyrus_content import agent_run_writes as writes
+from papyrus_content.announcements import edit_windows, issue_story, records
+from papyrus_content import story_reporting as sr
+from papyrus_content.announcements.assembly import Assembly, Filled, Pick
+from papyrus_content.announcements.intake import QUALITY_FLOOR_STARS
+from papyrus_content.announcements.decisions import Announcements
+from papyrus_content.announcements.delivery_versions import DROPPED
+from papyrus_content.announcements.records import EMAIL, RecordError
+from papyrus_content.newsletter.confirmation import markus_text
+from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
+
+from .alert_text import first_paragraph
+from .announce import APPROVAL_OF_RUNG, BELOW_PREPARE, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
+from .family import next_period_start
+from .periods import read_history
+from .settings import PERIODIC
+from .store import ListState
+from .story_issue import issue_title, make_issue
+
+AGENT = "assembler"
+RESPONSIBILITY = "newsletter"
+TENANT_ENVIRONMENT, BUCKET_ENVIRONMENT = "PAPYRUS_TENANT_ID", "PAPYRUS_SITE_BUCKET"
+INDEX, PUBLISHED = "itemsByHeadStageForRating", "published"   # the published head rows, newest first (rating_agent.py reads the same partition)
+#: Why a list was not filled, in the words a person reads, and the run record's reason codes.
+APPROVED_WAITS = "the issue is approved for its time and unchanged, so the inserter waits until it returns to draft"
+NO_TIME = "its page has no recorded time of going live or of being rated, so nobody can say it qualified after the last issue"
+NOT_DRAFT = "the issue has gone past the point where it can be filled"
+NO_ISSUE_CODE, NOTHING_NEW_CODE, FILLED_CODE = "no_items_reached_bar", "nothing_new", "filled"
+
+
+class AssemblerError(ValueError):
+    """A wake that is not a Story qualifying, or a run that cannot be set up. Nothing is written."""
+
+
+@dataclass(frozen=True)
+class Qualified:
+    """One Story that qualified, as the run read it: what a list's rule sees (``candidate``) and the words a blurb is made of. ``qualified_at`` is when it last became eligible: the
+    later of its going live and its rating."""
+
+    candidate: Candidate
+    title: str
+    dek: str
+    paragraph: str
+    url: str
+    source: str
+    qualified_at: str
+
+    @property
+    def lineage(self) -> str:
+        return self.candidate.story.lineage_id
+
+
+@dataclass
+class Services:
+    """Everything the run reaches outside itself for. A test replaces each one."""
+
+    state: Callable[[], ListState]
+    announcements: Announcements
+    #: ``since -> the Stories that qualified after it``: ``since`` is the time of the list's last sent issue (None: it never sent one), newest first.
+    qualified: Callable[[str | None], Iterable[Qualified]]
+    #: ``lineages -> {lineage: the Story's rating now}``: asked only about the Stories that are in a slot.
+    stars: Callable[[Sequence[str]], Mapping[str, int]]
+    account_id: str
+    edit_settings: Callable[[], Mapping[str, Any]] = lambda: {}
+    #: ``lineages -> {lineage: its same-story group}``: a Story in no group is left out of the answer. The first eligible Story of a group is the issue's, and the others are left out as duplicates.
+    groups: Callable[[Sequence[str]], Mapping[str, str]] = lambda lineages: {}
+    #: ``lineages -> those of them that were retired``: a retired Story's page is down, so its entry leaves the issue.
+    retired: Callable[[Sequence[str]], Collection[str]] = lambda lineages: ()
+    #: ``(list, this issue's key, {Story: Reference group}) -> {Story: a twin an earlier issue of the list sent}`` (``issue_story.sent_twins``).
+    sent_twins: Callable[[str, str, Mapping[str, str]], Mapping[str, str]] = lambda list_id, key, groups: {}
+
+
+@dataclass
+class ListRun:
+    """What the run did for one list."""
+
+    list_id: str
+    issue: str | None = None        # the once-only key of the coming issue
+    delivery: str | None = None
+    added: list[str] | None = None
+    left_out: dict[str, str] | None = None
+    removed: list[str] | None = None
+    would_add: list[str] | None = None
+    version: int | None = None
+    note: str = ""
+    code: str | None = None         # why nothing was written, as a reason code
+
+    def as_dict(self) -> dict[str, Any]:
+        return {("list" if name == "list_id" else name): value for name, value in self.__dict__.items() if value not in (None, "", [], {})}
+
+
+def blurb_of(story: Qualified) -> str:
+    """One block (a Delivery's blocks are split at a blank line): the Story's title as a link to its own page, its dek and its first paragraph."""
+    words = " ".join(part for part in (story.dek.strip(), story.paragraph.strip()) if part)
+    return f"[{markus_text(story.title)}]({story.url})" + (f" {words}" if words else "")
+
+
+def pick_of(story: Qualified) -> Pick:
+    return Pick(story=story.lineage, url=story.url, blurb=blurb_of(story), stars=story.candidate.stars, source=story.source)
+
+
+def _utc(moment: datetime) -> str:
+    return records.utc(moment)
+
+
+def _issue_delivery(announcements: Announcements, announcement: Mapping[str, Any], account_id: str) -> dict[str, Any]:
+    found = [row for row in announcements.deliveries.live_for_announcement(announcement["id"]) if row["channel"] == EMAIL and row["accountId"] == account_id]
+    if len(found) != 1:
+        raise AssemblerError(f"The issue {announcement['dedupeKey']} should have one live email Delivery for this site and has {len(found)}.")
+    return found[0]
+
+
+def _make_issue(services: Services, entry: Mapping[str, Any], key: str, list_id: str, rung: str, send_at: str, *, by: str, now: str) -> dict[str, Any]:
+    """The coming issue's Announcement and its email draft with no words, once: the once-only key finds one made by an earlier wake or by the list's own tick. A list whose working
+    document is a Story also gets the period's issue Story (``story_issue.make_issue``), and its draft's words are the Story's."""
+    if entry.get("workingDocument") == "story":
+        return make_issue(services.announcements, entry, key, rung, send_at, list_id=list_id, account_id=services.account_id, by=by, now=now, trigger="change", edit_settings=services.edit_settings)[0].announcement
+    plan = email_plan("", rung, [list_id], account_id=services.account_id, drafted_by=by, state=records.DRAFTED)
+    release, plans = edit_windows.apply(settings_of(services.edit_settings), ROUNDUP, [plan], now=now, release_at=send_at)
+    outcome = services.announcements.announce(dedupe_key=key, kind=ROUNDUP, stories=[], plans=plans, created_by=by, trigger="change", release_at=release, now=now, stories_optional=True)
+    return outcome.announcement
+
+
+def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str, by: str = AGENT) -> list[ListRun]:
+    """One wake: fill the coming issue of each list. Nothing here reads which Story woke the run."""
+    assembly = Assembly(services.announcements.deliveries)
+    moment = datetime.fromisoformat(records.utc(now).replace("Z", "+00:00"))
+    done: list[ListRun] = []
+    for list_id, entry in sorted(services.state().document["lists"].items()):
+        if entry["cadence"] not in PERIODIC:
+            continue   # an every-item list has no issue: the announce agent writes its messages
+        rung = effective_rung(entry, policy_rung(list_id))
+        since = read_history(services.announcements.deliveries, services.account_id, list_id).last_sent_at
+        qualified = [story for story in services.qualified(since) if qualifies(entry, story.candidate)[0]]
+        send_at = _utc(next_period_start(entry, moment))
+        key = records.roundup_key(list_id, local_period(entry, send_at))
+        if rung not in APPROVAL_OF_RUNG:
+            done.append(ListRun(list_id, issue=key, would_add=[story.lineage for story in qualified], note=BELOW_PREPARE, code="rung_below_prepare"))
+            continue
+        announcement = services.announcements.by_dedupe_key(key)
+        if announcement is None:
+            if not qualified and entry.get("workingDocument") != "story":
+                done.append(ListRun(list_id, issue=key, note=NO_ITEMS, code=NO_ISSUE_CODE))
+                continue
+            announcement = _make_issue(services, entry, key, list_id, rung, send_at, by=by, now=now)
+        if entry.get("workingDocument") == "story":
+            done.append(_fill_story(services, entry, key, list_id, announcement, qualified, by=by, now=now))
+            continue
+        delivery = _issue_delivery(services.announcements, announcement, services.account_id)
+        held = [slot["story"] for slot in assembly.slots(delivery["id"])]
+        picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
+        filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
+                               groups=services.groups([*held, *(pick.story for pick in picks)]), retired=services.retired(held) if held else (), sent_twins=services.sent_twins(list_id, key, services.groups([pick.story for pick in picks])))
+        done.append(_result(services, list_id, key, delivery, filled, by=by, now=now))
+    return done
+
+
+def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id: str, announcement: Mapping[str, Any], qualified: Sequence[Qualified], *, by: str, now: str) -> ListRun:
+    """Fill the period's issue Story: the same fill as a Delivery's (``Assembly``), over the Story's versions. First the Delivery is brought to the Story as it stands (an edit after an
+    approval takes the approval back, so the issue is a draft again); an issue that is approved and unchanged is left alone until it returns to draft."""
+    deliveries = services.announcements.deliveries
+    documents = deliveries.documents
+    delivery = _issue_delivery(services.announcements, announcement, services.account_id)
+    lineage = issue_story.working_story_of(delivery) or issue_story.issue_lineage(key)
+    if not sr.story_versions(deliveries.client, lineage):   # the list was switched to a Story after the period's issue began: the Story is made now and starts as the Delivery's words
+        issue_story.ensure_story(deliveries.client, key, title=issue_title(entry, delivery["releaseAt"]), section=None, issue_type=entry["issueType"], by=by, now=now)
+        issue_story.adopt(deliveries, documents, delivery, lineage, by=by, now=now)
+    delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
+    assembly = Assembly(versions=documents)
+    held = [slot["story"] for slot in assembly.slots(lineage)]
+    picks = [pick_of(story) for story in sorted(qualified, key=lambda story: (-story.candidate.stars, story.qualified_at, story.lineage))]
+    if issue_story.paused(deliveries, delivery):
+        # The floor outranks an approval: an entry rated under it is taken out (the one change the inserter makes while the issue is approved), which is an edit, so the approval is taken back.
+        under = [story for story, stars in (services.stars(held) if held else {}).items() if stars < QUALITY_FLOOR_STARS] + list(services.retired(held) if held else ())
+        if not under:
+            return ListRun(list_id, issue=key, delivery=delivery["id"], note=APPROVED_WAITS, code="approved")
+        picks = []
+    filled = assembly.fill(lineage, picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
+                           groups=services.groups([*held, *(pick.story for pick in picks)]), retired=services.retired(held) if held else (), sent_twins=services.sent_twins(list_id, key, services.groups([pick.story for pick in picks])))
+    if filled.saved is not None and filled.saved.status == DROPPED:
+        return ListRun(list_id, issue=key, delivery=delivery["id"], note=filled.saved.reason or "", code="dropped")
+    delivery = issue_story.sync(deliveries, documents, delivery["id"], by=by, now=now, lineage=lineage)
+    if delivery.get("state") == records.DRAFTED and delivery.get("textKey"):
+        delivery = deliveries.mark_ready(delivery, by=by, now=now)
+    version = int(filled.saved.row["version"]) if filled.wrote else None
+    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, version=version, code=FILLED_CODE if filled.wrote else NOTHING_NEW_CODE)
+
+
+def _last_issue(assembly: Assembly, services: Services, list_id: str, besides: str) -> str | None:
+    from papyrus_content.announcements.assembly import last_issue_of
+
+    return last_issue_of(services.announcements.deliveries, services.account_id, besides=besides, list_id=list_id)
+
+
+def _result(services: Services, list_id: str, key: str, delivery: Mapping[str, Any], filled: Filled, *, by: str, now: str) -> ListRun:
+    saved = filled.saved
+    if saved is not None and saved.status == DROPPED:
+        return ListRun(list_id, issue=key, delivery=delivery["id"], note=saved.reason or "", code="dropped")
+    if filled.wrote and saved.row.get("state") == records.DRAFTED:
+        services.announcements.deliveries.mark_ready(saved.row, by=by, now=now)   # the draft has its first words: ready at the approval it was made with
+    version = int(saved.row["version"]) if filled.wrote else None
+    code = FILLED_CODE if filled.wrote else NOTHING_NEW_CODE
+    return ListRun(list_id, issue=key, delivery=delivery["id"], added=filled.added, left_out=filled.left_out, removed=filled.removed, version=version, code=code)
+
+
+def summary_of(done: Sequence[ListRun]) -> str:
+    if not done:
+        return "No list has an issue to assemble."
+    parts = []
+    for item in done:
+        if item.would_add is not None:
+            parts.append(f"{item.list_id}: {item.note} ({len(item.would_add)} Stories would be added)")
+        elif item.added or item.removed:
+            parts.append(f"{item.list_id}: added {len(item.added or [])}, took out {len(item.removed or [])}" + (f", left out {len(item.left_out)}" if item.left_out else ""))
+        else:
+            parts.append(f"{item.list_id}: {item.note or 'nothing to add'}" + (f" ({len(item.left_out)} left out)" if item.left_out else ""))
+    return "; ".join(parts)
+
+
+def declaration(done: Sequence[ListRun]) -> dict[str, str]:
+    """What the run's output tells the runner: nothing when it wrote a version, and otherwise ``nothing`` with the reason."""
+    if any(item.code == FILLED_CODE for item in done):
+        return {}
+    codes = [item.code for item in done if item.code]
+    return {OUTCOME_KEY: "nothing", REASON_KEY: codes[0] if len(set(codes)) == 1 else NOTHING_NEW_CODE}
+
+
+def run_writes(done: Sequence[ListRun]) -> list[dict[str, Any]]:
+    """For the run record (``agent_run_writes.py``): each version the run saved. A version is not removed, an editor saves the next one over it."""
+    return [writes.not_reversible(item.delivery, "announcements_draft", f"Saved version {item.version} of the issue {item.issue}; the version before it is kept, and an editor's next version replaces it.")
+            for item in done if item.version]
+
+
+# --- the Stories that qualified: the real reader -----------------------------------------------------------------------------------------------------
+
+
+def qualified_stories(rows: Iterable[Mapping[str, Any]], since: str | None, *, candidate_of: Callable[[str], Candidate | None], facts_of: Callable[[str], Any],
+                      origin: str) -> Iterator[Qualified]:
+    """The Stories that qualified after ``since``. ``rows`` are the published head rows newest first by their last update; a row not updated after ``since`` ends the read, because
+    a Story's going live and its rating both update its row. Each Story is read as it is now. A Story whose record gives no time for either is left out: nothing says when it qualified."""
+    bound = records.utc(since) if since else None
+    base = origin.rstrip("/")
+    for row in rows:
+        if bound is not None and (records.utc(row.get("updatedAt")) or "") <= bound:
+            return
+        lineage = str(row.get("lineageId") or row["id"])
+        candidate = candidate_of(lineage)
+        if candidate is None or candidate.translation:
+            continue
+        facts = facts_of(lineage)
+        if not facts.path:
+            continue   # a Story with no page under the site's URL settings has nothing to link to (StoryFacts.no_path says why)
+        times = [at for at in (records.utc(facts.rated_at), records.utc(facts.first_published_at)) if at]
+        if not times:
+            continue
+        at = max(times)
+        if bound is not None and at <= bound:
+            continue
+        yield Qualified(candidate, facts.title, facts.dek, first_paragraph(facts.body), base + facts.path, facts.body, at)
+
+
+def default_services(environ: Mapping[str, str]) -> Services:
+    """The services of a real run: the site's own store and sending account, named by the runner's environment (``procedure_runner.child_environment``). A run that does not have
+    them stops, and never guesses where a site's settings are."""
+    import boto3
+
+    from papyrus_content.agent_policy.run_gate import SiteCatalogue
+    from papyrus_content.announcements.deliveries import Deliveries
+    from papyrus_content.announcements.eligibility import load_story
+    from papyrus_content.announcements.handlers import ORIGIN_ENV, Functions
+    from papyrus_content.story_address import from_environment
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.site_store import SiteStore
+
+    from .store import ListSettingsStore
+    from .story_wake import issue_types_of, read_candidate, site_delivery_timers
+
+    tenant, bucket = (environ.get(TENANT_ENVIRONMENT) or "").strip(), (environ.get(BUCKET_ENVIRONMENT) or "").strip()
+    if not tenant or not bucket:
+        raise AssemblerError(f"The assembler needs the site's tenant and bucket ({TENANT_ENVIRONMENT} and {BUCKET_ENVIRONMENT}) from the runner, so it can read the lists' settings.")
+    origin = (environ.get(ORIGIN_ENV) or "").strip()
+    if not origin:
+        raise AssemblerError(f"Set {ORIGIN_ENV} to the site's public address so a blurb can link to the Story.")
+    client, _ = create_authoring_client()
+    settings = ListSettingsStore(SiteStore(boto3.client("s3"), bucket, SiteCatalogue(client)))
+    addresses = from_environment(environ)
+
+    def facts_of(lineage: str) -> Any:
+        return load_story(client, lineage, addresses=addresses)
+
+    def qualified(since: str | None) -> Iterator[Qualified]:
+        types = issue_types_of(settings.read(tenant).document)
+        yield from qualified_stories(client.iterate_newest_first(INDEX, PUBLISHED), since, candidate_of=lambda lineage: read_candidate(client, lineage, types), facts_of=facts_of, origin=origin)
+
+    functions = Functions(client)
+    deliveries = Deliveries(client, timers=site_delivery_timers(environ, client))
+    return Services(state=lambda: settings.read(tenant), announcements=Announcements(client, deliveries), qualified=qualified,
+                    stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in lineages}, account_id=tenant, edit_settings=functions.read,
+                    groups=lambda lineages: story_groups(client, lineages), retired=lambda lineages: [lineage for lineage in lineages if facts_of(lineage).retired],
+                    sent_twins=lambda list_id, key, groups: issue_story.sent_twins(client, Announcements(client, deliveries), list_id, key, groups))
+
+
+def story_groups(client: Any, lineages: Sequence[str]) -> dict[str, str]:
+    """``{Story: group}`` for Stories based on the same source: the group is the smallest Reference a Story is ``based_on`` (one indexed read of the Story's links each). Stories based on no
+    Reference are in no group. Two Stories on one source are one story, and the issue carries the first."""
+    from papyrus_content.story_reporting import BASED_ON, story_references
+
+    found = {}
+    for lineage in dict.fromkeys(lineages):
+        sources = sorted(str(link["referenceLineageId"]) for link in story_references(client, lineage) if link.get("role") == BASED_ON and link.get("referenceLineageId"))
+        if sources:
+            found[lineage] = sources[0]
+    return found
+
+
+def policy_rung_of(run: Any) -> Callable[[str], str]:
+    """The site policy's rung of the newsletter responsibility for one list's issue, as the run was started under it (``agent_policy.resolve``)."""
+    from papyrus_content.agent_policy.resolve import effective
+
+    def rung(list_id: str) -> str:
+        return effective(run.policy, RESPONSIBILITY, {"channel": EMAIL, "kind": ROUNDUP, "list": list_id}).rung
+
+    return rung
+
+
+def assemble_issue(story: str = "", version: str = "", change: str = "", what: str = "", stage: str = "", environ: Mapping[str, str] | None = None, services: Services | None = None,
+                   now: str | None = None) -> dict[str, Any]:
+    """The procedure's work for one wake. The Story that woke it is named in the summary and nothing else: the run fills the coming issue from every Story that qualified.
+    Returns the run's output, with ``run_outcome`` and ``run_outcome_reason`` for the runner."""
+    from papyrus_content.agent_gate.run_context import from_environment
+
+    environment = os.environ if environ is None else environ
+    run = from_environment(environment)
+    if run is None or run.responsibility != RESPONSIBILITY:
+        raise AssemblerError('The assembler runs only on an agent\'s wake, adopted as the responsibility "newsletter": it needs the policy the runner read for the run.')
+    if change not in ("stage_entered", "rated") and change:
+        raise AssemblerError(f"The assembler is woken when a Story enters the published stage or its rating changes; this wake is {change!r} ({what!r}).")
+    services = services or default_services(environment)
+    try:
+        done = assemble(services, policy_rung=policy_rung_of(run), now=now or records.now_iso())
+    except RecordError as error:
+        raise AssemblerError(str(error)) from error
+    return {"story": story, "lists": [item.as_dict() for item in done], "summary": summary_of(done), writes.KEY: run_writes(done), **declaration(done)}

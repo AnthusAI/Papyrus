@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "9a0043b0-83c5-484e-8bc2-1a92483f6c40",
+  "issue_id": "PPY-9f999222-199d-42f2-85a5-9edbd943c801",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-11T20:35:48.285Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "4291af47-8177-442f-b2a1-99d5c3012083",
+    "comment_author": "home",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "Papyrus epic session"
+    }
+  }
+}

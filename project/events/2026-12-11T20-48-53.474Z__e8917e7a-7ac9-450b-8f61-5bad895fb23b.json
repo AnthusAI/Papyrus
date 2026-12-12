@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "e8917e7a-7ac9-450b-8f61-5bad895fb23b",
+  "issue_id": "PPY-2ffab85e-9c6e-4ba8-805b-d4db98aa4df3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T20:48:53.474Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Humorus budget stack cannot adopt the typed-address template: a parameter-only change set is refused, so Infrastructure fails AlertEmail validation",
+    "description": "humorus-budget was imported on 2026-11-11 with the old budget.yaml, where AlertEmail is an AWS::SSM::Parameter::Value<String> holding the parameter name. The current template (PPY-f412bb) makes AlertEmail a plain String with an email AllowedPattern. A local-apply with the real address (equal to the live subscriber) changes no resource, and CloudFormation refuses the change set (\"The submitted information didn't contain changes\"); the fixed deployer (PPY-9d5663) stops with exit 2. So the stack keeps the old template and the parameter name, and Humorus's Infrastructure run (keepPrevious) fails: \"Parameter AlertEmail failed to satisfy constraint: must be an email address\".\n\nFix: give the budget a real change CloudFormation acts on. budget.yaml has one resource (AWS::Budgets::Budget, no SNS topic), so the Prospectus cost tags (PPY-25e0d7) go on it as ResourceTags: anthus:account=owner, anthus:app=papyrus, anthus:cost-key=owner/papyrus/ (no deployment: the budget watches the whole account). The registry schema for AWS::Budgets::Budget lists ResourceTags as tagUpdatable and not create-only (create-only are BudgetName and NotificationsWithSubscribers), so the change is Modify, Replacement False; the account CloudFormation roles already allow budgets:TagResource/UntagResource.\n\nVerified 2026-12-11 with unexecuted change sets (created through the deployer's local-apply path with a confirmer that declines, then deleted): humorus-budget and dataparade-news-budget each show one row, Modify MonthlyBudget AWS::Budgets::Budget Replacement False, detail ResourceTags RequiresRecreation Never; the humorus change set's template stores AlertEmail as Type String. No Papyrus-account stack uses budget.yaml.\n\nAcceptance:\n- budget.yaml carries the three cost tags; a test asserts them.\n- Ryan's local-apply of humorus-budget (the setup brief pinned to the merge commit) shows only that Modify, and after it the stack stores AlertEmail as a String.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-05957342-0e6d-4775-82a6-82349f36b113",
+    "labels": []
+  }
+}

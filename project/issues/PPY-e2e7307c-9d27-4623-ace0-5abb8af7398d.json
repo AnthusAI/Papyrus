@@ -1,0 +1,32 @@
+{
+  "id": "PPY-e2e7307c-9d27-4623-ace0-5abb8af7398d",
+  "title": "M6: Ryan and the agents sign in again on the new newsroom",
+  "description": "As Ryan, I want to be signed in as admin and editor on the new newsroom and every agent session pointed at the new host, so that work continues with no stale credentials aimed at the old one.\n\nPlan section 7. The old pool has one user (admin 1, editor 1, curator 0); recount in M0. Google client needs the new Cognito domain redirect; CLI remote login against the new host.\n\nFeature: People work on the new newsroom\n  Scenario: First sign-in\n    Given the Google client lists the new Cognito domain and the new console origin\n    When Ryan signs in with Google on the new console\n    Then he can be granted admin and editor, reload, and use the newsroom\n  Scenario: CLI sessions use the new host\n    Given an agent session logged in to the old host\n    When it runs papyrus login against the new host\n    Then it can read and write the new newsroom\n    And no environment still names the old host or the old app id\n  Scenario: The old host says where to go\n    When a person opens the old console address after the retirement date\n    Then they get a redirect or a plain page naming the new console",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m6"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-d940d7f6-fff5-437d-a192-c1495afa8af9",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-11-30T18:17:48.722261Z",
+  "updated_at": "2026-11-30T18:18:09.984750Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

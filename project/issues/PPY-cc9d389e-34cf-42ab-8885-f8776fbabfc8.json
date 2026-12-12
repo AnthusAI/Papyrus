@@ -1,0 +1,35 @@
+{
+  "id": "PPY-cc9d389e-34cf-42ab-8885-f8776fbabfc8",
+  "title": "Rating a Reference accepts it, and stars fill to the left",
+  "description": "Ryan, 2026-11-05, Machines on Machines: 'If I rate the number of stars then it should become approved automatically.' Four videos got stars and stayed pending; the data shows no race, an accept that never registered or the assumption that rating accepts. Any star rating on a pending Reference also records it accepted by the same person. Also: pressing a star fills it and every star to its left; today only the pressed one lights. Newsroom cards, the Add dialog and anywhere stars are set. Gherkin.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "645dd8f9-01c0-4038-a47c-728705aab2c1",
+      "author": "home",
+      "text": "Done on develop: PR #1251 (f4777899b) rating a Reference accepts it and stars fill from the left.",
+      "created_at": "2026-12-08T21:20:40.301259Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "e9aedca8-a615-4d29-9579-bfa0db9622de",
+      "author": "home",
+      "text": "Done on develop: PR #1251 (f4777899b) rating a Reference accepts it and stars fill from the left.",
+      "created_at": "2026-12-08T21:20:53.896401Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-11-06T00:43:38.778979Z",
+  "updated_at": "2026-12-08T21:20:53.896696Z",
+  "closed_at": "2026-12-08T21:20:40.430779Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

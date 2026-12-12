@@ -1,0 +1,164 @@
+{
+  "allowed": [
+    {
+      "fingerprint": "31efd44b4031",
+      "reason": "PPY-daf673: SharedCloudFormationRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "83493233e7b6",
+      "reason": "PPY-daf673: SharedCloudFormationRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "3d10b2bc0983",
+      "reason": "PPY-daf673: SharedCloudFormationRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "21f63572dec4",
+      "reason": "PPY-daf673: SharedCloudFormationRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "67556c53dcb2",
+      "reason": "PPY-daf673: SharedCloudFormationRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "864b209bfa7c",
+      "reason": "PPY-daf673: SharedCloudFormationRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "9eb4d23d2f99",
+      "reason": "PPY-daf673: SharedCloudFormationRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "6a509f5c0948",
+      "reason": "PPY-daf673: SharedCloudFormationRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "db1552457897",
+      "reason": "PPY-daf673: SharedDeployRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "3d8688d26042",
+      "reason": "PPY-daf673: SharedDeployRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "f9d0db04817a",
+      "reason": "PPY-daf673: SharedDeployRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "bc990d230ba9",
+      "reason": "PPY-daf673: SharedDeployRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "7865b0895b9c",
+      "reason": "PPY-daf673: SharedDeployRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "37e22e7c4bb6",
+      "reason": "PPY-daf673: SharedDeployRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "592c91eb4262",
+      "reason": "PPY-daf673: SharedDeployRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "606867e7f097",
+      "reason": "PPY-daf673: SharedDeployRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "fa1796457394",
+      "reason": "PPY-daf673: SharedPlanRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "5372fa6cfac3",
+      "reason": "PPY-daf673: SharedPlanRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "212b89772497",
+      "reason": "PPY-daf673: SharedPlanRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "27dae9cc3e47",
+      "reason": "PPY-daf673: SharedPlanRole returns from the held papyrus-shared-pipeline-roles.yaml for the shared staging foundation; approver already names it."
+    },
+    {
+      "fingerprint": "8b6a5ceeb546",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "135f71e488dc",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "ef0997fe1aae",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "5ca2bb415690",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "7d15ea829716",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "b4a75b91c2d0",
+      "reason": "DKIM records for the app shells' sending domains: the release deploys papyrus-dkim-* stacks (Route 53 CNAMEs only), next to papyrus-dmarc-*."
+    },
+    {
+      "fingerprint": "f253d7449288",
+      "reason": "DKIM records: the release reads the app shells' EmailDkimRecord outputs (DescribeStacks only) so the tokens never sit in Git."
+    },
+    {
+      "fingerprint": "44cd53c4d43e",
+      "reason": "DKIM records: the release reads the app shells' EmailDkimRecord outputs (DescribeStacks only) so the tokens never sit in Git."
+    },
+    {
+      "fingerprint": "49a445d5b40d",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): CloudFormation may create an AgentCore runtime only when it carries the anthus:app=papyrus tag."
+    },
+    {
+      "fingerprint": "0cac3003c05b",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): CloudFormation may read, update, delete and tag the runtime named papyrus_agent_runtime and its endpoints, and no other runtime."
+    },
+    {
+      "fingerprint": "ec5df748764f",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): CloudFormation may create and delete the workload identity AgentCore makes for that one runtime."
+    },
+    {
+      "fingerprint": "c405a92dd66f",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): the release may create change sets on that one more stack, still only through the service role."
+    },
+    {
+      "fingerprint": "9b1633df7179",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): the release may read and run change sets on that one more stack."
+    },
+    {
+      "fingerprint": "59fe57242f5a",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): a pull request's dry run may read that one more stack."
+    },
+    {
+      "fingerprint": "f9292d0a07eb",
+      "reason": "PPY-df594e: the agent runtime stack (papyrus-agent-runtime): the three AgentCore statements sit in a managed policy of their own, because ComputeAndIdentityPolicy is near the 6,144 character limit."
+    },
+    {
+      "fingerprint": "7c6889e1ddcc",
+      "reason": "PPY-df594e: the deploy role may list the asset bucket under papyrus-monitoring/ only, so a build's HeadObject on a zip not yet uploaded answers 404, not 403 (the first create of papyrus-agent-runtime failed on that 403, stack-deploy run 48788500149)."
+    },
+    {
+      "fingerprint": "6db202101989",
+      "reason": "PPY-df594e: ReadTheZipsTheFunctionsRunFrom is replaced by the same statement with s3:GetObjectVersion added (next entry)."
+    },
+    {
+      "fingerprint": "ca01fdc83989",
+      "reason": "PPY-df594e: the asset bucket is versioned and CloudFormation's AWS::BedrockAgentCore::Runtime create handler asks for s3:GetObjectVersion; same prefix, read only."
+    },
+    {
+      "fingerprint": "9c992fb54631",
+      "reason": "PPY-df594e: CreateAgentRuntime authorizes its dependent CreateAgentRuntimeEndpoint (the DEFAULT endpoint) in the same request, against runtime/* before the runtime has an id; the first create rolled back on it (stack-deploy run 48844161043). Held to the Papyrus request tag like CreateAgentRuntime."
+    },
+    {
+      "fingerprint": "26158df12b0e",
+      "reason": "PPY-df594e: CloudFormation's AWS::BedrockAgentCore::Runtime create handler lists CreateWorkloadIdentity; a workload identity not yet named is allowed under the default directory only with the Papyrus request tag."
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "id": "PPY-12ef254c-46c1-44d1-bb1c-ce02f8224359",
+  "title": "Keep previous revisions out of search crawling",
+  "description": "As a publisher, I want search crawlers to read the current article while public historical text and retained images are served separately to readers who open the spime.\n\n## Approach\nPut the timeline and historical comparison responses under a dedicated, site-scoped URL prefix. Exclude the prefix from robots.txt, including effective rules for explicitly named search crawler groups. Keep history payload URLs out of sitemaps, discovery feeds, canonical and alternate links, and article Markdown twins. Keep normal indexing for article URLs. Publish the crawler rules and lazy-loading together. Regenerate existing pages and refresh edge copies so the canonical HTML stops containing old text. Verify crawler-visible responses and plan recrawls for existing indexed excerpts where needed. A robots exclusion directs compliant crawlers; public reader access remains available. If a previously discovered history URL must itself disappear from results, validate a recrawlable noindex migration separately because a disallowed URL cannot deliver its noindex header. [Robots.txt guidance](https://developers.google.com/search/docs/crawling-indexing/robots/intro).\n\n```gherkin\nFeature: Search visibility for story history\n  Scenario: A crawler requests an article with full history available\n    Given a published article has earlier wording and a historical image\n    When a crawler fetches the article and its Markdown twin\n    Then it receives the current story without earlier comparison contents\n    And both canonical discoverability and the current article's index eligibility are preserved\n    And the effective robots policy disallows the history-only prefix\n    And the sitemap lists the current article with zero history-only URLs\n\n  Scenario: A reader opens the same comparison\n    Given the history-only prefix is excluded for compliant crawlers\n    When a reader opens an eligible revision in Story history\n    Then its comparison is readable under the site's existing disclosure rules\n```",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-da2ad815-beb6-4665-983e-03bd1a802f1a",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-5c528967-12ab-46c3-9d7d-5506a3e2d92c",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "ca24854d-0ebe-4632-b2a5-98e85cfb926b",
+      "author": "ryan",
+      "text": "Development projection puts timeline and comparison responses under the site history prefix and generates a robots exclusion for wildcard, Googlebot and Google-Extended groups. Comparisons stay out of the canonical HTML and Markdown. The BDD suite verifies direct historical payload removal after suppression. Public regeneration waits for release approval.",
+      "created_at": "2026-12-09T18:37:46.166220Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "1a836627-41a2-4dce-befc-3300adbe5062",
+      "author": "ryan",
+      "text": "Draft implementation PR for development review: https://github.com/AnthusAI/Papyrus/pull/2361 on feature/PPY-5c5289-lazy-spime. Verified 34 focused Gherkin scenarios, 358 related Python tests, and iPad browser request traces on both journalism stories. Core edge router preserves the history JSON path. Awaiting Ryan’s development review before release.",
+      "created_at": "2026-12-09T18:38:37.462844Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "GPT-6.2 Sol",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "83acf936-54ad-438b-aace-613e5888f146",
+      "author": "ryan",
+      "text": "Owner approved the development preview. Implementation #2361 landed on develop and release PR #2397 landed on main. Package release https://github.com/AnthusAI/Papyrus/actions/runs/48567059247 is pending. Reverified lazy timeline and selected comparison on the iPad viewport using read-only production data, plus correction and suppression scenarios. Keep open until the production site serves the new article shell and robots exclusions.",
+      "created_at": "2026-12-10T14:29:44.275059Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2-sol",
+        "name": "Codex"
+      }
+    },
+    {
+      "id": "c5a09fed-471b-432e-8596-116eeca7b373",
+      "author": "ryan",
+      "text": "Owner approved closeout. History-only robots exclusions landed on main via #2361 and #2397. Verified the projected crawler rules in development. Public-site verification remains separate.",
+      "created_at": "2026-12-10T15:31:20.348777Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6.2-sol",
+        "name": "Codex"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T18:10:30.747457Z",
+  "updated_at": "2026-12-10T15:31:20.441788Z",
+  "closed_at": "2026-12-10T15:31:20.441769Z",
+  "agent": {
+    "platform": "codex",
+    "model": "GPT-6.2 Sol",
+    "name": "Codex"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

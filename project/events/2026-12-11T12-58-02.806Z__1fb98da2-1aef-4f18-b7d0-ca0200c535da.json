@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "1fb98da2-1aef-4f18-b7d0-ca0200c535da",
+  "issue_id": "PPY-f09f5d8b-5db7-409d-b834-8d0d55462607",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T12:58:02.806Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "In an account shared with a product, the procedure runner's role carries the permissions boundary",
+    "description": "Left open by PPY-31e4dd. The account baseline's AllowSharedServices lets a deployment account's pipeline create the procedure runner (its role, function, queue, repository and the monitoring table). In an account shared with a product (a ZoneId set, for example dataparade-prod) every role the newsroom creates must carry <prefix>-boundary (PPY-61e96f), so the baseline refuses AllowSharedServices together with a ZoneId until this is done.\n\nNeeded: the runner template takes the boundary name and puts it on RunnerRole; the shared-account service role allows CreateRole and PutRolePolicy on <prefix>-procedure-runner-* only with that boundary; the boundary (infra/account/execution-policy.yaml) allows every action the runner role uses (AppSync, DynamoDB, SQS, SSM, S3, Scheduler, Lambda invoke, AgentCore), checked by the same release test that reads the newsroom roles. Then the DataParade newsroom (local operator mode) adds the three shared-service stacks to its infra/stacks.json and Ryan applies them with local-apply before its first Papyrus build at 5.144 or later.\n\n```gherkin\nFeature: The procedure runner runs under the boundary in a shared account\n  Scenario: A shared account gets the runner with the boundary\n    Given an account baseline with a ZoneId and AllowSharedServices true\n    When the runner stack is applied with the boundary name\n    Then the runner role carries the boundary\n    And the service role cannot create a role without it\n```",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-9bd776ab-8690-4a0a-8007-ad062adbefa8",
+    "labels": []
+  }
+}

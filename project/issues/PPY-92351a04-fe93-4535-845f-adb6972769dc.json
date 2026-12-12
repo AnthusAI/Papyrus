@@ -1,0 +1,44 @@
+{
+  "id": "PPY-92351a04-fe93-4535-845f-adb6972769dc",
+  "title": "Pictures with sign-in only: remove the remaining AWS instructions, the image skill's prose, the inventory page and the p.apyr.us page",
+  "description": "Epic PPY-83bba1, first slice, story 6 of 6. Last: needs stories 1 to 5 merged.\n\n## What to do\n1. **Remove what is left of the AWS route for Story pictures.** After stories 4 and 5, search the repository (docs/, skills, .agents/skills, src/papyrus_content/data/, AGENTS.md, help strings, error messages) for any text that tells an editor to use AWS credentials, `--auth iam`, a bucket name or an identity pool to add, change or carry a Story picture, and delete it. No \"you can also\" sentence, no note about the old way.\n2. **A test that keeps it gone.** A check, beside `test_every_example_guide_and_skill_command_parses`, that fails when an editor guide or an editor skill contains `aws `, `--auth iam` or `AWS_PROFILE`. Guides marked operator are exempt and say so in their first line.\n3. **The image skill.** Write the prose for bringing a picture in and applying it (a file, an address, a drawn figure; look at the preview before applying; alt text by someone who has seen it; credit rules; dark twin; what an agent's apply means for review) in `image-work`, wherever it lives after PPY-41bb26 (the package's `data/skills/`). Sequence and judgement only; syntax stays in `--help` and the `add-a-picture` guide. PPY-876957 keeps the generation and review prose.\n4. **The inventory page.** docs/operating-without-aws.md: \"upload story images\" moves from \"Existing CLI\" to what is true after this slice; add the editor rows of the epic's inventory (rows 7 to 18) with their class and target, so PPY-2069d6 and this epic read from one page.\n5. **The feature page on p.apyr.us** (Papyrus-web repository, merges freely): \"Pictures from anywhere you work\": set or change a Story's picture from the CLI, from Claude or ChatGPT through the site's connector, or in the newsroom, with sign-in only; what is checked; where the picture is kept; how credit and review work. Link the first Machines on Machines Story whose cover was set through MCP.\n6. **Board.** Close PPY-053885, PPY-4c219d and PPY-a7c199 with the merged PRs if stories 1 and 5 have not; comment on PPY-98eaee that the checked upload address exists for the CLI and MCP and what is left for it (the newsroom's Insert image, the tenant key layout, removing group write on `media/*`).\n\n## Acceptance\n```gherkin\nFeature: Picture work needs no AWS anywhere in the editor's instructions\n  Scenario: No editor guide or skill asks for AWS\n    When the guides and skills offered to editors are read\n    Then none contains \"aws \", \"--auth iam\" or \"AWS_PROFILE\"\n\n  Scenario: Every picture command the skill and guide show is a real command\n    When each fenced \"papyrus\" line in the image skill and the add-a-picture guide is parsed by the grammar\n    Then each parses, and each is offered by the hosted tools unless the guide says it needs a folder\n\n  Scenario: The whole path with sign-in only, on the hosted tools\n    Given an editor's session with no AWS credentials\n    When the add-a-picture guide's commands for a web address are run in order through the hosted tools\n    Then the Story has a new draft version with the cover, its credit and its source address recorded\n\n  Scenario: The whole path with sign-in only, on the command line\n    Given the same session\n    When the guide's commands for a file with a dark twin are run in order with \"papyrus\"\n    Then the Story has a new draft version with the cover and its dark picture\n```\n- The p.apyr.us page is live and linked from the epic.\n- docs/README.md lists the changed pages; features_backend READMEs list the new feature files.\n\nRules for every story of PPY-83bba1: design and reasons are in the epic. Scenarios run the real command path: the hosted side through `call_unified_tool` (src/papyrus_content/mcp_tools.py:175) with a staff principal, the CLI side through the grammar (`grammar_cli`), never a handler called directly; every Then checks what its sentence says. No fallback path and no second way to do the same thing. Every AWS resource and permission is declared in the backend code (amplify/), none by hand. No table scan. DynamoDB rows hold catalog fields only; bytes stay in S3. No model is chosen or called. No model names in the repository. Merges to develop; says in the issue whether it is released.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-c0f89e58-8691-4ffe-9720-807021ad90d8",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-beea641b-c747-4fbe-aa70-eaabd97e40ff",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-24a00d9e-f149-492e-8c80-70903e6701bd",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "79add848-5f83-41b3-8e0a-331683bdb368",
+      "author": "home",
+      "text": "Checked 2026-12-11: blocked on PPY-beea64 (PR #2537 open). Already true on develop: no editor guide or skill tells an editor to use AWS for a Story picture once #2537 merges (it removes the operator wording from stories.py help, story-reporting.md, cli-login.md, figures save.md, check-a-figure.md). Left: (1) the test that fails on 'aws ', '--auth iam' or 'AWS_PROFILE' in editor guides and skills (beside test_every_example_guide_and_skill_command_parses); (2) image-work skill prose for upload/url/figure + apply; (3) docs/operating-without-aws.md rows 7-18 with their new issue ids (PPY-5ec66a, d1e3bf, f0befb, bcdb0a, 0c2afc, 1f0e1e, 914c3b, 91008c, cdd930); (4) the p.apyr.us page, which needs a live MoM Story whose cover was set through MCP, so after the release that carries #2523 and #2537; (5) close PPY-053885, 4c219d, a7c199 and comment on PPY-98eaee.",
+      "created_at": "2026-12-11T22:45:18.255603Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T09:40:41.203368Z",
+  "updated_at": "2026-12-11T22:45:18.256016Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

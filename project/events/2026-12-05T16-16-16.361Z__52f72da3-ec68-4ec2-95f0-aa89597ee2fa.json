@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "52f72da3-ec68-4ec2-95f0-aa89597ee2fa",
+  "issue_id": "PPY-f735b3a1-dae2-476c-9816-bcf52f015a21",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-05T16:16:16.361Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Show promotion evidence on the agent's page",
+    "description": "The agent's page in the console shows the same evidence as `papyrus agents evidence --id` (decisions accepted, changed, rejected; agreement with its 95% interval; the verdict; for the rating agent the breakdown by direction and section). The library is `papyrus_content/agent_evidence.py` and `rating_agreement.py` (PPY-994ff6, PPY-89f253); this adds the read path the console uses (a function or query that reads the same indexes, no scan) and the page section, with words and marks and never colour alone. Needs narrative Gherkin specs for the page.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-077760e7-30f6-4d52-96ef-c2ad5d5d62f7",
+    "labels": [
+      "always-on-agents"
+    ]
+  }
+}

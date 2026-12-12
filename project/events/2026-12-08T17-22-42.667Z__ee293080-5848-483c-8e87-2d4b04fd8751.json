@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ee293080-5848-483c-8e87-2d4b04fd8751",
+  "issue_id": "PPY-2d10bb32-b984-4cc9-bd2e-269627e4045f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-08T17:22:42.667Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "13 · Review desktop and mobile with Ryan",
+    "description": "Use a controlled story demonstrating a corrected paragraph, replaced cover and rating-only change. Review actual production-shaped rendered output on the Mac, including narrow screen, keyboard and a sensitive-content case. Iterate locally; record Ryan’s visual acceptance and explicit decision on the final release.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f2bd73bc-7d1a-4e4d-9d98-77291ef01d39",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "GPT-6",
+      "name": "Codex"
+    }
+  }
+}

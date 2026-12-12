@@ -1,0 +1,47 @@
+{
+  "id": "PPY-8193812d-5ebf-4eed-98ac-2d7936f5db1d",
+  "title": "Stories with pictures save through the site: media rows join the conditional save (save-revision and update, CLI and MCP)",
+  "description": "Epic PPY-83bba1, first slice, story 1 of 6. Inventory row 3. Closes PPY-4c219d and PPY-a7c199 (the same bug).\n\n## Problem\n`stories save-revision` and `stories update` refuse any Story whose text has a picture: \"This Story's text has pictures, which cannot be revised through this command yet.\" (src/papyrus_content/mcp_story_transaction.py:16-20; src/papyrus_content/story_operations.py:155-156; `_update` passes `skip_media=True` at story_operations.py:424). The media rows are written after the version, outside the conditional transaction, so the hosted save declines the case. Most published Stories have a picture, so from MCP, and from the CLI's editorial lane, most Stories cannot be edited, retitled or given a new slug.\n\n## What to build\n- The conditional save (`persist_agent_story_version`, run by the content-actions function for the `storyCommand` mutation) writes the new Item version and its MediaAsset rows in one DynamoDB transaction, conditional on the current version as now.\n- Carry-forward on the server: every stored picture the new body and front matter name (light, dark, card keys and their Dark keys) gets its row on the new version, copied from the earlier versions' rows read by `mediaAssetsByItemAndSortKey`. No bytes move.\n- A save that names a picture path that is not stored for this Story is refused before anything is written, naming the path.\n- DynamoDB allows 100 writes in a transaction. A Story with more pictures than fit is refused with that reason in plain words; do not split the save into two transactions.\n- `stories update` (title, subtitle, blurb, slug, section, type) uses the same save, so it works on an illustrated Story.\n- Remove the \"has-images\" refusal and the sentence \"A Story whose text has pictures cannot be revised this way\" from the verb's help (src/papyrus_content/grammar/stories.py:34).\n- The content-actions function already holds the Story tables for this transaction (`wireMcpStoryTables`); add the MediaAsset table to that grant in amplify/, nothing else.\n\n## Acceptance\nFeature file: features_backend/stories/story-save-keeps-pictures.feature, listed in features_backend/stories/README.md.\n\n```gherkin\nFeature: A Story with pictures is saved through the site\n  Background:\n    Given a Story whose current version has a cover \"assets/budget/cover.png\" with dark twin \"assets/budget/cover.dark.png\" and an inline figure\n    And I am signed in as an editor of the site\n\n  Scenario: A text change from the hosted tools keeps every picture\n    When I run \"stories save-revision\" on the hosted tools with a changed body that still names the three pictures\n    Then a new version exists\n    And the new version has a MediaAsset row for each of the three pictures pointing at the same stored files\n    And the Story publishes without an image-missing refusal\n\n  Scenario: The command line gives the same result\n    When I run \"papyrus stories save-revision\" with the same body\n    Then the answer equals the hosted answer apart from ids and times\n\n  Scenario: A new slug on an illustrated Story\n    When I run \"stories update\" with a new slug\n    Then the new version has the slug and the same three pictures\n\n  Scenario: A picture dropped from the text is not carried\n    When I save a body that no longer names the inline figure\n    Then the new version has rows for the cover and its dark twin only\n\n  Scenario: A picture that is not stored is refused before anything is written\n    When I save a body that names \"assets/budget/missing.png\"\n    Then the save is refused and the message names \"assets/budget/missing.png\"\n    And no new version and no MediaAsset row exists\n\n  Scenario: A stale save writes nothing\n    Given another save has made a newer version\n    When I save with the version id I read earlier\n    Then the save is refused as stale\n    And no MediaAsset row was written for my version\n\n  Scenario: An agent's save is recorded as the agent's\n    When an agent saves through the hosted tools with its provenance\n    Then the version's actor and provenance are what a save of a Story without pictures records\n```\n\n- Unit test: the version and its media rows are in one `TransactWriteItems` call (a failure of any row leaves no version).\n- Docs: docs/mcp.md:56 (the \"drafts containing images are refused\" sentence goes) and its Stories section; docs/story-reporting.md; src/papyrus_content/data/agent-cli-guide.md \"Save a version\"; regenerate the command docs.\n\nRules for every story of PPY-83bba1: design and reasons are in the epic. Scenarios run the real command path: the hosted side through `call_unified_tool` (src/papyrus_content/mcp_tools.py:175) with a staff principal, the CLI side through the grammar (`grammar_cli`), never a handler called directly; every Then checks what its sentence says. No fallback path and no second way to do the same thing. Every AWS resource and permission is declared in the backend code (amplify/), none by hand. No table scan. DynamoDB rows hold catalog fields only; bytes stay in S3. No model is chosen or called. No model names in the repository. Merges to develop; says in the issue whether it is released.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+  "labels": [
+    "mcp",
+    "cli"
+  ],
+  "dependencies": [
+    {
+      "target": "PPY-4c219d22-d835-467f-b8b0-bfa9f05b75d4",
+      "type": "relates-to"
+    },
+    {
+      "target": "PPY-a7c1990a-164f-4395-9ea2-27a60ad58841",
+      "type": "relates-to"
+    }
+  ],
+  "comments": [
+    {
+      "id": "3560d700-c17f-457e-961b-7769a32dcd47",
+      "author": "home",
+      "text": "PR opened against develop: https://github.com/AnthusAI/Papyrus/pull/2477 (branch feat/ppy-819381). Not merged, not released. No schema change.",
+      "created_at": "2026-12-11T09:59:41.590691Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "1ac75034-b063-4cf2-8211-d6720bb86ca4",
+      "author": "home",
+      "text": "Merged to develop; ships next release.",
+      "created_at": "2026-12-11T10:59:43.814005Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T09:40:40.233813Z",
+  "updated_at": "2026-12-11T10:59:44.230014Z",
+  "closed_at": "2026-12-11T10:59:44.229676Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

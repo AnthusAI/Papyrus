@@ -1,0 +1,82 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Papyrus account stack: the monthly cost budget for the account.
+  Made by hand before the pipeline existed and adopted by import. The alert
+  address is typed at apply time (a NoEcho parameter the deployer takes from an
+  environment variable and afterwards keeps), never from Git.
+
+Parameters:
+  BudgetName:
+    Type: String
+  MonthlyLimitUsd:
+    Type: String
+    Default: "200"
+    AllowedPattern: "^[0-9]+$"
+  AlertEmail:
+    Type: String
+    NoEcho: true
+    AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+    ConstraintDescription: must be an email address
+    Description: >-
+      The alert address, typed at apply time (the deployer reads it from an environment variable named in the config and keeps the
+      stored value on later applies). It is never in Git, in a GitHub variable or in a workflow log. For an adopted budget its value
+      must equal the live subscriber: NotificationsWithSubscribers cannot be updated in place (a difference replaces the budget, which
+      the deployer refuses).
+
+Resources:
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Budget:
+        BudgetName: !Ref BudgetName
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyLimitUsd
+          Unit: USD
+        CostTypes:
+          IncludeCredit: true
+          IncludeDiscount: true
+          IncludeOtherSubscription: true
+          IncludeRecurring: true
+          IncludeRefund: true
+          IncludeSubscription: true
+          IncludeSupport: true
+          IncludeTax: true
+          IncludeUpfront: true
+          UseAmortized: false
+          UseBlended: false
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+      # The Prospectus cost tags (PPY-25e0d7, Prospectus docs/COST_ACCOUNTING.md): the budget serves the one account it watches, so "owner",
+      # with no deployment (it covers the whole account, not one site). ResourceTags update in place (tagUpdatable; not create-only), so adding
+      # or changing them modifies the budget without replacing it.
+      ResourceTags:
+        - { Key: "anthus:account", Value: owner }
+        - { Key: "anthus:app", Value: papyrus }
+        - { Key: "anthus:cost-key", Value: owner/papyrus/ }

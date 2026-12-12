@@ -1,0 +1,30 @@
+{
+  "id": "PPY-9c048e36-7454-48d3-a212-d270cd161d1d",
+  "title": "Post ts and python commit statuses from a ci-local run",
+  "description": "Replaces the signed-receipt task: the private site repos have no receipts or keys, only a local script and a written rule. Papyrus adds only what its rulesets need: `scripts/ci-status` (or a `--post` option of `scripts/ci-local`) posts the commit statuses `ts` and `python` on a PR head sha with the `gh` CLI (`gh api repos/{repo}/statuses/{sha}`), from the `--report` file. The description holds the code tree (`code_tree()` from `infra/pipeline/reuse_green_tests.py`), the base sha and seconds. `ts` is success only if every ts group passed, `python` only if every python group passed. No signature, no key, no new dependency.\n\n## Acceptance criteria\n- After a passing run, the head sha has statuses named exactly `ts` and `python`, state success, description with the code tree.\n- A failing group makes only its aggregate `failure` and names the group.\n- A missing group in the report means no `success` is posted.\n- Nothing secret or personal (hostname, path, email) is in a status.\n\n## Gherkin\nFeature: A local run reports under the required check names\n  Scenario: A passing run posts both statuses\n    Given a ci-local report with every group passed\n    When the status poster runs for a head sha\n    Then statuses ts and python are success and name the code tree\n  Scenario: A failed group fails only its aggregate\n    Given a report where python-behave failed\n    When the status poster runs\n    Then ts is success and python is failure naming python-behave\n  Scenario: An incomplete report posts no success\n    Given a report missing the ts-test group\n    When the status poster runs\n    Then ts is not success\n  Scenario: A status carries nothing personal\n    When a status is posted\n    Then its description has no hostname, path or email",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "labels": [
+    "ci"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "30e6bc62-6bf8-42a7-8aba-a83624275eb6",
+      "author": "home",
+      "text": "Delivered: PR #2582 (merge 40309d60e), merged to develop. infra/pipeline/ci_status.py (scripts/ci-status) posts the ts and python commit statuses from a report.",
+      "created_at": "2026-12-12T14:58:37.628506Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-12T06:59:35.549173Z",
+  "updated_at": "2026-12-12T14:58:37.828399Z",
+  "closed_at": "2026-12-12T14:58:37.828358Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

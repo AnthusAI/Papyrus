@@ -1,0 +1,433 @@
+#!/usr/bin/env python3
+"""Run the groups of .github/workflows/tests.yml on this machine, all at once, and print one summary (PPY-a429d2).
+
+Usage:  scripts/ci-local                      every group
+        scripts/ci-local --report FILE        also write a JSON report (for infra/pipeline/ci_status.py); refuses a dirty worktree
+        scripts/ci-local --only python-unit,ts-test
+        scripts/ci-local --workers python-unit=4,python-behave=3,ts-test=2
+        scripts/ci-local --list
+        scripts/ci-local --sync               first bring the shared virtualenv and node_modules in step with poetry.lock and package-lock.json
+
+Before any group runs, the installed Python packages are compared with poetry.lock (every package in the groups and extras CI installs) and
+node_modules with package-lock.json (top-level packages); on any mismatch ci-local lists each package with its installed and locked version,
+prints the sync command and exits without running a group. --doctor makes the same comparison. The result goes into the --report file.
+
+Each group is one workflow job (or one shard set of it): its steps run in order and stop at the first failure, as a job's do. The
+shards of a job run here as one run over the whole set (the shards together are the whole set). All groups start together; the
+worker counts below keep the heavy ones (unit tests, behave, node tests) from oversubscribing the cores. Tune them with --workers
+or CI_LOCAL_WORKERS="python-unit=4,...". Logs go to one temporary directory per run, whose path is printed.
+
+Works from any worktree: it uses the shared Poetry virtualenv, links node_modules from the main checkout when the worktree has
+none (a copy-on-write clone by default; CI_LOCAL_NODE_MODULES=link makes a symlink instead), and never runs npm install or poetry install.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import glob
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "infra" / "pipeline"))
+import ci_lock_check  # noqa: E402  installed packages against the lock files
+import ci_status  # noqa: E402  the groups that make up each required check
+import reuse_green_tests  # noqa: E402  the code tree is the key a result is reported under
+
+
+def main_checkout() -> Path:
+    """The checkout that owns the shared .git directory: the one with the real node_modules."""
+    override = os.environ.get("CI_LOCAL_MAIN_CHECKOUT")
+    if override:
+        return Path(override)
+    common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=REPO, capture_output=True, text=True, check=True).stdout.strip()
+    return Path(common).parent
+
+
+def shared_virtualenv() -> Path:
+    """The Poetry virtualenv of the main checkout. Poetry names it <project>-<first 8 of urlsafe base64 of sha256(checkout path)>-py3.12."""
+    override = os.environ.get("CI_LOCAL_VENV")
+    if override:
+        return Path(override)
+    tag = base64.urlsafe_b64encode(hashlib.sha256(str(main_checkout()).encode()).digest())[:8].decode()
+    return Path.home() / "Library/Caches/pypoetry/virtualenvs" / f"papyrus-newsroom-{tag}-py3.12"
+
+
+MAIN_CHECKOUT = main_checkout()
+VENV = shared_virtualenv()
+CORES = os.cpu_count() or 1
+
+# Worker counts, tuned by measurement on a 10-core Mac (PPY-a429d2). A group with no entry is single-process.
+DEFAULT_WORKERS = {"python-unit": 3, "python-behave": 3, "ts-test": 3}
+
+
+@dataclass
+class Step:
+    label: str
+    command: str  # run by bash -e
+    cwd: str = "."
+    env: dict[str, str] = field(default_factory=dict)
+    after_group: str | None = None  # wait for that group to finish first (pass or fail) when it is running
+    once: str | None = None  # steps sharing a key run once for all the groups that name it (the job copies each run on its own runner)
+
+
+@dataclass
+class Group:
+    name: str
+    steps: list[Step]
+    source: str  # the workflow job it mirrors
+
+
+def ts_test_files() -> list[str]:
+    patterns = [
+        "scripts/test-*.ts", "scripts/test-*.mts", "scripts/test-*.cjs", "scripts/test-*.mjs", "amplify/functions/**/*.test.mjs",
+        "publications/threat_intelligence/tests/test-blog-defense-graph.cjs", "publications/threat_intelligence/tests/test-pictograms.cjs",
+    ]
+    found = {path for pattern in patterns for path in glob.glob(pattern, root_dir=REPO, recursive=True) if "node_modules" not in path}
+    seconds = json.loads((REPO / "infra/pipeline/ts-test-seconds.json").read_text(encoding="utf-8"))
+    return sorted(found, key=lambda path: (-seconds.get(path, 0), path))  # the same files as CI's shards; slowest first so none starts last
+
+
+APP_SHELL_BUILD = Step("app-shell build", "npm run build", cwd="infra/amplify-app-shell", once="app-shell-build")
+
+MCP_STEPS = """npm run test:mcp-integration
+npx tsx scripts/test-mcp-transport.ts
+npx tsx scripts/test-mcp-oauth-runtime.ts
+npx tsx scripts/test-mcp-oauth-browser.ts
+npx tsx scripts/test-mcp-connections.ts
+npx tsx scripts/test-mcp-oauth-diagnostics.ts
+npx tsx scripts/test-mcp-oauth-metadata-fetch.ts
+npx tsx scripts/test-mcp-oauth-clients.ts
+npx tsx scripts/test-mcp-split-reader.ts
+npx tsx scripts/test-mcp-consent-secret.ts
+npx cucumber-js --profile mcpCards
+npx cucumber-js --profile mcpUploadWidget
+npx cucumber-js --profile mcpTransport
+npx cucumber-js --profile mcpOAuth
+npx cucumber-js --profile mcpConnections
+npx cucumber-js --profile mcpOAuthDiagnostics
+npx cucumber-js --profile mcpClientMetadata
+npx cucumber-js --profile mcpSplitReader
+npx cucumber-js --profile mcpConsentSecret"""
+
+
+def build_groups(workers: dict[str, int]) -> list[Group]:
+    unit_workers = workers.get("python-unit", 1)
+    behave_workers = workers.get("python-behave", 1)
+    ts_test_workers = workers.get("ts-test", 1)
+    return [
+        Group("python-unit", [
+            Step("MCP private services and domain behavior", "pytest -q --import-mode=importlib amplify/functions/mcp-oauth/test_handler.py "
+                 "amplify/functions/mcp-oauth/test_store.py amplify/functions/mcp-oauth/test_concurrency.py "
+                 "amplify/functions/mcp-oauth/test_store_transactions.py amplify/functions/mcp-oauth/test_connections.py "
+                 "amplify/functions/mcp-tools/test_handler.py src/papyrus_content/mcp_story_atomic_test.py "
+                 "src/papyrus_content/mcp_story_transaction_test.py src/papyrus_content/mcp_publish_request_test.py"),
+            Step("Python unit tests", f"pytest -q -n {unit_workers} --ignore=procedures/newsroom/tests/test_content_cli_live.py"),
+        ], "python-unit (shards 0 and 1)"),
+        Group("python-behave", [
+            Step("backend features", "find features_backend -name '*.feature' | LC_ALL=C sort | "
+                 "python infra/pipeline/behave_side_by_side.py --tags=~@live-agent", env={"BEHAVE_PROCESSES": str(behave_workers)}),
+        ], "python-behave (shards 0, 1 and 2)"),
+        Group("python-checks", [
+            Step("Biblicus is the released PyPI package",
+                 "python -c \"import biblicus; assert 'site-packages' in biblicus.__file__, biblicus.__file__\" && biblicus --help > /dev/null"),
+            Step("Pilot identifiers stay out of application logic", "python procedures/guards/check_pilot_identifiers.py"),
+            Step("Procedure registry matches the procedure files", "python -m papyrus_content.procedure_registry"),
+            Step("Pending Reference intake handler and concurrency", "pytest -vv procedures/newsroom/tests/test_reference_intake.py"),
+            Step("allowed-changes.json has a person's approval for every change", "pytest -q procedures/newsroom/tests/test_allowed_changes_approvals.py"),
+        ], "python-checks"),
+        # The ts-check job's two CDK synths run as groups of their own: they are the longest steps and nothing orders them after the rest.
+        Group("ts-check", [
+            # next build rewrites .next/types, which the type check reads; the rest of ts-check is far shorter than ts-policy, so this costs no wall clock.
+            Step("typecheck", "npm run typecheck", after_group="ts-build"),
+            Step("lint", "npm run lint"),
+            Step("tenant key inventory", "npm run check:tenant-key-inventory"),
+            APP_SHELL_BUILD,
+            Step("execution policy template lints", "cfn-lint infra/account/execution-policy.yaml"),
+        ], "ts-check"),
+        Group("ts-policy", [
+            Step("execution policy inventory", "python3 infra/account/execution_policy_coverage.py check"),
+        ], "ts-check (execution policy inventory step)"),
+        Group("ts-boundary", [
+            Step("permissions boundary backend synth", "npm run test:permissions-boundary-backend-synth"),
+        ], "ts-check (permissions boundary step)"),
+        Group("ts-build", [
+            Step("next build", "npm run build", env={"SITE_ENV": "staging", "PAPYRUS_CONTENT_SOURCE": "drafts"}),
+        ], "ts-build"),
+        Group("ts-misc", [
+            Step("monitoring receipt", "npm run test:monitoring-receipt"),
+            Step("email reference handoff", "node scripts/test-email-reference-handoff.cjs"),
+            Step("assignment data access", "npm run test:assignment-data-access"),
+            Step("public forms", "npm run test:public-forms"),
+            Step("edge language 404", "node scripts/test-edge-language-404.mjs"),
+            Step("GSI ledger", "npx tsx scripts/check-gsi-ledger.ts"),
+            Step("alexa", "npm run test:alexa"),
+            Step("Shared chat browser acceptance", "npm run test:shared-chat"),
+            Step("MCP transport, OAuth and Apps", MCP_STEPS),
+        ], "ts-misc"),
+        Group("ts-test", [
+            APP_SHELL_BUILD,
+            Step("npm test", f"node --import tsx --test --test-reporter=spec --test-concurrency={ts_test_workers} " + " ".join(ts_test_files())),
+        ], "ts-test (shards 0, 1 and 2)"),
+    ]
+
+
+class OnceResults:
+    """Runs a shared step once; every group that names it waits for the one run and takes its result."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.entries: dict[str, dict] = {}
+
+    def run(self, key: str, run_it) -> tuple[bool, str]:
+        with self.lock:
+            entry = self.entries.get(key)
+            first = entry is None
+            if first:
+                entry = self.entries[key] = {"done": threading.Event(), "ok": False, "ran_in": ""}
+        if first:
+            entry["ok"], entry["ran_in"] = run_it()
+            entry["done"].set()
+        else:
+            entry["done"].wait()
+        return entry["ok"], entry["ran_in"]
+
+
+def prepare_workspace() -> dict[str, str]:
+    """Link what a fresh worktree lacks. Never installs anything."""
+    problems = []
+    if not VENV.joinpath("bin", "python").exists():
+        problems.append(f"the shared virtualenv is missing: {VENV}")
+    for relative in ("node_modules", "infra/amplify-app-shell/node_modules"):
+        target = REPO / relative
+        source = MAIN_CHECKOUT / relative
+        if target.exists() or target.is_symlink():
+            continue
+        if REPO == MAIN_CHECKOUT or not source.is_dir():
+            problems.append(f"{relative} is missing here and the main checkout has none to link ({source})")
+            continue
+        if os.environ.get("CI_LOCAL_NODE_MODULES", "clone") == "clone":
+            # An APFS copy-on-write clone: no disk used, and real paths stay inside the worktree. Through a symlink, tests that synthesize
+            # CDK stacks fail with PathNotUnderRoot, because the dependencies' real paths are in the main checkout.
+            partial = target.with_name(target.name + ".ci-local-partial")  # renamed only when whole, so an interrupted clone never passes for node_modules
+            shutil.rmtree(partial, ignore_errors=True)
+            subprocess.run(["cp", "-cR", str(source), str(partial)], check=True)
+            partial.rename(target)
+            print(f"cloned {relative} from {source}")
+        else:
+            target.symlink_to(source)
+            print(f"linked {relative} -> {source}")
+    stub = REPO / "amplify_outputs.json"
+    if not stub.exists():
+        stub.write_text("{}\n", encoding="utf-8")  # git-ignored; typecheck only needs the module to resolve, as in CI's node-deps action
+    if problems:
+        sys.exit("ci-local cannot start:\n  " + "\n  ".join(problems))
+    path = f"{VENV / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}"
+    return {
+        **os.environ,
+        "PATH": path,
+        "VIRTUAL_ENV": str(VENV),
+        "PYTHONPATH": f"{REPO / 'src'}{os.pathsep}{REPO}",  # the venv's editable install points at the main checkout; this worktree's code wins
+        "CI": "true",
+        "PYTHONUNBUFFERED": "1",
+        "FORCE_COLOR": "0",
+        "NO_COLOR": "1",
+    }
+
+
+FINISHED: dict[str, threading.Event] = {}
+
+
+def run_group(group: Group, environment: dict[str, str], log_directory: Path, once: OnceResults, results: dict) -> None:
+    log_path = log_directory / f"{group.name}.log"
+    started = time.monotonic()
+    ok = True
+    step_seconds: list[tuple[str, float]] = []
+    with log_path.open("w", encoding="utf-8") as log:
+        for step in group.steps:
+            def run_step(step=step) -> tuple[bool, str]:
+                if step.after_group in FINISHED:
+                    FINISHED[step.after_group].wait()
+                log.write(f"\n=== [{group.name}] {step.label}\n$ {step.command[:600]}\n")
+                log.flush()
+                step_started = time.monotonic()
+                completed = subprocess.run(
+                    ["bash", "-e", "-c", step.command], cwd=REPO / step.cwd, env={**environment, **step.env}, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                )
+                seconds = time.monotonic() - step_started
+                step_seconds.append((step.label, seconds))
+                log.write(f"--- {step.label}: exit {completed.returncode} in {seconds:.0f}s\n")
+                log.flush()
+                return completed.returncode == 0, group.name
+            if step.once:
+                step_ok, ran_in = once.run(step.once, run_step)
+                if ran_in != group.name:
+                    log.write(f"\n=== [{group.name}] {step.label}\n--- shared with {ran_in}: {'passed' if step_ok else 'FAILED'} (see {ran_in}.log)\n")
+            else:
+                step_ok, _ = run_step()
+            if not step_ok:
+                ok = False
+                break
+    FINISHED[group.name].set()
+    results[group.name] = {"ok": ok, "seconds": time.monotonic() - started, "log": log_path, "steps": step_seconds}
+
+
+def sample_load(stop: threading.Event, peaks: list[float]) -> None:
+    while not stop.is_set():
+        peaks.append(os.getloadavg()[0])
+        stop.wait(1.0)
+
+
+def parse_workers(text: str) -> dict[str, int]:
+    pairs = [item.split("=", 1) for item in text.split(",") if item.strip()]
+    return {name.strip(): int(count) for name, count in pairs}
+
+
+def lock_mismatches(node_root: Path) -> list[ci_lock_check.Mismatch]:
+    """Installed packages against poetry.lock (read in the shared virtualenv itself) and node_modules against package-lock.json."""
+    python = subprocess.run([str(VENV / "bin" / "python"), "-I", str(REPO / "infra/pipeline/ci_lock_check.py"), "python", str(REPO / "poetry.lock")],
+                            capture_output=True, text=True, env={**os.environ, "PYTHONPATH": ""})
+    if python.returncode != 0:
+        sys.exit("ci-local cannot read the shared virtualenv's installed packages:\n" + python.stderr[-600:])
+    found = [ci_lock_check.Mismatch(**item) for item in json.loads(python.stdout)]
+    for project in ci_lock_check.NODE_PROJECTS:
+        lock = REPO / project / "package-lock.json"
+        if lock.is_file():
+            found += ci_lock_check.node_mismatches_in(lock, node_root / project / "node_modules", project)
+    return found
+
+
+def sync_installs(environment: dict[str, str]) -> None:
+    """The documented sync: poetry install --sync with CI's extras into the shared virtualenv, then npm ci where node is out of step."""
+    # Poetry 2 ignores VIRTUAL_ENV and keeps one virtualenv per project path, so run in a worktree it would build a new one and leave the shared one
+    # out of step (it did, 2026-12-12). Give it a virtualenvs directory whose entry for THIS checkout's path is a link to the shared virtualenv.
+    with tempfile.TemporaryDirectory(prefix="ci-local-venvs-") as venvs:
+        tag = base64.urlsafe_b64encode(hashlib.sha256(str(REPO.resolve()).encode()).digest())[:8].decode()
+        (Path(venvs) / f"papyrus-newsroom-{tag}-py3.12").symlink_to(VENV)
+        env = {**environment, "VIRTUAL_ENV": str(VENV), "POETRY_VIRTUALENVS_PATH": venvs}
+        print(f"ci-local --sync: {ci_lock_check.SYNC_PYTHON}", flush=True)
+        subprocess.run(ci_lock_check.SYNC_PYTHON, shell=True, cwd=REPO, env=env, check=True)
+    for project in ci_lock_check.NODE_PROJECTS:
+        if any(m.project == project for m in ci_lock_check.node_mismatches_in(REPO / project / "package-lock.json", REPO / project / "node_modules", project)):
+            print(f"ci-local --sync: npm ci in {project}", flush=True)
+            subprocess.run(["npm", "ci"], cwd=REPO / project, env=environment, check=True)
+
+
+def write_report(path: Path, groups: list[Group], results: dict, base: str | None, lock_check: dict) -> None:
+    """The run as data: the code tree it describes and each group's result. The posting step decides what that proves (ci_status.statuses)."""
+    os.chdir(REPO)
+    report = {
+        "schema": ci_status.SCHEMA,
+        "code_tree": reuse_green_tests.local_code_tree(),
+        "head": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip(),
+        "base": base or "",
+        "lock_check": lock_check,
+        "groups": [{"name": g.name, "result": "pass" if results[g.name]["ok"] else "fail", "seconds": round(results[g.name]["seconds"], 1)} for g in groups],
+    }
+    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run the CI test groups on this machine.")
+    parser.add_argument("--only", help="comma-separated group names")
+    parser.add_argument("--workers", default=os.environ.get("CI_LOCAL_WORKERS", ""), help="group=count,... overriding the tuned worker counts")
+    parser.add_argument("--report", metavar="FILE", help="write a JSON report of this run; refuses to run when the worktree has uncommitted changes")
+    parser.add_argument("--base", help="the base commit the tree under test was merged onto (recorded in the report)")
+    parser.add_argument("--scale-to-cores", action="store_true", help="scale the tuned worker counts (tuned on 10 cores) to this machine's cores; --workers still overrides")
+    parser.add_argument("--sync-only", action="store_true", help="sync as --sync does, compare again and exit without running any group")
+    parser.add_argument("--sync", action="store_true", help="first sync the shared virtualenv (poetry install --sync with CI's extras) and node_modules (npm ci) to the lock files")
+    parser.add_argument("--doctor", action="store_true", help="say what this machine lacks to run the suite (shared virtualenv, node_modules in the main checkout) and exit")
+    parser.add_argument("--list", action="store_true", help="list the groups and their worker counts")
+    options = parser.parse_args()
+
+    if options.doctor:
+        missing = []
+        if not VENV.joinpath("bin", "python").exists():
+            missing.append(f"the shared virtualenv is missing: {VENV}")
+        for relative in ("node_modules", "infra/amplify-app-shell/node_modules"):
+            if not (MAIN_CHECKOUT / relative).is_dir():
+                missing.append(f"{relative} is missing in the main checkout ({MAIN_CHECKOUT}); run npm ci there once")
+        if not missing:
+            local = REPO / "node_modules"
+            drift = lock_mismatches(REPO if local.is_dir() else MAIN_CHECKOUT)
+            if drift:
+                missing.append(ci_lock_check.describe(drift))
+        print("\n".join(missing) if missing else "ci-local: this machine has what the suite needs, and it matches the lock files")
+        return 1 if missing else 0
+    scale = CORES / 10 if options.scale_to_cores else 1
+    tuned = {name: max(1, round(count * scale)) for name, count in DEFAULT_WORKERS.items()}
+    workers = {**tuned, **parse_workers(options.workers)}
+    groups = build_groups(workers)
+    if options.list:
+        for group in groups:
+            print(f"{group.name:15} workers={workers.get(group.name, 1)}  mirrors {group.source}")
+        return 0
+    if options.only:
+        wanted = {name.strip() for name in options.only.split(",")}
+        unknown = wanted - {group.name for group in groups}
+        if unknown:
+            sys.exit(f"unknown groups: {', '.join(sorted(unknown))}")
+        groups = [group for group in groups if group.name in wanted]
+
+    if options.report:
+        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=REPO, capture_output=True, text=True, check=True).stdout.strip()
+        if dirty:
+            sys.exit("ci-local --report refuses to run: a result must describe exactly the committed tree, and this worktree has uncommitted changes:\n" + dirty)
+    environment = prepare_workspace()
+    if options.sync or options.sync_only:
+        sync_installs(environment)
+    drift = lock_mismatches(REPO)
+    if drift:
+        print("ci-local: " + ci_lock_check.describe(drift), file=sys.stderr)
+        return 2
+    if options.sync_only:
+        print("ci-local: the installs match the lock files")
+        return 0
+    lock_check = {"ok": True, "mismatches": 0}
+    log_directory = Path(tempfile.mkdtemp(prefix="ci-local-"))
+    print(f"ci-local: {len(groups)} groups on {CORES} cores, starting load {os.getloadavg()[0]:.1f}\nlogs: {log_directory}", flush=True)
+    results: dict[str, dict] = {}
+    once = OnceResults()
+    stop, peaks = threading.Event(), []
+    sampler = threading.Thread(target=sample_load, args=(stop, peaks), daemon=True)
+    sampler.start()
+    started = time.monotonic()
+    FINISHED.update({group.name: threading.Event() for group in groups})
+    threads = [threading.Thread(target=run_group, args=(group, environment, log_directory, once, results)) for group in groups]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    total = time.monotonic() - started
+    stop.set()
+    sampler.join()
+
+    print("\nci-local summary")
+    failed = [group.name for group in groups if not results[group.name]["ok"]]
+    for group in groups:
+        result = results[group.name]
+        print(f"  {'PASS' if result['ok'] else 'FAIL':4}  {group.name:15} {result['seconds']:6.0f}s  workers={workers.get(group.name, 1)}")
+    print(f"  total wall clock {total:.0f}s; peak 1-minute load {max(peaks, default=0):.1f} on {CORES} cores")
+    print(f"  logs: {log_directory}")
+    for name in failed:
+        tail = results[name]["log"].read_text(encoding="utf-8", errors="replace").splitlines()[-15:]
+        print(f"\n--- {name}: last lines of {results[name]['log']}")
+        print("\n".join(tail))
+    if options.report:
+        write_report(Path(options.report), groups, results, options.base, lock_check)
+        print(f"  report: {options.report}")
+    print("\nci-local: " + ("FAILED: " + ", ".join(failed) if failed else "all groups passed"))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

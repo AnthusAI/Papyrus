@@ -1,0 +1,100 @@
+# Hints that lead an agent to the picture guidance before it draws (epic PPY-439a1a). Picture guidance differs by kind of picture, by section, by use and by
+# image type; each entry names the exact command for the guidance that applies. Fields: src/papyrus_content/hints/select.py and docs/agent-guidance.md.
+#
+# What guidance exists, and the command that reads it:
+#   figure rules            papyrus figures rules show                         varies by site
+#   shape library           papyrus figures primitives show                    nothing
+#   design system           papyrus figures rules show --with-design-system    site (also figures design show --guide)
+#   image guidelines        papyrus guidelines show --kind image --section S   site, section
+#   visual style            papyrus images style resolve --story ID --use U --image-type T   site, section, use, image type
+#   context pack            papyrus guidelines context show --story ID         site, section, assignment
+#   skills                  papyrus skills show figures, papyrus skills show image-work
+
+- id: figures.rules-show.design-system
+  after: figures rules show
+  when: site_has_design_system
+  kind: recommended
+  command: "papyrus figures rules show --with-design-system"
+  why: "This site has a design system for figures (version {version}); --with-design-system adds it to this answer."
+
+- id: figures.rules-show.no-design-system
+  after: figures rules show
+  when: site_has_no_design_system
+  kind: required
+  why: "This site stores no design system for figures: never invent a brand; use --neutral-default and say so."
+
+- id: figures.check.design-system
+  after: figures check
+  when: site_has_design_system
+  kind: recommended
+  command: "papyrus figures rules show --with-design-system"
+  why: "This site has a design system for figures (version {version}); read it with the rules before you draw."
+
+- id: figures.check.no-design-system
+  after: figures check
+  when: site_has_no_design_system
+  kind: required
+  why: "This site stores no design system for figures: never invent a brand; use --neutral-default and say so."
+
+- id: guidelines.context-show.image-style
+  after: guidelines context show
+  when: story_named
+  kind: related
+  command: "papyrus images style resolve --story {story} --use cover"
+  why: "Image guidance differs by section, use and image type; this prints what applies to this Story."
+
+- id: guidelines.context-show.figure-rules
+  after: guidelines context show
+  when: story_named
+  kind: related
+  command: "papyrus figures rules show --with-design-system"
+  why: "Figures have their own rules and this site's design system."
+
+- id: images.uploads-create.style
+  after: images uploads create
+  when: raster_upload_for_story
+  kind: recommended
+  command: "papyrus images style resolve --story {story} --use cover"
+  needs: {"--image-type": "the kind of picture, one of the availableTypes the answer lists"}
+  why: "This site's visual style differs by section and image type; read it before choosing a picture."
+
+- id: images.candidates-create.no-style
+  after: images candidates create
+  when: site_has_no_image_style
+  kind: related
+  why: "This site stores no visual style: say so in your note to the person, and do not make up style rules."
+
+- id: images.candidates-create.style
+  after: images candidates create
+  when: candidate_with_image_type
+  kind: recommended
+  command: "papyrus images style resolve --story {story} --use cover --image-type {image_type}"
+  why: "The visual style for this image type in this Story's section; the picture should follow it."
+
+# The tripwire (hints/tripwire.py): a picture put on a Story without the guidance for it. One required hint, on the write's answer or on its refusal.
+- id: tripwire.figure
+  after: [images candidates create, images apply, stories save-revision, stories save-revision-from-files, figures variants save-revision]
+  "on": either
+  error: guidance_required
+  when: figure_guidance_not_read
+  kind: required
+  command: "papyrus figures rules show --with-design-system"
+  why: "This figure was saved without a check against this site's figure rules (version {rules}) and design system (version {design})."
+
+- id: tripwire.design-changed
+  after: [images candidates create, images apply, stories save-revision, stories save-revision-from-files, figures variants save-revision]
+  "on": either
+  error: guidance_required
+  when: design_system_changed
+  kind: required
+  command: "papyrus figures rules show --with-design-system"
+  why: "The design system changed since you read it (version {read}, now {design})."
+
+- id: tripwire.image
+  after: [images candidates create, images apply, stories save-revision, stories save-revision-from-files, figures variants save-revision]
+  "on": either
+  error: guidance_required
+  when: image_guidance_not_read
+  kind: required
+  command: "papyrus images style resolve --story {story} --use cover"
+  why: "This picture was saved without the visual style for this Story's section (image guidelines version {image})."

@@ -1,0 +1,909 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Account baseline for a Papyrus deployment: the GitHub OIDC provider and the
+  roles a deployment repository's pipeline uses to deploy the account's own
+  stacks (DNS, budget, certificate, SES, CloudTrail), to start Amplify jobs, and to deploy
+  the site's app-shell stack through the CDK bootstrap roles (the deploy role
+  may assume the CDK deploy and file-publishing roles). Applied by
+  a person once (the single bootstrap exception); afterwards changed only by
+  the pipeline, and only by the roles job in the GitHub environment
+  pipeline-roles. See docs/account-pipeline.md for what each role can and
+  cannot do.
+
+Parameters:
+  Prefix:
+    Type: String
+    AllowedPattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    MinLength: 2
+    MaxLength: 40
+    ConstraintDescription: Lower-case letters and digits in parts joined by single hyphens, 2 to 40 characters (the longest role name, <Prefix>-cloudformation-roles, must fit IAM's 64).
+    Description: >-
+      Names this deployment. Roles are <Prefix>-github-deploy, -github-plan,
+      -github-roles-apply, -github-watch, -cloudformation and -cloudformation-roles; the
+      stacks the pipeline manages are named <Prefix>-*; this stack is
+      <Prefix>-github-deploy.
+  GithubRepository:
+    Type: String
+    AllowedPattern: "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    Description: owner/repo allowed to assume the roles.
+  GithubSubjectPrefix:
+    Type: String
+    Default: ""
+    AllowedPattern: "^(repo:[A-Za-z0-9_.@-]+/[A-Za-z0-9_.@-]+)?$"
+    Description: >-
+      Leave empty for the classic subject "repo:<owner>/<repo>". A repository that uses GitHub's immutable subject claims has a
+      different prefix, "repo:<owner>@<owner id>/<repo>@<repo id>"; read it with
+      `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` (sub_claim_prefix). Roles that trust the wrong prefix refuse every run.
+  ProductionBranch:
+    Type: String
+    Default: main
+    AllowedPattern: "^[A-Za-z0-9_.-]+$"
+    Description: The one branch whose pushes may assume the deploy role. Also the Amplify branch it may build.
+  DefaultBranch:
+    Type: String
+    Default: develop
+    AllowedPattern: "^[A-Za-z0-9_.-]+$"
+    Description: >-
+      The repository's default branch. GitHub runs scheduled workflows only from there, so the read-only watch role (the first-build
+      watcher) trusts exactly this branch.
+  CdkQualifier:
+    Type: String
+    Default: hnb659fds
+    AllowedPattern: "^[a-z0-9]+$"
+    Description: >-
+      The qualifier of the account's CDK bootstrap (cdk bootstrap default is hnb659fds). The deploy role may assume exactly
+      cdk-<qualifier>-deploy-role and cdk-<qualifier>-file-publishing-role, so the pipeline can deploy the app-shell stack.
+  AmplifyAppId:
+    Type: String
+    Default: "*"
+    AllowedPattern: "^(\\*|d[a-z0-9]{9,15})$"
+    Description: The Amplify app the deploy role may build. "*" until the app exists, then the real id.
+  CreateOidcProvider:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: "false when the account already has a provider for token.actions.githubusercontent.com."
+  ApprovalEnvironment:
+    Type: String
+    Default: pipeline-roles
+    AllowedPattern: "^[A-Za-z0-9_.-]+$"
+    Description: The GitHub environment (deployment branch policy main only, no required reviewers) the roles-apply role trusts.
+  BudgetName:
+    Type: String
+    Description: The budget the pipeline looks up and manages.
+  ZoneId:
+    Type: String
+    Default: "*"
+    AllowedPattern: "^(\\*|Z[A-Z0-9]{5,32})$"
+    ConstraintDescription: "*, or a Route 53 hosted zone id such as Z0123456789ABCDEFGHIJ."
+    Description: >-
+      "*" (the default) keeps the service role's Route 53 rights on every zone, which a deployment that creates and
+      owns its own zone needs. A hosted zone id limits the Route 53 rights to that one zone, limits record changes to
+      RecordNamePatterns and grants neither CreateHostedZone nor UpdateHostedZoneComment: for an account shared with a
+      product that owns the zones.
+  RecordNamePatterns:
+    Type: String
+    Default: "*"
+    AllowedPattern: "^[A-Za-z0-9*?._-]+(,[A-Za-z0-9*?._-]+)*$"
+    Description: >-
+      Comma-separated record names (no spaces; "*" matches any characters) the service role may change when ZoneId is
+      a zone id, for example news.example.com,*.news.example.com. Ignored when ZoneId is "*".
+  AllowPlaceholderSite:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      "true" keeps the CloudFront rights the placeholder stack needs. "false" removes them: for a deployment that serves
+      its site some other way, in an account whose CloudFront distributions belong to a product.
+  SesIdentityDomains:
+    Type: String
+    Default: "*"
+    AllowedPattern: "^(\\*|[a-z0-9]([a-z0-9.-]*[a-z0-9])?)$"
+    Description: >-
+      "*" (the default) keeps the SES identity rights on every identity. A domain name limits them to that one sending
+      identity (one domain today).
+
+  AllowSharedServices:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      "true" lets the service role create the shared services a Papyrus site's backend needs in its own account (PPY-31e4dd): the monitoring
+      table and its name parameter, the procedure runner's ECR repository, its function, log group and dead-letter queue, and its role (named
+      <Prefix>-procedure-runner-*, inline policies only). "false" (the default) leaves every policy exactly as it was. Only for an account the
+      deployment owns (ZoneId "*"): an account shared with a product needs the runner role under the boundary first (PPY-f09f5d).
+
+Conditions:
+  CreateProvider: !Equals [!Ref CreateOidcProvider, "true"]
+  CustomSubject: !Not [!Equals [!Ref GithubSubjectPrefix, ""]]
+  ZoneIsAny: !Equals [!Ref ZoneId, "*"]
+  SharedAccount: !Not [!Equals [!Ref ZoneId, "*"]]
+  WithPlaceholderSite: !Equals [!Ref AllowPlaceholderSite, "true"]
+  SesIdentitiesAny: !Equals [!Ref SesIdentityDomains, "*"]
+  WithSharedServices: !Equals [!Ref AllowSharedServices, "true"]
+
+Rules:
+  SharedServicesOnlyInAnAccountTheDeploymentOwns:
+    RuleCondition: !Equals [!Ref AllowSharedServices, "true"]
+    Assertions:
+      - Assert: !Equals [!Ref ZoneId, "*"]
+        AssertDescription: >-
+          AllowSharedServices is for an account the deployment owns (ZoneId "*"). In an account shared with a product the procedure runner's
+          role must carry the permissions boundary first (PPY-f09f5d).
+
+Resources:
+  GithubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  # ---------------------------------------------------------------------------
+  # Deploy role: a push to main. Starts Amplify jobs and drives change sets on
+  # the app stacks, always through the service role below. Cannot touch this
+  # stack.
+  # ---------------------------------------------------------------------------
+  GithubDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${Prefix}-github-deploy"
+      Description: !Sub "Merge-to-${ProductionBranch} deploy for ${GithubRepository}: GitHub OIDC on that branch only; Amplify jobs, CloudFormation change sets on <Prefix>-* stacks through the service role, the CDK bootstrap deploy and file-publishing roles for the app shell"
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: GithubActionsOnTheProductionBranchOnly
+            Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateProvider
+                - !Ref GithubOidcProvider
+                - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                "token.actions.githubusercontent.com:aud": sts.amazonaws.com
+                "token.actions.githubusercontent.com:sub": !Sub
+                  - "${Subject}:ref:refs/heads/${ProductionBranch}"
+                  - Subject: !If [CustomSubject, !Ref GithubSubjectPrefix, !Sub "repo:${GithubRepository}"]
+      Policies:
+        - PolicyName: start-and-read-production-amplify-jobs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: StartAndReadProductionJobs
+                Effect: Allow
+                Action:
+                  - amplify:StartJob
+                  - amplify:GetJob
+                Resource: !Sub "arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}/branches/${ProductionBranch}/jobs/*"
+        - PolicyName: run-the-first-build
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadAndUpdateTheProductionBranch
+                Effect: Allow
+                Action:
+                  - amplify:GetApp
+                  - amplify:GetBranch
+                  - amplify:UpdateBranch
+                  - amplify:ListJobs
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}"
+                  - !Sub "arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}/branches/${ProductionBranch}"
+                  - !Sub "arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}/branches/${ProductionBranch}/jobs/*"
+              - Sid: ListParameterNamesToSeeTheGoogleClientExists
+                Effect: Allow
+                Action: ssm:DescribeParameters
+                Resource: "*"
+        - PolicyName: deploy-app-shell-with-cdk
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: AssumeTheCdkDeployAndFilePublishingRoles
+                Effect: Allow
+                Action: sts:AssumeRole
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-${CdkQualifier}-deploy-role-${AWS::AccountId}-${AWS::Region}"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-${CdkQualifier}-file-publishing-role-${AWS::AccountId}-${AWS::Region}"
+              - Sid: ReadTheCdkBootstrapVersion
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cdk-bootstrap/${CdkQualifier}/version"
+              - Sid: ReadTheCdkBootstrapStack
+                Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/CDKToolkit/*"
+        - PolicyName: deploy-app-stacks
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ChangeSetsOnAppStacks
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:GetTemplate
+                  - cloudformation:GetTemplateSummary
+                  - cloudformation:ListChangeSets
+                Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Prefix}-*/*"
+              - Sid: ReadWhyAChangeSetFailed
+                Effect: Allow
+                Action: cloudformation:DescribeEvents
+                Resource: "*"
+              - Sid: ChangeSetsOnlyThroughTheServiceRole
+                Effect: Deny
+                Action: cloudformation:CreateChangeSet
+                Resource: "*"
+                Condition:
+                  StringNotEquals:
+                    "cloudformation:RoleArn": !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-cloudformation"
+              - Sid: NeverThisStack
+                Effect: Deny
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DeleteStack
+                  - cloudformation:UpdateStack
+                  - cloudformation:SetStackPolicy
+                Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Prefix}-github-deploy/*"
+              - Sid: HandTheServiceRoleToCloudFormationOnly
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-cloudformation"
+                Condition:
+                  StringEquals:
+                    "iam:PassedToService": cloudformation.amazonaws.com
+              - Sid: LookUpWhatToImport
+                Effect: Allow
+                Action:
+                  - route53:ListHostedZonesByName
+                  - route53:GetHostedZone
+                Resource: "*"
+              - Sid: LookUpTheBudget
+                Effect: Allow
+                Action: budgets:ViewBudget
+                Resource: !Sub "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/${BudgetName}"
+              # LEGACY (PPY-f412bb): the budget alert address is now typed at apply time, so nothing reads this SSM parameter. Kept only for deployments
+              # that still pass the old SSM parameter name; removed one release after the known deployments (Humorus) migrate. See docs/account-pipeline.md.
+              - Sid: ReadTheBudgetAlertAddress
+                Effect: Allow
+                Action: [ssm:GetParameter, ssm:GetParameters]
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${Prefix}/budget-alert-email"
+        - !If
+          - WithSharedServices
+          # The shared services (PPY-31e4dd): build and push the procedure runner's image (infra/procedures/build_image.py), and find each site's AppSync
+          # API for the runner's grant (account_discovery.py, appsync.amplifyBranchApis). Nothing else of ECR or AppSync.
+          - PolicyName: build-shared-services
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Sid: SignInToTheRegistry
+                  Effect: Allow
+                  Action: ecr:GetAuthorizationToken
+                  Resource: "*"   # GetAuthorizationToken has no resource; the push below is limited to the one repository
+                - Sid: PushTheRunnerImage
+                  Effect: Allow
+                  Action:
+                    - ecr:BatchCheckLayerAvailability
+                    - ecr:InitiateLayerUpload
+                    - ecr:UploadLayerPart
+                    - ecr:CompleteLayerUpload
+                    - ecr:PutImage
+                    - ecr:BatchGetImage
+                    - ecr:GetDownloadUrlForLayer
+                    - ecr:DescribeImages
+                  Resource: !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/papyrus-procedure-runner"
+                - Sid: FindTheSitesApis
+                  Effect: Allow
+                  Action: appsync:ListGraphqlApis
+                  Resource: "*"   # ListGraphqlApis has no resource; it lists ids and tags, never data
+          - !Ref AWS::NoValue
+
+  # ---------------------------------------------------------------------------
+  # Plan role: any pull request in this repository (not forks). Read only.
+  # ---------------------------------------------------------------------------
+  GithubPlanRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${Prefix}-github-plan"
+      Description: !Sub "Read-only plan for pull requests in ${GithubRepository}: describes stacks and looks up what would be imported; creates and changes nothing"
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: GithubActionsPullRequestsOnly
+            Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateProvider
+                - !Ref GithubOidcProvider
+                - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                "token.actions.githubusercontent.com:aud": sts.amazonaws.com
+                "token.actions.githubusercontent.com:sub": !Sub
+                  - "${Subject}:pull_request"
+                  - Subject: !If [CustomSubject, !Ref GithubSubjectPrefix, !Sub "repo:${GithubRepository}"]
+      Policies:
+        - PolicyName: read-only-plan
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DescribeStacks
+                Effect: Allow
+                Action:
+                  - cloudformation:DescribeStacks
+                  - cloudformation:GetTemplate
+                  - cloudformation:GetTemplateSummary
+                  - cloudformation:ListStackResources
+                  - cloudformation:DescribeStackResources
+                Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Prefix}-*/*"
+              - Sid: LookUpWhatToImport
+                Effect: Allow
+                Action:
+                  - route53:ListHostedZonesByName
+                  - route53:GetHostedZone
+                Resource: "*"
+              - Sid: LookUpTheBudget
+                Effect: Allow
+                Action: budgets:ViewBudget
+                Resource: !Sub "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/${BudgetName}"
+        - !If
+          - WithSharedServices
+          - PolicyName: read-only-shared-services
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Sid: FindTheSitesApis
+                  Effect: Allow
+                  Action: appsync:ListGraphqlApis
+                  Resource: "*"   # the plan resolves the runner's API ids the way the deploy does; ListGraphqlApis has no resource
+          - !Ref AWS::NoValue
+
+  # ---------------------------------------------------------------------------
+  # Watch role: the scheduled first-build watcher on the repository's default
+  # branch. Read only, and it reads no secret: parameter NAMES only.
+  # ---------------------------------------------------------------------------
+  GithubWatchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${Prefix}-github-watch"
+      Description: !Sub "Read-only first-build watcher for ${GithubRepository}: GitHub OIDC on ${DefaultBranch} only; describes the app stacks and the Amplify app and lists SSM parameter names; reads no parameter value"
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: GithubActionsOnTheDefaultBranchOnly
+            Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateProvider
+                - !Ref GithubOidcProvider
+                - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                "token.actions.githubusercontent.com:aud": sts.amazonaws.com
+                "token.actions.githubusercontent.com:sub": !Sub
+                  - "${Subject}:ref:refs/heads/${DefaultBranch}"
+                  - Subject: !If [CustomSubject, !Ref GithubSubjectPrefix, !Sub "repo:${GithubRepository}"]
+      Policies:
+        - PolicyName: read-only-first-build-watch
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DescribeAppStacks
+                Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Prefix}-*/*"
+              - Sid: ReadTheAmplifyApp
+                Effect: Allow
+                Action: amplify:GetApp
+                Resource: !Sub "arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}"
+              - Sid: ListParameterNamesOnly
+                Effect: Allow
+                Action: ssm:DescribeParameters
+                Resource: "*"
+
+  # ---------------------------------------------------------------------------
+  # Roles-apply role: only the GitHub environment pipeline-roles (main only;
+  # no person approves). Can update this one stack, through the roles
+  # service role, and nothing else.
+  # ---------------------------------------------------------------------------
+  GithubRolesApplyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${Prefix}-github-roles-apply"
+      Description: !Sub "Applies changes to the pipeline roles stack from the ${ApprovalEnvironment} environment (main only) in ${GithubRepository}"
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ApprovedEnvironmentOnly
+            Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateProvider
+                - !Ref GithubOidcProvider
+                - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                "token.actions.githubusercontent.com:aud": sts.amazonaws.com
+                "token.actions.githubusercontent.com:sub": !Sub
+                  - "${Subject}:environment:${ApprovalEnvironment}"
+                  - Subject: !If [CustomSubject, !Ref GithubSubjectPrefix, !Sub "repo:${GithubRepository}"]
+      Policies:
+        - PolicyName: update-the-pipeline-roles-stack
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ChangeSetsOnThisStack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:GetTemplate
+                  - cloudformation:GetTemplateSummary
+                  - cloudformation:ListChangeSets
+                Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Prefix}-github-deploy/*"
+              - Sid: ReadWhyAChangeSetFailed
+                Effect: Allow
+                Action: cloudformation:DescribeEvents
+                Resource: "*"
+              - Sid: ReadTheOutputsOfTheOtherStacks
+                Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Prefix}-*/*"
+              - Sid: ChangeSetsOnlyThroughTheRolesServiceRole
+                Effect: Deny
+                Action: cloudformation:CreateChangeSet
+                Resource: "*"
+                Condition:
+                  StringNotEquals:
+                    "cloudformation:RoleArn": !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-cloudformation-roles"
+              - Sid: HandTheRolesServiceRoleToCloudFormationOnly
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-cloudformation-roles"
+                Condition:
+                  StringEquals:
+                    "iam:PassedToService": cloudformation.amazonaws.com
+
+  # ---------------------------------------------------------------------------
+  # Service role for the app stacks: what CloudFormation itself may do while it
+  # executes a change set (DNS, budget, certificate, SES identity and event
+  # topic, CloudTrail trail and its log bucket). No IAM at all.
+  # ---------------------------------------------------------------------------
+  CloudFormationServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${Prefix}-cloudformation"
+      Description: !If
+        - WithSharedServices
+        - Assumed by CloudFormation when it executes the app stacks (DNS, budget, certificate, SES, CloudTrail) and the shared services (monitoring table, procedure runner). IAM only on the runner's role.
+        - Assumed by CloudFormation when it executes the app stacks (DNS, budget, certificate, SES, CloudTrail). No IAM permissions.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+      Policies:
+        - PolicyName: app-stack-resources
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - !If
+                - ZoneIsAny
+                - Sid: Route53Zones
+                  Effect: Allow
+                  Action:
+                    - route53:CreateHostedZone
+                    - route53:GetHostedZone
+                    - route53:ListHostedZones
+                    - route53:ListHostedZonesByName
+                    - route53:UpdateHostedZoneComment
+                    - route53:ChangeTagsForResource
+                    - route53:ListTagsForResource
+                    - route53:ChangeResourceRecordSets
+                    - route53:ListResourceRecordSets
+                    - route53:GetChange
+                    - route53:ListQueryLoggingConfigs
+                    - route53:GetQueryLoggingConfig
+                  Resource: "*"
+                - !Ref AWS::NoValue
+              # With ZoneId set, the zone is the only Route 53 resource the role can write. ListHostedZones, ListHostedZonesByName
+              # and GetChange cannot be limited to a resource in IAM, so they stay read-only on every zone.
+              - !If
+                - ZoneIsAny
+                - !Ref AWS::NoValue
+                - Sid: Route53OneZone
+                  Effect: Allow
+                  Action:
+                    - route53:GetHostedZone
+                    - route53:ChangeTagsForResource
+                    - route53:ListTagsForResource
+                    - route53:ListResourceRecordSets
+                    - route53:ListQueryLoggingConfigs
+                    - route53:GetQueryLoggingConfig
+                  Resource: !Sub "arn:${AWS::Partition}:route53:::hostedzone/${ZoneId}"
+              - !If
+                - ZoneIsAny
+                - !Ref AWS::NoValue
+                - Sid: Route53RecordsOfTheNames
+                  Effect: Allow
+                  Action: route53:ChangeResourceRecordSets
+                  Resource: !Sub "arn:${AWS::Partition}:route53:::hostedzone/${ZoneId}"
+                  Condition:
+                    ForAllValues:StringLike:
+                      "route53:ChangeResourceRecordSetsNormalizedRecordNames": !Split [",", !Ref RecordNamePatterns]
+              - !If
+                - ZoneIsAny
+                - !Ref AWS::NoValue
+                - Sid: Route53ReadOnAnyZone
+                  Effect: Allow
+                  Action:
+                    - route53:ListHostedZones
+                    - route53:ListHostedZonesByName
+                    - route53:GetChange
+                  Resource: "*"
+              - Sid: Budget
+                Effect: Allow
+                Action:
+                  - budgets:ViewBudget
+                  - budgets:ModifyBudget
+                  - budgets:ListTagsForResource
+                  - budgets:TagResource
+                  - budgets:UntagResource
+                # In a shared account (ZoneId set) only budgets named <Prefix>-*; the default keeps every budget.
+                Resource: !If
+                  - SharedAccount
+                  - !Sub "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/${Prefix}-*"
+                  - !Sub "arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/*"
+              # LEGACY (PPY-f412bb): the budget alert address is now typed at apply time, so nothing reads this SSM parameter. Kept only for deployments
+              # that still pass the old SSM parameter name; removed one release after the known deployments (Humorus) migrate. See docs/account-pipeline.md.
+              - Sid: ReadTheBudgetAlertAddress
+                Effect: Allow
+                Action: [ssm:GetParameter, ssm:GetParameters]
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${Prefix}/budget-alert-email"
+              # IAM cannot limit ACM to names: RequestCertificate has no resource and the other actions take a certificate id.
+              # Certificates stay on * in every mode.
+              - Sid: Certificates
+                Effect: Allow
+                Action:
+                  - acm:RequestCertificate
+                  - acm:DescribeCertificate
+                  - acm:DeleteCertificate
+                  - acm:AddTagsToCertificate
+                  - acm:RemoveTagsFromCertificate
+                  - acm:ListTagsForCertificate
+                Resource: "*"
+              # A CloudFront distribution has no name in its ARN, so IAM cannot limit it to this deployment: with
+              # AllowPlaceholderSite=false the statement is left out, so the role cannot touch a product's distributions.
+              - !If
+                - WithPlaceholderSite
+                - Sid: CloudFrontPlaceholderSite
+                  Effect: Allow
+                  Action:
+                    - cloudfront:CreateDistribution
+                    - cloudfront:UpdateDistribution
+                    - cloudfront:DeleteDistribution
+                    - cloudfront:GetDistribution
+                    - cloudfront:GetDistributionConfig
+                    - cloudfront:ListTagsForResource
+                    - cloudfront:TagResource
+                    - cloudfront:UntagResource
+                    - cloudfront:CreateFunction
+                    - cloudfront:UpdateFunction
+                    - cloudfront:DeleteFunction
+                    - cloudfront:DescribeFunction
+                    - cloudfront:GetFunction
+                    - cloudfront:PublishFunction
+                    - cloudfront:ListFunctions
+                  Resource: "*"
+                - !Ref AWS::NoValue
+              - Sid: SesIdentities
+                Effect: Allow
+                Action:
+                  - ses:CreateEmailIdentity
+                  - ses:GetEmailIdentity
+                  - ses:DeleteEmailIdentity
+                  - ses:PutEmailIdentityDkimAttributes
+                  - ses:PutEmailIdentityMailFromAttributes
+                  - ses:PutEmailIdentityConfigurationSetAttributes
+                  - ses:TagResource
+                  - ses:UntagResource
+                  - ses:ListTagsForResource
+                Resource: !If
+                  - SesIdentitiesAny
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*"
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesIdentityDomains}"
+              - Sid: CloudTrailTrail
+                Effect: Allow
+                Action:
+                  - cloudtrail:CreateTrail
+                  - cloudtrail:UpdateTrail
+                  - cloudtrail:DeleteTrail
+                  - cloudtrail:StartLogging
+                  - cloudtrail:StopLogging
+                  - cloudtrail:PutEventSelectors
+                  - cloudtrail:GetEventSelectors
+                  - cloudtrail:GetTrail
+                  - cloudtrail:GetTrailStatus
+                  - cloudtrail:DescribeTrails
+                  - cloudtrail:AddTags
+                  - cloudtrail:RemoveTags
+                  - cloudtrail:ListTags
+                Resource: !Sub "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${Prefix}-*"
+              - Sid: TrailBucket
+                Effect: Allow
+                Action:
+                  - s3:CreateBucket
+                  - s3:DeleteBucket
+                  - s3:ListBucket
+                  - s3:PutBucketPolicy
+                  - s3:GetBucketPolicy
+                  - s3:DeleteBucketPolicy
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:GetBucketPublicAccessBlock
+                  - s3:PutEncryptionConfiguration
+                  - s3:GetEncryptionConfiguration
+                  - s3:PutLifecycleConfiguration
+                  - s3:GetLifecycleConfiguration
+                  - s3:PutBucketOwnershipControls
+                  - s3:GetBucketOwnershipControls
+                  - s3:PutBucketVersioning
+                  - s3:GetBucketVersioning
+                  - s3:GetBucketAcl
+                  - s3:GetBucketLocation
+                  - s3:PutBucketTagging
+                  - s3:GetBucketTagging
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${Prefix}-*"
+              - Sid: SesConfigurationSets
+                Effect: Allow
+                Action:
+                  - ses:CreateConfigurationSet
+                  - ses:DeleteConfigurationSet
+                  - ses:GetConfigurationSet
+                  - ses:PutConfigurationSetReputationOptions
+                  - ses:PutConfigurationSetSendingOptions
+                  - ses:PutConfigurationSetSuppressionOptions
+                  - ses:PutConfigurationSetDeliveryOptions
+                  - ses:PutConfigurationSetTrackingOptions
+                  - ses:PutConfigurationSetVdmOptions
+                  - ses:CreateConfigurationSetEventDestination
+                  - ses:UpdateConfigurationSetEventDestination
+                  - ses:DeleteConfigurationSetEventDestination
+                  - ses:GetConfigurationSetEventDestinations
+                  - ses:TagResource
+                  - ses:UntagResource
+                  - ses:ListTagsForResource
+                Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${Prefix}-*"
+              - Sid: SnsEventTopics
+                Effect: Allow
+                Action:
+                  - sns:CreateTopic
+                  - sns:DeleteTopic
+                  - sns:GetTopicAttributes
+                  - sns:SetTopicAttributes
+                  - sns:TagResource
+                  - sns:UntagResource
+                  - sns:ListTagsForResource
+                Resource: !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${Prefix}-*"
+        - !If
+          - WithSharedServices
+          # The shared services of a Papyrus site's backend in its own account (PPY-31e4dd; docs/account-pipeline.md, "Shared services in a deployment
+          # account"): the stacks <Prefix>-monitoring-table, <Prefix>-procedure-runner-repository and <Prefix>-procedure-runner. Every resource is named:
+          # the fixed names a site's backend and functions use, and the names CloudFormation generates from the runner stack's name.
+          - PolicyName: shared-services
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Sid: MonitoringTable
+                  Effect: Allow
+                  Action:
+                    - dynamodb:CreateTable
+                    - dynamodb:DeleteTable
+                    - dynamodb:DescribeTable
+                    - dynamodb:UpdateTable
+                    - dynamodb:DescribeTimeToLive
+                    - dynamodb:UpdateTimeToLive
+                    - dynamodb:DescribeContinuousBackups
+                    - dynamodb:UpdateContinuousBackups
+                    - dynamodb:TagResource
+                    - dynamodb:UntagResource
+                    - dynamodb:ListTagsOfResource
+                  Resource:
+                    - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/papyrus-monitoring-MonitoringTable-${Prefix}"
+                    - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/papyrus-monitoring-MonitoringTable-${Prefix}/index/*"
+                - Sid: MonitoringTableNameParameter
+                  Effect: Allow
+                  Action:
+                    - ssm:PutParameter
+                    - ssm:DeleteParameter
+                    - ssm:GetParameter
+                    - ssm:GetParameters
+                    - ssm:AddTagsToResource
+                    - ssm:RemoveTagsFromResource
+                    - ssm:ListTagsForResource
+                  Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/monitoring/table-name"
+                - Sid: RunnerRepository
+                  Effect: Allow
+                  Action:
+                    - ecr:CreateRepository
+                    - ecr:DeleteRepository
+                    - ecr:DescribeRepositories
+                    - ecr:PutImageTagMutability
+                    - ecr:PutImageScanningConfiguration
+                    - ecr:TagResource
+                    - ecr:UntagResource
+                    - ecr:ListTagsForResource
+                    # Creating a function from an image: Lambda reads the image as the caller, and adds its own read to the repository policy when it is missing.
+                    - ecr:BatchGetImage
+                    - ecr:GetDownloadUrlForLayer
+                    - ecr:GetRepositoryPolicy
+                    - ecr:SetRepositoryPolicy
+                  Resource: !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/papyrus-procedure-runner"
+                - Sid: RunnerFunction
+                  Effect: Allow
+                  Action:
+                    - lambda:CreateFunction
+                    - lambda:DeleteFunction
+                    - lambda:GetFunction
+                    - lambda:GetFunctionConfiguration
+                    - lambda:UpdateFunctionCode
+                    - lambda:UpdateFunctionConfiguration
+                    - lambda:GetFunctionCodeSigningConfig
+                    - lambda:GetFunctionRecursionConfig
+                    - lambda:GetRuntimeManagementConfig
+                    - lambda:PutFunctionConcurrency
+                    - lambda:DeleteFunctionConcurrency
+                    - lambda:GetFunctionConcurrency
+                    - lambda:PutFunctionEventInvokeConfig
+                    - lambda:UpdateFunctionEventInvokeConfig
+                    - lambda:DeleteFunctionEventInvokeConfig
+                    - lambda:GetFunctionEventInvokeConfig
+                    - lambda:TagResource
+                    - lambda:UntagResource
+                    - lambda:ListTags
+                  Resource:
+                    - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:papyrus-procedure-runner"
+                    - !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:papyrus-procedure-runner:*"
+                - Sid: RunnerLogGroup
+                  Effect: Allow
+                  Action:
+                    - logs:CreateLogGroup
+                    - logs:DeleteLogGroup
+                    - logs:PutRetentionPolicy
+                    - logs:DeleteRetentionPolicy
+                    - logs:TagResource
+                    - logs:UntagResource
+                    - logs:TagLogGroup
+                    - logs:UntagLogGroup
+                    - logs:ListTagsForResource
+                    - logs:ListTagsLogGroup
+                  Resource:
+                    - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/papyrus-procedure-runner"
+                    - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/papyrus-procedure-runner:*"
+                - Sid: ReadLogGroups
+                  Effect: Allow
+                  Action: logs:DescribeLogGroups
+                  Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:*"
+                - Sid: RunnerDeadLetterQueue
+                  Effect: Allow
+                  Action:
+                    - sqs:CreateQueue
+                    - sqs:DeleteQueue
+                    - sqs:GetQueueAttributes
+                    - sqs:SetQueueAttributes
+                    - sqs:TagQueue
+                    - sqs:UntagQueue
+                    - sqs:ListQueueTags
+                  Resource: !Sub "arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:${Prefix}-procedure-runner-*"
+                # The runner's role, named by CloudFormation after the stack <Prefix>-procedure-runner. Inline policies only: no managed policy can be attached,
+                # and no other role (the pipeline roles are <Prefix>-github-* and <Prefix>-cloudformation*) matches.
+                - Sid: RunnerRole
+                  Effect: Allow
+                  Action:
+                    - iam:CreateRole
+                    - iam:DeleteRole
+                    - iam:GetRole
+                    - iam:UpdateAssumeRolePolicy
+                    - iam:PutRolePolicy
+                    - iam:DeleteRolePolicy
+                    - iam:GetRolePolicy
+                    - iam:ListRolePolicies
+                    - iam:ListAttachedRolePolicies
+                    - iam:ListInstanceProfilesForRole
+                    - iam:TagRole
+                    - iam:UntagRole
+                  Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-procedure-runner-*"
+                - Sid: HandTheRunnerRoleToLambda
+                  Effect: Allow
+                  Action: iam:PassRole
+                  Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-procedure-runner-*"
+                  Condition:
+                    StringEquals:
+                      "iam:PassedToService": lambda.amazonaws.com
+          - !Ref AWS::NoValue
+
+  # ---------------------------------------------------------------------------
+  # Service role for this stack: IAM on the pipeline's own roles and provider,
+  # only reachable through the roles-apply role.
+  # ---------------------------------------------------------------------------
+  CloudFormationRolesServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${Prefix}-cloudformation-roles"
+      Description: Assumed by CloudFormation when it executes the pipeline roles stack. IAM rights on the pipeline's own roles and GitHub provider only.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+      Policies:
+        - PolicyName: pipeline-roles-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ThePipelineRoles
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:GetRole
+                  - iam:UpdateRole
+                  - iam:UpdateRoleDescription
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:TagRole
+                  - iam:UntagRole
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-github-*"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-cloudformation"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Prefix}-cloudformation-roles"
+              - Sid: TheGithubProvider
+                Effect: Allow
+                Action:
+                  - iam:CreateOpenIDConnectProvider
+                  - iam:DeleteOpenIDConnectProvider
+                  - iam:GetOpenIDConnectProvider
+                  - iam:UpdateOpenIDConnectProviderThumbprint
+                  - iam:AddClientIDToOpenIDConnectProvider
+                  - iam:RemoveClientIDFromOpenIDConnectProvider
+                  - iam:TagOpenIDConnectProvider
+                  - iam:UntagOpenIDConnectProvider
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+
+Outputs:
+  GithubDeployRoleArn:
+    Description: Role for the merge-to-main Deploy workflow. Keep it in a GitHub variable, never in Git.
+    Value: !GetAtt GithubDeployRole.Arn

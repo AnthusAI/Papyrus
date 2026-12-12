@@ -1,0 +1,20 @@
+{
+  "id": "PPY-95dcfc46-2443-463f-ac01-56e1c390fb7f",
+  "title": "procedures register needs the newsroom extra; the release steps do not say so",
+  "description": "2026-11-30, registering story_localize.tac after 5.155.0: `uvx --from papyrus-newsroom==5.155.0 papyrus ... procedures register` fails with ModuleNotFoundError: tactus (validation imports it); `papyrus-newsroom[newsroom]==5.155.0` works. docs/story-translation-procedure.md step 2 and docs/releasing.md show the command without the extra. Fix: say `uvx --from 'papyrus-newsroom[newsroom]==VERSION'` there, or have the CLI's refusal name the extra instead of a traceback.\n\n```gherkin\nFeature: Registering a procedure\n  Scenario: The CLI without the newsroom extra\n    Given papyrus installed without the newsroom extra\n    When an operator runs procedures register\n    Then it refuses with a message naming the newsroom extra\n    And it prints no traceback\n```",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-25115792-da24-43d7-993a-ffec69adff32",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-11-30T04:33:29.305378Z",
+  "updated_at": "2026-11-30T04:33:29.305426Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

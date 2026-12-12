@@ -1,0 +1,60 @@
+{
+  "siteId": "threat-intelligence",
+  "repository": "https://github.com/AnthusAI/Threat-Intelligence",
+  "brand": "threat-intelligence",
+  "frontend": "pretext",
+  "aws": {
+    "accountId": "712236451410",
+    "region": "us-east-1"
+  },
+  "hostedZoneId": "Z02552332GG6AM25SFP73",
+  "papyrusVersion": "5.42.1",
+  "chat": {
+    "enabled": true,
+    "modelKeyParameter": "/amplify/shared/d12wnrx15qbcc2/OPENAI_API_KEY"
+  },
+  "cms": {
+    "domainName": "anth.us",
+    "domainPrefix": "threat-intelligence",
+    "stagingDomainPrefix": "threat-intelligence-staging",
+    "cognitoDomainPrefix": "papyrus-threat-intelligence",
+    "applyCognitoDomainPrefix": true,
+    "environment": {
+      "PAPYRUS_EDITION_SLUG": "current",
+      "PAPYRUS_OAUTH_REDIRECT_URLS": "http://localhost:3001/,https://threat-intelligence.anth.us/,https://threat-intelligence-staging.anth.us/",
+      "PAPYRUS_ENABLE_CONSOLE_RESPONDER": "false",
+      "PAPYRUS_ENABLE_SLACK": "false",
+      "PAPYRUS_ENABLE_INBOUND_EMAIL": "false",
+      "PAPYRUS_ENABLE_STORAGE_BACKUPS": "false"
+    }
+  },
+  "github": {
+    "owner": "AnthusAI",
+    "repo": "Threat-Intelligence",
+    "ciCanDeployInfra": false
+  },
+  "knowledgeRun": {
+    "schedule": "cron(0 7 * * ? *)",
+    "siteBucket": "amplify-d12wnrx15qbcc2-main-bra-sitebucket397a1860-xjgv47daarzs",
+    "edgeDistributionId": "E20NJAIXZ1WKWD",
+    "appSyncApiId": "gillpcb565fqrdrvqrijhqaily",
+    "amplifyAppId": "d12wnrx15qbcc2",
+    "contentActionsFunction": "amplify-d12wnrx15qbcc2-ma-papyruscontentactionsE8B-0UOYOpOwOChS",
+    "siteBranch": "main",
+    "staticSubdir": "web",
+    "monitorSources": [
+      "routed"
+    ],
+    "monitorStories": {
+      "limit": 3
+    },
+    "alarmEmailParameter": "/papyrus/shipped/knowledge-run/alarm-email",
+    "openAiKeyParameter": "/amplify/shared/d12wnrx15qbcc2/OPENAI_API_KEY"
+  },
+  "email": {
+    "mode": "existing",
+    "sendingDomain": "mail.example.test",
+    "configurationSet": "existing-site-email",
+    "eventTopicName": "existing-site-email-events"
+  }
+}

@@ -1,0 +1,59 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Papyrus account stack: the account's monitoring table, for a deployment account that hosts Papyrus sites without the papyrus-monitoring
+  stack (PPY-31e4dd). The procedure runner records each run's trigger outcome and the spend ledger here, and the sites' functions read it
+  through the /papyrus/monitoring/table-name parameter. Same keys, index, time to live, recovery and encryption as the papyrus-monitoring
+  stack's table, and named to the pattern the sites' functions are granted (papyrus-monitoring-MonitoringTable-*). Retained if the stack
+  is deleted. See docs/account-pipeline.md, "Shared services in a deployment account".
+
+Parameters:
+  Prefix:
+    Type: String
+    AllowedPattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    MinLength: 2
+    MaxLength: 40
+    Description: The deployment prefix (the baseline's Prefix). The table is papyrus-monitoring-MonitoringTable-<Prefix>.
+
+Resources:
+  MonitoringTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "papyrus-monitoring-MonitoringTable-${Prefix}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: gsi1pk, AttributeType: S }
+        - { AttributeName: gsi1sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: routing
+          KeySchema:
+            - { AttributeName: gsi1pk, KeyType: HASH }
+            - { AttributeName: gsi1sk, KeyType: RANGE }
+          Projection:
+            ProjectionType: ALL
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  TableNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /papyrus/monitoring/table-name
+      Type: String
+      Value: !Ref MonitoringTable
+      Description: The monitoring table's name, so the sites' functions find it without a deploy-time link between stacks.
+
+Outputs:
+  TableName:
+    Description: The table's name, which the procedure runner stack takes as MonitoringTableName.
+    Value: !Ref MonitoringTable

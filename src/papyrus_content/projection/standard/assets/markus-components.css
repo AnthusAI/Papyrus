@@ -1,0 +1,170 @@
+/* Baseline for the standard components: accessible defaults, themed through custom properties.
+   Loaded before the site theme, so the theme can override anything here. */
+.markus-skip-link { position: absolute; left: -9999px; top: 0; z-index: 1000; padding: .5rem 1rem; background: var(--papyrus-bg, #fff); color: var(--papyrus-ink, #000); }
+.markus-skip-link:focus { left: 0; }
+:where(a, button, input, select, textarea):focus-visible { outline: 3px solid var(--papyrus-focus, currentColor); outline-offset: 2px; }
+.markus-site-nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: .25em; }
+.markus-breadcrumbs ol { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 0 0 1rem; }
+.markus-breadcrumbs li + li::before { content: "/"; margin-right: .5rem; }
+.markus-pager { display: flex; justify-content: space-between; gap: 1rem; margin: 2rem 0; }
+.markus-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 1.5rem; }
+.markus-card-image { max-width: 100%; height: auto; }
+/* A card whose figure has a Night version carries both pictures; one shows by theme. No script: the reader's system setting decides
+   unless a theme was picked by hand, which sets dark/light classes (or data-theme) on the root. The hidden one is display:none, so it is not fetched. */
+.markus-card-image-day, .markus-card-image-night { display: contents; }
+.markus-card-image-night { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]):not(.light):not(.light-theme) .markus-card-image-day { display: none; }
+  :root:not([data-theme=light]):not(.light):not(.light-theme) .markus-card-image-night { display: contents; }
+}
+:root[data-theme=dark] .markus-card-image-day, :root.dark .markus-card-image-day, :root.dark-theme .markus-card-image-day { display: none; }
+:root[data-theme=dark] .markus-card-image-night, :root.dark .markus-card-image-night, :root.dark-theme .markus-card-image-night { display: contents; }
+.markus-tags { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; }
+.markus-nav-toggle { display: none; }
+.markus-nav-js .markus-nav-toggle { display: inline-block; }
+@media (max-width: 40rem) { .markus-nav-js .markus-site-nav:not(.is-open) { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+.markus-logo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 1rem; list-style: none; padding: 0; margin: 0 0 2rem; }
+.markus-logo { display: flex; }
+.markus-logo a { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .5rem; width: 100%; min-height: 5rem; padding: .75rem; border: 1px solid var(--papyrus-rule, currentColor); border-radius: .5rem; text-decoration: none; color: inherit; text-align: center; }
+.markus-logo a:hover { border-color: var(--papyrus-hover, currentColor); }
+.markus-logo-mark { display: flex; align-items: center; justify-content: center; height: 3.5rem; max-width: 100%; }
+.markus-logo-image { width: auto; max-width: 100%; height: 3.5rem; object-fit: contain; }
+.markus-logo-name { font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.markus-logo-text { font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
+.markus-logo-description { font-size: .8125rem; line-height: 1.35; color: var(--papyrus-muted, color-mix(in srgb, currentColor 75%, transparent)); }
+.markus-logo a:has(.markus-logo-text) { justify-content: center; }
+.markus-form-field { display: grid; gap: .25rem; margin-bottom: 1rem; }
+.markus-form-field :is(input, textarea, select) { font: inherit; padding: .5rem; max-width: 100%; }
+.markus-form-trap { position: absolute; left: -9999px; }
+.markus-form-status.is-error { color: var(--papyrus-error, #b00020); }
+.markus-band { padding: var(--papyrus-band-padding, 3rem 1rem); background: var(--papyrus-band-bg, transparent); }
+.markus-band[data-tone="card"] { background: var(--papyrus-band-card-bg, var(--papyrus-band-bg, transparent)); }
+.markus-band[data-tone="muted"] { background: var(--papyrus-band-muted-bg, var(--papyrus-band-bg, transparent)); }
+.markus-band[data-size="hero"] { padding-block: var(--papyrus-band-hero-padding, 5rem); }
+.markus-band-inner { max-width: var(--papyrus-band-width, 72rem); margin: 0 auto; }
+.markus-band-eyebrow { margin: 0 0 .5rem; font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.markus-columns { display: grid; gap: 2rem; }
+.markus-columns:not([data-count="1"]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.markus-column[data-panel="card"] { padding: 1.5rem; border: 1px solid var(--papyrus-rule, currentColor); border-radius: var(--papyrus-radius, .5rem); }
+.markus-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.markus-button { display: inline-block; padding: .6rem 1.1rem; border: 1px solid transparent; border-radius: var(--papyrus-radius, .5rem); background: var(--papyrus-button-bg, var(--papyrus-ink, #000)); color: var(--papyrus-button-ink, var(--papyrus-bg, #fff)); font-weight: 600; text-decoration: none; }
+.markus-button[data-size="lg"] { padding: .85rem 1.5rem; font-size: 1.1rem; }
+.markus-button[data-variant="secondary"] { background: transparent; border-color: currentColor; color: inherit; }
+.markus-nav-group > summary { cursor: pointer; }
+.markus-nav-group-links { display: grid; gap: .5rem; padding: .5rem 0 .5rem 1rem; }
+@media (min-width: 40.01rem) {
+  .markus-nav-group { position: relative; display: inline-block; }
+  .markus-nav-group-links { position: absolute; top: 100%; left: 0; z-index: 10; min-width: 12rem; padding: .75rem 1rem; background: var(--papyrus-bg, #fff); border: 1px solid var(--papyrus-rule, currentColor); border-radius: var(--papyrus-radius, .5rem); }
+  .markus-nav-group:hover::details-content { content-visibility: visible; }
+  .markus-nav-group:focus-within::details-content { content-visibility: visible; }
+}
+.papyrus-family-footer { width: 100%; box-sizing: border-box; padding: 1.5rem 0 0; background: var(--papyrus-family-footer-background, #27213a); color: var(--papyrus-family-footer-text, #f7f4ff); font-family: var(--papyrus-family-footer-font-family, inherit); }
+.papyrus-family-footer-shell { box-sizing: border-box; max-width: var(--papyrus-family-footer-max-width, 1120px); margin: 0 auto; padding: 0 1rem; }
+.papyrus-family-footer a { color: var(--papyrus-family-footer-link, #f7f4ff); font-weight: 400; text-decoration: none; }
+.papyrus-family-footer-local { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem 1.5rem; align-items: start; }
+.papyrus-family-footer-intro { display: grid; gap: .35rem; justify-items: start; text-align: left; }
+.papyrus-family-footer-intro-row { display: grid; grid-template-columns: auto 1fr; gap: .75rem 1rem; align-items: start; width: 100%; }
+.papyrus-family-footer-logo { max-width: 64px; height: auto; }
+.papyrus-family-footer-eyebrow { display: inline-block; text-transform: uppercase; letter-spacing: .08em; font-size: .68rem; font-weight: 500; color: var(--papyrus-family-footer-muted-text, #cbbfef); }
+.papyrus-family-footer-title { margin: 0; font-size: 1.12rem; line-height: 1.25; font-weight: 400; text-align: left; }
+.papyrus-family-footer-description { margin: 0; font-size: .92rem; line-height: 1.55; font-weight: 300; color: var(--papyrus-family-footer-muted-text, #cbbfef); text-align: left; }
+.papyrus-family-footer-column-title { margin: 0 0 .5rem; font-size: .82rem; font-weight: 500; color: var(--papyrus-family-footer-muted-text, #cbbfef); }
+.papyrus-family-footer-list { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.papyrus-family-footer-band { width: 100%; margin-top: 2rem; padding: 1.25rem 0; background: var(--papyrus-family-footer-accent-background, #3c3357); }
+.papyrus-family-footer-section { display: grid; gap: 1rem; align-content: start; }
+.papyrus-family-footer-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem 1.5rem; }
+.papyrus-family-footer-group { display: grid; gap: 1rem; align-content: start; }
+.papyrus-family-footer-item { display: grid; gap: .35rem; align-content: start; }
+.papyrus-family-footer-item a { font-size: .92rem; font-weight: 500; }
+.papyrus-family-footer-item p { margin: 0; font-size: .84rem; line-height: 1.5; font-weight: 300; color: var(--papyrus-family-footer-muted-text, #cbbfef); }
+.papyrus-family-footer-bottom { margin-top: .5rem; font-size: .82rem; font-weight: 300; }
+.papyrus-family-footer-bottom a { color: var(--papyrus-family-footer-muted-text, #cbbfef); }
+.papyrus-family-footer-community { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem 1.5rem; margin-top: 1.25rem; padding-bottom: 1.5rem; }
+.markus-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 2.5rem; margin: 0 0 1rem; position: relative; }
+.markus-page-actions :is(button, a) { font: inherit; padding: .35rem .75rem; border: 1px solid var(--papyrus-rule, currentColor); border-radius: .375rem; background: var(--papyrus-bg, transparent); color: var(--papyrus-ink, inherit); text-decoration: none; cursor: pointer; }
+.markus-page-actions .markus-copy-md { visibility: hidden; }
+.markus-actions-js .markus-copy-md { visibility: visible; }
+.markus-actions-links { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; }
+.markus-actions-menu { position: relative; }
+.markus-actions-menu [role="menu"] { position: absolute; z-index: 20; top: calc(100% + .25rem); left: 0; min-width: 14rem; margin: 0; padding: .25rem; list-style: none; background: var(--papyrus-bg, Canvas); color: var(--papyrus-ink, CanvasText); border: 1px solid var(--papyrus-rule, currentColor); border-radius: .375rem; }
+.markus-actions-menu [role="menu"][hidden] { display: none; }
+.markus-actions-menu [role="menuitem"] { display: block; border: 0; }
+.markus-actions-menu [role="menuitem"]:is(:hover, :focus-visible) { background: var(--papyrus-hover, rgba(127,127,127,.2)); }
+.markus-actions-status { min-width: 6rem; font-size: .875rem; }
+.markus-actions-fallback { width: 100%; min-height: 6rem; }
+.markus-page-actions-aside { margin-top: 2rem; }
+.markus-page-actions-icons { gap: .25rem; }
+.markus-page-actions-icons .markus-actions-icons { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+.markus-page-actions-icons :is(.markus-icon-action, .markus-actions-menu-button) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: .5rem; background: var(--papyrus-action-bg, rgba(127,127,127,.14)); color: inherit; }
+.markus-page-actions-icons :is(.markus-icon-action, .markus-actions-menu-button):hover { background: var(--papyrus-hover, rgba(127,127,127,.28)); }
+.markus-page-actions-icons .markus-actions-menu-button[aria-expanded="true"] { background: var(--papyrus-hover, rgba(127,127,127,.28)); }
+.markus-action-icon { display: block; flex: none; }
+.markus-page-actions-icons .markus-actions-links a { display: inline-flex; align-items: center; min-height: 2.75rem; box-sizing: border-box; padding: 0 .875rem; border: 0; border-radius: .5rem; background: var(--papyrus-action-bg, rgba(127,127,127,.14)); color: inherit; }
+.markus-page-actions-icons :is(a, button):focus-visible { outline: 3px solid var(--papyrus-focus, currentColor); outline-offset: 2px; }
+.markus-page-actions-icons .markus-actions-menu { position: static; }
+.markus-page-actions-icons .markus-actions-menu [role="menu"] { left: 0; width: min(18rem, 100%); min-width: 0; box-sizing: border-box; padding: .375rem; border: 0; border-radius: .5rem; background: var(--papyrus-menu-bg, color-mix(in srgb, var(--papyrus-bg, Canvas) 88%, currentColor 12%)); }
+.markus-page-actions-icons .markus-actions-menu [role="menuitem"] { display: block; box-sizing: border-box; width: 100%; padding: .75rem; border: 0; border-radius: .375rem; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.papyrus-wiki-stamp, .papyrus-wiki-superseded { margin: 0 0 1rem; padding: .5rem .75rem; border: 1px solid var(--papyrus-rule, currentColor); border-radius: .25rem; font-size: .9375rem; }
+.papyrus-wiki-stamp p, .papyrus-wiki-superseded p { margin: 0; }
+.papyrus-wiki-stamp[data-state="draft"] { border-style: dashed; }
+.papyrus-wiki-superseded { border-width: 2px; }
+.papyrus-wiki-mark { display: inline-block; min-width: 1.25em; font-weight: 700; }
+.papyrus-wiki-footer { margin: 2rem 0 0; padding-top: 1rem; border-top: 1px solid var(--papyrus-rule, currentColor); font-size: .9375rem; }
+.papyrus-wiki-footer p { margin: 0 0 .5rem; }
+.papyrus-wiki-suggest > summary { cursor: pointer; font-weight: 600; }
+/* The newsletter plugin's pages (confirm, preferences, unsubscribe, ...) are projected pages in the site's chrome and use its type, links and buttons. */
+.markus-newsletter-page [hidden] { display: none; }
+:where(button).markus-button { font: inherit; font-weight: 600; cursor: pointer; }
+.markus-newsletter-form { max-width: 36rem; margin: 1.5rem 0; }
+.markus-newsletter-list { display: flex; gap: .6rem; align-items: flex-start; margin: .6rem 0; padding: .6rem .8rem; border: 1px solid var(--papyrus-rule, currentColor); border-radius: var(--papyrus-radius, .5rem); }
+.markus-newsletter-list input { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .2rem; accent-color: var(--papyrus-button-bg, currentColor); }
+.markus-newsletter-notice { padding: .5rem .75rem; border-left: 4px solid var(--papyrus-button-bg, currentColor); background: var(--papyrus-band-muted-bg, transparent); font-weight: 600; }
+/* The notifications plugin's reader pages (PPY-f361ee): flat fills and rounded rectangles, no outlines. State is a word and a Lucide mark, never colour alone. Both themes: fills mix the text colour into the page. */
+.markus-notifications-page [hidden] { display: none; }
+.markus-notifications-form { max-width: 36rem; margin: 1.5rem 0; }
+papyrus-notifications { display: block; max-width: 36rem; margin: 1.5rem 0; }
+.markus-notifications-label { display: block; margin: 0 0 .4rem; font-weight: 600; }
+.markus-notifications-input { box-sizing: border-box; width: 100%; padding: .7rem .9rem; border: 0; border-radius: var(--papyrus-radius, .5rem); background: color-mix(in srgb, currentColor 9%, transparent); color: inherit; font: inherit; }
+.markus-notifications-lists { margin: 1rem 0; }
+.markus-notifications-list { margin: .6rem 0; }
+.markus-notifications-list p { margin: .3rem .9rem 0; font-size: .9375rem; }
+.markus-notifications-family { display: flex; flex-direction: column; gap: .35rem; }
+.markus-notifications-family .markus-notifications-family-label { margin: 0 0 .1rem; font-weight: 600; }
+.markus-notifications-toggle { display: flex; align-items: center; gap: .6rem; box-sizing: border-box; width: 100%; padding: .75rem .9rem; border: 0; border-radius: var(--papyrus-radius, .5rem); background: color-mix(in srgb, currentColor 9%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.markus-notifications-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--papyrus-button-bg, currentColor) 28%, transparent); }
+.markus-notifications-name { flex: 1; font-weight: 600; }
+.markus-notifications-state { font-weight: 700; min-width: 2rem; text-align: right; }
+.markus-notifications-mark, .markus-notifications-icon { flex: none; display: inline-flex; vertical-align: middle; }
+.markus-notifications-button { display: inline-flex; align-items: center; gap: .5rem; }
+.markus-notifications-status, .markus-notifications-notice, .markus-notifications-back { display: flex; align-items: flex-start; gap: .5rem; }
+.markus-notifications-status, .markus-notifications-notice { padding: .6rem .8rem; border-radius: var(--papyrus-radius, .5rem); background: color-mix(in srgb, currentColor 9%, transparent); font-weight: 600; }
+.markus-notifications-status:empty { display: none; }
+.markus-notifications-consent { font-size: .9375rem; }
+.markus-notifications-toggle:focus-visible, .markus-notifications-input:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* Equations (PPY-e1de14): MathML written while the page is built. Colour is inherited, so both themes work; no rules or borders. */
+.papyrus-math { margin: 1.25rem 0; overflow-x: auto; }
+.papyrus-math math { font-size: 1.15em; }
+/* The generic `math` family can resolve to a text font with no OpenType MATH table: the large sum sign then comes out text-sized and its limits touch it, and \mid shrinks. Ask for real math fonts that ship with the system first (no web fonts). */
+math { color: inherit; font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", "Libertinus Math", "Noto Sans Math", "Asana Math", math; }
+/* Language switcher (components.language_switcher): a details whose summary shows the Languages icon and the current language's own name, and whose list holds the page's
+   languages. The current language is marked by a check mark and aria-current, never by colour alone. No borders. */
+.markus-language-switcher { position: relative; flex: none; }
+.markus-language-details > summary { list-style: none; }
+.markus-language-details > summary::-webkit-details-marker { display: none; }
+.markus-language-trigger { display: inline-flex; align-items: center; gap: .5rem; box-sizing: border-box; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; background: var(--papyrus-band-muted-bg, #eee); color: var(--papyrus-ink, #000); font-weight: 700; cursor: pointer; user-select: none; }
+.markus-language-icon { width: 1.25rem; height: 1.25rem; flex: none; }
+.markus-language-trigger .markus-language-icon[data-icon="chevron-down"] { width: 1rem; height: 1rem; }
+.markus-language-details[open] > .markus-language-trigger { background: var(--papyrus-button-bg, #000); color: var(--papyrus-button-ink, #fff); }
+.markus-language-details[open] .markus-language-icon[data-icon="chevron-down"] { transform: rotate(180deg); }
+.markus-language-list { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 40; display: flex; flex-direction: column; gap: .25rem; box-sizing: border-box; min-width: 12rem; margin: 0; padding: .5rem; list-style: none; border-radius: .75rem; background: var(--papyrus-band-bg, #f5f5f5); color: var(--papyrus-ink, #000); }
+.markus-language-option { display: flex; align-items: center; justify-content: space-between; gap: 1rem; box-sizing: border-box; min-height: 2.75rem; padding: 0 1rem; border-radius: .5rem; background: var(--papyrus-band-muted-bg, #eee); color: inherit; font-weight: 700; text-decoration: none; }
+.markus-language-option:hover { background: var(--papyrus-button-bg, #000); color: var(--papyrus-button-ink, #fff); }
+.markus-language-option[aria-current="true"] { background: var(--papyrus-ink, #000); color: var(--papyrus-bg, #fff); }
+.markus-language-switcher-quiet .markus-language-trigger { min-height: 2.25rem; padding: 0 .5rem; background: none; color: var(--papyrus-rule, inherit); font-weight: 400; font-size: .8125rem; }
+.markus-language-switcher-quiet .markus-language-icon { width: 1rem; height: 1rem; }
+.markus-language-switcher-quiet .markus-language-details[open] > .markus-language-trigger { background: var(--papyrus-band-muted-bg, #eee); color: var(--papyrus-ink, #000); }
+.markus-language-footer { display: flex; justify-content: flex-end; padding: .5rem var(--papyrus-space-gutter, 1rem); }
+.markus-site-masthead .markus-language-switcher { margin-left: auto; align-self: center; }
+@media (prefers-reduced-motion: reduce) { .markus-language-details[open] .markus-language-icon[data-icon="chevron-down"] { transform: none; } }
+@media (forced-colors: active) { .markus-language-option[aria-current="true"] { outline: 3px solid CanvasText; } }

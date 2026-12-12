@@ -1,0 +1,76 @@
+# The next step of a Story, as hints (decision 3 of epic PPY-439a1a: nextSteps.suggest folded in, a clean break). They fire after stories procedure show
+# and after the writes that change a Story's text or stage; the facts come from story_next_commands.hint_facts. Fields: hints/select.py, docs/agent-guidance.md.
+
+- id: stories.preview.after-save
+  after: [stories save-revision, stories save-revision-from-files]
+  when: story_saved
+  kind: recommended
+  command: "papyrus stories preview show {story}"
+  why: "Show the saved text in the site's layout; run it again after each saved revision."
+
+- id: stories.next.draft
+  after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
+  when: draft_step_open
+  kind: recommended
+  command: "papyrus stories save-revision {story} --version-id {version}"
+  needs: {"--reason": "why the text changed"}
+  body: true
+  why: "The draft step is open: save the Story's text as a new version."
+
+- id: stories.next.rated
+  after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
+  when: rated_step_open
+  kind: recommended
+  command: "papyrus stories set-rating {story} --version-id {version} --revision {revision}"
+  needs: {"--stars": "the rating, 1 to 5"}
+  why: "This site needs an editor's star rating before the Story publishes."
+
+- id: stories.next.checklist-step
+  after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
+  when: checklist_step_open
+  kind: recommended
+  command: "papyrus stories steps complete {story} --step {step}"
+  needs: {"--note": "what you found"}
+  why: "This step is done by hand: record what you found when you close it."
+
+- id: stories.next.review-step
+  after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
+  when: review_step_open
+  kind: related
+  command: "papyrus stories steps complete {story} --step {step}"
+  needs: {"--note": "what you found", "--on-instruction-of": "the person who asked for this", "--quote": "their words"}
+  why: "A person closes this review; an agent closes it only on a person's instruction, quoting them."
+
+- id: stories.next.request-publish
+  after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
+  when: publish_step_open
+  kind: recommended
+  command: "papyrus stories request-publish {story} --version-id {version}"
+  why: "Publishing is a person's decision; this asks one to publish this version."
+
+- id: stories.next.set-stage
+  after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
+  when: next_stage_named
+  kind: related
+  command: "papyrus stories set-stage {story} --version-id {version} --revision {revision} --stage {stage}"
+  why: "When this stage's work is done, the Story moves to the next stage on the board."
+
+# A live Story changed by an agent, or a site that needs a person's approval: the publish gate filed a review request (publish_gate.py). The refusal is
+# approval-required; these say who decides and how to see the answer. Nothing public changed, so publishing again is never the next step.
+- id: stories.approval.person
+  after: [stories publish, stories unpublish, stories retire, stories request-publish]
+  "on": refusal
+  error: approval-required
+  when: approval_waiting
+  kind: required
+  for: person
+  why: "A person approves review request {request} in the Notification Center; approving it {outcome}. Nothing public changed; do not publish again."
+
+- id: stories.approval.watch
+  after: [stories publish, stories unpublish, stories retire, stories request-publish]
+  "on": refusal
+  error: approval-required
+  when: approval_waiting
+  kind: related
+  command: "papyrus reviews show {request}"
+  why: "Read the request later to see whether a person has answered it."

@@ -1,0 +1,38 @@
+{
+  "id": "PPY-ae5b1f35-4eef-467e-9183-65a62f8e8bd2",
+  "title": "Milestone 3: Topic analysis by hand",
+  "description": "Outcome: `papyrus topics model` fits one analysis for a chosen scope, period and sample and returns a run id; `topics list`, `show` and `members` read it; all from the one operation table, CLI and MCP. Plan of record and reasoning: PPY-2bb2a9.\n\n- Biblicus does the fit (BERTopic with its own representation model for labels, on GPT-6 Luna) from the stored summary vectors; nothing is embedded again. Needs Biblicus blbs-3723d1 and blbs-7e347d.\n- The trend is `scan_window` over daily counts inside the chosen period, computed in Papyrus from the topic assignments.\n- Each topic is joined to the Stories linked to its members, and topics with no Story can be listed.\n- The analysis is stored in S3 as the run's named output. No new data model.\n- Not the knowledge run: no cluster proposal, Section proposal, Concept or Story is created, and the knowledge run's behaviour does not change.\n\nStories: PPY-db5dfc (the operation, including the sample-size measurement), PPY-1d205c (topics joined to Stories). PPY-7ebf71 was merged into PPY-db5dfc.\n\nHow Ryan sees it: over MCP, the same Section analysed for this week and for this year, side by side, with links into the console.\n\nDone when a person starts and reads an analysis on Machines on Machines using only the MCP connector, and the measurement at 500, 2,000 and 5,000 is recorded on PPY-db5dfc.",
+  "type": "epic",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-733be51c-d6e0-4686-9468-df9c9d3966c8",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "be0a4c3c-86ba-49b4-9df8-f82ee3c4589a",
+      "author": "home",
+      "text": "In progress: PPY-7ebf71 closed; PPY-1d205c delivered (#2599, merged to develop). PPY-db5dfc has the measurement and stale check left; PPY-f1847d is an open option.",
+      "created_at": "2026-12-12T14:58:40.095937Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T20:03:02.052641Z",
+  "updated_at": "2026-12-12T14:58:40.295440Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "trend-discovery planning agent"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

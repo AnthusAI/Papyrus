@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "d5a45d3b-a989-4af2-8d71-cd1ebf6ba3d3",
+  "issue_id": "PPY-173f007a-19c3-461c-bfca-e90c48c8c422",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T10:52:46.580Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Release PR required checks are satisfied by skipped board-only runs: ts/python must really run on the release PR",
+    "description": "**What happened (2026-12-11, release 6.9.0, PR #2472).** Other sessions pushed board-only commits to develop every 2-10 minutes. Each push cancelled and restarted the real ts and python jobs in the tests workflow on the release PR, so they never finished. GitHub counted the skipped tests-board-only jobs, which report the same ts and python context names, as satisfying the required checks. The PR showed mergeable (UNSTABLE) and was merged. The Release workflow's own full tests and smoke passed before publish, so 6.9.0 is sound, but the ruleset gate passed without running.\n\n**Why it matters.** The required checks exist so a release PR cannot merge untested. A skipped run reporting the required name defeats them silently.\n\n**Fix (proposal).**\n1. The board-only path must not report the ts/python contexts on PRs that change code: give it a distinct context name, or have it report only when the whole diff is board-only.\n2. Board pushes to develop must not cancel release-PR runs: key the concurrency group on the PR head SHA or exclude board-only pushes from cancelling.\n\n**Acceptance.** Gherkin/CI test: a release PR with code changes cannot merge until real ts and python finish green, even while board-only commits land on develop.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

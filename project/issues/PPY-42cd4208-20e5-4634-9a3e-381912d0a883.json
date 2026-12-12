@@ -1,0 +1,72 @@
+{
+  "id": "PPY-42cd4208-20e5-4634-9a3e-381912d0a883",
+  "title": "Draft preview in the site's layout: stories preview show and its panel view",
+  "description": "## Goal\nWhile an editor and the agent work on a Story, the draft is on screen beside the chat in the site's real layout, and it redraws when a revision is saved. Decision 3 of the epic has the reasoning (a command result, not an embedded site).\n\n## Change\n- Grammar: read verb `stories preview show <id> [--version <n>]`, view `preview`. It returns the article's markup for that saved version, made by the projector's own single-Story render (the path that draws the public page), plus the site's stylesheet addresses, title, dek, version number and revision. On the CLI it prints the title, version and a note that the layout is drawn in the App; `--full` prints the markup.\n- First step of the work: read how the hosted tools function can call the projector's single-Story render (the content-actions function does it for `system pages update-live`). If it cannot run where the tools run, stop and bring the choice to Ryan; do not add a second renderer.\n- Pictures in a draft that are not public yet use the short-lived preview addresses the image commands already return.\n- View `lib/mcp/views/preview.ts`: inserts the markup with scripts, event attributes and frames removed; loads the site's CSS and fonts. `_meta.ui.csp.resourceDomains` on the resource lists the site's public origin (from site settings) and the picture preview host; `connectDomains` stays empty.\n- It declares `fullscreen` and prefers it. A header shows the version, a Refresh control, and a link to the Story card. A new `stories preview show` result for the same Story replaces what is shown (Claude replaces a panel view from the same connector).\n- `stories save-revision` results point to the preview: the reminder text gains the line `papyrus stories preview show <id>`, checked by the existing suggested-command test.\n- The companion skill gains two lines: show the preview when a person is reviewing a draft, and run it again after saving a revision.\n\n## Out of scope\nDiff between versions, editing in the view, embedding the console.\n\n## Acceptance (Gherkin: `features_backend/mcp/story-preview.feature`; `features/mcp-app-preview.feature` in the `mcpCards` profile)\n```gherkin\nFeature: A Story draft in the site's layout\n  Scenario: The preview is the saved version, drawn by the site's projector\n    Given a Story with a saved draft version 3 that is not published\n    When a staff member's agent runs \"stories preview show <id>\"\n    Then the result holds the article markup of version 3\n    And the markup equals what the projector draws for that version\n    And the result names the site's stylesheets and the view \"preview\"\n\n  Scenario: An earlier version\n    When the agent runs \"stories preview show <id> --version 2\"\n    Then the markup is version 2's\n\n  Scenario: A reader cannot preview a draft\n    Given a signed-in reader\n    When \"stories preview show <id>\" is called\n    Then it is refused as forbidden and no markup is returned\n\n  Scenario: Another site's Story\n    Given a Story that belongs to a different site\n    When a staff member of this site runs \"stories preview show\" with its id\n    Then the answer is not_found\n\n  Scenario: The draft redraws after a revision\n    Given the preview of a Story is open in the panel\n    When the agent saves a revision and runs \"stories preview show <id>\" again\n    Then the panel shows the new version number and the new text\n\n  Scenario: A script in a draft does not run\n    Given a draft whose body contains a script element and an onclick attribute\n    When the preview view draws it\n    Then no script runs and the attribute is absent from the page\n\n  Scenario: The view loads only the site's own assets\n    When the preview resource is read\n    Then its resource domains are the site's public origin and the picture preview host\n    And it declares no connect domains and no frame domains\n\n  Scenario: A host without Apps\n    Given a host that does not render MCP Apps\n    When the agent runs \"stories preview show <id>\"\n    Then the text result gives the title, the version and the Story's console address\n\n  Scenario: The same command on the command line\n    When \"papyrus stories preview show <id>\" runs on the command line\n    Then it prints the title and version\n    And with \"--full\" it prints the same markup the MCP result holds\n```\n\n## Docs\n- `docs/mcp.md`: the preview view and its CSP; `docs/story-procedure.md`: where the preview fits when a person reviews a draft.\n- p.apyr.us: feature page \"Watch the draft take shape\" (papyrus-web), with a Machines on Machines or Shipped Story as the live example.\n\n## Done when\nMerged to develop with both feature files passing; a local preview shown to Ryan before any release (layout rule); a trial in Claude on one site recorded on this issue.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1f001387-c537-4460-94a9-6fcf8d8d4bea",
+  "labels": [
+    "mcp"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "551f09c4-4ee9-4f1b-938d-eb5621d672ed",
+      "author": "home",
+      "text": "Started 2026-12-11 3:20 PM Eastern by a Sonnet implementer in its own worktree. First step per the story: confirm the tools function can call the projector's single-Story render; stop and bring the choice to Ryan if not.",
+      "created_at": "2026-12-11T20:19:08.879185Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "34f95523-5b8a-4ff3-99b2-21382149f328",
+      "author": "home",
+      "text": "Render-path finding (stopped before building, per the ticket's first step). The tools function cannot call the projector's single-Story render as deployed. (1) amplify/mcp-tools/resource.ts bundles only src/papyrus_content: no site files, so no site projector module, static directory, hooks, templates or stylesheet set (content-actions gets them via siteFiles: setSiteFilesForContentActionsBundle in amplify/site-backend.ts:189). (2) Its env has none of PAPYRUS_SITE_PROJECTOR, PAPYRUS_SITE_STATIC_DIR, PAPYRUS_SITE_BUCKET (load_projector and context_from_environment in projection/runtime.py read them), and no S3 grant for the rendition store the projector reads. (3) The single-Story render that update-live uses (page_refresh/service.py run_rerender -> projection/engine.py project) renders only the PUBLISHED item (source.published_item), takes a projection lease and WRITES pages to S3; nothing renders a saved draft version to markup without writing. Needs a Ryan choice: (a) bundle site files + projector env + bucket read into the tools function (env budget and bundle size cost, plus a new non-writing draft render in the projector), or (b) have the tools function invoke content-actions for a new read-only draft-render operation (content-actions already holds the projector; adds an invoke grant and one operation). (b) avoids a second bundle of site files. No code written.",
+      "created_at": "2026-12-11T20:21:02.520631Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8e450926-e82f-4916-ab15-1f68f2d4cb62",
+      "author": "home",
+      "text": "**Decision (Ryan, 2026-12-11):** the preview is drawn by the existing page publisher (content-actions), not by the tools function. The tools function invokes content-actions for a new read-only operation that renders one saved Story version to article markup through the projector's own single-Story render, taking no projection lease and writing nothing to S3. **Why:** one drawing path and one copy of the site's templates, hooks and styles; the tools function stays small and inside its env budget. Rejected: bundling site files, projector env and a bucket read into the tools function (a second copy of the site files, bigger bundle, more env).",
+      "created_at": "2026-12-11T20:26:42.299073Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "18cbe3e3-96f5-45c9-93cf-35a0fd3383b0",
+      "author": "home",
+      "text": "Render op working (3:46 PM Eastern, 2026-12-11). Design note: the preview is a read-only operation 'preview' of the existing storyCommand table (story_operations.py), which content-actions already serves to signed-in staff. The tools function reaches it with the editor's own token through StaffReads.story_preview_show, the same way every other stories write reaches content-actions, so no new invoke grant or env var is needed and the command line uses the same route (it cannot invoke a Lambda). The operation draws the saved version through the standard projector's own single-Story build (item_article, split out of the build that writes the public page, so templates, hooks and stylesheets are shared), over a store that refuses writes (ReadOnlyPageWriter), with no projection lease, no item state and no invalidation. Tests: projection/draft_preview_test.py (7) and story_preview_show_test.py (7) pass. View, Gherkin, docs and screenshots still to do.",
+      "created_at": "2026-12-11T20:46:00.937032Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3d143caf-b764-483c-8f8a-876be2be0a4b",
+      "author": "home",
+      "text": "PR opened (4:02 PM Eastern, 2026-12-11): https://github.com/AnthusAI/Papyrus/pull/2530 (branch feature/PPY-42cd42-draft-preview, not merged). Built: stories preview show [--version N] and --full; the preview view (lib/mcp/views/preview.ts) with sanitizing and a CSP of the site origin plus the picture preview host only; hint stories.preview.after-save on save-revision; skill lines; both Gherkin files (features_backend/mcp/story-preview.feature, features/mcp-app-preview.feature in the mcpCards profile); docs in mcp.md and story-procedure.md. One change from the brief, flagged in the PR: the render is a read-only 'preview' operation of the existing storyCommand table instead of a direct Lambda invoke, because the command line needs the same route and cannot invoke a Lambda; no new invoke grant, tools function env +57 bytes (PAPYRUS_CONSOLE_URL, 1,028 bytes in all), content-actions env unchanged at 2,347. Screenshots of the layout (light/dark, 700 px and 380 px, cover picture) are ready for Ryan before any release; the papyrus-web page and the trial in Claude on one site are still to do.",
+      "created_at": "2026-12-11T21:02:41.111415Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f4aca87f-4682-4ca4-96a5-4b44a50260ea",
+      "author": "home",
+      "text": "PR #2530 open, CI green. Screenshots shown to Ryan 2026-12-11 (test site's plain stylesheet). Proposed before release: drop the page-action buttons (View/Copy as Markdown) from the preview since they do nothing there, close the gap above the headline, and take one shot drawn with Machines on Machines' own stylesheet. Render route as built: a read-only 'preview' operation on content-actions' existing storyCommand route (staff token), not a direct Lambda invoke, so the CLI's --full uses the same path; the publisher still does the drawing per Ryan's decision.",
+      "created_at": "2026-12-11T22:21:23.725248Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8b9ecc32-6491-449e-8319-2415c567a266",
+      "author": "home",
+      "text": "Ryan 2026-12-11: MoM-styled screenshots reviewed. Decision: Papyrus gives site hooks a 'this is a preview' signal set only on the draft render, and Machines on Machines' article_actions hook leaves its Markdown/X/Reddit/Share icons out when it is set (public page unchanged). Why: those icons are drawn by the site's own hook, so the engine cannot remove them and must not reach into site markup; one documented signal lets each site decide. Also: the view spans full width with the site's article column inside, and the gap above the headline closes. New shots go to Ryan before release.",
+      "created_at": "2026-12-11T22:55:01.499664Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T09:22:58.780543Z",
+  "updated_at": "2026-12-11T22:55:01.500700Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

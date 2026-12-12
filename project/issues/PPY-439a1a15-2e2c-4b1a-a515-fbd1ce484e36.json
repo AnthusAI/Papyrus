@@ -1,0 +1,53 @@
+{
+  "id": "PPY-439a1a15-2e2c-4b1a-a515-fbd1ce484e36",
+  "title": "Agent guidance: hints in tool output, skill hints and a picture-guidance tripwire",
+  "description": "## Why (Ryan, 2026-12-11)\n\"Our agent skills will help a little in educating agents that they should do things, like looking at the figure guidelines when drawing a figure. But we can also help a lot with our design of our progressive documentation ... And there is also a third potential touchpoint ... The success and error and other messages that come from the tools as normal output could provide hints about what other related things are possible to do and what probably should be done.\"\n\nThe goal of the same day: everything must be possible through the site's MCP App, with no code folder and no coding agent. The first reader of all guidance is an agent connected only over MCP. A Claude Code agent with a checkout is second.\n\nFull study, with evidence for every statement: ~/Projects/Papyrus-worktrees/_briefs/agent-guidance-design.md (read from origin/develop 31d92577c).\n\n## What was found\n- Prior art works: a Story write returns nextSteps.suggest, exact commands with the flags to add, and a test parses every one in the grammar (story_next_commands.py). Outside that, hint-like output has five other shapes (next, note, warnings, a stderr line, error.usage) and no contract.\n- Served (editor) skills teach commands MCP cannot run (stories check-facts, figures render, system pages update-live), name MCP tools that no longer exist (site_*, image_*), and point to agent-cli-guide.md and to older recipes the MCP server does not serve. The skill check reads fenced blocks only and most commands are in inline code.\n- The server is stateless and holds no session id, so \"this session read the guidelines\" cannot be known from the server side.\n- p.apyr.us teaches command names that do not parse in the released engine; its check reads a stale snapshot.\n\n## Design decisions and the reasoning\n1. One home per fact. Syntax and lane: the registry. Order of work: a guide. Judgement: a skill. What to do after this answer: a hint. The others point by name and never restate.\n2. One optional field, hints, at the top level of the envelope beside result or error. Top level so no command's result shape changes and an MCP App view can draw any hint without knowing the command. Each hint: id, kind (required, recommended, related, skill), command (a full papyrus line that parses in the grammar with this answer's ids filled in), tool, needs (flags only the caller knows), body, why (one sentence, the fact that selected it), learn (one guide or skill), for (person, admin or command-line when the step is not the caller's). At most three, required first. Text mode prints tab-separated hint lines, the form the Story commands already print.\n3. Hint content is data: src/papyrus_content/data/hints/<group>.yaml, with named conditions in code. No hint text in a handler. Reason: scattered strings cannot be tested against the grammar, checked for wording, or exported to the human docs.\n4. Conditions are facts: the command, arguments, result, caller and site. No guess about the task, no memory of the caller, no model call. Default no extra read; a declared, cached read where one is worth it.\n5. A hint is shown only where it can be acted on. Over MCP its command is one this server runs for this caller; otherwise it becomes words for a person. docs/mcp.md already states this rule for stories procedure show.\n6. A hint is not a gate. If skipping a step is always wrong, the command refuses and the refusal names the step.\n7. \"Has read\" is known by evidence that travels with the work, as --version-id proves a read before a write: a guidance receipt returned by each guidance read and quoted on the picture write; the check record on a figure; a procedure run's context pack. No per-person read record is stored: it would make reads write, and it goes quiet when another chat of the same person did the reading.\n8. The tripwire warns by default and a site setting makes it refuse, the same pattern as figure-light-only and requireDarkFigures.\n9. A skill owns its triggers in its front matter (metadata.when, metadata.summary). Hints and help read them. The server cannot know a skill was loaded, so a skill hint fires at entry points only and is suppressed by evidence in the call that the skill is in use.\n10. Help keeps one reference for everyone (it is the source for the human docs) and may add a labelled context block from facts the request already holds: role, surface, site switches, person-only. Nothing in help makes a backend read; the CLI rule that help never signs in stays.\n11. Advice never breaks the work: a failure computing a hint leaves the result unchanged.\n\n## Phases\n- Phase 0: make what exists true (skill and guide checks, removed names, older recipes served over MCP, p.apyr.us command check).\n- Phase 1 (the stories under this epic): picture guidance end to end. Hints field; lead-up hints for pictures; guidance receipts and the tripwire; skill hints.\n- Phase 1b: automation ladder and Story-write hints.\n- Phase 2: help context block and withheld reasons. Phase 3: human docs generated from the package. Phase 4: the capability gaps the guidance exposes (hosted fact-check record, hosted figure render, the ladder over MCP).\n\n## Open decisions for Ryan\nSee section 11 of the study. The first is how \"has read\" is known (receipt recommended).\n\n## Done when\nAn agent connected only over MCP, given \"add a diagram to this Story\", is told about the figure rules, the design system and the section's image style before it draws, is warned when it saves a picture without them, and says plainly what it cannot do on this connection.",
+  "type": "epic",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [
+    "mcp",
+    "cli",
+    "guidance"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "e254d4f4-2d29-4e68-960e-30dfa65f08fa",
+      "author": "home",
+      "text": "Ryan, 2026-12-11: take the recommendations. (1) 'Has read' is known by a quoted guidance receipt plus the figure's check record and the run's context pack; requireGuidanceReceipt ships with the first release, default off. (2) hints at the top level of the envelope. (3) nextSteps.suggest folds into hints as a clean break in one release. (4) A step the caller cannot do over MCP gets a words-only hint for a person. (5) Help for withheld commands gives a reason and an alternative, plus a one-line count in the group list (this changes 'help lists only what this site offers'). (6) KEEP set-rung's --apply exception and say so in getting-started and set-rung help (fix the contradiction by documenting the exception, not by changing set-rung). (7) Generate the human command reference on p.apyr.us from the pinned package at build. (8) Close the MCP-only capability gaps in this order: hosted fact-check record, hosted figure render, the agent ladder (adopt/set-rung) over MCP. (9) Retire agent-cli-guide.md by moving its 8 sections into guides. (10) Split long served skills into references/*.md; package papyrus-review-associations or fold it into curate-references.",
+      "created_at": "2026-12-11T14:02:40.889752Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "0a2337ed-5118-4754-8450-d1a0de542cef",
+      "author": "home",
+      "text": "Decision 8, filed in Ryan's order: (1) PPY-21d67b hosted fact-check record; (2) hosted figure render is PPY-dc23fa (filed by the --with-design-system work under PPY-74ef89; a duplicate I had filed was deleted); (3) PPY-05512f adopt and set-rung over MCP for an admin. Decision 7 is papw-d6af23 on the Papyrus-web board.",
+      "created_at": "2026-12-11T14:37:20.836924Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9ecc5c0c-42d2-4c98-85cc-55609ce5781a",
+      "author": "home",
+      "text": "Phase 1 built: hints field #2493, hint checks #2494, skill/guide checks and decision 9 and 6 #2499, skill hints #2500, picture lead-up hints #2501 and #2512, review-associations skill #2503, receipts #2508, tripwire with requireGuidanceReceipt (default off) #2509, decision 3 (suggest folded into hints) #2510, decision 10 (skill spines and references) #2511. Fix for develop after #2493+#2492: #2502. Next: phase 1b automation-ladder hints after adopt/set-rung, phase 2 help context block and withheld reasons (decision 5).",
+      "created_at": "2026-12-11T18:09:41.200370Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8417b868-0eed-4872-a75a-97c1f72074f6",
+      "author": "home",
+      "text": "2026-12-11: phase 1 merged (#2493, #2494, #2499, #2500, #2501, #2502, #2503, #2508-#2512) and released in 6.12.0: hints field and table, hint checks, skill and guide checks (agent-cli-guide retired), skill hints, lead-up picture hints, guidance receipts, the picture tripwire (requireGuidanceReceipt default off), nextSteps.suggest folded into hints, long skills split. Still open: phase 1b (hints after procedures adopt and set-rung) and phase 2 (the help context block and reasons for withheld commands, decision 5); MCP gaps PPY-21d67b, PPY-dc23fa, PPY-05512f.",
+      "created_at": "2026-12-11T20:07:25.366390Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T13:27:54.340531Z",
+  "updated_at": "2026-12-11T20:07:25.366699Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

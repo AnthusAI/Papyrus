@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "07ecc355-4b62-429f-81f0-1ab153b010cb",
+  "issue_id": "PPY-2bc5e029-0853-4c5b-a290-d4d5e1da8ef6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-11-30T18:17:10.564Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "M3b: Row timestamps survive copy-backend (gap G2)",
+    "description": "As an editor, I want every copied row to keep when it was created and last changed, so that anything ordered or shown by time looks the same after a move.\n\nKnown limit in docs/migrations/copy-backend.md: createdAt is not an AppSync input for most models, so the copy takes the copy time; updatedAt is kept only where a model declares it. First step: read the rehearsal diff (M4) to see what actually changes order; then keep the timestamps properly (for example a copy path that writes created and updated times), or document per model that no behaviour depends on them. No workaround that rewrites ordering after the fact.\n\nFeature: Copying keeps row times\n  Scenario: Created time is kept\n    Given a Reference was created on one date in the source\n    When copy-backend applies it to the target\n    Then the target row shows the same created time\n  Scenario: Ordering by time is the same\n    Given a source list ordered by created time\n    When the same list is read from the target after a copy\n    Then the order is identical\n  Scenario: A second run changes nothing\n    Given a finished copy\n    When copy-backend runs again\n    Then it plans zero updates and the timestamps are unchanged",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+    "labels": [
+      "m3"
+    ],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "planning-session"
+    }
+  }
+}

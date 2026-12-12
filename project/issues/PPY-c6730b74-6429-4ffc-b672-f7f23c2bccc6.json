@@ -1,0 +1,30 @@
+{
+  "id": "PPY-c6730b74-6429-4ffc-b672-f7f23c2bccc6",
+  "title": "Announcements list times out on Machines on Machines: one request per Announcement outlasts the function",
+  "description": "Live on Machines on Machines (6.16.0), 2026-12-12: /newsroom/announcements says \"The list could not be read. The announcements service did not answer.\" The list is `announcements_recent` on the image service (announcementsRead). `lines.recent` read each Announcement on its own: its Deliveries, its relations and each Story row, three requests per Announcement, so a page of 25 made about 84 GraphQL requests (the CLI `announcements history list` shows 84 requests and takes 36 s from a laptop). In the image service (25 s timeout) the read ran 20 to 25 s and then timed out (\"Status: timeout\", six times in six hours). Fix: the page is read in batched requests (`index_many`, `get_many`, 25 keys to one request), a handful per page whatever its size; the Announcements page links to the settings outside the list.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-09ee8682-52eb-478c-ad2c-575028c7f9a1",
+  "labels": [
+    "announcements"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "abccfade-fe7d-428b-8b66-b916c09b4265",
+      "author": "home",
+      "text": "Delivered: PR #2628 (merge 8f3fb7e62; fix commit 5ec5d9401), merged to develop, not yet released. The Announcements page is read in a handful of batched requests. Confirm on Machines on Machines after the release.",
+      "created_at": "2026-12-12T14:58:35.665859Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-12T14:12:48.754409Z",
+  "updated_at": "2026-12-12T14:58:35.845688Z",
+  "closed_at": "2026-12-12T14:58:35.845633Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

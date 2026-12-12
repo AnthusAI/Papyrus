@@ -1,0 +1,28 @@
+{
+  "id": "PPY-ad356ab9-f023-458b-a1a0-b91eac439095",
+  "title": "A held projection lease drops renders: MoM's projection dead-letter queue holds 407 tasks",
+  "description": "## What is wrong\n\nA projection that finds the site's lease held waits 10 seconds, then fails with `ProjectionTaskFailed: Projection lease for <site bucket> is held by <other> ... waited 10s`. Content-actions tasks are invoked asynchronously, and Lambda's two retries come within a few minutes. Machines on Machines' renders now run up to 15 minutes, for example the 4:06 PM ET full snapshot re-read of 12,180 References on 2026-12-10, which timed out. So a task queued behind a long render runs out of retries and goes to the dead-letter queue. The render it was meant to do never happens, and the page stays stale in S3 until something else rewrites it.\n\n## Evidence (2026-12-10, papyrus-production, read only)\n\n- `amplify-d260vp72hqglnc-main-branc-ProjectionDeadLetterQueue3B6B8029-m4h1oczbqUf6` (Machines on Machines, Amplify app machines-on-machines-cms) holds 407 messages, all Lambda `RetriesExhausted` records from MoM's content-actions.\n- In a sample of 150: 149 failed on the held lease, 1 on a Reference preview.\n- Task mix in the sample: 85 `item`, 53 `item-pages`, 8 `page-refresh-rerender`, 3 `home-page-snapshot`, 1 `reference-preview`. The `item` tasks cover 62 distinct stories.\n- Dates: 2026-11-29 to 2026-12-10, with clusters on 12-01, 12-05 and 12-06, and 17 messages at noon ET on 12-10.\n- The queue is not to be discarded until Ryan decides; the coordinator is asking him.\n\n## Required behaviour\n\nA held projection lease never drops a render. The task is either requeued with a delay longer than the longest render (the content-actions timeout of 900 seconds plus margin), or merged into the render that is already pending, so the pages it would write are still written. A dead letter is left only for a real failure, never for waiting its turn.\n\n## Definition of done\n\n- Gherkin: a projection task that finds the lease held is run once the lease is free (requeued or merged), and nothing reaches the dead-letter queue.\n- The fix lives in the projection code and stack code, with no change by hand in AWS.\n- The existing 407 messages are handled as Ryan decides. One option is a whole-site render of MoM followed by a discard.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "8918bdf0-de5f-419c-82a2-aa3b1b3f965d",
+      "author": "home",
+      "text": "Another case, 2026-12-10, MoM release #506 (main 06a7756): CI and deploy run 48677201056 and Amplify job 220 succeeded at 19:16 ET. But the post-deploy render (the ReprojectOnDeploy custom resource, token fp-43af7496421e283bd0f4) returned {\"ok\": true, \"skipped\": \"another projection holds the lease until 1796948634 (lambda projection, 169.254.25.75-daf89e4a1dd7)\"}, a lease that ran until 19:23:54 ET. The deploy reported success, yet index.html and /css/site-theme.css stayed at the pre-release render, so the release was not live. This is the same bug: a held lease drops the render instead of retrying it. Worked around at 19:27 ET by invoking the content-actions Lambda directly (async) with {\"projectionTask\":{\"task\":\"deploy-render\",\"deployToken\":\"fp-43af7496421e283bd0f4\"}}. (PPY-022b31)",
+      "created_at": "2026-12-11T00:28:22.896870Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T22:28:55.805979Z",
+  "updated_at": "2026-12-11T00:28:22.897514Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,44 @@
+{
+  "id": "PPY-6aa656b8-03a7-4a1e-aed1-e49a2a0e1c3c",
+  "title": "URL 7. Feeds keep guids stable",
+  "description": "Pre-switch items keep the old URL guid; new items isPermaLink=false with the id URL; Atom ids likewise. Gherkin: switch or slug change leaves guids unchanged. (PPY-461dbb)",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-8b3eb539-a731-4097-ae06-0ce4fb6b12d6",
+  "labels": [
+    "PPY-461dbb"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a220303d-1543-4479-a6ff-221da657607f",
+      "author": "home",
+      "text": "In progress on branch worktree-agent-a8adf951f2da7eaa8; PR to follow (feat: slugs are always editable on id-address sites; stable feed ids).",
+      "created_at": "2026-12-09T19:10:15.671551Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "60f55edc-a373-4ab3-bcee-357c44f15d3b",
+      "author": "home",
+      "text": "merged to develop via #2363, not released",
+      "created_at": "2026-12-09T23:34:10.913816Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "7059c076-3b23-487e-a2bc-69523e0d2e1d",
+      "author": "home",
+      "text": "Closed: built and released in v6.0.0 (Papyrus #2363, merge 16642cc39f, in tag v6.0.0); live verification happens at the MoM switch (PPY-461dbb).",
+      "created_at": "2026-12-10T15:32:02.293932Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T18:17:07.025636Z",
+  "updated_at": "2026-12-10T15:32:02.419666Z",
+  "closed_at": "2026-12-10T15:32:02.419621Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,62 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "allowImportingTsExtensions": true,
+    "baseUrl": ".",
+    "ignoreDeprecations": "6.0",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "es2023"
+    ],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./*"
+      ],
+      "papyrus-site": [
+        "./papyrus.config.ts"
+      ],
+      "papyrus-site-theme": [
+        "./app/dev-themes.css"
+      ],
+      "papyrus-amplify-outputs": [
+        "./amplify_outputs.json"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "scripts/test-*.mts",
+    "**/*.tsx",
+    ".next/dev/types/**/*.ts",
+    ".next/types/**/*.ts",
+    "next-env.d.ts",
+    ".next-3001/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "infra",
+    "cdk.out",
+    ".amplify",
+    "dist-packages",
+    "packages",
+    "features_backend/fixtures",
+    "spikes/scheduling-calendar"
+  ]
+}

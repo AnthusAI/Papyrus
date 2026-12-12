@@ -1,0 +1,40 @@
+{
+  "id": "PPY-6ec4dbd5-3e72-442a-be0c-663cddde1c3b",
+  "title": "M6b: Re-wire what hangs off the old backend (HN router, mail, knowledge-base import)",
+  "description": "As the maintainer, I want everything that points at the old AppSync endpoint, SES identity or host to point at the new ones, so that nothing silently keeps writing to or reading from the old stack.\n\nPlan sections 1 and 9. HN monitoring router config and its AppSync grant for Data Parade live in the papyrus-monitoring stack in the Anthus account (coordinate with PPY-cad5f6, blocked on the Cyclotron classifier): either point it at the new endpoint with a cross-account grant, or park it until the classifier is live, then do it once. Mail: new sending identity in the new account; review requests and notifications send from it. The DataParade-io/knowledge-base pod (Kanbus DPKB) import path targets the new backend.\n\nFeature: Nothing still depends on the old backend\n  Scenario: Router points at the new endpoint\n    Given the new newsroom is live\n    When the router config for Data Parade is read\n    Then it names the new endpoint and the new grant\n    And the old grant is removed in the Anthus pipeline\n  Scenario: Review mail comes from the new identity\n    When a review request is sent\n    Then the message is sent from the new account sending identity and passes DKIM and SPF\n  Scenario: A knowledge-base import lands in the new newsroom\n    When the DPKB pod import is run in dry-run\n    Then it targets the new backend and reports what it would create\n  Scenario: No consumer of the old host remains\n    When the repositories and agent environments are searched for the old host and app id\n    Then nothing outside the retirement notes names them",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-d48881cd-e9c5-46bb-b973-98edf4c3e9d8",
+  "labels": [
+    "m6"
+  ],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c14c1d24-96aa-4598-8b11-f02b54217cf6",
+      "author": "home",
+      "text": "M0 finding: the router entry for data-parade holds the AppSync endpoint, media bucket name, an S3 Vectors index ARN and an OpenAI key parameter path under the old app. The new backend needs its own S3 Vectors index (derived, rebuilt) and a cross-account grant. Also change: Papyrus config/newsletter-sending-identities.json (mail.dataparade.anth.us to news.dataparade.io), infra/monitoring/router-config/hn.json, the dataparade example site.json, docs/site-hosting.md and docs/knowledge-runs-rollout.md mentions, and landing/next.config.ts in DataParade-io/dataparade.",
+      "created_at": "2026-11-30T19:45:11.689739Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "m0-reader"
+      }
+    }
+  ],
+  "created_at": "2026-11-30T18:17:48.893217Z",
+  "updated_at": "2026-11-30T19:45:11.690002Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-opus-5-5",
+    "name": "planning-session"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

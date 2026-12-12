@@ -1,0 +1,33 @@
+{
+  "id": "PPY-839cf737-d3e6-46de-bb24-911bde8d11d4",
+  "title": "M6 Retire Papyrus's own chat engine",
+  "description": "Move the console and Slack chat paths onto the shared Chatticus core, then remove console-chat-responder and other duplicated chat code from Papyrus, with a migration for existing transcripts.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-de11ec53-e594-4e18-a016-95c436aacfcb",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "05b38b67-1810-4e72-80f0-c44e73b1cd09",
+      "author": "home",
+      "text": "Scoped newsroom private chat now uses shared Chatticus runtime and is live-verified; PPY-0d18a6 closed with evidence. This does NOT complete M6: Slack migration, removal of all duplicate legacy responder code and old-transcript migration were not performed. New publication/editor namespace intentionally has no automatic legacy/Prospectus history mapping. Leave epic open for successor; no further engineering/deployment by this owner.",
+      "created_at": "2026-10-27T15:47:34.404181Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "codex",
+        "model": "gpt-6",
+        "name": "chat-closeout"
+      }
+    }
+  ],
+  "created_at": "2026-10-21T12:14:25.648777Z",
+  "updated_at": "2026-10-27T15:47:34.404391Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

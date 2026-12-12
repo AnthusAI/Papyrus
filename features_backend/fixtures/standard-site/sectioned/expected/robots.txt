@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /_story-history/
+Sitemap: https://ledger.example.org/sitemap-index.xml

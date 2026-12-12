@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "27532741-0486-4c1c-bf5f-f04e1c51ddc2",
+  "issue_id": "PPY-d928417e-e1f9-407d-a46f-766065be8c37",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T17:05:55.256Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Core: a paged Reference list chooses its featured References from the whole list",
+    "description": "Known limit of the first slice: MoM's top Findings front takes candidates from the first page of the paged list (64), so the list and its data files never repeat a featured Reference. A five-star Reference 8 to 21 days old that ranks past the first page (week buckets) cannot lead when no five-star Reference was accepted in the last week. On live data 12-10 every in-window five-star is in the top 20, so it does not bite yet. Fix in core: let a paged references include ask for prominence, choose featured from all candidates and remove them from the chunks (as Story listings do), and move MoM's unfiled/video filtering into notSection/notMedium. See epic PPY-fb6150 decision 6.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-fb61507d-3e04-4c28-8be9-27730b0cd129",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-5",
+      "name": "Claude Code"
+    }
+  }
+}
