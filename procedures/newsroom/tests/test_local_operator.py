@@ -99,15 +99,30 @@ class Typed:
 
     def __init__(self, answers, cloud=None, tty=True):
         self.answers, self.cloud, self.tty = list(answers), cloud, tty
+        self.reads = 0
+        self.flushes = []   # the number of reads done before each flush, so a flush can be shown to come before the answer is read
+
+    def flush(self, stdin):
+        self.flushes.append(self.reads)
 
     def isatty(self):
         return self.tty
 
+    def fileno(self):
+        return 99
+
     def readline(self):
+        self.reads += 1
         if not self.answers:
             return ""   # end of input
         answer = self.answers.pop(0)
         return (answer(self.cloud.created[-1]["name"]) if callable(answer) else answer)
+
+
+@pytest.fixture(autouse=True)
+def no_real_terminal_flush(monkeypatch):
+    """The fake terminals have no real file descriptor, so the default flush's tcflush must not reach one."""
+    monkeypatch.setattr(lo.termios, "tcflush", lambda fd, what: None)
 
 
 def name_back(name):
@@ -120,7 +135,7 @@ def make(tmp_path, cloud, stdin, allowed=None, stacks=None, **kwargs):
     config = {"region": "us-east-1", "serviceRoleName": "svc", "stacks": stacks}
     messages = []
     ctx = sd.Context(cloud, config, allowed or [], lo.run_tag("abc1234"), root=tmp_path, out=messages.append, poll=10, start_grace=60, execute_timeout=600,
-                     env={}, confirm=lo.Confirmer(stdin, out=messages.append), **kwargs)
+                     env={}, confirm=lo.Confirmer(stdin, out=messages.append, flush=getattr(stdin, "flush", lambda s: None)), **kwargs)
     ctx.messages = messages
     return ctx
 
@@ -141,6 +156,32 @@ def test_typing_the_change_set_name_back_prints_the_table_and_executes(tmp_path)
     shown = "\n".join(ctx.messages)
     assert "Logical id" in shown and "Queue" in shown and "AWS::SQS::Queue" in shown      # the table was printed
     assert cloud.created[0]["name"] in shown and cloud.created[0]["name"].startswith("papyrus-release-local-abc1234-")
+
+
+def test_input_typed_before_the_prompt_is_discarded_before_the_answer_is_read():
+    stdin = Typed(["local-x\n"])
+    assert lo.Confirmer(stdin, out=lambda m: None, flush=stdin.flush)("demo-queue", "local-x", []) is True
+    assert stdin.flushes == [0]      # flushed once, before the first read
+
+
+def test_the_default_flush_discards_pending_terminal_input_only_on_a_terminal(monkeypatch):
+    calls = []
+    monkeypatch.setattr(lo.termios, "tcflush", lambda fd, what: calls.append((fd, what)))
+
+    class Tty:
+        def __init__(self, tty):
+            self.tty = tty
+
+        def isatty(self):
+            return self.tty
+
+        def fileno(self):
+            return 7
+
+    lo.discard_pending_input(Tty(False))
+    assert calls == []
+    lo.discard_pending_input(Tty(True))
+    assert calls == [(7, lo.termios.TCIFLUSH)]
 
 
 @pytest.mark.parametrize("answers", [["wrong-name\n"], ["\n"], [], [lambda n: n.upper() + "\n"], [lambda n: " " + n + "\n"]], ids=["wrong", "empty", "eof", "case", "padded"])
