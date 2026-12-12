@@ -167,6 +167,7 @@ An agent or the Papyrus CLI connects to a site by authorizing against it. Backen
 - [Optional MCP App cards](mcp/cards.feature)
 - [A person adds a picture from the MCP App](mcp/upload-widget.feature)
 - [The newsroom queue as a view](mcp-app-queue.feature)
+- [A Story draft in the site's layout](mcp-app-preview.feature)
 - [Sites publish their public CLI login values](cli-login-discovery.feature)
 - [A site switches on remote CLI login](cli-remote-login-site.feature)
 - [A site's enroll route makes a remote CLI login a Prospectus Person](cli-enroll-route.feature)

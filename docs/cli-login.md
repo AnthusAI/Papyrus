@@ -188,8 +188,8 @@ the CLI refuses it there with the publication mismatch until the old address is 
 ## Sign in by site name
 
 ```sh
-papyrus login shipped.anth.us          # host name, or an https origin
-papyrus login shipped.anth.us p.apyr.us pilobol.us
+papyrus login newsroom.shipped.anth.us  # host name, or an https origin
+papyrus login newsroom.shipped.anth.us p.apyr.us
 ```
 
 The CLI reads the site's public sign-in values from
@@ -634,3 +634,5 @@ federation client; anything else is `unavailable`. The CLI discards the session 
 
 **Registration.** The challenge and enroll routes run as the Amplify compute role, which must be the site's
 registered `roleArn` in Prospectus; an `executionDelegation` principal is refused on challenge and resolve.
+
+`papyrus login`, `logout`, `whoami`, `doctor` and `links` need no `PAPYRUS_PROVENANCE`: signing in is not a content write. Commands that write content still do.

@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from . import wake_keys
+from .policy_location import policy_location
 
 STATUS_SKIPPED = "skipped"
 STATUS_DEFERRED = "deferred"
@@ -44,6 +45,7 @@ SETTLING_DELIVERY_SECONDS = 960
 SETTLE_EXPIRED = "expired"          # the `settle` of a request that asks the runner to close a run with no outcome, never to run it
 NEW_REFERENCE = "monitor.new_reference"   # what a monitor wake is about, in its wake key
 MANUAL_PREFIX = "MANUAL#"
+ROUTER_CONFIG_SK = "CONFIG#router"   # the monitor partition's config row, where the publications are
 STAGE_ROW_PREFIX = "STAGE#"   # a Stage Bot's claim of one (story, stage, version): story_triggers.py
 
 
@@ -212,9 +214,18 @@ def settle_request(row: dict) -> dict:
     return {**request, "wakeKey": request["wakeKey"] if own_key else wake_key_of(row), "settle": SETTLE_EXPIRED}
 
 
-def retry_request(row: dict, gate: Gate) -> dict:
-    """The request that starts a deferred row: the request it was deferred with, its wake key built again, and the governing automation's limit."""
-    request = {**plain_numbers(row["request"]), "wakeKey": wake_key_of(row)}
+#: What a start takes from the router's publication, never from a row: where the site's backend, its model key and its agent policy are.
+SITE_FIELDS = ("appsyncEndpoint", "openaiKeyParameter", "tenantId", "siteBucket")
+
+
+def retry_request(row: dict, gate: Gate, publication: dict) -> dict:
+    """The request that starts a deferred row: the request it was deferred with, its wake key built again, the governing automation's limit, and
+    where the site is as the router's publication says it is **now**. A row can wait for days; a site's tenant, bucket or key that was set while it
+    waited must reach it (PPY-c33768: eight rulings deferred before Distinctive Mark's router config named its tenant were all refused
+    `no_site_policy` when they were retried, though the config was right by then)."""
+    request = {key: value for key, value in plain_numbers(row["request"]).items() if key not in SITE_FIELDS}
+    request.update({key: publication[key] for key in ("appsyncEndpoint", "openaiKeyParameter") if publication.get(key)})
+    request.update(policy_location(publication), wakeKey=wake_key_of(row))
     request.pop("settle", None)
     if gate.automation_id:
         request["timeoutSeconds"] = gate.timeout_seconds

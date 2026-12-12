@@ -39,6 +39,11 @@ papyrus today
 
 `show` prints a record's `--version-id` and `--revision`. A write quotes them. If the record changed since, the write fails with `stale_revision`; run `show` again and retry with the new values.
 
+## Show the draft
+
+- When a person is reviewing a draft, run `papyrus stories preview show <id>` so they see it in the site's own layout beside the chat.
+- After you save a revision, run it again so the panel shows the new version.
+
 ## Errors
 
 A failure returns `{ok: false, error: {code, message, usage}}`. `usage` is the exact line to fix the call. Codes: `invalid_command`, `unknown_command`, `unknown_flag`, `missing_argument`, `invalid_argument`, `unknown_topic`, `unavailable`, `wrong_tool`, `unknown_site`, `invalid_request`, `forbidden`, plus the site's `not_found` and `stale_revision`.

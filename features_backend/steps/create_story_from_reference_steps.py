@@ -117,8 +117,38 @@ def _again(context):
 
 @when("the editor chooses to create another Story from the Reference")
 def _another(context):
+    from papyrus_content.story_source_dedupe import StoryAlreadyBasedOnSource
+
     state = held(context)
-    state.result = run(state, again=True)
+    try:
+        state.result = run(state, again=True)
+    except StoryAlreadyBasedOnSource as error:
+        state.refusal = error
+
+
+@given("the first Story has an offered variation")
+def _offered_variation(context):
+    state = held(context)
+    lineage, original = state.first["lineageId"], state.client.list_by_index
+
+    def list_by_index(index_name, key_value, **kwargs):
+        if index_name == "storyVariationsByStoryAndNumber" and key_value == lineage:
+            return [{"id": "variation-a", "storyLineageId": lineage, "variationNumber": 1, "status": "offered", "point": "p", "headline": "h", "connections": "[]", "origin": "person"}]
+        return original(index_name, key_value, **kwargs)
+
+    state.client.list_by_index = list_by_index
+
+
+@when("the editor chooses to create another Story from the Reference through that variation")
+def _another_through_variation(context):
+    state = held(context)
+    state.result = run(state, again=True, variation="variation-a")
+
+
+@then("the Story is refused because the Reference already has one, naming the first Story")
+def _refused(context):
+    state = held(context)
+    assert state.refusal is not None and state.first["lineageId"] in str(state.refusal) and len(story_rows(state.client, "reference-clef")) == 1, getattr(state, "refusal", None)
 
 
 @then('a draft Story exists at the copywriting stage titled "{title}"')

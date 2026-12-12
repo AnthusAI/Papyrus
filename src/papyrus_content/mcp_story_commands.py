@@ -27,7 +27,7 @@ def _remote(text: Any, fallback: str) -> str:
     return shown if len(shown) <= REMOTE_MESSAGE_LIMIT else shown[:REMOTE_MESSAGE_LIMIT - 1] + "…"
 
 
-_STORY_ERROR_CLASSES = {"stale_version": "StaleRevision", "stale_revision": "StaleRevision", "not-found": "NotFound"}   # every other code is an InvalidArgument
+_STORY_ERROR_CLASSES = {"stale_version": "StaleRevision", "stale_revision": "StaleRevision", "not-found": "NotFound", "unavailable": "Unavailable"}   # every other code is an InvalidArgument
 
 
 class StaffStoryCommands:
