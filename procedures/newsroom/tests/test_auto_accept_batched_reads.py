@@ -8,14 +8,14 @@ from datetime import datetime, timezone
 import pytest
 
 from papyrus_content import request_meter
-from papyrus_content.auto_accept import run_auto_accept, verdict_of
+from papyrus_content.auto_accept import SinceRow, run_auto_accept, verdict_of
 from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
 
 from fake_appsync import FakeAppSync
 
 ENDPOINT = "https://example.appsync-api.us-east-1.amazonaws.com/graphql"
 NOW = datetime(2026, 11, 6, 12, 0, tzinfo=timezone.utc)
-POLICY = {"enabled": True, "precision": 0.9, "latencyQuantile": 0.5}
+POLICY = {"enabled": True, "latencyQuantile": 0.5, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75.0}
 PUBLICATION = {"publicationId": "pub", "corpusId": "corpus", "positiveLabel": "include"}
 
 
@@ -41,13 +41,19 @@ def backend_with(votes: int, pending: int) -> FakeAppSync:
                                 "listSemanticRelationsBySubjectState": relations})
 
 
+class Rows:
+    """A monitoring table that says the sliding scale started on 1 Nov, before every Reference here."""
+    def get_any(self, monitor_id, sk):
+        return {"since": "2026-11-01T00:00:00Z"}
+
+
 def pass_requests(votes: int, pending: int) -> tuple[int, dict]:
     backend = backend_with(votes, pending)
     client = PapyrusGraphQLAuthoringClient(endpoint=ENDPOINT, header_factory=lambda body: {}, site_tenant=False)
     client._open_connection = lambda: backend  # type: ignore[method-assign]
     request_meter.reset_for_tests()
     with request_meter.run("test:auto-accept", emit="log"):
-        result = run_auto_accept(client, PUBLICATION, POLICY, now=NOW, dry_run=True)
+        result = run_auto_accept(client, PUBLICATION, POLICY, now=NOW, dry_run=True, since_row=SinceRow(Rows(), "hn"))
     return len(backend.requests), result
 
 
@@ -73,3 +79,15 @@ def test_the_verdict_from_batched_relations_is_the_verdict_of_the_per_reference_
             return [relation("lx", 0.93)]
     from papyrus_content.auto_accept import verdict_from_relations
     assert verdict_of(Client(), {"lineageId": "lx"}, "include") == verdict_from_relations([relation("lx", 0.93)], "include")
+
+
+def test_a_backlog_older_than_since_costs_no_relation_reads():
+    class Later(Rows):
+        def get_any(self, monitor_id, sk):
+            return {"since": "2026-11-05T00:00:00Z"}   # after every pending Reference was delivered
+    backend = backend_with(votes=60, pending=100)
+    client = PapyrusGraphQLAuthoringClient(endpoint=ENDPOINT, header_factory=lambda body: {}, site_tenant=False)
+    client._open_connection = lambda: backend  # type: ignore[method-assign]
+    result = run_auto_accept(client, PUBLICATION, POLICY, now=NOW, dry_run=True, since_row=SinceRow(Later(), "hn"))
+    assert result["candidates"] == 0 and result["olderPending"] == 100
+    assert len(backend.requests) == expected_requests(60, 0)   # the pending index read, but no relation batches for the backlog
