@@ -9,6 +9,22 @@
 import { normalizeReferenceCurationStatus } from "./reference-policy";
 
 export const UNDECIDED_PROBABILITY = 0.5;
+
+/**
+ * Every Reference attribute that is the partition or sort key of a secondary index (plus the public keys and `versionNumber`). A null on one of them
+ * on a new row is stored as the NULL type, which is not a missing attribute and makes every later update of the row fail ("attempted to update the
+ * secondary index key to unsupported type"). Python twin: `REFERENCE_INDEX_KEY_FIELDS` in `src/papyrus_content/reference_feed_keys.py`.
+ */
+export const REFERENCE_INDEX_KEY_FIELDS: readonly string[] = [
+  "newsroomFeedKey", "createdAt", "importedAt", "lineageId", "versionNumber", "corpusId", "externalItemId", "versionState", "updatedAt", "importRunId",
+  "curationStatus", "curationStatusUpdatedAt", "curationStatusKey", "reviewedFeedKey", "discoveredByMonitorId", "feedStateKey", "predictionSortKey",
+  "feedArrivalAt", "starFeedKey", "mediumFeedKey", "contentNeededKey", "topicScopeKey", "sourcePublishedAt", "publicFeedKey", "publicOrderKey",
+];
+
+/** `row` for a Reference being created, with every null (or undefined) index key attribute left out: absent is how a sparse key is empty. An update keeps its null, which removes the attribute. */
+export function withoutNullIndexKeys<T extends Record<string, unknown>>(row: T): Partial<T> {
+  return Object.fromEntries(Object.entries(row).filter(([name, value]) => !(REFERENCE_INDEX_KEY_FIELDS.includes(name) && (value === null || value === undefined)))) as Partial<T>;
+}
 const EPOCH = "1970-01-01T00:00:00.000Z";
 const ARRIVAL_FIELDS = ["createdAt", "importedAt", "retrievedAt", "sourcePublishedAt", "versionCreatedAt"] as const;
 
