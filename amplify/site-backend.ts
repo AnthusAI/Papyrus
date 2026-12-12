@@ -1055,8 +1055,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     custom: {
       publicForms: { endpoint: publicFormsEndpoint },
       ...(mcpOAuth ? { mcpOAuth: { ...mcpOAuth, ...(mcpStaffProvider && mcpStaffClient ? { staff: { clientId: mcpStaffProvider.clientId, redirectUri: mcpStaffProvider.redirectUri, authorizeEndpoint: cognitoAuthorizeEndpoint(backend.auth.stack) } } : {}) } } : {}),
-      // The App may put a picture straight to the upload slot's address, on the site's own storage host and no other (PPY-c08b0b).
-      ...(mcpTools ? { mcpTools: mcpToolsOutput(mcpTools, process.env, storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix)) } : {}),
+      // The draft preview loads the site's stylesheets, fonts and pictures from the site's public origin, and pictures not yet public from the storage bucket's preview addresses.
+      ...(mcpTools ? { mcpTools: mcpToolsOutput(mcpTools, process.env, storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix), [...(s3ProjectionPublication?.environment.PAPYRUS_SITE_PUBLIC_URL ? [s3ProjectionPublication.environment.PAPYRUS_SITE_PUBLIC_URL] : []), storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix)]) } : {}),
       // Lets the operator CLI re-project on publish without PAPYRUS_PUBLICATION_KIND / PAPYRUS_CONTENT_ACTIONS_FUNCTION (PPY-0c0b75).
       publication:
         s3ProjectionPublication !== undefined

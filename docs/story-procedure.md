@@ -94,6 +94,10 @@ Added in template version 6 so that nothing arrives unrated: an unrated Story ra
 
 The `draft` and `copy_edit` steps carry one more duty: after each save, show the editor the console link of the exact version (the `console` row of `stories save-revision`, or `papyrus links --story LINEAGE --version N`), before asking for approval to publish. It is a description, not a step: the template keys and `TEMPLATE_VERSION` are unchanged. See [console-links.md](console-links.md).
 
+## Show the draft in the site's layout
+
+When a person is reviewing a draft, `papyrus stories preview show LINEAGE` draws the saved version as the site draws its public page: in the Papyrus app it opens beside the chat with the site's own stylesheets, so the editor reads the text, the cover picture and the layout as a reader will, before the Story is published. It is a reading aid, not a step: nothing about it is recorded on the checklist, and the template keys and `TEMPLATE_VERSION` are unchanged. After each `stories save-revision` (or `save-revision-from-files`) the answer carries a hint to run it again, and the panel then shows the new version number and text. `--version N` shows an earlier saved version. See [MCP: the draft preview](mcp.md#app-views).
+
 ## Two decisions
 
 - The outline comes after the research. The editor writes it once the reporter's packet exists, and saves it with `--outline` so the draft step can tell the outline from the draft.

@@ -31,13 +31,14 @@ async function main() {
     { functionArn: "arn:aws:lambda:us-east-1:123456789012:function:tools", appsEnabled: true, allowedOrigins: [], uploadOrigin: origin });
   assert.equal("uploadOrigin" in mcpToolsOutput({ functionArn: "arn" }, {}), false);
   assert.match(readFileSync(path.join(ROOT, "amplify/site-backend.ts"), "utf8"),
-    /mcpToolsOutput\(mcpTools, process\.env, storageUploadOrigin\(storageBucket\.bucketName, Stack\.of\(storageBucket\)\.region, Stack\.of\(storageBucket\)\.urlSuffix\)\)/);
+    /mcpToolsOutput\(mcpTools, process\.env, storageUploadOrigin\(storageBucket\.bucketName, Stack\.of\(storageBucket\)\.region, Stack\.of\(storageBucket\)\.urlSuffix\)[,)]/);
 
   // 3. The app's description lets the view connect to that one host and load nothing from outside.
   for (const ui of [listMcpAppResources({ uploadOrigin: origin })[0]._meta.ui, readMcpAppResource("ui://papyrus/app", { uploadOrigin: origin }).contents[0]._meta.ui]) {
     assert.deepEqual(ui.csp, { connectDomains: [origin], resourceDomains: [] });
   }
   assert.deepEqual(readMcpAppResource("ui://papyrus/app").contents[0]._meta.ui.csp, { connectDomains: [], resourceDomains: [] }, "no storage host named: nothing to connect to");
+  assert.deepEqual(readMcpAppResource("ui://papyrus/app", { uploadOrigin: origin, previewDomains: ["https://news.example", origin] }).contents[0]._meta.ui.csp, { connectDomains: [origin], resourceDomains: ["https://news.example", origin] }, "the upload host to connect to; the site and the preview host to load from");
 
   // 4. Only an exact HTTPS origin of a bucket's regional address is accepted; anything wider is refused.
   for (const wrong of ["https://*.amazonaws.com", "https://s3.amazonaws.com", `https://${BUCKET}.s3.us-east-1.amazonaws.com/`, `http://${BUCKET}.s3.us-east-1.amazonaws.com`,

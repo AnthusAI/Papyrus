@@ -33,8 +33,8 @@ export function storageUploadOrigin(bucketName: string, region: string, urlSuffi
 }
 
 /** The `custom.mcpTools` entry in amplify_outputs.json: plain values only. The function itself is a construct, which cannot be written as JSON. */
-export function mcpToolsOutput(tools: { functionArn: string }, env: Record<string, string | undefined>, uploadOrigin?: string) {
-  return { functionArn: tools.functionArn, ...mcpBrowserOptions(env), ...(uploadOrigin ? { uploadOrigin } : {}) };
+export function mcpToolsOutput(tools: { functionArn: string }, env: Record<string, string | undefined>, uploadOrigin?: string, previewDomains: string[] = []) {
+  return { functionArn: tools.functionArn, ...mcpBrowserOptions(env), ...(uploadOrigin ? { uploadOrigin } : {}), ...(previewDomains.length ? { previewDomains } : {}) };
 }
 
 /** Only the site's compute role can hand a verified principal to this function. */
@@ -53,6 +53,8 @@ export function addMcpTools(stack: Stack, plan: McpOAuthPlan, options: { endpoin
       ...siteApiEnvironment(options.endpoint),
       // The same site backend provisions the conditional draft mutation and Item transaction grant.
       PAPYRUS_MCP_STORY_DRAFT_ENABLED: 'true',
+      // Where the newsroom console is, so an answer can give a Story's console address (stories preview show, for a host that cannot draw the layout).
+      PAPYRUS_CONSOLE_URL: `${plan.origin}/newsroom`,
       ...(options.tenant ? { PAPYRUS_TENANT_ID: options.tenant } : {}),
       ...(options.reader && options.publication ? { PAPYRUS_READER_STEERING_FUNCTION: options.reader.functionName, PAPYRUS_PUBLICATION_ID: options.publication } : {}),
       // A tenant-scoped backend decides References only when it also declares that it serves one publication (docs/multi-tenancy.md).
