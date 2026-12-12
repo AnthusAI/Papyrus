@@ -32,6 +32,7 @@ STORY_WRITE_OPERATIONS = {
     "papyrus_link_concepts": "stories_link_concepts",
     "papyrus_record_editor_review": "stories_record_review",
     "papyrus_check_story_version": "stories_check_version",
+    "papyrus_record_story_citation_check": "stories_record_citation_check",
     "papyrus_localize_story": "translations_save",
     "papyrus_curate_reference": "references_curate",
     "papyrus_suggest_story_rating": "ratings_suggest",
@@ -53,6 +54,7 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "papyrus_search_concepts": "reads",
     "papyrus_story_version": "reads",
     "papyrus_story_versions": "reads",
+    "papyrus_story_citation_worklist": "reads",
     "papyrus_editor_review_inputs": "reads",
     "papyrus_reference": "reads",
     "papyrus_reference_associations": "reads",
@@ -559,6 +561,45 @@ def papyrus_record_editor_review(story: str, version: str, review: dict, model: 
     check = _check_result({"id": version, "lineageId": story}, stored) if stored is not None else None
     return record_review(client, story, version, review, model=model, context_hash=context_hash, check=check,
                          at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+
+
+def papyrus_story_citation_worklist(story: str, version: str = "") -> dict:
+    """The citation check's worklist for a Story version (the current one when ``version`` is empty): each source the version cites and each cited passage, with
+    every answer empty, and the digest that ties answers to this exact text. Fill it in, then record it with papyrus_record_story_citation_check."""
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_citation_check import story_version_facts, worklist
+    from papyrus_content.story_reporting import current_story_version
+
+    client, _ = create_authoring_client()
+    row = client.get_record("Item", version) if version else current_story_version(client, story)
+    if row is None or (row.get("lineageId") or row["id"]) != story:
+        raise ValueError(f"Version {version} is not a version of story {story}.")
+    _, entries, body, number = story_version_facts(row)
+    return worklist(lineage=story, version_id=row["id"], version_number=number, body=body, entries=entries)
+
+
+def papyrus_record_story_citation_check(story: str, answers: dict, author_label: str, version: str = "") -> dict:
+    """Check a filled-in citation worklist against the Story version (the current one when ``version`` is empty) and against each source as read. Only an answer
+    set with no finding is recorded: it is stored on the version and closes the Story's fact-check step in the checklist, by this agent. Every finding is
+    returned otherwise and nothing is recorded. Writes the version's metadata and the step only: never a stage change, never publishing."""
+
+    _ask_the_gate("papyrus_record_story_citation_check")
+
+    from datetime import datetime, timezone
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_checklist import ACTOR_AGENT
+    from papyrus_content.story_citation_check import check_and_record
+    from papyrus_content.story_reporting import current_story_version
+
+    client, _ = create_authoring_client()
+    row = client.get_record("Item", version) if version else current_story_version(client, story)
+    if row is None or (row.get("lineageId") or row["id"]) != story:
+        raise ValueError(f"Version {version} is not a version of story {story}.")
+    outcome, step = check_and_record(client, story, row, answers, actor={"kind": ACTOR_AGENT, "label": author_label},
+                                     checked_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+    return {"version": row["id"], "passed": outcome.passed, "step": step, "findings": outcome.findings}
 
 
 def papyrus_localize_story(story: str, language: str, ceiling_usd: float = 0.0, source_version: int = 0, automation_id: str = "", procedure_key: str = "") -> dict:
