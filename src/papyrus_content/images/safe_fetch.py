@@ -32,7 +32,7 @@ from papyrus_content.picture_limits import MAX_PICTURE_BYTES
 from .picture_checks import sniff_type
 
 #: What a picture host sees: a name, a version and a contact address, as Wikimedia's User-Agent policy asks.
-CLIENT_NAME = "PapyrusPictureFetch/1 (+https://p.apyr.us/)"
+CLIENT_NAME = "PapyrusPictureFetch/1 (+https://github.com/AnthusAI/Papyrus)"
 SOCKET_SECONDS = 5.0
 DEADLINE_SECONDS = 10.0
 MAX_REDIRECTS = 3

@@ -55,7 +55,7 @@ def test_a_name_with_any_private_address_is_refused_and_nothing_is_connected():
 
 
 def test_the_client_name_has_a_name_a_version_and_a_contact_address():
-    assert safe_fetch.CLIENT_NAME == "PapyrusPictureFetch/1 (+https://p.apyr.us/)"
+    assert safe_fetch.CLIENT_NAME == "PapyrusPictureFetch/1 (+https://github.com/AnthusAI/Papyrus)"
 
 
 class _Answers:
