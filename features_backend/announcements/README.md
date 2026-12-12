@@ -54,6 +54,7 @@ How the machine words a post and what it checks before a person sees it.
 - [A draft does not repeat what the account already said](announcements-x-no-repeat.feature)
 - [A Delivery blocked on its link check is rechecked when the site address changes](announcement-link-recheck.feature)
 - [An X post links to the address the site's URL settings give the Story, never a guessed one](announcement-link-address.feature)
+- [A newsletter roundup links each Story to the address the site's URL settings give it, never a guessed one](roundup-link-address.feature)
 - [Manual mode: Papyrus drafts, a person posts and records the address](delivery-manual-mode.feature)
 
 ## Editing a Delivery before it goes
