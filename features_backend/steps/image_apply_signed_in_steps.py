@@ -330,7 +330,7 @@ def new_draft_with_cover(context):
     assert new["versionNumber"] == 2 and new["status"] == "draft", new
     assert front["image"] == "assets/story-1/cover.png" and front["imageDark"] == "assets/story-1/cover.dark.png" and front["imageAlt"] == ALT, front
     assert front["coverImage"]["srcPath"] == front["image"] and front["coverImage"]["origin"] == "upload", front["coverImage"]
-    assert new["bodyMarkus"].startswith('::image{src="assets/story-1/cover.png" srcDark="assets/story-1/cover.dark.png" alt="A budget chart"}'), new["bodyMarkus"]
+    assert new["bodyMarkus"] == "The council voted." and "::image" not in new["bodyMarkus"], new["bodyMarkus"]   # the cover lives in the front matter alone
 
 
 @then('the files are at "{prefix}" and the version has a MediaAsset row for each')
@@ -397,7 +397,7 @@ def names_second(context):
     assert new["versionNumber"] == 3 and front["image"] == "assets/story-1/second.png" and front["imageDark"] == "assets/story-1/second.dark.png", front
     replaced = metadata_of(light_row(world, new))["replaced"]
     assert replaced["frontMatter"]["image"] == "assets/story-1/cover.png" and replaced["frontMatter"]["imageDark"] == "assets/story-1/cover.dark.png", replaced
-    assert replaced["bodyLine"].startswith('::image{src="assets/story-1/cover.png"') and new["bodyMarkus"].count("::image") == 1, new["bodyMarkus"]
+    assert replaced["bodyLine"] is None and "::image" not in new["bodyMarkus"], new["bodyMarkus"]
 
 
 @then("a newer version names the earlier cover again")
@@ -406,7 +406,7 @@ def earlier_cover_back(context):
     newest = world.backend.current("story-1")
     front = front_matter_of(newest)
     assert newest["versionNumber"] == 4 and front["image"] == "assets/story-1/cover.png" and front["imageDark"] == "assets/story-1/cover.dark.png" and front["imageAlt"] == ALT, front
-    assert front["coverImage"]["srcPath"] == "assets/story-1/cover.png" and "second" not in newest["bodyMarkus"] and "cover.png" in newest["bodyMarkus"]
+    assert front["coverImage"]["srcPath"] == "assets/story-1/cover.png" and "::image" not in newest["bodyMarkus"]
     assert sorted(metadata_of(row)["srcPath"] for row in rows_of(world, newest)) == ["assets/story-1/cover.dark.png", "assets/story-1/cover.png"], rows_of(world, newest)
     assert world.answer["result"]["restored"] == "previous-cover"
 
@@ -614,3 +614,50 @@ def function_client_reads_tenant_index(context, tenant):
     client.list_by_index("itemBySlug", "story-1")
     assert client.tenant_id == tenant
     assert asked == [("itemByTenantSlug", {"tenantSlug": f"{tenant}#story-1", "limit": 100, "nextToken": None})], asked
+
+
+# --- where an inline picture goes, and the cover that is never put in the text -----------------------------------------------------------------
+
+ARTICLE = "Opening one.\n\nOpening two.\n\n## What changed\n\nChange one.\n\nChange two.\n\n## Further sources\n\n- A source\n"
+
+
+@given("the text of story-1 has an opening, a section \"What changed\" and a section \"Further sources\"")
+def article_text(context):
+    main_world(context).backend.current("story-1")["bodyMarkus"] = ARTICLE
+
+
+@when('I apply "{alias}" with --use inline and the option {option}')
+def apply_inline_placed(context, alias, option):
+    world = main_world(context)
+    world.before = (len(world.backend.items), len(world.backend.media_assets), dict(world.backend.placer.objects))
+    ask(context, world, expand(world, f"images apply {alias} --story story-1 --use inline --version-id V --alt 'A photograph of the vote' {option}"))
+    assert world.answer["ok"] or "heading" in str(world.answer), world.answer
+
+
+def _body(context) -> str:
+    return main_world(context).backend.current("story-1")["bodyMarkus"]
+
+
+@then('the picture\'s line is after the opening and before the heading "{heading}"')
+def after_opening(context, heading):
+    body = _body(context)
+    assert body.index("Opening two.\n\n::image{") + 1 and body.index("::image") < body.index(f"## {heading}") and body.count("::image") == 1, body
+    assert body.index("::image") < body.index("## Further sources"), body
+
+
+@then('the picture\'s line is right below the heading "{heading}"')
+def below_heading(context, heading):
+    assert f"## {heading}\n\n::image{{" in _body(context), _body(context)
+
+
+@then("the picture's line is after the third paragraph")
+def after_third(context):
+    assert "Change one.\n\n::image{" in _body(context), _body(context)
+
+
+@then('the answer is "{code}" and the headings "{first}" and "{second}" are listed')
+def refused_listing_headings(context, code, first, second):
+    world = main_world(context)
+    error = world.answer["error"]
+    assert error["code"] == code and first in error["message"] and second in error["message"], error
+    assert (len(world.backend.items), len(world.backend.media_assets), dict(world.backend.placer.objects)) == world.before

@@ -73,7 +73,7 @@ from .home_page import HomePageSource
 from .knowledge import DATA_PREFIX, KnowledgeSource
 from .knowledge_lookup import KnowledgeLookup
 from .brand import PUBLICATION_CSS_PATH, TOKENS_CSS_PATH, build_brand, read_pack
-from .markdown import markdown_with_notice, FRONT_MATTER, static_twin_key, LLMS_FULL_KEY, LLMS_KEY, body_of, entry_line, entry_twin_path, home_markdown, item_markdown, listing_markdown, llms_full_txt, llms_txt, md_key, md_path, section_index_markdown, sections_home_markdown
+from .markdown import markdown_with_notice, FRONT_MATTER, static_twin_key, LLMS_FULL_KEY, LLMS_KEY, body_of, with_front_matter_cover, entry_line, entry_twin_path, home_markdown, item_markdown, listing_markdown, llms_full_txt, llms_txt, md_key, md_path, section_index_markdown, sections_home_markdown
 from . import wiki
 from .page_actions import SCRIPT_PATH as PAGE_ACTIONS_SCRIPT, STYLESHEET_PATH as PAGE_ACTIONS_STYLESHEET, render_page_actions, stylesheet_text as page_actions_stylesheet_text
 from .page_ledger import PageLedger
@@ -1393,7 +1393,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
         if not paths:
             return None
         key = paths[0]
-        text = item.source_text if self.hooks.source is None else self.hooks.source(summary, item.source_text, self._hook_site(site))
+        source_text = self._with_cover(item)
+        text = source_text if self.hooks.source is None else self.hooks.source(summary, source_text, self._hook_site(site))
         transform = self.hooks.item_transform(summary) if self.hooks.item_transform is not None else None
         is_wiki = wiki.is_wiki_entry(self._entry(summary), self.standard)
         spime = None
@@ -1447,6 +1448,10 @@ class StandardMarkusProjector(MarkusSiteProjector):
         page = self._page("item", head, site, entry=entry, entries=entries, fragment=fragment, crumbs=crumbs, spime_presentation=spime, concept_links=concept_links, related_stories=() if is_wiki else self._related_stories(site, summary), related_references=() if is_wiki else self._related_references(site, summary))
         return paths, page, spime, entry, head
 
+    def _with_cover(self, item: ProjectedItem) -> str:
+        """The item's source with its front matter cover drawn (see ``markdown.with_front_matter_cover``); a home source is left as written."""
+        return item.source_text if self._is_home_source(item.summary) else with_front_matter_cover(item.source_text, item.summary.front_matter)
+
     def _own_item_pages(self, item: ProjectedItem, site: SiteIndex) -> dict[str, bytes]:
         built = self._item_page(item, site)
         if built is None:
@@ -1459,7 +1464,7 @@ class StandardMarkusProjector(MarkusSiteProjector):
             return pages
         if len(paths) > 1:
             canonical = entry.canonical or self.head.absolute(entry.url)
-            pages[paths[1]] = self._item_twin(entry, item.source_text, canonical).encode("utf-8")
+            pages[paths[1]] = self._item_twin(entry, self._with_cover(item), canonical).encode("utf-8")
         if spime is not None:
             pages.update(spime.files)
         return pages

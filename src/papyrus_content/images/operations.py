@@ -559,9 +559,14 @@ OPERATIONS: tuple[Operation, ...] = (
         obj({"candidateId": text(), "candidateRef": text("A stock picture's reference from image_search."), "target": TARGET, "use": USE,
              "imageType": IMAGE_TYPE, "alt": text("Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief."),
              "reviewed": flag("A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed."),
-             "caption": text(), "expectedCurrentVersionId": VERSION_GUARD},
+             "caption": text(),
+             "afterHeading": text("An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section."),
+             "afterParagraph": {"type": "integer", "minimum": 1, "description": "An inline picture only: put it after this paragraph of the text, counting prose paragraphs from 1. Not with afterHeading."},
+             "expectedCurrentVersionId": VERSION_GUARD},
             ("target", "use", "alt", "expectedCurrentVersionId"), **one_of("candidateId", "candidateRef")),
-        record({"patch": record({"bodyDirective": text(), "frontMatter": {"type": "object"}}, ("bodyDirective", "frontMatter")), "mediaAsset": {"type": "object"},
+        record({"patch": record({"bodyDirective": text("The image line put in the body: an inline picture only, a cover is set in the front matter and never in the body."), "frontMatter": {"type": "object"},
+                                 "placement": {"type": "object", "description": "Where an inline picture went: after a heading, after a paragraph, or at the end of the first section."}}, ("frontMatter",)),
+                "mediaAsset": {"type": "object"},
                 "darkMediaAsset": {"type": "object", "description": "The row of the dark twin, when the candidate has one."},
                 "replaced": {"type": "object", "description": "What a cover apply put aside, for images unapply: the front matter values and the body line the new cover took the place of."},
                 "imageType": text(), "reviewStatus": choice("unreviewed", "human-verified"),
@@ -575,8 +580,8 @@ OPERATIONS: tuple[Operation, ...] = (
         positional=("candidateId",),
         notes="Runs in the image function with the site's own rights for every caller, so the person needs only their sign-in. The candidate's file, and its dark twin, are copied to "
               "media/assets/<story slug>/ (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path) and the Story's next draft version is saved with the "
-              "picture's MediaAsset rows in one conditional step: a stale --version-id changes nothing. A cover sets front matter image, imageDark, imageAlt and coverImage; an inline picture "
-              "adds an ::image line. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. "
+              "picture's MediaAsset rows in one conditional step: a stale --version-id changes nothing. A cover sets front matter image, imageDark, imageAlt and coverImage and adds no line to the body (the page draws it from the front matter); an inline picture "
+              "adds an ::image line at the end of the first section, or below --after-heading, or after paragraph --after-paragraph. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. "
               "Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed "
               "(recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and records the site's imageReview setting on the picture's row. "
               "If the copy succeeds and the save is refused, the copied file stays: it is named by its content, a retry reuses it and no row points at it.",

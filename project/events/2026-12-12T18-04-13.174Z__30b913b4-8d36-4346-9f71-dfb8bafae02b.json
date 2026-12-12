@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "30b913b4-8d36-4346-9f71-dfb8bafae02b",
+  "issue_id": "PPY-1f4cc134-670e-4e33-b28f-2abb087b0920",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T18:04:13.174Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "images apply: place an inline picture (--after-heading, --after-paragraph) and keep the cover in the front matter only",
+    "description": "Content session on Anth.us (6.17.0): an inline picture landed after Further sources with no anchor option; --use cover also wrote the cover as the first body line, which the page drew twice. Inline: default end of first section, --after-heading, --after-paragraph (operation table, so MCP too). Cover: front matter only; the standard front end draws it from the front matter.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

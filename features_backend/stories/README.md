@@ -140,3 +140,11 @@ Editors can trace every change to a Story and its source, while readers see only
 - [A newsroom reads one Story's private editing history](spime-event-pages.feature)
 - [An editor suppresses earlier comparisons after a correction](spime-suppression.feature)
 - [A reader can follow a correction after the old comparison is withdrawn](spime-correction-journey.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A review done for one version stays done when a later version changes only pictures](story-done-carry.feature)
+<!-- /generated:chapter-features -->

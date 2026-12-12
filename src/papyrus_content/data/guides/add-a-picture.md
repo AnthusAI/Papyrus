@@ -54,7 +54,7 @@ papyrus images apply candidate-1 --story story-1 --use cover --alt "A budget cha
 papyrus images apply candidate-3 --story story-1 --use inline --alt "The council voting" --version-id v-4
 ```
 
-A cover sets the Story's `image`, `imageDark`, `imageAlt` and `coverImage`; an inline picture adds an `::image` line to the body. A picture from someone else is applied with its credit (set when it was brought in), our own figure with none, and a site that requires dark figures refuses a figure with no dark twin. The picture's row records where it came from, who brought it in and who applied it, through what, and the site's image review setting; an agent's apply is never `human-verified`.
+A cover sets the Story's `image`, `imageDark`, `imageAlt` and `coverImage`; a cover adds no line to the body (the page draws it from the front matter); an inline picture adds an `::image` line to the body, at the end of the first section unless `--after-heading "Heading text"` or `--after-paragraph N` says where. A picture from someone else is applied with its credit (set when it was brought in), our own figure with none, and a site that requires dark figures refuses a figure with no dark twin. The picture's row records where it came from, who brought it in and who applied it, through what, and the site's image review setting; an agent's apply is never `human-verified`.
 
 Changing a Story's picture is applying another candidate: its row records the cover it replaced. To put the earlier one back:
 

@@ -8,7 +8,7 @@ import pytest
 from papyrus_content.appsync_event import amplify_function_event
 from papyrus_content.image_service import handle
 
-from .apply import _body_with_cover, _body_without_cover, _remove_line, _IMAGE_LINE, directive_for
+from .apply import _body_with_inline, _body_without_cover, _body_without_earlier_cover, _remove_line, _IMAGE_LINE, directive_for
 from .apply_door import door_handlers
 from .handlers import Caller, ImageOperationError
 
@@ -20,12 +20,48 @@ def test_a_directive_names_the_picture_its_dark_twin_alt_caption_and_credit_with
     assert line == '::image{src="assets/s/a.png" srcDark="assets/s/a.dark.png" alt="A quoted chart" caption="Fig 1" credit="Photo: A. Person"}'
 
 
-def test_a_new_cover_takes_the_place_of_the_earlier_covers_line_and_a_first_cover_goes_above_everything():
+def test_a_new_cover_takes_the_earlier_covers_line_out_of_the_body_and_adds_none_of_its_own():
     body = 'Intro.\n\n::image{src="assets/s/old.png" alt="Old"}\n\nMore.\n'
-    replaced, line = _body_with_cover(body, '::image{src="assets/s/new.png" alt="New"}', {"assets/s/old.png"})
-    assert replaced == 'Intro.\n\n::image{src="assets/s/new.png" alt="New"}\n\nMore.\n' and line == '::image{src="assets/s/old.png" alt="Old"}'
-    first, none = _body_with_cover("Intro.\n", '::image{src="assets/s/new.png" alt="New"}', set())
-    assert first == '::image{src="assets/s/new.png" alt="New"}\n\nIntro.\n' and none is None
+    replaced, line = _body_without_earlier_cover(body, {"assets/s/old.png"})
+    assert replaced == "Intro.\n\nMore.\n" and line == '::image{src="assets/s/old.png" alt="Old"}'
+    assert _body_without_earlier_cover("Intro.\n", set()) == ("Intro.\n", None)
+
+
+PICTURE = '::image{src="assets/s/new.png" alt="New"}'
+ARTICLE = "# Title\n\nOpening one.\n\nOpening two.\n\n## What changed\n\nChange one.\n\nChange two.\n\n## Further sources\n\n- A source\n"
+
+
+def test_an_inline_picture_goes_at_the_end_of_the_first_section_by_default_not_after_the_sources():
+    placed, where = _body_with_inline(ARTICLE, PICTURE, after_heading=None, after_paragraph=None)
+    assert placed.index(PICTURE) > placed.index("Opening two.") and placed.index(PICTURE) < placed.index("## What changed")
+    assert placed.replace(f"\n\n{PICTURE}", "", 1) == ARTICLE and where == {"after": "first-section", "before": "What changed"}
+
+
+def test_an_inline_picture_with_no_headings_goes_at_the_end_and_a_text_that_opens_with_a_heading_uses_that_headings_section():
+    assert _body_with_inline("One.\n\nTwo.\n", PICTURE, after_heading=None, after_paragraph=None)[0] == f"One.\n\nTwo.\n\n{PICTURE}\n"
+    placed, _ = _body_with_inline("## First\n\nA.\n\n## Second\n\nB.\n", PICTURE, after_heading=None, after_paragraph=None)
+    assert placed == f"## First\n\nA.\n\n{PICTURE}\n\n## Second\n\nB.\n"
+
+
+def test_an_inline_picture_goes_right_below_the_named_heading_whatever_its_case_and_hashes():
+    placed, where = _body_with_inline(ARTICLE, PICTURE, after_heading="## what CHANGED", after_paragraph=None)
+    assert f"## What changed\n\n{PICTURE}\n\nChange one." in placed and where == {"after": "heading", "heading": "What changed"}
+
+
+def test_an_inline_picture_goes_after_the_numbered_paragraph_counting_prose_only():
+    placed, where = _body_with_inline(ARTICLE, PICTURE, after_heading=None, after_paragraph=3)
+    assert f"Change one.\n\n{PICTURE}\n\nChange two." in placed and where == {"after": "paragraph", "paragraph": 3}
+
+
+def test_an_unknown_heading_or_a_paragraph_out_of_range_is_refused_saying_what_there_is():
+    import pytest
+
+    with pytest.raises(ImageOperationError) as heading:
+        _body_with_inline(ARTICLE, PICTURE, after_heading="Nowhere", after_paragraph=None)
+    assert heading.value.details["headings"] == ["Title", "What changed", "Further sources"]
+    with pytest.raises(ImageOperationError) as paragraph:
+        _body_with_inline(ARTICLE, PICTURE, after_heading=None, after_paragraph=9)
+    assert paragraph.value.details["paragraphs"] == 5
 
 
 def test_taking_a_cover_off_puts_back_the_line_it_replaced_or_removes_its_own():

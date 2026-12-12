@@ -106,6 +106,30 @@ def _directive_for(body: str, path: str) -> dict[str, str] | None:
     return None
 
 
+def _attribute(value: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r'["{}\r\n]+', " ", value)).strip()
+
+
+def directive_for(src: str, *, alt: str, dark: str | None = None, caption: str | None = None, credit: str | None = None) -> str:
+    """The ``::image{...}`` line for a stored picture."""
+    parts = [f'src="{src}"', *([f'srcDark="{dark}"'] if dark else []), f'alt="{_attribute(alt)}"', *([f'caption="{_attribute(caption)}"'] if caption else []),
+             *([f'credit="{_attribute(credit)}"'] if credit else [])]
+    return "::image{" + " ".join(parts) + "}"
+
+
+def front_matter_cover_directive(front_matter: dict[str, Any], body: str) -> str | None:
+    """The image line the page draws for a Story's cover that lives in the front matter alone (``images apply --use cover`` puts the cover in ``image``,
+    ``imageDark``, ``imageAlt`` and ``coverImage`` and never in the body). None when the Story has no such cover, when ``image`` is not the cover recorded in
+    ``coverImage`` (a card picture only), or when the body already draws that picture (a cover put there by the newsroom's picker or by hand)."""
+    cover = normalize_path(front_matter.get("image"))
+    record = front_matter.get("coverImage")
+    if not cover or not isinstance(record, dict) or normalize_path(record.get("srcPath")) != cover or _directive_for(body, cover) is not None:
+        return None
+    dark = normalize_path(front_matter.get("imageDark")) or None
+    return directive_for(cover, alt=str(front_matter.get("imageAlt") or ""), dark=dark, caption=front_matter.get("imageCaption") or None,
+                         credit=str(record.get("credit") or front_matter.get("imageCredit") or "").strip() or None)
+
+
 def _squash(text: Any) -> str:
     return " ".join(str(text or "").lower().split())
 
@@ -164,7 +188,7 @@ def cover_evidence(inputs: dict[str, Any] | None) -> tuple[str, str]:
         problem = alt_problem(alt, brief) if alt.strip() or alt is effective else ""
         if problem:
             return NOT_DONE, f"{label} {problem}: write the alt text from the picture itself (a person or agent who has seen it) and save a new version"
-    if picked_by and not (directive or {}).get("credit", "").strip():   # a third-party picture is always credited, wherever its credit is wanted
-        return NOT_DONE, f"the stock picture {cover} has no credit line, and a third-party picture is always credited: add credit=\"...\" to its image line"
+    if picked_by and not ((directive or {}).get("credit", "").strip() or str(record.get("credit") or "").strip()):   # a third-party picture is always credited, wherever its credit is wanted
+        return NOT_DONE, f"the stock picture {cover} has no credit line, and a third-party picture is always credited: add credit=\"...\" to its image line, or `credit` to the front matter `coverImage`"
     who = (f", stock picture picked by {approver}" if picked_by else f", approved by {approver}") + (f" on {approved_at}" if approved_at else "") if approver else ""
     return DONE, f"cover {cover}{who}" + (f", dark {dark}" if dark and not picked_by else "")
