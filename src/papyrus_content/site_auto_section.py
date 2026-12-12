@@ -308,6 +308,14 @@ def _load_proof(path: str | None) -> dict[str, Any] | None:
         return None
     from .env import PAPYRUS_ROOT
 
+    if path.startswith("s3://"):   # the site's own proof in its bucket (section_on_accept): the same file the section agent reads
+        from .relevance_sweep import S3SnapshotStore
+        from .section_on_accept import _read_proof
+
+        proof = _read_proof(S3SnapshotStore(), path)
+        if proof is None:
+            raise ValueError(f"siteCyclotron.autoSection.proofPath names {path}, which does not exist: run `papyrus references prove-site-sections --apply`.")
+        return proof
     candidate = Path(path)
     for resolved in (candidate, Path.cwd() / candidate, PAPYRUS_ROOT / candidate):
         if resolved.is_file():
@@ -465,14 +473,22 @@ def references_auto_section(flags: list[str]) -> None:
 
     options = parse_options(flags)
     dry_run = bool(options.get("dry-run"))
-    if not dry_run:
-        require_explicit_doctrine(options, "references assign-sections-automatically")
-    config_path = options.get("config") if isinstance(options.get("config"), str) else None
-    steering_config = require_steering_config(config_path)
-    if not steering_config.get("siteCyclotron"):
-        raise ValueError("This publication's steering config has no siteCyclotron block; see docs/reference-auto-section.md.")
-    doctrine_file = options.get("doctrine") if isinstance(options.get("doctrine"), str) else None
-    doctrine = load_publication_doctrine_seed(doctrine_file)["doctrine"]
+    if options.get("corpus-key") and not options.get("config"):
+        # The site's own settings, derived (section_on_accept.derived_steering): the store and the approved proof are the ones the section agent reads, and the doctrine
+        # only fingerprints a decision's provenance, so none is needed.
+        from .section_on_accept import cli_steering
+
+        steering_config, _tenant, _bucket, _corpus = cli_steering(options, optimizer=True)
+        doctrine = []
+    else:
+        if not dry_run:
+            require_explicit_doctrine(options, "references assign-sections-automatically")
+        config_path = options.get("config") if isinstance(options.get("config"), str) else None
+        steering_config = require_steering_config(config_path)
+        if not steering_config.get("siteCyclotron"):
+            raise ValueError("This publication's steering config has no siteCyclotron block; see docs/reference-auto-section.md.")
+        doctrine_file = options.get("doctrine") if isinstance(options.get("doctrine"), str) else None
+        doctrine = load_publication_doctrine_seed(doctrine_file)["doctrine"]
     client, _ = create_authoring_client()
     sections = [{**row, "enabled": row.get("enabled") is not False and row.get("enabledStatus") != "disabled"} for row in sections_of(client)]
     worker = options.get("worker") if isinstance(options.get("worker"), str) else f"{socket.gethostname()}:{os.getpid()}"

@@ -1560,6 +1560,18 @@ REFERENCE_OPERATIONS: tuple[Operation, ...] = (
         notes="It writes the Reference's curation card beside the Reference and calls a model for the summary. It never accepts, rejects or changes the Reference, and a person can run it again. "
               "The rung is propose: like a rating suggestion it adds facts beside a record for a person's decision and changes nothing a reader sees.", agent_rung="propose",
     ),
+    Operation(
+        "references_section_assign", ("assign-section",), "Give one accepted Reference the Section the site's cyclotron is sure of, when its confidence is at or above the threshold learned from the site's approved Section proof.", "write",
+        obj({"reference": text("The Reference's lineage id.")}, ("reference",)),
+        record({"id": text(), "section": {"type": ["string", "null"]}}, ("id",)),
+        ("not_found", "constraint_conflict"),
+        (Example({"reference": "reference-1"}, {"id": "reference-1", "section": "site#security"}),),
+        positional=("reference",), group="references", command_line=NOT_ON_THE_COMMAND_LINE,
+        notes="Only the section agent calls it, on a Reference's accept. A Section a person set or cleared is never changed (the site function refuses it again at the write). "
+              "The Section carries the evidence and the decision it came from, and a person can change or clear it with `papyrus references set-section`. The rung is publish_soft: "
+              "the Section is what the public pages group by, and an editor can change it at any time.", agent_rung="publish_soft",
+    ),
+
 )
 
 OPERATIONS = OPERATIONS + REFERENCE_OPERATIONS

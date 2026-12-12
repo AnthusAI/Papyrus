@@ -82,10 +82,29 @@ Section the same: the Section's label comes from the `NewsroomSection` record, a
 
 ## When it runs
 
-- **On accept: the site sweep.** `papyrus references decide-site-sections --apply` teaches the site cyclotron, decides pending References, and
-  then gives a Section to each Reference accepted (or given a new version) since its last completed pass. It reads the accepted-status index
-  (`referencesByCurationStatusKey`, sorted by `updatedAt`) newest first and stops at the stored watermark (`cyclotron-auto-section`
-  KnowledgeRawPayload of the cyclotron), so a pass reads only what changed. Its decisions count toward `maxDecisionsPerDay`.
+- **On accept: the section agent (every site, the same code).** A Reference becoming accepted, by a person, the automatic accept or an agent, is a change the
+  Reference change feed turns into a wake for the `section` agent (`agent_definitions/core/section.yaml`, procedure `assign_section`,
+  `papyrus_content/section_on_accept.py`). The wake names one Reference; the run decides it once with the site cyclotron's section selector and, when the site's rung
+  for `section` allows it (`publish_soft`, the operation `references_section_assign`) and the confidence is at or above the learned threshold, sets the Section. It reads
+  no partition, keeps no watermark and teaches nothing (the wake key `section|<lineage>|<version>|accepted` makes a repeated stream record one wake). At a lower rung
+  (`observe`) it decides in a throwaway copy of the store and records what it would set. Epic PPY-fa51b5.
+  A site is configured by data only, all found by the engine and none typed: its `NewsroomSection` records, its rung, and in its own bucket under
+  `tenants/<tenant>/site/cyclotron/` its taught store (`state.tar.gz`) and its approved proof (`section-proof.json`). The cyclotron id is `site-sections-<tenant>`; the decision
+  model, optimizer and review program are the engine's defaults; no doctrine is needed. What a site lacks, the run says and sets nothing: `no_learned_threshold` (no
+  approved proof, or too few or too disagreeing editor choices), `no_store` (not taught yet), `store_out_of_date` (its Sections changed since it was taught),
+  `fewer_than_two_sections`, `person_owns_section`, `below_threshold`, `unchanged`.
+  Setting a site up (a person or an agent in a person's session, once, and again when the Sections change):
+
+  ```bash
+  papyrus --site <site> --auth iam references prove-site-sections --proof-id sections-1 --corpus-key <corpus> --apply   # the selector's held-out evidence (model calls); saved as the site's approved proof
+  papyrus --site <site> --auth iam references teach-site-sections --corpus-key <corpus>                                  # teach the store from people's choices; saved to the bucket
+  papyrus --site <site> procedures set-rung --id section --rung publish_soft --reason "..." --apply                     # a person raises the rung; the agent starts at off
+  papyrus --site <site> --auth iam references assign-sections-automatically --corpus-key <corpus> --dry-run             # the backfill, then without --dry-run
+  ```
+  The decision model's key (`TYPESAFE_API_KEY`) is the shared SecureString `/papyrus/shared/typesafe-api-key` in the cloud and the environment on a workstation.
+- **The sweep.** `papyrus references decide-site-sections --apply` still teaches the site cyclotron, decides pending References, and then gives a Section to each Reference
+  accepted (or given a new version) since its last completed pass, newest first, stopping at the stored watermark (`cyclotron-auto-section`
+  KnowledgeRawPayload of the cyclotron). It is the by-hand pass for a workstation steering config; the agent replaces it for the cloud.
 - **The backfill: `papyrus references assign-sections-automatically`.** The same pass on its own. Writes by default; `--dry-run` decides in a throwaway copy of
   the cyclotron store and prints what it would set, with the confidence, the top three Sections and the evidence, and writes nothing to the site,
   the bucket or the store; `--json` prints the same as JSON. Without a watermark (the first run) or with `--all` it reads the whole accepted
@@ -120,5 +139,5 @@ and AWS credentials for the store snapshot in the private bucket, like `decide-s
 - Stories as labelled data: a Story an editor filed in a Section, and the References it is `based_on`, would add labels where References have
   few.
 - The console does not yet show who set a Section or offer a Section control; the CLI and the MCP tool do.
-- Nothing schedules the site sweep in the cloud yet: it runs where `decide-site-sections` runs.
+- Teaching on a person's Section choice: the store is taught by `references teach-site-sections`, so a choice made after it is not learned until it is run again (PPY-f4a7c0).
 - One threshold for all Sections: a Section the selector is worse at shares the threshold the others earn.

@@ -120,11 +120,27 @@ Resources:
                 # which needs no kms:Decrypt grant. A site that names another parameter is a change to this list, through Git and the release.
                 Resource:
                   - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/shipped/openai-api-key"
+                  # The decision model's key (TYPESAFE_API_KEY) the section agent's site cyclotron decides with (PPY-fa51b5): the one shared key every routed site uses.
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/papyrus/shared/typesafe-api-key"
               - Sid: SiteAgentPolicyBody
                 Effect: Allow
                 Action: s3:GetObject
                 # The body of a site's agent policy document, read before each run starts (PPY-c8175e). Only that document's objects, in any site's bucket.
                 Resource: !Sub "arn:${AWS::Partition}:s3:::*/tenants/*/site/agents/*"
+              - Sid: SiteCyclotronStore
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                # The section agent's site cyclotron (PPY-fa51b5): its saved store and its approved Section proof, in each site's own bucket under its tenant. Nothing else
+                # in a site's bucket, and a run reads and writes only its own site's, which the runner names in the run's environment.
+                Resource: !Sub "arn:${AWS::Partition}:s3:::*/tenants/*/site/cyclotron/*"
+              - Sid: ListSiteCyclotronStore
+                Effect: Allow
+                Action: s3:ListBucket
+                # Without it S3 answers a missing store or proof (a site not yet set up) with access denied instead of not found, and the run could not say which.
+                Resource: !Sub "arn:${AWS::Partition}:s3:::*"
+                Condition:
+                  StringLike:
+                    s3:prefix: "tenants/*/site/cyclotron/*"
               - Sid: ReadWakeQueues
                 Effect: Allow
                 Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]

@@ -462,7 +462,7 @@ class OpenedSiteCyclotron:
 def opened_site_cyclotron(client, plan, steering_config: Mapping[str, Any], sections: Sequence[Mapping[str, Any]],
                           doctrine: Sequence[Mapping[str, Any]], *, corpus_id: str, enabled_section_ids: Sequence[str],
                           set_plan, worker: str, model=None, optimizer=None, snapshots=None,
-                          now: Callable[[], str], result: SweepResult, scratch: bool = False) -> Iterator[OpenedSiteCyclotron]:
+                          now: Callable[[], str], result: SweepResult, scratch: bool = False, teach: bool = True) -> Iterator[OpenedSiteCyclotron]:
     """Open the site cyclotron for one pass: restore the store, follow the Section list, teach from human Section choices.
 
     The writing pass (``scratch=False``) holds the ``cyclotron.site`` claim, opens the worker's store and saves it to the bucket afterwards. A dry run
@@ -508,9 +508,10 @@ def opened_site_cyclotron(client, plan, steering_config: Mapping[str, Any], sect
                 asyncio.run(apply_site_classifier_set(cyclotron, set_plan, plan.seed_rubrics))
                 result.primed_from_human_reviews += _prime_added_classifiers(
                     client, cyclotron, corpus_id, enabled_section_ids, [spec.id for spec in set_plan.added], result.warnings)
-            primed_by_teaching, result.reviews = _teach_from_human_sections(
-                client, cyclotron, plan, corpus_id, enabled_section_ids, result.warnings)
-            result.primed_from_human_reviews += primed_by_teaching
+            if teach:   # a pass that only decides one Reference (section_on_accept) opens the store as it was taught, and reads no labelled Reference
+                primed_by_teaching, result.reviews = _teach_from_human_sections(
+                    client, cyclotron, plan, corpus_id, enabled_section_ids, result.warnings)
+                result.primed_from_human_reviews += primed_by_teaching
             yield OpenedSiteCyclotron(cyclotron, model, site_provenance(plan, cyclotron, doctrine), plan)
             if not scratch and snapshots and snapshot_uri:
                 with tempfile.TemporaryDirectory() as upload_scratch:
