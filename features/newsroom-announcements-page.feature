@@ -35,3 +35,7 @@ Feature: The newsroom has an Announcements page that lists every announcement an
     And the Announcements page says "Last paused by demo"
     And the Announcements page says "Last resumed by demo"
     And the Announcements page says "Drafts look right"
+
+  Scenario: The page leads to the announcement settings, outside the list
+    Given I open the Announcements page at 1440 by 1000
+    Then the Announcements page links to the announcement settings at "/administration/announcements", outside the list
