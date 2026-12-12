@@ -1125,7 +1125,7 @@ The environment contract with the Python side:
 | `PAPYRUS_EDGE_INVALIDATION=all` | `cache.invalidation` is `"all"` (the old collapse-to-`/*` purge; billable, discouraged) |
 | (unset) | `cache.invalidation` is unset or `"targeted"`: the default, below |
 | `PAPYRUS_INVALIDATION_MAX_PATHS` | `cache.maxInvalidationPaths` is set (the per-call cap, default 25) |
-| `PAPYRUS_SITE_PUBLIC_URL` | a distribution is created (`distribution.publicOrigin`, else the first alias, else its domain name) |
+| `PAPYRUS_SITE_PUBLIC_URL` | a distribution is created (`distribution.publicOrigin`, else the first alias, else its domain name), or the site is behind `edgeDistributionArn` and its `web/projection.json` declares `site.productionUrl` (that origin; an origin that is not a plain https origin stops the synth) |
 | `PAPYRUS_SITE_PROJECTOR=site_projector` | `projector` is set |
 | `PAPYRUS_SITE_STATIC_DIR=/var/task/site_static` | `staticDir` is set |
 

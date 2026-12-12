@@ -26,6 +26,15 @@ const markdownContentTypeSourcePath = resolve(dirname(fileURLToPath(import.meta.
 
 export type S3ProjectionPublicationProps = Omit<PapyrusPublicationConfig, "kind"> & { kind?: "s3-projection" };
 
+/**
+ * What the backend knows about the site's public host that the publication cannot work out itself. A site behind the shared edge (`edgeDistributionArn`) has no
+ * distribution here to name its host, so the backend passes the origin the site declares as its production address (`site.productionUrl`).
+ */
+export type S3ProjectionPublicOrigin = {
+  /** An https origin with no path, for example `https://machines-on-machines.anth.us`. Used only when the site has an `edgeDistributionArn`. */
+  sharedEdgeOrigin?: string;
+};
+
 export type S3ProjectionMedia = {
   mediaBucket: s3.IBucket;
   renditions: RenditionsPlan;
@@ -171,10 +180,20 @@ function createDistribution(
   });
 }
 
+/** The public host of a site behind the shared edge: the origin the site declares, as a host name. Nothing for a site with no edge distribution or no declared origin. */
+function sharedEdgeHostName(props: S3ProjectionPublicationProps, publicOrigin: S3ProjectionPublicOrigin): string | undefined {
+  if (props.edgeDistributionArn === undefined || publicOrigin.sharedEdgeOrigin === undefined) return undefined;
+  if (!/^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(publicOrigin.sharedEdgeOrigin)) {
+    throw new Error(`site.productionUrl must be an https origin with no path (for example "https://example.org") for a site behind edgeDistributionArn, got ${JSON.stringify(publicOrigin.sharedEdgeOrigin)}`);
+  }
+  return publicOrigin.sharedEdgeOrigin.slice("https://".length);
+}
+
 export function addS3ProjectionPublication(
   scope: Construct,
   props: S3ProjectionPublicationProps,
   media?: S3ProjectionMedia,
+  publicOrigin: S3ProjectionPublicOrigin = {},
 ): S3ProjectionPublication {
   assertValidPublicationConfig({ kind: "s3-projection", ...props });
   const bucket = createSiteBucket(scope, props.retainBucketOnDelete !== false);
@@ -242,7 +261,7 @@ export function addS3ProjectionPublication(
     distributionId: distribution?.distributionId,
     publicHostName: distribution !== undefined
       ? (props.distribution?.publicOrigin?.slice("https://".length) ?? props.distribution?.aliases?.[0] ?? distribution.distributionDomainName)
-      : undefined,
+      : sharedEdgeHostName(props, publicOrigin),
     cache: props.cache,
     projector: props.projector,
     staticDir: props.staticDir,
