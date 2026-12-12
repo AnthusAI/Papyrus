@@ -25,3 +25,11 @@ Feature: A local test run only counts when the installed packages match the lock
     Given a report with every group passing but no passing lock check
     When ci_status turns it into statuses
     Then neither ts nor python is posted, and the reason names the lock check
+
+  Scenario: A package locked at two versions matches either one
+    Given poetry.lock lists click at 8.3.1 and 8.4.1 for different markers
+    Then an installed 8.3.1 or 8.4.1 is not a mismatch, and any other version is reported as "8.3.1 or 8.4.1"
+
+  Scenario: --sync reaches the shared virtualenv from any worktree
+    When scripts/ci-local --sync or --sync-only runs in a worktree
+    Then poetry is given a virtualenvs directory whose entry for that worktree links to the shared virtualenv, so poetry 2 installs into it and not into a new one

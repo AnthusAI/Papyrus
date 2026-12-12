@@ -30,24 +30,11 @@ def release_needs_smoke_and_tests(context):
     assert set(context.release_job['needs']) == {'smoke', 'tests'}, context.release_job['needs']
 
 
-@then('the tests job calls the test workflow tests.yml')
-def tests_job_calls_test_workflow(context):
-    assert context.workflow['jobs']['tests']['uses'] == './.github/workflows/tests.yml'
-
-
-@given('the test workflow tests.yml')
-def test_workflow_loaded(context):
-    context.workflow = _workflow('tests.yml')
-
-
-@when('its concurrency group is read')
-def concurrency_group_read(context):
-    context.concurrency_group = context.workflow['concurrency']['group']
-
-
-@then('the group includes the name of the calling workflow')
-def group_includes_workflow_name(context):
-    assert '${{ github.workflow }}' in context.concurrency_group, context.concurrency_group
+@then('the tests job requires the local gate\'s success for the code tree instead of calling the hosted suite')
+def tests_job_requires_local_gate(context):
+    job = context.workflow['jobs']['tests']
+    assert 'uses' not in job, "the hosted suite must not be called"
+    assert any('infra/pipeline/require_tested_tree.py' in step.get('run', '') for step in job['steps']), job
 
 
 @given('the branch rulesets the protect-branches script would create')
@@ -85,9 +72,9 @@ def each_refuses_force_push_and_deletion(context):
         assert {'non_fast_forward', 'deletion'} <= set(_rules_by_type(ruleset)), ruleset['name']
 
 
-@then('nobody may bypass the main ruleset')
-def main_has_no_bypass(context):
-    assert context.rulesets['refs/heads/main']['bypass_actors'] == []
+@then('only the repository admin role may bypass the main ruleset')
+def main_admin_bypass_only(context):
+    assert context.rulesets['refs/heads/main']['bypass_actors'] == [{'actor_id': 5, 'actor_type': 'RepositoryRole', 'bypass_mode': 'always'}]
 
 
 @then('only the repository admin role may bypass the develop ruleset')
@@ -122,57 +109,21 @@ def back_merge_opens_pull_request(context):
     assert 'HEAD:develop' not in script
 
 
-@then('it dispatches the tests workflow on that branch and turns on auto-merge')
-def back_merge_dispatches_tests(context):
+@then('it dispatches nothing and turns on auto-merge, because the worker queues every open pull request of this repository')
+def back_merge_dispatches_nothing(context):
     script = context.back_merge_script
-    assert 'gh workflow run tests.yml --ref "$branch"' in script and '--auto' in script
+    assert 'gh workflow run' not in script and '--auto' in script
 
 
-@then('tests.yml can be started by a dispatch')
-def tests_can_be_dispatched(context):
-    triggers = _workflow('tests.yml')
-    assert 'workflow_dispatch' in (triggers.get(True) or triggers.get('on'))
+@then('it can only be started by a dispatch')
+def tests_dispatch_only(context):
+    triggers = context.workflow.get(True) or context.workflow.get('on')
+    assert set(triggers) == {'workflow_dispatch'}, triggers
 
 
-@given('the workflow tests-board-only.yml')
-def board_only_workflow_loaded(context):
-    context.workflow = _workflow('tests-board-only.yml')
-
-
-@when('its jobs are read')
-def board_only_jobs_read(context):
-    context.jobs = context.workflow['jobs']
-
-
-@then('it reports checks named ts and python')
-def board_only_reports_both_checks(context):
-    assert {'ts', 'python'} <= set(context.jobs)
-
-
-def _job_name(job: dict, board_only: bool) -> str:
-    """The name GitHub gives the job, evaluating its one `board_only == 'true' && A || B` expression."""
-    import re
-    match = re.fullmatch(r"\$\{\{ needs\.only-board-files-changed\.outputs\.board_only == 'true' && '([^']+)' \|\| '([^']+)' \}\}", job['name'])
-    assert match, job['name']
-    return match.group(1) if board_only else match.group(2)
-
-
-@then('it names them ts and python only for pull requests whose every changed file is under project')
-def board_only_checks_are_conditional(context):
-    for name in ('ts', 'python'):
-        assert _job_name(context.jobs[name], True) == name
-    assert context.workflow[True]['pull_request']['paths'] == ['project/**']
-
-
-@then('no job that carries the name ts or python can be skipped')
-def board_only_checks_never_skipped(context):
-    for name in ('ts', 'python'):
-        assert 'if' not in context.jobs[name], f"{name}: a skipped check passes a required check"
-
-
-@then('on a pull request that also changes code its jobs are named "ts (not board-only)" and "python (not board-only)"')
-def board_only_checks_renamed_for_code(context):
-    assert [_job_name(context.jobs[name], False) for name in ('ts', 'python')] == ['ts (not board-only)', 'python (not board-only)']
+@then('its aggregates are named "ts (hosted)" and "python (hosted)"')
+def hosted_names(context):
+    assert [context.workflow['jobs'][name]['name'] for name in ('ts', 'python')] == ['ts (hosted)', 'python (hosted)']
 
 
 @given('the workflow tests.yml')
@@ -199,22 +150,3 @@ def tests_aggregates_pass_on_green_or_reuse(context):
         assert outcome('success', 'false', 'success success success') == 0
         assert outcome('success', 'false', 'success failure success') != 0
         assert outcome('failure', '', 'failure skipped skipped') != 0
-
-
-@then('a newer push cancels an older run except on a pull request into main')
-def tests_concurrency_keeps_release_runs(context):
-    assert context.workflow['concurrency']['cancel-in-progress'] == "${{ github.base_ref != 'main' }}"
-
-
-@then('the reuse key leaves out the board, so the waiting run reuses the green run when only the board changed')
-def reuse_key_leaves_out_board(context):
-    import importlib.util
-    from pathlib import Path
-    path = Path(__file__).resolve().parents[2] / 'infra' / 'pipeline' / 'reuse_green_tests.py'
-    spec = importlib.util.spec_from_file_location('reuse_green_tests', path)
-    reuse = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(reuse)
-    code = [('100644', 'a' * 40, 'README.md'), ('040000', 'b' * 40, 'src')]
-    before, after = code + [('040000', 'c' * 40, 'project')], code + [('040000', 'd' * 40, 'project')]
-    assert reuse.code_tree(before) == reuse.code_tree(after) == reuse.git_tree_hash(code)
-    assert reuse.code_tree(before) != reuse.code_tree([('100644', 'e' * 40, 'README.md'), *code[1:], before[-1]])

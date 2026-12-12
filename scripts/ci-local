@@ -308,9 +308,14 @@ def lock_mismatches(node_root: Path) -> list[ci_lock_check.Mismatch]:
 
 def sync_installs(environment: dict[str, str]) -> None:
     """The documented sync: poetry install --sync with CI's extras into the shared virtualenv, then npm ci where node is out of step."""
-    env = {**environment, "VIRTUAL_ENV": str(VENV)}
-    print(f"ci-local --sync: {ci_lock_check.SYNC_PYTHON}", flush=True)
-    subprocess.run(ci_lock_check.SYNC_PYTHON, shell=True, cwd=REPO, env=env, check=True)
+    # Poetry 2 ignores VIRTUAL_ENV and keeps one virtualenv per project path, so run in a worktree it would build a new one and leave the shared one
+    # out of step (it did, 2026-12-12). Give it a virtualenvs directory whose entry for THIS checkout's path is a link to the shared virtualenv.
+    with tempfile.TemporaryDirectory(prefix="ci-local-venvs-") as venvs:
+        tag = base64.urlsafe_b64encode(hashlib.sha256(str(REPO.resolve()).encode()).digest())[:8].decode()
+        (Path(venvs) / f"papyrus-newsroom-{tag}-py3.12").symlink_to(VENV)
+        env = {**environment, "VIRTUAL_ENV": str(VENV), "POETRY_VIRTUALENVS_PATH": venvs}
+        print(f"ci-local --sync: {ci_lock_check.SYNC_PYTHON}", flush=True)
+        subprocess.run(ci_lock_check.SYNC_PYTHON, shell=True, cwd=REPO, env=env, check=True)
     for project in ci_lock_check.NODE_PROJECTS:
         if any(m.project == project for m in ci_lock_check.node_mismatches_in(REPO / project / "package-lock.json", REPO / project / "node_modules", project)):
             print(f"ci-local --sync: npm ci in {project}", flush=True)
@@ -338,6 +343,7 @@ def main() -> int:
     parser.add_argument("--report", metavar="FILE", help="write a JSON report of this run; refuses to run when the worktree has uncommitted changes")
     parser.add_argument("--base", help="the base commit the tree under test was merged onto (recorded in the report)")
     parser.add_argument("--scale-to-cores", action="store_true", help="scale the tuned worker counts (tuned on 10 cores) to this machine's cores; --workers still overrides")
+    parser.add_argument("--sync-only", action="store_true", help="sync as --sync does, compare again and exit without running any group")
     parser.add_argument("--sync", action="store_true", help="first sync the shared virtualenv (poetry install --sync with CI's extras) and node_modules (npm ci) to the lock files")
     parser.add_argument("--doctor", action="store_true", help="say what this machine lacks to run the suite (shared virtualenv, node_modules in the main checkout) and exit")
     parser.add_argument("--list", action="store_true", help="list the groups and their worker counts")
@@ -377,12 +383,15 @@ def main() -> int:
         if dirty:
             sys.exit("ci-local --report refuses to run: a result must describe exactly the committed tree, and this worktree has uncommitted changes:\n" + dirty)
     environment = prepare_workspace()
-    if options.sync:
+    if options.sync or options.sync_only:
         sync_installs(environment)
     drift = lock_mismatches(REPO)
     if drift:
         print("ci-local: " + ci_lock_check.describe(drift), file=sys.stderr)
         return 2
+    if options.sync_only:
+        print("ci-local: the installs match the lock files")
+        return 0
     lock_check = {"ok": True, "mismatches": 0}
     log_directory = Path(tempfile.mkdtemp(prefix="ci-local-"))
     print(f"ci-local: {len(groups)} groups on {CORES} cores, starting load {os.getloadavg()[0]:.1f}\nlogs: {log_directory}", flush=True)

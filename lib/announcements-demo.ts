@@ -25,6 +25,8 @@ function line(announcementId: string, channel: string, accountId: string, fields
 /** Who saved the first version of a draft whose words the editor can open (`lib/delivery-editor-demo.ts` holds the words). */
 const MACHINE_DRAFT = (now: number) => ({ by: "announce", owner: "machine" as const, version: 1, at: at(-2, now), words: "Last drafted by the machine, version 1" });
 
+const CHECKS = [{ name: "length", words: "Fits X" }, { name: "markup", words: "No invented markup" }, { name: "rules", words: "Follows the writing guidelines" }, { name: "facts", words: "Every claim is in the Story" }];
+
 /** The two published Stories of the local preview (lib/local-preview-seed.ts), as the preview titles them. */
 const HARBOR = { lineageId: "preview-item-lineage-published-0", title: "Published: harbor safety review", versionLookedAt: 1 };
 const TIDES = { lineageId: "preview-item-lineage-published-2", title: "Published: how tide tables are made", versionLookedAt: 1 };
@@ -35,6 +37,7 @@ const LIGHTHOUSE = { lineageId: "preview-item-lineage-published-1", title: "Publ
  * is in that roundup too, has an overdue Delivery and has a blocked draft with its one review flag.
  */
 export function demoAnnouncements(now: number = Date.now()): AnnouncementEntry[] {
+  const retried = "announcement-demo-retried";
   const posted = "announcement-demo-posted", stuck = "announcement-demo-stuck", unsure = "announcement-demo-correction", roundup = "announcement-demo-roundup", tides = "announcement-demo-tides";
   return [
     {
@@ -70,8 +73,9 @@ export function demoAnnouncements(now: number = Date.now()): AnnouncementEntry[]
         line(posted, "email", "site-one", {
           state: "sent", words: "Sent", mark: "circle-check", approval: REVIEW.person, rule: "Matched the rule for posts: 4 stars or more.", releaseAt: at(-30, now), lockAt: at(-30, now), attempts: 1,
           lastAttempt: { number: 1, at: at(-29.9, now), outcome: "sent", words: "Sent", mark: "✓" },
+          attemptLog: [{ number: 1, at: at(-29.9, now), outcome: "sent", words: "Sent", mark: "✓" }],
         }),
-        line(posted, "x", "handle-demo", { state: "dry_run", words: "Dry run: not sent", mark: "flask-conical", releaseAt: at(-30, now), lockAt: at(-30, now) }),
+        line(posted, "x", "handle-demo", { state: "dry_run", words: "Dry run: not sent", mark: "flask-conical", releaseAt: at(-30, now), lockAt: at(-30, now), cost: { amount: "0", words: "No charge" }, checksPassed: CHECKS }),
       ],
     },
     {
@@ -79,6 +83,20 @@ export function demoAnnouncements(now: number = Date.now()): AnnouncementEntry[]
       // Last in the list, so the lists' own scenarios, which find an Announcement by its kind, still find the first of that kind.
       id: tides, kind: "story_published", state: "planned", releaseAt: at(24, now), createdBy: "announce", trigger: "story published", versionLookedAt: 1, reviewFlag: null, stories: [TIDES],
       deliveries: [line(tides, "x", "handle-demo", { state: "ready", words: "Ready", mark: "calendar-check", approval: REVIEW.soft, releaseAt: at(24, now), lockAt: at(24, now), dueAt: at(24, now), lastEditor: MACHINE_DRAFT(now) })],
+    },
+    {
+      // Last in the list so no scenario that finds an Announcement by its kind meets it first. Posted on X at the third try: X refused twice (a rate limit, then a duplicate), the third went. Every attempt keeps its time and X's message.
+      id: retried, kind: "story_published", state: "released", releaseAt: at(-8, now), createdBy: "announce", trigger: "story published", versionLookedAt: 1, reviewFlag: null, stories: [LIGHTHOUSE],
+      deliveries: [line(retried, "x", "handle-demo", {
+        state: "sent", words: "Sent", mark: "circle-check", approval: REVIEW.none, rule: "Matched the rule for posts: 4 stars or more.", releaseAt: at(-8, now), lockAt: at(-8, now), attempts: 3,
+        cost: { amount: "0.200", words: "$0.20" }, checksPassed: CHECKS, resultUrl: "https://x.com/handle_demo/status/1000000000000000003",
+        lastAttempt: { number: 3, at: at(-6, now), outcome: "sent", words: "Sent", mark: "✓", url: "https://x.com/handle_demo/status/1000000000000000003" },
+        attemptLog: [
+          { number: 1, at: at(-8, now), outcome: "refused", words: "Refused", mark: "✗", message: "rate limit: try again in 1 hour" },
+          { number: 2, at: at(-7, now), outcome: "refused", words: "Refused", mark: "✗", message: "X refused the post: duplicate content" },
+          { number: 3, at: at(-6, now), outcome: "sent", words: "Sent", mark: "✓", url: "https://x.com/handle_demo/status/1000000000000000003" },
+        ],
+      })],
     },
   ];
 }

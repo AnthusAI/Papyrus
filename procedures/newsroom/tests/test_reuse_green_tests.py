@@ -146,8 +146,9 @@ def test_workflow_wiring():
     assert jobs["reuse"]["permissions"] == {"contents": "read", "actions": "read"}
     assert tests["concurrency"]["group"] == "tests-${{ github.workflow }}-${{ github.ref }}"
     assert tests["concurrency"]["cancel-in-progress"] == "${{ github.base_ref != 'main' }}"   # a release pull request run is never cancelled
+    assert [jobs[name]["name"] for name in ("ts", "python")] == ["ts (hosted)", "python (hosted)"]
     deploy = yaml.safe_load((ROOT / ".github/workflows/stack-deploy.yml").read_text())["jobs"]
-    assert deploy["tests"]["permissions"]["actions"] == "read"
+    assert deploy["tests"]["permissions"]["statuses"] == "read"
     assert "tests" in deploy["deploy"]["needs"]
 
 

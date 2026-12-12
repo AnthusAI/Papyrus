@@ -34,7 +34,7 @@ STORY_DISCOVERY = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "sectio
 REFERENCE_DISCOVERY = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "section": STRING, "minStars": STARS,
                        "minPrediction": {"type": "number", "minimum": 0, "maximum": 1}, "since": STRING,
                        "sort": {"type": "string", "enum": ["quality", "recent", "stars", "prediction"]}, **PAGE}
-STORY_LIST = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "since": STRING, **PAGE}
+STORY_LIST = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "since": STRING, "includeTranslations": {"type": "boolean"}, **PAGE}
 REFERENCE_LIST = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "since": STRING, "sort": {"type": "string", "enum": ["recent", "prediction"]}, **PAGE}
 # --- end ranked discovery ---
 

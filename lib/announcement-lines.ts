@@ -13,7 +13,9 @@ export type ReviewLine = Marked & { approval: "none" | "soft" | "hard" | string 
 /** What needs a person's eye: Overdue (due, with no attempt), Outcome unknown (an attempt with no answer yet, until Caducus settles it), or a failed check. */
 export type AttentionLine = Marked & { kind: "overdue" | "outcome_unknown" | "check_failed"; since?: string };
 
-export type AttemptLine = Marked & { number: number; at?: string | null; outcome: "started" | "sent" | "refused" | "unknown"; code?: string | null; postId?: string | null; url?: string | null };
+export type AttemptLine = Marked & { number: number; at?: string | null; outcome: "started" | "sent" | "refused" | "unknown"; code?: string | null; postId?: string | null; url?: string | null;
+  /** The provider's own message when it refused the attempt (X's words). */
+  message?: string | null };
 
 export type DeliveryLine = Marked & {
   id: string;
@@ -39,6 +41,12 @@ export type DeliveryLine = Marked & {
   humanTouched?: Marked & { touched: boolean };
   attempts: number;
   lastAttempt?: AttemptLine | null;
+  /** Every attempt, oldest first, each with its time and the provider's message when it refused. */
+  attemptLog?: AttemptLine[];
+  /** What the Delivery cost, in dollars as the ledger holds it and in words; null while nothing was charged. */
+  cost?: { amount: string; words: string } | null;
+  /** The checks the words passed, in the order they ran. */
+  checksPassed?: { name: string; words: string }[];
   resultUrl?: string | null;
   attention: AttentionLine[];
 };

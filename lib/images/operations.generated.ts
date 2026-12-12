@@ -2083,6 +2083,12 @@ export type AnnouncementsWhereResult = {
       attempts: number;
       /** The last attempt: number, at, outcome, code, words and mark. */
       lastAttempt?: Record<string, unknown> | null;
+      /** Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url. */
+      attemptLog?: Record<string, unknown>[];
+      /** What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged. */
+      cost?: Record<string, unknown> | null;
+      /** The checks the words passed, in the order they ran: name and words. */
+      checksPassed?: Record<string, unknown>[];
       resultUrl?: string | null;
       /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
       editing?: Record<string, unknown>;
@@ -2151,6 +2157,12 @@ export type AnnouncementsRecentResult = {
       attempts: number;
       /** The last attempt: number, at, outcome, code, words and mark. */
       lastAttempt?: Record<string, unknown> | null;
+      /** Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url. */
+      attemptLog?: Record<string, unknown>[];
+      /** What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged. */
+      cost?: Record<string, unknown> | null;
+      /** The checks the words passed, in the order they ran: name and words. */
+      checksPassed?: Record<string, unknown>[];
       resultUrl?: string | null;
       /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
       editing?: Record<string, unknown>;
@@ -2197,6 +2209,12 @@ export type AnnouncementsRecentResult = {
     attempts: number;
     /** The last attempt: number, at, outcome, code, words and mark. */
     lastAttempt?: Record<string, unknown> | null;
+    /** Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url. */
+    attemptLog?: Record<string, unknown>[];
+    /** What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged. */
+    cost?: Record<string, unknown> | null;
+    /** The checks the words passed, in the order they ran: name and words. */
+    checksPassed?: Record<string, unknown>[];
     resultUrl?: string | null;
     /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
     editing?: Record<string, unknown>;

@@ -38,6 +38,10 @@ import { StoryCardStars, useStoryCardSlots } from "./story-board-stars";
 import { StoryCardChecklist, useStoryChecklistSlots } from "./story-checklist-card";
 import { StoryCardSchedule, useStoryScheduleSlots } from "./story-schedule-card";
 import { StoryChecklistPanel } from "./story-checklist-panel";
+import { useStoryCardSlots as useStoryCardLineSlots } from "./story-card-slot";
+import { LOCALIZATIONS_SLOT_ATTRIBUTE, LOCALIZATIONS_SLOT_CLASS, StoryCardLocalizations, StoryLocalizationsPanel } from "./story-localizations";
+import { useStoryLocalizations } from "./use-story-localizations";
+import { contentItemStageLabel } from "../lib/content-item-lifecycle";
 import { useStoryStars } from "./use-story-stars";
 import { NewsroomAssignmentDetail } from "./newsroom-assignment-detail";
 import { NewsroomOpsShell, NewsroomOpsStatusBanner } from "./newsroom-ops-shell";
@@ -97,6 +101,7 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
   const storyCardSlots = useStoryCardSlots(boardBodyRef, allowed && subject !== "assignment");
   const storyChecklistSlots = useStoryChecklistSlots(boardBodyRef, allowed && subject !== "assignment");
   const storyScheduleSlots = useStoryScheduleSlots(boardBodyRef, allowed && subject !== "assignment");
+  const storyLocalizationSlots = useStoryCardLineSlots(boardBodyRef, allowed && subject !== "assignment", LOCALIZATIONS_SLOT_ATTRIBUTE, LOCALIZATIONS_SLOT_CLASS);
   const [typeFilter, setTypeFilter] = useState<string | null>("all");
   const showsContentItems = subject !== "assignment";
   const contentItemColumnKeyPrefix = `${contentItemBoardType()}/`;
@@ -137,7 +142,7 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
       if (generation.current === request) setSupportingRecordsError(reason instanceof Error ? reason.message : "Could not load newsroom records.");
     }).finally(() => { if (generation.current === request) setSupportingRecordsLoading(false); });
     // One timer for the whole board, paused while the tab is hidden; the user's own actions refresh through refreshBoardNowRef.
-    const refresher = startBoardRefresh({ refresh: () => Promise.all([refreshSupportingRecordsRef.current(), subject === "assignment" ? undefined : pagedRefreshRef.current()]) });
+    const refresher = startBoardRefresh({ refresh: () => Promise.all([refreshSupportingRecordsRef.current(), subject === "assignment" ? undefined : pagedRefreshRef.current(), subject === "assignment" ? undefined : refreshLocalizationsRef.current()]) });
     refreshBoardNowRef.current = refresher.refreshNow;
     return () => { generation.current = request + 1; refresher.stop(); refreshBoardNowRef.current = () => undefined; };
   }, [allowed, subject]);
@@ -153,6 +158,10 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
     const versionsOnDesk = pagedContentItems.versions.filter(version => deskId && deskContainsContentItem(version, deskId));
     return [...projectContentItemBoard({ contentItemVersions: versionsOnDesk, assignments: assignments.filter(assignment => deskId && deskContainsAssignment(assignment, deskId)) }), ...deskAssignmentIssues];
   }, [assignmentBoardIssues, assignments, deskAssignmentIssues, deskId, pagedContentItems.versions, subject]);
+  const shownLanguageGroups = useMemo(() => issues.flatMap(shown => shown.kind === "contentItem" && shown.languageGroupKey ? [shown.languageGroupKey] : []), [issues]);
+  const storyLocalizations = useStoryLocalizations(shownLanguageGroups, allowed && showsContentItems);
+  const refreshLocalizationsRef = useRef(storyLocalizations.refresh);
+  refreshLocalizationsRef.current = storyLocalizations.refresh;
   const loading = supportingRecordsLoading || (showsContentItems && pagedContentItems.loading);
   const error = supportingRecordsError ?? (showsContentItems ? pagedContentItems.error : null);
   const config = useMemo(() => subject === "contentItem" ? contentItemBoardConfig(issues) : subject === "desk" ? deskBoardConfig(issues) : assignmentBoardConfig(issues), [issues, subject]);
@@ -202,11 +211,13 @@ export function NewsroomBoardView({ subject, deskId }: { subject: NewsroomBoardS
         {subject !== "assignment" ? <StoryCardStars issues={issues} slots={storyCardSlots} controller={storyStars} /> : null}
         {subject !== "assignment" ? <StoryCardChecklist issues={issues} slots={storyChecklistSlots} /> : null}
         {subject !== "assignment" ? <StoryCardSchedule issues={issues} slots={storyScheduleSlots} /> : null}
+        {subject !== "assignment" ? <StoryCardLocalizations issues={issues} slots={storyLocalizationSlots} localizations={storyLocalizations} /> : null}
         {issue && <IssueDetailPanel issue={issue} onClose={() => setSelected(null)} fields={[]}>
           {issue.kind === "contentItem"
             ? <>
               <NewsroomArticleEditor key={issue.id} articleId={issue.versionId ?? ""} demo={isLocalPreviewEnabled()} embedded starsController={storyStars} onScheduleChanged={() => refreshBoardNowRef.current()} onUnsavedChangesChange={rememberWhetherOpenStoryHasUnsavedChanges} />
               <StoryChecklistPanel key={`checklist-${issue.id}`} lineageId={issue.nativeId} storyIssueId={issue.id} claims={issue.claims} onChanged={() => refreshBoardNowRef.current()} />
+              <StoryLocalizationsPanel key={`localizations-${issue.id}`} issue={issue} localizations={storyLocalizations} stageLabel={stage => contentItemStageLabel(stage, getContentItemStageDefinitions())} />
               <Link className="organizer-header-button" href={getNewsroomNavHref(issue.href)}>Open full page</Link>
             </>
             : (() => {

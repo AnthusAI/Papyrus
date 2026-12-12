@@ -65,13 +65,17 @@ def installed_python() -> dict[str, str]:
 
 
 def python_mismatches(lock_text: str, installed: dict[str, str]) -> list[Mismatch]:
-    found = []
+    """A package the lock lists at several versions (poetry does, for different markers and extras) matches when the installed version is any of them:
+    poetry installs exactly one, and the same `poetry install` is what CI runs."""
+    wanted: dict[str, tuple[str, list[str]]] = {}
     for package in tomllib.loads(lock_text).get("package", []):
-        if not wanted_in_ci(package):
-            continue
-        have = installed.get(canonical(package["name"]), "")
-        if have != package["version"]:
-            found.append(Mismatch("python", ".", package["name"], have, package["version"]))
+        if wanted_in_ci(package):
+            wanted.setdefault(canonical(package["name"]), (package["name"], []))[1].append(package["version"])
+    found = []
+    for key, (name, versions) in wanted.items():
+        have = installed.get(key, "")
+        if have not in versions:
+            found.append(Mismatch("python", ".", name, have, " or ".join(versions)))
     return sorted(found, key=lambda m: m.package.lower())
 
 

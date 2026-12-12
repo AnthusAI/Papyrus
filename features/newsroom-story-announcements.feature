@@ -33,6 +33,15 @@ Feature: A Story shows where it was announced
     Then the drawer should show the Announcement "Correction" with 1 line, one for each Delivery
     And in that drawer Announcement the "X" line should say "Outcome unknown" with an icon
 
+  Scenario: Every attempt keeps its time and the provider's message, with the cost and the checks passed
+    Given I open the Story "lighthouse keepers" in the drawer at 1440 by 1000
+    Then a Delivery line should list 3 attempts, each with its time
+    And attempt 1 of that line should quote the provider's message "rate limit: try again in 1 hour"
+    And attempt 2 of that line should quote the provider's message "X refused the post: duplicate content"
+    And that line should show its cost "Cost $0.20" with an icon
+    And that line should list the checks it passed "Fits X"
+    And that line should list the checks it passed "Every claim is in the Story"
+
   Scenario: The drawer's lines use icons with words, flat fills and no borders, and fit a phone
     Given I open the Story "lighthouse keepers" in the drawer at 375 by 812
     Then every state in the drawer should be an icon together with words
