@@ -23,6 +23,11 @@ from dataclasses import dataclass
 from typing import Callable
 
 CHECKS = ("ts", "python")
+#: The status name each check is posted under. `gate` is the real name the rulesets require; `shadow` is what the worker posts while hosted CI
+#: still gates (PPY-b02495): the same results under names no ruleset requires, so they can be compared with the hosted checks first.
+GATE_NAMES = {"ts": "ts", "python": "python"}
+SHADOW_NAMES = {"ts": "ts (local, shadow)", "python": "python (local, shadow)"}
+MODES = {"shadow": SHADOW_NAMES, "gate": GATE_NAMES}
 FINAL = frozenset({"success", "failure", "error"})
 DESCRIPTION_LIMIT = 140
 
@@ -111,17 +116,17 @@ def current_statuses(github, sha: str) -> dict[str, dict]:
     return {s["context"]: s for s in github.get(f"commits/{sha}/status").get("statuses", [])}
 
 
-def is_finished(statuses: dict[str, dict]) -> bool:
-    return all(statuses.get(check, {}).get("state") in FINAL for check in CHECKS)
+def is_finished(statuses: dict[str, dict], names: dict[str, str] = GATE_NAMES) -> bool:
+    return all(statuses.get(names[check], {}).get("state") in FINAL for check in CHECKS)
 
 
 def order(prs: list[PullRequest]) -> list[PullRequest]:
     return sorted(prs, key=lambda pr: (0 if pr.base_ref == "main" else 1, pr.updated_at, pr.number))
 
 
-def queue(github, repo: str) -> list[PullRequest]:
+def queue(github, repo: str, names: dict[str, str] = GATE_NAMES) -> list[PullRequest]:
     """Pull requests of this repository that still need a result for their head commit, in the order they run."""
-    waiting = [pr for pr in same_repository(pull_requests(github), repo) if not pr.draft and not is_finished(current_statuses(github, pr.head_sha))]
+    waiting = [pr for pr in same_repository(pull_requests(github), repo) if not pr.draft and not is_finished(current_statuses(github, pr.head_sha), names)]
     return order(waiting)
 
 
@@ -129,10 +134,10 @@ def pending_description(position: int, total: int) -> str:
     return f"queued: position {position} of {total}; the suite runs on our own hardware, one pull request at a time"[:DESCRIPTION_LIMIT]
 
 
-def mark_pending(github, repo: str, only: int | None = None, pending_text: Callable[[int, int], str] = pending_description) -> list[tuple[int, int]]:
+def mark_pending(github, repo: str, only: int | None = None, pending_text: Callable[[int, int], str] = pending_description, names: dict[str, str] = GATE_NAMES) -> list[tuple[int, int]]:
     """Post pending `ts` and `python` with the queue position on every waiting pull request (or only one). A status is posted only when its text
     would change, so a poll every minute does not flood the pull request. Returns (pull request, position) for each one marked."""
-    waiting = queue(github, repo)
+    waiting = queue(github, repo, names)
     marked = []
     for position, pr in enumerate(waiting, start=1):
         if only is not None and pr.number != only:
@@ -140,9 +145,10 @@ def mark_pending(github, repo: str, only: int | None = None, pending_text: Calla
         text = pending_text(position, len(waiting))
         have = current_statuses(github, pr.head_sha)
         for check in CHECKS:
-            if have.get(check, {}).get("state") == "pending" and have[check].get("description") == text:
+            name = names[check]
+            if have.get(name, {}).get("state") == "pending" and have[name].get("description") == text:
                 continue
-            github.send("POST", f"statuses/{pr.head_sha}", state="pending", context=check, description=text)
+            github.send("POST", f"statuses/{pr.head_sha}", state="pending", context=name, description=text)
         marked.append((pr.number, position))
     return marked
 
@@ -156,23 +162,25 @@ def main() -> int:
     parser.add_argument("command", choices=["status", "mark", "enqueue"])
     parser.add_argument("pr", nargs="?", type=int)
     parser.add_argument("--repo", help="OWNER/NAME; default the repository gh sees")
+    parser.add_argument("--mode", choices=sorted(MODES), default="shadow", help="which status names: shadow (not required) or gate (ts and python)")
     options = parser.parse_args()
     repo = options.repo or current_repository()
     github = GitHub(repo)
+    names = MODES[options.mode]
     if options.command == "enqueue":
         if options.pr is None:
             parser.error("enqueue needs a pull request number")
-        marked = mark_pending(github, repo, only=options.pr)
+        marked = mark_pending(github, repo, only=options.pr, names=names)
         if not marked:
             print(f"#{options.pr} is not waiting: it already has a result for its head commit, or it is not a pull request from this repository.")
             return 1
         print(f"#{options.pr} is queued at position {marked[0][1]}. The suite runs on the machine in use for coding; nothing runs in this session.")
         return 0
     if options.command == "mark":
-        for number, position in mark_pending(github, repo):
+        for number, position in mark_pending(github, repo, names=names):
             print(f"#{number} pending, position {position}")
         return 0
-    for position, pr in enumerate(queue(github, repo), start=1):
+    for position, pr in enumerate(queue(github, repo, names), start=1):
         print(f"{position}. #{pr.number} into {pr.base_ref}, updated {pr.updated_at}")
     return 0
 

@@ -12,9 +12,12 @@ commit in a clean worktree, at background priority; post the statuses; release t
 the run if the lease was taken over or the pull request got a newer push (except a pull request into main, which finishes: board-only pushes to
 develop land every few minutes and each used to cancel the release run, PPY-173f00; the next poll then finds the same code tree already tested).
 
+Shadow mode (the default, PPY-b02495): the statuses are named `ts (local, shadow)` and `python (local, shadow)` (ci_queue.SHADOW_NAMES), which no ruleset requires, and the queue is
+the pull requests without those; `scripts/ci-shadow-compare` compares them with the hosted results. `--mode gate` posts the required `ts` and `python`.
+
 Never fetches or runs a fork's code. A run that cannot even start is posted as failure with the reason, never skipped.
 
-Usage:  scripts/ci-worker [--once] [--interval 60] [--repo OWNER/NAME]
+Usage:  scripts/ci-worker [--once] [--interval 60] [--repo OWNER/NAME] [--mode shadow|gate]
 """
 from __future__ import annotations
 
@@ -50,7 +53,7 @@ def suite_command(cores: int, which: Callable[[str], str | None] = shutil.which)
     return prefix, {"CI_LOCAL_SCALE_TO_CORES": str(cores)}
 
 
-def earlier_success(github, repo: str, tree: str, pr: PullRequest, tree_of_head: Callable[[str], str | None] = lambda sha: None) -> dict | None:
+def earlier_success(github, repo: str, tree: str, pr: PullRequest, names: dict[str, str] = ci_queue.GATE_NAMES) -> dict | None:
     """A commit whose `ts` and `python` are both success for this code tree: the places the same tree turns up (the pull request's own commits, other
     open pull requests' heads, the newest commits of develop and main). Their status descriptions carry the tree (ci_status.statuses)."""
     candidates: list[str] = [c["sha"] for c in github.get_all(f"pulls/{pr.number}/commits")]
@@ -63,8 +66,8 @@ def earlier_success(github, repo: str, tree: str, pr: PullRequest, tree_of_head:
             continue
         seen.add(sha)
         statuses = ci_queue.current_statuses(github, sha)
-        if all(statuses.get(check, {}).get("state") == "success" and f"tree {tree}" in statuses[check].get("description", "") for check in ci_queue.CHECKS):
-            return {"sha": sha, "description": statuses["ts"]["description"]}
+        if all(statuses.get(names[check], {}).get("state") == "success" and f"tree {tree}" in statuses[names[check]].get("description", "") for check in ci_queue.CHECKS):
+            return {"sha": sha, "description": statuses[names["ts"]]["description"]}
     return None
 
 
@@ -106,17 +109,18 @@ class SuiteRunner:
 
 
 class Worker:
-    def __init__(self, github, repo: str, runner, lease: Lease, tree_of: Callable[[str], str] | None = None, now: Callable[[], float] = time.time) -> None:
-        self.github, self.repo, self.runner, self.lease, self.now = github, repo, runner, lease, now
+    def __init__(self, github, repo: str, runner, lease: Lease, tree_of: Callable[[str], str] | None = None, now: Callable[[], float] = time.time,
+                 names: dict[str, str] = ci_queue.GATE_NAMES) -> None:
+        self.github, self.repo, self.runner, self.lease, self.now, self.names = github, repo, runner, lease, now, names
         self.tree_of = tree_of or (lambda sha: reuse_green_tests.commit_tree(repo, sha))
 
     def _post(self, sha: str, state: str, description: str) -> None:
         for check in ci_queue.CHECKS:
-            self.github.send("POST", f"statuses/{sha}", state=state, context=check, description=description[:ci_status.DESCRIPTION_LIMIT])
+            self.github.send("POST", f"statuses/{sha}", state=state, context=self.names[check], description=description[:ci_status.DESCRIPTION_LIMIT])
 
     def poll_once(self) -> str:
-        waiting = ci_queue.queue(self.github, self.repo)
-        ci_queue.mark_pending(self.github, self.repo)
+        waiting = ci_queue.queue(self.github, self.repo, self.names)
+        ci_queue.mark_pending(self.github, self.repo, names=self.names)
         if not waiting:
             return "idle: nothing is waiting"
         if not self.lease.acquire(waiting[0].head_sha):
@@ -125,7 +129,7 @@ class Worker:
             outcome = self._run_first(waiting)
         finally:
             self.lease.release()
-        ci_queue.mark_pending(self.github, self.repo)  # the ones still waiting move up
+        ci_queue.mark_pending(self.github, self.repo, names=self.names)  # the ones still waiting move up
         return outcome
 
     def _run_first(self, waiting: list[PullRequest]) -> str:
@@ -135,7 +139,7 @@ class Worker:
                 self._post(pr.head_sha, "pending", "waiting for GitHub's test merge commit (a conflict with the base, or not computed yet)")
                 continue
             tree = self.tree_of(pr.merge_sha)
-            found = earlier_success(self.github, self.repo, tree, pr)
+            found = earlier_success(self.github, self.repo, tree, pr, self.names)
             if found:
                 self._post(pr.head_sha, "success", f"same code as an earlier success; tree {tree}")
                 return f"reused: #{pr.number} has the same code tree as {found['sha'][:7]}"
@@ -166,10 +170,10 @@ class Worker:
             self._post(pr.head_sha, "failure", f"the suite could not run: {why}")
             return f"failed #{pr.number}: {why}"
         posted, left_out = ci_status.post_all(self.repo, pr.head_sha, report, post=lambda repo, sha, status: self.github.send(
-            "POST", f"statuses/{sha}", state=status.state, context=status.context, description=status.description))
+            "POST", f"statuses/{sha}", state=status.state, context=self.names[status.context], description=status.description))
         for reason in left_out:  # a check with a missing group is never green: say so
             self._post(pr.head_sha, "failure", f"the run left out groups: {reason}")
-        return f"ran #{pr.number}: " + ", ".join(f"{s.context} {s.state}" for s in posted)
+        return f"ran #{pr.number}: " + ", ".join(f"{self.names[s.context]} {s.state}" for s in posted)
 
 
 def main() -> int:
@@ -177,15 +181,17 @@ def main() -> int:
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--interval", type=int, default=60)
     parser.add_argument("--repo")
+    parser.add_argument("--mode", choices=sorted(ci_queue.MODES), default="shadow",
+                        help="shadow (default): post `ts (local, shadow)` and `python (local, shadow)` beside the hosted checks; gate: post the required `ts` and `python`")
     options = parser.parse_args()
     repo = options.repo or ci_queue.current_repository()
     problems = subprocess.run([sys.executable, str(REPO_ROOT / "scripts" / "ci-local"), "--doctor"], capture_output=True, text=True)
     if problems.returncode != 0:
         sys.exit("ci-worker cannot start:\n" + problems.stdout + problems.stderr)
     github = ci_queue.GitHub(repo)
-    worker = Worker(github, repo, SuiteRunner(repo), Lease(github))
+    worker = Worker(github, repo, SuiteRunner(repo), Lease(github), names=ci_queue.MODES[options.mode])
     cores = os.cpu_count() or 1
-    print(f"ci-worker: {repo}, {cores} cores, holder {worker.lease.holder}, polling every {options.interval}s", flush=True)
+    print(f"ci-worker: {repo}, {cores} cores, holder {worker.lease.holder}, polling every {options.interval}s, mode {options.mode}", flush=True)
     while True:
         print(time.strftime("%H:%M:%S"), worker.poll_once(), flush=True)
         if options.once:
