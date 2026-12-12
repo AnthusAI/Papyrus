@@ -209,7 +209,7 @@ PUBLISHED_MEDIA_ASSET_FIELDS = (
     "id sourceMediaAssetId tenantId publishedItemId sourceItemId itemLineageId type role sortKey storagePath externalUrl alt "
     "caption credit width height aspectRatio focalX focalY minHeight preferredHeight maxHeight crop wrapsText metadata"
 )
-PUBLIC_ID_CLAIM_FIELDS = "id tenantId publicId languageGroupId itemLineageId claimedAt"
+PUBLIC_ID_CLAIM_FIELDS = "id tenantId publicId languageGroupId itemLineageId claimedAt legacyPaths"
 ITEM_TAG_FIELDS = "id itemId tagId itemType itemStatus tagSlug publishedAt"
 TAG_FIELDS = "id slug label type description"
 SEMANTIC_NODE_FIELDS = (
@@ -854,7 +854,7 @@ LIST_INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     "itemsByStageForList": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "sortKey": "updatedAt", "fields": LIST_STORY_ROW_FIELDS},
     "itemsByTypeStatusForList": {"field": "listItemsByTypeStatusAndPublishedAt", "partitionKey": "typeStatus", "sortKey": "publishedAt", "fields": LIST_STORY_ROW_FIELDS},
     "referencesByNewsroomFeedForList": {"field": "listReferencesByNewsroomFeedAndCreatedAt", "partitionKey": "newsroomFeedKey", "sortKey": "createdAt", "fields": LIST_REFERENCE_ROW_FIELDS},
-    "referencesByCurationStatusKeyForList": {"field": "listReferencesByCurationStatusKeyAndUpdatedAt", "partitionKey": "curationStatusKey", "sortKey": "updatedAt",
+    "referencesByCurationStatusKeyForList": {"field": "listReferencesByCurationStatusKeyAndUpdatedAt", "partitionKey": "curationStatusKey", "sortKey": "curationStatusUpdatedAt",
                                             "fields": LIST_REFERENCE_ROW_FIELDS},
     "referencesByFeedStateAndPredictionForList": {"field": "listReferencesByFeedStateAndPrediction", "partitionKey": "feedStateKey", "sortKey": "predictionSortKey",
                                                   "fields": LIST_REFERENCE_ROW_FIELDS},

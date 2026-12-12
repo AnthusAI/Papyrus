@@ -273,12 +273,20 @@ def save_story_version(
     else:
         client.create_record("Item", compact_dict(record))
         for row in (media_rows(record_id) if media_rows else []):
-            client.upsert("MediaAsset", media_change(row))
+            client.upsert("MediaAsset", version_media_row(media_change(row), record))
         _carry_media_forward(client, record_id, envelope, fields.front_matter_yaml, versions)
         for row in versions:
             if row.get("versionState") == "current" or row["id"] == latest["id"]:
                 client.update_record("Item", superseding_update(row))
     return record
+
+
+def version_media_row(row: dict[str, Any], version: dict[str, Any]) -> dict[str, Any]:
+    """A version's ``MediaAsset`` row belongs to that version's tenant. The new version takes its ``tenantId`` from its predecessor, so a client
+    with no tenant scope still writes a tenant's Item; its picture rows must carry the same tenant, or the story history, which reads only a
+    version's own tenant's rows, shows the picture as unavailable (PPY-716252). A tenant client stamps the same value again."""
+    tenant = version.get("tenantId")
+    return {**row, "tenantId": tenant} if tenant else row
 
 
 def superseding_update(row: dict[str, Any]) -> dict[str, Any]:
@@ -293,7 +301,8 @@ def superseding_update(row: dict[str, Any]) -> dict[str, Any]:
 
 def referenced_media_paths(envelope: dict[str, Any], front_matter_yaml: str | None) -> list[str]:
     """The stored pictures a version names, in order: each body image's ``src`` and ``srcDark`` and each picture the front matter names
-    (``image``, ``cover``, ``thumbnail``, ``ogImage`` and their Night ``...Dark`` twins). Remote addresses are not stored assets."""
+    (``image``, ``cover``, ``thumbnail``, ``ogImage`` and their Night ``...Dark`` twins). Remote addresses are not stored assets, and neither is a rendition
+    (``assets/responsive/...``), which the renditions function makes from a stored picture."""
     from .projection.stored import FRONT_MATTER_IMAGE_KEYS, parse_front_matter
     from .story_illustration import normalize_path
 
@@ -303,7 +312,7 @@ def referenced_media_paths(envelope: dict[str, Any], front_matter_yaml: str | No
     paths: list[str] = []
     for value in named:
         path = normalize_path(value) if isinstance(value, str) else ""
-        if path and "://" not in path and path not in paths:
+        if path and "://" not in path and not path.startswith("assets/responsive/") and path not in paths:
             paths.append(path)
     return paths
 
@@ -343,7 +352,7 @@ def carried_media_rows(client, new_item_id: str, envelope: dict[str, Any], front
             row = {k: v for k, v in _without_server_fields(by_src[src]).items()}
             row["id"] = media_id_for(new_item_id, src)
             row["itemId"] = new_item_id
-            rows.append(media_change(row))
+            rows.append(version_media_row(media_change(row), version))   # the Story's versions share one tenant
             pending.remove(src)
     return rows, pending
 
@@ -353,6 +362,20 @@ def _carry_media_forward(client, new_item_id: str, envelope: dict[str, Any], fro
     rows, _ = carried_media_rows(client, new_item_id, envelope, front_matter_yaml, earlier_versions)
     for row in rows:
         client.upsert("MediaAsset", row)
+
+
+def with_claimed_public_id(client, item: dict[str, Any], now: str) -> dict[str, Any]:
+    """A new Story's first row, after its public id is claimed (``public_id_claims.claim_new_story``): unchanged, or with ``metadata.publicId`` pinned when
+    the computed id was another Story's. Called before the row is written, by every path that makes a Story from nothing."""
+    from .public_id_claims import claim_new_story
+    from .story_public_id import PUBLIC_ID_KEY
+
+    metadata = item.get("metadata")
+    metadata = json.loads(metadata) if isinstance(metadata, str) and metadata.strip() else dict(metadata or {}) if isinstance(metadata, dict) else {}
+    pinned = claim_new_story(client, item, metadata, now=now)
+    if not pinned:
+        return item
+    return {**item, "metadata": to_aws_json({**metadata, PUBLIC_ID_KEY: pinned})}
 
 
 def create_story(client, *, title: str, section_key: str | None, stage: str = "idea", summary: str | None = None,
@@ -377,6 +400,7 @@ def create_story(client, *, title: str, section_key: str | None, stage: str = "i
         lineage_id=lineage_id, title=title, summary=summary or title, section_key=section_key, stage=stage, actor_label=actor, now=now,
         item_type=item_type,
     )
+    item = with_claimed_public_id(client, item, now)
     apply_record_changes(client, build_record_changes(client, [{"modelName": "Item", "expected": item}]))
     from .story_checklist import ensure_for_new_story
 

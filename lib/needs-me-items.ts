@@ -21,6 +21,7 @@
  *                      proposal
  */
 import type { ReferenceRecord } from "./category-repository";
+import { storyNewsroomPath } from "./story-newsroom-address";
 import { getNewsroomNavHref } from "./newsroom-nav";
 import type { MonitoringEmailSummary } from "./monitoring-overview";
 import { buildNotificationItems, requestSource, type RequestItem } from "./notification-feed";
@@ -181,7 +182,7 @@ export function ideaBatchItem(item: RequestItem, context: { titles: Readonly<Rec
   const { request } = item;
   const ideas = ideaIdsOf(request).map((id) => ({
     id, title: context.titles[id] ?? request.links.find((link) => link.id === id)?.label ?? id, stage: context.stages[id] ?? null,
-    href: getNewsroomNavHref(`/newsroom/articles/${encodeURIComponent(id)}`, context.demo),
+    href: getNewsroomNavHref(storyNewsroomPath({ lineageId: id }), context.demo),   // an idea link names the Story's lineage
   }));
   return {
     type: "idea_batch",

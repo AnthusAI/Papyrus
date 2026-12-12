@@ -65,13 +65,22 @@ Feature: Every automation carries its site's tenant, and rows written without on
     And each stamped row's other fields are as they were
 
   Scenario: A row whose updatedAt is part of a composite index key is stamped with the whole key
-    Assignment sorts its assignee index by status and updatedAt together; the resolver refuses a write that names one part without the other.
+    The resolver refuses a write that names one field of any composite index sort key without the others. Assignment sorts by status and
+    updatedAt, by status and createdAt, and by priority and createdAt, so a stamp that keeps updatedAt sends status, createdAt and priority
+    back as well (the second Distinctive stamp, on 6.7.2, failed on status#createdAt).
     Given the site holds the assignment "a-1" written without a tenant, status "open", last updated at "2026-10-21T01:10:55.647Z"
     When the backfill runs for the tenant "machines-on-machines" with --apply
     Then the site refused no write
     And the Assignment row "a-1" now names the tenant "machines-on-machines" and still says it was last updated at "2026-10-21T01:10:55.647Z"
     And the stored assignment "a-1" still has the status "open"
     And each stamped row's other fields are as they were
+
+  Scenario: A row whose composite key partner is empty is listed, not written
+    A stamp of such a row would either be refused or write a broken index key, so it is left and named in the report.
+    Given the site holds the assignment "a-2" written without a tenant, status "open", with no priority
+    When the backfill runs for the tenant "machines-on-machines" with --apply
+    Then no write was sent
+    And the report lists the Assignment row "a-2" as unwritable for want of "priority"
 
   Scenario: A procedure run, whose model once left updatedAt implicit, keeps its time too
     Only a declared updatedAt is in a model's update input. Every model the stamp writes declares it now, so no stamp moves a row's time.

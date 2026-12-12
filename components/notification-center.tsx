@@ -5,7 +5,7 @@ import type { ReferenceAttachmentRecord, ReferenceRecord } from "../lib/category
 import type { EmailDecisionResult, MonitoringEmailDetails, MonitoringEmailSummary } from "../lib/monitoring-overview";
 import type { ReviewLoad } from "../lib/review-client";
 import { recentDecisions } from "../lib/notification-feed";
-import { answerReasonUpdate, answerUpdate, applyReviewUpdate, cyclotronAutoDecided, ideaIdsOf, isIdeaBatch, type AnswerInput, type ReviewRequest } from "../lib/review-requests";
+import { answerReasonUpdate, answerUpdate, applyReviewUpdate, cyclotronAutoDecided, ideaIdsOf, isIdeaBatch, publishGateAction, type AnswerInput, type ReviewRequest } from "../lib/review-requests";
 import type { RelevanceDecisionView } from "../lib/relevance-decisions";
 import { learnConfidenceThreshold, shapingThisWeek } from "../lib/needs-me-ranking";
 import { buildNeedsMeItems, type LinkDecision } from "../lib/needs-me-items";
@@ -53,6 +53,8 @@ export type NotificationApi = {
   setStoryStars: (itemId: string, stars: number) => Promise<void>;
   /** Saves a row answer or the dismissal of the rating agent's daily review (`ratingRowUpdate`, `ratingDismissUpdate`). Returns the saved request. */
   saveRatingReview: (request: ReviewRequest, update: Record<string, unknown>) => Promise<ReviewRequest>;
+  /** Carries out a person's approval of a publish-gate request: publishes (or takes down) the very version it names (`publishGateAction`). Optional: without it an approval only records the answer. */
+  applyPublishApproval?: (request: ReviewRequest) => Promise<void>;
   /** Email submissions held for review (Monitoring's own read). Optional: a site without monitoring has none. */
   loadHeldEmails?: () => Promise<MonitoringEmailSummary[]>;
   loadEmail?: (receiptId: string) => Promise<MonitoringEmailDetails>;
@@ -75,6 +77,13 @@ const liveApi: NotificationApi = {
   markReviewRead: async (userKey, requestId) => (await import("../lib/review-client")).markReviewRead(userKey, requestId),
   setStoryStars: async (itemId, stars) => (await import("../lib/newsroom-articles")).setItemStars(itemId, stars),
   saveRatingReview: async (request, update) => (await import("../lib/review-client")).saveRatingReview(request, update),
+  applyPublishApproval: async (request) => {
+    const action = publishGateAction(request);
+    if (!action) return;
+    const client = await import("../lib/content-actions-client");
+    if (action.kind === "unpublish") await client.unpublishItem(action.versionId, request.id);
+    else await client.publishItem(action.versionId, request.id);
+  },
   loadHeldEmails: async () => {
     const { loadMonitoringPage } = await import("../lib/monitoring-client");
     const rows: MonitoringEmailSummary[] = [];
@@ -370,6 +379,16 @@ export function NotificationCenter({
     keep(request.id);
     setRequests((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)));
     await markRead(request.id);
+    // Approving a publish-gate request publishes that version (or takes it down) now, as this person: the answer alone would leave it waiting.
+    const action = input.decision === "approve" ? publishGateAction(saved) : null;
+    if (action && api.applyPublishApproval) {
+      try {
+        await api.applyPublishApproval(saved);
+      } catch (error) {
+        const why = error instanceof Error && error.message ? ` ${error.message}` : "";
+        throw new Error(`Approved, but the ${action.kind === "unpublish" ? "page was not taken down" : "version was not published"}.${why} Open the Story to ${action.kind} it.`);
+      }
+    }
   }, [actorLabel, api, keep, markRead]);
 
   /**

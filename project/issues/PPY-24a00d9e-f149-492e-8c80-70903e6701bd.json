@@ -29,10 +29,17 @@
       "text": "Merged to develop via #2481; ships next release. The safe fetch (images/safe_fetch.py) is the one PPY-f1e4c4 reuses.",
       "created_at": "2026-12-11T11:53:17.707630Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e5317426-db04-4f88-b7d6-9c74047f24d0",
+      "author": "home",
+      "text": "Live verification 2026-12-11 on Machines on Machines (CLI 6.12.0, sign-in only, AWS_PROFILE unset, agent provenance, throwaway draft): this command failed live because the image function had no tenant (PPY-5a22d9). Fix merged in PR #2523, not released. Re-verify on MoM after the next release; the code of this story is otherwise as specified and its specs pass.",
+      "created_at": "2026-12-11T22:44:55.410497Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:40:40.615599Z",
-  "updated_at": "2026-12-11T11:53:18.157365Z",
+  "updated_at": "2026-12-11T22:44:55.410865Z",
   "closed_at": "2026-12-11T11:53:18.157099Z",
   "right_now_summary": null,
   "right_now_updated_at": null,

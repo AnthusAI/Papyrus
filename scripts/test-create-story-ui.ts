@@ -95,7 +95,7 @@ const scenarios: Record<string, () => Promise<void>> = {
       assert.match(await card(page, "r0").locator("[data-create-story-note]").innerText(), /accepts this reference/i, "the button says it also accepts");
       await card(page, "r0").locator("[data-create-story-button]").click();
       await page.waitForFunction(() => ((window as unknown as { fixturePushed: string[] }).fixturePushed ?? []).length === 1);
-      assert.match((await pushed(page))[0]!, /\/newsroom\/articles\/demo-article-new-1/, "the Story opens in the article editor");
+      assert.match((await pushed(page))[0]!, /\/newsroom\/stories\/c1274287(?:$|\?)/, "the Story opens at its newsroom address (its public id)");
       assert.deepEqual(await votes(page), [{ referenceId: "r0-v1", action: "accept", reason: null }], "the editor's Accept, no reason asked");
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
@@ -176,7 +176,7 @@ const scenarios: Record<string, () => Promise<void>> = {
       assert.equal(await card(page, "r0").locator("[data-create-story] select, [role=dialog]").count(), 0);
       await card(page, "r0").locator("[data-create-story-button]").click();
       await page.waitForFunction(() => ((window as unknown as { fixturePushed: string[] }).fixturePushed ?? []).length === 1);
-      assert.match((await pushed(page))[0]!, /\/newsroom\/articles\/demo-article-new-1/, "the Story opens, where its type can be changed");
+      assert.match((await pushed(page))[0]!, /\/newsroom\/stories\/c1274287(?:$|\?)/, "the Story opens, where its type can be changed");
       assert.equal(await page.locator("[role=dialog]").count(), 0, "no dialog");
       for (const icon of await card(page, "r3").locator("[data-create-story] svg").all()) assert.ok(await icon.evaluate((svg) => [...svg.classList].some((name) => name.startsWith("lucide"))), "Lucide icons only");
       assert.deepEqual(errors, []);

@@ -17,9 +17,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "fca57edb-b80d-47b8-a960-bb24ad46e94f",
+      "author": "home",
+      "text": "Checked live 2026-12-11 ~6:30 PM ET (papyrus-production, read only): both alerts are built and deployed. papyrus-operator-deadman (HeartbeatDelivered, 3 x 15 min, missing = breaching) and composite papyrus-operator-ses-at-risk (bounce >= 5%, complaint >= 0.1%, send refused) are OK, each with AlarmActions and OKActions on papyrus-monitoring-alarms, whose email subscription is confirmed. HeartbeatDelivered = 1 every 15 minutes through 18:09 ET today. The ALARM and OK SNS emails were already seen on 2026-11-05/06 (the first-create breach). The template test counts exactly the two papyrus-operator- alarms on the topic (test_operator_alerts.py). Left to close: the drill in docs/operator-alerts.md (OperatorHeartbeatState DISABLED in infra/pipeline/stacks.json, release, see the dead-man email about 45 min later, revert, release, see OK). It needs two releases, so it waits for Ryan's say-so. Per-site freshness alarms that ride the operator path: PPY-2d24fe, PR #2551.",
+      "created_at": "2026-12-11T23:39:03.224088Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-04T17:10:44.829231Z",
-  "updated_at": "2026-11-04T17:10:46.170498Z",
+  "updated_at": "2026-12-11T23:39:03.225863Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

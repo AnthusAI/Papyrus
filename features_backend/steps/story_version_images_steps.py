@@ -1,7 +1,10 @@
-"""`papyrus stories save-revision --images` (features_backend/stories/story-version-images.feature).
+"""`papyrus stories save-revision-from-files --images` with sign-in only (features_backend/stories/story-version-images.feature), and the tenant site's pictures
+(features_backend/tenancy/tenant-story-images.feature).
 
-The authoring backend is the in-memory fake; S3 and Cognito are fakes behind `boto3.client`, so the real store and
-lane code runs. Nothing here reaches AWS.
+Every save runs the real command line (``grammar_cli``) as a signed-in editor against the bridge's site (``stories_bridge.SiteOverFake``): the site's data is the in-memory authoring
+fake, and beside it are the upload slots, the media bucket (``context.s3_objects``) and the image function behind ``imageWrite``, which runs ``image_service.handle`` over a
+DynamoDB transaction that checks the real conditions. The command line holds no AWS credentials: asking for an AWS client fails the scenario. The repair and renditions commands
+of the tenant feature still use the person's identity-pool access to the bucket, faked behind ``boto3.client``.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ import hashlib
 import io
 import json
 import os
+import shlex
 import sys
 import tempfile
 from pathlib import Path
@@ -33,11 +37,12 @@ from procedures.newsroom.tests.renditions_fixtures import LEGACY_IMAGE_SETTINGS,
 from papyrus_content.markus_import import media_id_for  # noqa: E402
 from papyrus_content.publishing import ItemFields, PublishError, publish_item, save_item  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402
-from stories_bridge import SiteOverFake, save_revision_from_files  # noqa: E402
+from stories_bridge import SiteOverFake, run_stories, save_revision_from_files  # noqa: E402
 
 LINEAGE = "story-hello"
 NOW = "2026-10-05T12:00:00Z"
 FRONT = "title: Hello\n"
+ME = "Edie Editor"
 POOL = "us-east-1:example-identity-pool"
 ID_TOKEN = "header.claims.id-token-of-the-signed-in-editor"
 ISSUER = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_example"
@@ -45,6 +50,8 @@ TEMP_CREDENTIALS = {"AccessKeyId": "ASIATEMP", "SecretKey": "temp-secret", "Sess
 
 
 class FakeS3:
+    """The media bucket as the repair and renditions commands reach it with the person's identity-pool access."""
+
     def __init__(self, credentials: dict | None):
         self.credentials = credentials
         self.puts: list[str] = []
@@ -91,13 +98,22 @@ class FakeIdentity:
         return {"Credentials": dict(TEMP_CREDENTIALS)}
 
 
-def write_png(path: Path, width: int, height: int) -> None:
+def write_png(path: Path, width: int, height: int, colour: tuple = (10, 20, 30)) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (width, height), (10, 20, 30)).save(path)
+    Image.new("RGB", (width, height), colour).save(path)
 
 
 def body_with(directive: str, n: int = 2) -> str:
     return f"Version {n}.\n\n{directive}\n"
+
+
+@given("I am signed in to the site as an editor, with no AWS credentials")
+def step_signed_in(context):
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("AWS_")}
+    patcher = mock.patch.dict(os.environ, environment, clear=True)
+    patcher.start()
+    context.add_cleanup(patcher.stop)
+    assert not [key for key in os.environ if key.startswith("AWS_")]
 
 
 @given('a story "{slug}" with a first draft')
@@ -118,9 +134,9 @@ def step_story(context, slug):
     context.s3_events = []
     context.s3_clients = []
     context.identity_record = {}
-    context.lane = "iam"
-    context.no_pool = False
     context.results = []
+    context.requires_dark = False
+    context.site = SiteOverFake(context.client, actor=ME, bucket=context.s3_objects, bucket_events=context.s3_events)
 
 
 @given("a folder of pictures")
@@ -132,7 +148,7 @@ def step_folder(context):
 @given('the folder holds "{first}" at {w1:d} by {h1:d} pixels and "{second}" at {w2:d} by {h2:d} pixels')
 def step_two_pictures(context, first, w1, h1, second, w2, h2):
     write_png(context.folder / first, w1, h1)
-    write_png(context.folder / second, w2, h2)
+    write_png(context.folder / second, w2, h2, (200, 210, 220))
 
 
 @given('the folder holds "{name}" at {width:d} by {height:d} pixels')
@@ -148,6 +164,30 @@ def step_huge(context, name):
 @given('the folder holds a file "{name}" with some text')
 def step_text_file(context, name):
     (context.folder / name).write_text("not a picture")
+
+
+@given("the folder holds cover.png, cover.dark.png, chart.png and chart.figure.json")
+def step_cover_and_figure(context):
+    write_png(context.folder / "cover.png", 800, 450)
+    write_png(context.folder / "cover.dark.png", 800, 450, (220, 220, 220))
+    write_png(context.folder / "chart.png", 800, 400, (40, 90, 140))
+    (context.folder / "chart.figure.json").write_text(json.dumps({"audience": "Readers", "shows": "The budget", "complements": "The text", "embeddedText": False, "textLabels": 0}))
+
+
+@given('the draft\'s front matter says "image: cover.png" and "imageDark: cover.dark.png" and its body has an image line for "chart.png"')
+def step_cover_draft(context):
+    context.front_text = "title: Hello\nimage: cover.png\nimageDark: cover.dark.png\n"
+    context.body_text = body_with('::image{src="chart.png" alt="A chart"}')
+
+
+@given("this site requires a dark picture for every figure")
+def step_requires_dark(context):
+    context.requires_dark = True
+
+
+@given('"{name}" is larger than the limit')
+def step_too_large(context, name):
+    (context.folder / name).write_bytes((context.folder / name).read_bytes()[:8] + b"\0" * (10 * 1024 * 1024 + 1))
 
 
 @given('the new text is an image line for "{name}"')
@@ -175,11 +215,6 @@ def step_front_pair(context, image, dark):
     context.front_text = f"title: Hello\nimage: {image}\nimageDark: {dark}\n"
 
 
-@given("the CLI uses the IAM lane")
-def step_iam(context):
-    context.lane = "iam"
-
-
 def fake_boto_client(context):
     def factory(service, **kwargs):
         if service == "cognito-identity":
@@ -195,28 +230,31 @@ def fake_boto_client(context):
     return factory
 
 
-def run_save(context) -> None:
-    import shlex
+def no_aws(service, **kwargs):
+    raise AssertionError(f"the signed-in command asked for an AWS {service} client")
 
-    extra = "--json"
+
+def run_save(context, *, json_output: bool = True, extra: str = "", version_id: str | None = None) -> None:
+    flags = "--json" if json_output else ""
     front_text = getattr(context, "front_text", None)
     if front_text is not None:
-        extra += f" --front-matter {shlex.quote(front_text)}"
-    environment = {"PAPYRUS_MEDIA_BUCKET": "media-bucket"}
+        flags += f" --front-matter {shlex.quote(front_text)}"
+    site = context.site
+    before = {"slots": site.slot_requests, "puts": len(site.puts)}
     patches = [
-        mock.patch.dict(os.environ, environment),
-        mock.patch("boto3.client", fake_boto_client(context)),
+        mock.patch("boto3.client", no_aws),
+        mock.patch("papyrus_content.figures.records.site_requires_dark_figures", lambda client: context.requires_dark),
         mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", lambda item_id, execute=None: {"itemId": item_id, "notChecked": "test"}),
-        mock.patch("papyrus_content.env.amplify_outputs_path", lambda: Path(context.tmp) / "no-amplify-outputs.json"),
     ]
     with contextlib.ExitStack() as stack:
         for patch in patches:
             stack.enter_context(patch)
-        site = getattr(context, "site", None)
-        if site is None or site.client is not context.client:
-            site = context.site = SiteOverFake(context.client)
-        ran = save_revision_from_files(site, LINEAGE, context.body_text, "pictures", images=str(context.folder), extra=extra)
-    context.results.append({"output": ran.out, "error": None if ran.status == 0 else ran.text})
+        ran = save_revision_from_files(site, LINEAGE, context.body_text, "pictures", images=str(context.folder), extra=f"{flags} {extra}".strip(), version_id=version_id)
+    answer = None
+    if json_output and ran.status == 0:
+        answer = json.loads(ran.out)["result"]
+    context.results.append({"output": ran.out, "error": None if ran.status == 0 else ran.text, "answer": answer,
+                            "slots": site.slot_requests - before["slots"], "puts": len(site.puts) - before["puts"]})
     context.result = context.results[-1]
 
 
@@ -226,12 +264,9 @@ def step_save(context):
 
 
 @when("the save of the folder of pictures is planned")
+@when("I save with --dry-run")
 def step_plan(context):
-    from papyrus_content.story_images import plan_lines, plan_story_images, existing_assets
-
-    plan = plan_story_images(context.body_text, Path(context.folder), slug=context.slug, existing=existing_assets([]), front_matter=FRONT)
-    context.result = {"output": "\n".join(plan_lines(plan, f"{LINEAGE}-v2")), "error": None}
-    context.planned = plan
+    run_save(context, json_output=False, extra="--dry-run")
 
 
 @when("the story is saved again with the same text and the same folder")
@@ -239,8 +274,25 @@ def step_save_again(context):
     run_save(context)
 
 
+@when("I save with a version id that is no longer current")
+def step_save_stale(context):
+    run_save(context, version_id=f"{LINEAGE}-v0")
+
+
+@when("I run the same command twice")
+def step_twice(context):
+    run_save(context)
+    run_save(context)
+
+
+@when('I run "papyrus stories save-revision-from-files --help"')
+def step_help(context):
+    ran = run_stories(context.site, "stories save-revision-from-files --help")
+    context.help_text = ran.text
+
+
 def versions(context):
-    return sorted((row for row in context.client.tables["Item"].values() if row.get("type") != "sub-task"), key=lambda row: int(row["versionNumber"]))   # the Story's versions, not its checklist steps
+    return sorted((row for row in context.client.tables["Item"].values() if row.get("lineageId") == LINEAGE), key=lambda row: int(row["versionNumber"]))
 
 
 def new_version(context):
@@ -255,10 +307,17 @@ def src_paths(rows):
     return sorted(json.loads(row["metadata"])["srcPath"] for row in rows)
 
 
+def saved_text(context) -> tuple[str, dict]:
+    import yaml
+
+    row = new_version(context)
+    return row["bodyMarkus"], yaml.safe_load(json.loads(row["metadata"])["frontMatterYaml"]) or {}
+
+
 @then("the save succeeds")
 def step_succeeds(context):
     assert context.result["error"] is None, context.result["error"]
-    assert '"versionId"' in context.result["output"], context.result["output"]
+    assert context.result["answer"]["versionId"] == new_version(context)["id"], context.result["output"]
 
 
 @then("the second save succeeds")
@@ -282,13 +341,13 @@ def step_text_no_dark(context, src):
 @given("the story's address becomes \"{slug}\"")
 @when("the story's address becomes \"{slug}\"")
 def step_address(context, slug):
-    for row in [row for row in context.client.tables["Item"].values() if row.get("type") != "sub-task"]:
+    for row in versions(context):
         context.client.update_record("Item", {"id": row["id"], "slug": slug})
 
 
 @when('the picture "{name}" is replaced by a different one at {width:d} by {height:d} pixels')
 def step_replace_picture(context, name, width, height):
-    write_png(context.folder / name, width, height)
+    write_png(context.folder / name, width, height, (90, 60, 30))
 
 
 @then('the saved text has the Markdown picture "{first}" and the Markdown picture "{second}"')
@@ -297,20 +356,14 @@ def step_text_markdown(context, first, second):
     assert f"![First]({first})" in text and f"![Second]({second})" in text, text
 
 
-def saved_front_matter(context) -> dict:
-    import yaml
-
-    return yaml.safe_load(json.loads(new_version(context)["metadata"])["frontMatterYaml"])
-
-
 @then('the saved front matter has the card picture "{image}"')
 def step_saved_front_image(context, image):
-    assert saved_front_matter(context)["image"] == image, saved_front_matter(context)
+    assert saved_text(context)[1]["image"] == image, saved_text(context)[1]
 
 
 @then('the saved front matter has the card pair "{image}" and "{dark}"')
 def step_saved_front_pair(context, image, dark):
-    saved = saved_front_matter(context)
+    saved = saved_text(context)[1]
     assert (saved["image"], saved["imageDark"]) == (image, dark), saved
 
 
@@ -333,6 +386,7 @@ def step_row_fields(context, src, storage, name):
     assert (row["width"], row["height"]) == (800, 400)
     metadata = json.loads(row["metadata"])
     assert metadata["contentType"] == "image/png" and metadata["bytes"] > 0 and len(metadata["sha256"]) == 64
+    assert (metadata["origin"], metadata["addedBy"], metadata["through"], metadata["originalFilename"]) == ("upload", ME, "cli", name), metadata
 
 
 @then('the stored files are "{first}" and "{second}"')
@@ -353,9 +407,8 @@ def step_publishable(context):
 @then('the plan lists "{name}" with its media id, "{storage}" and its size in bytes')
 def step_plan_light(context, name, storage):
     line = next(l for l in context.result["output"].splitlines() if "\timage\tlight\t" in l and f"\t{name}\t" in l)
-    item_id = f"{LINEAGE}-v2"
     size = (context.folder / name).stat().st_size
-    assert media_id_for(item_id, "assets/hello/" + name) in line and storage in line and f"{size} bytes" in line, line
+    assert media_id_for(f"{LINEAGE}-v2", "assets/hello/" + name) in line and storage in line and f"{size} bytes" in line, line
 
 
 @then('the plan lists "{dark}" as the dark version of "{light}"')
@@ -366,10 +419,10 @@ def step_plan_dark(context, dark, light):
 
 @then("nothing was written to the backend or to storage")
 def step_nothing(context):
-    assert versions(context)[-1]["versionNumber"] == 1, "a version was saved"
+    assert [row["versionNumber"] for row in versions(context)] == [1], "a version was saved"
     assert not context.client.tables.get("MediaAsset"), "media rows were written"
     assert context.s3_objects == {}, "files were stored"
-    assert not any(client.puts for client in context.s3_clients)
+    assert context.result["slots"] == 0 and context.result["puts"] == 0, context.result
 
 
 @then('the save is rejected naming "{first}" and "{second}"')
@@ -381,8 +434,9 @@ def step_rejected(context, first, second):
 
 @then("the second save found the stored files already in place")
 def step_second_unchanged(context):
-    output = context.results[1]["output"]
-    assert "unchanged:" in output and "uploaded:" not in output, output
+    second = context.results[1]
+    assert second["puts"] == 0 and second["slots"] == 0, second
+    assert second["answer"]["images"] and all(line.startswith("kept: ") for line in second["answer"]["images"]), second["answer"]["images"]
 
 
 @then('each version has exactly one media row for each of "{first}" and "{second}"')
@@ -402,15 +456,73 @@ def step_ids(context):
             assert row["id"] == f"media-{item['id']}-{digest}"
 
 
-@then("the upload used the operator's AWS credentials")
-def step_operator_credentials(context):
-    assert context.s3_clients and all(client.credentials is None for client in context.s3_clients)
-    assert any(client.puts for client in context.s3_clients)
+# -- the signed-in scenarios of PPY-beea64 -------------------------------------------------------------------------------------------------------------
+
+@then("the command is not refused as an operator command")
+def step_not_operator(context):
+    assert context.result["error"] is None, context.result["error"]
+    assert "operator command" not in context.result["output"]
 
 
-@then("no identity-pool credentials were requested")
-def step_no_pool_request(context):
-    assert context.identity_record == {}
+@then("one new version exists whose text names the stored paths")
+def step_one_new_version(context):
+    assert [row["versionNumber"] for row in versions(context)] == [1, 2]
+    body, front = saved_text(context)
+    assert 'src="assets/hello/chart.png"' in body and "picture-upload-" not in body, body
+    assert (front["image"], front["imageDark"]) == ("assets/hello/cover.png", "assets/hello/cover.dark.png"), front
+    assert sorted(context.s3_objects) == ["media/assets/hello/chart.png", "media/assets/hello/cover.dark.png", "media/assets/hello/cover.png"]
+
+
+@then('it has a MediaAsset row for "{first}", "{second}" and "{third}"')
+def step_three_rows(context, first, second, third):
+    rows = media_rows(context, new_version(context)["id"])
+    assert sorted(row["alt"] for row in rows) == sorted([first, second, third]), rows
+    roles = {row["alt"]: json.loads(row["metadata"])["pictureRole"] for row in rows}
+    assert roles == {first: "light", second: "dark", third: "light"}, roles
+    figure = next(json.loads(row["metadata"]) for row in rows if row["alt"] == third)
+    assert figure["figure"] == {"embeddedText": False, "textLabels": 0} and "credit" not in figure, figure
+
+
+@then("the version's actor is me, via cli")
+def step_actor(context):
+    assert new_version(context)["versionCreatedBy"] == f"{ME} via cli", new_version(context)["versionCreatedBy"]
+
+
+@then('the save is refused naming "{name}" and nothing was uploaded or saved')
+@then('the save is refused naming "{name}" and no version exists')
+def step_refused_naming(context, name):
+    assert context.result["error"] is not None and name in context.result["error"], context.result
+    assert "Nothing was uploaded or saved" in context.result["error"], context.result["error"]
+    assert [row["versionNumber"] for row in versions(context)] == [1]
+    assert context.result["slots"] == 0 and context.result["puts"] == 0 and context.s3_objects == {}, context.result
+
+
+@then("it is refused as stale and no version or MediaAsset row exists")
+def step_refused_stale(context):
+    assert context.result["error"] is not None and "changed" in context.result["error"].lower(), context.result
+    assert [row["versionNumber"] for row in versions(context)] == [1]
+    assert not context.client.tables.get("MediaAsset") and context.result["slots"] == 0 and context.s3_objects == {}
+
+
+@then("the second version names the same stored paths and no file was uploaded again")
+def step_same_paths(context):
+    first, second = (row["bodyMarkus"] for row in versions(context)[1:])
+    assert first == second and 'src="assets/hello/chart.png"' in second, (first, second)
+    assert context.results[1]["slots"] == 0 and context.results[1]["puts"] == 0, context.results[1]
+    assert sorted(context.s3_objects) == ["media/assets/hello/chart.png"]
+
+
+@then("one line per picture is printed and no slot was asked for")
+def step_dry_run(context):
+    lines = [line for line in context.result["output"].splitlines() if "\tsave-version\timage\t" in line]
+    assert [line.split("\t")[4] for line in lines] == ["chart.png"], context.result["output"]
+    assert context.result["slots"] == 0 and context.result["puts"] == 0 and [row["versionNumber"] for row in versions(context)] == [1]
+
+
+@then('the text does not contain "AWS" or "--auth iam"')
+def step_help_text(context):
+    assert "save-revision-from-files" in context.help_text and "images candidates create" in context.help_text, context.help_text
+    assert "AWS" not in context.help_text and "--auth iam" not in context.help_text, context.help_text
 
 
 # -- tenant sites (features_backend/tenancy/tenant-story-images.feature) ---------------------------------------------------
@@ -425,6 +537,8 @@ PROJECTION = {"PAPYRUS_PUBLICATION_KIND": "s3-projection"}
 def step_tenant(context, tenant):
     context.tenant = tenant
     context.client.tenant_id = tenant
+    for row in context.client.tables["Item"].values():   # the Story's rows are the tenant's, as the real client stamps them
+        row["tenantId"] = tenant
     stamp_like_the_graphql_client(context.client, tenant)
 
 

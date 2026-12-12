@@ -33,6 +33,25 @@ def test_the_default_is_the_slug_address_and_only_slug_or_id_are_accepted() -> N
         standard_settings_from_mapping(settings("random"))
 
 
+def test_draft_previews_are_on_by_default_and_take_only_true_or_false() -> None:
+    assert standard_settings_from_mapping(settings("id")).draft_previews is True
+    assert standard_settings_from_mapping(settings("id", draftPreviews=False)).draft_previews is False
+    with pytest.raises(ValueError, match="draftPreviews"):
+        standard_settings_from_mapping(settings("id", draftPreviews="no"))
+
+
+def test_the_site_reads_whether_it_serves_draft_previews(tmp_path) -> None:
+    import json
+
+    from papyrus_content.story_types import draft_previews_on
+
+    def site(urls):
+        (tmp_path / "projection.json").write_text(json.dumps({"urls": urls}), encoding="utf-8")
+        return draft_previews_on({"PAPYRUS_SITE_STATIC_DIR": str(tmp_path)})
+
+    assert site({"storyAddress": "id"}) and not site({"storyAddress": "id", "draftPreviews": False}) and not site({"storyAddress": "slug"}) and not site({})
+
+
 def test_item_key_and_url_by_id() -> None:
     by_id = policy("id")
     section = by_id.settings.type_group("article")

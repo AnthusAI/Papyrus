@@ -298,7 +298,7 @@ def _as_actions(statement: dict) -> list[str]:
     return actions if isinstance(actions, list) else [actions]
 
 
-def test_the_release_feeds_the_runtime_from_the_runner_and_monitoring_stacks_and_names_no_site():
+def test_the_release_feeds_the_runtime_from_the_runner_and_monitoring_stacks_and_names_the_first_site():
     stacks = {stack["name"]: stack for stack in json.loads((PIPELINE / "stacks.json").read_text(encoding="utf-8"))["stacks"]}
     names = list(stacks)
     runtime = stacks["papyrus-agent-runtime"]
@@ -307,7 +307,7 @@ def test_the_release_feeds_the_runtime_from_the_runner_and_monitoring_stacks_and
     assert runtime["builds"] == [{"parameter": "CodeKey", "script": build_package.SCRIPT, "args": []}]
     assert runtime["parameters"]["RunnerRoleArn"] == {"fromStackOutput": {"stack": "papyrus-procedure-runner", "output": "RunnerRoleArn"}}
     assert runtime["parameters"]["CodeBucket"] == {"fromStackOutput": {"stack": "papyrus-monitoring", "output": "CodeBucketName"}}
-    assert runtime["parameters"]["Sites"] == "", "no site runs on AgentCore until a pull request names one"
+    assert runtime["parameters"]["Sites"] == "machines-on-machines", "Machines on Machines is the first and only site on AgentCore (PPY-df594e)"
     assert stack_deploy.held_reason(runtime) == "", "Ryan gave the go on 2026-12-11: the release creates the runtime"
     declared = set(template(RUNTIME_TEMPLATE)["Parameters"])
     assert declared == set(runtime["parameters"]) | {"CodeKey"}

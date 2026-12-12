@@ -131,6 +131,7 @@
     "test:story-open-reads": "tsx --test scripts/test-story-open-reads.ts && cucumber-js --profile storyOpenReads",
     "test:newsroom-board-story-types": "tsx scripts/test-newsroom-board-story-types.ts && cucumber-js --profile boardStoryTypes",
     "test:story-section-picker": "tsx scripts/test-newsroom-section-picker.ts && cucumber-js --profile storySectionPicker",
+    "test:story-address": "tsx scripts/test-story-newsroom-address.ts && tsx scripts/test-story-address-resolve.ts && cucumber-js --profile storyAddress",
     "test:story-public-id": "tsx scripts/test-story-public-id.ts && poetry run pytest -q src/papyrus_content/story_public_id_test.py",
     "test:story-types":"tsx scripts/test-story-types.ts && tsx scripts/test-story-type-editor.ts && cucumber-js --profile storyTypeEditor && poetry run pytest -q procedures/newsroom/tests/test_story_types.py && poetry run behave features_backend/stories/story-types.feature",
     "test:newsroom-ux-review": "tsx scripts/test-newsroom-ux-review.ts && cucumber-js --profile newsroomUxReview",

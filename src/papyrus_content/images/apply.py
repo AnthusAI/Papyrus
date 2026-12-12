@@ -49,7 +49,7 @@ class MediaPlacer(Protocol):
 
 class StoryVersions(Protocol):
     def save(self, *, lineage: str, expected_current_version_id: str, front_matter_yaml: str, body_markus: str, actor: str, reason: str,
-             added_rows: Callable[[str], list[dict]]) -> dict: ...
+             added_rows: Callable[[str], list[dict]], stage: str | None = None, measurements: dict | None = None) -> dict: ...
 
 
 class AlreadyStored(Exception):
@@ -142,20 +142,8 @@ class ApplyService:
 
     def _place(self, slug: str, filename: str, data: bytes, media_type: str, sha256: str) -> tuple[str, str]:
         """The Story's ``srcPath`` for this file and its storage key, copying the file there unless that name already holds the same content."""
-        taken: set[str] = set()
-        while True:
-            src_path = src_path_for(slug, filename, taken)
-            key = media_key_for_source(src_path)
-            held = self.placer.stored_sha256(key)
-            if held == sha256:
-                return src_path, key
-            if held is None:
-                try:
-                    self.placer.put_new(key, data, media_type, sha256)
-                    return src_path, key
-                except AlreadyStored:
-                    continue
-            taken.add(src_path)
+        src_path, key, _ = place_picture(self.placer, slug, filename, data, media_type, sha256)
+        return src_path, key
 
     @staticmethod
     def _names(candidate: dict) -> tuple[str, str]:
@@ -267,16 +255,7 @@ class ApplyService:
         return Outcome(result, publication)
 
     def _save(self, story: dict, front: dict, body: str, actor: str, reason: str, added_rows: Callable[[str], list[dict]]) -> dict:
-        try:
-            return self.versions.save(lineage=story["lineageId"], expected_current_version_id=story["id"], front_matter_yaml=_dump(front), body_markus=body, actor=actor, reason=reason,
-                                      added_rows=added_rows)
-        except ValueError as error:
-            text = str(error)
-            if text.startswith(("stale_version", "stale_revision")):
-                raise ImageOperationError("stale_version", "The Story has changed since you read it. Read it again.", details={"currentVersionId": story["id"]}) from error
-            if ": " in text and text.split(": ", 1)[0] in ("too_many_pictures", "missing_picture"):
-                raise ImageOperationError("invalid_input", text.split(": ", 1)[1]) from error
-            raise
+        return save_next_version(self.versions, story, _dump(front), body, actor, reason, added_rows)
 
     # -- unapply -----------------------------------------------------------------------------------------------------------------------------
 
@@ -312,6 +291,39 @@ class ApplyService:
         if candidate is not None and candidate["status"] == "applied":
             self.store.save_candidate({**candidate, "status": "unapplied", "unappliedBy": caller.subject, "unappliedAt": self.now()})
         return Outcome({"mediaAssetId": row["id"], "restored": restored, "savedVersion": saved}, publication)
+
+
+def place_picture(placer: MediaPlacer, slug: str, filename: str, data: bytes, media_type: str, sha256: str) -> tuple[str, str, bool]:
+    """The Story's ``srcPath`` for this file, its storage key, and whether it was copied there now (False: that name already held the same content). A name that holds other
+    content is numbered ``-2``, ``-3``; a key that holds anything is never written again."""
+    taken: set[str] = set()
+    while True:
+        src_path = src_path_for(slug, filename, taken)
+        key = media_key_for_source(src_path)
+        held = placer.stored_sha256(key)
+        if held == sha256:
+            return src_path, key, False
+        if held is None:
+            try:
+                placer.put_new(key, data, media_type, sha256)
+                return src_path, key, True
+            except AlreadyStored:
+                continue
+        taken.add(src_path)
+
+
+def save_next_version(versions: StoryVersions, story: dict, front_matter_yaml: str, body: str, actor: str, reason: str, added_rows: Callable[[str], list[dict]], **extra: Any) -> dict:
+    """The Story's next version through ``versions``, with the transaction's refusals said as image operation errors."""
+    try:
+        return versions.save(lineage=story["lineageId"], expected_current_version_id=story["id"], front_matter_yaml=front_matter_yaml, body_markus=body, actor=actor, reason=reason,
+                             added_rows=added_rows, **extra)
+    except ValueError as error:
+        text = str(error)
+        if text.startswith(("stale_version", "stale_revision")):
+            raise ImageOperationError("stale_version", "The Story has changed since you read it. Read it again.", details={"currentVersionId": story["id"]}) from error
+        if ": " in text and text.split(": ", 1)[0] in ("too_many_pictures", "missing_picture"):
+            raise ImageOperationError("invalid_input", text.split(": ", 1)[1]) from error
+        raise
 
 
 def _digest(data: bytes) -> str:

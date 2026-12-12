@@ -170,7 +170,17 @@ def design_guide_not_shown(facts: Facts) -> bool:
     return bool(stored and stored.get("guide") and not stored.get("guideText"))
 
 
+def approval_waiting(facts: Facts) -> dict | None:
+    """The publish gate filed or found a review request for a person (publish_gate.py): the refusal's facts name it and what approving it does."""
+    found = facts.result if isinstance(facts.result, dict) else {}
+    if not found.get("reviewRequestId"):
+        return None
+    outcome = "takes the page down" if found.get("action") == "unpublish" else f"publishes version {found.get('versionNumber') or found.get('versionId')}"
+    return {"request": found["reviewRequestId"], "outcome": outcome}
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "approval_waiting": approval_waiting,
     "design_system_shown": design_system_shown,
     "design_guide_not_shown": design_guide_not_shown,
     "site_has_no_image_style": site_has_no_image_style,

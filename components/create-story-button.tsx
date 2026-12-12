@@ -1,6 +1,7 @@
 "use client";
 
 import { FilePlus2Icon, Loader2Icon } from "lucide-react";
+import { storyNewsroomPath } from "../lib/story-newsroom-address";
 import Link from "next/link";
 import * as navigation from "next/navigation";
 import { useState } from "react";
@@ -87,7 +88,7 @@ export function CreateStoryButton({
           return;
         }
       }
-      const href = getNewsroomNavHref(`/newsroom/articles/${encodeURIComponent(result.itemId)}`, demo);
+      const href = getNewsroomNavHref(storyNewsroomPath({ lineageId: result.lineageId }), demo);
       if (router) router.push(href);
       else window.location.assign(href);
     } catch (failure) {
@@ -125,7 +126,7 @@ export function CreateStoryButton({
           <ul className="grid gap-y-0.5">
             {existing.map((story) => (
               <li key={story.itemId}>
-                <Link className="font-medium underline underline-offset-4" data-create-story-open href={getNewsroomNavHref(`/newsroom/articles/${encodeURIComponent(story.itemId)}`, demo)}>{story.title || "Open the Story"}</Link>
+                <Link className="font-medium underline underline-offset-4" data-create-story-open href={getNewsroomNavHref(storyNewsroomPath({ lineageId: story.lineageId }), demo)}>{story.title || "Open the Story"}</Link>
                 {story.stage ? <span className="text-muted-foreground"> · {story.stage}</span> : null}
               </li>
             ))}

@@ -32,6 +32,7 @@ Commands run as the signed-in person, from any directory, and never pick AWS cre
 
 - [Pick a signed-in site and run any command from any directory](cli-site-selection.feature)
 - [The CLI runs as the signed-in person by default](cli-signed-in-default.feature)
+- [Picture work runs on a sign-in, never with AWS credentials](picture-work-needs-sign-in.feature)
 - [Sign-in, pods, system analysis, accounts and the design system on the grammar](cli-operator-session-grammar.feature)
 
 ## Reading and editing as the signed-in person

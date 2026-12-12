@@ -55,10 +55,24 @@
       "text": "Live trial 2026-12-11 on Machines on Machines (6.11.0): the picture commands are present but fail on a real draft. candidates create --url says not_found because the image-service function has no tenant and MoM rows carry one. Bug PPY-5a22d9 is being fixed; the closed upload, URL-fetch and apply stories are not working live until it ships.",
       "created_at": "2026-12-11T21:13:03.856245Z",
       "comment_type": "default"
+    },
+    {
+      "id": "6be0f979-91ce-47bc-929f-dfc48cb16fde",
+      "author": "home",
+      "text": "Status 2026-12-11 (owner of this epic's work for Ryan). Live check on MoM with CLI 6.12.0, sign-in only, AWS_PROFILE unset, on a throwaway draft: upload slots + candidates create --file work; images apply and candidates create --url failed because the image function had no tenant -> PPY-5a22d9, fixed in PR #2523 (merged, unreleased). PPY-beea64 built in PR #2537. Inventory filed as open stories under this epic: rows 7 PPY-5ec66a, 8 PPY-d1e3bf, 9 PPY-f0befb, 10 PPY-bcdb0a, later slice 1 Insert image PPY-0c2afc, rows 15-17 PPY-1f0e1e, 12 PPY-914c3b, 14 PPY-91008c, 18 PPY-cdd930, plus PPY-7ddedb (--auth iam and the image door); row 6 widget is PPY-c08b0b. Rows of class b and c stay with the issues named in the table. The epic stays open: children open.",
+      "created_at": "2026-12-11T22:45:19.148412Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "87116e1c-0c2e-41a7-a4d4-69c24575ab18",
+      "author": "home",
+      "text": "Ryan 2026-12-11 answered the three open decisions with 'Defaults': (1) PPY-38723e: check the image type before any upload slot, and unused slots expire (Item gains expiresAt with DynamoDB time to live; no index). (2) PPY-7ddedb: operators sign in for picture work; images commands and stories save-revision-from-files refuse papyrus --auth iam with usage 'papyrus login <site>'. (3) PPY-c08b0b, the connectDomains change for PPY-1f0013: the App's view may connect to the site's own storage host and no other, so a picture dropped in the view goes straight to its upload slot. Security reasoning: the view holds no credential; it can only PUT to an address the site signed after the staff and tenant checks, for one private key under newsroom/payloads/, one type, one length and ten minutes; the stored bytes are checked again when the candidate is recorded; nothing is public before apply; resourceDomains stays empty. The storage host rather than a site route because bytes through a function (6 MB) or the tools transport (1 MiB) cannot carry the 10 MB limit.",
+      "created_at": "2026-12-11T23:42:59.192663Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:38:48.968615Z",
-  "updated_at": "2026-12-11T21:13:03.857010Z",
+  "updated_at": "2026-12-11T23:42:59.193229Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

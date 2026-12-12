@@ -21,13 +21,13 @@ from .markus_renderer.derive import BodyError, derive_body
 from .projection.stored import PROJECTION_METADATA_KEY, projection_metadata
 from .published_reviewer import REVIEWED_BY_KEY, reviewed_by_for_publish
 from .record_helpers import compact_dict, content_hash_for, slugify, to_aws_json
-from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields
+from .content_item_lifecycle import UNTYPED_ITEM_TYPE, head_stage_fields, is_story_item_type
 from .item_stars import assert_no_item_stars
 from .item_front_matter import dek_from_front_matter
 from .item_language import ItemLanguageMissing, item_language, item_language_group
 from .story_types import stories_addressed_by_id
-from .public_id_claims import PublicIdTaken, claim_for_publish
-from .story_public_id import PublicIdError
+from .public_id_claims import LEGACY_PATHS_KEY, PublicIdTaken, claim_for_publish, claim_new_story
+from .story_public_id import PUBLIC_ID_KEY, PublicIdError
 from .wiki_stamp import WIKI_PAGE_ITEM_TYPE, stamp_problems
 
 PUBLISHED_ID_PREFIX = "published-"
@@ -251,6 +251,8 @@ def save_item(
     metadata["source"] = {"path": fields.source_path}
     metadata.update(fields.metadata or {})
     apply_stamp(metadata, fields.machine_write, created=existing is None, now=now)
+    if existing is None and is_story_item_type(fields.type):
+        claim_new_story_for_save(client, {**base, **compact_dict(columns)}, metadata, now)
 
     record = {
         **base,
@@ -306,6 +308,7 @@ def project_item_to_published(
     version_published_by: str,
     version_number: int,
     reviewed_by: dict | None = None,
+    legacy_paths: dict[str, str] | None = None,
 ) -> tuple[dict, list[dict]]:
     lineage_id = item.get("lineageId") or item["id"]
     published_id = published_item_id_for(lineage_id)
@@ -319,6 +322,11 @@ def project_item_to_published(
     metadata.pop(REVIEWED_BY_KEY, None)
     if reviewed_by:
         metadata[REVIEWED_BY_KEY] = reviewed_by
+    # The Story's frozen pre-switch page keys, from its claim (public_id_claims.LEGACY_PATHS_KEY): never carried over from an Item's own metadata, so only a
+    # Story published before its site switched to id addresses keeps a page at its old slug-only address.
+    metadata.pop(LEGACY_PATHS_KEY, None)
+    if legacy_paths:
+        metadata[LEGACY_PATHS_KEY] = dict(legacy_paths)
     metadata[PROJECTION_METADATA_KEY] = projection_metadata(metadata.get("frontMatterYaml"), item.get("bodyMarkus"))
     published = {
         "id": published_id,
@@ -382,11 +390,24 @@ def _delete_published_media(client, lineage_id: str, rows: list[dict]) -> list[s
     return [row["id"] for row in rows if client.delete_lineage_row("PublishedMediaAsset", row["id"], lineage_id)]
 
 
-def claim_public_id_for_publish(client, item: dict, metadata: dict, previous_published: dict | None, now: str) -> None:
+def claim_new_story_for_save(client, row: dict, metadata: dict, now: str) -> None:
+    """A Story being created claims its public id before its first row is written (``public_id_claims.claim_new_story``); a computed id that another
+    Story already holds is replaced by a fresh one, pinned in ``metadata``. A pinned id that is malformed or taken refuses the save, and nothing is written."""
+    try:
+        pinned = claim_new_story(client, row, metadata, now=now)
+    except PublicIdError as error:
+        raise PublishError("public-id-invalid", str(error)) from error
+    except PublicIdTaken as error:
+        raise PublishError("public-id-taken", str(error)) from error
+    if pinned:
+        metadata[PUBLIC_ID_KEY] = pinned
+
+
+def claim_public_id_for_publish(client, item: dict, metadata: dict, previous_published: dict | None, now: str) -> dict[str, str]:
     """The Story takes its public id (``metadata.publicId`` when pinned, else the one its language group computes) as a claim row, and gives up the id its last
     publication held when it changed. A pinned id that is malformed, or that another published Story already holds, refuses the publish."""
     try:
-        claim_for_publish(client, item, metadata, previous_published, now=now)
+        return claim_for_publish(client, item, metadata, previous_published, now=now).legacy_paths
     except PublicIdError as error:
         raise PublishError("public-id-invalid", str(error)) from error
     except PublicIdTaken as error:
@@ -422,7 +443,6 @@ def publish_item(
     _require_images_present(envelope, media)
 
     existing = client.get_record("PublishedItem", published_id)
-    claim_public_id_for_publish(client, item, metadata, existing, now)
     existing_metadata = _parse_json_object((existing or {}).get("metadata"))
     already_projected = (existing is not None and existing.get("sourceItemId") == item_id
                          and existing_metadata.get("sourceContentHash") == item.get("contentHash"))
@@ -440,6 +460,7 @@ def publish_item(
         elif not existing or existing.get("sourceItemId") == item_id:
             raise PublishError("correction-needs-revision", "A correction publishes a new version of an earlier public version.")
     if unchanged_publication and item.get("status") == "published":
+        claim_public_id_for_publish(client, item, metadata, existing, now)   # the words are live already; a changed pinned id still moves the claim
         return PublishResult(False, item_id, published_id, existing.get("versionNumber"), public_event_id=public_event_id)
     from .localization_publish import original_of, require_publishable
     from .publish_gate import ensure_publish_approval
@@ -452,7 +473,9 @@ def publish_item(
         require_checklist_closed(client, item)   # the checklist of this lineage (a Story's or a language's): every required step done, or skipped / not applicable with a reason
     except ChecklistError as error:
         raise PublishError("checklist-open", str(error), details={"openSteps": error.open_steps}) from error
-    ensure_publish_approval(client, item, approved_by=approved_by, actor=actor)
+    # An agent publishing over a live version (a new version or a dated correction) always needs a person; the same version again changes nothing public.
+    ensure_publish_approval(client, item, approved_by=approved_by, actor=actor, live=None if already_projected else existing)
+    legacy_paths = claim_public_id_for_publish(client, item, metadata, existing, now)   # the first write of a publish: after every check and the gate
     if item.get("type") == WIKI_PAGE_ITEM_TYPE:
         # A concept's own page is served in every language the site serves, so the concept's name is needed in each (a note in the work list; nothing is named now).
         from .entity_labels.wanted import record_wanted_for_page
@@ -479,6 +502,7 @@ def publish_item(
         version_published_by=actor,
         version_number=version_number,
         reviewed_by=reviewed_by,
+        legacy_paths=legacy_paths,
     )
 
     from .spime_media import retain_publication_media
@@ -542,6 +566,9 @@ def unpublish_item(client, item_id: str, *, actor: str, now: str | None = None, 
     media_rows = client.list_by_index("publishedMediaAssetsByItemAndSortKey", published_id)
     if published is None and not media_rows and item.get("status") != "published":
         return PublishResult(False, item_id, published_id, (published or {}).get("versionNumber"))
+    from .publish_gate import ensure_unpublish_approval
+
+    ensure_unpublish_approval(client, item, actor=actor)   # an agent taking a live Story down waits for a person; nothing is written before it answers
 
     deleted = _delete_published_media(client, lineage_id, media_rows)
     if published is not None:

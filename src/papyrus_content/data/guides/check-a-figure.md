@@ -49,7 +49,7 @@ papyrus figures directive show ./search-nobody-sees  # (command line only)
 - It prints `SLUG: PROBLEM: ...` and `SLUG: note: ...` lines and `SLUG: ok` or `SLUG: FAILED`, and exits 1 when any figure fails. A problem in either theme fails the figure. `--json` prints the same as data. `--check-only` writes nothing.
 - On success it writes `SLUG.png` (light), `SLUG.dark.png` (dark) and `SLUG.figure.json` (marks the pictures as a figure) next to the source, or into `--out` (one figure only). The pictures are twice the canvas size with the fonts in the pixels.
 - It needs `pip install playwright` and either `playwright install chromium` or Google Chrome. Without them the command says so and stops; nothing else in the CLI needs it.
-- `directive` prints the `::image{}` line for the Story from `figure.json`; put it in the body and save with `stories save-revision --images ./pictures` (see "Save a version"). The checker cannot judge whether the figure makes sense: look at both pictures yourself. It prints no credit unless `figure.json` names a real `Source:`; `approved_by` is optional metadata.
+- `directive` prints the `::image{}` line for the Story from `figure.json`; put it in the body and save with `stories save-revision-from-files LINEAGE --version-id <version-id> --body-file draft.md --images ./pictures` (command line only; your sign-in is enough; see "Save a version"). The checker cannot judge whether the figure makes sense: look at both pictures yourself. It prints no credit unless `figure.json` names a real `Source:`; `approved_by` is optional metadata.
 
 ## Localize a figure for a translation (optional)
 **Lane:** both. Reads the Story and its translation; writes only the translation (`STORY--LANGUAGE`), and only with `--save` or `figures variant`.

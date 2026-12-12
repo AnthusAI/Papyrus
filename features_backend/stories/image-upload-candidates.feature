@@ -27,6 +27,7 @@ Feature: Bring a picture in with sign-in only
     When I ask for a slot for "image/png" and put the JPEG there
     Then "images candidates create" is refused with "invalid_argument" naming the type
     And the file is deleted and no candidate exists
+    And the slot's catalog row expires at once
 
   Scenario Outline: A file that cannot be a Story picture is refused
     Given <file>
@@ -59,6 +60,7 @@ Feature: Bring a picture in with sign-in only
     And a figure record "figure.json"
     When the command line runs "papyrus images candidates create --story story-1 --image-type cover-photo --file cover.png --figure figure.json"
     Then it is refused because the image type takes no "figure" and no candidate exists
+    And no upload slot was asked for and no catalog row was written
 
   Scenario: A third-party picture needs its credit
     Given a picture file "cover.png" and its dark twin "cover.dark.png"
@@ -83,3 +85,37 @@ Feature: Bring a picture in with sign-in only
 
   Scenario: One size limit for every way in
     Then the picture size limit of the command line, the upload function and the newsroom is one number with its reason beside it
+
+  Scenario: A wrong image type takes no upload slot
+    Given a picture file "cover.png" and its dark twin "cover.dark.png"
+    When the command line runs "papyrus images candidates create --story story-1 --image-type no-such-type --file cover.png --dark-file cover.dark.png --ours"
+    Then it is refused naming the image type "no-such-type" and its choices
+    And no upload slot was asked for and no catalog row was written
+
+  Scenario: The hosted tools check the image type before issuing a slot
+    Given a picture file "cover.png" of 2 MB
+    When the hosted tools ask for a slot for "cover.png" under the image type "no-such-type"
+    Then the hosted tools answer "image_type_unknown" and issue no address
+    And no upload slot was asked for and no catalog row was written
+
+  Scenario: An upload slot nobody uses expires
+    Given a picture file "cover.png" of 2 MB
+    When the hosted tools run "images uploads create" for the file "cover.png"
+    Then the slot's catalog row expires a day after it was issued and holds no file
+    And the site's Item table removes a row by itself once its expiry has passed
+
+  Scenario: A completed upload is kept
+    Given a picture file "cover.png" of 2 MB
+    When the hosted tools run "images uploads create" for the file "cover.png"
+    And the bytes are put to that address and the hosted tools run "images candidates create --upload"
+    Then the slot's catalog row no longer expires
+    When the hosted tools run "images uploads create" for the file "cover.png"
+    Then the slot's catalog row no longer expires
+
+  Scenario: A slot that expired is refused in plain words
+    Given a picture file "cover.png" of 2 MB
+    When the hosted tools run "images uploads create" for the file "cover.png"
+    And the slot expires and the table removes its catalog row
+    And the bytes are put to that address and the hosted tools try "images candidates create --upload"
+    Then the hosted tools answer "invalid_argument" saying the upload slot has expired
+    And no candidate exists and no catalog row was written again

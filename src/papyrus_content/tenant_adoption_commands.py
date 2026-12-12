@@ -25,8 +25,9 @@ def content_adopt_tenant_data(flags: list[str]) -> None:
     options = parse_options(flags)
     apply = bool(options.get("apply"))
     tenant_id = adoption_tenant_from_options(options)
+    models = [name for name in (normalize_string(options.get("models")) or "").split(",") if name] or None
     client, _claims = create_authoring_client(None, site_tenant=False)
-    plan = plan_tenant_adoption(client, tenant_id)
+    plan = plan_tenant_adoption(client, tenant_id, models)
     payload = plan.to_dict()
     payload["mode"] = "applied" if apply else "dry run"
     if apply:

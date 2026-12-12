@@ -166,8 +166,16 @@ by the directory or the only-site rules. Full order, the site file that carries 
 command: [CLI login](cli-login.md#picking-the-site-for-a-command). Executable spec: `features_backend/cli/cli-site-selection.feature`.
 
 `stories save-revision` follows the same lane rule as `link-reference`: signed in, the version names the signed-in person and
-`--author-label` is optional and ignored; on the IAM lane (`--auth iam`) it is required. `stories save-revision --images` needs no outputs file
-signed in: the site publishes its media bucket and identity pool ([CLI login](cli-login.md#the-site-file-tenant-and-version)).
+`--author-label` is optional and ignored; on the IAM lane (`--auth iam`) it is required. `stories save-revision-from-files --images` is an
+editor's command that needs only the sign-in: its pictures go through upload slots and the site's image function stores them and saves the
+version in one step ([story-reporting.md](story-reporting.md#saving-a-draft-with-its-pictures)). The hosted tools do not offer it, because it
+reads a folder.
+
+Picture work is sign-in only, for operators too (PPY-7ddedb). Every `images` command and `stories save-revision-from-files` is refused on the
+IAM lane before anything reaches the site: `papyrus --auth iam images apply ...` answers `forbidden` with the usage `papyrus login <site>`.
+The site's image door admits an editor's sign-in and records the client it came through; AWS credentials carry neither. Sign in with
+`papyrus login`, unset `PAPYRUS_GRAPHQL_AUTH`, and run the command without `--auth iam`. Each command's help says "sign-in only".
+[Operating without AWS](operating-without-aws.md#pictures). Executable spec: `features_backend/cli/picture-work-needs-sign-in.feature`.
 
 Run from inside a Papyrus checkout, an installed `papyrus` stops at `papyrus-root-guard`, because it is a different install from that
 checkout's. The message tells you to run it from another folder (any folder outside a Papyrus checkout) or to use the checkout's own
@@ -467,7 +475,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories localizations list <id>` | List a Story's translations, one row for each enabled language. | editorial | MCP and CLI |
 | `papyrus stories create --title VALUE [--type VALUE] [--section VALUE] [--stage idea|assignment|reporting] [--summary VALUE] [--reference VALUE] [--with-assignment]` | Create a Story at the idea, assignment or reporting stage. | editorial | MCP and CLI |
 | `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE] [--guidance VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
-| `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE] [--guidance VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | operator | MCP and CLI |
+| `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE] [--dry-run] [--guidance VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | editorial | CLI only |
 | `papyrus stories update <id> --version-id VALUE --revision VALUE [--title VALUE] [--subtitle VALUE] [--blurb VALUE] [--slug VALUE] [--section VALUE] [--type VALUE] [--reason VALUE]` | Change a Story's title, blurb, slug, section or type. | editorial | MCP and CLI |
 | `papyrus stories set-rating <id> --version-id VALUE --revision VALUE --stars N [--dry-run] [--agent VALUE]` | Rate a Story from 1 to 5 stars. | editorial | MCP and CLI |
 | `papyrus stories clear-rating <id> --version-id VALUE --revision VALUE` | Remove a Story's star rating. | editorial | MCP and CLI |
@@ -810,7 +818,7 @@ Cover art and the publication's visual style.
 | `papyrus images style create` | Draft a starting visual style from the brand. | editorial | MCP and CLI |
 | `papyrus images examples create --attachment-id VALUE --kind exemplar|negative --image-type VALUE --note VALUE --reason VALUE --version-id VALUE [--send-to-provider]` | Add an example or avoid-this picture to the visual style. | editorial | MCP and CLI |
 | `papyrus images examples delete <attachment-id> --reason VALUE --version-id VALUE [--image-type VALUE]` | Remove an example picture from the visual style. | editorial | MCP and CLI |
-| `papyrus images uploads create --filename VALUE --media-type VALUE --bytes N --sha256 VALUE [--story VALUE] [--reference VALUE]` | Ask for an upload address for one picture. | editorial | MCP and CLI |
+| `papyrus images uploads create --filename VALUE --media-type VALUE --bytes N --sha256 VALUE [--story VALUE] [--reference VALUE] [--image-type VALUE] [--for-figure]` | Ask for an upload address for one picture. | editorial | MCP and CLI |
 | `papyrus images candidates create --image-type VALUE [--story VALUE] [--reference VALUE] [--upload VALUE] [--dark-upload VALUE] [--url VALUE] [--dark-url VALUE] [--credit VALUE] [--licence VALUE] [--source-url VALUE] [--ours] [--dry-run] [--guidance VALUE]` | Bring a picture in as a candidate, with its dark twin and its credit. | editorial | MCP and CLI |
 | `papyrus images pictures create <path> --kind exemplar|negative` | Upload an example picture from a file on this machine. | editorial | CLI only |
 <!-- /generated:commands:images -->
@@ -1013,7 +1021,7 @@ Deployments, costs and site settings.
 | `papyrus system content export-published --out VALUE [--tenant VALUE] [--drafts] [--clean] [--allow-empty] [--bucket VALUE] [--auth VALUE] [--json]` | Export the published items as Markus files. | operator | CLI only |
 | `papyrus system content copy-backend --source-outputs VALUE --target-outputs VALUE [--source-profile VALUE] [--target-profile VALUE] [--expect-source-account VALUE] [--expect-target-account VALUE] [--s3-transfer VALUE] [--s3-workers N] [--models VALUE] [--s3-prefixes VALUE] [--s3-keys VALUE] [--key-field-defaults VALUE] [--stamp-tenant VALUE] [--manifest-dir VALUE] [--apply] [--dry-run] [--json]` | Copy one backend's content to another. | operator | CLI only |
 | `papyrus system content convert-bodies [--models VALUE] [--dry-run] [--apply] [--json]` | Convert stored bodies to the current format. | operator | CLI only |
-| `papyrus system content adopt-tenant-data --tenant VALUE [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
+| `papyrus system content adopt-tenant-data --tenant VALUE [--models VALUE] [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
 | `papyrus system content backfill-tenant-id --tenant VALUE [--models VALUE] [--apply] [--json]` | Stamp the tenant id on rows written without one. | operator | CLI only |
 | `papyrus system content convert-guideline-files [--apply] [--section VALUE] [--language VALUE]` | Convert the writing guidelines to guideline files, once. | operator | CLI only |
 | `papyrus system corpora check-local [--corpus-key VALUE] [--config VALUE] [--force] [--json]` | Check a corpus's local folder and storage against the steering config. | operator | CLI only |
@@ -1024,8 +1032,9 @@ Deployments, costs and site settings.
 | `papyrus system search-document rebuild [--kind stories|references|all] [--corpus-key VALUE] [--no-text] [--write] [--dry-run] [--tenant VALUE]` | Build the search document from the Stories and References that exist. | operator | CLI only |
 | `papyrus system content recount-newsroom-summary [--dry-run] [--json] [--output VALUE]` | Recount the newsroom summary from the records. | cli | CLI only |
 | `papyrus system content backfill-feed-fields [--dry-run] [--json]` | Write the feed keys on records that predate them. | cli | CLI only |
-| `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every published Story. | cli | CLI only |
-| `papyrus system pages verify-addresses --site-url VALUE [--json]` | Check that every Story is served at its id address. | cli | CLI only |
+| `papyrus system content backfill-public-id-claims [--dry-run] [--json]` | Claim the public id of every Story, published or not. | cli | CLI only |
+| `papyrus system content record-pre-switch-addresses [--dry-run] [--json]` | Record, once, the old address of each Story at the switch to ids. | cli | CLI only |
+| `papyrus system pages verify-addresses --site-url VALUE [--pre-switch-file VALUE] [--json]` | Check that every Story is served at its id address. | cli | CLI only |
 | `papyrus system content backfill-operational-indexes [--dry-run] [--json]` | Write the operational index keys on Assignments and import runs. | cli | CLI only |
 | `papyrus system content prune-attachments [--bucket VALUE] [--prefix VALUE] [--dry-run] [--json]` | Remove stored payloads whose owner record is gone. | cli | CLI only |
 | `papyrus system messages repair-status [--status VALUE] [--max-scan N] [--dry-run] [--json]` | Give Messages that have no status the active status. | cli | CLI only |

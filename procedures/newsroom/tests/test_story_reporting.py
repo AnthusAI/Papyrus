@@ -37,6 +37,13 @@ class FakeAuthoringClient:
     def update_record(self, model, payload):
         self.tables[model][payload["id"]].update(payload)
 
+    def create_record_if_absent(self, model, payload):
+        """The conditional create a public id claim makes when a Story is created."""
+        if payload["id"] in self.tables.get(model, {}):
+            return False
+        self.create_record(model, payload)
+        return True
+
     def upsert(self, model, payload):
         outcome = "updated" if payload["id"] in self.tables.get(model, {}) else "created"
         self.tables.setdefault(model, {})[payload["id"]] = dict(payload)

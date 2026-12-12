@@ -32,3 +32,11 @@ Feature: Optional MCP App cards
     When the staff member answers a review that has changed
     Then the card refreshes the review before allowing another answer
     And publish gates and reviews without a revision have no answer controls
+
+  Scenario: The App may send a picture to the site's storage host and nowhere else
+    Given a site whose pictures are stored in its own storage bucket
+    When a host that supports Apps reads the app's description from the site
+    Then the view may connect to the one storage host the upload slots are on
+    And the view may load nothing from outside
+    And a wider or malformed host is never served
+    And a site that names no storage host lets the view connect nowhere

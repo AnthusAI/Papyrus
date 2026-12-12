@@ -410,18 +410,21 @@ OPERATIONS: tuple[Operation, ...] = (
         "image_upload_create", ("uploads", "create"), "Ask for an upload address for one picture of a Story or Reference. Put the bytes there, then add the candidate. Nothing is stored yet.", "write",
         obj({"target": TARGET, "filename": text("The file's own name, such as cover.png. It is kept with the candidate as the picture's original name."),
              "mediaType": text("The picture's type: image/png, image/jpeg, image/gif, image/webp, image/avif or image/svg+xml. The stored bytes must be this type."),
-             "byteSize": whole("The file's length in bytes. The address is good for exactly this many."), "sha256": text("The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once.")},
+             "byteSize": whole("The file's length in bytes. The address is good for exactly this many."), "sha256": text("The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once."),
+             "imageType": text("The image type the picture will be filed under, from the profile's imageTypes. Given, it is checked before any address is issued, so a wrong one takes no slot."),
+             "forFigure": flag("The picture is a drawn figure: the image type must take figures drawn with the figure system. Checked with imageType, before any address is issued.")},
             ("target", "filename", "mediaType", "byteSize", "sha256")),
         record({"uploadId": text("Pass this to image_candidate_add once the bytes are stored."), "uploadUrl": text("PUT the file here."),
                 "requiredHeaders": {"type": "object", "description": "Send these headers with the PUT, as they are."}, "expiresAt": text("The address stops working then, ten minutes after it was issued.")},
                ("uploadId", "uploadUrl", "requiredHeaders", "expiresAt")),
-        ("not_found",),
-        (Example({"target": _STORY, "filename": "cover.png", "mediaType": "image/png", "byteSize": 2097152, "sha256": "0f3a" * 16},
+        ("image_type_unknown", "not_found", "source_not_allowed"),
+        (Example({"target": _STORY, "filename": "cover.png", "mediaType": "image/png", "byteSize": 2097152, "sha256": "0f3a" * 16, "imageType": "cover-illustration"},
                  {"uploadId": "picture-upload-eyJieXRlU2l6ZSI6MjA5NzE1Mn0", "uploadUrl": "https://example.invalid/upload/cover.png",
                   "requiredHeaders": {"content-type": "image/png", "content-length": "2097152"}, "expiresAt": "2026-12-11T18:10:00.000Z"}),),
         flags=(("byteSize", "bytes"),),
         notes="The address is private storage, never the site's media: the file is stored under a key built from the Story and the SHA-256, signed for this type and length. "
-              "The hosted tools never take a file path, so an agent puts the bytes to the address itself. On the command line, `images candidates create --file` does all of it.",
+              "The hosted tools never take a file path, so an agent puts the bytes to the address itself. On the command line, `images candidates create --file` does all of it. "
+              "A slot nobody uses expires a day after it was issued: its catalog row is removed and its upload id is refused from then on.",
         agent_rung="draft",
     ),
     Operation(
@@ -579,6 +582,33 @@ OPERATIONS: tuple[Operation, ...] = (
               "If the copy succeeds and the save is refused, the copied file stays: it is named by its content, a retry reuses it and no row points at it.",
         agent_rung="draft",
     ),
+    Operation(
+        "image_story_save", ("story-save",), "Save a Story's next version with its text and the pictures it names, uploaded through upload slots, in one step. It never publishes.", "write",
+        obj({"target": TARGET, "expectedCurrentVersionId": VERSION_GUARD,
+             "body": {"type": "string", "description": "The Markdown of the new version. Each new picture is named by its upload id where its address goes; the server puts the stored address there."},
+             "frontMatter": {"type": "string", "description": "The YAML front matter of the new version, which may name an upload id too. Left out, the current front matter is kept."},
+             "reason": REASON, "stage": text("The stage the Story moves to with this save. Left out, it stays where it is."),
+             "pictures": many(obj({"upload": text("The upload id of the picture, from image_upload_create, after its bytes were put to the address."),
+                                   "darkUpload": text("The upload id of its dark-mode twin, which must have the same shape."),
+                                   "figure": {"type": "object", "description": "What the figure system recorded about a figure: embeddedText and textLabels."}}, ("upload",)),
+                              "The new pictures. A picture already stored for the Story is named in the text by its stored address and is not listed.")},
+            ("target", "expectedCurrentVersionId", "body", "reason", "pictures")),
+        record({"versionId": text(), "versionNumber": whole(), "stage": text(), "measurements": {"type": "object"},
+                "pictures": many(record({"filename": text(), "role": choice("light", "dark"), "srcPath": text(), "outcome": choice("stored", "kept")}, ("filename", "srcPath", "outcome")))},
+               ("versionId", "versionNumber", "pictures")),
+        ("not_found", "stale_version"),
+        (Example({"target": _STORY, "expectedCurrentVersionId": _GUARD, "body": "::image{src=\"picture-upload-eyJ\" alt=\"A chart\"}\n", "reason": "Add the chart.",
+                  "pictures": [{"upload": "picture-upload-eyJ"}]},
+                 {"versionId": "item-story-containment-note-v8", "versionNumber": 8, "stage": "reporting",
+                  "pictures": [{"filename": "chart.png", "role": "light", "srcPath": "assets/containment/chart.png", "outcome": "stored"}]}),),
+        notes="What `papyrus stories save-revision-from-files --images` runs once it has put each new picture to an upload slot. It runs in the image function with the site's own "
+              "rights. The Story is read first and a stale version is refused before anything else. Each upload is then checked from the stored bytes (type, decoding, size, the dark "
+              "twin's shape); one failure refuses the whole save, deletes what this request completed and records nothing. Each picture is copied to media/assets/<story slug>/<its file "
+              "name> (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path), each upload id in the text becomes the stored address, "
+              "and the version is saved with the new pictures' MediaAsset rows, and the rows of the stored pictures the text names, in one conditional step. An upload the text does not "
+              "name is refused.",
+        agent_rung="draft",
+     command_line=NOT_ON_THE_COMMAND_LINE,),
     Operation(
         "image_discard", ("candidates", "discard"), "Reject a picture, or a whole round (which keeps the placeholder). The private file is deleted; the record stays.", "write",
         obj({"candidateId": text(), "roundId": text(), "reason": REASON}, ("reason",), **one_of("candidateId", "roundId")),

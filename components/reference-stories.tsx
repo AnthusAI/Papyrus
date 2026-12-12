@@ -1,6 +1,7 @@
 "use client";
 
 import { FileTextIcon, LinkIcon } from "lucide-react";
+import { storyNewsroomPath } from "../lib/story-newsroom-address";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getNewsroomNavHref } from "../lib/newsroom-nav";
@@ -25,7 +26,7 @@ export function ReferenceStories({ demo = false, referenceLineageId }: { demo?: 
     <ul>
       {stories.map(story => <li data-reference-story={story.lineageId} key={story.relationId}>
         <FileTextIcon aria-hidden="true" size={16} />
-        <Link href={getNewsroomNavHref(`/newsroom/articles/${encodeURIComponent(story.itemId)}`, demo)}>{story.title ?? story.lineageId}</Link>
+        <Link href={getNewsroomNavHref(storyNewsroomPath({ lineageId: story.lineageId }), demo)}>{story.title ?? story.lineageId}</Link>
         <span className="story-trail-role">{story.role === "based_on" ? <LinkIcon aria-hidden="true" size={13} /> : null}{referenceRoleLabel(story.role)}</span>
         {story.stage && <span className="story-trail-meta">{story.stage}</span>}
       </li>)}

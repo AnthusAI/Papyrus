@@ -17,10 +17,31 @@
       "text": "2026-12-11: not started; no draft-preview setting or overlay exists on develop. Needs Ryan's decisions before building: the preview address shape (for example /<type>/<id>/<slug>/?draft or a separate /drafts/<id>/ prefix), where draft pages are stored (the public site bucket would make every draft readable by anyone who guesses an id; 8 hex is not a secret), whether it is on by default for any site, and how it interacts with 'no per-request compute' (the viewer function would need to route or refuse drafts).",
       "created_at": "2026-12-11T20:39:26.956333Z",
       "comment_type": "default"
+    },
+    {
+      "id": "55544541-e0cf-4fdf-a91d-f1752d93596d",
+      "author": "home",
+      "text": "2026-12-11 Ryan's decisions (epic PPY-8b3eb5, decision 12): \"I don't care, I just want it to work. It doesn't need to be a secure secret, a draft is already semi-public since we show the revision history going back before the publication date anyway.\" Draft served at its own id address /<type>/<id>/<slug>/ from the public site bucket; large transparent DRAFT overlay; noindex, no sitemap, feed or canonical-as-published entry, never announced; on by default with a site setting to turn it off (address then 404s); no per-request compute: the projector writes draft pages, the viewer function routes them like any id address. Depends on claim-at-creation (PPY-7800ce first PR).",
+      "created_at": "2026-12-11T22:08:48.016408Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9f1616cc-f914-40b2-988d-c6e105620c4f",
+      "author": "home",
+      "text": "2026-12-11: built on branch feat/PPY-afcd94-draft-previews. Setting urls.draftPreviews (on by default on an id site; false = no draft page, the next full render takes them down, address 404s). Trigger: the Item table stream asks for a draft-preview task (content-actions on sites without agent feeds; the Item change feed invokes content-actions on sites with them); the task builds the Story's page with the existing item build only when it has no published version. Page at <base>/<id>/index.html with a DRAFT overlay, noindex, no canonical, no twin, in no sitemap/feed/llms.txt/listing. Spec features_backend/site/draft-previews.feature. A live Story's next version is not previewed.",
+      "created_at": "2026-12-11T22:57:52.849543Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "fe263e20-e698-48f3-a102-36daed4205e0",
+      "author": "home",
+      "text": "PR https://github.com/AnthusAI/Papyrus/pull/2544 (feat, to develop). Local: features_backend/site 960 scenarios pass; projection unit tests pass.",
+      "created_at": "2026-12-11T22:58:21.334868Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T15:24:33.772352Z",
-  "updated_at": "2026-12-11T20:39:26.956667Z",
+  "updated_at": "2026-12-11T22:58:21.335148Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
