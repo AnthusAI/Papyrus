@@ -74,7 +74,7 @@ def _save(context):
 
     site = SiteOverFake(context.client)
     ran = run_stories(site, f"stories save-revision-from-files {LINEAGE} --version-id {current_version_id(site, LINEAGE)} --reason 'Round trip' "
-                            f"--body-file {context.body_file} --front-matter {shlex.quote(context.front_file.read_text(encoding='utf-8'))}", operator=True)
+                            f"--body-file {context.body_file} --front-matter {shlex.quote(context.front_file.read_text(encoding='utf-8'))}")
     assert ran.status == 0, ran.text
 
 

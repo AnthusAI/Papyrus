@@ -267,7 +267,7 @@ def _run_command(world, command):
                 stack.enter_context(mock.patch("papyrus_content.story_reporting.create_story", return_value={"id": "item-created-v1", "lineageId": "item-created", "type": "article"}))
                 ran = run_stories(site, 'stories create --title "A new story"')
             elif command == "stories save-revision-from-files":
-                ran = run_stories(site, f"stories save-revision-from-files item-story --version-id {current_version_id(site, 'item-story')} --reason r", operator=True, body="text")
+                ran = run_stories(site, f"stories save-revision-from-files item-story --version-id {current_version_id(site, 'item-story')} --reason r", body="text")
             elif command == "stories show":
                 ran = run_stories(site, "stories show item-story")
             elif command == "references show":
