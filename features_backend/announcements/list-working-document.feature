@@ -122,3 +122,17 @@ Feature: One working document per list: an issue Story or the Delivery
     And the admin "ada" approves the issue
     When the issue has been sent
     Then the issue Story is published once, on the approval of "ada"
+
+  Scenario: An entry rated under the floor after approval is taken out and the issue returns to draft
+    Given a weekly list whose working document is the "story"
+    And these Stories qualify for the list
+      | story       | stars |
+      | tide-tables | 4     |
+      | slow-water  | 4     |
+    And the assembler runs
+    And the admin "ada" approves the issue
+    When "slow-water" is rated 2 stars
+    And the assembler runs
+    Then the working document does not hold "slow-water"
+    And the issue is a draft again, not approved
+    And the working document records that the floor removed "slow-water"

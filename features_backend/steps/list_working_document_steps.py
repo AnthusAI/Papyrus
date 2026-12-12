@@ -80,8 +80,9 @@ def qualified(context):
 
 
 def _run(context, now=NOW):
+    ratings = getattr(context, "wd_ratings", {})
     services = assembler.Services(state=lambda: ListState(1, context.wd_lists), announcements=context.announcements, qualified=lambda since: list(context.wd_qualified),
-                                  stars=lambda lineages: {name: 4 for name in lineages}, account_id="site-one")
+                                  stars=lambda lineages: {name: ratings.get(name, 4) for name in lineages}, account_id="site-one")
     return assembler.assemble(services, policy_rung=lambda list_id: "prepare", now=now)
 
 
@@ -249,3 +250,14 @@ def empty_flag(context):
 @then('the issue Story is published once, on the approval of "{who}"')
 def published(context, who):
     assert context.wd_published == [(f"{issue_story.issue_lineage(KEY)}-v2", who)], context.wd_published
+
+
+@when('"{story}" is rated {stars:d} stars')
+def rated(context, story, stars):
+    context.wd_ratings = {**getattr(context, "wd_ratings", {}), story: stars}
+
+
+@then('the working document records that the floor removed "{story}"')
+def floor_removed(context, story):
+    record = next(record for record in _assembly(context).removed(_doc_id(context)) if record["story"] == story)
+    assert record["kind"] == "below_floor", record
