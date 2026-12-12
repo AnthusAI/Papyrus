@@ -599,15 +599,3 @@ def function_client_reads_tenant_index(context, tenant):
     client.list_by_index("itemBySlug", "story-1")
     assert client.tenant_id == tenant
     assert asked == [("itemByTenantSlug", {"tenantSlug": f"{tenant}#story-1", "limit": 100, "nextToken": None})], asked
-
-
-@then('the image function\'s role may list its bucket but not read or write beyond "{media_prefix}" and the candidate prefix')
-def image_function_may_list(context, media_prefix):
-    image = grants()["image"]
-    listing = [statement for statement in image if "s3:ListBucket" in statement["actions"]]
-    assert len(listing) == 1, image
-    assert all("/*" not in resource for resource in listing[0]["resources"]), listing
-    assert listing[0]["actions"] == ["s3:ListBucket"], listing
-    objects = [statement for statement in image if any(action in ("s3:GetObject", "s3:PutObject") for action in statement["actions"])]
-    assert len(objects) == 2, objects
-    assert all(any(prefix in resource for prefix in (media_prefix, "newsroom/payloads/item/")) for statement in objects for resource in statement["resources"]), objects

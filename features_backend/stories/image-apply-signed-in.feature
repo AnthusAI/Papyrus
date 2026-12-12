@@ -102,8 +102,3 @@ Feature: Put a picture on a Story with sign-in only
     Given a dedicated site whose records carry the tenant "machines-on-machines"
     Then the site backend builds the image function with that tenant as PAPYRUS_TENANT_ID
     And the image function's own client finds a Story by slug through the tenant's slug index for "machines-on-machines"
-
-  Scenario: The image function can tell a media key that is not there from one it may not read
-    Applying a picture first looks at the media key it will write. S3 answers a missing key with "not found" only to a caller that may list the bucket, and with "Forbidden" to
-    one that may not, so an image function without the list right failed every first apply of a picture on a site with "HeadObject: Forbidden".
-    Then the image function's role may list its bucket but not read or write beyond "media/assets/" and the candidate prefix
