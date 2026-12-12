@@ -1,7 +1,7 @@
 {
   "id": "PPY-94eec08f-468e-4f8b-a936-204f3c8e2a87",
   "title": "Docs and agent briefs for the local gate, break-glass runbook",
-  "description": "Match the private repos' wording (Cyclotron-web AGENTS.md \"Continuous integration\"): AGENTS.md states that merges are gated by `ts` and `python` statuses computed on our own hardware, that agents run `scripts/ci-local` before pushing and state the result in the PR, that the hosted `tests.yml` is dispatch-only and must not be re-enabled, how to see the queue, and what to do when a status is missing or the machine is down. A short runbook for break-glass (Open question 5). Agents' briefs: never post `ts` or `python` statuses by hand. If Ryan agrees, file a LeftBlock (DataParade) item only if he later wants signed results (Open question 2).\n\n## Acceptance criteria\n- AGENTS.md and one docs page state the check names, who posts them, the queue and break-glass steps, without duplicated paragraphs.\n- Break-glass is tried once on a throwaway PR and the result recorded.\n\n## Gherkin\nFeature: Agents know how the gate works\n  Scenario: The docs name the required checks\n    When an agent reads AGENTS.md\n    Then it finds ts and python, who posts them, and the command that shows the queue\n  Scenario: Break-glass is rehearsed\n    Given the gate machine is down\n    When Ryan follows the runbook on a throwaway pull request\n    Then it merges and the runbook records the steps taken",
+  "description": "Match the private repos' wording (Cyclotron-web AGENTS.md \"Continuous integration\"): AGENTS.md states that merges are gated by `ts` and `python` statuses computed on our own hardware, that agents enqueue and never run the full suite themselves (parallel runs caused the 99-minute timeouts; a cheap subset such as `scripts/ci-local --only python-checks` is fine), that the runner is whichever machine is the current coding machine,  that the hosted `tests.yml` is dispatch-only and must not be re-enabled, how to see the queue, and what to do when a status is missing or the machine is down. A short runbook for break-glass (Open question 5). Agents' briefs: never post `ts` or `python` statuses by hand. If Ryan agrees, file a LeftBlock (DataParade) item only if he later wants signed results (Open question 2).\n\n## Acceptance criteria\n- AGENTS.md and one docs page state the check names, who posts them, the queue and break-glass steps, without duplicated paragraphs.\n- Break-glass is tried once on a throwaway PR and the result recorded.\n\n## Gherkin\nFeature: Agents know how the gate works\n  Scenario: The docs name the required checks\n    When an agent reads AGENTS.md\n    Then it finds ts and python, who posts them, and the command that shows the queue\n  Scenario: Break-glass is rehearsed\n    Given the gate machine is down\n    When Ryan follows the runbook on a throwaway pull request\n    Then it merges and the runbook records the steps taken",
   "type": "task",
   "status": "open",
   "priority": 3,
@@ -14,7 +14,7 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-12-12T06:59:37.217710Z",
-  "updated_at": "2026-12-12T07:03:51.361251Z",
+  "updated_at": "2026-12-12T07:13:05.869863Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
