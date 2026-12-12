@@ -303,10 +303,23 @@ def main() -> int:
     parser.add_argument("--workers", default=os.environ.get("CI_LOCAL_WORKERS", ""), help="group=count,... overriding the tuned worker counts")
     parser.add_argument("--report", metavar="FILE", help="write a JSON report of this run; refuses to run when the worktree has uncommitted changes")
     parser.add_argument("--base", help="the base commit the tree under test was merged onto (recorded in the report)")
+    parser.add_argument("--scale-to-cores", action="store_true", help="scale the tuned worker counts (tuned on 10 cores) to this machine's cores; --workers still overrides")
+    parser.add_argument("--doctor", action="store_true", help="say what this machine lacks to run the suite (shared virtualenv, node_modules in the main checkout) and exit")
     parser.add_argument("--list", action="store_true", help="list the groups and their worker counts")
     options = parser.parse_args()
 
-    workers = {**DEFAULT_WORKERS, **parse_workers(options.workers)}
+    if options.doctor:
+        missing = []
+        if not VENV.joinpath("bin", "python").exists():
+            missing.append(f"the shared virtualenv is missing: {VENV}")
+        for relative in ("node_modules", "infra/amplify-app-shell/node_modules"):
+            if not (MAIN_CHECKOUT / relative).is_dir():
+                missing.append(f"{relative} is missing in the main checkout ({MAIN_CHECKOUT}); run npm ci there once")
+        print("\n".join(missing) if missing else "ci-local: this machine has what the suite needs")
+        return 1 if missing else 0
+    scale = CORES / 10 if options.scale_to_cores else 1
+    tuned = {name: max(1, round(count * scale)) for name, count in DEFAULT_WORKERS.items()}
+    workers = {**tuned, **parse_workers(options.workers)}
     groups = build_groups(workers)
     if options.list:
         for group in groups:
