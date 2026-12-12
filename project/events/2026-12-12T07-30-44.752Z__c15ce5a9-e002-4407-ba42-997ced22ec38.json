@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "c15ce5a9-e002-4407-ba42-997ced22ec38",
+  "issue_id": "PPY-75ba655c-5138-4f05-b737-ddb25ea5922f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T07:30:44.752Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "save-revision refuses the first save of a new Story as stale_revision",
+    "description": "A Story made with no text has one version, v1, with versionState draft. agent_save_story_draft_action (amplify/functions/content-actions/handler.py) required versionState current, so stories save-revision always failed with stale_revision on every new Story, on every site (present in v6.8.0 through develop). The transaction already accepts draft; the precheck did not. The error also said 'Refresh the card'; agent errors now give the expected and actual version and the command to read again. Gherkin: features_backend/stories/story-first-save-from-empty.feature.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
