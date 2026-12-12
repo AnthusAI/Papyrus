@@ -1060,8 +1060,8 @@ Generate story ideas and export what editors decided.
 
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
-| `papyrus ideas packs list [--limit N] [--next-token VALUE]` | List the context packs the newsroom's signals found today. | editorial | MCP and CLI |
-| `papyrus ideas packs show <id>` | Show one context pack with its References. | editorial | MCP and CLI |
+| `papyrus ideas leads list [--limit N] [--next-token VALUE]` | List the story leads the newsroom's signals found today. | editorial | MCP and CLI |
+| `papyrus ideas leads show <id>` | Show one story lead with its References. | editorial | MCP and CLI |
 | `papyrus ideas write-digest --publication VALUE [--since VALUE] [--status VALUE] [--max-references N] [--excerpts] [--out VALUE] [--json]` | Digest recent References by section and label into a local file. | cli | CLI only |
 | `papyrus ideas generate-from-digest --publication VALUE [--digest VALUE] [--since VALUE] [--status VALUE] [--excerpts] [--max-references N] [--max N] [--store items|json] [--feedback VALUE] [--model VALUE] [--dedupe-threshold N] [--max-cost-usd N] [--story-days N] [--out VALUE] [--report VALUE] [--json]` | Write private story ideas from a digest and file them. | cli | CLI only |
 | `papyrus ideas generate-from-trends --site VALUE --snapshot VALUE [--store items|json] [--dry-run] [--max N] [--trend-config VALUE] [--exclude-host VALUE] [--model VALUE] [--dedupe-threshold N] [--max-cost-usd N] [--story-days N] [--out VALUE] [--report VALUE] [--json]` | File ideas from a weekly knowledge snapshot's trends. | cli | CLI only |

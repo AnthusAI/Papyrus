@@ -15,7 +15,7 @@ and the key is ignored (``RETIRED_POLICY_FIELDS``).
 
 * ``singleItem`` (default true): draft a single idea for an accepted Reference that the signals single out.
 * ``ideaRules`` (default: the standard rules): what an idea must show before it is filed, per site (``ideas/rules.py``).
-* ``contextPacks`` (default ``{"enabled": true}``): ``enabled`` builds context packs from the newsroom's own activity (Messages, accepts) and drafts up to
+* ``contextPacks`` (default ``{"enabled": true}``): ``enabled`` builds story leads from the newsroom's own activity (Messages, accepts) and drafts up to
   three theme ideas from each; ``signals`` lists the signals to use, from the closed set ``conversation``, ``acceptance``, ``hub``, ``cluster``,
   ``resurfaced``; omitted means every signal that has data. With ``contextPacks.enabled`` false the task is the single-item task as it was, ranked by the
   relevance Cyclotron.
@@ -25,7 +25,7 @@ the order in a run is the index (the References and concepts changed since the l
 Three more keys: ``suggestions`` (``{"enabled": true}`` by default), ``vectorIndexArn`` and ``storageBucketName``, both read from the site's ``amplify_outputs.json``
 into the monitor's router config file (``infra/monitoring/router-config``) and never invented. Without ``vectorIndexArn`` the sync and the suggestions are skipped and the log line says why.
 
-With context packs on, the publication is read once (``ideas/signal_inputs.py``) and the run walks ONE ordered queue of packs and scored single items
+With story leads on, the publication is read once (``ideas/signal_inputs.py``) and the run walks ONE ordered queue of packs and scored single items
 (``ideas/signal_queue.py``, ``ideas/item_signals.py``): a pack goes to ``ideas/pack_stories.py``, an item to the single-item path, and both share one cost
 meter and the stops below. A pack whose anchor already has an idea is offered again only with new evidence (``packsSkippedNoNewEvidence``).
 
@@ -218,10 +218,10 @@ def merge_vector_passes(first: dict[str, Any], second: dict[str, Any]) -> dict[s
     return merged
 
 
-def publish_packs_file(signal_run: Any, policy: dict[str, Any], publication_id: str, plan_id: str, now: datetime, *, complete: bool, s3: Any = None) -> str:
-    """Write the plan's packs to the site's storage bucket (``ideas/pack_file.py``) so ``papyrus ideas packs list`` can read them: ``written``, ``unchanged``, or why not
+def publish_leads_file(signal_run: Any, policy: dict[str, Any], publication_id: str, plan_id: str, now: datetime, *, complete: bool, s3: Any = None) -> str:
+    """Write the plan's packs to the site's storage bucket (``ideas/lead_file.py``) so ``papyrus ideas leads list`` can read them: ``written``, ``unchanged``, or why not
     (``skipped: ...``, ``failed: ...``). It never stops the plan, and the line says what happened."""
-    from .ideas import pack_file
+    from .ideas import lead_file
 
     bucket = policy.get("storageBucketName")
     if not bucket:
@@ -233,8 +233,8 @@ def publish_packs_file(signal_run: Any, policy: dict[str, Any], publication_id: 
             import boto3
 
             s3 = boto3.client("s3")
-        entries = pack_file.pack_entries(signal_run.packs, signal_run.held_back, signal_run.inputs.ideas)
-        return pack_file.publish(s3, bucket, pack_file.document(entries, site=publication_id, plan_id=plan_id, produced_at=now))
+        entries = lead_file.lead_entries(signal_run.packs, signal_run.held_back, signal_run.inputs.ideas)
+        return lead_file.publish(s3, bucket, lead_file.document(entries, site=publication_id, plan_id=plan_id, produced_at=now))
     except Exception as error:  # noqa: BLE001 - recorded on the plan's log line; the plan goes on
         return f"failed: {type(error).__name__}: {str(error)[:300]}"
 
@@ -312,7 +312,7 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
             client, site=publication["corpusKey"], context=context, now=now, signals=tuple(signals) if signals else None, single_items=policy["singleItem"], gate=gate,
             vector_provider=vector_provider_for(policy), out_of_time=signal_out_of_time or out_of_time)
     timings["signalsSeconds"] = round(time.monotonic() - mark, 1)
-    packs_file = publish_packs_file(signal_run, policy, publication_id, plan_id, now, complete=not (signal_out_of_time or out_of_time)()) if signal_run is not None else None
+    packs_file = publish_leads_file(signal_run, policy, publication_id, plan_id, now, complete=not (signal_out_of_time or out_of_time)()) if signal_run is not None else None
     mark = time.monotonic()
     planner = story_plan.QueuePlanner(store, monitor_id, publication_id, plan_id, sqs=sqs, queue_url=queue_url, now=now.timestamp(), suggestions_waiting=suggestions_waiting,
                                      out_of_time=out_of_time, write_out_of_time=write_out_of_time, resume=resume)
@@ -333,7 +333,7 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
     return {
         **base, "status": "stopped" if stopped_by else "planned", "stoppedBy": stopped_by, "planned": planned,
         "candidates": inputs["candidates"], "notAccepted": inputs["notAccepted"], "notMonitored": inputs["notMonitored"], "handledByAutomation": inputs.get("handledByAutomation", 0),
-        "packs": len(packs), "packsSkippedNoNewEvidence": run.get("packsSkippedNoNewEvidence", 0), "timings": timings, **({"packsFile": packs_file} if packs_file else {}), **({"curationFlag": finished.get("curationFlag")} if finished else {}),
+        "packs": len(packs), "packsSkippedNoNewEvidence": run.get("packsSkippedNoNewEvidence", 0), "timings": timings, **({"leadsFile": packs_file} if packs_file else {}), **({"curationFlag": finished.get("curationFlag")} if finished else {}),
         **({"continuePlan": plan_id} if planned.get("stoppedBy") == "time" and (planned["steps"] or (resume is None and planned.get("unplanned"))) else {}),   # steps were written, or the plan was stored for the first time with steps unplanned: the handler starts the follow-up; a follow-up that wrote nothing asks for none
     }
 

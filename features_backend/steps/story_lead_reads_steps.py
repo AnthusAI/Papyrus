@@ -1,4 +1,4 @@
-"""Steps for features_backend/ideas/context-pack-reads.feature. Everything is in memory: no network, no AWS, no model."""
+"""Steps for features_backend/ideas/story-lead-reads.feature. Everything is in memory: no network, no AWS, no model."""
 from __future__ import annotations
 
 import json
@@ -14,12 +14,12 @@ for entry in (REPO_ROOT / "src", REPO_ROOT / "procedures" / "newsroom" / "tests"
         sys.path.insert(0, str(entry))
 
 from papyrus_content.hints import Facts, select  # noqa: E402
-from papyrus_content.ideas import pack_file  # noqa: E402
+from papyrus_content.ideas import lead_file  # noqa: E402
 from papyrus_content.ideas.context_packs import Pack  # noqa: E402
 from papyrus_content.ideas.signal_inputs import StoryRecord  # noqa: E402
 from papyrus_content.command_runner import NotFound, Principal, ToolForbidden  # noqa: E402
 from papyrus_content.mcp_discovery import StaffDiscovery  # noqa: E402
-from papyrus_content.monitoring_stories import publish_packs_file  # noqa: E402
+from papyrus_content.monitoring_stories import publish_leads_file  # noqa: E402
 
 PRINCIPAL = Principal(kind="user", subject="editor-1", is_agent=True)
 NOW = datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc)
@@ -70,36 +70,36 @@ def make_pack(number, *, kind="acceptance", pending=False):
 
 
 def world(context):
-    if getattr(context, "packs", None) is None:
-        context.packs = type("State", (), {"sites": {}, "answer": None, "plan": None, "log": None})()
-    return context.packs
+    if getattr(context, "leads", None) is None:
+        context.leads = type("State", (), {"sites": {}, "answer": None, "plan": None, "log": None})()
+    return context.leads
 
 
-def site(context, name, packs, ideas=()):
+def site(context, name, leads, ideas=()):
     storage = Storage(f"bucket-{name}")
-    entries = pack_file.pack_entries(packs, (), list(ideas))
-    storage.objects[pack_file.KEY] = {"Body": json.dumps(pack_file.document(entries, site=name, plan_id=f"plan-{name}-2026-12-12", produced_at=NOW)).encode(), "Metadata": {}}
+    entries = lead_file.lead_entries(leads, (), list(ideas))
+    storage.objects[lead_file.KEY] = {"Body": json.dumps(lead_file.document(entries, site=name, plan_id=f"plan-{name}-2026-12-12", produced_at=NOW)).encode(), "Metadata": {}}
     world(context).sites[name] = storage
     return storage
 
 
-@given("a publication whose signals find two packs")
+@given("a publication whose signals find two leads")
 def step_two(context):
     site(context, "first", [make_pack(1), make_pack(2, kind="cluster")])
 
 
-@given("a publication whose signals find two packs and an idea covers the first")
+@given("a publication whose signals find two leads and an idea covers the first")
 def step_two_covered(context):
     idea = StoryRecord(story_id="story-1", title="Idea", summary="", section=None, state="idea", date="2026-12-10", targets="", evidence=json.dumps({"anchor": "anchor-1"}))
     site(context, "first", [make_pack(1), make_pack(2, kind="cluster")], [idea])
 
 
-@given("another publication whose signals find one pack")
+@given("another publication whose signals find one lead")
 def step_other(context):
     site(context, "other", [make_pack(9)])
 
 
-@given("a pack that holds one pending Reference")
+@given("a lead that holds one pending Reference")
 def step_pending(context):
     site(context, "first", [make_pack(1, pending=True)])
 
@@ -109,35 +109,35 @@ def step_nothing(context):
     site(context, "first", [])
 
 
-@when('an editor\'s agent calls "ideas packs list" through the hosted papyrus tool')
-@when("the packs are listed")
+@when('an editor\'s agent calls "ideas leads list" through the hosted papyrus tool')
+@when("the leads are listed")
 def step_list(context):
     state = world(context)
     storage = state.sites["first"]
     storage.calls.clear()
-    state.answer = Tools(storage).ideas_packs_list(PRINCIPAL)
+    state.answer = Tools(storage).ideas_leads_list(PRINCIPAL)
 
 
-@when("the pack is shown")
+@when("the lead is shown")
 def step_show(context):
     state = world(context)
-    state.answer = Tools(state.sites["first"]).ideas_packs_show(PRINCIPAL, id="pack-000000000001")
+    state.answer = Tools(state.sites["first"]).ideas_leads_show(PRINCIPAL, id="lead-000000000001")
 
 
-@when("an editor of the first publication asks for the other's pack")
+@when("an editor of the first publication asks for the other's lead")
 def step_ask_other(context):
     state = world(context)
     state.refused = None
     try:
-        Tools(state.sites["first"]).ideas_packs_show(PRINCIPAL, id="pack-000000000009")
+        Tools(state.sites["first"]).ideas_leads_show(PRINCIPAL, id="lead-000000000009")
     except NotFound as error:
         state.refused = error
 
 
-@then("it gets both packs with signal, anchor and accepted References")
+@then("it gets both leads with signal, anchor and accepted References")
 def step_both(context):
-    packs = world(context).answer["packs"]
-    assert [(pack["signal"], pack["anchor"], pack["acceptedReferences"]) for pack in packs] == [("acceptance", "anchor-1", 1), ("cluster", "anchor-2", 1)], packs
+    leads = world(context).answer["leads"]
+    assert [(pack["signal"], pack["anchor"], pack["acceptedReferences"]) for pack in leads] == [("acceptance", "anchor-1", 1), ("cluster", "anchor-2", 1)], leads
 
 
 @then("the answer says which plan produced them and when")
@@ -146,12 +146,12 @@ def step_plan(context):
     assert answer["planId"] == "plan-first-2026-12-12" and answer["producedAt"] == "2026-12-12T08:00:00Z", answer
 
 
-@then('each pack names the "ideas packs show" command that reads it and the answer hints at the first')
+@then('each lead names the "ideas leads show" command that reads it and the answer hints at the first')
 def step_hint(context):
     answer = world(context).answer
-    assert all(pack["show"] == f"papyrus ideas packs show {pack['packId']}" for pack in answer["packs"]), answer
-    hints = select(Facts(words="ideas packs list", result=answer, surface="mcp", runnable=lambda verb: True))
-    assert any(hint.get("command") == "papyrus ideas packs show pack-000000000001" for hint in hints), hints
+    assert all(pack["show"] == f"papyrus ideas leads show {pack['leadId']}" for pack in answer["leads"]), answer
+    hints = select(Facts(words="ideas leads list", result=answer, surface="mcp", runnable=lambda verb: True))
+    assert any(hint.get("command") == "papyrus ideas leads show lead-000000000001" for hint in hints), hints
 
 
 @then("no model is called and nothing is written")
@@ -162,16 +162,16 @@ def step_read_only(context):
 
 @then('that Reference is marked "not yet accepted"')
 def step_marked(context):
-    pack = world(context).answer["pack"]
-    pending = [row for row in pack["references"] if row["status"] == "pending"]
-    assert len(pending) == 1 and pending[0]["note"] == "not yet accepted", pack
+    lead = world(context).answer["lead"]
+    pending = [row for row in lead["references"] if row["status"] == "pending"]
+    assert len(pending) == 1 and pending[0]["note"] == "not yet accepted", lead
 
 
 @then("the answer says there are none and hints at curation")
 def step_none(context):
     answer = world(context).answer
-    assert answer["count"] == 0 and answer["packs"] == [] and "found" in answer["note"], answer
-    hints = select(Facts(words="ideas packs list", result=answer, surface="mcp", runnable=lambda verb: True))
+    assert answer["count"] == 0 and answer["leads"] == [] and "found" in answer["note"], answer
+    hints = select(Facts(words="ideas leads list", result=answer, surface="mcp", runnable=lambda verb: True))
     assert any("references list --status pending" in str(hint.get("command")) for hint in hints), hints
 
 
@@ -183,19 +183,19 @@ def step_nothing_returned(context):
 @then("a caller who is not an editor reads nothing at all")
 def step_not_editor(context):
     try:
-        Tools(world(context).sites["first"], groups=frozenset({"reader"})).ideas_packs_list(PRINCIPAL)
+        Tools(world(context).sites["first"], groups=frozenset({"reader"})).ideas_leads_list(PRINCIPAL)
     except ToolForbidden:
         return
-    raise AssertionError("a reader read the packs")
+    raise AssertionError("a reader read the leads")
 
 
-@then("the first pack says an idea covers its anchor and the second says none does")
+@then("the first lead says an idea covers its anchor and the second says none does")
 def step_covers(context):
-    first, second = world(context).answer["packs"]
+    first, second = world(context).answer["leads"]
     assert first["idea"]["covered"] is True and first["idea"]["storyId"] == "story-1" and second["idea"] == {"covered": False}, (first, second)
 
 
-@given("a plan that found two packs")
+@given("a plan that found two leads")
 def step_plan_found(context):
     world(context).plan = type("Run", (), {"packs": (make_pack(1), make_pack(2)), "held_back": (), "inputs": type("Inputs", (), {"ideas": ()})()})()
     world(context).sites["first"] = Storage("bucket-first")
@@ -205,24 +205,24 @@ def policy():
     return {"storageBucketName": "bucket-first"}
 
 
-@when("the plan writes its packs file twice")
+@when("the plan writes its leads file twice")
 def step_twice(context):
     state = world(context)
-    state.log = [publish_packs_file(state.plan, policy(), "site", plan, NOW, complete=True, s3=state.sites["first"]) for plan in ("plan-1", "plan-2")]
+    state.log = [publish_leads_file(state.plan, policy(), "site", plan, NOW, complete=True, s3=state.sites["first"]) for plan in ("plan-1", "plan-2")]
 
 
 @then("the first write stores the file and the second writes nothing")
 def step_twice_then(context):
     state = world(context)
     assert state.log == ["written", "unchanged"], state.log
-    assert [call for call in state.sites["first"].calls if call[0] == "put"] == [("put", pack_file.KEY)]
-    assert json.loads(state.sites["first"].objects[pack_file.KEY]["Body"])["planId"] == "plan-1"   # an unchanged day keeps the plan that produced these packs
+    assert [call for call in state.sites["first"].calls if call[0] == "put"] == [("put", lead_file.KEY)]
+    assert json.loads(state.sites["first"].objects[lead_file.KEY]["Body"])["planId"] == "plan-1"   # an unchanged day keeps the plan that produced these leads
 
 
-@when("the plan writes its packs file with its signals cut short")
+@when("the plan writes its leads file with its signals cut short")
 def step_cut(context):
     state = world(context)
-    state.log = publish_packs_file(state.plan, policy(), "site", "plan-1", NOW, complete=False, s3=state.sites["first"])
+    state.log = publish_leads_file(state.plan, policy(), "site", "plan-1", NOW, complete=False, s3=state.sites["first"])
 
 
 @then("nothing is stored and the log line says why")
@@ -231,11 +231,11 @@ def step_cut_then(context):
     assert state.sites["first"].calls == [] and state.log.startswith("skipped: the time ran out"), (state.log, state.sites["first"].calls)
 
 
-@given('the answer to "ideas packs list" holds {count:d} packs')
+@given('the answer to "ideas leads list" holds {count:d} leads')
 def step_answer_holds(context, count):
-    context.answer = {"count": count, "packs": [{"packId": f"pack-{number:012d}"} for number in range(1, count + 1)]}
+    context.answer = {"count": count, "leads": [{"leadId": f"lead-{number:012d}"} for number in range(1, count + 1)]}
 
 
-@when('the hints for "ideas packs list" are chosen')
+@when('the hints for "ideas leads list" are chosen')
 def step_choose(context):
-    context.found = select(Facts("ideas packs list", result=context.answer, surface="mcp", runnable=lambda verb: True))
+    context.found = select(Facts("ideas leads list", result=context.answer, surface="mcp", runnable=lambda verb: True))

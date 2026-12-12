@@ -169,14 +169,14 @@ export function allowSearchDocumentRelay(carrier: LambdaFunction, functionName: 
   );
 }
 
-/** The day's context packs (PPY-92e946, src/papyrus_content/ideas/pack_file.py): the one object the router writes under `ideas/packs/` in the site's storage bucket. */
-export const IDEA_PACKS_PREFIX = "ideas/packs/";
+/** The day's story leads (PPY-92e946, src/papyrus_content/ideas/lead_file.py): the one object the router writes under `ideas/leads/` in the site's storage bucket. */
+export const STORY_LEADS_PREFIX = "ideas/leads/";
 
-/** What the tools function needs to answer `ideas packs list` and `ideas packs show`: read access to that object (and list access with that prefix, so no file answers 404). The router writes it. */
-export function allowIdeaPacksRead(fn: LambdaFunction, bucket: Pick<IBucket, "bucketName" | "bucketArn">): void {
-  fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/${IDEA_PACKS_PREFIX}*`] }));
+/** What the tools function needs to answer `ideas leads list` and `ideas leads show`: read access to that object (and list access with that prefix, so no file answers 404). The router writes it. */
+export function allowStoryLeadsRead(fn: LambdaFunction, bucket: Pick<IBucket, "bucketName" | "bucketArn">): void {
+  fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/${STORY_LEADS_PREFIX}*`] }));
   fn.addToRolePolicy(
-    new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:ListBucket"], resources: [bucket.bucketArn], conditions: { StringLike: { "s3:prefix": [`${IDEA_PACKS_PREFIX}*`] } } }),
+    new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:ListBucket"], resources: [bucket.bucketArn], conditions: { StringLike: { "s3:prefix": [`${STORY_LEADS_PREFIX}*`] } } }),
   );
 }
 

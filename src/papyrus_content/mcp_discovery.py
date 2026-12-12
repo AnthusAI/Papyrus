@@ -65,53 +65,53 @@ class StaffDiscovery:
         return reference_list_page(self.client, status=status, since=since, sort=sort, limit=limit, next_token=nextToken,
                                    time_zone=list_time_zone(self.client, since, hosted=self.groups is not None))
 
-    def ideas_packs_list(self, principal, *, limit=20, nextToken=None) -> dict:
-        """The context packs of the last plan that found any (``ideas/pack_file.py``): one object read, never the publication."""
+    def ideas_leads_list(self, principal, *, limit=20, nextToken=None) -> dict:
+        """The story leads of the last plan that found any (``ideas/lead_file.py``): one object read, never the publication."""
         from .command_runner import InvalidArgument
 
-        stored = self._packs_file(principal)
-        packs = stored["packs"] if stored else []
+        stored = self._leads_file(principal)
+        leads = stored["leads"] if stored else []
         try:
             start = int(nextToken) if nextToken is not None else 0
         except ValueError:
             raise InvalidArgument("Invalid argument: nextToken.", field="nextToken") from None
-        page = packs[start:start + (limit or 20)]
-        more = start + len(page) < len(packs)
-        return {"planId": stored["planId"] if stored else None, "producedAt": stored["producedAt"] if stored else None, "count": len(packs),
-                "packs": [self._pack_row(pack) for pack in page], "nextToken": str(start + len(page)) if more else None,
-                "note": "The packs the router's last plan found that changed them, written once to the site's storage; counts describe that plan's read. Nothing is drafted by reading them."
-                if stored else "No plan has written packs for this site yet; the router writes them when its daily plan reads the publication."}
+        page = leads[start:start + (limit or 20)]
+        more = start + len(page) < len(leads)
+        return {"planId": stored["planId"] if stored else None, "producedAt": stored["producedAt"] if stored else None, "count": len(leads),
+                "leads": [self._lead_row(lead) for lead in page], "nextToken": str(start + len(page)) if more else None,
+                "note": "The story leads the router's last plan found, as they were when they last changed, written once to the site's storage; counts describe that plan's read. Nothing is drafted by reading them."
+                if stored else "No plan has written story leads for this site yet; the router writes them when its daily plan reads the publication."}
 
-    def ideas_packs_show(self, principal, *, id) -> dict:
+    def ideas_leads_show(self, principal, *, id) -> dict:
         from .command_runner import NotFound
 
-        stored = self._packs_file(principal)
-        found = next((pack for pack in (stored["packs"] if stored else []) if pack["packId"] == id), None)
+        stored = self._leads_file(principal)
+        found = next((lead for lead in (stored["leads"] if stored else []) if lead["leadId"] == id), None)
         if found is None:
-            raise NotFound(f"Pack {' '.join(str(id).split())[:80]!r} was not found in the last plan's packs.")
-        return {"planId": stored["planId"], "producedAt": stored["producedAt"], "pack": found}
+            raise NotFound(f"Story lead {' '.join(str(id).split())[:80]!r} was not found in the last plan's story leads.")
+        return {"planId": stored["planId"], "producedAt": stored["producedAt"], "lead": found}
 
     @staticmethod
-    def _pack_row(pack: dict) -> dict:
-        return {**{key: pack[key] for key in ("packId", "signal", "anchor", "window", "correctedPValue", "acceptedReferences", "idea") if key in pack},
-                "show": f"papyrus ideas packs show {pack['packId']}"}
+    def _lead_row(lead: dict) -> dict:
+        return {**{key: lead[key] for key in ("leadId", "signal", "anchor", "window", "correctedPValue", "acceptedReferences", "idea") if key in lead},
+                "show": f"papyrus ideas leads show {lead['leadId']}"}
 
-    def _packs_file(self, principal) -> dict | None:
-        from . import ideas as _ideas  # noqa: F401 - the package that holds pack_file
+    def _leads_file(self, principal) -> dict | None:
+        from . import ideas as _ideas  # noqa: F401 - the package that holds lead_file
         from .command_runner import Unavailable
-        from .ideas import pack_file
+        from .ideas import lead_file
         from .search_document.store import reader_for_cli
 
         if self.search_store is not None or self.search_document_not_wired:
             self._require_staff(principal)
         if is_shared_stack():
-            raise Unavailable("Context packs are written for a dedicated site, not yet for a shared stack's tenants.")
+            raise Unavailable("Story leads are written for a dedicated site, not yet for a shared stack's tenants.")
         store = self.search_store
         if store is None:
             if self.search_document_not_wired:
-                raise Unavailable("This site's storage bucket is not wired for context packs yet.")
+                raise Unavailable("This site's storage bucket is not wired for story leads yet.")
             store = reader_for_cli()
-        return pack_file.read(store.s3, store.bucket)
+        return lead_file.read(store.s3, store.bucket)
 
     def _require_staff(self, principal) -> None:
         from .command_runner import ToolForbidden
