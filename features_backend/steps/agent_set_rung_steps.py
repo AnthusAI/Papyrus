@@ -357,3 +357,33 @@ def delegated_operator(context, agent, rung, person, quote):
 @when('an agent with the operator\'s credentials sets "{agent}" to "{rung}" without naming anyone')
 def operator_nobody(context, agent, rung):
     _run(context, "agent with operator credentials", agent, rung, reason="Test", apply=True, operator_lane=True)
+
+
+class OperatorClient(Client):
+    """The operator lane's client: it has an endpoint but no signed-in session, so the admin group cannot be read from a token."""
+    endpoint = "https://example.test/graphql"
+
+
+def _run_on_operator_lane(context, kind):
+    import os
+    import unittest.mock
+
+    out = io.StringIO()
+    with unittest.mock.patch.dict(os.environ, {"PAPYRUS_GRAPHQL_AUTH": "iam"}), \
+            unittest.mock.patch("papyrus_content.cli_user_auth.selected_headers", lambda endpoint: None), \
+            unittest.mock.patch("papyrus_content.cli_user_auth.signed_in_label", lambda endpoint: None), \
+            unittest.mock.patch.object(agents_cli, "actor_kind", lambda: kind):
+        context.exit_code = agents_cli.set_rung_command(
+            ["--id", "translate", "--rung", "draft", "--reason", "Start translating", "--apply"], out,
+            client_factory=lambda: OperatorClient(context.api), policy_factory=lambda client: context.store)
+    context.envelope = json.loads(out.getvalue())
+
+
+@when('a person with the site\'s operator credentials runs set-rung for "{agent}" to "{rung}" because "{reason}" and applies it')
+def operator_person(context, agent, rung, reason):
+    _run_on_operator_lane(context, "person")
+
+
+@when('an agent with the site\'s operator credentials runs set-rung for "{agent}" to "{rung}" because "{reason}" and applies it')
+def operator_agent(context, agent, rung, reason):
+    _run_on_operator_lane(context, "agent")

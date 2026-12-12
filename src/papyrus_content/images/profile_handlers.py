@@ -315,6 +315,20 @@ def identify(client, caller: Caller) -> Caller:
     return replace(caller, subject=subject, is_admin=caller.is_admin or "admin" in groups)
 
 
+def identify_with_operator(client, caller: Caller) -> Caller:
+    """``identify``, and on the operator lane (``--auth iam``) a person is an admin by the AWS credentials that already write the agent policy directly, as the
+    deploy does. There is no signed-in token to read the admin group from there, so without this a person with those credentials was refused as not an admin.
+    An agent stays an agent: the policy store refuses it whatever it holds."""
+    from dataclasses import replace
+
+    from papyrus_content.user_auth_mode import iam_requested
+
+    identified = identify(client, caller)
+    if iam_requested() and identified.kind == "person":
+        return replace(identified, is_admin=True, subject=identified.subject or "operator credentials")
+    return identified
+
+
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None) -> dict[str, Handler]:
     """The profile handlers on the signed-in lane: each call opens the person's own authoring client, so the backend applies their own rights."""
     def factory():

@@ -403,7 +403,7 @@ def set_rung_command(argv: list[str], stdout: TextIO | None = None, client_facto
             return refuse(f"Give {flag}.", path=flag)
     from papyrus_content.agent_policy import PolicyError, set_rung
     from papyrus_content.images.handlers import Caller
-    from papyrus_content.images.profile_handlers import identify
+    from papyrus_content.images.profile_handlers import identify_with_operator as identify
 
     try:
         site_folder = Path(values["--dir"]) if "--dir" in values else Path(release.SITE_FOLDER)
@@ -531,7 +531,7 @@ def set_budget_command(argv: list[str], stdout: TextIO | None = None, client_fac
     from papyrus_content.agent_policy import PolicyError
     from papyrus_content.agent_policy.console_budget import change_budget
     from papyrus_content.images.handlers import Caller
-    from papyrus_content.images.profile_handlers import identify
+    from papyrus_content.images.profile_handlers import identify_with_operator as identify
 
     try:
         client = (client_factory or _client)()
@@ -575,7 +575,7 @@ def set_run_budget(values: dict[str, str], apply: bool, finish, refuse, *, clien
     responsibility = values["--agent"].strip()
     from papyrus_content.agent_policy import PolicyError
     from papyrus_content.images.handlers import Caller
-    from papyrus_content.images.profile_handlers import identify
+    from papyrus_content.images.profile_handlers import identify_with_operator as identify
 
     try:
         client = (client_factory or _client)()

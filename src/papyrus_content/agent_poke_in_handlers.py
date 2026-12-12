@@ -41,7 +41,7 @@ def _site_store(client):
 
 
 def _operator_caller(client, caller: Caller) -> Caller:
-    from .images.profile_handlers import identify
+    from .images.profile_handlers import identify_with_operator as identify
 
     return identify(client, caller)
 
