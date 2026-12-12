@@ -3,7 +3,7 @@
   "title": "Machines on Machines sends the weekly and daily newsletters",
   "description": "Ryan, 2026-12-12: 'Set it up.' Builds on 2026-11-12 (MoM newsletter Mondays at 4 AM Eastern, sent through Caducus).\n\nGoal: two lists on MoM, each switched on through settings. weekly: Monday 04:00 America/New_York. daily: 07:00 America/New_York. Both: rule types article and post, minStars 3, requireReviewedSource true, workingDocument delivery, template roundup, agent assembler, rung prepare, emptyPeriod nothing. Nothing reaches subscribers until a person approves the first issue.\n\nFinding (2026-12-12): MoM's origin/main already has the notifications plugin with one list (stories), a deployed notifications stack, SES identity mail.machines-on-machines.anth.us (DKIM success, set papyrus-machines-on-machines), DMARC record, postal-address parameter, and live /notifications/ pages. No lists document, no newsletter rung, no weekly or daily list for readers.\n\nSteps: (1) MoM PR AnthusAI/Machines-on-Machines#532 declares the weekly and daily roundup lists for readers (config only). (2) Release Papyrus PR #2619 (announcements lists show|check|update|delete) and bump MoM. (3) lists check for both lists (read-only), plus a dry run of set-rung for the newsletter responsibility at prepare; Ryan sees both before anything is applied. (4) An admin who is a person updates the two lists and sets the rung; the next MoM deploy (or sync-schedules) creates the schedules. (5) Ryan approves the first issue. Open: a Subscribe link in MoM's footer or menu is a layout change for his design review.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,16 +12,24 @@
     "always-on-agents"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c595ffb7-3f40-479a-966b-ce9d8b44c5d1",
+      "author": "home",
+      "text": "Partly done: MoM PR #532 (lists config) is merged and the board record is PR #2621 (04cc161de). Left: steps 2 to 4 (release Papyrus with #2619, bump MoM, lists check, dry-run set-rung, a person applies and approves the first issue).",
+      "created_at": "2026-12-12T14:58:45.627639Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T13:30:36.618008Z",
-  "updated_at": "2026-12-12T13:30:43.149372Z",
+  "updated_at": "2026-12-12T14:58:45.821168Z",
   "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude Code"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }

@@ -3,7 +3,7 @@
   "title": "scripts/ci-local report mode for the worker",
   "description": "Extend `scripts/ci-local` (merged in #2483, #2531) with `--report <file>` writing machine-readable per-group results (name, result, seconds, log path) and an exit code that is non-zero if any group failed, plus `--worktree-clean` assertions: it refuses a dirty tree, because a receipt must describe exactly the tree. It still prints the human summary. Cut the floors noted in this story's comments (the permissions-boundary backend synth, about 34 min under load; the unit suites) only as far as the measured wall clock on the gate machine needs; no group is dropped or weakened, and no serial fallback is added.\n\n## Acceptance criteria\n- The report lists every group of `tests.yml` that `ci-local` runs, with its result and seconds.\n- A dirty worktree makes `--report` refuse to run and says why.\n- The report is the `suite` field the receipt signs; a group missing from the report means no receipt.\n- The existing human summary and AGENTS.md behavior are unchanged.\n\n## Gherkin\nFeature: ci-local reports what it ran\n  Scenario: A clean run writes a complete report\n    Given a clean checkout\n    When ci-local runs every group with --report\n    Then the report names every group with its result and seconds\n  Scenario: A dirty tree is refused\n    Given uncommitted changes in the worktree\n    When ci-local runs with --report\n    Then it refuses and says a receipt needs a clean tree\n  Scenario: One failed group means no passing report\n    Given one group fails\n    When ci-local finishes\n    Then the exit code is non-zero and the report marks that group failed\n",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,10 +12,18 @@
     "ci"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8ee17615-89dd-4987-a833-0f4d3c4f2752",
+      "author": "home",
+      "text": "Delivered: PR #2582 (merge 40309d60e), merged to develop. scripts/ci-local --report writes the run as JSON and refuses a dirty worktree.",
+      "created_at": "2026-12-12T14:58:37.249896Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T06:59:36.184285Z",
-  "updated_at": "2026-12-12T06:59:36.184320Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T14:58:37.451772Z",
+  "closed_at": "2026-12-12T14:58:37.451730Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
