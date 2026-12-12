@@ -37,10 +37,17 @@
       "text": "Built in PR 1718: pure model newsletter/living_issue.py (owned blocks, versioned conditional writes with Conflict and NeedsSuggestion, pins, exclusions with required reason and restore, below-floor removal incl. pinned and add-back with copy, approval by fingerprint, admin-only, empty issue cannot be approved, inserter pause, edit after approval returns to draft). Spec: features_backend/newsletter-living-issue.feature. NOT done, left open: persistence of the document as Story body/S3, the scheduler creating the issue per period, panel UI, moving approval/schedule/exactly-once send/ledger to Caducus and DELETING the plugin's issue/approval/scheduler/send-ledger code, archive publish on send (live deploy; also blocked by PPY-6b2d3579). The five open questions for Ryan on the ticket still stand; the model assumes any editor may remove or edit copy, reason required, below-floor after approval returns to draft, late-rated counts as new, any admin approves.",
       "created_at": "2026-11-19T12:32:01.710842Z",
       "comment_type": "default"
+    },
+    {
+      "id": "c2a7d70b-586e-4038-a1d3-7aa2d06c5a5d",
+      "author": "home",
+      "text": "Decisions (Ryan, 2026-12-12, relayed by the coordinator). (a) Story working documents are opt-in per list: a list's workingDocument stays 'delivery' until Ryan switches it; Distinctive and Shipped keep the Delivery document until he does so after a LAN preview, because the console editing surface changes from the Delivery editor to the Story editor. Reasoning: a live weekly issue must not change under editors without a preview. (b) The four PPY-4108ef rules stand: any editor may remove an item or edit copy; a removal needs a one-line reason; an edit after approval returns the issue to draft; a late-rated Story counts as new for the next issue. (c) The slots live in the issue Story's body as blocks with the same marks as the Delivery document; Assembly operates on Story versions; the email Delivery is rendered from the approved Story version at lock time, so there are not two copies that can drift. Plan: a version store for the issue Story with the interface Assembly already uses (row, text, conditional _write) over story_reporting.save_story_version (expected_current_id and atomic_persist give the stale-version check); the Assembly takes the store; the assembler creates the period's issue Story under the roundup:<list>:<period> key for a story list; approval names a Story version and the Delivery is written from it; an edit after approval clears the approval; after the send the Story is published (publishItem), replacing the archive_item that makes it from the sent words.",
+      "created_at": "2026-12-12T13:08:00.701519Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T12:46:02.872481Z",
-  "updated_at": "2026-11-19T12:32:01.711074Z",
+  "updated_at": "2026-12-12T13:08:00.701934Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
