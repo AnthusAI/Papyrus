@@ -9,7 +9,7 @@ from features_backend.fixtures.tool_session import connection_arguments
 from papyrus_content.command_grammar import Run, parse_command, tokenize
 from papyrus_content.command_registry import BY_PATH, STAFF
 from papyrus_content.command_runner import StaffReads
-from papyrus_content.mcp_tools import VIEW_COMMANDS, VIEW_VERBS, VIEWS_WAITING_FOR_A_VERB
+from papyrus_content.mcp_tools import VIEW_COMMANDS, VIEW_VERBS
 
 VIEWS = Path(__file__).resolve().parents[2] / "lib" / "mcp" / "views"
 REASON = "Check the dates in the budget story"
@@ -115,9 +115,9 @@ def exports_parse(context):
             assert all(isinstance(parse_command(tokenize(line)), Run) for line in lines), (view, words)
 
 
-@then("each view named by a verb has a file, and each file is named by a verb or waits for its verb")
+@then("each view named by a verb has a file, and each file is named by a verb")
 def views_and_files(context):
-    assert set(context.views) == set(VIEW_VERBS.values()) | set(VIEWS_WAITING_FOR_A_VERB), (sorted(context.views), sorted(set(VIEW_VERBS.values())))
+    assert set(context.views) == set(VIEW_VERBS.values()), (sorted(context.views), sorted(set(VIEW_VERBS.values())))
     for view, (file, _words) in context.views.items():
         assert file == f"{view}.ts", (view, file)
 

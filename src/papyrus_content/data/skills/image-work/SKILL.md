@@ -34,10 +34,10 @@ reference below, and treat a picture you apply without a person as a suggestion:
 
 ## When you cannot get the picture yourself
 
-A picture behind a sign-in, on the person's computer or in a chat attachment is a file you cannot fetch. Say so in one plain sentence, and never ask the person to find a workaround (a screenshot, a pasted address that needs a sign-in, a description to draw from). The person gives you the file itself, and it reaches the site as a private candidate through the same commands as any other picture, so nothing is public until `images apply`:
+A picture behind a sign-in, on the person's computer or in a chat attachment is a file you cannot fetch. Say so in one plain sentence, run `files request` to offer the upload box, and never ask the person to find a workaround (a screenshot, a pasted address that needs a sign-in, a description to draw from). `files request --purpose WHAT_FOR --accept image --story LINEAGE --image-type KEY` (or `--reference`) reads and writes nothing; only pictures are accepted so far. The person gives you the file itself, and it reaches the site as a private candidate through the same commands as any other picture, so nothing is public until `images apply`:
 
-- In a host that draws the Papyrus app, the app has an upload view: the person drops the picture there, says who made it (or ticks that it is ours), and you are given the candidate id. The command that opens the view is not built yet (PPY-c08b0b); until it is, use the next way.
-- Otherwise the person runs `papyrus images candidates create --story LINEAGE --image-type KEY --file PATH` with `--ours` or `--credit`, on the command line where the file is. A host whose app is not allowed to reach the site's storage says this itself.
+- In a host that draws the Papyrus app, `files request` opens an upload view: the person drops the picture there, says who made it (or ticks that it is ours), and you are given the candidate id.
+- Otherwise the answer is one line, and the person runs `papyrus images candidates create --story LINEAGE --image-type KEY --file PATH` with `--ours` or `--credit`, on the command line where the file is. A host whose app is not allowed to reach the site's storage says this itself.
 
 Either way, the next step is yours: read the candidate with `papyrus images candidates show`, then apply it.
 

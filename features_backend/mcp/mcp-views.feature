@@ -41,5 +41,5 @@ Feature: The papyrus tool names the view that draws its result
   Scenario: Every command a view can send is real
     When the view checks run
     Then each command a view exports parses through the grammar
-    And each view named by a verb has a file, and each file is named by a verb or waits for its verb
+    And each view named by a verb has a file, and each file is named by a verb
     And the commands the server offers are the commands the views export

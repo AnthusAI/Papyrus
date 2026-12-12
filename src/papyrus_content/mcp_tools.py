@@ -169,8 +169,6 @@ VIEW_COMMANDS = {
     "queue": ("today", "reviews list", "reviews answer", "stories list", "stories show", "references show"),
     "upload": ("images uploads create", "images candidates create"),
 }
-#: Views with a file and a command list but no verb that names them yet: the upload view waits for the command that opens it (PPY-c08b0b, ``files request``, not settled).
-VIEWS_WAITING_FOR_A_VERB = ("upload",)
 VIEW_VERBS = {verb.path: verb.view for verb in GRAMMAR if verb.view}
 VIEW_COMMAND_WORDS = tuple(dict.fromkeys(words for words_of_view in VIEW_COMMANDS.values() for words in words_of_view))
 

@@ -167,10 +167,10 @@ Both are **Not confirmed**. Cursor's documentation describes dynamic registratio
 
 ## Adding a picture a tool cannot fetch
 
-A picture behind a sign-in, on your computer or in a chat attachment is a file the agent cannot fetch, and it should say so plainly rather than ask you for a workaround. The picture reaches the site as a private candidate (nothing is public until the agent applies it) in one of two ways:
+A picture behind a sign-in, on your computer or in a chat attachment is a file the agent cannot fetch. It should say so plainly and run `files request` rather than ask you for a workaround. The picture reaches the site as a private candidate (nothing is public until the agent applies it) in one of two ways:
 
-- **In the Papyrus app**, in a host that draws it: an upload view takes the picture you drop or choose, asks who made it (or lets you say it is ours), sends it straight to the site's own storage and tells the agent the candidate's id. The command that makes the agent open this view is not built yet (PPY-c08b0b), so today the view appears only once that lands.
-- **On the command line**, where the file is: `papyrus images candidates create --story <story> --image-type <type> --file <path> --ours` (or `--credit "<who made it>"`). The upload view gives you this line itself when your host does not let the app reach the site's storage.
+- **In the Papyrus app**, in a host that draws it: an upload view takes the picture you drop or choose, asks who made it (or lets you say it is ours), sends it straight to the site's own storage and tells the agent the candidate's id. The agent opens it by running `files request`.
+- **In a host without Apps**, `files request` answers with one line, and you run it on the command line, where the file is: `papyrus images candidates create --story <story> --image-type <type> --file <path> --ours` (or `--credit "<who made it>"`). The upload view gives you this line itself when your host does not let the app reach the site's storage.
 
 ## Troubleshooting
 

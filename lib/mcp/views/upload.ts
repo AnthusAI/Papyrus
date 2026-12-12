@@ -7,8 +7,8 @@
  * Capability detection, not a fallback: a host that does not apply `connectDomains`, or that has no `crypto.subtle`, cannot take the upload; the view says so and gives the command
  * to run on the command line (`images candidates create --file`). It never tries another route.
  *
- * The result that opens it carries `{upload: {story | reference, imageType, purpose?}}`. No verb names this view yet (the command that opens it, `files request`, is the open
- * design of PPY-c08b0b), so `features_backend/steps/mcp_views_steps.py` lists it as waiting for its verb. */
+ * The result that opens it is the answer to `files request` (`src/papyrus_content/file_requests.py`): `{upload: {story | reference, imageType, purpose}}`. That command reads
+ * and writes nothing; the slot is taken only when the person has chosen a file. */
 export const viewName = "upload";
 export const commands = ["images uploads create", "images candidates create"] as const;
 

@@ -23,7 +23,7 @@ HOSTED_UNAVAILABLE_COMMANDS = verb_words(
     "guidelines checks run", "guidelines rewrites suggest",   # they may call models: the tools function holds no model credentials and times out at 25 seconds
 )
 #: Guideline and candidate rows live in a one-publication backend; a tenant backend that serves several publications offers none of them (PPY-9ee137).
-VISUAL_COMMANDS = frozenset(verb.words for verb in GRAMMAR if verb.route and verb.noun in ("images", "figures", "guidelines"))
+VISUAL_COMMANDS = frozenset(verb.words for verb in GRAMMAR if verb.route and verb.noun in ("images", "figures", "guidelines", "files"))
 
 
 def _errors():
