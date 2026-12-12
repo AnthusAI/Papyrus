@@ -23,6 +23,10 @@ export const storage = defineStorage({
     "ideas/*": [
       allow.groups(["editor", "admin"]).to(["read"]),
     ],
+    // Topic analyses (PPY-db5dfc): the signed-in command line reads a run and its analysis; the tools function and an operator's fit write them.
+    "topics/*": [
+      allow.groups(["editor", "admin"]).to(["read"]),
+    ],
     "newsroom/*": [
       allow.groups(["editor", "admin"]).to(["read", "write", "delete"]),
     ],

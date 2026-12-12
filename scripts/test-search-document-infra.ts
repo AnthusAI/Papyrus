@@ -15,6 +15,7 @@ import { addSearchDocumentOnDeploy, allowSearchDocumentBuild, SEARCH_DOCUMENT_BU
 import {
   allowStoryLeadsRead,
   allowSearchDocumentRead,
+  allowTopicRunsAccess,
   allowSearchDocumentRelay,
   ITEM_STREAM_READERS,
   ITEM_STREAM_READERS_WITHOUT_FEEDS,
@@ -88,6 +89,7 @@ const noTenantToolsStack = new Stack(noTenantApp, "McpTools", { env });
 const noTenantTools = addMcpTools(noTenantToolsStack, { origin: "https://cms.example", invokerRoleArn: "arn:aws:iam::123456789012:role/site-compute" }, { endpoint: "https://graphql.example/graphql", tenant: "", publication: "", singlePublication: false }, inline);
 allowSearchDocumentRead(noTenantTools.fn, noTenantBucket, { removeStories: true });
 allowStoryLeadsRead(noTenantTools.fn, noTenantBucket);
+allowTopicRunsAccess(noTenantTools.fn, noTenantBucket);
 const noTenantAssembly = noTenantApp.synth();
 const noTenantConsumer = Template.fromJSON(noTenantAssembly.getStackByName("search-document").template);
 noTenantConsumer.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "papyrus-shipped-search-document", Environment: { Variables: { PAPYRUS_TENANT_ID: "", [SEARCH_DOCUMENT_BUCKET_ENV]: Match.anyValue() } } });
@@ -98,7 +100,10 @@ assert.ok(JSON.stringify(noTenantTools_.findResources("AWS::IAM::Policy")).inclu
 // The day's story leads (PPY-92e946): the tools function reads the one object under ideas/leads/ and can write nothing there.
 const packPolicies = JSON.stringify(noTenantTools_.findResources("AWS::IAM::Policy"));
 assert.ok(packPolicies.includes("/ideas/leads/*"), "the tools function reads ideas/leads/");
-assert.ok(!/"Action":"s3:PutObject"[^}]*ideas\/packs/.test(packPolicies), "and cannot write it");
+assert.ok(!/"Action":"s3:PutObject"[^}]*ideas\/leads/.test(packPolicies), "and cannot write it");
+// Topic analyses (PPY-db5dfc): the tools function reads and writes the objects under topics/ and nothing wider.
+const topicPolicies = JSON.stringify(noTenantTools_.findResources("AWS::IAM::Policy"));
+assert.ok(topicPolicies.includes("/topics/*"), "the tools function reads and writes topics/");
 
 const toolsStack = new Stack(app, "McpTools", { env });
 const tools = addMcpTools(toolsStack, { origin: "https://cms.example", invokerRoleArn: "arn:aws:iam::123456789012:role/site-compute" }, { endpoint: "https://graphql.example/graphql", tenant: "tenant-one", publication: "", singlePublication: true }, inline);

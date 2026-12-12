@@ -18,9 +18,9 @@ FEATURES_DIRECTORY = Path(__file__).resolve().parents[3] / "features_backend" / 
 BANNED_WORDS = ("consider", "you may want", "simply", "feel free", "desk")
 #: A value for each template field the packaged table uses, so a filled command can be parsed.
 SAMPLE_FIELDS = {"folder": "./flow", "story": "story-1", "slug": "flow", "version_id": "v-1", "revision": "2026-12-11T00:00:00Z", "image_type": "cover-photo",
-                 "use": "cover", "section": "news", "version": "1", "name": "figures", "file": "references/save.md", "step": "fact_check", "stage": "illustration", "request": "rr-publish-1", "lead": "lead-0123456789ab"}
+                 "use": "cover", "section": "news", "version": "1", "name": "figures", "file": "references/save.md", "step": "fact_check", "stage": "illustration", "request": "rr-publish-1", "lead": "lead-0123456789ab", "reference": "ref-9"}
 #: A value for a flag the caller adds (``needs``); a flag not listed gets a plain word.
-SAMPLE_FLAGS = {"--metadata": '{"slug": "flow"}', "--stars": "3", "--rung": "1", "--limit": "5", "--version": "1"}   # any other flag gets a plain word
+SAMPLE_FLAGS = {"--role": "cited", "--metadata": '{"slug": "flow"}', "--stars": "3", "--rung": "1", "--limit": "5", "--version": "1"}   # any other flag gets a plain word
 
 
 def _parse(command: str, body: bool):
