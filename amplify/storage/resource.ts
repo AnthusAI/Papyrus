@@ -19,6 +19,10 @@ export const storage = defineStorage({
     "search/*": [
       allow.groups(["editor", "admin"]).to(["read"]),
     ],
+    // The day's context packs (PPY-92e946): one file the router writes; the signed-in command line reads it with its identity-pool credentials.
+    "ideas/*": [
+      allow.groups(["editor", "admin"]).to(["read"]),
+    ],
     "newsroom/*": [
       allow.groups(["editor", "admin"]).to(["read", "write", "delete"]),
     ],

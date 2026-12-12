@@ -3,11 +3,11 @@
 Every command is a command-line command that passes the words after it, unparsed, to the function it always ran. Ideas are private Stories at the idea stage (or local
 files with ``--store json``); an editor accepts one by moving it forward and declines it by spiking it with a reason.
 """
-from ..command_registry import CLI_ANY, Group
+from ..command_registry import CLI_ANY, PAGE_HELP, RID, Group, Verb
 from ._flag_types import NUMBER, POSITIVE_COUNT, REPEATED_TEXT, SWITCH, TEXT, WHOLE_NUMBER
 from ._wrapped import wrapped
 
-GROUP = Group("ideas", "Automation", "Generate story ideas and export what editors decided.", ("Generate", "Review & Export"), cli_migrated=True)
+GROUP = Group("ideas", "Automation", "Generate story ideas and export what editors decided.", ("Generate", "Review & Export"), cli_migrated=True, sub_nouns={"packs": "The context packs the newsroom's signals found."})
 
 _IDEAS = "ideas.commands:"
 _MODEL = "Needs a model key (OPENAI_API_KEY)."
@@ -16,6 +16,13 @@ GENERATION_OPTIONS = {"model": TEXT, "dedupe-threshold": NUMBER, "max-cost-usd":
 _STORE = "--store items (the default) files the ideas as Stories at the idea stage; --store json keeps them as local files only."
 
 VERBS = (
+    Verb("ideas:packs-list", "ideas", "list", "Generate", "List the context packs the newsroom's signals found today.",
+         f"List the context packs the router's last plan found (conversation, acceptance, resurfaced, hub and cluster signals): each with its signal, anchor, the window found and its corrected significance, "
+         f"the accepted References it holds and whether an idea already covers its anchor. It reads one stored file: no model is called and nothing is written or filed. {PAGE_HELP}",
+         ("papyrus ideas packs list", "papyrus ideas packs list --limit 5"), sub_noun="packs"),
+    Verb("ideas:packs-show", "ideas", "show", "Generate", "Show one context pack with its References.",
+         "Show one pack from `ideas packs list`: its signal and window, its concepts, each Reference with its summary (a pending Reference is marked not yet accepted, as context only) and the idea that already covers its anchor. "
+         "It reads one stored file: no model is called and nothing is written.", ("papyrus ideas packs show pack-0123456789ab",), positionals=(RID,), sub_noun="packs"),
     wrapped("ideas", "write-digest", f"{_IDEAS}digest_command", "Generate", "Digest recent References by section and label into a local file.",
             "Digests recent References by section and "
             "Cyclotron label (not by concept cluster or link) and writes a local file; it changes nothing on the site.", "--publication shipped --since 7d", lane=CLI_ANY, writes=False, options={"publication": TEXT, "since": TEXT, "status": TEXT, "max-references": POSITIVE_COUNT, "excerpts": SWITCH, "out": TEXT, "json": SWITCH}, required=("publication",)),

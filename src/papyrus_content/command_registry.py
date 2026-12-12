@@ -105,6 +105,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("references", "show", STAFF, "reference_get", LINEAGE),
     _command("knowledge", "concepts-search", STAFF, "knowledge_concept_search", {}, {"query": STRING, "list": {"type": "boolean"}, **PAGE}),
     _command("knowledge", "concepts-show", STAFF, "knowledge_concept_show", {"id": STRING}),
+    _command("ideas", "packs-list", STAFF, "ideas_packs_list", {}, PAGE),
+    _command("ideas", "packs-show", STAFF, "ideas_packs_show", {"id": STRING}),
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),
     _command("stories", "show", STAFF, "story_get", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
     _command("stories", "versions-list", STAFF, "story_versions_list", LINEAGE),

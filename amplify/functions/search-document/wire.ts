@@ -169,6 +169,17 @@ export function allowSearchDocumentRelay(carrier: LambdaFunction, functionName: 
   );
 }
 
+/** The day's context packs (PPY-92e946, src/papyrus_content/ideas/pack_file.py): the one object the router writes under `ideas/packs/` in the site's storage bucket. */
+export const IDEA_PACKS_PREFIX = "ideas/packs/";
+
+/** What the tools function needs to answer `ideas packs list` and `ideas packs show`: read access to that object (and list access with that prefix, so no file answers 404). The router writes it. */
+export function allowIdeaPacksRead(fn: LambdaFunction, bucket: Pick<IBucket, "bucketName" | "bucketArn">): void {
+  fn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/${IDEA_PACKS_PREFIX}*`] }));
+  fn.addToRolePolicy(
+    new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:ListBucket"], resources: [bucket.bucketArn], conditions: { StringLike: { "s3:prefix": [`${IDEA_PACKS_PREFIX}*`] } } }),
+  );
+}
+
 /**
  * What the tools function needs to answer `stories search` and friends: the document's bucket, read access to the `search/v1/` objects (and list access with that
  * prefix, so a missing shard answers 404), and, to take a deleted Story out of the document at once, the right to write the Stories' shards: `search/v1/stories/*` on a

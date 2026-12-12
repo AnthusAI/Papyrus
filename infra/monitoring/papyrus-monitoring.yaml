@@ -1366,6 +1366,19 @@ Resources:
               - !Sub "arn:${AWS::Partition}:s3:::${ShippedStorageBucketName}/*"
               - !Sub "arn:${AWS::Partition}:s3:::${DistinctiveStorageBucketName}/*"
               - !Sub "arn:${AWS::Partition}:s3:::${MachinesOnMachinesStorageBucketName}/*"
+          # The day's context packs (PPY-92e946): one file the router writes to each site's own storage bucket, read by `papyrus ideas packs list`. Put on that prefix only.
+          - Sid: SiteIdeaPacks
+            Effect: Allow
+            Action: s3:PutObject
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${AnthUsStorageBucketName}/ideas/packs/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${PapyrusStorageBucketName}/ideas/packs/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${ThreatIntelStorageBucketName}/ideas/packs/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${DataParadeStorageBucketName}/ideas/packs/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${PilobolusStorageBucketName}/ideas/packs/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${ShippedStorageBucketName}/ideas/packs/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${DistinctiveStorageBucketName}/ideas/packs/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${MachinesOnMachinesStorageBucketName}/ideas/packs/*"
 
   RouterEnrichmentKeyPolicy:
     Type: AWS::IAM::ManagedPolicy

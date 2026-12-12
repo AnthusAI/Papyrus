@@ -179,7 +179,21 @@ def approval_waiting(facts: Facts) -> dict | None:
     return {"request": found["reviewRequestId"], "outcome": outcome}
 
 
+def packs_listed(facts: Facts) -> dict | None:
+    """``ideas packs list`` returned packs: the first one's id, so the hint can name the pack to read."""
+    packs = facts.result.get("packs") if isinstance(facts.result, dict) else None
+    first = packs[0].get("packId") if packs and isinstance(packs[0], dict) else None
+    return {"pack": first} if isinstance(first, str) and first else None
+
+
+def no_packs_found(facts: Facts) -> bool:
+    """``ideas packs list`` returned no packs at all: nothing is detected yet, which is what curation (accepting References) changes."""
+    return isinstance(facts.result, dict) and facts.result.get("count") == 0 and not facts.result.get("packs")
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "packs_listed": packs_listed,
+    "no_packs_found": no_packs_found,
     "approval_waiting": approval_waiting,
     "design_system_shown": design_system_shown,
     "design_guide_not_shown": design_guide_not_shown,

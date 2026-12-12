@@ -218,6 +218,27 @@ def merge_vector_passes(first: dict[str, Any], second: dict[str, Any]) -> dict[s
     return merged
 
 
+def publish_packs_file(signal_run: Any, policy: dict[str, Any], publication_id: str, plan_id: str, now: datetime, *, complete: bool, s3: Any = None) -> str:
+    """Write the plan's packs to the site's storage bucket (``ideas/pack_file.py``) so ``papyrus ideas packs list`` can read them: ``written``, ``unchanged``, or why not
+    (``skipped: ...``, ``failed: ...``). It never stops the plan, and the line says what happened."""
+    from .ideas import pack_file
+
+    bucket = policy.get("storageBucketName")
+    if not bucket:
+        return "skipped: no storageBucketName in the publication's monitorStories"
+    if not complete:
+        return "skipped: the time ran out while the signals were read, so the packs are not the whole day's"
+    try:
+        if s3 is None:
+            import boto3
+
+            s3 = boto3.client("s3")
+        entries = pack_file.pack_entries(signal_run.packs, signal_run.held_back, signal_run.inputs.ideas)
+        return pack_file.publish(s3, bucket, pack_file.document(entries, site=publication_id, plan_id=plan_id, produced_at=now))
+    except Exception as error:  # noqa: BLE001 - recorded on the plan's log line; the plan goes on
+        return f"failed: {type(error).__name__}: {str(error)[:300]}"
+
+
 def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, monitor_id: str, sqs: Any, queue_url: str, now: datetime, out_of_time: Callable[[], bool],
                      explorer: Any = None, handled_references: Any = (), gate: Any = None, embedding_key: str | None = None,
                      read_watermark: Callable[[], str | None] = lambda: None, write_watermark: Callable[[str], None] = lambda value: None,
@@ -291,6 +312,7 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
             client, site=publication["corpusKey"], context=context, now=now, signals=tuple(signals) if signals else None, single_items=policy["singleItem"], gate=gate,
             vector_provider=vector_provider_for(policy), out_of_time=signal_out_of_time or out_of_time)
     timings["signalsSeconds"] = round(time.monotonic() - mark, 1)
+    packs_file = publish_packs_file(signal_run, policy, publication_id, plan_id, now, complete=not (signal_out_of_time or out_of_time)()) if signal_run is not None else None
     mark = time.monotonic()
     planner = story_plan.QueuePlanner(store, monitor_id, publication_id, plan_id, sqs=sqs, queue_url=queue_url, now=now.timestamp(), suggestions_waiting=suggestions_waiting,
                                      out_of_time=out_of_time, write_out_of_time=write_out_of_time, resume=resume)
@@ -311,7 +333,7 @@ def plan_publication(client: Any, publication: dict[str, Any], *, store: Any, mo
     return {
         **base, "status": "stopped" if stopped_by else "planned", "stoppedBy": stopped_by, "planned": planned,
         "candidates": inputs["candidates"], "notAccepted": inputs["notAccepted"], "notMonitored": inputs["notMonitored"], "handledByAutomation": inputs.get("handledByAutomation", 0),
-        "packs": len(packs), "packsSkippedNoNewEvidence": run.get("packsSkippedNoNewEvidence", 0), "timings": timings, **({"curationFlag": finished.get("curationFlag")} if finished else {}),
+        "packs": len(packs), "packsSkippedNoNewEvidence": run.get("packsSkippedNoNewEvidence", 0), "timings": timings, **({"packsFile": packs_file} if packs_file else {}), **({"curationFlag": finished.get("curationFlag")} if finished else {}),
         **({"continuePlan": plan_id} if planned.get("stoppedBy") == "time" and (planned["steps"] or (resume is None and planned.get("unplanned"))) else {}),   # steps were written, or the plan was stored for the first time with steps unplanned: the handler starts the follow-up; a follow-up that wrote nothing asks for none
     }
 
