@@ -34,10 +34,22 @@
         "model": "claude-sonnet-5-5",
         "name": "distinctive lead"
       }
+    },
+    {
+      "id": "a251a6dc-e056-495e-9e42-a1c7a0b303cb",
+      "author": "home",
+      "text": "PR #2575 adds papyrus procedures skip-trigger (writes unless --dry-run). After it releases: run it on the 17 rows with agent provenance, dry run first, read back.",
+      "created_at": "2026-12-12T07:12:50.666237Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
     }
   ],
   "created_at": "2026-12-12T06:24:52.041659Z",
-  "updated_at": "2026-12-12T06:56:07.649824Z",
+  "updated_at": "2026-12-12T07:12:50.666539Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
