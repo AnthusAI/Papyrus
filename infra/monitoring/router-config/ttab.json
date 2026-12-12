@@ -10,7 +10,8 @@
         {
           "input": {
             "opinion_url": "{documentUrl}",
-            "proceeding": "{sourceIdPrefix}"
+            "proceeding": "{sourceIdPrefix}",
+            "reference": "{referenceId}"
           },
           "procedureKey": "distinctive.ttab.ruling-analysis"
         }
