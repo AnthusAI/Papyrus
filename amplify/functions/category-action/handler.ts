@@ -29,7 +29,7 @@ import {
   type DelegationStore,
 } from "../shared/curation-delegation-flow";
 import { rejectionReasonCodeForWrittenReason } from "../../../lib/reference-policy";
-import { referenceContentNeededKey, referenceFeedArrivalAt, referenceFeedKeys, referenceFeedStateKey, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, starFeedKeyFor } from "../../../lib/reference-feed-keys";
+import { referenceContentNeededKey, referenceFeedArrivalAt, referenceFeedKeys, referenceFeedStateKey, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, referenceTopicScopeKey, referenceTopicScopePatch, starFeedKeyFor } from "../../../lib/reference-feed-keys";
 import { claimGroups, hasEditorRights } from "../../../lib/staff-groups";
 import {
   classifyCurationCaller,
@@ -352,6 +352,7 @@ async function reviewReferenceCuration(
       feedStateKey: referenceFeedStateKey({ ...reference, curationStatus: nextStatus }),
       ...referenceMediumKeyPatch(reference, { curationStatus: nextStatus }),
       ...referencePublicKeyPatch(reference, { curationStatus: nextStatus }),   // a vote moves the row into or out of the public index; names nothing for an ordinary row
+      ...referenceTopicScopePatch(reference, { curationStatus: nextStatus, curationSectionId: options.keepSection === true ? reference.curationSectionId : sectionId }),   // and into, out of or between topic scopes
       updatedAt: now,
     }, agentCondition),
     "update Reference curation status",
@@ -771,6 +772,7 @@ async function setReferenceSection(event: Parameters<ReferenceSectionHandler>[0]
     await requireDataResult(
       client.models.Reference.update({
         id: referenceId, curationSectionId: sectionId, curationSectionUpdatedAt: now, curationSectionUpdatedBy: AUTO_SECTION_ACTOR,
+        ...referenceTopicScopePatch(reference, { curationSectionId: sectionId }),   // the Reference moves to the new Section's topic scope
         curationSectionActorKind: "cyclotron", curationSectionReason: normalizeOptionalString((event.arguments as { machineReason?: string | null }).machineReason)?.slice(0, 2000) ?? null,
         curationSectionDecisionRelationId: decisionRelationId,
       } as Parameters<typeof client.models.Reference.update>[0]),
@@ -787,6 +789,7 @@ async function setReferenceSection(event: Parameters<ReferenceSectionHandler>[0]
   await requireDataResult(
     client.models.Reference.update({
       id: referenceId, curationSectionId: sectionId, curationSectionUpdatedAt: now, curationSectionUpdatedBy: actor, ...personSectionProvenance(actorKind),
+      ...referenceTopicScopePatch(reference, { curationSectionId: sectionId }),
     } as Parameters<typeof client.models.Reference.update>[0]),
     "update Reference section",
   );
@@ -1118,6 +1121,7 @@ async function setReferenceQualityRating(event: Parameters<ReferenceQualityHandl
       feedStateKey: referenceFeedStateKey({ ...reference, curationStatus: nextStatus }),
       ...referenceMediumKeyPatch(reference, { curationStatus: nextStatus }),
       ...referencePublicKeyPatch(reference, { curationStatus: nextStatus }),
+      ...referenceTopicScopePatch(reference, { curationStatus: nextStatus }),
       updatedAt: now,
     }),
     "update Reference quality status",
@@ -1535,12 +1539,17 @@ async function moveReferenceCorpus(event: Parameters<MoveReferenceCorpusHandler>
         ...(current.mediumFeedKey ? { mediumFeedKey: null } : {}),   // nor in a medium list
         ...(current.contentNeededKey ? { contentNeededKey: null } : {}),   // nor in the list of videos waiting for content
         ...(current.publicFeedKey ? { publicFeedKey: null, publicOrderKey: null } : {}),   // nor in the public index
+        ...(current.topicScopeKey ? { topicScopeKey: null } : {}),   // nor in a topic scope
         updatedAt: now,
       }),
       "supersede current Reference version",
     );
   }
 
+  const movedTopicScopeKey = referenceTopicScopeKey({
+    id: nextReferenceId, corpusId: targetCorpusId, curationStatus, versionState: "current",
+    curationSectionId: normalizeOptionalString(current.curationSectionId), sourcePublishedAt: normalizeOptionalString(current.sourcePublishedAt),
+  });
   const movedPublicKeys = referencePublicFeedKeys({
     id: nextReferenceId,
     corpusId: targetCorpusId,
@@ -1625,6 +1634,7 @@ async function moveReferenceCorpus(event: Parameters<MoveReferenceCorpusHandler>
         sourcePublishedAt: normalizeOptionalString(current.sourcePublishedAt),
       }),
       ...(current.medium ? { mediumFeedKey: referenceMediumFeedKey({ id: nextReferenceId, corpusId: targetCorpusId, curationStatus, versionState: "current", medium: current.medium }) } : {}),
+      ...(movedTopicScopeKey ? { topicScopeKey: movedTopicScopeKey } : {}),   // sparse too: the Section and source date carry, the corpus is the target's
       ...(movedPublicKeys.publicFeedKey ? movedPublicKeys : {}),   // sparse too: no explicit null on a new row
       ...(movedContentKey ? { contentNeededKey: movedContentKey } : {}),   // never an explicit null on a new row: that is not a missing index key attribute
       updatedAt: now,

@@ -10,7 +10,15 @@
   "parent": "PPY-ab001dcb-353d-4aab-948f-b48171735be7",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "42d648e9-7259-46d3-bfe5-55e4669a8990",
+      "author": "home",
+      "text": "Decision 2026-12-12 (Ryan, relayed by the engineering lead): packs are NOT built on demand by the hosted tool. The router already computes them in its plan, so it writes them once to S3 (computed once, on change) and 'ideas packs list' and 'ideas packs show' read that file, on CLI and MCP. The answer says which plan run produced it and when. Reason: the hosted MCP tools Lambda times out at 25 seconds (amplify/mcp-tools/resource.ts) and building packs reads the whole publication (about 190 to 270 seconds on Machines on Machines, docs/monitoring-cloud.md), which also breaks 'indexes, not scans'.",
+      "created_at": "2026-12-12T07:43:02.149773Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T06:46:59.982870Z",
   "updated_at": "2026-12-12T08:19:27.216019Z",
   "closed_at": null,

@@ -1016,6 +1016,11 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   // The References search reads a word table kept current by a stream consumer on the Reference table (docs/reference-search.md#word-index).
   const referenceWordIndex = wireReferenceWordIndex(backend, knowledgeQueryLambda);
 
+  // `papyrus topics model --dry-run` (PPY-5e07e7) reads the metadata of Reference summary vectors by key, in batches, from the tools function: the index and GetVectors on it, no data and no query.
+  if (mcpTools) {
+    mcpTools.fn.addEnvironment("PAPYRUS_S3_VECTOR_INDEX_ARN", knowledgeVectorIndex.attrIndexArn);
+    mcpTools.fn.addToRolePolicy(new PolicyStatement({ actions: ["s3vectors:GetVectors"], resources: [knowledgeVectorIndex.attrIndexArn] }));
+  }
   // suggestReferenceLinks runs in content-actions and reads the Reference's stored summary vector, so it needs the index and no OpenAI key.
   contentActionsLambda.addEnvironment("PAPYRUS_S3_VECTOR_INDEX_ARN", knowledgeVectorIndex.attrIndexArn);
   contentActionsLambda.addToRolePolicy(

@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable
 
-from papyrus_content.reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch
+from papyrus_content.reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch, topic_scope_patch
 from papyrus_content.reference_stars import validated_stars
 from papyrus_content.reference_vote import AGENT, vote_fields
 
@@ -39,6 +39,8 @@ query GetReference($id: ID!) {
     versionCreatedAt
     publicFeedKey
     publicOrderKey
+    topicScopeKey
+    curationSectionId
   }
 }
 """
@@ -389,6 +391,7 @@ def review_reference_curation(
                 "feedStateKey": feed_state_key({**reference, "curationStatus": next_status}),   # a vote moves it between the feeds; its prediction stays
                 **medium_key_patch(reference, curationStatus=next_status),
                 **public_key_patch(reference, curationStatus=next_status),   # the prediction and arrival it needs are in GET_REFERENCE_QUERY
+                **topic_scope_patch(reference, curationStatus=next_status, **({"curationSectionId": resolved_section_id} if resolved_section_id else {})),   # a vote that names a Section moves it there
                 "curationStatusUpdatedAt": now,
                 "curationStatusUpdatedBy": actor,
                 "curationStatusReason": user_note,

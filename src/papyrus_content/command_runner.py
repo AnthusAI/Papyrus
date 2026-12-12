@@ -260,6 +260,7 @@ from .mcp_story_writes import StaffStoryWrites
 from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
 from .mcp_reference_curation import StaffReferenceCuration, reference_progress   # references and knowledge (PPY-617c64, PPY-08bb30)
 from .mcp_knowledge import StaffKnowledge
+from .mcp_topics import StaffTopics   # PPY-5e07e7: topics model --dry-run
 from .mcp_discovery import StaffDiscovery   # PPY-388a28: stories list/search, references list/search
 from .mcp_automation_commands import StaffAutomationCommands   # PPY-50ce3b: procedures, monitors, announcements, assignments create
 from .mcp_story_commands import StaffStoryCommands   # stories group (PPY-617c64, PPY-802c06): the commands that change a Story
@@ -305,6 +306,7 @@ class StaffReads(
     StaffNavigation,
     StaffReferenceCuration,
     StaffKnowledge,
+    StaffTopics,   # topics model --dry-run (PPY-5e07e7)
     StaffDiscovery,   # ranked list and search from the search document (PPY-388a28)
     StaffAutomationCommands,
     StaffImageCommands,

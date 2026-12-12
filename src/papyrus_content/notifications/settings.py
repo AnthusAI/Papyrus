@@ -16,7 +16,6 @@ class Settings:
     from_name: str
     from_address: str
     configuration_set: str
-    item_url_style: str
     theme: Mapping[str, Any]
     lists: tuple[Mapping[str, Any], ...]
     #: The sentence the subscribe form shows; a signup must carry exactly this wording (it is the consent evidence).
@@ -35,7 +34,6 @@ class Settings:
             from_name=environment["FROM_NAME"],
             from_address=environment["FROM_ADDRESS"],
             configuration_set=environment.get("CONFIGURATION_SET", ""),
-            item_url_style=environment.get("ITEM_URL_STYLE", "html"),
             theme=json.loads(environment["THEME_JSON"]),
             lists=tuple(json.loads(environment.get("LISTS_JSON", "[]"))),
             consent=environment.get("CONSENT", ""),

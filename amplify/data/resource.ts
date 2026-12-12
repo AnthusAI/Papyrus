@@ -2365,6 +2365,9 @@ const schema = a.schema({
       // The public blocks of a site's pages (docs/plans/public-blocks-from-indexes.md, PPY-7f1e54): the index keys and the card copies. See schema.ts.
       publicFeedKey: a.string(),
       publicOrderKey: a.string(),
+      // The topic analyses read a Section and a period as one range query (docs/topic-scope-index.md, PPY-bbb4d0): "<corpusId>#<sectionId>" ("<corpusId>#none" without
+      // a Section) for a current, accepted, not archived Reference whose `sourcePublishedAt` begins with an ISO day, else null (the attribute absent). Sparse.
+      topicScopeKey: a.string(),
       cardImage: a.string(),
       cardSummary: a.string(),
       cardSiteName: a.string(),
@@ -2387,6 +2390,7 @@ const schema = a.schema({
       index("starFeedKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByStarFeedAndArrival"),
       index("mediumFeedKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByMediumFeedAndArrival"),
       index("contentNeededKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByContentNeededAndArrival"),
+      index("topicScopeKey").sortKeys(["sourcePublishedAt"]).queryField("listReferencesByTopicScopeAndSourcePublishedAt").projection("INCLUDE", ["lineageId", "versionNumber", "contentHash"]),
     ])
     .authorization((allow) => [
       allow.groups(categoryWriteGroups).to(["read"]),

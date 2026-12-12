@@ -3,7 +3,7 @@
   "title": "Read a scope and draw a time-even sample (topics model --dry-run)",
   "description": "Milestone 2 of PPY-2bb2a9. Blocked by PPY-bbb4d0.\n\nAs an editor or an agent, I want to name a Section or the whole publication, a period and a sample size and see exactly what an analysis would read, so I can trust what its counts mean before paying for a fit.\n\nScope:\n- `papyrus topics model [--section S] [--period week|month|quarter|year | --from DATE --to DATE] [--sample N] --dry-run`, CLI and MCP from the operation table.\n- The period is on `sourcePublishedAt`, in the publication's time zone; a preset ends today.\n- Only ready References are in scope: accepted and current (from the index), with current text, and a summary vector whose stored `contentHash` matches the current summary (one batched metadata read by key; PPY-2bb2a9, \"Ready\").\n- If the scope holds no more ready References than the sample, all are taken and the fraction is 1.\n- Otherwise every day in the period keeps the same fraction (sample / total). Within a day the References kept are those with the lowest hash of lineage id and the run's seed.\n- The answer: ready References in scope, how many were left out and why (no text, no vector, stale vector), the number sampled, the fraction, and totals per day.\n- The saved sample (scope, period, seed, fraction, per-day totals, the version id of every sampled Reference) goes to S3 with the run.\n- Default sample: 2,000, until PPY-db5dfc's measurement confirms or moves it. The only ceiling is what the job's memory and time allow, and a request above it says so.\n- No ranking by stars, predictions or recency.\n\nAcceptance criteria:\n- Works from CLI and through the hosted `papyrus` tool with the same answer.\n- A request-count test: the dry run reads index pages and vector metadata for the scope, no Reference text, and no table list.\n- A statistical test on a fixture: the share of each day in the sample matches its share in the scope within sampling error, and the newest day is not over-represented.\n\n```gherkin\nFeature: Choose the scope: Section or publication, period, sample\n\n  Scenario: A Section scope holds only that Section's References\n    Given ready References in Security and in Policy dated this quarter\n    When an editor asks \"topics model --section security --period quarter --dry-run\"\n    Then the counts cover Security's References only\n    And no fit starts and no model is called\n\n  Scenario: The whole publication is every Section\n    When the same is asked with no Section\n    Then the counts cover both Sections\n\n  Scenario: A custom range\n    When an editor asks with \"--from 2026-03-01 --to 2026-05-31\"\n    Then only References with a source date in that range are counted\n\n  Scenario: Only ready References are in scope\n    Given an accepted Reference with no vector, one with a stale vector and one with no captured text\n    Then none is sampled\n    And the answer counts each under its reason\n\n  Scenario: A scope smaller than the sample is used whole\n    Given 800 ready References in scope and a sample of 2,000\n    Then all 800 are taken and the fraction is 1\n\n  Scenario: A larger scope is sampled evenly over time\n    Given 6,000 ready References in scope, 60 on a quiet day and 600 on a busy day\n    When a sample of 2,000 is drawn\n    Then the quiet day gives about 20 and the busy day about 200\n    And the newest References are no more likely to be taken than the oldest\n\n  Scenario: The same request draws the same sample\n    When the sample is drawn twice with the same seed and an unchanged scope\n    Then the same Reference versions are taken\n\n  Scenario: A saved sample replays after later changes\n    Given a finished run and its saved sample\n    When a sampled Reference is revised and an older article is imported\n    Then replaying the saved sample returns the original versions\n    And the later import is not in it\n\n  Scenario: A thin scope says so\n    Given a Section with twelve ready References this week\n    Then the answer gives the count and does not add References from another Section or period\n```",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -15,9 +15,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "97351cc9-e24e-4ba2-98b7-f7272091e66b",
+      "author": "home",
+      "text": "Decision 2026-12-12 (Ryan, via the engineering lead): option A. The dry run reads only the scope index and the vector metadata; a Reference is ready when it is in the scope index and has a summary vector that carries referenceSummaryMessageId; the left-out list says 'no vector'. Staleness and missing text are checked at fit time on the sampled summaries, dropped there, and the drop counts and reasons are recorded on the run (the authority). The dry run's answer says so plainly. Reasons: no per-Reference reads on the hosted path (25 s); PPY-d702f5 (vector written with the summary) makes stale vectors rare once the ingestion stage lands; no new attribute or index, per Ryan's one-index decision. If the measured drop rate is high, revisit option B (a stored summary hash) with numbers.",
+      "created_at": "2026-12-12T08:21:35.285771Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T20:03:01.867913Z",
-  "updated_at": "2026-12-12T06:53:20.295678Z",
+  "updated_at": "2026-12-12T08:39:10.007202Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "da3dbde7-396f-4d65-833d-6c0c3b604579",
+  "issue_id": "PPY-88bed3b2-2c8b-4e1d-84f9-e36f188508c5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T12:47:10.165Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Newsletter roundup links come from the site's URL settings, not the sitemap and item_path",
+    "description": "The roundup draft rebuilt a Story's address from section, slug and style, or read the sitemap. It now uses story_address.py and SITE_URLS_JSON, the source X announcements use (PPY-8086a8). A Story with no address is left out with the reason.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-824c144d-8531-404a-8f0e-41dcbfc6ebec",
+    "labels": []
+  }
+}
