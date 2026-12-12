@@ -27,49 +27,18 @@ def public_tool_names(module) -> list[str]:
 
 class TactusToolsModuleTests(unittest.TestCase):
     def test_module_exposes_the_procedure_tools_and_nothing_imported(self):
-        self.assertEqual(
-            public_tool_names(tactus_tools),
-            [
-                "execute_tactus",
-                "papyrus_announce_story",
-                "papyrus_assemble_issue",
-                "papyrus_check_story_lenses",
-                "papyrus_check_story_version",
-                "papyrus_complete_story_step",
-                "papyrus_copy_edit_story_version",
-                "papyrus_create_story",
-                "papyrus_curate_reference",
-                "papyrus_deliver_due",
-                "papyrus_editor_review_inputs",
-                "papyrus_editorial_context",
-                "papyrus_fetch_pdf_text",
-                "papyrus_find_or_register_source",
-                "papyrus_find_story",
-                "papyrus_link_concepts",
-                "papyrus_link_stories",
-                "papyrus_link_story_reference",
-                "papyrus_localize_story",
-                "papyrus_open_story_assignment",
-                "papyrus_rate_items",
-                "papyrus_record_editor_review",
-                "papyrus_record_story_citation_check",
-                "papyrus_record_story_research",
-                "papyrus_reference",
-                "papyrus_reference_associations",
-                "papyrus_related_concepts",
-                "papyrus_review_deadline",
-                "papyrus_save_story_outline",
-                "papyrus_save_story_version",
-                "papyrus_search_concepts",
-                "papyrus_set_story_slug",
-                "papyrus_stories_citing_source",
-                "papyrus_story_citation_worklist",
-                "papyrus_story_version",
-                "papyrus_story_versions",
-                "papyrus_suggest_links",
-                "papyrus_suggest_story_rating",
-            ],
+        # The tool list is the module's own: every public function defined in it. What this guards is that no imported function or class sits in the public namespace,
+        # where the toolset would offer it to an agent as a tool, and that every tool is classified for the story-write gate (test_story_write_gate.py).
+        leaked = sorted(
+            name
+            for name, obj in inspect.getmembers(tactus_tools)
+            if not name.startswith("_") and (inspect.isfunction(obj) or inspect.isclass(obj)) and obj.__module__ not in (tactus_tools.__name__, "typing")
         )
+        self.assertEqual(leaked, [], "an imported name is public in tactus_tools; import it with a leading underscore")
+        tools = public_tool_names(tactus_tools)
+        self.assertTrue(tools)
+        classified = set(tactus_tools.STORY_WRITE_OPERATIONS) | set(tactus_tools.TOOLS_THAT_DO_NOT_WRITE_STORIES)
+        self.assertEqual(sorted(set(tools) ^ classified), [])
 
     def test_save_story_version_keeps_the_latest_front_matter_when_none_is_given(self):
         client = client_with_one_story()
