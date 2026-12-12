@@ -111,6 +111,17 @@ def replace_item(site: SiteIndex, item_id: str, summary: ItemSummary | None) -> 
     return dataclasses.replace(site, items=ordered)
 
 
+def with_saved_version(site: SiteIndex, summary: ItemSummary) -> SiteIndex:
+    """The site as it would be with ``summary`` drawn in place of the version of its Story that is published (or added, when none is): what a draft preview is drawn against."""
+    remaining = [existing for existing in site.items if existing.lineage_id != summary.lineage_id or existing.item_id == summary.item_id]
+    ordered = tuple(sorted([*(item for item in remaining if item.item_id != summary.item_id), summary], key=lambda existing: existing.output_path))
+    return dataclasses.replace(site, items=ordered)
+
+
+#: The stages of a Story that is not on its way to readers: it gets no draft preview (docs/story-public-ids.md, "Draft previews").
+NO_PREVIEW_STAGES = ("spiked", "retired", "published")
+
+
 class PublishedContentSource:
     """Published items of one site, read through an authoring (IAM) GraphQL client."""
 
@@ -201,6 +212,37 @@ class PublishedContentSource:
 
     def _projected(self, row: dict) -> ProjectedItem:
         return ProjectedItem(summary=self._summary(row), source_text=projected_item_from_row(row).source_text)
+
+    def draft_item(self, item_id: str) -> ProjectedItem | None:
+        """The current version of the Story ``item_id`` belongs to, drawn as it would be published, when the Story is a draft that a preview may show: none of its
+        versions is published (no PublishedItem of its lineage), it is a Story of a projected type and it is not spiked or
+        retired. Otherwise None. A point read of the item, a point read of the published row and one lineage query (docs/story-public-ids.md, "Draft previews")."""
+        from ..content_item_lifecycle import RETIRED_INTO_KEY, is_story_item_type
+        from ..item_language import ItemLanguageMissing
+        from ..publishing import project_item_to_published
+
+        row = self._client.get_record("Item", item_id)
+        if row is None:
+            return None
+        lineage_id = row.get("lineageId") or item_id
+        if self._client.get_record("PublishedItem", published_item_id_for(lineage_id)) is not None:
+            return None   # a live Story keeps showing its published version; a newer draft of it is not previewed
+        versions = [version for version in self._client.list_by_index("itemsByLineageAndVersion", lineage_id) if version.get("versionState") != "superseded"]
+        newest = max(versions, key=lambda version: int(version.get("versionNumber") or 0), default=None)
+        current = row if newest is None or newest.get("id") == row.get("id") else (self._client.get_record("Item", newest["id"]) or row)
+        if not is_story_item_type(current.get("type")) or not (current.get("type") in EXPORTED_TYPES or current.get("type") in self.extra_types):
+            return None
+        if current.get("stage") in NO_PREVIEW_STAGES or current.get("status") == "published" or _metadata_of(current).get(RETIRED_INTO_KEY):
+            return None
+        try:
+            drafted, _media = project_item_to_published(
+                current, [], published_at=current.get("publishedAt") or current.get("updatedAt") or current.get("versionCreatedAt") or "",
+                version_published_at=current.get("updatedAt") or current.get("versionCreatedAt") or "", version_published_by="draft",
+                version_number=int(current.get("versionNumber") or 1),
+            )
+            return ProjectedItem(summary=self._summary(drafted, item_id=current["id"]), source_text=projected_item_from_row(drafted).source_text)
+        except ItemLanguageMissing:
+            return None   # a row older than the language fields: `papyrus stories backfill-languages` gives it one, then its next save previews it
 
     def item_summary(self, item_id: str) -> ItemSummary:
         item = self._client.get_record("Item", item_id)

@@ -69,6 +69,7 @@ The Markdown copy of a page that agents read, and the buttons readers use.
 Where a Story lives, how a slug can change, and what happens to old addresses.
 
 - [A site can address its Stories by a stable id](story-id-addresses.feature)
+- [An unpublished Story is served at its own id address as a draft, unless the site turns previews off](draft-previews.feature)
 - [The viewer-request function routes a slug address to its id page](edge-id-routes.feature)
 - [Check that every Story is served at its id address](verify-addresses.feature)
 - [A slug can change at any time and nothing grows](story-id-address-editable-slugs.feature)

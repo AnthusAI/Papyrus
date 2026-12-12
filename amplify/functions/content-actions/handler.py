@@ -16,6 +16,8 @@ from papyrus_content.projection.deploy_render import deploy_render_shell, drift_
 from papyrus_content.projection.lease import ProjectionLeaseHeld
 from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED, RESUME_AFTER, RUNNING, publish_jobs_from_environment
 from papyrus_content.projection.engine import project, project_all, project_item_pages
+from papyrus_content.projection.draft_trigger import DRAFT_PREVIEW_TASK, needs_build
+from papyrus_content.story_types import draft_previews_on
 from papyrus_content.page_refresh.operations import BY_NAME as PAGE_REFRESH_OPERATIONS, run_operation as run_page_refresh, validate as validate_page_refresh
 from papyrus_content.page_refresh.budget import DRY_RUN_ABOVE, budget_from_environment
 from papyrus_content.page_refresh.service import RefreshError, RefreshService
@@ -765,6 +767,11 @@ def _run_projection_task(task: dict, lambda_context=None) -> dict:
     client = authoring_client()
     if task.get("task") in ("item", "item-pages", "drain"):
         return run_queued_build(client, task, lambda_context)
+    if task.get("task") == DRAFT_PREVIEW_TASK:
+        # A Story changed (projection/draft_trigger.py): its draft page is built only when it has no published version; a live Story's page stays as it is.
+        if not projection_configured() or not draft_previews_on() or not needs_build(client, task):
+            return {"ok": True, "skipped": "published or no projection"}
+        return run_queued_build(client, {"task": "item", "itemId": task["itemId"]}, lambda_context)
     if task.get("task") == "all":
         report = project_all(bulk_projection_context(client))
         after_release(publish_jobs_from_environment())
@@ -1423,7 +1430,7 @@ def _handle(event, context=None):
     if "Records" in event:
         from papyrus_content.spime_publication_feed import process_publication_stream
         return process_publication_stream(event["Records"], client_for=authoring_client,
-                                          schedule=schedule_projection_task, projects=projection_configured)
+                                          schedule=schedule_projection_task, projects=projection_configured, previews=draft_previews_on)
     if PROJECTION_TASK_KEY in event:   # a task the platform invoked: on a shared stack it names its tenant, like any IAM-signed call
         task = event[PROJECTION_TASK_KEY]
         with acting_for(build_invocation_tenant_context(task.get("tenantId"))):
