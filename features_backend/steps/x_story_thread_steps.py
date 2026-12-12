@@ -21,7 +21,7 @@ from papyrus_content.images.handlers import Caller  # noqa: E402
 from papyrus_content.announcements.eligibility import load_story  # noqa: E402
 
 from announcements_steps import ORIGIN, runner, story, wake, x_row, x_rows  # noqa: E402,F401  (the same world as the announcement specs)
-from x_article_thread_steps import AGENT, BODY, PERSON, _illustrate, _with_illustrations, hand_write, person_door, publish, thread_answer  # noqa: E402,F401
+from x_article_thread_steps import AGENT, BODY, PERSON, _illustrate, _with_illustrations, hand_write, person_door, publish, site_addresses, thread_answer  # noqa: E402,F401
 
 SUMMARY_AFTER_FIRST = 0
 
@@ -31,7 +31,7 @@ def live_rows(context):
 
 
 def write_for(context, caller=PERSON, **arguments):
-    link = post.tagged_link(ORIGIN + load_story(context.backend, context.lineage, item_url_style="clean", site_origin="").path)
+    link = post.tagged_link(ORIGIN + load_story(context.backend, context.lineage, addresses=site_addresses(context)).path)
     answer = thread_answer(summary_after=SUMMARY_AFTER_FIRST)
     pictures = thread.illustrations(BODY)
     posts = [{"text": answer["lead"], "kind": "lead", "picture": None}]

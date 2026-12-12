@@ -633,7 +633,7 @@ def test_system_read_verbs_are_reads_and_operator_verbs_are_cli_only():
 
 # --- the stories group (PPY-617c64, PPY-802c06) ------------------------------------------------------------------------------------------------------
 
-OLD_STORY_ROUTES = {"stories:search", "stories:show", "stories:versions-list", "stories:evidence-list", "stories:procedure-show", "stories:save-revision", "stories:set-rating", "stories:request-publish"}
+OLD_STORY_ROUTES = {"stories:search", "stories:show", "stories:versions-list", "stories:evidence-list", "stories:procedure-show", "stories:preview-show", "stories:save-revision", "stories:set-rating", "stories:request-publish"}
 
 
 def test_new_story_commands_are_signed_in_writes_or_operation_rows():
@@ -709,7 +709,7 @@ def test_the_argv_the_card_sends_parse_in_the_grammar():
             ["references", "reject", "r1", "--version-id=v1", "--revision=t", "--note=No"],
             ["references", "set-rating", "r1", "--version-id=v1", "--revision=t", "--stars=4"],
             ["stories", "set-rating", "s1", "--version-id=v1", "--revision=[\"t\",null]", "--stars=4"],
-            ["today"], ["stories", "list", "--status=draft", "--limit=20"],
+            ["today"], ["stories", "list", "--status=draft", "--limit=20"], ["stories", "preview", "show", "s1"],
             ["images", "uploads", "create", "--story=s1", "--filename=a.png", "--media-type=image/png", "--bytes=10", "--sha256=ab", "--image-type=cover-illustration"],
             ["images", "candidates", "create", "--story=s1", "--image-type=cover-illustration", "--upload=u1", "--credit=-starts with a dash", "--licence=CC BY 4.0", "--source-url=https://example.org/a"]]
     for argv in sent:

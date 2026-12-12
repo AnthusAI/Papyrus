@@ -1344,7 +1344,8 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "stories_create", ("create",), "Create a Story at the idea, assignment or reporting stage, with its first draft version.", "write",
         obj({"title": text(), "section": text("The section's id, slug or name."), "stage": choice("idea", "assignment", "reporting"), "authorLabel": AUTHOR_LABEL,
-             "basedOnReferences": many(text(), "Reference ids the Story is based on; each is linked.")}, ("title", "section", "authorLabel")),
+             "basedOnReferences": many(text(), "Reference ids the Story is based on; each is linked. A Reference that already has a Story based on it is refused, naming that Story."),
+             "variation": text("The id of an offered or accepted StoryVariation of the Story that already holds the source: the one way to ask for another Story from it.")}, ("title", "section", "authorLabel")),
         record({"lineageId": text(), "versionId": text(), "stage": text()}, ("lineageId", "versionId")),
         ("not_found", "constraint_conflict"),
         (Example({"title": "In re Wemby Corporation", "section": "rulings", "stage": "reporting", "authorLabel": "TTAB ruling analyst"},
@@ -1433,6 +1434,23 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
         (Example({"story": "story-1", "step": "concepts", "note": "Tagged trademark-law; left out a broader concept as too general.", "authorLabel": "Ruling finisher"},
                  {"story": "story-1", "step": "concepts", "state": "done"}),),
         positional=("story",), group="stories", command_line="papyrus stories steps complete", agent_rung="draft",
+    ),
+    Operation(
+        "stories_open_assignment", ("open-assignment",), "Open the research Assignment of a Story made from a finding: its instructions are the direction, and it works on that Story.", "write",
+        obj({"story": STORY_LINEAGE, "direction": text(), "authorLabel": AUTHOR_LABEL, "title": {"type": "string"}}, ("story", "direction", "authorLabel")),
+        record({"assignmentId": text(), "story": text()}, ("assignmentId", "story")),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "direction": "Analyze the Board's decision in proceeding 97752244", "authorLabel": "Ruling analyst"}, {"assignmentId": "assignment-research-story-1", "story": "story-1"}),),
+        positional=("story",), group="stories", command_line="papyrus assignments create", agent_rung="draft",
+    ),
+    Operation(
+        "stories_record_research", ("record-research",), "Record what a run found, and the sources it read, as the research packet of the Story's Assignment.", "write",
+        obj({"assignment": text(), "summary": text(), "sources": many(record({"url": text(), "title": text()}, ("url",))), "authorLabel": AUTHOR_LABEL}, ("assignment", "summary", "sources", "authorLabel")),
+        record({"assignmentId": text(), "messageId": text()}, ("assignmentId", "messageId")),
+        ("not_found", "constraint_conflict"),
+        (Example({"assignment": "assignment-1", "summary": "The Board affirmed the refusal.", "sources": [{"url": "https://example.test/opinion.pdf", "title": "Opinion"}], "authorLabel": "Ruling analyst"},
+                 {"assignmentId": "assignment-1", "messageId": "message-research-packet-ab12"}),),
+        positional=("assignment",), group="stories", command_line="papyrus assignments apply-research-packet", agent_rung="draft",
     ),
     Operation(
         "stories_record_citation_check", ("record-citation-check",),

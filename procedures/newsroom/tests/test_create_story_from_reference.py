@@ -106,11 +106,14 @@ def test_tapping_again_offers_the_existing_story_and_makes_no_duplicate():
     assert len(without_sub_tasks(client.tables["Item"].values())) == 1 and len(client.tables["SemanticRelation"]) == 1
 
 
-def test_creating_another_on_purpose_makes_a_second_story_with_its_own_address():
+def test_asking_again_is_refused_without_a_variation_and_names_the_story_that_holds_the_source():
+    from papyrus_content.story_source_dedupe import StoryAlreadyBasedOnSource
+
     client = backend()
     first = create(client)
-    second = create(client, again=True)
-    assert second["created"] and second["itemId"] != first["itemId"] and len(story_rows(client, "reference-clef")) == 2
+    with pytest.raises(StoryAlreadyBasedOnSource, match=first["lineageId"]):
+        create(client, again=True)
+    assert len(story_rows(client, "reference-clef")) == 1
 
 
 def test_a_summary_that_repeats_the_captured_text_is_left_out_and_the_story_still_starts():

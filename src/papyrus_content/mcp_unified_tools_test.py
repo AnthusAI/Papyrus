@@ -332,5 +332,5 @@ def test_the_write_tools_description_names_only_verbs_that_exist_and_write():
 def test_a_verb_that_names_a_view_names_one_the_registry_serves():
     from .mcp_tools import VIEW_COMMANDS, VIEW_VERBS
 
-    assert {" ".join(path): view for path, view in VIEW_VERBS.items()} == {"stories show": "story", "references show": "reference", "today": "queue", "reviews list": "queue", "files request": "upload"}
+    assert {" ".join(path): view for path, view in VIEW_VERBS.items()} == {"stories show": "story", "references show": "reference", "today": "queue", "reviews list": "queue", "files request": "upload", "stories preview show": "preview"}
     assert set(VIEW_VERBS.values()) == set(VIEW_COMMANDS)

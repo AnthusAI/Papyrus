@@ -64,7 +64,7 @@ def test_the_board_stage_after_the_current_one_is_a_set_stage_hint_and_the_last_
 def test_a_story_write_answers_with_the_same_hints():
     facts = hint_facts("story-1", CURRENT, [step("draft")], next_stage=None)
     found = select(Facts("stories save-revision", result={"nextSteps": {"stage": "copywriting", "next": {"key": "draft"}, "skipped": [], **facts}}))
-    assert [hint["id"] for hint in found] == ["stories.next.draft"] and "suggest" not in facts
+    assert [hint["id"] for hint in found] == ["stories.preview.after-save", "stories.next.draft"] and "suggest" not in facts
 
 
 def test_step_templates_print_grammar_commands():

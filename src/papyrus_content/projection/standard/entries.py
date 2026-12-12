@@ -163,13 +163,49 @@ def build_entries(items, settings: StandardSettings, policy: UrlPolicy, derive=N
 def is_id_addressed(summary: ItemSummary, section: SectionConfig | None, settings: StandardSettings) -> bool:
     """Whether the item is a Story served at ``/<base>/<id>/<slug>/`` (``urls.storyAddress: "id"``): a Story (not a concept, a page or the home source) of a
     group that has a URL base. Everything else keeps its slug address."""
+    return type_is_id_addressed(summary.type, section, settings)
+
+
+def type_is_id_addressed(item_type: str | None, section: SectionConfig | None, settings: StandardSettings) -> bool:
+    """:func:`is_id_addressed` for an Item type, for a caller that has the type and not a projection summary."""
     return (
         settings.story_address == "id"
         and section is not None
         and bool(section.base)
-        and is_story_item_type(summary.type)
-        and summary.type not in settings.wiki.types
+        and is_story_item_type(item_type)
+        and item_type not in settings.wiki.types
     )
+
+
+def item_location(policy: UrlPolicy, section: SectionConfig | None, slug: str, public_id: str | None) -> tuple[str | None, str | None]:
+    """Where an item page is stored and the public path it is named at: ``(key, url)``, both ``None`` for a group without pages. ``public_id`` is given only
+    for an id-addressed Story (:func:`type_is_id_addressed`). The one computation of a page's address: the projector's entries and ``story_page_path`` use it."""
+    if section is not None and not section.pages:
+        return None, None
+    key = policy.item_key(section, slug, public_id)
+    return key, (policy.item_url(section, public_id, slug) if public_id is not None else policy.url_for_key(key))
+
+
+def story_page_path(settings: StandardSettings, policy: UrlPolicy, *, section_name: str | None, item_type: str | None, slug: str, public_id: str) -> str | None:
+    """The public path the projector gives a Story's page, from the site's URL settings alone (no site index, no sitemap), or ``None`` when the Story has no
+    page there: a section the site does not declare on a type it gives no base, a group without pages, a showcase item, the home page source, or no slug.
+    The same choices :func:`entry_for_summary` makes, from a Story's fields. ``story_address`` (which runs where the projection package is not bundled) is held
+    to this answer by ``story_address_test.py``."""
+    if not slug or (section_name is None and slug == "index"):
+        return None
+    if settings.showcase is not None and section_name == settings.showcase.section:
+        return None
+    section: SectionConfig | None = None
+    if settings.sectioned:
+        section = settings.group_for(section_name, item_type)
+        if section is None and section_name is not None:
+            return None
+        if section is not None and not section.is_type and slug == "index":
+            return None
+    by_id = type_is_id_addressed(item_type, section, settings)
+    if by_id and not public_id:
+        return None   # an id-addressed Story whose id is not known has no address to name
+    return item_location(policy, section, slug, public_id if by_id else None)[1]
 
 
 def recency_day(date: str, front_matter: Mapping, summary: ItemSummary) -> str:
@@ -199,8 +235,7 @@ def entry_for_summary(summary: ItemSummary, settings: StandardSettings, policy: 
     front_matter = summary.front_matter
     has_page = section.pages if section is not None else True
     public_id = public_id_of(summary) if has_page and is_id_addressed(summary, section, settings) else None
-    key = policy.item_key(section, summary.slug, public_id) if has_page else None
-    url = (policy.item_url(section, public_id, summary.slug) if public_id is not None else policy.url_for_key(key)) if key else None
+    key, url = item_location(policy, section, summary.slug, public_id)
     link = first_text(front_matter, (section.link_field, "url", "sourceUrl", "link")) if (section is not None and not has_page) else None
     listings = settings.listings
     draft = (

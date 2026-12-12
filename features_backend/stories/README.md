@@ -14,6 +14,7 @@ This group covers what a Story is, what types it can have, and how it is created
 - [An editor chooses a Story's type from the command line](story-type-flag.feature)
 - [A Story's deck is always the dek of its front matter](item-deck.feature)
 - [A Story based on a Reference is linked to it and written in our own words](story-from-reference.feature)
+- [A source that already has a Story is not given a second one](story-from-source-dedupe.feature)
 - [A Story made with a Reference keeps the link and says when it could not be made](story-create-with-assignment.feature)
 - [An editor deletes an unpublished Story with a record of why](story-delete.feature)
 
@@ -78,6 +79,7 @@ Code proves what it can and agents or people judge the rest.
 - [Everything a model writes from sources is fact checked in layers](fact-check.feature)
 - [Every citation is checked before a Story publishes](story-fact-check.feature)
 - [An agent closes the checklist steps it did, under the checklist's own rules](agent-completes-checklist-steps.feature)
+- [A Story a run makes from a finding closes direction, research and outline by their records](story-real-steps.feature)
 - [check-lenses reports what code can check for the four audiences](lens-check.feature)
 
 ## Pictures and figures

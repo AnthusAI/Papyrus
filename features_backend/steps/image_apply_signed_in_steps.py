@@ -567,6 +567,21 @@ def image_function_scope(context, media_prefix):
     assert not any("Delete" in action for statement in image for action in statement["actions"]), image
 
 
+@then("the image function's role may list the media bucket, so a key that holds nothing answers \"not found\"")
+def image_function_may_list(context):
+    image = grants()["image"]
+    listing = [statement for statement in image if "s3:ListBucket" in statement["actions"]]
+    assert len(listing) == 1, image
+    assert not any("/media/" in resource or "/newsroom/" in resource for resource in listing[0]["resources"]), listing
+
+
+@then("the image function's role reads every key apply reads")
+def image_function_reads_what_apply_reads(context):
+    image = [statement for statement in grants()["image"] if "s3:GetObject" in statement["actions"]]
+    for prefix in ("/media/assets/*", "/newsroom/payloads/item/*"):
+        assert any(prefix in resource for statement in image for resource in statement["resources"]), (prefix, image)
+
+
 @given('a dedicated site whose records carry the tenant "{tenant}"')
 def dedicated_tenant_site(context, tenant):
     context.site_tenant = tenant
