@@ -19,6 +19,9 @@ from .pause import handle_alarm
 from .runtime import Runtime
 from .sending import apply_ses_event
 from .settings import Settings
+from papyrus_content.bundled_settings import load_bundled_environment
+
+load_bundled_environment()  # the site's settings travel in the bundle, not the 4 KB Lambda environment (bundled_settings.py)
 
 
 def _ignored(reason: str) -> dict[str, Any]:

@@ -171,3 +171,52 @@ def error_lists_variables(context):
 @then("the error names the variable the override set")
 def error_names_override_variable(context):
     assert "AMPLIFY_SSM_ENV_CONFIG 4022" in context.probe["errors"][0], context.probe["errors"][0]
+
+
+@given("a newsletter site with {count:d} URL types in its urls settings")
+def newsletter_site_with_large_urls(context, count):
+    context.newsletter_urls = {"style": "directory", "types": {f"type-{n}": {"base": f"base-{n}", "label": f"Label number {n}"} for n in range(count)}}
+    context.newsletter_lists = [{"id": "weekly", "name": "Weekly roundup", "description": "The week.", "kind": "roundup", "issueType": "post", "types": ["article"], "archivePath": "/roundup/", "schedule": {"timezone": "America/New_York"}}]
+    context.newsletter_theme = {"accent": "#C6F432", "font": "Georgia"}
+    context.newsletter_config = {
+        "siteId": "shipped", "siteOrigin": "https://shipped.example", "basePath": "", "sendingDomain": "shipped.example", "fromAddress": "news@shipped.example",
+        "fromName": "Shipped", "configurationSet": "shipped", "siteUrls": context.newsletter_urls, "lists": context.newsletter_lists, "theme": context.newsletter_theme,
+    }
+
+
+@when("the newsletter function's environment and bundle are made")
+def newsletter_environment_made(context):
+    run = run_tsx("scripts/newsletter-environment-probe.mts", json.dumps(context.newsletter_config))
+    assert run.returncode == 0, run.stderr[-3000:] or run.stdout[-3000:]
+    context.newsletter_probe = last_json_line(run)
+
+
+@then("the environment holds names and ids only and is under the environment budget")
+def newsletter_environment_small(context):
+    probe = context.newsletter_probe
+    assert not {"SITE_URLS_JSON", "LISTS_JSON", "THEME_JSON"} & set(probe["environment"]), probe["environment"].keys()
+    assert probe["environmentBytes"] < BUDGET, probe["environmentBytes"]
+
+
+@then("the settings as variables would have been over Lambda's 4,096-byte limit")
+def newsletter_settings_would_not_fit(context):
+    assert context.newsletter_probe["asVariablesBytes"] > 4096, context.newsletter_probe["asVariablesBytes"]
+
+
+@then("the function loads the bundle and reads the same urls, lists and theme")
+def newsletter_function_reads_same(context):
+    from papyrus_content.bundled_settings import ENVIRONMENT_FILE, load_bundled_environment
+    from papyrus_content.newsletter.handler import Settings
+    from papyrus_content.story_address import SiteAddresses
+
+    file = context.newsletter_probe["file"]
+    assert file["name"] == ENVIRONMENT_FILE
+    folder = tempfile.TemporaryDirectory()
+    context.add_cleanup(folder.cleanup)
+    (Path(folder.name) / ENVIRONMENT_FILE).write_text(json.dumps(file["variables"]), encoding="utf-8")
+    environment = dict(context.newsletter_probe["environment"])
+    load_bundled_environment(environment, Path(folder.name))
+    settings = Settings.from_environment(environment)
+    assert settings.addresses == SiteAddresses.from_urls(context.newsletter_urls)
+    assert settings.theme == context.newsletter_theme
+    assert [entry["id"] for entry in settings.lists] == ["weekly"]
