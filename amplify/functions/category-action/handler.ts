@@ -29,7 +29,7 @@ import {
   type DelegationStore,
 } from "../shared/curation-delegation-flow";
 import { rejectionReasonCodeForWrittenReason } from "../../../lib/reference-policy";
-import { referenceContentNeededKey, referenceFeedArrivalAt, referenceFeedKeys, referenceFeedStateKey, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, referenceTopicScopeKey, referenceTopicScopePatch, starFeedKeyFor } from "../../../lib/reference-feed-keys";
+import { referenceContentNeededKey, referenceFeedArrivalAt, referenceFeedKeys, referenceFeedStateKey, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, referenceTopicScopeKey, referenceTopicScopePatch, starFeedKeyFor, withoutNullIndexKeys } from "../../../lib/reference-feed-keys";
 import { claimGroups, hasEditorRights } from "../../../lib/staff-groups";
 import {
   classifyCurationCaller,
@@ -1566,7 +1566,7 @@ async function moveReferenceCorpus(event: Parameters<MoveReferenceCorpusHandler>
     : null;
 
   await requireDataResult(
-    client.models.Reference.create({
+    client.models.Reference.create(withoutNullIndexKeys({
       id: nextReferenceId,
       lineageId: referenceLineageId,
       versionNumber: nextVersionNumber,
@@ -1638,7 +1638,7 @@ async function moveReferenceCorpus(event: Parameters<MoveReferenceCorpusHandler>
       ...(movedPublicKeys.publicFeedKey ? movedPublicKeys : {}),   // sparse too: no explicit null on a new row
       ...(movedContentKey ? { contentNeededKey: movedContentKey } : {}),   // never an explicit null on a new row: that is not a missing index key attribute
       updatedAt: now,
-    }),
+    }) as Parameters<typeof client.models.Reference.create>[0]),
     "create moved Reference version",
   );
 

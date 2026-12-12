@@ -89,6 +89,9 @@ class MemoryClient:
     def list_records(self, model):
         return [copy.deepcopy(r) for r in self.tables.setdefault(model, {}).values()]
 
+    def reference_null_typed_fields(self, index_name, key_value, fields):
+        return {}   # nothing here is stored as the NULL type
+
     def upsert(self, model, row):
         self.writes += 1
         self.tables.setdefault(model, {})[row["id"]] = copy.deepcopy(row)

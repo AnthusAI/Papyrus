@@ -14,6 +14,7 @@ from typing import Any, Callable
 from . import request_meter
 from .content_item_lifecycle import HEAD_STAGE_KEY_FIELD
 from .item_language import with_item_language
+from .reference_feed_keys import without_null_index_keys
 from .env import graphql_endpoint, graphql_timeout_seconds, site_tenant_id
 from .guest_auth import refuse_guest_auth
 from .graphql_http import CREDENTIAL_REJECTION_STATUS_CODES, graphql_request_headers
@@ -1537,6 +1538,28 @@ class PapyrusGraphQLAuthoringClient:
                 break
         return items
 
+    def reference_null_typed_fields(self, index_name: str, key_value: str, fields: tuple[str, ...]) -> dict[str, list[str]]:
+        """``{row id: [the named fields stored as the NULL type]}`` for one partition of a Reference index. A stored NULL reads back as null, exactly like an absent attribute, so
+        this asks DynamoDB which rows hold one (a filter on the attribute's type: it reads the partition, like ``list_by_index``, and returns only those rows)."""
+        index_name, key_value = tenant_scoped_index(self.tenant_id, index_name, key_value)
+        definition = INDEX_DEFINITIONS[index_name]
+        operation = definition["field"][0].upper() + definition["field"][1:]
+        query = (f"query {operation}NullTyped(${definition['partitionKey']}: {definition.get('partitionType', 'String')}!, $filter: ModelReferenceFilterInput, "
+                 f"$limit: Int, $nextToken: String) {{ {definition['field']}({definition['partitionKey']}: ${definition['partitionKey']}, filter: $filter, limit: $limit, "
+                 f"nextToken: $nextToken) {{ items {{ id {' '.join(fields)} }} nextToken }} }}")
+        null_filter = {"or": [{name: {"attributeType": "_null"}} for name in fields]}
+        found: dict[str, list[str]] = {}
+        next_token = None
+        while True:
+            result = self.graphql(query, {definition["partitionKey"]: key_value, "filter": null_filter, "limit": 100, "nextToken": next_token})
+            connection = result.get(definition["field"]) or {}
+            for entry in connection.get("items") or []:
+                if entry:
+                    found[entry["id"]] = [name for name in fields if entry.get(name) is None]
+            next_token = connection.get("nextToken")
+            if not next_token:
+                return found
+
     def iterate_newest_first(self, index_name: str, key_value: str, *, page_size: int = 50, sort_before: str | None = None):
         """Rows of an index by its sort key, newest first, one page at a time; stop reading and no further page is fetched. ``sort_before`` starts below that sort value."""
         index_name, key_value = tenant_scoped_index(self.tenant_id, index_name, key_value)
@@ -1672,13 +1695,15 @@ class PapyrusGraphQLAuthoringClient:
         if self.get_record(model_name, record_id) is None:
             raise TenantError(f"{model_name} {record_id} does not exist in tenant {self.tenant_id}.")
 
-    def _prepared_payload(self, model_name: str, input_payload: dict[str, Any]) -> dict[str, Any]:
+    def _prepared_payload(self, model_name: str, input_payload: dict[str, Any], *, creating: bool = False) -> dict[str, Any]:
         if model_name == "Item" and HEAD_STAGE_KEY_FIELD in input_payload and not self.has_head_stage_key():
             input_payload = {key: value for key, value in input_payload.items() if key != HEAD_STAGE_KEY_FIELD}
         stamped = tenant_stamped_payload(model_name, self.tenant_id, input_payload)
         if self.tenant_id and model_name in TENANT_FIELD_MODELS:
             stamped = tenant_field_stamped_payload(model_name, self.tenant_id, stamped)
-        return strip_unsupported_payload_fields(model_name, add_operational_index_fields(model_name, stamped))
+        prepared = strip_unsupported_payload_fields(model_name, add_operational_index_fields(model_name, stamped))
+        # A new Reference never carries an explicit null on an index key attribute: AppSync stores it as the NULL type, which is not a missing attribute.
+        return without_null_index_keys(prepared) if creating and model_name == "Reference" else prepared
 
     def primary_language(self) -> str:
         """The site's primary language (its editorial check settings' ``languages.primary``), read once per client. Every Item a writer creates
@@ -1703,7 +1728,7 @@ class PapyrusGraphQLAuthoringClient:
             raise ValueError(f"Unsupported model for create: {model_name}")
         if model_name == "Item":
             input_payload = with_item_language(input_payload, self._language_source(input_payload, None), self.primary_language())
-        prepared = self._prepared_payload(model_name, input_payload)
+        prepared = self._prepared_payload(model_name, input_payload, creating=True)
         self.graphql(MUTATIONS[model_name]["create"], {"input": prepared})
 
     def create_record_if_absent(self, model_name: str, input_payload: dict[str, Any]) -> bool:
@@ -1711,7 +1736,7 @@ class PapyrusGraphQLAuthoringClient:
         was already taken, so another writer got there first; any other failure raises."""
         if model_name not in MUTATIONS:
             raise ValueError(f"Unsupported model for create: {model_name}")
-        prepared = self._prepared_payload(model_name, input_payload)
+        prepared = self._prepared_payload(model_name, input_payload, creating=True)
         try:
             self.graphql(MUTATIONS[model_name]["create"], {"input": prepared})
         except Exception as error:   # noqa: BLE001 - only a failed condition is an answer; anything else is the caller's to see
@@ -1725,6 +1750,8 @@ class PapyrusGraphQLAuthoringClient:
         current = self.get_record(model_name, prepared["id"])
         if model_name == "Item":
             prepared = self._prepared_payload(model_name, with_item_language(input_payload, self._language_source(input_payload, current), self.primary_language()))
+        if not current:
+            prepared = self._prepared_payload(model_name, input_payload, creating=True)
         mutation = MUTATIONS[model_name]["update" if current else "create"]
         self.graphql(mutation, {"input": prepared})
         return "updated" if current else "created"
