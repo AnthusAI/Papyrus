@@ -142,3 +142,52 @@ def step_no_reads(context):
 @then("it is counted as without a vector and is not placed")
 def step_counted(context):
     assert context.answer["pendingWithoutVector"] == 1 and context.answer["pendingPlaced"] == 0, context.answer
+
+
+# --- the context text (slice B) ------------------------------------------------------------------------
+
+from papyrus_content import topic_context_text  # noqa: E402
+
+
+def _document(stories):
+    return {"topics": [{"topicId": 0, "label": "Agent security", "centre": [1.0, 0.0], "extent": 0.9, "accepted": 12, "pending": 3, "stories": stories}]}
+
+
+@given("a stored context with a cluster that has a published 4-star Story, 12 accepted References and 3 pending")
+def step_doc(context):
+    context.document = _document([{"title": "Prompt injection, explained", "stars": 4}])
+
+
+@given("a stored context whose cluster has 200 published Stories")
+def step_many(context):
+    context.document = _document([{"title": f"Story number {n}", "stars": 3} for n in range(200)])
+
+
+@when("the context text is written for an item vector inside that cluster")
+def step_text_inside(context):
+    context.said = topic_context_text.describe(context.document, [0.99, 0.05])
+
+
+@when("the context text is written for an item vector far from every cluster")
+def step_text_outside(context):
+    context.said = topic_context_text.describe(context.document, [0.0, 1.0])
+
+
+@when("the context text is written with a small budget")
+def step_text_small(context):
+    context.said = topic_context_text.describe(context.document, [1.0, 0.0], limit=400)
+
+
+@then("it names the cluster, lists the Story with 4 stars, and gives 12 accepted and 3 pending")
+def step_text_ok(context):
+    assert "Agent security" in context.said and "Prompt injection, explained (4 stars)" in context.said and "accepted References in it: 12; pending in it: 3" in context.said, context.said
+
+
+@then("it says the item is outside every cluster of our accepted References")
+def step_text_out(context):
+    assert context.said.startswith("outside every cluster of our accepted References"), context.said
+
+
+@then('the text fits the budget and ends its Story list with "more"')
+def step_text_cut(context):
+    assert len(context.said.encode()) <= 400 and "more; accepted References in it" in context.said, context.said

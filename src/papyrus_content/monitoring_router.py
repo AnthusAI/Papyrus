@@ -414,9 +414,12 @@ def validate_cyclotron_block(cyclotron: dict, mode: str) -> dict:
     rate = cyclotron.get("maxRequestsPerSecond", LAB_REQUESTS_PER_SECOND)
     if isinstance(rate, bool) or not isinstance(rate, (int, float, Decimal)) or not rate > 0:
         raise ValueError("router cyclotron.maxRequestsPerSecond must be a positive number")
+    context = cyclotron.get("contextPublications") or []
+    if not isinstance(context, list) or any(not isinstance(name, str) or not PUBLICATION_ID.match(name) for name in context) or len(set(context)) != len(context):
+        raise ValueError("router cyclotron.contextPublications must be a list of distinct publication ids")
     return {"endpoint": f"https://{endpoint.netloc}", "region": match.group(1), "accountId": account,
             "runId": run_id, "bindingRevision": revision, "roleArn": role_arn, "pollSeconds": poll,
-            "maxRequestsPerSecond": float(rate)}
+            "maxRequestsPerSecond": float(rate), **({"contextPublications": context} if context else {})}
 
 
 def email_routing_fingerprint(config: dict) -> str:
@@ -640,8 +643,11 @@ def build_decide_request(config: dict, publication: dict, discovery: dict, attem
 
 
 def build_combined_request(config: dict, publications: list[dict], discovery: dict, attempt: int = 0,
-                           enrichment: dict | None = None) -> dict:
-    """One POST /machine/decisions body for a story and every given publication's binding."""
+                           enrichment: dict | None = None, contexts: dict | None = None) -> dict:
+    """One POST /machine/decisions body for a story and every given publication's binding.
+
+    `contexts` is `{context_<publicationId>: text}` (topic_context_text.py): each site's own cluster context, an extra item value only that site's classifiers read.
+    The requestId hashes the whole payload, so a changed context is a new request; an item with no context is the request it always was."""
     validate_email_discovery_scope(discovery, config)
     cyclotron = config["cyclotron"]
     bindings = {p["publicationId"]: cyclotron["bindingRevision"] for p in publications}
@@ -649,6 +655,10 @@ def build_combined_request(config: dict, publications: list[dict], discovery: di
         raise ItemInvalid("no publication bindings to decide")
 
     item = build_item(discovery, enrichment)
+    allowed = {f"context_{p['publicationId']}" for p in publications}
+    if set(contexts or {}) - allowed:
+        raise ItemInvalid("a context field names a publication that is not in this request")
+    item["values"].update({name: text for name, text in (contexts or {}).items() if text})
     payload = {"bindings": dict(sorted(bindings.items())), "item": item}
     body = {"contractVersion": CONTRACT_VERSION,
             "requestId": combined_request_id(cyclotron["accountId"], cyclotron["runId"], payload, attempt),
@@ -703,7 +713,8 @@ def validate_request(body: dict) -> None:
         if set(item) != {"id", "values"} or not valid_id:
             raise ValueError("decide item shape")
         required = {"title", "url", "source", "sourceItemUrl", "text"}
-        if not required <= set(values) or set(values) - required - {"summary"} or values["source"] not in ITEM_SOURCE_NAMES:
+        extra = {name for name in values if name.startswith("context_") and PUBLICATION_ID.match(name[len("context_"):])}   # a publication's own cluster context
+        if not required <= set(values) or set(values) - required - {"summary"} - extra or values["source"] not in ITEM_SOURCE_NAMES:
             raise ValueError("decide item values shape")
         if (any(not isinstance(v, str) or not v for v in values.values())
                 or not _text_matches(values)):
@@ -1513,7 +1524,8 @@ class Router:
                  previewer: Callable[..., Any] | None = None, story_transport: Callable | None = None,
                  story_drafter: Callable[..., dict] = draft_publication_stories, embedding_key: str | None = None,
                  suggest_queue: tuple[Any, str] | None = None, predict=None, story_queue: tuple[Any, str] | None = None,
-                 story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None):
+                 story_planner: Callable[..., dict] = plan_publication_stories, monitor_stories_spend: Any = None, cluster_context: Any = None):
+        self.cluster_context = cluster_context   # topic_context_text.ClusterContext: each publication's cluster context for an item; None sends no context field
         self.monitor_stories_spend = monitor_stories_spend   # the spend brake and ledger of the monitor-stories task (monitor_stories_spend.py); None: no paid work starts
         self.story_queue = story_queue   # (SQS client, queue URL) of the story queue (ideas/story_plan.py); None: the daily task drafts in this process, as it did before the queue
         self.story_planner = story_planner
@@ -1811,6 +1823,22 @@ class Router:
 
     # enrichment -------------------------------------------------------------------------------------
 
+    def cluster_contexts_for(self, disc: dict, publications: list[dict]) -> dict:
+        """`{context_<publicationId>: text}` for the publications that read cluster context (config `cyclotron.contextPublications`); `{}` when none does, the item has no
+        summary to place, or a site has no stored analysis. The item's summary is embedded once for every site."""
+        wanted = [p["publicationId"] for p in publications if p["publicationId"] in (self.config["cyclotron"].get("contextPublications") or ())]
+        if not wanted:
+            return {}
+        if self.cluster_context is None:
+            from .topic_context_text import lambda_cluster_context
+
+            try:
+                self.cluster_context = lambda_cluster_context(self.config)
+            except ValueError as error:
+                raise StopSweep("cluster_context_unavailable", str(error)) from None
+        values = build_item(disc, self.inputs_for(disc))["values"]
+        return self.cluster_context.contexts(values.get("summary") or values["title"], wanted)
+
     def inputs_for(self, disc: dict) -> dict | None:
         """`{summary, body}` the item's finished enrichment gives the decision, or None (no enricher, or not enriched).
         Never runs an enrichment."""
@@ -1991,7 +2019,7 @@ class Router:
                            "runId": self.run_id, "requests": requests, "contexts": contexts}
         if self.config["decisions"] == "cyclotron" and len(active) > 1:
             try:
-                combined = build_combined_request(self.config, active, disc, enrichment=self.inputs_for(disc))
+                combined = build_combined_request(self.config, active, disc, enrichment=self.inputs_for(disc), contexts=self.cluster_contexts_for(disc, active))
             except (ItemInvalid, ValueError) as error:
                 return self.finish(disc, route, "error", f"invalid request: {error}")
             route["dryRun"]["combined"] = {
@@ -2338,7 +2366,7 @@ class Router:
             if self.max_decisions is not None and len(self.posted) >= self.max_decisions:
                 self.capped = True
                 return todo   # the per-publication path stops at the same cap
-            built = build_combined_request(self.config, todo, disc, int(route.get("attempt", 0)), enrichment=self.inputs_for(disc))
+            built = build_combined_request(self.config, todo, disc, int(route.get("attempt", 0)), enrichment=self.inputs_for(disc), contexts=self.cluster_contexts_for(disc, todo))
             stored = route["combinedJob"] = {"requestId": built["body"]["requestId"], "postedAt": int(self.now),
                                              "publications": list(built["body"]["payload"]["bindings"]),
                                              "via": VIA_DECISIONS, **self.posted_under()}

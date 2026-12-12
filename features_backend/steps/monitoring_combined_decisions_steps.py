@@ -419,3 +419,77 @@ def step_legacy(context):
     job.pop("via", None)
     context.old_job = job["jobId"]
     context.cyclotron.pending_polls, context.cyclotron.combined_calls = 0, []
+
+
+# --- cluster context (PPY-2a8d9a) ---------------------------------------------------------------------
+
+def _context_config(context):
+    from papyrus_content.monitoring_router import validate_router_config
+
+    config = validate_router_config(tr.router_config())
+    context.disc = context.table_.items[("MONITOR#hn", "DISC#101#000001")]
+    return config
+
+
+@given("the publications anth-us and p-apyr-us read cluster context")
+def step_context_sites(context):
+    context.context_sites = ["anth-us", "p-apyr-us"]
+
+
+def _build(context, publications, contexts):
+    from papyrus_content import monitoring_router as mr
+
+    config = _context_config(context)
+    chosen = [p for p in config["publications"] if p["publicationId"] in publications]
+    return mr.build_combined_request(config, chosen, context.disc, contexts=contexts)
+
+
+@when("the router builds the decision request for the story with a context for each of them")
+def step_with_context(context):
+    contexts = {f"context_{name}": f"nearest cluster: {name}" for name in context.context_sites}
+    context.plain = _build(context, tr.PUBS, None)
+    context.built = _build(context, tr.PUBS, contexts)
+
+
+@when("the router builds the decision request for the story with no context")
+def step_no_context(context):
+    context.plain = _build(context, tr.PUBS, None)
+    context.built = _build(context, tr.PUBS, {})
+
+
+@when("the router builds the decision request for two publications with the third one's context")
+def step_foreign(context):
+    from papyrus_content.monitoring_router import ItemInvalid
+
+    try:
+        _build(context, tr.PUBS[:2], {f"context_{tr.PUBS[2]}": "text"})
+        context.refused = False
+    except ItemInvalid:
+        context.refused = True
+
+
+@then("the item carries a context field for anth-us and one for p-apyr-us and none for the third publication")
+def step_fields(context):
+    values = context.built["body"]["payload"]["item"]["values"]
+    assert {k for k in values if k.startswith("context_")} == {"context_anth-us", "context_p-apyr-us"}, values
+
+
+@then("the common text is sent once")
+def step_common(context):
+    values = context.built["body"]["payload"]["item"]["values"]
+    assert context.plain["body"]["payload"]["item"]["values"].items() <= values.items() and list(values).count("text") == 1
+
+
+@then("the request identity differs from the one built without context")
+def step_differs(context):
+    assert context.built["body"]["requestId"] != context.plain["body"]["requestId"]
+
+
+@then("the request identity equals the one built without context")
+def step_equals(context):
+    assert context.built["body"]["requestId"] == context.plain["body"]["requestId"]
+
+
+@then("the router refuses the request")
+def step_refuses(context):
+    assert context.refused is True

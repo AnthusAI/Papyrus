@@ -3474,3 +3474,21 @@ def test_only_a_409_asking_for_the_same_request_id_is_repeated():
     assert not asks(409, {"detail": "publication binding changed"})
     assert not asks(503, {"detail": "outcome uncertain; retry the same request id"})   # a 503 pauses the monitor instead
     assert not asks(409, {"code": "request_conflict"})
+
+
+def test_a_combined_request_carries_each_sites_context_and_validates(table):
+    config = validate_router_config(router_config())
+    disc = table.items[("MONITOR#hn", "DISC#101#000001")]
+    built = mr.build_combined_request(config, config["publications"], disc, contexts={"context_anth-us": "nearest cluster: A"})
+    assert built["body"]["payload"]["item"]["values"]["context_anth-us"] == "nearest cluster: A"
+    mr.validate_combined_request(built["body"])
+    assert built["body"]["requestId"] != mr.build_combined_request(config, config["publications"], disc)["body"]["requestId"]
+
+
+def test_the_router_config_lists_the_publications_that_read_cluster_context():
+    raw = router_config()
+    raw["cyclotron"]["contextPublications"] = ["anth-us"]
+    assert validate_router_config(raw)["cyclotron"]["contextPublications"] == ["anth-us"]
+    raw["cyclotron"]["contextPublications"] = ["Bad Name"]
+    with pytest.raises(ValueError, match="contextPublications"):
+        validate_router_config(raw)

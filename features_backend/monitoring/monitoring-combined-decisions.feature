@@ -167,3 +167,19 @@ Feature: The router asks Cyclotron once per story for every publication
     When the router sweeps the collected story again
     Then the earlier run's job is polled
     And no job of the story was polled on a per-publication route
+
+  Scenario: Each site's cluster context travels in its own field of the one request
+    Given the publications anth-us and p-apyr-us read cluster context
+    When the router builds the decision request for the story with a context for each of them
+    Then the item carries a context field for anth-us and one for p-apyr-us and none for the third publication
+    And the common text is sent once
+    And the request identity differs from the one built without context
+
+  Scenario: A site with no context makes the request it always made
+    Given the publications anth-us and p-apyr-us read cluster context
+    When the router builds the decision request for the story with no context
+    Then the request identity equals the one built without context
+
+  Scenario: One site's context is never sent for a request that does not name that site
+    When the router builds the decision request for two publications with the third one's context
+    Then the router refuses the request

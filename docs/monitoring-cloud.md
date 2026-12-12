@@ -1568,3 +1568,17 @@ their defaults (empty, and `off`) the stack is unchanged: Tavily alone, from `Ta
 parameter and decrypt through SSM. Create each key as a SecureString under the standard name (`aws ssm put-parameter --type SecureString`)
 outside the repository, then update the stack. The OpenAI search model is `OPENAI_SEARCH_MODEL` (default: the repo's `DEFAULT_LLM_MODEL`),
 the Gemini model `GEMINI_SEARCH_MODEL`.
+
+
+## Cluster context in the combined decision request (PPY-2a8d9a)
+
+Ryan 2026-12-12: a pending item in a cluster of our accepted References that holds one of our own well-rated published Stories is far more likely to be accepted, so the Cyclotron is told. `topic_context.py` places pending References into the clusters of a topic analysis (`papyrus topics context`, docs/topic-analysis.md); `topic_context_text.py` turns the stored context and the item's own summary vector into a short text; the router puts it in the item's values as `context_<publicationId>` in the one combined `POST /machine/decisions`.
+
+- **Config.** `cyclotron.contextPublications` in the router config lists the publications that read context (default none). Only those get a field. When it lists a publication the router cannot read (no `siteBucket`, no OpenAI key) the sweep stops with `cluster_context_unavailable`: no quiet "no context".
+- **At decision time.** The item has no stored vector, so its summary (or title) is embedded once, with the model that wrote the stored vectors, and placed against each site's stored cluster centres (cost grows with the clusters, no Reference is read). A site with no stored context, or an item with no text, carries no field and makes exactly the request it always made.
+- **Request id.** The id hashes the whole payload, so a changed context is a new request; that is correct.
+- **Bound.** A sixteenth of the Cyclotron's 65,536-byte request budget; published Stories are listed best-rated first and the list ends "and N more".
+- **Cyclotron side.** The binding must declare the same field (`contextField`) and carry a new `revision`; the router's `bindingRevision` moves with it. See the Cyclotron's docs/standing-runs.md.
+- **Deploy needs.** The router role reads `topics/context/*` from each site's storage bucket (read on the bucket prefix: an infra grant) and the router config adds `contextPublications` with the new `bindingRevision`.
+
+Spec: `features_backend/monitoring/monitoring-combined-decisions.feature` and `features_backend/references/topic-cluster-context.feature`.
