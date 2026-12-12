@@ -2365,8 +2365,10 @@ export type StoriesCreateInput = {
   stage?: "idea" | "assignment" | "reporting";
   /** The name recorded on what is written. */
   authorLabel: string;
-  /** Reference ids the Story is based on; each is linked. */
+  /** Reference ids the Story is based on; each is linked. A Reference that already has a Story based on it is refused, naming that Story. */
   basedOnReferences?: string[];
+  /** The id of an offered or accepted StoryVariation of the Story that already holds the source: the one way to ask for another Story from it. */
+  variation?: string;
 };
 
 export type StoriesCreateResult = {

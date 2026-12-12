@@ -198,11 +198,12 @@ def papyrus_assemble_issue(story: str = "", version: str = "", change: str = "",
 
 
 def papyrus_create_story(title: str, section: str, author_label: str, stage: str = "reporting", summary: str = "", based_on_references: str = "",
-                         story_type: str = "") -> dict:
+                         story_type: str = "", variation: str = "") -> dict:
     """Create a story (a new item lineage) in a section at the idea, assignment or reporting stage.
     story_type is one of the site's Story types (the site's storyTypes in its projection.json, for example release, article or post); empty takes the site's default.
-    Pass the Reference ids the story is based on, comma separated, in based_on_references: each is linked to the story.
-    Returns its lineage id, first version id, stage and type."""
+    Pass the Reference ids the story is based on, comma separated, in based_on_references: each is linked to the story. A Reference that already has a Story
+    based on it is refused, naming that Story: work on it instead. Only a variation of it (the id of an offered or accepted StoryVariation, in variation) asks
+    for another. Returns its lineage id, first version id, stage and type."""
 
     _ask_the_gate("papyrus_create_story")
 
@@ -212,8 +213,15 @@ def papyrus_create_story(title: str, section: str, author_label: str, stage: str
 
     item_type = checked_story_type(story_type.strip()) if story_type and story_type.strip() else None
     client, _ = create_authoring_client()
+    references = [value.strip() for value in based_on_references.split(",") if value.strip()]
+    if references:
+        from papyrus_content.story_reporting import current_reference
+        from papyrus_content.story_source_dedupe import ensure_source_unclaimed
+
+        rows = [current_reference(client, reference_id) for reference_id in references]
+        ensure_source_unclaimed(client, [str(row.get("lineageId") or row["id"]) for row in rows if row], variation=variation or None)   # before anything is created
     item = create_story(client, title=title, section_key=section or None, stage=stage, summary=summary or None, actor=author_label, item_type=item_type)
-    for reference_id in [value.strip() for value in based_on_references.split(",") if value.strip()]:
+    for reference_id in references:
         link_reference_to_story(client, item["lineageId"], reference_id, role="based_on", actor=author_label)
     return {"lineageId": item["lineageId"], "versionId": item["id"], "stage": item.get("stage"), "type": item.get("type")}
 
