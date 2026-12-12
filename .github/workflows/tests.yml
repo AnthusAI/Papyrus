@@ -1,18 +1,12 @@
 name: tests
 
+# DISPATCH ONLY. Do not re-enable pull_request, push or workflow_call here (PPY-213725). The branch rules require the commit statuses `ts` and `python`,
+# which the local gate posts from our own hardware (scripts/ci-worker, infra/pipeline/ci_worker.py; docs/ci-local-gate.md). This workflow's aggregates are
+# named `ts (hosted)` and `python (hosted)` so two checks with one name are never both required, and it stays as a manual second opinion and as the
+# break-glass way to see the suite on GitHub's runners: `gh workflow run tests.yml --ref <branch>`. release.yml and stack-deploy.yml no longer call it:
+# they require the local gate's success for the commit's code tree (infra/pipeline/require_tested_tree.py).
 on:
-  # Also called by stack-deploy.yml, so a release's stacks deploy only after these pass on the commit that merged.
-  workflow_call:
-  # Started by release.yml's back-merge on the branch it opens a pull request from: a pull request made with the workflow token never starts
-  # the pull_request run, and a dispatch is the one thing that token may start, so `ts` and `python` reach the pull request this way.
   workflow_dispatch:
-  pull_request:
-    paths-ignore:
-      - "project/**"
-  push:
-    branches: [develop]
-    paths-ignore:
-      - "project/**"
 
 # A newer push to the same pull request or branch makes the older run moot. Inside a reusable call github.workflow is the caller's name, so the
 # copy that release.yml and stack-deploy.yml call never cancels, or is cancelled by, the copy this workflow's own push trigger starts.
@@ -183,6 +177,7 @@ jobs:
           node --import tsx --test --test-reporter=spec --test-concurrency=4 $mine
 
   ts:
+    name: ts (hosted)
     needs: [reuse, ts-check, ts-build, ts-misc, ts-test]
     # Never skipped (PPY-173f00): GitHub counts a skipped check as passing a required one, so a failed `reuse` used to skip this job
     # and pass the ruleset with nothing tested. It passes only when every job passed or `reuse` succeeded and vouched for an earlier green run.
@@ -276,6 +271,7 @@ jobs:
             | poetry run python infra/pipeline/behave_side_by_side.py --shard "$SHARD" --of "$SHARDS" --tags=~@live-agent
 
   python:
+    name: python (hosted)
     needs: [reuse, python-checks, python-unit, python-behave]
     # Never skipped (PPY-173f00): GitHub counts a skipped check as passing a required one, so a failed `reuse` used to skip this job
     # and pass the ruleset with nothing tested. It passes only when every job passed or `reuse` succeeded and vouched for an earlier green run.

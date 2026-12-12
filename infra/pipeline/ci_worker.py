@@ -12,12 +12,12 @@ commit in a clean worktree, at background priority; post the statuses; release t
 the run if the lease was taken over or the pull request got a newer push (except a pull request into main, which finishes: board-only pushes to
 develop land every few minutes and each used to cancel the release run, PPY-173f00; the next poll then finds the same code tree already tested).
 
-Shadow mode (the default, PPY-b02495): the statuses are named `ts (local, shadow)` and `python (local, shadow)` (ci_queue.SHADOW_NAMES), which no ruleset requires, and the queue is
-the pull requests without those; `scripts/ci-shadow-compare` compares them with the hosted results. `--mode gate` posts the required `ts` and `python`.
+Gate mode (the default since the cutover, PPY-213725) posts the required `ts` and `python`. `--mode shadow` posts `ts (local, shadow)` and `python (local, shadow)`
+(ci_queue.SHADOW_NAMES), which no ruleset requires; that was the first stage (PPY-b02495) and `scripts/ci-shadow-compare` compared it with the hosted results.
 
 Never fetches or runs a fork's code. A run that cannot even start is posted as failure with the reason, never skipped.
 
-Usage:  scripts/ci-worker [--once] [--interval 60] [--repo OWNER/NAME] [--mode shadow|gate]
+Usage:  scripts/ci-worker [--once] [--interval 60] [--repo OWNER/NAME] [--mode gate|shadow]
 """
 from __future__ import annotations
 
@@ -55,20 +55,20 @@ def suite_command(cores: int, which: Callable[[str], str | None] = shutil.which)
 
 def earlier_success(github, repo: str, tree: str, pr: PullRequest, names: dict[str, str] = ci_queue.GATE_NAMES) -> dict | None:
     """A commit whose `ts` and `python` are both success for this code tree: the places the same tree turns up (the pull request's own commits, other
-    open pull requests' heads, the newest commits of develop and main). Their status descriptions carry the tree (ci_status.statuses)."""
+    open pull requests' heads, the heads of the newest closed pull requests (a board-only pull request has the code of the one merged just before
+    it), the newest commits of develop and main). Their status descriptions carry the tree (ci_status.statuses)."""
     candidates: list[str] = [c["sha"] for c in github.get_all(f"pulls/{pr.number}/commits")]
     candidates += [other.head_sha for other in ci_queue.same_repository(ci_queue.pull_requests(github), repo) if other.number != pr.number]
+    candidates += recent_heads(github, repo)
+    return ci_queue.tested_success(github, tree, candidates, names, skip=pr.head_sha)
+
+
+def recent_heads(github, repo: str) -> list[str]:
+    """The heads of the newest closed pull requests of this repository, then the newest commits of develop and main."""
+    heads = [pr["head"]["sha"] for pr in github.get(f"pulls?state=closed&sort=updated&direction=desc&per_page={RECENT_COMMITS}") if (pr["head"].get("repo") or {}).get("full_name") == repo]
     for branch in ("develop", "main"):
-        candidates += [c["sha"] for c in github.get(f"commits?sha={branch}&per_page={RECENT_COMMITS}")]
-    seen = set()
-    for sha in candidates:
-        if sha in seen or sha == pr.head_sha:
-            continue
-        seen.add(sha)
-        statuses = ci_queue.current_statuses(github, sha)
-        if all(statuses.get(names[check], {}).get("state") == "success" and f"tree {tree}" in statuses[names[check]].get("description", "") for check in ci_queue.CHECKS):
-            return {"sha": sha, "description": statuses[names["ts"]]["description"]}
-    return None
+        heads += [c["sha"] for c in github.get(f"commits?sha={branch}&per_page={RECENT_COMMITS}")]
+    return heads
 
 
 class SuiteRunner:
@@ -181,8 +181,8 @@ def main() -> int:
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--interval", type=int, default=60)
     parser.add_argument("--repo")
-    parser.add_argument("--mode", choices=sorted(ci_queue.MODES), default="shadow",
-                        help="shadow (default): post `ts (local, shadow)` and `python (local, shadow)` beside the hosted checks; gate: post the required `ts` and `python`")
+    parser.add_argument("--mode", choices=sorted(ci_queue.MODES), default="gate",
+                        help="gate (default): post the required `ts` and `python`; shadow: post `ts (local, shadow)` and `python (local, shadow)` instead")
     options = parser.parse_args()
     repo = options.repo or ci_queue.current_repository()
     problems = subprocess.run([sys.executable, str(REPO_ROOT / "scripts" / "ci-local"), "--doctor"], capture_output=True, text=True)

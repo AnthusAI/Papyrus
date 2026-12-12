@@ -533,11 +533,11 @@ def test_the_workflow_deploys_only_from_main_with_oidc_and_no_stored_keys():
     assert "aws-access-key-id" not in text.lower() and "secrets." not in text
     assert not re.search(r"\b\d{12}\b", text)
     jobs = workflow["jobs"]
-    assert jobs["deploy"]["needs"] == ["scope", "tests"] and jobs["tests"]["uses"] == "./.github/workflows/tests.yml"
+    assert jobs["deploy"]["needs"] == ["scope", "tests"] and "uses" not in jobs["tests"] and "require_tested_tree.py" in jobs["tests"]["steps"][-1]["run"]
     assert jobs["deploy"]["concurrency"] == {"group": "stack-deploy", "cancel-in-progress": False}
     assert "pull_request" in jobs["dry-run"]["if"] and "id-token" in jobs["dry-run"]["permissions"]
     assert "plan-github" in text and "deploy-github" in text
-    assert "workflow_call" in yaml.safe_load((ROOT / ".github" / "workflows" / "tests.yml").read_text())[True]
+    assert list(yaml.safe_load((ROOT / ".github" / "workflows" / "tests.yml").read_text())[True]) == ["workflow_dispatch"]
 
 
 def test_the_x_saved_pilot_uses_versioned_aws_bindings_and_the_monitor_schedules_are_on():
