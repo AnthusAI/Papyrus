@@ -116,7 +116,6 @@ export function notificationsEnvironment(config: NotificationsConfig, names: { t
     FROM_ADDRESS: config.fromAddress,
     FROM_NAME: config.fromName,
     CONFIGURATION_SET: config.configurationSet,
-    ITEM_URL_STYLE: config.itemUrlStyle,
     ...siteUrlsEnvironment(config.siteUrls),
     LISTS_JSON: JSON.stringify(config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, rule: list.rule, approval: list.approval, kind: list.kind, family: list.family, cadence: list.cadence, sendAt: list.sendAt, timeZone: list.timeZone }))),
     THEME_JSON: JSON.stringify(config.theme),

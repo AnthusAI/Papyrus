@@ -15,9 +15,6 @@ const SCHEDULER_CRON = /^cron\(\S+ \S+ \S+ \S+ \S+ \S+\)$/;
 const UNSAFE_CSS = /[<>{};"\\`]|url\(|expression\(|@import/i;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
-export const ITEM_URL_STYLES = ["html", "directory", "clean"] as const;
-export type ItemUrlStyle = (typeof ITEM_URL_STYLES)[number];
-
 export type NewsletterTheme = {
   accent: string;
   text: string;
@@ -90,8 +87,6 @@ export type NewsletterConfig = {
   /** A site must set this to true before any list may send without approval. */
   theme: NewsletterTheme;
   lists: NewsletterList[];
-  /** How the site addresses its item pages (`urls.style` in projection.json): roundup drafts link to published items with it. */
-  itemUrlStyle: ItemUrlStyle;
   /** The `urls` settings of the site's projection.json, when it has one: a roundup draft names each Story's page from them (`SITE_URLS_JSON`, PPY-8086a8). */
   siteUrls?: Record<string, unknown>;
   /** The site's quality floor (`quality.floorStars` in projection.json, 1 to 5): a roundup draft takes only Stories rated at least this. Absent: no floor. Keep it equal to the site's. */
@@ -104,7 +99,7 @@ export type NewsletterConfig = {
 
 const KNOWN_KEYS = new Set([
   "name", "siteId", "siteOrigin", "basePath", "computeRoleArn", "sendingDomain", "fromAddress", "fromName", "theme", "lists",
-  "configurationSet", "eventTopicName", "itemUrlStyle", "floorStars",
+  "configurationSet", "eventTopicName", "floorStars",
 ]);
 const LIST_KEYS = {
   roundup: ["id", "name", "description", "kind", "schedule", "issueType", "types", "archivePath"],
@@ -181,12 +176,6 @@ export function floorStars(raw: unknown): number | undefined {
   if (raw === undefined) return undefined;
   if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > 5) fail("floorStars must be a whole number from 1 to 5");
   return raw;
-}
-
-export function itemUrlStyle(raw: unknown): ItemUrlStyle {
-  if (raw === undefined) return "html";
-  if (typeof raw !== "string" || !(ITEM_URL_STYLES as readonly string[]).includes(raw)) fail(`itemUrlStyle must be one of ${ITEM_URL_STYLES.join(", ")}`);
-  return raw as ItemUrlStyle;
 }
 
 export function resolveTheme(raw: unknown): NewsletterTheme {
@@ -306,7 +295,6 @@ export function resolveNewsletterConfig(request: PluginRequest, options: PluginR
     fromName: text(raw.fromName, "fromName", 80),
     theme: resolveTheme(raw.theme),
     lists,
-    itemUrlStyle: itemUrlStyle(raw.itemUrlStyle),
     ...(() => { const siteUrls = readSiteUrls(options.staticDir, options.baseDirectory); return siteUrls === undefined ? {} : { siteUrls }; })(),
     ...(raw.floorStars === undefined ? {} : { floorStars: floorStars(raw.floorStars) }),
     configurationSet: matching(raw.configurationSet, "configurationSet", SES_NAME, "an SES configuration set name", `papyrus-${siteId}`),

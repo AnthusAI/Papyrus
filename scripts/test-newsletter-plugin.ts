@@ -123,12 +123,11 @@ assert.deepEqual(withoutPlugins.includes("newsletter"), false);
 const config = resolvePlugins([base])[0].config as NewsletterConfig;
 assert.equal(config.configurationSet, "papyrus-example");
 assert.equal(config.eventTopicName, "papyrus-newsletter-events-example");
-assert.equal(config.itemUrlStyle, "html");
 assert.equal(config.basePath, "", "a site at the root has no base path");
 assert.equal(resolveNewsletterConfig(with_({ basePath: "/posts" })).basePath, "posts");
 assert.equal(resolveNewsletterConfig(with_({ basePath: "posts/" })).basePath, "posts");
 assert.equal(resolveNewsletterConfig(with_({ basePath: "/" })).basePath, "");
-assert.equal(resolveNewsletterConfig(with_({ itemUrlStyle: "directory" })).itemUrlStyle, "directory");
+refuses(with_({ itemUrlStyle: "directory" }), /itemUrlStyle/);   // a renamed or dead option is a hard break
 assert.equal(config.floorStars, undefined, "no floor unless the site sets one");
 assert.equal(resolveNewsletterConfig(with_({ floorStars: 3 })).floorStars, 3);
 assert.throws(() => resolveNewsletterConfig(with_({ floorStars: 0 })), /floorStars/, "a floor under one star would let unrated items in");
@@ -203,7 +202,6 @@ refuses(with_({ basePath: "/Posts here" }), /basePath must be the site's urls.ba
 refuses(with_({ basePath: "/a/../b" }), /basePath/);
 refuses(with_({ basePath: "https://x.test/posts" }), /basePath/);
 refuses(with_({ basePath: 7 }), /basePath/);
-refuses(with_({ itemUrlStyle: "flat" }), /itemUrlStyle must be one of html, directory, clean/);
 refuses(with_({ lists: [{ ...base.lists[0], archivePath: undefined }] }), /archivePath/);
 refuses(with_({ lists: [{ ...base.lists[0], issueType: "Not Valid" }] }), /issueType/);
 refuses(with_({ lists: [{ ...base.lists[0], types: undefined }] }), /types is required/, "a roundup declares the Story types it carries");
@@ -236,13 +234,13 @@ assert.equal(pluginSettings({ custom: { papyrusPlugins: { newsletter: published 
 // The function environment.
 const environment = newsletterEnvironment(config, "table-name", "/papyrus/example/newsletter-key");
 assert.deepEqual(Object.keys(environment).sort(), [
-  "ALARM_NAMES", "CONFIGURATION_SET", "FROM_ADDRESS", "FROM_NAME", "ITEM_URL_STYLE", "KEY_PARAMETER", "LISTS_JSON", "SENDING_DOMAIN", "SITE_BASE_PATH", "SITE_ID",
+  "ALARM_NAMES", "CONFIGURATION_SET", "FROM_ADDRESS", "FROM_NAME", "KEY_PARAMETER", "LISTS_JSON", "SENDING_DOMAIN", "SITE_BASE_PATH", "SITE_ID",
   "SITE_ORIGIN", "TABLE_NAME", "THEME_JSON",
 ]);
 assert.equal(environment.SITE_ORIGIN, "https://news.example.com");
 assert.equal(environment.SITE_BASE_PATH, "");
 assert.equal(newsletterEnvironment(resolveNewsletterConfig(with_({ basePath: "/posts" })), "t", "k").SITE_BASE_PATH, "posts");
-assert.equal(environment.ITEM_URL_STYLE, "html");
+assert.equal(environment.ITEM_URL_STYLE, undefined, "the style is part of the urls block");
 assert.equal(environment.SITE_URLS_JSON, undefined, "a site without projection.json hands over no URL settings");
 // A roundup names each Story's page from the site's own URL settings (PPY-8086a8): the urls block of projection.json, as the projector reads it.
 const siteDirectory = mkdtempSync(path.join(tmpdir(), "papyrus-site-urls-"));
@@ -337,7 +335,7 @@ const variables = newsletter[0].Properties.Environment?.Variables ?? {};
 assert.equal(variables.ALARM_NAMES, "papyrus-newsletter-example-bounce-rate,papyrus-newsletter-example-complaint-rate");
 for (const name of [
   "TABLE_NAME", "KEY_PARAMETER", "SITE_ID", "SITE_ORIGIN", "SENDING_DOMAIN", "FROM_ADDRESS", "FROM_NAME", "CONFIGURATION_SET", "LISTS_JSON", "THEME_JSON",
-  "ITEM_URL_STYLE", "SITE_BASE_PATH", "FUNCTION_ARN", "SCHEDULER_ROLE_ARN", "QUEUE_URL", "CONTENT_ACTIONS_FUNCTION", "PAPYRUS_GRAPHQL_ENDPOINT",
+  "SITE_BASE_PATH", "FUNCTION_ARN", "SCHEDULER_ROLE_ARN", "QUEUE_URL", "CONTENT_ACTIONS_FUNCTION", "PAPYRUS_GRAPHQL_ENDPOINT",
 ]) {
   assert.ok(name in variables, `${name} is set`);
 }
