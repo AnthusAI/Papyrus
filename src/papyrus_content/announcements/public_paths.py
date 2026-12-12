@@ -1,12 +1,9 @@
-"""A Story's address on the published site, read from the site's own sitemap (PPY-1905cc).
+"""The pages a site's sitemap lists, for checking a link against the live site (PPY-1905cc).
 
-``item_front_matter.item_path`` rebuilds an address from the section, the slug and the URL style, but a site's projection may put a type under its own segment
-(Machines on Machines serves Articles at ``/articles/<slug>/``), and only the projection's settings know that. The published sitemap does: this reads it once
-per process (and again after ``CACHE_SECONDS``) and finds the one page whose last segment is the Story's slug. When the sitemap cannot be read, or no single
-page matches, the rebuilt address is kept, so nothing gets worse than it was. Standard library only: the image service function and the runner both import it.
-
-On a site whose Stories are addressed by id (``/<base>/<id>/<slug>/``, PPY-461dbb) the Story is found by its public id, never by its last segment: the slug is
-decoration and changes. A Story with no page of that shape in the sitemap is looked up by slug as before.
+The send-time link guard (``link_guard.verify_delivery``) and the newsletter's roundup read the published sitemap to find the page that is live for a Story:
+by its public id on a site that addresses Stories by id (``/<base>/<id>/<slug>/``, PPY-461dbb), else by the one page whose last segment is its slug. The
+sitemap is read once per process (and again after ``CACHE_SECONDS``). Nothing here makes an address: drafting takes the Story's address from the site's URL
+settings (``story_address``, PPY-8086a8), and this only says whether that page is the one that is live. Standard library only.
 """
 from __future__ import annotations
 
@@ -55,34 +52,11 @@ def slug_of(path: str) -> str:
     return last[:-5] if last.endswith(".html") else last
 
 
-def published_path(origin: str, slug: str, rebuilt: str, *, fetch: Callable[[str], str] = fetch_text, now: Callable[[], float] = time.monotonic,
-                   public_id: str = "") -> str:
-    """The Story's path as the site publishes it, or ``rebuilt`` when the sitemap cannot say. With ``public_id`` the Story is found by its id first."""
-    if not origin or not slug:
-        return rebuilt
-    try:
-        cached = _cache.get(origin)
-        if cached is None or now() - cached[0] > CACHE_SECONDS:
-            cached = (now(), sitemap_paths(origin, fetch))
-            _cache[origin] = cached
-    except Exception:   # an unreachable or malformed sitemap leaves the rebuilt address, never a failed run
-        return rebuilt
-    by_id = path_by_id(cached[1], public_id, slug) if public_id else None
-    if by_id is not None:
-        return by_id
-    matches = [path for path in cached[1] if slug_of(path) == slug]
-    if rebuilt in matches or not matches:
-        return rebuilt
-    # A language edition repeats a page under its prefix; the primary language's page is the shortest path.
-    shortest = min(matches, key=len)
-    return shortest if sum(1 for path in matches if len(path) == len(shortest)) == 1 else rebuilt
-
-
 def canonical_published_path(origin: str, slug: str, rebuilt: str, *, fetch: Callable[[str], str] = fetch_text,
                              now: Callable[[], float] = time.monotonic, public_id: str = "") -> str | None:
     """Return the unique sitemap-published path for a Story, or ``None`` when it cannot be proven.
 
-    Unlike ``published_path`` (used while drafting), this send-time resolver never falls back to a path guessed from front matter.
+    The send-time link guard's reading of the sitemap: the page that is live, never a path guessed from front matter.
     """
     if not origin or not slug:
         return None

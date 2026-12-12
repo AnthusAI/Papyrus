@@ -25,7 +25,10 @@ import { pipInstallSteps } from "../amplify/functions/shared/python-bundle";
 import { KNOWN_PLUGINS, resolvePlugins } from "../amplify/plugins/registry";
 import { wirePlugins } from "../amplify/plugins/wire";
 process.env.PAPYRUS_TENANT_ID = "example-tenant"; // the site build's tenant (docs/multi-tenancy.md): the X spend counter is keyed by it
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { readSiteUrls, siteUrlsEnvironment } from "../amplify/publication/site-urls";
 
 const computeRoleArn = "arn:aws:iam::123456789012:role/AmplifyComputeRole-abc";
 const account = "123456789012";
@@ -117,6 +120,19 @@ assert.equal(environment.OPERATORS_PARAMETER, "/papyrus/example/notifications/op
 assert.deepEqual(JSON.parse(environment.THEME_JSON), base.theme);
 assert.deepEqual(JSON.parse(environment.LISTS_JSON), config.lists);
 assert.equal(environment.LEGACY_NEWSLETTER_KEY_PARAMETER, undefined, "no old-link key unless asked for");
+assert.equal(environment.SITE_URLS_JSON, undefined, "a site without projection.json hands over no URL settings");
+
+// The announce agent names a Story's page from the site's own URL settings (PPY-8086a8): the urls block of projection.json, as the projector reads it.
+const siteDirectory = mkdtempSync(path.join(tmpdir(), "papyrus-site-urls-"));
+const mom = { style: "directory", types: { post: { base: "posts", label: "Posts" }, article: { base: "articles", label: "Articles" } } };
+writeFileSync(path.join(siteDirectory, "projection.json"), JSON.stringify({ site: { name: "Machines on Machines" }, urls: mom, nav: [] }));
+const withSite = resolveNotificationsConfig(base as never, { staticDir: siteDirectory });
+assert.deepEqual(withSite.siteUrls, mom);
+assert.deepEqual(JSON.parse(notificationsEnvironment(withSite, { table: "t", operators: "/o", key: "/k" }).SITE_URLS_JSON), mom, "the functions get the urls block, and only it");
+assert.equal(resolveNotificationsConfig(base as never, { staticDir: path.join(siteDirectory, "missing") }).siteUrls, undefined);
+assert.deepEqual(siteUrlsEnvironment(undefined), {});
+writeFileSync(path.join(siteDirectory, "projection.json"), JSON.stringify({ site: { name: "x" }, urls: ["not", "settings"] }));
+assert.throws(() => readSiteUrls(siteDirectory), /urls .* must be an object/);
 const legacyConfig = resolveNotificationsConfig({ ...base, legacyNewsletterLinks: true } as never);
 assert.equal(
   notificationsEnvironment(legacyConfig, { table: "t", operators: "/o", key: "/k" }).LEGACY_NEWSLETTER_KEY_PARAMETER,

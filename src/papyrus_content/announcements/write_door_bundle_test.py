@@ -130,8 +130,8 @@ for model, rows in state["records"].items():
     backend.records.setdefault(model, {}).update(rows)
 files = MemoryDeliveryFiles(backend)
 files.texts.update(state["texts"])
-handlers = review_handlers.door_write_handlers(backend, files, None, {"SITE_ORIGIN": "https://machines.example"}, settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}}, account=lambda client: "mom",
-                                            sitemap=backend.sitemap())
+handlers = review_handlers.door_write_handlers(backend, files, None, {"SITE_ORIGIN": "https://machines.example", "SITE_URLS_JSON": '{"style": "clean"}'},
+                                            settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}}, account=lambda client: "mom")
 caller = Caller(kind=state["caller"], subject="ada@example.test")
 answers = {}
 for operation in review_handlers.DOOR_WRITE_OPERATIONS:

@@ -12,6 +12,8 @@ from typing import Any, Callable, Mapping
 
 from .decisions import Announcements
 from .deliveries import Deliveries
+from papyrus_content.story_address import SiteAddresses
+
 from .eligibility import load_story
 from .records import RecordError
 from .withdrawals import Remover, Withdrawals
@@ -19,7 +21,7 @@ from .withdrawals import Remover, Withdrawals
 WITHDRAWN, STAYS = "withdrawn", "stays"
 
 
-def withdraw_for_story(client: Any, lineage_id: str, *, by: str, files: Any = None, item_url_style: str = "html",
+def withdraw_for_story(client: Any, lineage_id: str, *, by: str, files: Any = None, addresses: SiteAddresses | None = None,
                        removers: Callable[[Mapping[str, Any]], Remover | None] = lambda row: None) -> list[dict[str, str]]:
     """One ``{delivery, outcome, words}`` for each live Delivery of each Announcement that is now only about retired Stories. ``outcome`` is ``withdrawn`` or ``stays``."""
     deliveries = Deliveries(client, files)
@@ -28,7 +30,7 @@ def withdraw_for_story(client: Any, lineage_id: str, *, by: str, files: Any = No
     results: list[dict[str, str]] = []
     for entry in announcements.for_story(lineage_id):
         lineages = sorted({link["objectLineageId"] for link in _stories_of(client, entry["announcement"]["id"])})
-        if not all(load_story(client, lineage, item_url_style=item_url_style).retired for lineage in lineages):
+        if not all(load_story(client, lineage, addresses=addresses).retired for lineage in lineages):
             continue
         for row in entry["deliveries"]:
             try:
