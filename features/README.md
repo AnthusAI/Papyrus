@@ -183,7 +183,7 @@ A deployment's AWS account and shared stacks are defined in Git and applied from
 - [The budget alert address is typed at apply time](account-budget-typed-address.feature)
 - [A deployment account gets the shared services a Papyrus site's backend needs, from its own pipeline](account-shared-services.feature)
 - [Shared stacks deploy from the release, never by hand](stack-pipeline.feature)
-- [Deploy the app-shell stack from a local checkout behind the typed change-set confirmation](app-shell-local-deploy.feature)
+- [Deploy the app-shell stack from a local checkout without a typed confirmation](app-shell-local-deploy.feature)
 - [A brand-new site can create its backend in two deploys](bootstrap-first-deploy.feature)
 - [A site that creates its own distribution points its hosts at it and sends www to the apex](distribution-dns-and-www.feature)
 - [A newsroom deploy cannot change what is not Papyrus](execution-policy.feature)

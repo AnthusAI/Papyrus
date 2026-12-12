@@ -211,7 +211,7 @@ only when `cms.applyCognitoDomainPrefix` is `true`.
 Deploy the stack so Amplify gets the branch variables:
 
 ```bash
-# from the site's repository, with PAPYRUS_AWS_ACCOUNT_ID set; shows the change set and asks you to type its name:
+# from the site's repository, with PAPYRUS_AWS_ACCOUNT_ID set; prints the change set and executes it:
 python <papyrus checkout>/infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name <stack name>
 ```
 
