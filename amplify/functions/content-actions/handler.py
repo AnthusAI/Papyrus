@@ -1573,7 +1573,8 @@ def _handle_field(event):
         if field == "requestStagingBuild":
             return request_staging_build_action()
         if field == RECORDS_DOOR_FIELD:   # a plugin's Lambda cannot be granted the Announcement and Delivery models, so it asks this function, which is (announcements/records_door.py)
-            return handle_records_door(authoring_client(), arguments)
+            from papyrus_content.announcements.issue_story_door import save as save_issue_story
+            return handle_records_door(authoring_client(), arguments, story_saver=save_issue_story)
     except PublishError as error:
         return failure_response(error)
     raise ValueError(f"Unsupported field {field}")

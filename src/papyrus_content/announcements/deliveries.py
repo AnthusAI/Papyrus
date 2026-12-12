@@ -185,11 +185,12 @@ class Deliveries:
 
     @property
     def documents(self) -> Any:
-        """The store of the issue Stories a Delivery may be rendered from (``issue_story.StoryVersions``): given, else the host's own, made only when a Delivery that follows a Story needs it."""
+        """The store of the issue Stories a Delivery may be rendered from (``issue_story.StoryVersions``): the one given, else the runner's, which writes through the site's content-actions function
+        (``issue_story_door.runner_documents``) and stops, in words, when the run does not name it. There is no other way to write an issue Story from here."""
         if self._documents is None:
-            from .issue_story import StoryVersions
+            from .issue_story_door import runner_documents
 
-            self._documents = StoryVersions.from_environment(self.client)
+            self._documents = runner_documents(self.client)
         return self._documents
 
     # --- reads: every one is an index or a get ----------------------------------------------------------------------------------------------------

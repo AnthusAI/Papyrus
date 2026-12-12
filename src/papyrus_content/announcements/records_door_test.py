@@ -46,7 +46,7 @@ def test_what_the_door_opens_exists_in_the_site_api() -> None:
 
 def test_the_function_that_holds_the_grant_answers_the_door() -> None:
     handler = (REPOSITORY / "amplify/functions/content-actions/handler.py").read_text(encoding="utf-8")
-    assert "if field == RECORDS_DOOR_FIELD" in handler and "handle_records_door(authoring_client(), arguments)" in handler
+    assert "if field == RECORDS_DOOR_FIELD" in handler and "handle_records_door(authoring_client(), arguments, story_saver=save_issue_story)" in handler
     schema = (REPOSITORY / "amplify/data/schema.ts").read_text(encoding="utf-8")
     assert "allow.resource(contentActions)" in schema[schema.index("function functionGrants"):schema.index("export const schema")]
 
@@ -65,3 +65,13 @@ def test_the_records_code_runs_unchanged_over_the_door_and_pages_newest_first() 
     assert len(list(deliveries.for_account("email", "site"))) == records_door.PAGE + 5, "every page of the account's Deliveries reaches the caller"
     first = next(iter(deliveries.for_account("email", "site")))
     assert deliveries.text(first).startswith("# Issue "), "the words come from the files, not from the catalog row"
+
+
+def test_content_actions_holds_the_tables_and_grants_the_issue_story_write_needs_and_the_runner_holds_none() -> None:
+    """The issue Story's atomic write (``issueStorySave``) runs in content-actions, so that function needs the Item, activity and media tables named and the transactional grants, and the shared
+    runner's role names no site table (it asks the function, ``issue_story_door``)."""
+    backend = (REPOSITORY / "amplify/site-backend.ts").read_text(encoding="utf-8")
+    assert re.search(r"wireMcpStoryTables\(\s*contentActions", backend) or "wireMcpStoryTables(backend.contentActions" in backend, "content-actions gets PAPYRUS_ITEM_TABLE and the transactional Item grants"
+    assert "allowStoryActivityAppend(contentActionsLambda, storyActivityTable)" in backend
+    runner = (REPOSITORY / "infra/procedures/papyrus-procedure-runner.yaml").read_text(encoding="utf-8")
+    assert "PAPYRUS_ITEM_TABLE" not in runner and "PAPYRUS_STORY_ACTIVITY_TABLE" not in runner

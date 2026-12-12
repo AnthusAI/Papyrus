@@ -59,32 +59,13 @@ def render(title: str, body: str) -> str:
 class StoryVersions:
     """The versions of issue Stories in the interface ``Assembly`` uses of a Delivery's versions: ``row``, ``text`` and the conditional ``_write``.
 
-    ``persist(lineage, expected_id, record, expected_updated_at)`` is the atomic write of ``save_story_version`` (``from_environment`` makes the real one): it must raise
+    ``persist(lineage, expected_id, record, expected_updated_at)`` is the atomic write of ``save_story_version``. The runner has no table of its own: its persist is ``issue_story_door.through_door``, which asks the
+    site's content-actions function (records door, ``issueStorySave``), the one that holds the tables and the grants. It must raise
     ``ValueError("stale_version...")`` when the current version is not the expected one or has changed since it was read."""
 
     def __init__(self, client: Any, persist: Callable[[str, str, dict[str, Any], str], None]):
         self.client = client
         self.persist = persist
-
-    @classmethod
-    def from_environment(cls, client: Any, environ: Mapping[str, str] | None = None) -> "StoryVersions":
-        """The store of a real run: the Item, activity and media tables the host names (the same atomic write the Story operations use). A host that names none stops here, in words."""
-        import os
-
-        import boto3
-
-        from ..mcp_story_transaction import persist_agent_story_version
-
-        env = os.environ if environ is None else environ
-        item, activity = (env.get("PAPYRUS_ITEM_TABLE") or "").strip(), (env.get("PAPYRUS_STORY_ACTIVITY_TABLE") or "").strip()
-        if not item or not activity:
-            raise RecordError("An issue Story is written through the site's Item and Story activity tables: set PAPYRUS_ITEM_TABLE and PAPYRUS_STORY_ACTIVITY_TABLE for this run.")
-        dynamodb, media = boto3.client("dynamodb"), env.get("PAPYRUS_MEDIA_ASSET_TABLE", "")
-
-        def persist(lineage: str, expected: str, record: dict[str, Any], expected_updated_at: str) -> None:
-            persist_agent_story_version(client, item, dynamodb, lineage, expected, expected_updated_at, record, activity_table=activity, media_table=media)
-
-        return cls(client, persist)
 
     # --- reads ------------------------------------------------------------------------------------------------------------------------------
 
