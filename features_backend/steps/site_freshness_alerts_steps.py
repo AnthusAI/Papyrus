@@ -136,6 +136,7 @@ def step_source(context):
 def step_wired(context):
     block = context.backend.split("if (s3ProjectionPublication !== undefined) {", 1)[1].split("\n  }\n", 1)[0]
     assert "addProjectionDeadLetterGrowthAlarm(" in block and "addPublishedPagesFreshness(" in block, block
+    assert "if (!sharedTier) {" in block, "the shared tier names its own alarms (shared-stack/alarms.ts)"
     assert not re.search(r"addAlarmAction|addOkAction|alarmActions", context.alarms_source), "the alarms have no action: the operator listener hears them"
 
 

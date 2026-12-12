@@ -40,7 +40,8 @@ Feature: A site whose published work is not going live tells the operator
     When the freshness check runs
     Then the lock table was read only with GetItem, for the build queue, the item-pages pass and "story-1"
 
-  Scenario: Every site with a projection gets the schedule and both alarms, with no alarm action
+  Scenario: Every dedicated site with a projection gets the schedule and both alarms, with no alarm action
+    The shared tier is left out: it names its own alarms with its stack prefix and already watches its projection dead-letter queue.
     Given the site backend source
     Then each site with a projection gets the dead-letter growth alarm and the published-pages freshness check
     And the operator catalog explains the freshness alarm, the dead-letter growth alarm and the scheduled-publishing dead-letter alarm by name
