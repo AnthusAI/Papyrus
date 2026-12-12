@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
 from . import link_reads, public_paths, thread
+from papyrus_content.story_address import SiteAddresses
+
 from .eligibility import StoryFacts, load_story
 from .post import LINK, tagged_link
 from ..share_image_check import sniff_format
@@ -161,16 +163,16 @@ def verify_illustrations(page_tags: "_PageTags", planned: list[Mapping[str, Any]
     return tuple(described)
 
 
-def _story_for_delivery(client: Any, announcement_id: str, *, item_url_style: str, site_origin: str,
+def _story_for_delivery(client: Any, announcement_id: str, *, addresses: SiteAddresses | None,
                         story_loader: Callable[..., StoryFacts]) -> StoryFacts:
     refs = link_reads.stories_of_announcement(client, announcement_id)
     lineages = sorted({str(row.get("objectLineageId") or "") for row in refs if row.get("objectLineageId")})
     if len(lineages) != 1:
         raise LinkGuardRejected(f"the announcement is linked to {len(lineages)} Stories, so Papyrus cannot verify which page belongs in its post")
-    return story_loader(client, lineages[0], item_url_style=item_url_style, site_origin=site_origin)
+    return story_loader(client, lineages[0], addresses=addresses)
 
 
-def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_origin: str, item_url_style: str = "html",
+def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_origin: str, addresses: SiteAddresses | None = None,
                     fetch_page: Callable[[str, str, int], Resource] | None = None,
                     fetch_image: Callable[[str, str, int], Resource] | None = None,
                     fetch_sitemap: Callable[[str], str] | None = None,
@@ -184,7 +186,7 @@ def verify_delivery(client: Any, row: Mapping[str, Any], text: str, *, site_orig
         if resource.status != 200:
             raise LinkGuardRejected(f"the site's sitemap answered with HTTP {resource.status}")
         return resource.body.decode("utf-8", "replace")
-    story = _story_for_delivery(client, str(row["announcementId"]), item_url_style=item_url_style, site_origin=origin, story_loader=story_loader)
+    story = _story_for_delivery(client, str(row["announcementId"]), addresses=addresses, story_loader=story_loader)
     slug = str(getattr(story, "slug", "") or "")
     if not slug:
         raise LinkGuardRejected("the published Story has no slug to resolve in the publication sitemap")

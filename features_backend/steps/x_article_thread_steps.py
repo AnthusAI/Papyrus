@@ -7,6 +7,7 @@ descriptions), and Caducus's x channel (``fakes.FakeX``, which posts a thread on
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -27,7 +28,7 @@ from papyrus_content.images.handlers import Caller, execute  # noqa: E402
 import json  # noqa: E402
 
 from announcements_steps import (  # noqa: E402,F401  (the same world as the announcement specs)
-    ORIGIN, PRICES, mom, runner, save, services, story, wake, x_row, x_row_fresh,
+    ORIGIN, PRICES, mom, runner, save, services, site_addresses, site_urls, story, wake, x_row, x_row_fresh,
 )
 
 MEDIA_PRICE = 0.005
@@ -126,30 +127,19 @@ def _with_illustrations(context, stars=5, story_type="article", body=BODY):
     wake(context)
 
 
-def site_sitemap(context):
-    """The site's sitemap as the thread operations fetch it: every published Story at its page (``context.site_pages``, by lineage, where a spec gives the site its own segments). The
-    process's cache of sitemaps is emptied so each spec reads its own site."""
-    from papyrus_content.announcements import public_paths
-
-    public_paths._cache.clear()
-    return context.backend.sitemap(getattr(context, "site_pages", None))
-
-
 def handlers(context):
     from papyrus_content.announcements import edit_handlers
 
     edit_handlers._publication = lambda client: "publication"   # the publication's key is read from the site's own record, which these specs do not build
-    stories = lambda client, lineage: load_story(client, lineage, item_url_style="clean", site_origin="")   # noqa: E731
-    sitemap = site_sitemap(context)
+    stories = lambda client, lineage: load_story(client, lineage, addresses=site_addresses(context))   # noqa: E731
     table = edit_handlers.signed_in_handlers(client_factory=lambda: context.backend, files=context.files, clock=lambda: context.now, stories=stories,
-                                             settings=lambda client: context.functions.read(), rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []},
-                                             sitemap=sitemap)
-    environ = {"SITE_ORIGIN": getattr(context, "origin", ORIGIN), "ITEM_URL_STYLE": "clean"}
+                                             settings=lambda client: context.functions.read(), rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []})
+    environ = {"SITE_ORIGIN": getattr(context, "origin", ORIGIN), "SITE_URLS_JSON": json.dumps(site_urls(context))}
     table["announcements_thread_start"] = lambda arguments, caller: edit_handlers.thread_start(
         context.backend, arguments, caller, None, context.files, context.now, stories=stories, account=lambda client: context.functions.status()["accountId"],
-        environ=environ, sitemap=sitemap)
+        environ=environ)
     table["announcements_thread_save"] = lambda arguments, caller: edit_handlers.thread_save(context.backend, arguments, caller, None, context.files, context.now, stories=stories,
-                                                                                             environ=environ, sitemap=sitemap)   # the write door's own SITE_ORIGIN
+                                                                                             environ=environ)   # the write door's own SITE_ORIGIN and SITE_URLS_JSON
     return table
 
 
@@ -165,7 +155,7 @@ def hand_write(context, answer, *, lineage=None, stars=5, story_type="article", 
         story(context, stars=stars, published=False, story_type=story_type)
         _illustrate(context, body)
         context.unpublished = context.lineage
-    link = post.tagged_link(getattr(context, "origin", ORIGIN) + load_story(context.backend, context.lineage, item_url_style="clean", site_origin="").path)
+    link = post.tagged_link(getattr(context, "origin", ORIGIN) + load_story(context.backend, context.lineage, addresses=site_addresses(context)).path)
     pictures = thread.illustrations(body)
     posts = [{"text": answer["lead"], "kind": "lead", "picture": None}]
     for entry in answer["entries"]:
@@ -394,7 +384,7 @@ def _preview(context, count, total):
     caller = Caller(kind="person", subject="ellie", is_admin=False)
     shown = edit_handlers.preview(context.backend, {"delivery": row["id"]}, caller, context.policy, context.files, now=context.now,
                                   rules=lambda client, section, language, channel: {"document": {"guidelineFiles": []}, "layers": []}, settings=lambda client: context.functions.read(),
-                                  sitemap=site_sitemap(context)).result
+                                  stories=lambda client, lineage: load_story(client, lineage, addresses=site_addresses(context))).result
     assert shown["rendering"]["thread"] and len(shown["rendering"]["posts"]) == count, shown["rendering"]
     assert shown["thread"]["estimate"]["total"] == total and shown["thread"]["estimate"]["posts"] == count and len(shown["thread"]["posts"]) == count, shown["thread"]
     assert shown["passed"] is True, shown

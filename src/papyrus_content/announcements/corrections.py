@@ -15,6 +15,8 @@ from papyrus_content import fact_check
 from . import link_reads
 from .deliveries import Deliveries, Plan
 from .drafting import check_draft
+from papyrus_content.story_address import SiteAddresses
+
 from .eligibility import StoryFacts, load_story
 from .post import compose, tagged_link
 from .records import RecordError
@@ -34,12 +36,15 @@ class CannotCheck(RecordError):
     """The words cannot be checked, so nothing is corrected."""
 
 
-def story_of(client: Any, announcement: str, *, item_url_style: str, loader: Callable[..., StoryFacts] = load_story) -> StoryFacts:
+def story_of(client: Any, announcement: str, *, addresses: SiteAddresses | None, loader: Callable[..., StoryFacts] = load_story) -> StoryFacts:
     """The Story an X post is about: an X Announcement is about one Story, and the post's facts are checked against it."""
     lineages = sorted({link["objectLineageId"] for link in link_reads.stories_of_announcement(client, announcement)})
     if len(lineages) != 1:
         raise CannotCheck(f"{announcement} is about {len(lineages)} Stories; the facts of a post are checked against one Story, so this text cannot be checked.")
-    return loader(client, lineages[0], item_url_style=item_url_style)
+    facts = loader(client, lineages[0], addresses=addresses)
+    if not facts.path:
+        raise CannotCheck(f"{announcement} cannot be corrected: {facts.no_path}, so the corrected post has no link to carry.")
+    return facts
 
 
 def check_words(old: Mapping[str, Any], text: str, *, story: Callable[[], StoryFacts], site_origin: Callable[[], str], judge: Callable[[], fact_check.Judge]) -> list[dict[str, Any]]:
