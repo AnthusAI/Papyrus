@@ -22,6 +22,8 @@ GROUP = Group("system", "System & Navigation", "Deployments, costs and site sett
     "cyclotron": "Examples and promotion checks for the Cyclotron classifiers.",
     "account": "The AWS account definition: plan, apply and the stacks file.",
     "newsroom": "Holding a newsroom for a move: refuse every write, then lift the hold.",
+    "authority": "The record of what ran on delegated authority: merges, local change sets, allowed-changes edits and policy changes.",
+    "release": "What to prove on a live site after a release.",
     # --- end operator and session groups ---
 }, cli_migrated=True)
 
@@ -120,6 +122,20 @@ OPERATOR_AND_SESSION_VERBS: tuple[Verb, ...] = (
              options={"site": TEXT, "profile": TEXT, "account": TEXT, "region": TEXT, "app-id": TEXT, "branch": TEXT, "client-id": TEXT, "secret-stdin": SWITCH}),
     _wrapped("site", "check-google-secrets", "papyrus.operator.site_google_secrets:check_google_secrets_command", "Check a site's Google sign-in client id and secret.", CLI_ANY, "Inspect", writes=False, before_site_checks=True,
              options={"site": TEXT, "profile": TEXT, "account": TEXT, "region": TEXT, "app-id": TEXT, "branch": TEXT}),
+    wrapped("system", "digest", "papyrus_content.authority_digest:digest_command", "Inspect", "List what ran on delegated authority since a time.",
+            "Read only. Lists the pull requests merged into develop or main whose required checks (ts, python) were not green at the merge (an admin bypass), from the GitHub API; "
+            "the local change sets this machine executed, from its run log (local-operator-runs.jsonl in the Papyrus state folder); edits to infra/pipeline/allowed-changes.json and whether "
+            "the approvals file changed with them; and agent-policy changes, from the policy's version history. A source that cannot be read is named, never shown as empty. "
+            "--since takes 24h, 2d, 1w or an ISO time. --repo OWNER/NAME names the GitHub repository (default: the checkout's). --no-local skips the run log and the policy history "
+            "(what the daily workflow runs). Prints markdown, or --json.",
+            examples=("papyrus system authority digest --since 24h", "papyrus system authority digest --since 2026-12-12T08:00:00Z --json"),
+            sub_noun="authority", lane=OPERATOR_WRITE, writes=False, note="", before_site_checks=True,
+            options={"since": TEXT, "repo": TEXT, "no-local": SWITCH, "json": SWITCH}, required=("since",)),
+    wrapped("system", "verify", "papyrus.operator.release_verify:verify_command", "Inspect", "Run the post-release checks; print pass, fail or manual.",
+            f"Run the checks of infra/pipeline/post-release-checks.yaml against the live sites and print pass, fail or manual with evidence for each; exits 1 when one fails. {OPERATOR} "
+            "It reads only: it changes nothing. --site limits it to one site's checks, --since-version to the checks for changes released in that version or later.",
+            examples=("papyrus --auth iam system release verify --site newsroom.machines-on-machines.anth.us",), sub_noun="release", lane=OPERATOR_WRITE, writes=False, note="",
+            before_site_checks=True, options={"site": TEXT, "since-version": TEXT, "checks": TEXT, "json": SWITCH}),
     wrapped("system", "hold", "papyrus_content.newsroom_hold_commands:newsroom_hold_command", "Operate", "Hold a newsroom for a move, lift the hold, or say whether it is held.",
             "Put a newsroom on hold (hold on), lift it (hold off) or report it (hold status). While it is held every write to the backend's tables and buckets is refused with a plain message "
             "and reading and the public pages keep working; the console shows a banner. Works on any release, because the hold is a Deny statement set from outside the stack. "

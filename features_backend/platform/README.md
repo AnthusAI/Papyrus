@@ -24,6 +24,7 @@ Reads are batched and retried, publishing a story costs the same on any site, an
 - [The newsroom summary keeps its counts without recounting](newsroom-summary.feature)
 - [Recounting the newsroom summary from the command line](newsroom-summary-recount-command.feature)
 - [The monthly Amplify cost is checked from one command](amplify-cost-check.feature)
+- [After a release, one read-only command runs the checks that prove it](post-release-verify.feature)
 - [A dedicated site reports what each model call used to Prospectus cost accounting](cost-accounting-reports.feature)
 
 ## Releases and deploys
@@ -33,6 +34,9 @@ A release says whether it affects sites, red changes cannot merge, and a deploy 
 - [Papyrus releases say whether they affect the sites](release-classification.feature)
 - [A red change cannot be merged to the release branches or published](merges-and-releases-need-green-tests.feature)
 - [A run on our own hardware reports under the names the branch rules require](local-run-posts-required-checks.feature)
+- [A database, bucket, user pool, DNS zone, key or API is never removed or replaced by the pipeline](protected-resources-never-removed.feature)
+- [allowed-changes.json cannot change without a person's recorded word](allowed-changes-need-approval.feature)
+- [A daily record of what ran on delegated authority](authority-digest.feature)
 - [A pull request with no result yet is pending with its queue position, never green](pull-requests-wait-pending-for-a-run.feature)
 - [One suite runs at a time, on whichever machine is in use for coding](one-suite-runs-at-a-time-on-the-coding-machine.feature)
 - [A change to the deploy roles is checked by machine, not by a click](pipeline-role-changes-need-no-approval-click.feature)

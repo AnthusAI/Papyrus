@@ -1556,3 +1556,33 @@ def test_the_allowed_role_changes_list_is_well_formed_and_every_entry_is_used():
     for entry in entries:
         assert re.fullmatch(r"[0-9a-f]{12}", entry["fingerprint"]) and entry["reason"].strip()
     assert len({entry["fingerprint"] for entry in entries}) == len(entries)
+
+
+# --- hard stop: protected resources are never removed or replaced (PPY-964ed6) ------------------------------------------------------------
+
+
+def typed(logical, resource_type, action="Remove", replacement="False"):
+    item = change(logical, action, replacement)
+    item["ResourceChange"]["ResourceType"] = resource_type
+    return item
+
+
+PROTECTED = ["AWS::DynamoDB::Table", "AWS::S3::Bucket", "AWS::Cognito::UserPool", "AWS::Route53::HostedZone", "AWS::KMS::Key", "AWS::AppSync::GraphQLApi"]
+
+
+@pytest.mark.parametrize("resource_type", PROTECTED)
+def test_a_protected_resource_is_refused_even_when_allowed_changes_lists_it(resource_type):
+    listed = [{"stack": "s", "logicalId": "Precious", "change": "Remove"}, {"stack": "s", "logicalId": "Precious", "change": "Replace"}]
+    for item in (typed("Precious", resource_type, "Remove"), typed("Precious", resource_type, "Modify", "True")):
+        violations, lines = sd.review_changes("s", [item], listed)
+        assert len(violations) == 1 and "allowed-changes.json cannot allow it" in violations[0]
+        assert "NOT ALLOWED" in lines[0]
+
+
+def test_an_unprotected_type_listed_in_allowed_changes_still_passes():
+    violations, _ = sd.review_changes("s", [typed("Gone", "AWS::SQS::Queue", "Remove")], [{"stack": "s", "logicalId": "Gone", "change": "Remove"}])
+    assert violations == []
+
+
+def test_a_protected_resource_that_is_only_modified_is_not_a_violation():
+    assert sd.review_changes("s", [typed("Precious", "AWS::S3::Bucket", "Modify")], [])[0] == []

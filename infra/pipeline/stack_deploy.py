@@ -227,7 +227,11 @@ def review_changes(stack: str, changes: list[dict], allowed: list[dict], importi
         if change.get("Replacement") == "Conditional" and "Replace" not in kinds:
             flag = f" ({benign_conditional(change, resource_changes)})"
         for kind in kinds:
-            if (stack, logical, kind) in permitted:
+            refusal = local_operator().protected_refusal(logical, change.get("ResourceType", ""), kind)
+            if refusal:   # hard stop: no entry in allowed-changes.json lifts it
+                violations.append(refusal)
+                flag = " (NOT ALLOWED: protected resource)"
+            elif (stack, logical, kind) in permitted:
                 flag = f" ({kind} allowed by allowed-changes.json)"
             else:
                 why = ""
@@ -1186,13 +1190,16 @@ def plan_stack(ctx: Context, cfg: dict) -> None:
     if kind == "blocked":
         pass
     elif stack is not None and kind != "create":
-        diff = diff_templates(parse_template(cloud.get_template(name)), new)
+        live_template = parse_template(cloud.get_template(name))
+        diff = diff_templates(live_template, new)
         lines.append(f"Resources added: {len(diff['added'])}, removed: {len(diff['removed'])}, modified: {len(diff['modified'])}")
         for logical in diff["added"]:
             lines.append(f"- add `{logical}`")
         for logical in diff["removed"]:
             allowed = (name, logical, "Remove") in permitted
-            lines.append(f"- remove `{logical}`" + (" (allowed by allowed-changes.json)" if allowed else " **(would STOP the release: not on allowed-changes.json)**"))
+            protected = local_operator().protected_refusal(logical, str(live_template.get("Resources", {}).get(logical, {}).get("Type", "")), "Remove")
+            lines.append(f"- remove `{logical}`" + (" **(would STOP the release: a protected resource, which allowed-changes.json cannot allow)**" if protected else
+                                                 " (allowed by allowed-changes.json)" if allowed else " **(would STOP the release: not on allowed-changes.json)**"))
         for logical, props in diff["modified"].items():
             lines.append(f"- modify `{logical}`: {', '.join(props)}")
         lines += [f"- new parameter `{p}`" for p in diff["parameters_added"]] + [f"- parameter `{p}` removed from the template" for p in diff["parameters_removed"]]
@@ -1430,7 +1437,7 @@ def app_shell_local_command(args, root: Path) -> int:
         print(f"::error::STOPPED, nothing executed: {refused}")
         return 2
     allowed_path = args.allowed or ALLOWED_PATH
-    ctx = Context(cloud, {"region": region, "stacks": []}, load_json(allowed_path)["allowed"], lo.run_tag(short_sha), root=root, show=lo.print_change_set)
+    ctx = Context(cloud, {"region": region, "stacks": []}, load_json(allowed_path)["allowed"], lo.run_tag(short_sha), root=root, show=lo.show_and_record)
     scratch = None if args.out else Path(tempfile.mkdtemp(prefix="app-shell-cdk-out-"))
     out_dir = Path(args.out).resolve() if args.out else scratch
     try:
@@ -1545,7 +1552,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "first-build":
             return first_build_command(args, config, root)
         if args.command == "local-apply":
-            show = lo.print_change_set
+            show = lo.show_and_record
     else:
         expected = os.environ.get("AWS_ACCOUNT_ID", "")
         if not expected or cloud.account() != expected:

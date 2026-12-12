@@ -3,7 +3,7 @@
   "title": "Runner is the current coding machine: portable worker, low priority, measured wall clock",
   "description": "Ryan, 2026-12-12: \"Whichever machine we are using for coding at the time is the one that we use for CI.\" No dedicated machine, no service account, no separate token. The worker runs as the normal user on the current coding machine (today BlackbookM1: Apple M1 Max, 10 cores via `sysctl hw.ncpu`, 32 GB) with that user's existing `gh` login (statuses write and pull request read already come with it). It must work on any machine the same way when Ryan changes machines: a documented one-command start (`scripts/ci-worker`, launchd agent in the user's session optional), nothing machine-specific in the repo, nothing stored on the machine that another machine would need. The machine needs what `scripts/ci-local` already needs (shared Poetry venv with CI's extras, node_modules clone, Playwright Chromium); the worker checks that at start and says what is missing. Measure the full suite on BlackbookM1 three times, once idle and twice with typical interactive agent load, record the wall clocks and peak load as a comment next to hosted median 18 min and p90 45 min.\n\n## Acceptance criteria\n- The worker starts with one command on a machine that has only the repo, the shared venv and a `gh` login; nothing else is configured.\n- No credential, hostname or path is added to the repo or to a status.\n- Starting the worker on a second machine while the first is stopped continues the same queue (see PPY-61aec4).\n- Idle and loaded wall clocks and peak load are recorded.\n\n## Gherkin\nFeature: Any coding machine can be the runner\n  Scenario: The worker starts on the current machine\n    Given a machine with the repository, the shared virtual environment and a gh login\n    When the worker is started\n    Then it reports its core count and begins polling\n  Scenario: The worker names what is missing\n    Given a machine without the shared virtual environment\n    When the worker is started\n    Then it stops and names what to install\n  Scenario: Nothing machine-specific is published\n    When a status is posted\n    Then it has no hostname, path or email",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,9 +12,17 @@
     "ci"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "25604af3-dfe7-4850-91c6-bda6fe4c804f",
+      "author": "home",
+      "text": "Partly done: the portable worker (scripts/ci-worker, --doctor, --scale-to-cores) merged to develop in PR #2585 (5eedaac92). Left: record idle and loaded wall clocks and peak load from a real run on the coding machine; start the worker on a second machine to prove the queue carries over.",
+      "created_at": "2026-12-12T14:58:38.760258Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T06:59:35.755063Z",
-  "updated_at": "2026-12-12T07:13:05.592970Z",
+  "updated_at": "2026-12-12T14:58:38.961474Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
