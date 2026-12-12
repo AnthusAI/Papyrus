@@ -3,17 +3,25 @@
   "title": "Humorus budget stack cannot adopt the typed-address template: a parameter-only change set is refused, so Infrastructure fails AlertEmail validation",
   "description": "humorus-budget was imported on 2026-11-11 with the old budget.yaml, where AlertEmail is an AWS::SSM::Parameter::Value<String> holding the parameter name. The current template (PPY-f412bb) makes AlertEmail a plain String with an email AllowedPattern. A local-apply with the real address (equal to the live subscriber) changes no resource, and CloudFormation refuses the change set (\"The submitted information didn't contain changes\"); the fixed deployer (PPY-9d5663) stops with exit 2. So the stack keeps the old template and the parameter name, and Humorus's Infrastructure run (keepPrevious) fails: \"Parameter AlertEmail failed to satisfy constraint: must be an email address\".\n\nFix: give the budget a real change CloudFormation acts on. budget.yaml has one resource (AWS::Budgets::Budget, no SNS topic), so the Prospectus cost tags (PPY-25e0d7) go on it as ResourceTags: anthus:account=owner, anthus:app=papyrus, anthus:cost-key=owner/papyrus/ (no deployment: the budget watches the whole account). The registry schema for AWS::Budgets::Budget lists ResourceTags as tagUpdatable and not create-only (create-only are BudgetName and NotificationsWithSubscribers), so the change is Modify, Replacement False; the account CloudFormation roles already allow budgets:TagResource/UntagResource.\n\nVerified 2026-12-11 with unexecuted change sets (created through the deployer's local-apply path with a confirmer that declines, then deleted): humorus-budget and dataparade-news-budget each show one row, Modify MonthlyBudget AWS::Budgets::Budget Replacement False, detail ResourceTags RequiresRecreation Never; the humorus change set's template stores AlertEmail as Type String. No Papyrus-account stack uses budget.yaml.\n\nAcceptance:\n- budget.yaml carries the three cost tags; a test asserts them.\n- Ryan's local-apply of humorus-budget (the setup brief pinned to the merge commit) shows only that Modify, and after it the stack stores AlertEmail as a String.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-05957342-0e6d-4775-82a6-82349f36b113",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8458c410-40aa-4c29-bc28-2f61cd18a28d",
+      "author": "home",
+      "text": "Verified 2026-12-11 (ET). After the local apply moved humorus-budget onto the typed template (AlertEmail a plain String, cost tags from #2528), Humorus Infrastructure run 48864612681 attempt 3 deploy job 150376075723 passed humorus-budget (UPDATE_COMPLETE) with no AlertEmail validation error and went on to create the account stacks; the next run on main (48904058886, release #71) passed the account deploy job too. Humorus pins cb8fdb34 (v6.12.0), whose budget.yaml lacks the tags, so those runs drop the tags in place until the pin moves past #2528.",
+      "created_at": "2026-12-12T00:32:31.314537Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T20:48:53.474649Z",
-  "updated_at": "2026-12-11T20:48:56.815750Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T00:32:31.464238Z",
+  "closed_at": "2026-12-12T00:32:31.464203Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",
