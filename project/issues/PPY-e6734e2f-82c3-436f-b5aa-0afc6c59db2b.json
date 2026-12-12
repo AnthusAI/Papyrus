@@ -1,0 +1,62 @@
+{
+  "id": "PPY-e6734e2f-82c3-436f-b5aa-0afc6c59db2b",
+  "title": "Re-deliver the TTAB rulings held since 2026-12-10 (data step, dry run first)",
+  "description": "Item 5. After item 1 is live on Distinctive: re-deliver every ruling held since 2026-12-10, including the three refused no_site_policy. Dry run, show Ryan the list, then apply.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "1f1d6a7f-784e-4054-8a98-e1b604865e72",
+      "author": "home",
+      "text": "Dry run (nothing written): 18 held rows since Dec 10 (3 notRunnable, 15 deferred). 17 of them already have a completed hand-started analysis (Dec 11 19:43-20:23 UTC); only 90647853-EXA_19 has none. Releasing PPY-c33768 would start the 15 deferred rows and re-analyze finished rulings. Proposal for Ryan: close the 17 as skipped (reason: analyzed by hand run), re-deliver only 90647853-EXA_19. Awaiting Ryan.",
+      "created_at": "2026-12-12T06:53:16.989249Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    },
+    {
+      "id": "01107f4c-fa6b-443b-8e19-87356e37cd40",
+      "author": "home",
+      "text": "Ryan: close 17, redo 1. No CLI or router path closes a deferred trigger row (the router only skips a row when its automation is disabled). Writing the rows directly in DynamoDB is a hand change in AWS, so I stopped and asked the coordinator before doing it.",
+      "created_at": "2026-12-12T06:56:07.649436Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    },
+    {
+      "id": "a251a6dc-e056-495e-9e42-a1c7a0b303cb",
+      "author": "home",
+      "text": "PR #2575 adds papyrus procedures skip-trigger (writes unless --dry-run). After it releases: run it on the 17 rows with agent provenance, dry run first, read back.",
+      "created_at": "2026-12-12T07:12:50.666237Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    }
+  ],
+  "created_at": "2026-12-12T06:24:52.041659Z",
+  "updated_at": "2026-12-12T07:12:50.666539Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "distinctive-automated-newsroom lead"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
