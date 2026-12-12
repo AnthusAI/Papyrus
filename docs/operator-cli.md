@@ -1021,7 +1021,7 @@ Deployments, costs and site settings.
 | `papyrus system content export-published --out VALUE [--tenant VALUE] [--drafts] [--clean] [--allow-empty] [--bucket VALUE] [--auth VALUE] [--json]` | Export the published items as Markus files. | operator | CLI only |
 | `papyrus system content copy-backend --source-outputs VALUE --target-outputs VALUE [--source-profile VALUE] [--target-profile VALUE] [--expect-source-account VALUE] [--expect-target-account VALUE] [--s3-transfer VALUE] [--s3-workers N] [--models VALUE] [--s3-prefixes VALUE] [--s3-keys VALUE] [--key-field-defaults VALUE] [--stamp-tenant VALUE] [--manifest-dir VALUE] [--apply] [--dry-run] [--json]` | Copy one backend's content to another. | operator | CLI only |
 | `papyrus system content convert-bodies [--models VALUE] [--dry-run] [--apply] [--json]` | Convert stored bodies to the current format. | operator | CLI only |
-| `papyrus system content adopt-tenant-data --tenant VALUE [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
+| `papyrus system content adopt-tenant-data --tenant VALUE [--models VALUE] [--apply] [--json]` | Adopt rows written before tenants into a tenant. | operator | CLI only |
 | `papyrus system content backfill-tenant-id --tenant VALUE [--models VALUE] [--apply] [--json]` | Stamp the tenant id on rows written without one. | operator | CLI only |
 | `papyrus system content convert-guideline-files [--apply] [--section VALUE] [--language VALUE]` | Convert the writing guidelines to guideline files, once. | operator | CLI only |
 | `papyrus system corpora check-local [--corpus-key VALUE] [--config VALUE] [--force] [--json]` | Check a corpus's local folder and storage against the steering config. | operator | CLI only |

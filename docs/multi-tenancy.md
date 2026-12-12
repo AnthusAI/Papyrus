@@ -141,7 +141,9 @@ The write path used to undo that rule for the rows: the tenant stamp rewrote eve
 
 Rows written before tenants existed carry no `tenantId`, and Section rows sit under bare ids. A tenant client cannot see or write them, so they must be adopted once into the tenant that owns them (for the production publication, `p-apyr-us`).
 
-`content adopt-tenant-data --tenant <id> [--apply] [--json]` does it. It is a dry run unless `--apply` is given, and it refuses to run when `--tenant` is missing or `PAPYRUS_TENANT_ID` is set, because it must read every row.
+`content adopt-tenant-data --tenant <id> [--models A,B] [--apply] [--json]` does it. It is a dry run unless `--apply` is given, and it refuses to run when `--tenant` is missing or `PAPYRUS_TENANT_ID` is set, because it must read every row. `--models` adopts only those of the five models; a backend that holds other rows meant to stay without a tenant adopts just what it needs.
+
+A Story version's MediaAsset rows take the version's own tenant when they are written, even from a client with no tenant scope (the new version copies its tenant from the one it follows; PPY-716252). Before that fix such a client wrote picture rows with no tenant on a tenant's Story, and the story history, which reads only a version's own tenant's rows, showed the picture as "Historical picture unavailable." Those rows are adopted with `--models MediaAsset`, dry run first.
 
 Run it from an operator machine that has AWS credentials for the backend (a person, not CI), dry run first:
 
