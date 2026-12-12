@@ -120,7 +120,7 @@ import { addStorageBackups } from "./storage-backups/construct";
 import { storage } from "./storage/resource";
 import type { PapyrusSite } from "../lib/define-site";
 import { connectToSiteApi } from "./site-api-access";
-import { readSiteUrls } from "./publication/site-urls";
+import { readSiteProductionUrl, readSiteUrls } from "./publication/site-urls";
 
 export type DefineSiteBackendOptions = {
   /**
@@ -741,7 +741,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     s3ProjectionPublication = addS3ProjectionPublication(backend.createStack("s3-projection"), publication, {
       mediaBucket: storageBucket,
       renditions: renditionsPlan,
-    });
+    }, { sharedEdgeOrigin: readSiteProductionUrl(publication.staticDir) });
     (contentActionsLambda.node.defaultChild as CfnFunction).memorySize = publicationPlan.contentActionsMemorySize;
     if (publication.reprojectOnDeploy === true) {
       (contentActionsLambda.node.defaultChild as CfnFunction).timeout = REPROJECT_ON_DEPLOY_TIMEOUT_SECONDS;
