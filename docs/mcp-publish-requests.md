@@ -4,6 +4,8 @@ Specifications: [the mcp chapter](../features_backend/mcp/README.md) lists the f
 
 `stories request-publish`, run on `papyrus_write`, asks for a person's approval of the current draft when the site's publish gate requires it. The request identifies the exact version and content hash, and the site's normal publish checks run first. A pending or rejected request is returned with its ID. An agent's approval never satisfies a gate that requires a person.
 
+An agent's request for a new version of a Story that is already published always waits for a person, on every site: the request names what would change (title, blurb, body, picture), and a person approving it in the Notification Center publishes that version ([review requests](review-requests.md#the-publish-gate)).
+
 The tool does not publish. When the gate is off or a person has approved the version, it directs the caller to the staff console. A changed draft must be requested again. Tenant-scoped backends do not expose this operation because ReviewRequest records do not yet carry a tenant ownership key.
 
 ## Conditional publication, defined (not offered)

@@ -60,7 +60,10 @@ Read `papyrus skills show editorial-copyedit-cycle --file references/the-cycle.m
   papyrus stories publish <lineage> --version-id <version id of vN>
   ```
 
-  Publishing re-renders the site's pages for that item. `image-missing` means
+  The Story is already live, so an agent's publish answers `approval-required`
+  and files a review request instead of publishing: a person approves it in the
+  Notification Center, which publishes that version. Do not publish again;
+  report the request id. Publishing re-renders the site's pages for that item. `image-missing` means
   the version has no media row for an image its body uses. Report it; do not
   hand-edit `MediaAsset` rows.
 - **Verify**: fetch the live page and look for an edited sentence. Check the
