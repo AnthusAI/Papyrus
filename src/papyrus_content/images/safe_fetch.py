@@ -19,6 +19,7 @@ Nothing here reaches storage. ``fetch`` answers with the bytes, and the caller j
 from __future__ import annotations
 
 import http.client
+import importlib.metadata
 import ipaddress
 import socket
 import ssl
@@ -31,13 +32,29 @@ from papyrus_content.picture_limits import MAX_PICTURE_BYTES
 
 from .picture_checks import sniff_type
 
-CLIENT_NAME = "PapyrusPictureFetch/1"
+PACKAGE = "papyrus-newsroom"
+SITE_URL = "https://p.apyr.us/"
+
+
+def client_name() -> str:
+    """The User-Agent a picture host sees: a name, the installed package's version and a contact address, as Wikimedia's policy and others ask."""
+    try:
+        version = importlib.metadata.version(PACKAGE)
+    except importlib.metadata.PackageNotFoundError:   # the hosted image function's bundle carries the source, not the installed distribution
+        from papyrus_content import __version__ as version
+    return f"PapyrusPictureFetch/{version} (+{SITE_URL})"
+
+
+CLIENT_NAME = client_name()
 SOCKET_SECONDS = 5.0
 DEADLINE_SECONDS = 10.0
 MAX_REDIRECTS = 3
 CHUNK_BYTES = 64 * 1024
 FETCHABLE_TYPES_TEXT = "PNG, JPEG, GIF, WebP or AVIF"
 REDIRECT_STATUSES = (301, 302, 303, 307, 308)
+HOST_REFUSED_STATUSES = (403, 429)
+HOST_REFUSED_TEXT = ("The picture's host refused the server's fetch (it answered {status} {reason}). You can still add the picture: download it, then run "
+                     "`papyrus images candidates create ... --file <path>` on the command line, or, if the site offers the `files request` command, use `files request` to get an upload box.")
 
 REFUSED_RANGES: tuple[tuple[str, str], ...] = (
     ("0.0.0.0/8", "this network (unspecified)"), ("10.0.0.0/8", "private"), ("100.64.0.0/10", "carrier-grade NAT"), ("127.0.0.0/8", "loopback"),
@@ -188,6 +205,8 @@ class SafeFetcher:
                     current = urljoin(current, location)
                     continue
                 if response.status != 200:
+                    if response.status in HOST_REFUSED_STATUSES:
+                        raise FetchRefused(HOST_REFUSED_TEXT.format(status=response.status, reason=response.reason))
                     raise FetchRefused(f"The server answered {response.status} {response.reason}, not the picture.")
                 data = self._read(response, started)
             except (OSError, ssl.SSLError, http.client.HTTPException) as error:

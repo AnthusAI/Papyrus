@@ -4,12 +4,16 @@ The fetch itself, against a local https server and a fake resolver, is features_
 """
 from __future__ import annotations
 
+import importlib.metadata
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+import papyrus_content
+
+from papyrus_content.images import safe_fetch
 from papyrus_content.images.safe_fetch import FetchRefused, SafeFetcher, check_address_text, refused_range
 
 SOURCE = Path(__file__).resolve().parents[2]
@@ -51,6 +55,60 @@ def test_a_name_with_any_private_address_is_refused_and_nothing_is_connected():
     with pytest.raises(FetchRefused, match="resolves to 10.0.0.6"):
         fetcher.fetch("https://mixed.example/a.jpg")
     assert not connected
+
+
+def test_the_client_name_carries_the_installed_version_and_a_contact_address():
+    assert safe_fetch.CLIENT_NAME == f"PapyrusPictureFetch/{importlib.metadata.version('papyrus-newsroom')} (+https://p.apyr.us/)"
+
+
+def test_a_bundle_without_the_installed_distribution_names_the_source_version(monkeypatch):
+    def missing(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+    monkeypatch.setattr(importlib.metadata, "version", missing)
+    assert safe_fetch.client_name() == f"PapyrusPictureFetch/{papyrus_content.__version__} (+https://p.apyr.us/)"
+
+
+class _Answers:
+    def __init__(self, status, reason):
+        self.status, self.reason = status, reason
+
+    def getheader(self, name):
+        return None
+
+    def read(self, count=-1):
+        return b""
+
+
+class _Connection:
+    def __init__(self, status, reason):
+        self._answer = _Answers(status, reason)
+
+    def request(self, *arguments, **keywords):
+        pass
+
+    def getresponse(self):
+        return self._answer
+
+    def close(self):
+        pass
+
+
+@pytest.mark.parametrize("status, reason", [(429, "Too Many Requests"), (403, "Forbidden")])
+def test_a_host_that_refuses_the_fetch_says_how_to_add_the_picture_instead(status, reason):
+    fetcher = SafeFetcher(resolve=lambda host: ["93.184.216.34"])
+    fetcher._connection = lambda host, addresses: _Connection(status, reason)
+    with pytest.raises(FetchRefused) as refusal:
+        fetcher.fetch("https://upload.example/a.jpg")
+    text = str(refusal.value)
+    assert f"host refused the server's fetch (it answered {status} {reason})" in text
+    assert "papyrus images candidates create ... --file <path>" in text and "`files request`" in text
+
+
+def test_another_failing_status_keeps_the_plain_message():
+    fetcher = SafeFetcher(resolve=lambda host: ["93.184.216.34"])
+    fetcher._connection = lambda host, addresses: _Connection(404, "Not Found")
+    with pytest.raises(FetchRefused, match="The server answered 404 Not Found, not the picture."):
+        fetcher.fetch("https://upload.example/a.jpg")
 
 
 DOOR_PROBE = r'''
