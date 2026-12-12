@@ -136,7 +136,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "create", STAFF, "story_create", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE3, "summary": STRING, "reference": STRING, "withAssignment": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "update", STAFF, "story_update", REVISION,
              {"title": STRING, "subtitle": STRING, "blurb": STRING, "slug": SLUG, "section": STRING, "type": STRING, "reason": REASON}, **_STORY_NEW),
-    _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING, "guidance": GUIDANCE}, **_STORY_NEW),
+    _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING, "dryRun": {"type": "boolean"}, "guidance": GUIDANCE}, **_STORY_NEW),
     _command("stories", "set-stage", STAFF, "story_move_stage", {**REVISION, "stage": STRING}, {"reason": REASON}, **_STORY_NEW),
     _command("stories", "steps-complete", STAFF, "story_complete_step", {**LINEAGE, "step": STRING},
              {"state": STEP_STATE, "reason": STRING, "note": STRING, "evidence": STRING, "onInstructionOf": STRING, "quote": STRING}, **_STORY_NEW),

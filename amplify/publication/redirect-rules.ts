@@ -12,7 +12,7 @@ const START_MARKER = "/*PAPYRUS_PATTERN_RULES*/";
 const END_MARKER = "/*END_PAPYRUS_PATTERN_RULES*/";
 
 type ProjectionRedirects = { patterns?: { pattern: string; to: string; status?: number; except?: string[] }[] };
-type ProjectionSettings = { site?: unknown; urls?: { style?: string; storyAddress?: string }; redirects?: ProjectionRedirects; agents?: { markdown?: boolean } };
+type ProjectionSettings = { site?: unknown; urls?: { style?: string; storyAddress?: string; draftPreviews?: boolean }; redirects?: ProjectionRedirects; agents?: { markdown?: boolean } };
 
 /**
  * The pattern rules a site declares in projection.json: its `redirects.patterns`, plus, for
@@ -53,6 +53,25 @@ export function usesStoryIdAddress(settings: ProjectionSettings): boolean {
   if (address === undefined || address === "slug") return false;
   if (address === "id") return true;
   throw new Error(`urls.storyAddress must be "slug" or "id", not ${JSON.stringify(address)}`);
+}
+
+/**
+ * Whether the site serves an unpublished Story at its own id address as a draft preview (`urls.draftPreviews`, on by default on an id site; Ryan, 2026-12-11;
+ * docs/story-public-ids.md, "Draft previews"). The edge needs nothing for it (the id route serves any id address); the backend uses it to let the Item change
+ * feed ask content-actions for a draft page when a Story changes. As in `projection/standard/config.py`, a value other than true or false is refused.
+ */
+export function usesDraftPreviews(settings: ProjectionSettings): boolean {
+  const value = settings.urls?.draftPreviews;
+  if (value !== undefined && typeof value !== "boolean") throw new Error(`urls.draftPreviews must be true or false, not ${JSON.stringify(value)}`);
+  return usesStoryIdAddress(settings) && value !== false;
+}
+
+/** Whether the site at `staticDir` serves draft previews (`usesDraftPreviews`); false when it has no projection.json. */
+export function readDraftPreviews(staticDir: string | undefined, baseDirectory: string = process.cwd()): boolean {
+  if (staticDir === undefined) return false;
+  const settingsPath = resolve(baseDirectory, staticDir, "projection.json");
+  if (!existsSync(settingsPath)) return false;
+  return usesDraftPreviews(JSON.parse(readFileSync(settingsPath, "utf8")) as ProjectionSettings);
 }
 
 export type EdgeConfig = { rules: EdgeRedirectRule[]; negotiateMarkdown: boolean; directoryTwins: boolean; storyAddressId: boolean };

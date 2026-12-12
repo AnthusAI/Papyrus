@@ -36,7 +36,6 @@ from papyrus_content.spime_item_feed import capture_item_activity
 from papyrus_content.spime_publication import PublicationActivity
 from papyrus_content.spime_query import _JsonDeserializer
 from papyrus_content.spime_snapshots import load_snapshot
-from papyrus_content.story_commands import save_version
 from papyrus_content.story_operations import _encode
 from papyrus_content.story_operations_test import Site
 from papyrus_content.story_provenance import editing_as, verified_declaration
@@ -258,6 +257,27 @@ def staff_report(data):
     return "\n".join(lines) + "\n"
 
 
+def save_draft(client, media, lineage, *, expected, body, reason, author, front_matter, images=None):
+    """The next draft as the newsroom editor's Insert image leaves it: each picture the body names from ``images`` in the media bucket, its MediaAsset rows on the new version, and the
+    body pointing at the stored paths. This builds the capture's history; it is not a command, so it writes straight to the local emulator."""
+    from papyrus_content.story_images import existing_assets, plan_story_images, upload_planned_images
+    from papyrus_content.story_reporting import current_story_version, save_story_version, story_versions
+
+    latest = current_story_version(client, lineage)
+    assert latest["id"] == expected, (latest["id"], expected)
+    plan = None
+    if images:
+        stored = [row for version in story_versions(client, lineage) for row in client.list_by_index("mediaAssetsByItemAndSortKey", version["id"])]
+        plan = plan_story_images(body, Path(images), slug=latest["slug"], existing=existing_assets(stored), front_matter=front_matter)
+        plan.retain_uploaders(stored)
+        body = plan.body
+        front_matter = plan.front_matter if plan.front_matter is not None else front_matter
+        upload_planned_images(plan, media)
+    record = save_story_version(client, lineage, front_matter_yaml=front_matter, body_markus=body, actor=author, change_reason=reason,
+                                media_rows=plan.media_rows if plan is not None else None)
+    return {"versionId": record["id"]}
+
+
 def generate(directory):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -298,7 +318,7 @@ def generate(directory):
 
         stack.enter_context(patch("papyrus_content.spime_publication.uuid4", side_effect=next_id))
         # Isolate optional post-save checks from external services. Actual media and publish checks run.
-        stack.enter_context(patch("papyrus_content.story_images.open_media_store", return_value=S3MediaStore(BUCKET, client=s3)))
+        media = S3MediaStore(BUCKET, client=s3)
         stack.enter_context(
             patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"skipped": "offline QA"})
         )
@@ -347,8 +367,9 @@ def generate(directory):
             nonlocal head
             client.at = instant(minute)
             with editing_as(actor), patch("uuid.uuid4", side_effect=next_id):
-                result = save_version(
+                result = save_draft(
                     client,
+                    media,
                     LINEAGE,
                     expected=head,
                     body=body,

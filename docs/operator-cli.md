@@ -166,8 +166,10 @@ by the directory or the only-site rules. Full order, the site file that carries 
 command: [CLI login](cli-login.md#picking-the-site-for-a-command). Executable spec: `features_backend/cli/cli-site-selection.feature`.
 
 `stories save-revision` follows the same lane rule as `link-reference`: signed in, the version names the signed-in person and
-`--author-label` is optional and ignored; on the IAM lane (`--auth iam`) it is required. `stories save-revision --images` needs no outputs file
-signed in: the site publishes its media bucket and identity pool ([CLI login](cli-login.md#the-site-file-tenant-and-version)).
+`--author-label` is optional and ignored; on the IAM lane (`--auth iam`) it is required. `stories save-revision-from-files --images` is an
+editor's command that needs only the sign-in: its pictures go through upload slots and the site's image function stores them and saves the
+version in one step ([story-reporting.md](story-reporting.md#saving-a-draft-with-its-pictures)). The hosted tools do not offer it, because it
+reads a folder.
 
 Run from inside a Papyrus checkout, an installed `papyrus` stops at `papyrus-root-guard`, because it is a different install from that
 checkout's. The message tells you to run it from another folder (any folder outside a Papyrus checkout) or to use the checkout's own
@@ -467,7 +469,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories localizations list <id>` | List a Story's translations, one row for each enabled language. | editorial | MCP and CLI |
 | `papyrus stories create --title VALUE [--type VALUE] [--section VALUE] [--stage idea|assignment|reporting] [--summary VALUE] [--reference VALUE] [--with-assignment]` | Create a Story at the idea, assignment or reporting stage. | editorial | MCP and CLI |
 | `papyrus stories save-revision <id> --version-id VALUE --body TEXT --reason VALUE [--front-matter VALUE] [--guidance VALUE]` | Save a new version of a Story's text. | editorial | MCP and CLI |
-| `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE] [--guidance VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | operator | MCP and CLI |
+| `papyrus stories save-revision-from-files <id> --version-id VALUE --body TEXT --reason VALUE [--images VALUE] [--front-matter VALUE] [--advance] [--stage VALUE] [--dry-run] [--guidance VALUE]` | Save a new version of a Story from a body file and a folder of pictures. | editorial | CLI only |
 | `papyrus stories update <id> --version-id VALUE --revision VALUE [--title VALUE] [--subtitle VALUE] [--blurb VALUE] [--slug VALUE] [--section VALUE] [--type VALUE] [--reason VALUE]` | Change a Story's title, blurb, slug, section or type. | editorial | MCP and CLI |
 | `papyrus stories set-rating <id> --version-id VALUE --revision VALUE --stars N [--dry-run] [--agent VALUE]` | Rate a Story from 1 to 5 stars. | editorial | MCP and CLI |
 | `papyrus stories clear-rating <id> --version-id VALUE --revision VALUE` | Remove a Story's star rating. | editorial | MCP and CLI |

@@ -64,7 +64,7 @@ Agents research and write from the publication's policy and one context pack, an
 - [An editor marks a consulted source as cited](story-reference-role.feature)
 - [An editor links a Story to related Stories](story-links.feature)
 - [An editor points a Story to a Reference to read too](story-reference-links.feature)
-- [Saving a Story version with the pictures its text uses](story-version-images.feature)
+- [Saving a Story version with the pictures its text uses, signed in](story-version-images.feature)
 - [Saving a new version keeps its images](story-version-media.feature)
 
 ## Checks before anyone relies on the text

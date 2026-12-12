@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "13110247-0390-499d-b7ad-f200aa91633a",
+  "issue_id": "PPY-91008c26-4127-49b3-99b2-9605387f7f01",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T22:44:01.079Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "knowledge concepts merge as a site operation an editor's session can run",
+    "description": "Epic PPY-83bba1 inventory row 14 (later slice 4). `knowledge concepts merge` is operator-write and COMMAND_LINE_ONLY on the hosted tools because it moves rows the editor's session cannot (hosted_commands.py, guides/curate-knowledge.md). Build: a server operation that merges two Concepts with the site's own rights after the staff check, in one conditional step, and the verb on the editorial lane and the hosted tools. Acceptance: an editor merges two duplicate Concepts signed in, from the CLI and MCP; the merged Concept's tags and relations point at the kept one; a stale merge changes nothing.\n\nRules: as every story of PPY-83bba1 (design and reasons in the epic). Gherkin through the real command path (hosted: call_unified_tool with a staff principal; CLI: grammar_cli), no fallback or second way, every AWS permission declared in amplify/, no table scan, bytes in S3 only. Verified live on Machines on Machines with sign-in only and AWS_PROFILE unset.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
+    "labels": [
+      "cli",
+      "mcp"
+    ]
+  }
+}

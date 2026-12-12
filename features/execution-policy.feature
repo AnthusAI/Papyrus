@@ -119,3 +119,10 @@ Feature: A newsroom deploy cannot change what is not Papyrus
     When the cfn-exec role creates it under the narrowed execution policy
     Then tagging, untagging and listing the tags of a mapping is allowed when the request or the mapping carries the newsroom's amplify:app-id tag
     And creating, changing and deleting a mapping is still allowed only for the newsroom's functions
+
+  Scenario: The reference newsroom's synths run in parallel and a failure names its synth
+    Given the inventory check synthesizes the app shell for every example site and the backend passes
+    When it runs, with a worker count of half the cores up to 16 or the one in PAPYRUS_POLICY_SYNTH_WORKERS
+    Then each synth writes its own output directory, so they do not collide
+    And the inventory is the same as when they ran one after another
+    And when a synth fails the run fails and names it, with the end of its output, after the others finished

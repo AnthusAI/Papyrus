@@ -96,6 +96,16 @@ def test_the_client_sends_one_newest_first_key_condition_query_and_returns_the_c
     assert variables == {"versionState": "current", "limit": 5, "nextToken": "cursor", "sortBound": {"ge": "2026-12-01T00:00:00.000Z"}}
 
 
+def test_a_status_list_since_a_date_bounds_the_status_change_time_the_index_sorts_by():
+    from .graphql_authoring import PapyrusGraphQLAuthoringClient
+
+    sent = []
+    client = PapyrusGraphQLAuthoringClient.__new__(PapyrusGraphQLAuthoringClient)
+    client.tenant_id = None
+    client.graphql = lambda query, variables=None: sent.append(query) or {}
+    client.index_page_newest_first("referencesByCurationStatusKeyForList", "corpus#accepted", limit=5, sort_at_least="2026-12-08T00:00:00.000Z")
+    assert "listReferencesByCurationStatusKeyAndUpdatedAt(curationStatusKey: $curationStatusKey, curationStatusUpdatedAt: $sortBound" in sent[0]
+
 def _evening(monkeypatch):
     """A clock at 10 PM on 10 December in New York, already 11 December in UTC."""
     from datetime import datetime, timezone

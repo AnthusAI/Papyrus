@@ -409,7 +409,8 @@ def second_version(context):
 def move_then_save(context):
     from unittest import mock
 
-    from papyrus_content import story_checklist, story_commands
+    from papyrus_content import story_checklist
+    from stories_bridge import SiteOverFake, save_revision_from_files
 
     synced = []
     original = story_checklist.sync_quietly
@@ -427,7 +428,9 @@ def move_then_save(context):
             mock.patch("papyrus_content.story_triggers.deliver_from_environment"):
         context.moved = context.world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.created["revision"], stage="assignment")
         context.after_move = list(synced)
-        context.saved = story_commands.save_version(context.world.client, lineage, expected=version, body="A second version.\n", reason="Tighten")
+        ran = save_revision_from_files(SiteOverFake(context.world.client), lineage, "A second version.\n", "Tighten", extra="--json", version_id=version)
+        assert ran.status == 0, ran.text
+        context.saved = json.loads(ran.out)["result"]
     context.synced = synced
 
 

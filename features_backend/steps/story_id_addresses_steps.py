@@ -63,6 +63,7 @@ class IdSite:
         self.context: ProjectionContext | None = None
         self.guard: DeletionGuard | None = None
         self.versions: dict[str, int] = {}
+        self.draft_previews: bool | None = None   # urls.draftPreviews when a scenario sets it (draft-previews.feature)
 
     def build(self, address: str | None = "unchanged") -> None:
         """Write the site's settings and make a projector from them; the stores and the CMS stay as they are."""
@@ -73,6 +74,8 @@ class IdSite:
         urls: dict = {"style": "directory", "types": {"article": {"base": "articles", "label": "Articles"}}}
         if self.address is not None:
             urls["storyAddress"] = self.address
+        if self.draft_previews is not None:
+            urls["draftPreviews"] = self.draft_previews
         projection = {
             "site": {"name": "Machines on Machines", "description": "Machines writing about machines.", "productionUrl": ORIGIN, "language": "en"},
             "urls": urls,

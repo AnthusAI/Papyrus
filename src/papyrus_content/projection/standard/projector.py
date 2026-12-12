@@ -500,6 +500,27 @@ class StandardMarkusProjector(MarkusSiteProjector):
         own = dict(self._editions_of(site))[edition]
         return edition._own_item_pages(item, own)
 
+    @property
+    def draft_previews_on(self) -> bool:
+        """Whether an unpublished Story is served at its own id address as a draft preview: an id site that has not set ``urls.draftPreviews`` to false."""
+        return self.id_addresses and self.standard.draft_previews
+
+    def draft_item_pages(self, item: ProjectedItem, site: SiteIndex) -> dict[str, bytes]:
+        """The draft preview of an unpublished Story: its page drawn as it would publish (``item_pages``, against the site with this version in it), only the
+        HTML page at its id address, marked as a draft (``draft_marking.mark_draft``: the DRAFT overlay, noindex, no canonical). No Markdown twin and no
+        history files. Nothing on a site whose previews are off, or for a Story with no page here."""
+        from .draft_marking import mark_draft
+        from ..source import with_saved_version
+
+        if not self.draft_previews_on:
+            return {}
+        paths = self.item_page_paths(item.summary)
+        if not paths:
+            return {}
+        pages = self.item_pages(item, with_saved_version(site, item.summary))
+        key = paths[0]
+        return {key: mark_draft(pages[key], item.summary.item_id)} if key in pages else {}
+
     _is_edition = False
     _primary_edition: "StandardMarkusProjector | None" = None
     #: The whole site (every language) of the projection call being answered, set by ``_editions_of``.

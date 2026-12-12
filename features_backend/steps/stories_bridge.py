@@ -17,6 +17,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from unittest.mock import patch
 
+from features_backend.fixtures.folder_site import ImageFunctionSite
 from papyrus_content import grammar_cli, story_checklist
 from papyrus_content.command_runner import StaffReads
 from papyrus_content.story_operations import Caller, Services, run_story_operation
@@ -41,15 +42,18 @@ class Ran:
         return self.out + self.err
 
 
-class SiteOverFake:
-    """The site over a fake authoring client. Other attributes (``get_record``, ``list_by_index`` ...) are the fake's own, so library calls see the same rows."""
+class SiteOverFake(ImageFunctionSite):
+    """The site over a fake authoring client. Other attributes (``get_record`` ...) are the fake's own, so library calls see the same rows. Its upload slots, media bucket and
+    image function (``imageWrite``) are ``ImageFunctionSite``'s."""
 
-    def __init__(self, client, *, lane: str = "newsroom-session", actor: str = "Editor", person: str | None = PERSON, services: Services | None = None):
+    def __init__(self, client, *, lane: str = "newsroom-session", actor: str = "Editor", person: str | None = PERSON, services: Services | None = None,
+                 bucket: dict | None = None, bucket_events: list | None = None):
         self.client = client
         self.lane, self.actor, self.person = lane, actor, person
         self.services = services or Services(clock=lambda: NOW)
         self.requests: list[tuple[str, dict]] = []
         self.answers: dict = {}
+        self._init_image_function(objects=bucket, events=bucket_events)
 
     def __getattr__(self, name):
         return getattr(self.client, name)
@@ -67,6 +71,8 @@ class SiteOverFake:
             return {"agentSaveStoryDraft": json.dumps(self._save_draft(json.loads(variables["input"])))}
         if "setStoryStep(" in query:
             return {"setStoryStep": json.dumps(self._set_step(json.loads(variables["input"])))}
+        if "imageWrite(" in query:
+            return self.image_write(variables)
         raise AssertionError(f"the bridge has no answer for: {query[:80]}")
 
     def _save_draft(self, arguments: dict) -> dict:
@@ -119,6 +125,11 @@ def run_stories(site: SiteOverFake, line: str, *, operator: bool = False, body: 
         environment = {"PAPYRUS_GRAPHQL_AUTH": "iam"} if operator else {"PAPYRUS_GRAPHQL_AUTH": "user"}
         stack.enter_context(patch.dict(os.environ, environment))
         stack.enter_context(patch.object(grammar_cli, "_staff", lambda client, verb: StaffOverFake(client)))
+        # A file the command line puts to an upload slot goes to the site's storage, and the candidate catalog's files are the site's (no real network).
+        stack.enter_context(patch.object(StaffReads, "put_picture", staticmethod(lambda url, data, headers: site.put(url, data, headers))))
+        stack.enter_context(patch("papyrus_content.images.candidate_store.ModelAttachmentFiles", lambda client: site.files))
+        # The site here has no sign-in registry to read the person's label from: the slot is asked for as the caller the grammar made.
+        stack.enter_context(patch("papyrus_content.images.generation_binding.identify", lambda client, caller: caller))
         words = shlex.split(line)
         if body is not None:
             stack.enter_context(patch("sys.stdin", io.StringIO(body)))
@@ -135,12 +146,12 @@ def current_version_id(site: SiteOverFake, lineage: str) -> str:
     return next(row["id"] for row in story_versions(site.client, lineage) if row.get("versionState") == "current")
 
 
-def save_revision_from_files(site: SiteOverFake, lineage: str, body: str, reason: str, *, images: str | None = None, extra: str = "") -> Ran:
-    """Save the next version the way ``papyrus --auth iam stories save-revision-from-files`` does: quoting the version-id the Story is at now. Replaces the old save-version."""
-    line = f"stories save-revision-from-files {shlex.quote(lineage)} --version-id {current_version_id(site, lineage)} --reason {shlex.quote(reason)}"
+def save_revision_from_files(site: SiteOverFake, lineage: str, body: str, reason: str, *, images: str | None = None, extra: str = "", version_id: str | None = None) -> Ran:
+    """Save the next version the way a signed-in ``papyrus stories save-revision-from-files`` does: quoting the version-id the Story is at now (or ``version_id``)."""
+    line = f"stories save-revision-from-files {shlex.quote(lineage)} --version-id {version_id or current_version_id(site, lineage)} --reason {shlex.quote(reason)}"
     if images:
         line += f" --images {shlex.quote(images)}"
-    return run_stories(site, f"{line} {extra}".strip(), operator=True, body=body)
+    return run_stories(site, f"{line} {extra}".strip(), body=body)
 
 
 def run_as_agent(site: SiteOverFake, line: str, tool: str = "papyrus_write") -> Ran:

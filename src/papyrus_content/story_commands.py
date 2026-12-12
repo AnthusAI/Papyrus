@@ -17,13 +17,11 @@ from .options import normalize_positive_integer, normalize_string, parse_boolean
 from .story_reporting import (
     STAGE_MOVES_KEY,
     STORY_MESSAGE_KINDS,
-    advance_stage,
     published_story_version,
     append_story_message,
     move_story_stage,
     current_story_version,
     repair_story_versions,
-    save_story_version,
     story_messages,
     utc_now_iso,
     story_references,
@@ -79,81 +77,6 @@ def _site_requires_dark_figures(client) -> bool:
             f"Could not read the site's requireDarkFigures setting ({error}). Set PAPYRUS_REQUIRE_DARK_FIGURES=1 to refuse light-only figures or "
             "PAPYRUS_REQUIRE_DARK_FIGURES=0 to allow them, and run the command again."
         ) from error
-
-
-def save_version(client, lineage_id: str, *, expected: str, body: str, reason: str, images: str | None = None, front_matter: str | None = None,
-                 advance: bool = False, stage: str | None = None, author: str = "papyrus-cli") -> dict:
-    """``papyrus stories save-revision-from-files``: save the next version of a Story from a body file and a folder of pictures. Returns what was saved.
-
-    ``expected`` is the id of the current version the caller read; a Story that has changed since is refused (``StaleRevision``) before anything is stored. The check
-    is made here, ahead of the save, because this path has no DynamoDB access of its own (a signed-in CLI cannot run the conditional transaction the hosted
-    ``save-revision`` uses), so it is not atomic against a save that lands in the same moment.
-
-    A figure (a picture with a ``<name>.figure.json`` beside it, written by ``papyrus figures render``) saved with no dark picture is a ``figure-light-only``
-    warning in the answer; the site's ``requireDarkFigures`` setting (``papyrus figures design show``) or PAPYRUS_REQUIRE_DARK_FIGURES=1 refuses it instead, before anything is
-    written. PAPYRUS_REQUIRE_DARK_FIGURES=0 saves a light-only figure even where the site refuses it.
-
-    ``images`` is a folder: every local picture the body uses (``::image{src=...}`` and ``![](...)`` whose path resolves under it), plus a matching
-    ``<name>.dark.<ext>`` or ``srcDark`` file, is uploaded as the newsroom editor's "Insert image" would (the same MediaAsset rows and S3 objects,
-    ``media/assets/<slug>/<file>``), and the body is saved with ``src`` (and ``srcDark``) rewritten to the stored paths. Files over 10 MB, of a type other than
-    PNG/JPEG/GIF/WebP/AVIF/SVG, or whose dark version has a different aspect ratio (over 0.5%) are refused by name before anything is written. Running it again
-    is safe: a file whose content is already stored for the Story keeps its exact path; a name that holds different content gets -2, -3 (never overwritten).
-    MediaAsset rows are keyed by Story VERSION (media-<version id>-<hash of srcPath>), so each saved version has its own rows pointing at the same S3 objects.
-    A save without ``images`` carries forward, from the earlier versions, every stored picture the new body and front matter name. The stored path does not move:
-    publishing, a new slug and a later section change never rewrite media keys or body references.
-
-    The answer also carries the version's measurements and how much it changed from the version it replaces (``stories measure-text``'s numbers; guidance from Humanus,
-    never a limit), which are stored with the version (metadata.measurements). The version's language (its saved row) is required."""
-    from .command_runner import InvalidArgument, StaleRevision
-
-    latest = current_story_version(client, lineage_id)
-    if latest["id"] != expected:
-        raise StaleRevision("The Story changed. Read it again and retry with the new version-id.")
-    if front_matter is None:
-        metadata = latest.get("metadata")
-        front_matter = (json.loads(metadata) if isinstance(metadata, str) and metadata else {}).get("frontMatterYaml")
-    next_number = int(latest.get("versionNumber") or 1) + 1
-    image_plan, warnings = None, []
-    if images:
-        from .story_images import REQUIRE_DARK_FIGURES_VARIABLE, dark_figures_required, existing_assets, light_only_figure_error, plan_story_images
-
-        stored = [row for version in story_versions(client, lineage_id) for row in client.list_by_index("mediaAssetsByItemAndSortKey", version["id"])]
-        image_plan = plan_story_images(body, Path(images), slug=latest["slug"], existing=existing_assets(stored), front_matter=front_matter)
-        image_plan.retain_uploaders(stored)
-        body = image_plan.body
-        if image_plan.light_only_figures:
-            refuse, why = dark_figures_required(False, os.environ.get(REQUIRE_DARK_FIGURES_VARIABLE), lambda: _site_requires_dark_figures(client))
-            if refuse:
-                raise ValueError(light_only_figure_error(image_plan, why))
-            warnings.append("figure-light-only: a figure was saved with no dark picture.")
-        if image_plan.front_matter is not None:
-            front_matter = image_plan.front_matter
-    from .item_language import item_language
-    from .story_measure import story_measurements
-
-    measurements = story_measurements(body, front_matter, item_language(latest), latest.get("bodyMarkus") or "", int(latest.get("versionNumber") or 1))
-    if advance and stage:
-        raise InvalidArgument("Pass stage or advance, not both.")
-    target_stage = advance_stage(latest.get("stage")) if advance else stage
-    uploaded: list[str] = []
-    if image_plan is not None and image_plan.images:
-        from .story_images import open_media_store, upload_planned_images
-
-        store = open_media_store(None, None)
-        uploaded = [f"{outcome}: {image.storage_path}" for image, outcome in upload_planned_images(image_plan, store)]
-    record = save_story_version(
-        client, lineage_id, front_matter_yaml=front_matter, body_markus=body, actor=author, change_reason=reason, stage=target_stage,
-        media_rows=image_plan.media_rows if image_plan is not None else None, measurements=measurements,
-    )
-    if target_stage and target_stage != (latest.get("stage") or "idea"):
-        from .story_triggers import deliver_from_environment
-
-        deliver_from_environment(client, lineage_id)
-    from .editorial_commands import check_saved_version_best_effort
-    from .story_next_commands import follow_up
-
-    return {"lineageId": lineage_id, "versionId": record["id"], "versionNumber": next_number, "stage": target_stage or latest.get("stage"), "images": uploaded,
-            "measurements": measurements, "check": check_saved_version_best_effort(record["id"]), "warnings": warnings, **follow_up(client, lineage_id)}
 
 
 def stories_measure(flags: list[str]) -> None:

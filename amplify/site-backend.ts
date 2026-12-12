@@ -11,6 +11,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_RESOLVER_WAVE_SIZE, orderModelStacksInWaves } from "./resolver-waves";
 import { resolveSitePublication } from "./publication/default-publication";
+import { readDraftPreviews } from "./publication/redirect-rules";
 import { REPROJECT_ON_DEPLOY_TIMEOUT_SECONDS, addReprojectOnDeploy, reprojectDeployToken } from "./publication/reproject-on-deploy";
 import { contentActionsCodeFingerprint, renderFingerprint } from "./publication/render-fingerprint";
 import { addProjectionRetries, addS3ProjectionPublication, type S3ProjectionPublication } from "./publication/s3-projection";
@@ -1187,6 +1188,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
               bucketName: storageBucket.bucketName,
               bucketArn: storageBucket.bucketArn,
               openAiKeyParameter: site.agents?.openAiKeyParameter,
+              draftPreviewFunction: readDraftPreviews(publication?.staticDir) ? { name: contentActionsLambda.functionName, arn: contentActionsLambda.functionArn } : undefined,
             },
       changeFeeds:
         feedStreams === undefined

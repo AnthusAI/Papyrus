@@ -180,27 +180,19 @@ def test_clear_rating_is_conditional():
         staff(site).story_clear_rating(CLI, lineageId="story-1", expectedCurrentVersionId="story-1-v1", expectedRevision='["other",null]')
 
 
-def test_save_revision_from_files_is_cli_only_and_refuses_a_stale_version(monkeypatch):
-    from .command_grammar import CommandLineError
-    from .command_registry import BY_PATH
+def test_save_revision_from_files_is_a_signed_in_command_the_hosted_tools_do_not_offer_and_refuses_a_stale_version(monkeypatch):
+    from . import story_reporting
+    from .command_registry import BY_PATH, EDITORIAL
+    from .hosted_commands import hosted_commands
 
     verb = BY_PATH[("stories", "save-revision-from-files")]
-    assert verb.lane == "operator-write"
-    refused = call_tool_unified(staff(Site()), 'stories save-revision-from-files story-1 --version-id v --reason r', body="x")
-    assert refused["ok"] is False
-    import papyrus_content.story_commands as story_commands
-
-    class Client:
-        def list_by_index(self, index, key, **kwargs):
-            return [dict(CURRENT, id="story-1-v2")]
-
-        def get_record(self, model, record_id):
-            return None
-
-    monkeypatch.setattr(story_commands, "current_story_version", lambda client, lineage: dict(CURRENT, id="story-1-v2"))
+    assert verb.lane == EDITORIAL and "AWS" not in verb.help and "--auth iam" not in verb.help
+    assert "stories save-revision-from-files" not in hosted_commands({}, tenant=None, single_publication=False)   # it reads a folder on the caller's machine
+    site = Site()
+    monkeypatch.setattr(story_reporting, "current_story_version", lambda client, lineage: dict(CURRENT, id="story-1-v2"))
     with pytest.raises(StaleRevision):
-        Staff(Client()).story_save_revision_from_files(Principal("staff", "operator", is_operator=True), lineageId="story-1", expectedCurrentVersionId="story-1-v1", body="x", reason="r")
-    assert CommandLineError
+        Staff(site).story_save_revision_from_files(CLI, lineageId="story-1", expectedCurrentVersionId="story-1-v1", body="x", reason="r", images="pictures")
+    assert site.requests == []   # refused before any upload slot or save was asked for
 
 
 def call_tool_unified(staff_instance, command, body=None):
@@ -291,13 +283,15 @@ def test_a_type_is_accepted_by_shape_when_the_sites_list_cannot_be_read(tmp_path
         staff(site).story_create(CLI, title="T", type="Not A Type")
 
 
-def test_save_revision_from_files_checks_the_checklist_and_names_the_next_step():
+def test_save_revision_from_files_checks_the_checklist_and_names_the_next_step(monkeypatch):
     from procedures.newsroom.tests.schedule_support import LINEAGE, new_story
     from procedures.newsroom.tests.fake_client import FakeAuthoringClient
+    from features_backend.steps.stories_bridge import SiteOverFake, save_revision_from_files
     from unittest import mock
 
-    from . import story_checklist, story_commands
+    from . import story_checklist
 
+    monkeypatch.setenv("PAPYRUS_PROVENANCE", '{"actorKind": "person"}')
     client = FakeAuthoringClient()
     new_story(client)
     synced = []
@@ -305,7 +299,9 @@ def test_save_revision_from_files_checks_the_checklist_and_names_the_next_step()
     with mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"notChecked": "test"}), \
             mock.patch("papyrus_content.story_triggers.deliver_from_environment"), \
             mock.patch.object(story_checklist, "sync_quietly", lambda *args, **kwargs: (synced.append(args[1]), original(*args, **kwargs))[1]):
-        answer = story_commands.save_version(client, LINEAGE, expected=LINEAGE, body="Version two.\n", reason="r")
+        ran = save_revision_from_files(SiteOverFake(client), LINEAGE, "Version two.\n", "r", extra="--json")
+    assert ran.status == 0, ran.text
+    answer = json.loads(ran.out)["result"]
     assert synced and set(synced) == {LINEAGE}
     steps = answer["nextSteps"]
     assert steps["stage"] and steps["versionId"] and "suggest" not in steps   # the commands to run are hints built from these facts
