@@ -282,7 +282,7 @@ Feature: A Story and the Announcements list show each Delivery in words and mark
     And no Announcement on the page was read on its own
     And every Announcement on the page names its Story's title
 
-  # --- the audit trail on a Delivery (PPY-a326aa) -----------------------------------------------------------------------------------------------------
+  # --- the audit trail on a Delivery -----------------------------------------------------------------------------------------------------
 
   Scenario: A line shows every attempt with its time and the provider's message, what it cost and the checks it passed
     Given the decision "story-published:slow-water" of kind "story_published" is made for the Story "slow-water" with a release time "2026-11-17T08:00:00Z" and these Deliveries

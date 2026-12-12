@@ -1,9 +1,13 @@
 import { build } from "esbuild";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const temporaryDirectory = await mkdtemp(join(process.cwd(), ".papyrus-hosted-chat-"));
+// Under node_modules/.cache, never in the repository root: a synth that runs beside this test scans the root and fails when a directory it listed is
+// removed under it (ENOENT). Bare imports still resolve from here, up to the repository's node_modules.
+const cacheDirectory = join(process.cwd(), "node_modules", ".cache");
+await mkdir(cacheDirectory, { recursive: true });
+const temporaryDirectory = await mkdtemp(join(cacheDirectory, "papyrus-hosted-chat-"));
 try {
   const outputFile = join(temporaryDirectory, "test.mjs");
   await build({

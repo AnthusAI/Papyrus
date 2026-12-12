@@ -56,6 +56,24 @@ PUBLIC_KEY_FIELDS = (PUBLIC_FEED_KEY_FIELD, PUBLIC_ORDER_KEY_FIELD)
 CARD_FIELDS = ("cardImage", "cardSummary", "cardSiteName", "cardPageTitle")   # what a card shows besides the row's own fields (reference_public_fields.py)
 TOPIC_SCOPE_KEY_FIELD = "topicScopeKey"
 NO_SECTION = "none"   # the Section part of a topic scope key for an accepted Reference that has no Section
+# Every attribute of a Reference that is the partition or sort key of a secondary index (amplify/data/schema.ts, ``Reference`` ``secondaryIndexes``), plus
+# the two public keys and ``versionNumber`` (a number, but a NULL there fails the same way). DynamoDB rejects a write that gives an index key attribute
+# any type but the one the index declares, and a stored NULL makes every later update of that row fail ("attempted to update the secondary index key to
+# unsupported type"). So a writer never sends ``None`` for one on a new row (absent is how a sparse key is empty), and ``backfill-feed-keys`` removes a
+# NULL it finds. ``reference_index_key_fields_test.py`` keeps this list covering the schema's indexes; ``lib/reference-feed-keys.ts`` has the twin.
+REFERENCE_INDEX_KEY_FIELDS = (
+    "newsroomFeedKey", "createdAt", "importedAt", "lineageId", "versionNumber", "corpusId", "externalItemId", "versionState", "updatedAt", "importRunId",
+    "curationStatus", "curationStatusUpdatedAt", "curationStatusKey", "reviewedFeedKey", "discoveredByMonitorId", "feedStateKey", "predictionSortKey",
+    "feedArrivalAt", "starFeedKey", "mediumFeedKey", "contentNeededKey", "topicScopeKey", "sourcePublishedAt", "publicFeedKey", "publicOrderKey",
+)
+
+
+def without_null_index_keys(row: Mapping[str, Any]) -> dict[str, Any]:
+    """``row`` for a Reference being created: an index key attribute that is ``None`` is left out, never sent as a null (a null is stored as the NULL type,
+    which is not a missing attribute and breaks every later update of the row). An update keeps its ``None``: there it asks for the attribute to be removed."""
+    return {name: value for name, value in row.items() if not (value is None and name in REFERENCE_INDEX_KEY_FIELDS)}
+
+
 PUBLIC_ACCEPTED = "accepted"
 PUBLIC_RECOMMENDED = "recommended"
 RECOMMENDED_FLOOR = 0.5   # a pending row is in the public index only with a stored prediction at or above this; the index cannot serve a lower threshold

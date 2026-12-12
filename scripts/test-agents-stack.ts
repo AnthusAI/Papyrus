@@ -448,7 +448,9 @@ const runnerYaml = readFileSync(path.join(root, "infra/procedures/papyrus-proced
 const keyStatement = /- Sid: AgentModelKeyParameters\n([\s\S]*?)(?=\n {14}- Sid: )/.exec(runnerYaml)?.[1] ?? "";
 assert.ok(keyStatement.length > 0, "the runner has a statement for the agents' model key parameters");
 assert.deepEqual([...keyStatement.matchAll(/^ {16}Action: (.+)$/gm)].map((match) => match[1]), ["ssm:GetParameter"], "the runner may only get the parameter: no decrypt, no list, no put");
-assert.deepEqual([...keyStatement.matchAll(/parameter(\/[^"]+)"/g)].map((match) => match[1]), [KEY_PARAMETER], "the runner may read the one named parameter and nothing else");
+// The decision model's key (TYPESAFE_API_KEY) is the one shared key every routed site's section agent decides with (PPY-fa51b5), named beside the agents' key.
+const DECISION_MODEL_KEY_PARAMETER = "/papyrus/shared/typesafe-api-key";
+assert.deepEqual([...keyStatement.matchAll(/parameter(\/[^"]+)"/g)].map((match) => match[1]), [KEY_PARAMETER, DECISION_MODEL_KEY_PARAMETER], "the runner may read the two named parameters and nothing else");
 console.log(`model key parameter: named on ${keyedPieces.length - 2} feed pieces, no resource added, no right on the feeds, one GetParameter on the runner`);
 
 // The first stage is measured with a tenant id set (the feed's source), so it proves the feed and the Item stream are left out when they could be there.

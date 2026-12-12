@@ -48,6 +48,9 @@ class Backend:
         assert index == "referencesByCurationStatusKey", index
         return [dict(row) for row in self.rows.values() if f"{row['corpusId']}#{row['curationStatus']}" == key]
 
+    def reference_null_typed_fields(self, index, key, fields):
+        return {}   # nothing here is stored as the NULL type
+
     def list_records(self, model):
         assert model == "KnowledgeCorpus", model
         return [{"id": corpus_id} for corpus_id in sorted({row["corpusId"] for row in self.rows.values()})]

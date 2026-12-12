@@ -62,6 +62,8 @@ Enrichment, prediction and automatic decisions that run before or instead of an 
 - [A real curation run queues one assignment for each Reference](reference-curation-queue.feature)
 - [A confident prediction nobody voted on is accepted automatically](reference-automatic-acceptance.feature)
 - [An accepted Reference gets its Section automatically when sure enough](reference-auto-section.feature)
+- [An accepted Reference is given its Section by its site's own cyclotron, once, woken by the accept, the same way on every site](section-on-accept.feature)
+- [A Section set with more placed choices than the engine primes still proves, taught the way the live cyclotron is taught](section-proof-priming-bound.feature)
 - [An editor changes only the section of an accepted Reference](reference-set-section.feature)
 - [Review cards say what actually happened](review-card.feature)
 
@@ -99,6 +101,7 @@ Index-only reads, audits and the mail domain checks for email intake.
 - [Choose the scope: Section or publication, period, sample](topic-scope-dry-run.feature)
 - [Topic analysis for a chosen Section and period](topic-analysis.feature)
 - [Topics joined to Stories](topics-joined-to-stories.feature)
+- [Cluster context for the pending pile](topic-cluster-context.feature)
 - [Audit the relevance model against editors' decisions](references-audit.feature)
 - [A sending domain publishes its DKIM records from Git](dkim-records.feature)
 - [Every sending domain publishes DMARC](dmarc-report-record.feature)

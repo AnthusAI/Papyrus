@@ -4,7 +4,7 @@ Feature: A review done for one version stays done when a later version changes o
   revision whose text is the same, once the image directives and the front matter picture fields (the cover, its alt text, credit and caption) are set
   aside, has nothing new to review: the steps keep their done state, and the procedure view says it was carried from the version it was done for. An edit to
   a word of the text, a title, a dek or a blurb still makes the steps stale. The comparison is the one skips use (the text fingerprint of
-  story_change_kind), so putting a picture on a published Story does not reopen six checklist steps for a person to close by hand (PPY-a2c230).
+  story_change_kind), so putting a picture on a published Story does not reopen six checklist steps for a person to close by hand.
 
   Scenario: A cover change keeps a done review done
     Given a Story at the "copywriting" stage

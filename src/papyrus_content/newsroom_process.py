@@ -25,6 +25,9 @@ NOT_DONE = "not_done"
 UNKNOWN = "unknown"
 SKIPPED = "skipped"
 NOT_APPLICABLE = "not_applicable"
+#: Versioned steps whose answer is the Story's pictures, not its words: an unchanged text carries a done review over, but never a done cover (a cover taken off in a
+#: later version leaves the step stale).
+PICTURE_STEPS = frozenset({"illustration"})
 #: Recorded done, but against an earlier version of the Story than the current one (only versioned steps).
 STALE = "stale"
 CLOSED_STATES = (DONE, SKIPPED, NOT_APPLICABLE)
@@ -470,7 +473,8 @@ def resolve(assessment: dict[str, Any], stored: list[dict[str, Any]], facts: dic
             fingerprints = facts.get("textFingerprints") or {}
             if row["versioned"] and row["state"] == DONE and number != current:
                 recorded = f"v{number}" if number is not None else "an unknown version"
-                if number is not None and fingerprints.get(number) and fingerprints.get(number) == fingerprints.get(current):
+                if (row["key"] not in PICTURE_STEPS and number is not None
+                        and fingerprints.get(number) and fingerprints.get(number) == fingerprints.get(current)):
                     row["freshness"] = f"carried: done on v{number}; the text is unchanged in v{current} (only pictures differ)"   # PPY-a2c230
                 elif not row["manual"] and row["evidence"] == DONE:   # the records prove this step for the current version itself (a passing copy-edit check)
                     row["freshness"] = f"current (recorded against {recorded}; the records prove it for v{current})"

@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
 from papyrus_content.story_address import SiteAddresses, from_environment as site_addresses
+from papyrus_content.bundled_settings import load_bundled_environment
 
 from . import addresses, rate, tokens
 from .confirmation import build_confirmation
@@ -34,6 +35,8 @@ from .panel import PANEL_ACTIONS
 from .keys import Keys, load_keys
 from .mailer import Mailer
 from .store import Conflict, Store, append_history, iso, membership_row, profile_key
+
+load_bundled_environment()  # the site's settings travel in the bundle, not the 4 KB Lambda environment (bundled_settings.py)
 
 Response = dict[str, Any]
 

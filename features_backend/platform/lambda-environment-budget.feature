@@ -45,3 +45,13 @@ Feature: A site finds out at synth, not at deploy, that a function's environment
     When its stack is synthesized with the environment budget check
     Then the synth fails before anything is deployed
     And the error names the variable the override set
+
+  Scenario: A site whose URL settings are large still fits, and the newsletter function reads the same settings
+    # Shipped's deploy of Papyrus 6.18.0 failed the synth check at about 3,629 bytes: the newsletter function held the site's urls block (SITE_URLS_JSON, 1,050 bytes),
+    # its lists (LISTS_JSON, 893) and its theme (THEME_JSON, 553). Those variables of any size now travel in the function's bundle as papyrus_environment.json,
+    # with the same names and the same text, and the function loads them into its environment at start.
+    Given a newsletter site with 200 URL types in its urls settings
+    When the newsletter function's environment and bundle are made
+    Then the environment holds names and ids only and is under the environment budget
+    And the settings as variables would have been over Lambda's 4,096-byte limit
+    And the function loads the bundle and reads the same urls, lists and theme

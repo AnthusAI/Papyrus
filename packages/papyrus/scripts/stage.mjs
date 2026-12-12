@@ -140,6 +140,8 @@ compileList.push("lib/tenant-knowledge-keys.ts", "lib/tenant-keys.ts");
 compileList.push("amplify/functions/shared/tenant-context.ts");
 // announcements/resource.ts and the notifications plugin read the pinned Caducus requirement from the one constant (PPY-dc0ae8).
 compileList.push("amplify/functions/shared/caducus-requirement.ts");
+// the newsletter and notifications plugins put their large settings in the function bundle with the one builder (bundled-environment.ts), not in the 4 KB Lambda environment.
+compileList.push("amplify/functions/shared/bundled-environment.ts");
 // category-action's Story-source role route repeats the editor/admin check with the one staff-group list (story-reference-role.ts).
 compileList.push("lib/staff-groups.ts");
 // model-attachment-upload/rules.ts takes the one picture size limit from lib/images/picture-limits.ts (PPY-99b0d1).

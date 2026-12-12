@@ -43,6 +43,9 @@ class Backend:
     def list_records(self, model):
         raise AssertionError(f"the {model} table was listed")
 
+    def reference_null_typed_fields(self, index, key, fields):
+        return {}   # nothing here is stored as the NULL type
+
     def get_record(self, model, record_id):
         row = self.rows.get(record_id)
         return dict(row) if row else None

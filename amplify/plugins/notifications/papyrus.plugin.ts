@@ -24,6 +24,7 @@ import { X_ENDPOINTS, announcementsParameterPrefix } from "../../functions/annou
 import { ANNOUNCEMENTS_TIMEOUT_SECONDS } from "../../functions/announcements/resource";
 import { wireSpendLedger } from "../../functions/announcements/spend-ledger-wire";
 import { siteUrlsEnvironment } from "../../publication/site-urls";
+import { bundledEnvironmentFile } from "../../functions/shared/bundled-environment";
 
 export { resolveNotificationsConfig };
 export type { NotificationsConfig };
@@ -104,7 +105,7 @@ export function notificationsSesResources(stack: Stack, config: Pick<Notificatio
   ];
 }
 
-/** What the functions read from their environment. Lists carry only what they need to decide whether a story is covered. */
+/** What the functions read from their environment: names and ids. The structured settings are in `notificationsBundledEnvironment`. */
 export function notificationsEnvironment(config: NotificationsConfig, names: { table: string; operators: string; key: string }): Record<string, string> {
   return {
     TABLE_NAME: names.table,
@@ -116,13 +117,19 @@ export function notificationsEnvironment(config: NotificationsConfig, names: { t
     FROM_ADDRESS: config.fromAddress,
     FROM_NAME: config.fromName,
     CONFIGURATION_SET: config.configurationSet,
-    ...siteUrlsEnvironment(config.siteUrls),
-    LISTS_JSON: JSON.stringify(config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, rule: list.rule, approval: list.approval, kind: list.kind, family: list.family, cadence: list.cadence, sendAt: list.sendAt, timeZone: list.timeZone }))),
-    THEME_JSON: JSON.stringify(config.theme),
     CONSENT: config.consent,
     CONFIRM_WINDOW_SECONDS: String(config.confirmWindowHours * 3600),
     METRIC_NAMESPACE: `Caducus/papyrus-${config.siteId}`,
     ...(config.legacyNewsletterLinks ? { LEGACY_NEWSLETTER_KEY_PARAMETER: legacyNewsletterKeyParameterName(config.siteId) } : {}),
+  };
+}
+
+/** The variables of unbounded size (the site's `urls`, the lists, the theme), delivered in the function bundle (`papyrus_environment.json`) and loaded into the environment at start. */
+export function notificationsBundledEnvironment(config: NotificationsConfig): Record<string, string> {
+  return {
+    ...siteUrlsEnvironment(config.siteUrls),
+    LISTS_JSON: JSON.stringify(config.lists.map((list) => ({ id: list.id, name: list.name, description: list.description, rule: list.rule, approval: list.approval, kind: list.kind, family: list.family, cadence: list.cadence, sendAt: list.sendAt, timeZone: list.timeZone }))),
+    THEME_JSON: JSON.stringify(config.theme),
   };
 }
 
@@ -190,6 +197,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
           requirements: NOTIFICATIONS_REQUIREMENTS,
           noDeps: true,
           checkoutExtras: (outputDir) => installRequirements(path.join(functionDirectory, "function", "requirements.txt"), outputDir),
+          siteFiles: [bundledEnvironmentFile(notificationsBundledEnvironment(config))!],
         },
         [
           "bash",
