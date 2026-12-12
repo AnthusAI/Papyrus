@@ -27,6 +27,14 @@ FINAL = frozenset({"success", "failure", "error"})
 DESCRIPTION_LIMIT = 140
 
 
+class NotFound(Exception):
+    """GitHub answered 404."""
+
+
+class Conflict(Exception):
+    """GitHub answered 422: the ref exists, or the update is not a fast-forward of what is there."""
+
+
 class GitHub:
     """The few GitHub calls the queue and the worker make, through the `gh` CLI and the login already on this machine. Tests replace it with a fake."""
 
@@ -34,7 +42,15 @@ class GitHub:
         self.repo = repo
 
     def _run(self, args: list[str]) -> str:
-        return subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True).stdout
+        done = subprocess.run(["gh", "api", *args], capture_output=True, text=True)
+        if done.returncode != 0:
+            message = done.stderr + done.stdout
+            if "HTTP 404" in message:
+                raise NotFound(message.strip())
+            if "HTTP 422" in message:
+                raise Conflict(message.strip())
+            raise subprocess.CalledProcessError(done.returncode, ["gh", "api", *args], done.stdout, done.stderr)
+        return done.stdout
 
     def get(self, path: str):
         return json.loads(self._run([f"repos/{self.repo}/{path}"]))
@@ -53,7 +69,8 @@ class GitHub:
     def send(self, method: str, path: str, **fields):
         args = ["-X", method, f"repos/{self.repo}/{path}"]
         for key, value in fields.items():
-            args += ["-f", f"{key}={value}"]
+            for item in (value if isinstance(value, list) else [value]):
+                args += ["-f", f"{key}{'[]' if isinstance(value, list) else ''}={item}"]
         out = self._run(args)
         return json.loads(out) if out.strip() else {}
 
