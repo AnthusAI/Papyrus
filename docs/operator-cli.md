@@ -532,6 +532,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories rating confirm <id> [--stars N]` | Make a Story's suggested stars your rating. | editorial | MCP and CLI |
 | `papyrus stories raise-rating-review --day VALUE [--input-file VALUE] [--dry-run]` | Raise the day's one review of suggested ratings. | cli | CLI only |
 | `papyrus stories backfill-reference-links --site VALUE [--json] [--dry-run] [--role consulted|cited|based_on]` | Link each Story to the References it used (operator backfill). | operator | CLI only |
+| `papyrus stories link-references --file VALUE [--json] [--dry-run]` | Link Stories to References in bulk, from the operator lane. | operator | CLI only |
 <!-- /generated:commands:stories -->
 
 ### assignments

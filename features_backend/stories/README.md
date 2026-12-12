@@ -15,6 +15,7 @@ This group covers what a Story is, what types it can have, and how it is created
 - [A Story's deck is always the dek of its front matter](item-deck.feature)
 - [A Story based on a Reference is linked to it and written in our own words](story-from-reference.feature)
 - [A source that already has a Story is not given a second one](story-from-source-dedupe.feature)
+- [An operator links Stories to their References in bulk, with the declared provenance](story-references-link-in-bulk.feature)
 - [A Story made with a Reference keeps the link and says when it could not be made](story-create-with-assignment.feature)
 - [An editor deletes an unpublished Story with a record of why](story-delete.feature)
 
