@@ -1312,6 +1312,20 @@ def agent_request_story_publish_action(arguments: dict, identity: dict, *, clien
                                lineage=lineage, expected=expected, actor=who.actor, single_publication=current_tenant_context().single_publication)
 
 
+def _stale_story_message(client, lineage: str, expected: str, found: dict | None) -> str:
+    """What an agent needs to recover from a refused save: the version it expected, the Story's working version now, and the command that reads it again."""
+    from papyrus_content.story_reporting import current_story_version
+
+    try:
+        actual = current_story_version(client, lineage)["id"]
+    except Exception:
+        actual = None
+    why = "that version belongs to another Story" if found and found.get("lineageId") != lineage else "no such version" if not found else f"that version is {found.get('versionState') or 'not the working version'}"
+    now = f"the Story's current version is {actual}" if actual else "the Story's current version could not be read"
+    return (f"stale_version: Expected {expected} to be the Story's current version, but {now} ({why}). "
+            f"Run `papyrus stories show {lineage}` to read it again, then retry with --version-id {actual or 'the id it shows'}.")
+
+
 def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=None, dynamodb=None) -> dict:
     """One signed-in editor's agent saves one immutable, conditionally-current draft."""
     from papyrus_content.mcp_story_transaction import persist_agent_story_version
@@ -1326,8 +1340,9 @@ def agent_save_story_draft_action(arguments: dict, identity: dict, *, client=Non
     if client is None:
         client, _ = create_authoring_client()
     current = client.get_record("Item", expected)
-    if not current or current.get("lineageId") != lineage or current.get("versionState") != "current" or not current.get("updatedAt"):
-        raise ValueError("stale_version: The Story changed; reload it before saving.")
+    # A Story created and never saved has only its first version, written as "draft"; that row is its working record until the first save (the transaction below accepts both).
+    if not current or current.get("lineageId") != lineage or current.get("versionState") not in ("current", "draft") or not current.get("updatedAt"):
+        raise ValueError(_stale_story_message(client, lineage, expected, current))
     if front is None:
         metadata = current.get("metadata") or {}
         if isinstance(metadata, str): metadata = json.loads(metadata)

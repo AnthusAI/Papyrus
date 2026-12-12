@@ -47,14 +47,9 @@ class StaffStoryCommands:
     # --- Write & Edit --------------------------------------------------------------------------------------------------------------------------
     def _checked_type(self, value):
         """The ``--type`` of a command, checked against the site's own list of Story types where this process can read it (a checkout's ``projection.json``)."""
-        from .story_types import checked_story_type
+        from .command_runner import checked_type_argument
 
-        if value is None:
-            return None
-        try:
-            return checked_story_type(value)
-        except ValueError as error:
-            raise _tools().InvalidArgument(str(error), field="type") from None
+        return checked_type_argument(value)
 
     def story_create(self, principal, *, title, type=None, section=None, stage=None, summary=None, reference=None, withAssignment=False) -> dict:
         type = self._checked_type(type)

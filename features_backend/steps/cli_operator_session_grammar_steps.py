@@ -111,4 +111,5 @@ def tool_answers(context, number):
 def command_line_prints(context):
     out = io.StringIO()
     status = grammar_cli.run(["figures", "design", "show"], client=object(), out=out, err=io.StringIO())
-    assert status == 0 and out.getvalue().splitlines() == design_system_cli.show_lines(context.design_info), out.getvalue()
+    lines = [line for line in out.getvalue().splitlines() if not line.startswith("hint\t")]   # what to do next follows as hint lines
+    assert status == 0 and lines == design_system_cli.show_lines(context.design_info), out.getvalue()

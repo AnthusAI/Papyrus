@@ -735,6 +735,7 @@ RULE_WORDS = (("types", "storyTypes"), ("sections", "sections"), ("min-stars", "
 SETTINGS = record({
     "mode": choice("off", "dry_run", "on"), "rules": many(RULE, "The announcement rules, in order. A Story is announced when any rule matches; each rule has its own bar for the Story types it names."),
     "requireReviewedSource": flag("On: an Announcement is made only for a Story a person has reviewed on its current version. One setting for the whole site, not a rule."),
+    "requireNativeImage": flag("On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, or is not sent. Off by default."),
     "budget": {"type": ["number", "null"], "description": "Dollars for each X billing cycle. No default."}, "billingCycleDay": {"type": ["integer", "null"]},
     "prices": {"type": "object", "description": "X's price list: createPost, createPostWithUrl, deletePost, readPost in dollars, and asOf, the date it was copied."},
     "labelConfirmed": flag(), "spacing": {"type": "object", "description": "Minutes between posts on each channel account, by <channel>#<account>. Empty: no spacing."},
@@ -755,6 +756,8 @@ _SETTINGS_CHANGES = {
     "removeRules": many(whole("A rule's number, from 1, as `settings show` lists them."), "Rules to remove, by number."),
     "requireReviewedSource": flag("On: an Announcement is made only for a Story a person has reviewed on its current version (its review step done by a person, or by an agent "
                                   "on a person's recorded instruction). Off by default. One setting for the whole site."),
+    "requireNativeImage": flag("On: each automatic single-Story X post carries the Story's verified cover as an uploaded picture, and is not sent without it (no text-only post). "
+                               "Refused until the connected X account has the permission to upload media and the prices hold a mediaUpload price. Off by default."),
     "budget": text("Dollars for each X billing cycle, such as 10.00. No default."), "billingCycleDay": whole("The day of the month your X billing cycle starts."),
     "prices": {"type": "object", "description": "X's price list in dollars: createPost, createPostWithUrl, deletePost, readPost, and asOf (YYYY-MM-DD, the date you copied it)."},
     "labelConfirmed": flag("The account shows X's Automated label, managed by a person's account."),
@@ -810,11 +813,11 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         agent_rung=PERSON_ONLY, agent_refusal="blocked",
     ),
     Operation(
-        "announcements_settings_check", ("settings", "check"), "Check a settings change and show the settings as they would be, saving nothing: the same checks as `settings set`, the same refusals.", "read",
+        "announcements_settings_check", ("settings", "check"), "Check a settings change and show the settings as they would be, saving nothing: the same checks as `settings update`, the same refusals.", "read",
         obj(_SETTINGS_CHANGES), record({"settings": SETTINGS}, ("settings",)), ("settings_refused",),
         (Example({"addRules": [{"storyTypes": ["post"], "minStars": 4}]}, {"settings": _EX_SETTINGS}),), group="announcements",
         pairs=_RULE_PAIRS, document_flags=(("rules", "--rules-file"),), flags=(("removeRules", "remove-rule"),),
-        notes="What `settings set --dry-run` runs. A new rule's `effectiveFrom` shows the time it would take effect if saved now.",
+        notes="What `settings update --dry-run` runs. A new rule's `effectiveFrom` shows the time it would take effect if saved now.",
     ),
     Operation(
         "announcements_account_status", ("budget", "show"), "Show mode, pause, the cycle's spend against the budget, and the connected account.", "read",
@@ -962,7 +965,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
                 "preferredVersion": {"type": ["integer", "null"]}, "versions": many({"type": "object"}), "candidates": many({"type": "object"}), "text": text("The words asked for."),
                 "channel": text("The Delivery's channel."), "state": text("Where the Delivery is: drafted, ready, sending, sent, blocked and so on."),
                 "releaseAt": {"type": ["string", "null"], "description": "When it goes out."}, "lockAt": {"type": ["string", "null"], "description": "When it locks."},
-                "thread": flag("True for an X Delivery whose version is a thread of posts: it is edited with show-thread and save-thread.")},
+                "thread": flag("True for an X Delivery whose version is a thread of posts: it is edited with threads show and threads save-revision.")},
                ("id", "version", "versions", "candidates")), ("not_found",),
         (Example({"delivery": "announcement-1#x#handle#g1"},
                  {"id": "announcement-1#x#handle#g1", "version": 2, "approvedVersion": None, "lockedVersion": None, "lockedAt": None, "preferredVersion": None,
@@ -976,7 +979,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         "announcements_preview", ("deliveries", "preview"), "Show a Delivery's words (or words you have not saved) the way their channel will show them, with the checks that apply to that channel.", "read",
         obj({"delivery": text("The Delivery's id."), "version": whole("Show this saved version; the newest when left out."),
              "text": text("Show these words instead, before they are saved. Nothing is saved."),
-             "posts": many({"type": "object"}, "Show this thread instead, before it is saved: each post is text, kind and picture, as save-thread takes them. For a thread Delivery only. Nothing is saved."), "language": text("The language the words are written in, so rule files for that language are decided.")}, ("delivery",)),
+             "posts": many({"type": "object"}, "Show this thread instead, before it is saved: each post is text, kind and picture, as threads save-revision takes them. For a thread Delivery only. Nothing is saved."), "language": text("The language the words are written in, so rule files for that language are decided.")}, ("delivery",)),
         record({"id": text(), "channel": text(), "version": whole(), "saved": flag("False when the words shown are the ones given, not a saved version."),
                 "rendering": {"type": "object", "description": "How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url."},
                 "checks": many({"type": "object"}, "Each check with its name, passed and problems: length for X and rules for every channel."),
@@ -1027,7 +1030,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         record({"id": text(), "version": whole(), "headVersion": whole("The newest version: the one a save names as replaces."), "link": {"type": ["string", "null"], "description": "The Story's link, in the last post."},
                 "posts": many({"type": "object"}, "Each post: text, kind (lead, illustration, summary or link) and picture (source, sourceDark, alt, caption, or null)."),
                 "illustrations": many({"type": "object"}, "The Story's published illustrations a post may carry: source, sourceDark, alt, caption and usedByPost."),
-                "yaml": text("The document to edit: delivery, version, link, posts and illustrations, as YAML. save-thread reads its posts.")},
+                "yaml": text("The document to edit: delivery, version, link, posts and illustrations, as YAML. threads save-revision reads its posts.")},
                ("id", "version", "headVersion", "posts", "illustrations", "yaml")), ("not_found", "constraint_conflict"),
         (Example({"delivery": "announcement-1#x#handle#g1"},
                  {"id": "announcement-1#x#handle#g1", "version": 2, "headVersion": 2, "link": "https://machines.example/slow-water?utm_source=x&utm_medium=social&utm_campaign=announcement",
@@ -1036,14 +1039,14 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
                   "illustrations": [{"source": "slow-water.png", "sourceDark": None, "alt": "A tide table", "caption": "", "usedByPost": None}],
                   "yaml": "delivery: announcement-1#x#handle#g1\nversion: 2\n"}),),
         group="announcements", positional=("delivery",),
-        notes="Read this before save-thread: a save names the version it replaces. A thread drafted before structured posts is shown the same way, from its words and its recorded plan. A single post is refused: its words are read with list-versions.",
+        notes="Read this before threads save-revision: a save names the version it replaces. A thread drafted before structured posts is shown the same way, from its words and its recorded plan. A single post is refused: its words are read with versions list.",
     ),
     Operation(
         "announcements_thread_save", ("threads", "save-revision"), "Save the whole thread as the Delivery's next version: its posts as given, refused with every problem in words (and nothing saved) when a rule is broken.", "write",
-        obj({"delivery": text("The Delivery's id."), "replaces": whole("The version of the Delivery you read (show-thread). Refused as stale_version, naming the version that replaced it, when the Delivery has moved on."),
+        obj({"delivery": text("The Delivery's id."), "replaces": whole("The version of the Delivery you read (threads show). Refused as stale_version, naming the version that replaced it, when the Delivery has moved on."),
              "posts": many({"type": "object"}, "The whole thread, in order: each post is text, kind (lead, illustration, summary or link) and picture (source, sourceDark, alt, caption, or null for none)."),
-             "version": whole("Ignored: the version the document was read at (use replaces)."), "link": {"type": ["string", "null"], "description": "Ignored: the Story's link, as show-thread prints it."},
-             "illustrations": many({"type": "object"}, "Ignored: the pictures show-thread offers."),
+             "version": whole("Ignored: the version the document was read at (use replaces)."), "link": {"type": ["string", "null"], "description": "Ignored: the Story's link, as threads show prints it."},
+             "illustrations": many({"type": "object"}, "Ignored: the pictures threads show offers."),
              "agent": text("For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)).")}, ("delivery", "replaces", "posts")),
         _DRAFT_RESULT, ("not_found", "stale_version", "locked", "constraint_conflict"),
         (Example({"delivery": "announcement-1#x#handle#g1", "replaces": 2,
@@ -1051,9 +1054,9 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
                             {"text": "Read the full story.\n\nhttps://machines.example/slow-water?utm_source=x&utm_medium=social&utm_campaign=announcement", "kind": "link", "picture": None}]},
                  {"id": "announcement-1#x#handle#g1", "status": "saved", "version": 3, "replaces": 2, "approvedVersion": None, "lockedVersion": None, "posts": 2}),),
         group="announcements", positional=("delivery",), agent_rung="draft",
-        notes="Each save is one new version of the whole thread; lock, edit window, approval and version history are as for save-draft. It is refused, with every problem named and nothing saved, when: there are fewer than two posts; "
+        notes="Each save is one new version of the whole thread; lock, edit window, approval and version history are as for save-revision. It is refused, with every problem named and nothing saved, when: there are fewer than two posts; "
               "the Story's link is anywhere but once in the last post; a picture is not one of the Story's published illustrations, has no alt text (at most 1000 characters) or is used twice; a post is over X's weight. "
-              "The Story's link is its published canonical URL, as show-thread prints it (link), so a thread that carries another link is corrected by saving this one. "
+              "The Story's link is its published canonical URL, as threads show prints it (link), so a thread that carries another link is corrected by saving this one. "
               "Posts may be added, removed and reordered and pictures attached, replaced or removed. The words are derived from the posts. An agent acting for the signed-in person (give agent, its name: recorded as the person via cli (NAME)) "
               "replaces what an agent or threads create wrote and keeps what a person pinned word for word; the thread as it would be saved is the one checked, so a pinned post that breaks a rule refuses the save. "
               "A save against a version that is no longer the newest is refused as stale_version, never dropped. A draft whose Story is already published is ready once it meets every rule, and waits for its review.",
@@ -1061,7 +1064,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "announcements_thread_start", ("threads", "create"), "Write the X thread for a Story before it publishes: the Story's X Delivery as a draft, made by a person or by an agent for them, that goes out when the Story publishes.", "write",
         obj({"story": text("The Story's lineage id."),
-             "posts": many({"type": "object"}, "The whole thread, in order, as for save-thread: text, kind (lead, illustration, summary or link) and picture. Leave it out to start with only the post that carries the Story's link, and write the posts before it."),
+             "posts": many({"type": "object"}, "The whole thread, in order, as for threads save-revision: text, kind (lead, illustration, summary or link) and picture. Leave it out to start with only the post that carries the Story's link, and write the posts before it."),
              "agent": text("For an agent only: its name, recorded with the signed-in person it acts for ({person} via cli (NAME)).")},
             ("story",)),
         record({"id": text("The Delivery's id."), "announcement": text("The Story's one Announcement."), "version": whole(), "state": text("drafted."), "link": text("The Story's link, in the last post."),
@@ -1076,7 +1079,7 @@ REVIEW_OPERATIONS: tuple[Operation, ...] = (
         notes="A signed-in person, or an agent acting for them (give agent, its name: recorded as the person via cli (NAME)); with nobody signed in it is human_required. The agent writes the posts the person asks for; it does not decide whether they go out, which the publication's review does. The thread is the Story's X Delivery (drafted, made by the person) on the Story's one Announcement: "
               "when the Story publishes, the announce agent finds it, drafts nothing for X, and releases it at its send time (set with schedule) under the publication's review, whatever the Story's rating. "
               "An automatic single post that has not gone is replaced by it (superseded, so it can no longer send); a Story already announced on X is refused in words, with the post's address, because a thread would be a second announcement; "
-              "so is a Story whose X announcement was withdrawn, and a Story that already has a thread draft (edit it with show-thread and save-thread). Edit the draft, check it with preview-delivery and set its time with schedule.",
+              "so is a Story whose X announcement was withdrawn, and a Story that already has a thread draft (edit it with threads show and threads save-revision). Edit the draft, check it with deliveries preview and set its time with schedule.",
     ),
     Operation(
         "announcements_schedule", ("schedule",), "Move a Delivery's release to a time, and say which other posts of the account are closer than its post spacing.", "write",
@@ -1421,6 +1424,17 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
         (Example({"story": "story-1", "version": "item-story-1-v2", "review": {"verdict": "approve"}, "model": "gpt-6-luna", "contextHash": "sha256:0f3a"},
                  {"version": "item-story-1-v2", "hold": False, "verdict": "approve"}),),
         positional=("story",), group="stories", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="draft",
+    ),
+    Operation(
+        "stories_record_citation_check", ("record-citation-check",),
+        "Check the answers of a citation check against a Story version and its sources and, when every one holds, record the check on that version and close its fact-check step. It writes the version's metadata and the step only: never a stage change, never publishing.", "write",
+        obj({"story": STORY_LINEAGE, "version": STORY_VERSION, "answers": {"type": "object"}, "authorLabel": AUTHOR_LABEL}, ("story", "answers", "authorLabel")),
+        record({"version": text(), "passed": flag(), "step": text(), "findings": many(record({"scope": text(), "check": text(), "message": text()}))}, ("version", "passed", "findings")),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "answers": {"textDigest": "f6e6cb14", "sources": {}, "passages": []}, "authorLabel": "Ruling fact checker"},
+                 {"version": "item-story-1-v2", "passed": True, "step": "step done", "findings": []}),),
+        positional=("story",), group="stories", command_line="papyrus stories check-facts --record", agent_rung="draft",
+        notes="Code checks that each quoted line is in the source as read, and ties the record to the text by a digest: any later change to the text leaves the step open.",
     ),
     Operation(
         "stories_check_version", ("check-version",), "Run the editorial checks on one saved version of a Story and read the findings.", "read",

@@ -44,6 +44,7 @@ SETTLING_DELIVERY_SECONDS = 960
 SETTLE_EXPIRED = "expired"          # the `settle` of a request that asks the runner to close a run with no outcome, never to run it
 NEW_REFERENCE = "monitor.new_reference"   # what a monitor wake is about, in its wake key
 MANUAL_PREFIX = "MANUAL#"
+STAGE_ROW_PREFIX = "STAGE#"   # a Stage Bot's claim of one (story, stage, version): story_triggers.py
 
 
 @dataclass(frozen=True)
@@ -204,8 +205,11 @@ def plain_numbers(value: Any) -> Any:
 
 def settle_request(row: dict) -> dict:
     """The request that asks the runner to close this row's run as `failed` with the outcome `unknown`: the row's own request and wake key, marked
-    `settle: expired`, so it lands on the same run record and runs nothing."""
-    return {**plain_numbers(row["request"]), "wakeKey": wake_key_of(row), "settle": SETTLE_EXPIRED}
+    `settle: expired`, so it lands on the same run record and runs nothing. A monitor's trigger row has its wake key built from the row, as every start of it
+    does (``wake_key_of``); a run started by hand or by a Stage Bot was started with its own key, which its row's request keeps and a start never builds again."""
+    request = plain_numbers(row["request"])
+    own_key = str(row.get("sk") or "").startswith((MANUAL_PREFIX, STAGE_ROW_PREFIX))
+    return {**request, "wakeKey": request["wakeKey"] if own_key else wake_key_of(row), "settle": SETTLE_EXPIRED}
 
 
 def retry_request(row: dict, gate: Gate) -> dict:

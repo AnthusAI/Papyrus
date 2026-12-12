@@ -709,7 +709,9 @@ def test_the_argv_the_card_sends_parse_in_the_grammar():
             ["references", "reject", "r1", "--version-id=v1", "--revision=t", "--note=No"],
             ["references", "set-rating", "r1", "--version-id=v1", "--revision=t", "--stars=4"],
             ["stories", "set-rating", "s1", "--version-id=v1", "--revision=[\"t\",null]", "--stars=4"],
-            ["today"], ["stories", "list", "--status=draft", "--limit=20"], ["stories", "preview", "show", "s1"]]
+            ["today"], ["stories", "list", "--status=draft", "--limit=20"], ["stories", "preview", "show", "s1"],
+            ["images", "uploads", "create", "--story=s1", "--filename=a.png", "--media-type=image/png", "--bytes=10", "--sha256=ab", "--image-type=cover-illustration"],
+            ["images", "candidates", "create", "--story=s1", "--image-type=cover-illustration", "--upload=u1", "--credit=-starts with a dash", "--licence=CC BY 4.0", "--source-url=https://example.org/a"]]
     for argv in sent:
         parsed = parse_command(argv)
         assert isinstance(parsed, Run), argv
@@ -805,6 +807,7 @@ FIELD_VERB = re.compile(r"^(set|clear)-[a-z]+(-[a-z]+)*$")
 #: A verb outside the closed set is a real domain action no list, show or create says. Add one only with its reason here.
 DOMAIN_VERBS = {
     "adopt": "make a candidate Concept an accepted one: neither create nor approve",
+    "request": "ask a person for a file the agent could not fetch: it reads and writes nothing",
     "apply": "put a chosen picture on a Story: it changes the Story, not the picture",
     "complete": "close a checklist step with a state and a reason: an update that also moves the procedure",
     "confirm": "a person turns an agent's suggestion into the decision",

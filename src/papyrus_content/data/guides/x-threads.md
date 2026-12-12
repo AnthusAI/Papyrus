@@ -108,7 +108,7 @@ The thread is released when the Story publishes, at the time `schedule` gives it
 
 ## Is it available, and what pictures cost
 
-Threads need a deployed Caducus that can post them. The site's X status reports this as the capability `articleThreads`, true only when the deployed Caducus has `THREAD_SUPPORTED`. No `papyrus` command prints it today (neither `settings show` nor `budget show` does); the newsroom's X status does. When it is false, the thread is blocked at the handoff with the words "the installed Caducus release cannot post a thread, so nothing was sent".
+Threads need a deployed Caducus that can post them. The site's X status reports this as the capability `articleThreads`, true only when the deployed Caducus has `THREAD_SUPPORTED`. `papyrus announcements settings show` prints it under `connection.capabilities`, beside `nativeImageUpload`; the newsroom's X status shows the same. When it is false, the thread is blocked at the handoff with the words "the installed Caducus release cannot post a thread, so nothing was sent".
 
 Each picture is a media upload that X charges for. The price is `prices.mediaUpload` in the announcement settings, set by a person with `settings update`. A thread with pictures and no `mediaUpload` price is blocked at the handoff and the answer names the missing price; `deliveries preview` shows the same as `missing`. Save the price with the rest of the price list, which is the whole `prices` record:
 

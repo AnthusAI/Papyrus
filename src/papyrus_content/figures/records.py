@@ -38,6 +38,7 @@ SETTINGS = {
     "requireDarkFigures": "refuse to save a figure that has no dark picture",
     "illustrationRequiredTypes": "the Story types whose checklist needs a stored cover before publishing (a list; articles when unset)",
     "publishRequiresRating": "opt in to requiring an editor's star rating (papyrus stories set-rating) before a Story publishes or republishes (off when unset)",
+    "publishReviewAndRatingTogether": "opt in to one human touchpoint at the publish request: the person's approval confirms the suggested stars as their rating and records their review of readers (off when unset)",
     "requireGuidanceReceipt": "refuse an agent's write that puts a picture on a Story without a receipt for the current picture guidance (off when unset; a person is never refused)",
 }
 NATIVE_TEXT_SUFFIXES = (".md", ".json", ".css", ".html", ".svg", ".txt")   # the text files a native-layout design system keeps; other files are fonts or are left out

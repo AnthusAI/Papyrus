@@ -178,7 +178,7 @@ def test_a_failure_from_the_site_carries_the_commands_usage_line():
 def test_tool_descriptions_stay_within_the_layer_0_budget():
     for tool in list_tools(PRINCIPAL, staff=Recorder()):
         if tool["name"] in ("papyrus", "papyrus_write"):
-            assert len(tool["description"].split()) <= 230, tool["name"]   # each group adds a summary to the description: 200 words fitted the first ten groups, and the four visual and system groups add about 28
+            assert len(tool["description"].split()) <= 245, tool["name"]   # each group adds a summary to the description: 200 words fitted the first ten groups, the four visual and system groups add about 28, and files about 11
     papyrus = next(tool for tool in list_tools(PRINCIPAL, staff=Recorder()) if tool["name"] == "papyrus")
     assert "knowledge (Concepts, sections, doctrine and relations)" in papyrus["description"]
 
@@ -332,5 +332,5 @@ def test_the_write_tools_description_names_only_verbs_that_exist_and_write():
 def test_a_verb_that_names_a_view_names_one_the_registry_serves():
     from .mcp_tools import VIEW_COMMANDS, VIEW_VERBS
 
-    assert {" ".join(path): view for path, view in VIEW_VERBS.items()} == {"stories show": "story", "references show": "reference", "today": "queue", "reviews list": "queue", "stories preview show": "preview"}
+    assert {" ".join(path): view for path, view in VIEW_VERBS.items()} == {"stories show": "story", "references show": "reference", "today": "queue", "reviews list": "queue", "files request": "upload", "stories preview show": "preview"}
     assert set(VIEW_VERBS.values()) == set(VIEW_COMMANDS)

@@ -107,7 +107,7 @@ def _check_native_image_connection(services: Services, proposed: Mapping[str, An
 
 
 def check_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
-    """The settings the changes would make, every rule checked and each rule's ``effectiveFrom`` set as a save would set it; nothing is written (``settings check``, ``settings set --dry-run``)."""
+    """The settings the changes would make, every rule checked and each rule's ``effectiveFrom`` set as a save would set it; nothing is written (``settings check``, ``settings update --dry-run``)."""
     proposed = proposed_settings(services, changes)
     _check_native_image_connection(services, proposed)
     return services.control.settings.checked(proposed, services.control.connection().get("connection") or NOT_CONNECTED)

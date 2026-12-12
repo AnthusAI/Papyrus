@@ -57,6 +57,10 @@ module.exports = {
     require: ["features/step_definitions/mcp-cards.steps.js", "features/step_definitions/mcp-app-queue.steps.js", "features/step_definitions/mcp-app-preview.steps.js"],
     format: ["summary"],
   },
+  mcpUploadWidget: {
+    paths: ["features/mcp/upload-widget.feature"],
+    require: ["features/step_definitions/mcp-upload-widget.steps.js"],
+  },
   mcpTransport: {
     paths: ["features/mcp/streamable-http.feature"],
     require: ["features/step_definitions/mcp-transport.steps.js"],

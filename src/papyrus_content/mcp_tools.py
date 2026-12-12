@@ -168,6 +168,7 @@ VIEW_COMMANDS = {
     "reference": ("references show", "references approve", "references reject", "references set-rating", "stories show"),
     "queue": ("today", "reviews list", "reviews answer", "stories list", "stories show", "references show"),
     "preview": ("stories preview show", "stories show"),
+    "upload": ("images uploads create", "images candidates create"),
 }
 VIEW_VERBS = {verb.path: verb.view for verb in GRAMMAR if verb.view}
 VIEW_COMMAND_WORDS = tuple(dict.fromkeys(words for words_of_view in VIEW_COMMANDS.values() for words in words_of_view))

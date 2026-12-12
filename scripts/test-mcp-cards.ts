@@ -5,6 +5,7 @@ import * as story from "../lib/mcp/views/story";
 import * as reference from "../lib/mcp/views/reference";
 import * as queue from "../lib/mcp/views/queue";
 import * as preview from "../lib/mcp/views/preview";
+import * as upload from "../lib/mcp/views/upload";
 
 const resources = listMcpAppResources();
 assert.equal(resources.length, 1);
@@ -16,7 +17,11 @@ for (const resource of resources) {
   assert.equal((result.contents[0]._meta.ui as Record<string, unknown>).preferredDisplayMode, undefined, "every view opens inline; the expand button is the way to the side panel");
   assert.match(result.contents[0].text, /ui\/initialize/);
   assert.match(result.contents[0].text, /textContent/);
-  assert.doesNotMatch(result.contents[0].text, /localStorage|Authorization|Bearer|fetch\(/);
+  assert.doesNotMatch(result.contents[0].text, /localStorage|Authorization|Bearer/);
+  // The app makes exactly one network request: the PUT of a picture to the address the site's upload slot answered with (PPY-c08b0b). No other fetch, no other way out.
+  assert.equal(result.contents[0].text.match(/fetch\(/g)?.length, 1);
+  assert.match(result.contents[0].text, /fetch\(slot\.uploadUrl,\{method:'PUT',headers:slot\.requiredHeaders,body:state\.file\}\)/);
+  assert.doesNotMatch(result.contents[0].text, /XMLHttpRequest|sendBeacon|WebSocket|EventSource|importScripts|<script src|<link |<img |<iframe/);
 }
 assert.throws(() => readMcpAppResource("ui://unknown"));
 assert.throws(() => readMcpAppResource("ui://papyrus/card"), "the old card resource is gone");
@@ -39,14 +44,14 @@ assert.match(html, /availableDisplayModes:\['inline','fullscreen'\]/);
 assert.match(html, /ui\/request-display-mode/);
 assert.match(html, /ui\/update-model-context/);
 // Every view is registered in the app under the name its module gives, and exports the commands it may send as grammar words.
-for (const view of [story, reference, queue, preview]) {
+for (const view of [story, reference, queue, upload, preview]) {
   assert.match(html, new RegExp(`views\\.${view.viewName} = `));
   assert.ok(view.commands.length > 0 && view.commands.every(words => /^[a-z]+( [a-z-]+)*$/.test(words)), view.viewName);
 }
 // The server offers each view the commands the view exports (src/papyrus_content/mcp_tools.py VIEW_COMMANDS); features_backend/mcp/mcp-views.feature checks the same against the grammar.
 const serverSource = readFileSync(new URL("../src/papyrus_content/mcp_tools.py", import.meta.url), "utf8");
 const offered = Object.fromEntries([...serverSource.matchAll(/^    "([a-z]+)": \(((?:"[^"]+",? ?)+)\),$/gm)].map(([, name, words]) => [name, [...words.matchAll(/"([^"]+)"/g)].map(word => word[1])]));
-for (const view of [story, reference, queue, preview]) assert.deepEqual(offered[view.viewName], [...view.commands], `the server offers the ${view.viewName} view what it exports`);
+for (const view of [story, reference, queue, upload, preview]) assert.deepEqual(offered[view.viewName], [...view.commands], `the server offers the ${view.viewName} view what it exports`);
 // The preview draws the site's own layout: its resource lists the site's public origin and the picture preview host to load from, connects nowhere and frames nothing.
 const siteOrigin = "https://news.example", pictureHost = "https://bucket.s3.us-east-1.amazonaws.com";
 const previewResource = readMcpAppResource(resources[0].uri, { previewDomains: [siteOrigin, pictureHost, siteOrigin] }).contents[0]._meta.ui as Record<string, any>;
