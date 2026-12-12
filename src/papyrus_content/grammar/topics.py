@@ -18,11 +18,13 @@ VERBS: tuple[Verb, ...] = (
     Verb("topics:list", "topics", "list", "Read", "List an analysis's topics with counts, direction and examples.",
          "Read one analysis: with --run RUN, or the latest finished run for exactly the same scope flags as `topics model` (--section, --period or --from and --to, --sample, --seed); with none it says there is "
          "none and how to start one. Each topic has a label, keywords, a count and share of the sample (every count says it is of the sample, the fraction and the scope total), a direction (rising, with "
-         "the window found and its corrected significance, or none) and its representative References. A run where most documents fall in no topic ends 'not enough to cluster' with its counts.",
+         "the window found and its corrected significance, or none) and its representative References. --uncovered lists only the topics none of whose sampled References is linked to a Story (any stage, a spiked one included), "
+         "read through the links for those References only. A run where most documents fall in no topic ends 'not enough to cluster' with its counts.",
          ("papyrus topics list --run topics-0123456789abcdef", "papyrus topics list --section security --period quarter"),
          flags={"fromDay": "from", "toDay": "to"}),
     Verb("topics:show", "topics", "show", "Read", "Show one topic: keywords, trend window and example References.",
-         "Show one topic of an analysis, chosen like `topics list` (--run, or the same scope flags), with its trend window and its representative References. The member list is `topics members`.",
+         "Show one topic of an analysis, chosen like `topics list` (--run, or the same scope flags), with its trend window, its representative References, the Stories linked to its members (with stage, status and link roles) and, for a covered topic, "
+         "the members whose source date is after the Story's last version (new evidence). The member list is `topics members`.",
          ("papyrus topics show 3 --run topics-0123456789abcdef",), positionals=(RID,), flags={"fromDay": "from", "toDay": "to"}),
     Verb("topics:members", "topics", "members", "Read", "List the sampled References that belong to one topic.",
          f"List the sampled References of one topic, oldest source date first, chosen like `topics list`. {PAGE_HELP}",

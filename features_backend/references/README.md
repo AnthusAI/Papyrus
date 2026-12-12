@@ -98,6 +98,7 @@ Index-only reads, audits and the mail domain checks for email intake.
 - [References are read by Section and source date](topic-scope-index.feature)
 - [Choose the scope: Section or publication, period, sample](topic-scope-dry-run.feature)
 - [Topic analysis for a chosen Section and period](topic-analysis.feature)
+- [Topics joined to Stories](topics-joined-to-stories.feature)
 - [Audit the relevance model against editors' decisions](references-audit.feature)
 - [A sending domain publishes its DKIM records from Git](dkim-records.feature)
 - [Every sending domain publishes DMARC](dmarc-report-record.feature)

@@ -185,7 +185,25 @@ def approval_waiting(facts: Facts) -> dict | None:
     return {"request": found["reviewRequestId"], "outcome": outcome}
 
 
+def uncovered_topic_shown(facts: Facts) -> dict | None:
+    """``topics show`` found a topic with no linked Story: its label, so the hint can start an idea from it."""
+    topic = facts.result.get("topic") if isinstance(facts.result, dict) else None
+    if isinstance(topic, dict) and topic.get("covered") is False and topic.get("label"):
+        first = (topic.get("representatives") or [{}])[0].get("lineageId")
+        return {"label": topic["label"], "reference": first} if first else None
+    return None
+
+
+def topic_has_new_evidence(facts: Facts) -> dict | None:
+    """``topics show`` found members that arrived after a linked Story's last version: the Story and the first such Reference, to link."""
+    topic = facts.result.get("topic") if isinstance(facts.result, dict) else None
+    evidence = (topic or {}).get("newEvidence") if isinstance(topic, dict) else None
+    return {"story": evidence[0]["storyLineageId"], "reference": evidence[0]["referenceLineageId"]} if evidence else None
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "uncovered_topic_shown": uncovered_topic_shown,
+    "topic_has_new_evidence": topic_has_new_evidence,
     "approval_waiting": approval_waiting,
     "design_system_shown": design_system_shown,
     "design_guide_not_shown": design_guide_not_shown,

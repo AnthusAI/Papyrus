@@ -1095,7 +1095,7 @@ Topic analyses of the References, by Section and period.
 | Command | What it does | Lane | Where |
 | --- | --- | --- | --- |
 | `papyrus topics model [--section VALUE] [--period week|month|quarter|year] [--from VALUE] [--to VALUE] [--sample N] [--seed VALUE] [--dry-run]` | Start a topic analysis of a scope and period, or preview it. | editorial | MCP and CLI |
-| `papyrus topics list [--run VALUE] [--section VALUE] [--period week|month|quarter|year] [--from VALUE] [--to VALUE] [--sample N] [--seed VALUE]` | List an analysis's topics with counts, direction and examples. | editorial | MCP and CLI |
+| `papyrus topics list [--run VALUE] [--section VALUE] [--period week|month|quarter|year] [--from VALUE] [--to VALUE] [--sample N] [--seed VALUE] [--uncovered]` | List an analysis's topics with counts, direction and examples. | editorial | MCP and CLI |
 | `papyrus topics show <id> [--run VALUE] [--section VALUE] [--period week|month|quarter|year] [--from VALUE] [--to VALUE] [--sample N] [--seed VALUE]` | Show one topic: keywords, trend window and example References. | editorial | MCP and CLI |
 | `papyrus topics members <id> [--run VALUE] [--section VALUE] [--period week|month|quarter|year] [--from VALUE] [--to VALUE] [--sample N] [--seed VALUE] [--limit N] [--next-token VALUE]` | List the sampled References that belong to one topic. | editorial | MCP and CLI |
 | `papyrus topics fit --run VALUE` | Fit a recorded topic analysis by hand. | operator | CLI only |

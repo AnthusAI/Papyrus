@@ -109,7 +109,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("knowledge", "concepts-show", STAFF, "knowledge_concept_show", {"id": STRING}),
     _command("topics", "model", STAFF, "topics_model", {}, {"section": STRING, "period": {"type": "string", "enum": ["week", "month", "quarter", "year"]}, "fromDay": STRING, "toDay": STRING,
                                                             "sample": {"type": "integer", "minimum": 1}, "seed": STRING, "dryRun": {"type": "boolean"}}),
-    _command("topics", "list", STAFF, "topics_list", {}, _TOPIC_SCOPE),
+    _command("topics", "list", STAFF, "topics_list", {}, {**_TOPIC_SCOPE, "uncovered": {"type": "boolean"}}),
     _command("topics", "show", STAFF, "topics_show", {"id": STRING}, _TOPIC_SCOPE),
     _command("topics", "members", STAFF, "topics_members", {"id": STRING}, {**_TOPIC_SCOPE, **PAGE}),
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),

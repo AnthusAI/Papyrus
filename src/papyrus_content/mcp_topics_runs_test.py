@@ -11,7 +11,7 @@ PRINCIPAL = Principal(kind="user", subject="editor-1", is_agent=True)
 
 class Tools(StaffTopics):
     groups = frozenset({"editor"})
-    client = object()
+    client = type("Client", (), {"index_many": lambda self, index, keys, limit=100: {key: [] for key in keys}})()
     search_document_not_wired = False
 
     def __init__(self, bucket):

@@ -602,6 +602,12 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
         "partitionType": "ID",
         "fields": ITEM_FIELDS,
     },
+    "itemVersionsLightByLineage": {   # a Story's versions without their text (PPY-1d205c: the stage, status and when it last changed)
+        "field": "listItemsByLineageAndVersion",
+        "partitionKey": "lineageId",
+        "partitionType": "ID",
+        "fields": "id lineageId versionNumber versionState stage status title headline versionCreatedAt updatedAt",
+    },
     "itemScheduleByLineage": {
         "field": "listItemsByLineageAndVersion",
         "partitionKey": "lineageId",

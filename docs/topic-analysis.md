@@ -11,3 +11,11 @@
 - **Stale vectors.** The fit drops documents with no vector or no text and records how many; a summary that is stale against its current Message is not yet checked (`staleChecked: false` on the run, per the decision on PPY-5e07e7).
 
 Spec: `features_backend/references/topic-analysis.feature`.
+
+## Topics joined to Stories (PPY-1d205c)
+
+`topics show` lists, for a topic, the Stories linked to its member References (a Story consulting, citing or built on a Reference: the `uses_evidence` links `story_reporting.link_reference_to_story` writes), each with its stage, status, link roles and when it last changed, and `covered`. `topics list --uncovered` lists the topics none of whose sampled References has a linked Story. A Story of any stage counts, a spiked one included. For a covered topic `newEvidence` lists the members whose source date is after the day the linked Story last changed and that the Story does not link yet (a member's arrival in the newsroom is not stored in the analysis, so the source date stands in). The hints point from an uncovered topic to `stories create --reference` and from new evidence to `stories references link`.
+
+It reads the links by the relation index on the Reference (25 keys to a request) for the topic's members only, then the linked Stories' versions without their text: reads grow with the members, never with the site. No model call, no new record. It complements the documents option (PPY-f1847d): the link join says which Stories editors tied to the evidence, not what the Stories are about.
+
+Spec: `features_backend/references/topics-joined-to-stories.feature`.
