@@ -535,7 +535,7 @@ HEAD_INDEX_ROW_FIELDS = "id tenantId lineageId versionNumber versionState versio
 ITEM_DECK_ROW_FIELDS = "id tenantId lineageId versionNumber versionState type updatedAt deck metadata"
 ITEM_LANGUAGE_ROW_FIELDS = "id tenantId lineageId versionNumber versionState type updatedAt language languageGroupId"
 
-LIST_STORY_ROW_FIELDS = ("id tenantId lineageId versionNumber versionState type stage status section slug title headline deck language sourceLineageId "
+LIST_STORY_ROW_FIELDS = ("id tenantId lineageId versionNumber versionState type stage status section slug title headline deck language languageGroupId sourceLineageId "
                          "starRating starRevision starRatedBy updatedAt publishedAt")
 LIST_REFERENCE_ROW_FIELDS = ("id tenantId lineageId versionNumber versionState corpusId title sourceUri medium curationStatus curationSectionId starRating starRatedBy "
                              "feedArrivalAt createdAt predictedAcceptProbability predictionDecidedAt sourcePublishedAt captureState cardSummary updatedAt")
@@ -1464,9 +1464,9 @@ class PapyrusGraphQLAuthoringClient:
                     resolved[record_id] = tenant_row_with_bare_record_id(model_name, self.tenant_id, row)
         return resolved
 
-    def index_many(self, index_name: str, key_values: list[str], *, limit: int = 100) -> dict[str, list[dict[str, Any]]]:
+    def index_many(self, index_name: str, key_values: list[str], *, limit: int = 100, fields: str | None = None) -> dict[str, list[dict[str, Any]]]:
         """`list_by_index` for many partition keys with the same rows for each (`{key: rows}`), 25 keys to one request. A key with more
-        than one page is finished on its own, so every key's list is complete."""
+        than one page is finished on its own, so every key's list is complete. ``fields`` asks for fewer fields than the index definition names."""
         unique_keys = [key for key in dict.fromkeys(key_values) if key]
         scoped_name = tenant_scoped_index(self.tenant_id, index_name, "")[0]   # the tenant's own index may be a different one
         definition = INDEX_DEFINITIONS[scoped_name]
@@ -1475,21 +1475,21 @@ class PapyrusGraphQLAuthoringClient:
         for offset in range(0, len(unique_keys), ALIAS_BATCH_SIZE):
             chunk = unique_keys[offset:offset + ALIAS_BATCH_SIZE]
             scoped = [tenant_scoped_index(self.tenant_id, index_name, key)[1] for key in chunk]
-            query = _aliased_index_query(definition["field"], definition["partitionKey"], partition_type, definition["fields"], len(chunk), limit)
+            query = _aliased_index_query(definition["field"], definition["partitionKey"], partition_type, fields or definition["fields"], len(chunk), limit)
             result = self.graphql(query, {f"k{index}": value for index, value in enumerate(scoped)})
             for index, key in enumerate(chunk):
                 connection = result.get(f"r{index}") or {}
                 rows = [entry for entry in connection.get("items") or [] if entry]
                 token = connection.get("nextToken")
                 if token:
-                    rows.extend(self._index_pages_after(index_name, key, token, limit=limit))
+                    rows.extend(self._index_pages_after(index_name, key, token, limit=limit, fields=fields))
                 results[key] = rows
         return results
 
-    def _index_pages_after(self, index_name: str, key_value: str, next_token: str, *, limit: int) -> list[dict[str, Any]]:
+    def _index_pages_after(self, index_name: str, key_value: str, next_token: str, *, limit: int, fields: str | None = None) -> list[dict[str, Any]]:
         index_name, key_value = tenant_scoped_index(self.tenant_id, index_name, key_value)
         definition = INDEX_DEFINITIONS[index_name]
-        query = _index_query(definition["field"], definition["partitionKey"], definition["fields"], definition.get("partitionType", "String"))
+        query = _index_query(definition["field"], definition["partitionKey"], fields or definition["fields"], definition.get("partitionType", "String"))
         rows: list[dict[str, Any]] = []
         while next_token:
             result = self.graphql(query, {definition["partitionKey"]: key_value, "limit": limit, "nextToken": next_token})

@@ -11,12 +11,15 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 from .content_item_lifecycle import is_story_item_type
+from .item_language import translation_original
 from .item_stars import item_stars
 from .search_document import query as search_query
 
 SEARCH_POINTER = "Ranked or multi-field discovery is `search`."
 STORY_LIST_HELP = ("Newest change first. Name nothing for every current Story, --stage for the Stories in one stage, or --type with --status for one kind of Story in one "
-                   "status (article#published, post#draft), newest published first. " + SEARCH_POINTER)
+                   "status (article#published, post#draft), newest published first. A Story told in several languages is one row, its original, with a translations list "
+                   "(language, stage, status, last change) for each language version, as the newsroom board shows it; --include-translations lists every language version as a row "
+                   "of its own and adds no translations list. " + SEARCH_POINTER)
 REFERENCE_LIST_HELP = ("Newest arrival first. Name nothing for every Reference, --status for the References in one status (newest change first), or --sort prediction for "
                        "the pending References the Cyclotron thinks likeliest to be accepted first. --since keeps the newer ones (not with --sort prediction). " + SEARCH_POINTER)
 STORY_INDEX_NAMES = ("itemsByVersionStateForList", "itemsByStageForList", "itemsByTypeStatusForList")
@@ -72,13 +75,41 @@ def _page(client: Any, index_name: str, key_value: str, keep: Callable[[Mapping[
             return kept, next_token
 
 
-def _story_is_listed(client: Any):
+def _story_is_listed(client: Any, *, include_translations: bool = False):
+    """Rows of current Stories of this site. A localization (a row whose language group is another lineage than its own, read from the row and never from its id) is
+    left out unless ``include_translations``: a Story told in several languages is one row, its original (the group's own lineage)."""
     tenant = getattr(client, "tenant_id", None)
-    return lambda row: (row.get("versionState") in (None, "current") and is_story_item_type(row.get("type")) and (not tenant or row.get("tenantId") in (None, tenant)))
+    return lambda row: (row.get("versionState") in (None, "current") and is_story_item_type(row.get("type")) and (not tenant or row.get("tenantId") in (None, tenant))
+                        and (include_translations or translation_original(row, tenant) is None))
+
+
+#: The fields of a localization's rows that a list needs: the language and where its newest version stands, never the text.
+LOCALIZATION_FIELDS = "id lineageId versionNumber versionState language languageGroupId stage status syncState updatedAt"
+
+
+def localizations_of(client: Any, original_lineage_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+    """The localizations of each original, in batched reads of the language-group index (25 groups to one request, never one request for each Story).
+
+    The partition holds every saved version of every member of the group, so each language is its newest version that is not superseded; the original's own rows
+    are left out. Ordered by language."""
+    groups = client.index_many("itemsByLanguageGroup", original_lineage_ids, fields=LOCALIZATION_FIELDS)
+    found: dict[str, list[dict[str, Any]]] = {}
+    for lineage in original_lineage_ids:
+        newest: dict[str, dict[str, Any]] = {}
+        for row in groups.get(lineage, []):
+            if row.get("versionState") == "superseded" or not row.get("language") or row.get("lineageId") == lineage:
+                continue
+            kept = newest.get(row["lineageId"])
+            if kept is None or int(row.get("versionNumber") or 0) > int(kept.get("versionNumber") or 0):
+                newest[row["lineageId"]] = row
+        found[lineage] = [{"language": row["language"], "lineageId": row["lineageId"], "versionNumber": row.get("versionNumber"), "stage": row.get("stage"),
+                           "status": row.get("status"), "syncState": row.get("syncState"), "updatedAt": row.get("updatedAt")}
+                          for row in sorted(newest.values(), key=lambda row: row["language"])]
+    return found
 
 
 def story_list_page(client: Any, *, stage: str | None, status: str | None, type: str | None, since: str | None, limit: int | None, next_token: str | None,
-                    time_zone: str | None = None) -> dict:
+                    time_zone: str | None = None, include_translations: bool = False) -> dict:
     sort_at_least = _since_value(since, time_zone)
     if stage and (type or status):
         raise _invalid(f"Invalid argument: stage. Name a stage alone, or a type with a status. {SEARCH_POINTER}", field="stage")
@@ -91,9 +122,14 @@ def story_list_page(client: Any, *, stage: str | None, status: str | None, type:
         index_name, key_value = "itemsByTypeStatusForList", f"{type}#{status}"
     else:
         index_name, key_value = "itemsByVersionStateForList", "current"
-    rows, token = _page(client, index_name, key_value, _story_is_listed(client), limit=limit or 20, next_token=next_token, sort_at_least=sort_at_least)
+    rows, token = _page(client, index_name, key_value, _story_is_listed(client, include_translations=include_translations), limit=limit or 20, next_token=next_token,
+                        sort_at_least=sort_at_least)
     stories = [search_query.story_row({**row, "starRating": item_stars(row), "dek": row.get("deck"), "lineageId": row.get("lineageId")}, 0.0, None) for row in rows]
-    return {"stories": [{key: value for key, value in story.items() if key != "score"} for story in stories], "nextToken": token, "sort": "recent", "index": index_name}
+    listed = [{key: value for key, value in story.items() if key != "score"} for story in stories]
+    if not include_translations:   # one row for each language group, its original, with the group's other languages read in batches
+        found = localizations_of(client, [row["lineageId"] for row in rows])
+        listed = [{**story, "translations": found.get(story["lineageId"], [])} for story in listed]
+    return {"stories": listed, "nextToken": token, "sort": "recent", "index": index_name, "grouped": not include_translations}
 
 
 def _reference_is_listed(client: Any):
