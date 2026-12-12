@@ -12,6 +12,7 @@
 import { boardStoryFilter, storyItemTypeFilter, type ContentItemVersionRecord } from "./content-item-lifecycle";
 import { SCHEDULE_ROW_FIELDS } from "./story-schedule";
 import { collectFilteredPage, type FilteredPage } from "./story-stage-paging";
+import { isTranslationRow } from "./story-localizations";
 
 export type StageIndexMode = "head" | "stage";
 
@@ -19,6 +20,18 @@ export type StageIndexMode = "head" | "stage";
 export type StageQueryFetch = (request: { query: string; field: string; variables: Record<string, unknown> }) => Promise<FilteredPage<ContentItemVersionRecord>>;
 
 export const STORY_STAGE_PAGE_LIMIT = 25;
+
+/**
+ * A Story is one card on the board, whatever languages it is told in: its original is the card and a localization (a row whose language group is another lineage than its
+ * own) is read for the card's badges and detail view instead (lib/story-localizations.ts). No filter expression can compare two attributes of a row, so the rows are
+ * dropped after the read, and the paging keeps reading until the page holds a page's worth of Stories.
+ */
+function withoutLocalizations(fetch: StageQueryFetch): StageQueryFetch {
+  return async request => {
+    const page = await fetch(request);
+    return { ...page, items: page.items.filter(row => !isTranslationRow(row)) };
+  };
+}
 
 const STAGE_ROW_FIELDS = `id lineageId language languageGroupId versionNumber stage type status title headline deck metadata slug section updatedAt versionCreatedBy starRating versionState ${SCHEDULE_ROW_FIELDS}`;
 
@@ -63,7 +76,8 @@ export async function readStoryStagePage(
 ): Promise<FilteredPage<ContentItemVersionRecord>> {
   const limit = options.limit ?? STORY_STAGE_PAGE_LIMIT;
   const { query, field } = stageQuery(mode, false);
-  return collectFilteredPage<ContentItemVersionRecord>((token, scanLimit) => fetch({
+  const read = withoutLocalizations(fetch);
+  return collectFilteredPage<ContentItemVersionRecord>((token, scanLimit) => read({
     query,
     field,
     // The head index has nothing to filter away but the rare non-story row, so it asks for exactly a page.
@@ -82,10 +96,11 @@ export async function readStoryStageChangesSince(
   since: string,
 ): Promise<ContentItemVersionRecord[]> {
   const { query, field } = stageQuery(mode, true);
+  const read = withoutLocalizations(fetch);
   const changed: ContentItemVersionRecord[] = [];
   let nextToken: string | null = null;
   do {
-    const page: FilteredPage<ContentItemVersionRecord> = await fetch({
+    const page: FilteredPage<ContentItemVersionRecord> = await read({
       query,
       field,
       variables: { key: stageQueryKey(mode, stage), updatedAt: { ge: since }, sortDirection: "DESC", filter: stageQueryFilter(mode), limit: STORY_STAGE_PAGE_LIMIT, nextToken },

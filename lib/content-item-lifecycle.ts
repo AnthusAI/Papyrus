@@ -112,6 +112,8 @@ export type ContentItemVersionRecord = ScheduleFields & {
   /** The row's language and its language group (the primary Story's lineage, tenant-prefixed on a shared backend): a translation's newsroom address names both. */
   language?: string | null;
   languageGroupId?: string | null;
+  /** On a localization version: how it stands against its original (current, updating, diverged, conflict). */
+  syncState?: string | null;
   slug: string;
   section?: string | null;
   updatedAt?: string | null;

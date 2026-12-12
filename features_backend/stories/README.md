@@ -34,6 +34,7 @@ One ordered list of steps and one stored checklist per Story record what was don
 Editors and agents reach Stories through one command grammar, and the lists match what the board shows.
 
 - [The stories group on the unified grammar](stories-grammar.feature)
+- [A Story told in several languages is one row in the Stories list](story-list-language-groups.feature)
 - [The remaining stories commands run on the unified grammar](stories-operator-verbs.feature)
 - [stories list lists the same Stories the board shows](stories-list-board-parity.feature)
 - [A Story keeps its star rating through every new version](story-stars.feature)

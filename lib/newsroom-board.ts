@@ -16,6 +16,7 @@ import { scheduleFromFields, type StorySchedule } from "./story-schedule";
 import { storyChecklistSummary, storyClaims, type StoryChecklistSummary, type StoryClaim } from "./story-checklist";
 import { getContentItemName, getContentItemStageDefinitions } from "./site-brand";
 import { storyNewsroomPath } from "./story-newsroom-address";
+import { isTranslationRow, languageGroupKey } from "./story-localizations";
 
 export type NativeBoardKind = "contentItem" | "assignment";
 export interface NativeBoardIssue extends KanbanIssue {
@@ -37,6 +38,9 @@ export interface NativeBoardIssue extends KanbanIssue {
   claims?: StoryClaim[];
   /** When the Story's version goes live, if it is scheduled (lib/story-schedule.ts). */
   schedule?: StorySchedule;
+  /** The language this card's Story is written in (the original's), and the key its localizations are read by (lib/story-localizations.ts). */
+  language?: string;
+  languageGroupKey?: string;
 }
 
 function slugify(text: string): string {
@@ -118,7 +122,8 @@ export function projectContentItemBoard(records: {
   const stageDefinitions = getContentItemStageDefinitions();
   const stageKeys = contentItemStageKeys(stageDefinitions);
   // The loaders already ask for story types only; this keeps a non-story Item out of the cards and the counts whatever fed it in.
-  const contentItemVersionsOnBoard = latestVersionPerContentItem(records.contentItemVersions.filter(version => isStoryItemType(version.type)))
+  // A Story is one card: a localization (a row whose language group is another lineage) is never a card of its own; the original is.
+  const contentItemVersionsOnBoard = latestVersionPerContentItem(records.contentItemVersions.filter(version => isStoryItemType(version.type) && !isTranslationRow(version)))
     .map(version => ({ version, stage: canonicalContentItemStage(version.stage ?? "idea", stageDefinitions) }))
     .filter(({ stage }) => stageKeys.includes(stage) || !ASSIGNMENT_PHASE_STAGE_KEYS.includes(stage));
   return contentItemVersionsOnBoard.map(({ version, stage }) => {
@@ -130,6 +135,7 @@ export function projectContentItemBoard(records: {
       updated_at: version.updatedAt ?? undefined, href: storyNewsroomPath(version), versionId: version.id,
       excerpt: contentItemExcerpt(version), displayId: contentItemDisplayId(version), starRating: version.starRating,
       ...checklistOf(version), ...scheduleOf(version),
+      ...(version.language ? { language: version.language } : {}), ...(languageGroupKey(version) ? { languageGroupKey: languageGroupKey(version)! } : {}),
     };
   });
 }

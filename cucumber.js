@@ -114,6 +114,11 @@ module.exports = {
     require: ["features/step_definitions/board-head-index.steps.js"],
     format: ["summary"],
   },
+  boardLocalizations: {
+    paths: ["features/newsroom-board-localizations.feature"],
+    require: ["features/step_definitions/board-localizations.steps.js"],
+    format: ["summary"],
+  },
   storyOpenReads: {
     paths: ["features/story-open-reads.feature"],
     require: ["features/step_definitions/story-open-reads.steps.js"],

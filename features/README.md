@@ -7,6 +7,7 @@ These are the cucumber features. They cover what the newsroom console shows an e
 The board lists one row per story and refreshes cheaply, and a story opens reading only its own records. Backend chapter: [stories](../features_backend/stories/README.md)
 
 - [The board reads one row per story](newsroom-board-head-index.feature)
+- [A Story is one card on the board, with its localizations on the card and in its detail view](newsroom-board-localizations.feature)
 - [The Stories board lists stories, not every kind of Item](newsroom-board-story-types.feature)
 - [The board and generated ideas read the way an editor expects](newsroom-board-and-ideas.feature)
 - [The board refreshes cheaply](newsroom-board-refresh.feature)

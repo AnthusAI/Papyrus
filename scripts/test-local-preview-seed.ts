@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { contentItemStageKeys } from "../lib/content-item-lifecycle";
+import { isTranslationRow } from "../lib/story-localizations";
 import { isLocalPreviewEnabled } from "../lib/local-preview";
 import {
   createLocalPreviewAssignments,
@@ -24,7 +25,7 @@ for (const assignment of createLocalPreviewAssignments()) {
 
 const assignments = createLocalPreviewAssignments();
 const storyBoardIssues = projectContentItemBoard({ contentItemVersions, assignments });
-assert.equal(storyBoardIssues.length, contentItemVersions.length, "story board projects every seeded item");
+assert.equal(storyBoardIssues.length, contentItemVersions.filter(version => !isTranslationRow(version)).length, "story board projects every seeded Story once, and no localization as a card");
 assert.equal(projectAssignmentBoard(assignments).length, assignments.length, "assignment board projects every seeded assignment");
 
 console.log("local preview seed ok");
