@@ -32,6 +32,15 @@ belong to a person who is an admin: an agent gets `human_required`.
 The guidance on when to use stock, when to generate, how to choose, and how review works is written in a later build step. Until then, read the
 reference below, and treat a picture you apply without a person as a suggestion: it is not approved.
 
+## When you cannot get the picture yourself
+
+A picture behind a sign-in, on the person's computer or in a chat attachment is a file you cannot fetch. Say so in one plain sentence, and never ask the person to find a workaround (a screenshot, a pasted address that needs a sign-in, a description to draw from). The person gives you the file itself, and it reaches the site as a private candidate through the same commands as any other picture, so nothing is public until `images apply`:
+
+- In a host that draws the Papyrus app, the app has an upload view: the person drops the picture there, says who made it (or ticks that it is ours), and you are given the candidate id. The command that opens the view is not built yet (PPY-c08b0b); until it is, use the next way.
+- Otherwise the person runs `papyrus images candidates create --story LINEAGE --image-type KEY --file PATH` with `--ours` or `--credit`, on the command line where the file is. A host whose app is not allowed to reach the site's storage says this itself.
+
+Either way, the next step is yours: read the candidate with `papyrus images candidates show`, then apply it.
+
 <!-- generated:image-operations -->
 <!-- Generated from src/papyrus_content/images/operations.py. Do not edit by hand; run scripts/generate-image-operations.py. -->
 

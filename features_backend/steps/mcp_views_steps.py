@@ -9,7 +9,7 @@ from features_backend.fixtures.tool_session import connection_arguments
 from papyrus_content.command_grammar import Run, parse_command, tokenize
 from papyrus_content.command_registry import BY_PATH, STAFF
 from papyrus_content.command_runner import StaffReads
-from papyrus_content.mcp_tools import VIEW_COMMANDS, VIEW_VERBS
+from papyrus_content.mcp_tools import VIEW_COMMANDS, VIEW_VERBS, VIEWS_WAITING_FOR_A_VERB
 
 VIEWS = Path(__file__).resolve().parents[2] / "lib" / "mcp" / "views"
 REASON = "Check the dates in the budget story"
@@ -109,14 +109,15 @@ def exports_parse(context):
         for words in words_list:
             verb = BY_PATH[tuple(words.split())]
             assert verb.command.audience == STAFF, (view, words)
-            lines = [line[len("papyrus "):] for line in verb.examples if line.startswith(f"papyrus {words}")]
+            command_line_only = {f"--{flag}" for flag in verb.cli_flags.values()}   # a flag only the command line has (a file path) is not a word a view sends
+            lines = [line[len("papyrus "):] for line in verb.examples if line.startswith(f"papyrus {words}") and not command_line_only & set(line.split())]
             assert lines, f"{view}: {words} has no example line"
             assert all(isinstance(parse_command(tokenize(line)), Run) for line in lines), (view, words)
 
 
-@then("each view named by a verb has a file, and each file is named by a verb")
+@then("each view named by a verb has a file, and each file is named by a verb or waits for its verb")
 def views_and_files(context):
-    assert set(context.views) == set(VIEW_VERBS.values()), (sorted(context.views), sorted(set(VIEW_VERBS.values())))
+    assert set(context.views) == set(VIEW_VERBS.values()) | set(VIEWS_WAITING_FOR_A_VERB), (sorted(context.views), sorted(set(VIEW_VERBS.values())))
     for view, (file, _words) in context.views.items():
         assert file == f"{view}.ts", (view, file)
 

@@ -330,7 +330,8 @@ def test_the_write_tools_description_names_only_verbs_that_exist_and_write():
 
 
 def test_a_verb_that_names_a_view_names_one_the_registry_serves():
-    from .mcp_tools import VIEW_COMMANDS, VIEW_VERBS
+    from .mcp_tools import VIEW_COMMANDS, VIEW_VERBS, VIEWS_WAITING_FOR_A_VERB
 
     assert {" ".join(path): view for path, view in VIEW_VERBS.items()} == {"stories show": "story", "references show": "reference", "today": "queue", "reviews list": "queue"}
-    assert set(VIEW_VERBS.values()) == set(VIEW_COMMANDS)
+    assert set(VIEW_VERBS.values()) | set(VIEWS_WAITING_FOR_A_VERB) == set(VIEW_COMMANDS)
+    assert not set(VIEW_VERBS.values()) & set(VIEWS_WAITING_FOR_A_VERB), "a view that a verb names no longer waits"
