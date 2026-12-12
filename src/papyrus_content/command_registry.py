@@ -100,6 +100,8 @@ from .hints.receipts import FLAG_RULE as GUIDANCE   # noqa: E402 - a picture wri
 _STORY_NEW = {"writes": "writes", "signed_in_only": True}   # every new stories command: a write, reached only through the grammar
 # --- end stories group ---
 
+_TOPIC_SCOPE = {"run": STRING, "section": STRING, "period": {"type": "string", "enum": ["week", "month", "quarter", "year"]}, "fromDay": STRING, "toDay": STRING,
+                "sample": {"type": "integer", "minimum": 1}, "seed": STRING}
 REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("references", "search", STAFF, "reference_search", {"query": STRING}, REFERENCE_DISCOVERY),
     _command("references", "show", STAFF, "reference_get", LINEAGE),
@@ -107,6 +109,9 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("knowledge", "concepts-show", STAFF, "knowledge_concept_show", {"id": STRING}),
     _command("topics", "model", STAFF, "topics_model", {}, {"section": STRING, "period": {"type": "string", "enum": ["week", "month", "quarter", "year"]}, "fromDay": STRING, "toDay": STRING,
                                                             "sample": {"type": "integer", "minimum": 1}, "seed": STRING, "dryRun": {"type": "boolean"}}),
+    _command("topics", "list", STAFF, "topics_list", {}, _TOPIC_SCOPE),
+    _command("topics", "show", STAFF, "topics_show", {"id": STRING}, _TOPIC_SCOPE),
+    _command("topics", "members", STAFF, "topics_members", {"id": STRING}, {**_TOPIC_SCOPE, **PAGE}),
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),
     _command("stories", "show", STAFF, "story_get", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
     _command("stories", "versions-list", STAFF, "story_versions_list", LINEAGE),
