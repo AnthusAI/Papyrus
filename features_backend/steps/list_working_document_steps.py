@@ -314,3 +314,48 @@ def sent_and_announced(context):
 def next_period(context):
     context.wd_done = _run(context, now="2026-11-24T09:00:00Z")
     context.wd_next_key = "roundup:weekly:2026-W49"
+
+
+@when("the issue is handed to the email channel and the channel says it was sent")
+def handed_over(context):
+    import papyrus_content.publishing as publishing
+    from papyrus_content.announcements.attempts import Attempts
+    from papyrus_content.announcements.attempts_fakes import FakeChannel
+
+    published = context.wd_published
+
+    def record(client, item_id, **kwargs):
+        published.append(item_id)
+        client.update_record("Item", {"id": item_id, "stage": "published"})
+
+    original, original_current = publishing.publish_item, sr.current_story_version
+    publishing.publish_item = record
+    sr.current_story_version = lambda client, lineage: {"id": f"{lineage}-v2", "versionNumber": 2, "stage": "published" if published else "draft"}
+    try:
+        context.wd_channel = FakeChannel(context.deliveries)
+        attempts = Attempts(context.deliveries)
+        row = _delivery(context)
+        opened, entry = attempts.open(row["id"], by="deliver", now=LOCK)
+        attempts.hand_over(opened, entry, context.wd_channel, by="deliver", now=LOCK)
+        context.wd_event = entry["eventId"]
+        context.wd_sent = attempts.read(row["id"], entry, context.wd_channel, by="deliver", now=LOCK)
+    finally:
+        publishing.publish_item, sr.current_story_version = original, original_current
+
+
+@then("the email channel received the Story's rendered words")
+def channel_got_words(context):
+    story = context.deliveries.documents.row(issue_story.issue_lineage(KEY))
+    assert context.wd_sent["state"] == "sent" and context.wd_channel.texts[context.wd_event] == issue_story.render(story["_title"], story["_body"]), context.wd_sent
+
+
+@then("the issue Story is published")
+def story_published(context):
+    assert context.wd_published == [f"{issue_story.issue_lineage(KEY)}-v2"], context.wd_published
+
+
+@then('the issue\'s Announcement announces "{story}"')
+def announces(context, story):
+    from papyrus_content.announcements.link_reads import stories_of_announcement
+
+    assert story in [link["objectLineageId"] for link in stories_of_announcement(context.backend, _delivery(context)["announcementId"])]

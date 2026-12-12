@@ -219,3 +219,30 @@ def test_a_story_whose_twin_an_earlier_issue_sent_is_left_out_as_a_duplicate_acr
     picks = [Pick(story="tides-again", url="https://machines.example/tides-again", blurb="[t](https://machines.example/tides-again) About.", stars=4)]
     filled = site.assembly.fill(site.lineage, picks, by="assembler", now=SEND, sent_twins=twins)
     assert filled.left_out == {"tides-again": "a duplicate of tide-tables, which an earlier issue sent"}
+
+
+def test_a_story_issue_goes_all_the_way_through_the_announcements_path_and_is_published_after_the_send(monkeypatch):
+    """The whole chain with nothing of the newsletter plugin in it: the issue Story is approved, locks at its time, is handed to the email channel (Caducus's contract, here its stand-in) as an
+    attempt of the Delivery, and when the attempt closes as sent the Story is published and its Announcement announces what it carried."""
+    from papyrus_content import story_reporting
+    from papyrus_content.announcements.attempts import Attempts
+    from papyrus_content.announcements.attempts_fakes import FakeChannel
+    import papyrus_content.publishing as publishing
+
+    site = Site()
+    site.fill("tide-tables")
+    issue_story.approve(site.deliveries, site.documents, site.delivery["id"], by="ada", now=BEFORE_LOCK)
+    assert delivery_lock.lock_at_time(site.deliveries, site.delivery["id"], now=AT_LOCK).locked
+    published = []
+    monkeypatch.setattr(publishing, "publish_item", lambda client, item_id, **kw: published.append(item_id) or client.update_record("Item", {"id": item_id, "stage": "published"}))
+    monkeypatch.setattr(sr, "current_story_version", lambda client, lineage: {"id": f"{lineage}-v2", "versionNumber": 2, "stage": "published" if published else "draft"})
+    channel = FakeChannel(site.deliveries)
+    attempts = Attempts(site.deliveries)
+    row, entry = attempts.open(site.delivery["id"], by="deliver", now=AT_LOCK)
+    attempts.hand_over(row, entry, channel, by="deliver", now=AT_LOCK)
+    sent = attempts.read(site.delivery["id"], entry, channel, by="deliver", now=AT_LOCK)
+    assert sent["state"] == "sent" and published == [f"{site.lineage}-v2"] and channel.posts == [entry["eventId"]]
+    assert "[tide-tables]" in channel.texts[entry["eventId"]]   # what went out is the Story, rendered
+    from papyrus_content.announcements.link_reads import stories_of_announcement
+
+    assert [link["objectLineageId"] for link in stories_of_announcement(site.backend, site.row()["announcementId"])] == ["tide-tables"]
