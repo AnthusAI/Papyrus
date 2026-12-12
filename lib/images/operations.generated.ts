@@ -86,6 +86,7 @@ export type ImageOperationName =
   | "stories_link_related"
   | "stories_link_concepts"
   | "stories_record_review"
+  | "stories_record_citation_check"
   | "stories_check_version"
   | "references_curate"
   | "agents_pause"
@@ -2496,6 +2497,28 @@ export type StoriesRecordReviewResult = {
   verdict?: string;
 };
 
+/** Check the answers of a citation check against a Story version and its sources and, when every one holds, record the check on that version and close its fact-check step. It writes the version's metadata and the step only: never a stage change, never publishing. */
+export type StoriesRecordCitationCheckInput = {
+  /** The lineage id of the Story. */
+  story: string;
+  /** The id of a saved version of the Story. */
+  version?: string;
+  answers: Record<string, unknown>;
+  /** The name recorded on what is written. */
+  authorLabel: string;
+};
+
+export type StoriesRecordCitationCheckResult = {
+  version: string;
+  passed: boolean;
+  step?: string;
+  findings: {
+    scope?: string;
+    check?: string;
+    message?: string;
+  }[];
+};
+
 /** Run the editorial checks on one saved version of a Story and read the findings. */
 export type StoriesCheckVersionInput = {
   /** The lineage id of the Story. */
@@ -2796,6 +2819,7 @@ export interface ImageOperations {
   stories_link_related: { input: StoriesLinkRelatedInput; result: StoriesLinkRelatedResult };
   stories_link_concepts: { input: StoriesLinkConceptsInput; result: StoriesLinkConceptsResult };
   stories_record_review: { input: StoriesRecordReviewInput; result: StoriesRecordReviewResult };
+  stories_record_citation_check: { input: StoriesRecordCitationCheckInput; result: StoriesRecordCitationCheckResult };
   stories_check_version: { input: StoriesCheckVersionInput; result: StoriesCheckVersionResult };
   references_curate: { input: ReferencesCurateInput; result: ReferencesCurateResult };
   agents_pause: { input: AgentsPauseInput; result: AgentsPauseResult };
@@ -2893,6 +2917,7 @@ export const IMAGE_OPERATIONS = {
   stories_link_related: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories related link" },
   stories_link_concepts: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories concepts link" },
   stories_record_review: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
+  stories_record_citation_check: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories check-facts --record" },
   stories_check_version: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
   references_curate: { effect: "spend", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "references", command: "papyrus references curate" },
   agents_pause: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "agents", command: "papyrus procedures pause" },

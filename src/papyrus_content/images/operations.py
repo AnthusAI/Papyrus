@@ -1423,6 +1423,17 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
         positional=("story",), group="stories", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="draft",
     ),
     Operation(
+        "stories_record_citation_check", ("record-citation-check",),
+        "Check the answers of a citation check against a Story version and its sources and, when every one holds, record the check on that version and close its fact-check step. It writes the version's metadata and the step only: never a stage change, never publishing.", "write",
+        obj({"story": STORY_LINEAGE, "version": STORY_VERSION, "answers": {"type": "object"}, "authorLabel": AUTHOR_LABEL}, ("story", "answers", "authorLabel")),
+        record({"version": text(), "passed": flag(), "step": text(), "findings": many(record({"scope": text(), "check": text(), "message": text()}))}, ("version", "passed", "findings")),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "answers": {"textDigest": "f6e6cb14", "sources": {}, "passages": []}, "authorLabel": "Ruling fact checker"},
+                 {"version": "item-story-1-v2", "passed": True, "step": "step done", "findings": []}),),
+        positional=("story",), group="stories", command_line="papyrus stories check-facts --record", agent_rung="draft",
+        notes="Code checks that each quoted line is in the source as read, and ties the record to the text by a digest: any later change to the text leaves the step open.",
+    ),
+    Operation(
         "stories_check_version", ("check-version",), "Run the editorial checks on one saved version of a Story and read the findings.", "read",
         obj({"story": STORY_LINEAGE, "version": STORY_VERSION, "versionNumber": whole()}),
         record({"versionId": text(), "status": choice("checked", "skipped", "pending"), "clean": flag()}, ("versionId", "status", "clean")),
