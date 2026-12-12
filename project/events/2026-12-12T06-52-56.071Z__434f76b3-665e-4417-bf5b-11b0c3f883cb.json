@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "434f76b3-665e-4417-bf5b-11b0c3f883cb",
+  "issue_id": "PPY-733be51c-d6e0-4686-9468-df9c9d3966c8",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T06:52:56.071Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "M1: Select a reproducible editorial Reference sample",
+        "to": "Milestone 2: Choose the scope: Section or publication, period, sample"
+      },
+      "description": {
+        "from": "Outcome: A publication-wide or Section-specific Reference sample whose exact inputs another run can read back. Editorial selection is independent of the monitor and the topic model. Use existing Reference data and indexed reads where possible; no new backend schema or unbounded scan is assumed for the pilot.\n\nDec 11 direction: apply an explicit document count cap, not an eligibility cutoff based solely on age. Combine source recency with editorial stars, so older strong material can outrank newer weak material. Deduplicate originating sources; preserve exact Reference revisions, dates, ratings, text identity, settings and tie-break order in a private manifest. Keep source date distinct from the date the newsroom knew about the record. Candidate defaults: accepted, usable References for evidentiary input; specify unrated and undated handling and consider labelled pending material only as optional context. Agree on presets by corpus size and which overrides to expose. Reconcile this editorial selection profile with the earlier fixed-window policy in PPY-d0f028/PPY-db5dfc; do not silently change that operation’s defaults or take on the proposed GSI (PPY-bbb4d0) without demonstrating a gap.\n\nDone when a bounded sample can be replayed without depending on current Reference heads, and the companion BDD passes locally.",
+        "to": "Outcome: a person or agent names a scope (the whole publication or one Section), a period on the source publication date (week, month, quarter, year or a custom range) and a sample size, and gets back exactly which ready References an analysis would read, without a whole-table read and without a fit. Plan of record and reasoning: PPY-2bb2a9.\n\nRyan 2026-12-12: Sections are real scopes; the person picks the period; a sample parameter with a default in the thousands, drawn so it does not bias the trend, and the run records that counts describe the sample.\n\nThis replaces the 12-11 direction on this epic (a capped sample ranked by recency and stars). Stars and predictions play no part in the draw. Rejected: newest-first, and an equal count per day.\n\nStories: PPY-bbb4d0 (the index that makes a scope readable), PPY-5e07e7 (the scope read and the time-even sample, shown by `topics model --dry-run`).\n\nHow Ryan sees it: over MCP, \"how many ready References does Security have this quarter, and what would a 2,000 sample take from this year\": counts, the fraction and per-day totals, in seconds.\n\nDone when the dry run works from CLI and MCP on Machines on Machines and both stories' specs pass."
+      }
+    }
+  }
+}
