@@ -11,6 +11,7 @@ Nothing here talks to AWS and nothing here imports stack_deploy (stack_deploy im
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from datetime import datetime, timezone
@@ -19,6 +20,37 @@ from pathlib import Path
 
 class Refused(Exception):
     """A pre-flight check refused to go on. Nothing was created or executed."""
+
+
+# Hard stop (PPY-964ed6): a Remove or Replace of one of these resource types is never allowed, not even when allowed-changes.json lists it. Losing one
+# loses data or identity that cannot be rebuilt from Git (the rows, the objects, the users, the DNS zone, the key, the API), so a person does it by hand,
+# on purpose, outside this tool.
+PROTECTED_TYPES = {
+    "AWS::DynamoDB::Table": "DynamoDB table",
+    "AWS::DynamoDB::GlobalTable": "DynamoDB table",
+    "AWS::S3::Bucket": "S3 bucket",
+    "AWS::Cognito::UserPool": "Cognito user pool",
+    "AWS::Route53::HostedZone": "Route 53 hosted zone",
+    "AWS::KMS::Key": "KMS key",
+    "AWS::AppSync::GraphQLApi": "AppSync API",
+}
+
+
+def protected_refusal(logical_id: str, resource_type: str, kind: str) -> str | None:
+    """The plain refusal for a Remove or Replace (`kind`) of a protected resource type, else None. allowed-changes.json cannot lift it."""
+    label = PROTECTED_TYPES.get(resource_type)
+    if label is None or kind not in ("Remove", "Replace"):
+        return None
+    verb = "Removed" if kind == "Remove" else "Replaced"
+    return (f"{logical_id} is a {label} ({resource_type}) and would be {verb}. Papyrus never {'removes' if kind == 'Remove' else 'replaces'} a {label} by itself, and allowed-changes.json cannot allow it: "
+            "a person must do this by hand, outside the pipeline.")
+
+
+def run_log_path(env=None) -> Path:
+    """Where the local operator records each change set it executes: a JSON lines file in the user's Papyrus state folder (PAPYRUS_STATE_DIR, else ~/.papyrus)."""
+    env = os.environ if env is None else env
+    base = env.get("PAPYRUS_STATE_DIR") or str(Path.home() / ".papyrus")
+    return Path(base).expanduser() / "local-operator-runs.jsonl"
 
 
 def expected_account(env=None) -> str:
@@ -116,3 +148,36 @@ def print_change_set(stack: str, change_set: str, changes: list[dict], out=print
     """
     out(f"\nChange set for {stack}:\n{render_table(changes)}\n")
     out(f"Executing change set {change_set}")
+
+
+def record_run(stack: str, change_set: str, changes: list[dict], log: Path | None = None, now: datetime | None = None) -> dict:
+    """Append one line to the run log for a change set that is about to execute: when, who, which stack, which change set and every resource change.
+    The daily authority digest (`papyrus system authority digest`) reads this file."""
+    entry = {
+        "at": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "operator": os.environ.get("USER") or os.environ.get("USERNAME") or "unknown",
+        "stack": stack,
+        "changeSet": change_set,
+        "changes": [{"action": i["ResourceChange"]["Action"], "logicalId": i["ResourceChange"]["LogicalResourceId"],
+                     "type": i["ResourceChange"].get("ResourceType", ""), "replacement": i["ResourceChange"].get("Replacement", "")}
+                    for i in changes if i.get("Type") == "Resource"],
+    }
+    target = log or run_log_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry, sort_keys=True) + "\n")
+    return entry
+
+
+def show_and_record(stack: str, change_set: str, changes: list[dict], out=print, log: Path | None = None) -> None:
+    """Callable for Context.show in a real local run: refuse a protected resource's Remove or Replace once more, print the table, record the run, and only then let it execute."""
+    for item in changes:
+        if item.get("Type") != "Resource":
+            continue
+        change = item["ResourceChange"]
+        kind = "Remove" if change["Action"] == "Remove" else "Replace" if change.get("Replacement") == "True" else ""
+        refusal = protected_refusal(change["LogicalResourceId"], change.get("ResourceType", ""), kind)
+        if refusal:
+            raise Refused(refusal)
+    print_change_set(stack, change_set, changes, out=out)
+    record_run(stack, change_set, changes, log=log)
