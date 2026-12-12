@@ -98,6 +98,22 @@ alarms:
     what: The site's CLI login broker is being throttled at its reserved concurrency.
     impact: Some `papyrus login` requests for this site fail and are retried.
     next: Look at the broker's invocations and log group for a burst. If it is real traffic, raise the broker's reserved concurrency.
+  # Site freshness (PPY-2d24fe): published work that is not going live.
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-PublishedPagesBehindAlarm.*$'
+    product: papyrus
+    what: Published work on a site has waited an hour or more for its pages without progress (a Story's own build, or the pass that renders every page and listing).
+    impact: The public site is behind what is published, so new or changed Stories are missing or stale for readers. It clears by itself once the builds finish.
+    next: "Search the site's content-actions log group for the latest freshness line (`freshness.waiting` names the Stories, or __item-pages__ for the pass over every page). Look in the same log for ProjectionTaskFailed or papyrus_publish_drain_failed to see why. Then run `papyrus system pages project --reconcile --dry-run` for that site before repairing."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-ProjectionDeadLetterGrowthAlarm.*$'
+    product: papyrus
+    what: A site's projection task (a Story's pages, the pass over every page, a page refresh) failed for good in the last hour and went to the projection dead-letter queue.
+    impact: The pages that task was to write may be stale until something renders them again. It clears after an hour with no new dead letters.
+    next: "Read a few messages in the site's ProjectionDeadLetterQueue (the requestPayload names the task, responsePayload the error; a held projection lease is PPY-ad356a). Fix the cause, then run `papyrus system pages project --reconcile --dry-run` for that site. Do not purge the queue unless Ryan decides to."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-ScheduledPublishingDeadLetterAlarm.*$'
+    product: papyrus
+    what: A scheduled publish could not be delivered to the site's content-actions function and is waiting in the scheduled-publishing dead-letter queue.
+    impact: That Story did not publish at its time; the newsroom shows it as Overdue.
+    next: Read the message in the site's ScheduledPublishingDeadLetterQueue for the Story, fix the cause, then publish the Story from the newsroom (or reschedule it) and delete the message.
 
   # --- the Prospectus CLI login broker (owned by the Prospectus session) ---
   - pattern: '^prospectus-cli-broker-StartCeilingAlarm.*$'
