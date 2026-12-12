@@ -828,7 +828,7 @@ def papyrus_suggest_story_rating(story: str, stars: int, author_label: str) -> d
 # --- Illustration (PPY-579260): the picture toolchain as tools, over the same operation handlers the image-service door and the CLI run (papyrus_content.images) ---------------------
 
 #: What the choose tool also asks the gate for, besides its own image_apply: it brings a picture in as a candidate (from an address) and records the pick.
-_CHOOSE_ALSO_ASKS = ("image_candidate_add", "image_select")
+_CHOOSE_ALSO_ASKS = ("image_candidate_add", "image_select", "image_profile_resolve")
 #: Candidate origins that are the site's own work and carry no outside licence.
 _OWN_ORIGINS = ("generated", "figure")
 
@@ -887,7 +887,8 @@ def papyrus_generate_story_picture(story: str, brief: str, author_label: str, im
 
 def papyrus_choose_story_picture(story: str, alt: str, author_label: str, candidate: str = "", image_url: str = "", credit: str = "", licence: str = "", source_url: str = "",
                                  image_type: str = "", use: str = "cover", reason: str = "") -> dict:
-    """Put a picture on a Story as its cover (a draft version; it never publishes, and a person has not reviewed it). Give either candidate (a generated or already brought-in
+    """Put a picture on a Story as its cover (a draft version; this tool never publishes, and no person has reviewed it yet). The site's imageReview setting decides what that means:
+    after_the_fact, the cover does not hold the Story back and a person looks later; before_publish, the Story cannot publish until a person has looked at it (the result says which). Give either candidate (a generated or already brought-in
     candidate id) or image_url (a stock picture's address, which is brought in as a candidate first). A picture from outside needs its credit AND its licence: with either missing
     nothing is changed. alt is written by someone who saw the picture: it describes what it shows and never repeats the brief."""
 
@@ -924,7 +925,11 @@ def papyrus_choose_story_picture(story: str, alt: str, author_label: str, candid
     client, _ = create_authoring_client()
     guard = current_story_version(client, story)["id"]
     applied = _run_image_operation("image_apply", {"candidateId": candidate, **kind_and_use, **typed, "alt": alt, "expectedCurrentVersionId": guard}, author_label)
-    return {"story": story, "candidate": candidate, "reviewStatus": applied["reviewStatus"], "savedVersion": applied["savedVersion"], "imageType": applied.get("imageType", "")}
+    review = _run_image_operation("image_profile_resolve", {"target": _picture_target(story), "use": use, **typed}, author_label)["imageReview"]
+    return {"story": story, "candidate": candidate, "reviewStatus": applied["reviewStatus"], "savedVersion": applied["savedVersion"], "imageType": applied.get("imageType", ""),
+            "imageReview": review, "publishBlocked": review == "before_publish",
+            "next": ("The site reviews pictures after the fact: the cover does not hold the Story back, and a person looks at it later." if review == "after_the_fact"
+                     else "The site reviews pictures before publishing: this agent's cover is a draft, and the Story cannot publish until a person looks at it and applies it again with reviewed.")}
 
 
 def _licence_problem(credit: str, licence: str) -> str:
