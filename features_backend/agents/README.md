@@ -32,6 +32,7 @@ The agent policy holds one rung per responsibility. Only a person changes it, on
 - [A person sees the evidence before raising an agent's rung](promotion-evidence.feature)
 - [One gate answers every call an agent makes](operation-gate.feature)
 - [A Story-writing tool asks the gate, so an agent's rung says what its procedures may do to Stories](story-operations-gate.feature)
+- [An agent illustrates a ruling Story with the picture toolchain, held to its rung and to the picture licensing rules](illustration-tools.feature)
 - [Tactus tools a site's cataloging procedure uses](catalog-procedure-tools.feature)
 - [The runner reads the agent policy before it starts a run](runner-reads-policy.feature)
 - [Adopting an existing automation onto a standing responsibility](automation-adoption.feature)

@@ -40,6 +40,10 @@ STORY_WRITE_OPERATIONS = {
     "papyrus_localize_story": "translations_save",
     "papyrus_curate_reference": "references_curate",
     "papyrus_suggest_story_rating": "ratings_suggest",
+    "papyrus_story_picture_guidance": "image_profile_resolve",
+    "papyrus_find_story_pictures": "image_search",
+    "papyrus_generate_story_picture": "image_generate",
+    "papyrus_choose_story_picture": "image_apply",
 }
 #: The stage move a tool makes when it is given a stage: asked in addition to its own operation.
 STORY_STAGE_OPERATION = "stories_set_stage"
@@ -819,3 +823,111 @@ def papyrus_suggest_story_rating(story: str, stars: int, author_label: str) -> d
         raise ValueError(str(error)) from error
     return {"lineageId": current.get("lineageId") or story, "stars": int(stars), "candidate": bool(suggestion.get("candidate")), "suggestedBy": by,
             "run": run.run_id if run else None}
+
+
+# --- Illustration (PPY-579260): the picture toolchain as tools, over the same operation handlers the image-service door and the CLI run (papyrus_content.images) ---------------------
+
+#: What the choose tool also asks the gate for, besides its own image_apply: it brings a picture in as a candidate (from an address) and records the pick.
+_CHOOSE_ALSO_ASKS = ("image_candidate_add", "image_select")
+#: Candidate origins that are the site's own work and carry no outside licence.
+_OWN_ORIGINS = ("generated", "figure")
+
+
+def _picture_target(story: str) -> dict:
+    return {"kind": "story", "lineageId": story}
+
+
+def _run_image_operation(name: str, arguments: dict, author_label: str) -> dict:
+    """Run one operation of the image table as this agent, through the one executor every front end uses. The gate was asked by the caller; a refusal of the operation itself is raised."""
+    from papyrus_content.images.handlers import Caller, execute
+
+    answer = execute(name, arguments, Caller(kind="agent", subject=author_label, through="tactus"))
+    if not answer["ok"]:
+        error = answer["error"]
+        raise ValueError(f"{name} was refused ({error['code']}): {error['message']} {json.dumps(error.get('details') or {})}")
+    return answer["result"]
+
+
+def papyrus_story_picture_guidance(story: str, use: str = "cover", image_type: str = "") -> dict:
+    """Read only. What to follow before making or choosing a Story's picture: the style that applies to this Story and use (the image types its profile allows, the rules
+    and the constraints) and, when the site has a design system, its figure guide (what `papyrus figures design show --guide` prints). Read it first; pick an image type from availableTypes."""
+
+    _ask_the_gate("papyrus_story_picture_guidance")
+
+    style = _run_image_operation("image_profile_resolve", {"target": _picture_target(story), "use": use, **({"imageType": image_type} if image_type else {})}, "illustration agent")
+    from papyrus_content.figures import records
+    from papyrus_content.figures.design_system_cli import describe_stored, read_stored
+    from papyrus_content.graphql_authoring import create_authoring_client
+
+    client, _ = create_authoring_client()
+    stored = read_stored(records.open_records(client), None)
+    return {"story": story, "style": style, "designSystem": describe_stored(stored, guide=True) if stored is not None else None}
+
+
+def papyrus_find_story_pictures(story: str, query: str = "", image_type: str = "", use: str = "cover", source: str = "", cursor: str = "") -> dict:
+    """Read only. Find stock pictures for a Story, four at a time (empty query: worked out from the Story). Each has its creator and licence; a picture without both cannot be
+    chosen. Choose one with papyrus_choose_story_picture, giving its imageUrl as image_url with its creator as credit and its licence name as licence."""
+
+    _ask_the_gate("papyrus_find_story_pictures")
+
+    arguments = {"target": _picture_target(story), "use": use, "query": query, "imageType": image_type, "source": source, "cursor": cursor}
+    return _run_image_operation("image_search", {key: value for key, value in arguments.items() if value not in ("", None)}, "illustration agent")
+
+
+def papyrus_generate_story_picture(story: str, brief: str, author_label: str, image_type: str = "", use: str = "cover") -> dict:
+    """Make one picture for a Story from a brief, in the publication's style, when the site's image generation is configured and approved for spending (spend ledger, ceilings and
+    the site's models are the service's; a refusal is raised). The brief says what the picture shows, never the style. Returns the round and candidate ids; a generated picture may
+    arrive later: choose it with papyrus_choose_story_picture once its status is ready."""
+
+    _ask_the_gate("papyrus_generate_story_picture")
+
+    arguments = {"target": _picture_target(story), "use": use, "brief": brief, **({"imageType": image_type} if image_type else {})}
+    return _run_image_operation("image_generate", arguments, author_label)
+
+
+def papyrus_choose_story_picture(story: str, alt: str, author_label: str, candidate: str = "", image_url: str = "", credit: str = "", licence: str = "", source_url: str = "",
+                                 image_type: str = "", use: str = "cover", reason: str = "") -> dict:
+    """Put a picture on a Story as its cover (a draft version; it never publishes, and a person has not reviewed it). Give either candidate (a generated or already brought-in
+    candidate id) or image_url (a stock picture's address, which is brought in as a candidate first). A picture from outside needs its credit AND its licence: with either missing
+    nothing is changed. alt is written by someone who saw the picture: it describes what it shows and never repeats the brief."""
+
+    _ask_the_gate("papyrus_choose_story_picture")
+
+    from papyrus_content.agent_gate.story_write_gate import ask_before_writing
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_reporting import current_story_version
+
+    if bool(candidate) == bool(image_url):
+        raise ValueError("Give exactly one of candidate and image_url.")
+    for operation in _CHOOSE_ALSO_ASKS:
+        ask_before_writing(operation)
+
+    kind_and_use = {"target": _picture_target(story), "use": use}
+    typed = {"imageType": image_type} if image_type else {}
+    if image_url:
+        problem = _licence_problem(credit, licence)
+        if problem:
+            raise ValueError(f"{problem} Nothing was changed.")
+        added = _run_image_operation("image_candidate_add", {"target": _picture_target(story), "url": image_url, "credit": credit, "licence": licence,
+                                                              **({"sourceUrl": source_url} if source_url else {}), **({"imageType": image_type} if image_type else {})}, author_label)
+        candidate = added["candidateId"]
+    else:
+        record = _run_image_operation("image_candidate_get", {"candidateId": candidate}, author_label)["candidate"]
+        provenance = record.get("provenance") or {}
+        if record.get("origin") not in _OWN_ORIGINS and not provenance.get("ours"):
+            problem = _licence_problem(provenance.get("credit") or "", provenance.get("licence") or "")
+            if problem:
+                raise ValueError(f"{problem} Nothing was changed.")
+        typed = typed or ({"imageType": record["imageType"]} if record.get("imageType") else {})
+
+    _run_image_operation("image_select", {"candidateId": candidate, "reason": reason or f"Chosen as the {use} by {author_label}."}, author_label)
+    client, _ = create_authoring_client()
+    guard = current_story_version(client, story)["id"]
+    applied = _run_image_operation("image_apply", {"candidateId": candidate, **kind_and_use, **typed, "alt": alt, "expectedCurrentVersionId": guard}, author_label)
+    return {"story": story, "candidate": candidate, "reviewStatus": applied["reviewStatus"], "savedVersion": applied["savedVersion"], "imageType": applied.get("imageType", "")}
+
+
+def _licence_problem(credit: str, licence: str) -> str:
+    """Why a picture from outside may not be put on a Story: it needs who made it and the licence it may be used under. Empty when it has both."""
+    missing = [name for name, value in (("credit", credit), ("licence", licence)) if not (value or "").strip()]
+    return f"A picture from outside needs its {' and '.join(missing)} before it is applied; never apply an image without a licence." if missing else ""
