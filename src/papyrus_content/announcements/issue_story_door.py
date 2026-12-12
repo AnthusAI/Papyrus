@@ -54,3 +54,10 @@ def runner_documents(client: Any):
     from .issue_story import StoryVersions
 
     return StoryVersions(client, through_graphql(client))
+
+
+def function_persist(client: Any, environ: Mapping[str, str] | None = None, dynamodb: Any = None) -> Callable[[str, str, dict[str, Any], str], None]:
+    """The ``persist`` of ``issue_story.StoryVersions`` in a function that holds the Item tables (content-actions, the image service's write door): the write itself, ``save``. The runner's is ``through_graphql``."""
+    def persist(lineage: str, expected: str, record: dict[str, Any], expected_updated_at: str) -> None:
+        save(client, lineage, expected, record, expected_updated_at, environ=environ, dynamodb=dynamodb)
+    return persist

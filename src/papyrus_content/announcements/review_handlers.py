@@ -287,7 +287,8 @@ def signed_in_handlers(client_factory: Callable[[], Any] | None = None, policy_f
 #: What the announcements write door (``announcementsWrite``) serves: a person's decision about one Delivery, and the edits of its words (PPY-e7a232). The person's own credential may not write Delivery records,
 #: so the door checks who is asking and the image service function writes with its own role.
 DOOR_WRITE_OPERATIONS = ("announcements_delivery_review_set", "announcements_release", "announcements_draft", "announcements_candidate_choose", "announcements_pinned_change", "announcements_unlock", "announcements_thread_start", "announcements_thread_save", "announcements_schedule",
-                         "announcements_withdraw", "announcements_retry", "announcements_record_manual", "announcements_correct")
+                         "announcements_withdraw", "announcements_retry", "announcements_record_manual", "announcements_correct",
+                         "announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve")
 WRITE_DOOR = "announcementsWrite"
 WRITE_DOOR_MUTATION = ("mutation AnnouncementsWrite($op: String!, $input: AWSJSON, $requestId: ID!, $actorKind: String) "
                        "{ announcementsWrite(op: $op, input: $input, requestId: $requestId, actorKind: $actorKind) }")
@@ -316,7 +317,7 @@ def retry_delivery(client: Any, arguments: dict, caller: Caller, policy: AgentPo
 
 
 def door_write_handlers(client: Any, files: Any = None, timers: Any = None, environ: Mapping[str, str] | None = None, settings: Callable[[Any], dict] | None = None,
-                        account: Callable[[Any], str | None] | None = None) -> dict[str, Handler]:
+                        account: Callable[[Any], str | None] | None = None, issue_persist: Callable[..., None] | None = None) -> dict[str, Handler]:
     """The door's handlers over the service function's own client. None of them reads the agent policy, so no policy store is opened; a Delivery's words are its own
     attachments (``deliveries.AttachmentFiles``), uploaded through presigned slots. ``timers`` are the site's follow-up timers for its Deliveries
     (``delivery_timers.DeliveryTimers``): a review change, a release, an edit or an unlock that moves a Delivery's due time moves its timer, so it is sent at its time."""
@@ -330,6 +331,12 @@ def door_write_handlers(client: Any, files: Any = None, timers: Any = None, envi
     # A correction's words are checked here, where the function's own model key and ``SITE_ORIGIN`` are (``environ``); the old post is not deleted (the door holds no X channel): the deliver side does it before it sends the new one.
     handlers["announcements_correct"] = lambda arguments, caller: correct(client, arguments, caller, None, files, environ=environ)
     handlers["announcements_retry"] = lambda arguments, caller: retry_delivery(client, arguments, caller, None, files, timers)
+    # An issue that is a Story (PPY-2c29e5): the same operations as a person's and an agent's, over the function's own client; its write is the one atomic write of the Story's next version.
+    from . import issue_ops, issue_story_door
+
+    issue = issue_ops.handlers(lambda built: issue_persist or issue_story_door.function_persist(built, environ), files)   # ``issue_persist`` is a spec's in-memory write; the function's own is the real one
+    for name in ("announcements_issue_remove", "announcements_issue_restore", "announcements_issue_rewrite", "announcements_issue_approve"):
+        handlers[name] = (lambda function: lambda arguments, caller: function(client, arguments, caller, None, files))(issue[name])
     for name in DOOR_EDIT_OPERATIONS:
         function = partial(EDIT_HANDLERS[name], settings=settings) if name == "announcements_schedule" else EDIT_HANDLERS[name]   # the post spacing a schedule reads is the site's settings
         if name == "announcements_thread_start":

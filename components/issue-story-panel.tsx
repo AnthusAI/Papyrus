@@ -26,7 +26,7 @@ export function IssueStoryPanel({ door, isAdmin, demoControls }: { door: IssueDo
         <p className="issue__facts">
           <span className="issue__status" data-issue-status-words>
             {approved ? <CircleCheck aria-hidden="true" size={15} /> : <Hourglass aria-hidden="true" size={15} />}
-            {approved ? `Approved by ${view.approvedBy}, goes ${view.sendsAt}` : "Draft: open for steering"}
+            {approved ? `Approved by ${view.approvedBy}${view.sendsAt ? `, goes ${view.sendsAt}` : ""}` : "Draft: open for steering"}
           </span>
           <span>Version {view.version}</span>
           <span>{approved ? "The inserter waits until the issue returns to draft." : "The inserter adds Stories as they reach the floor."}</span>
@@ -75,10 +75,10 @@ function EntryRow({ entry, door, take }: { entry: IssueEntry; door: IssueDoor; t
           {entry.owner === "human" ? <UserPen aria-hidden="true" size={14} /> : <Bot aria-hidden="true" size={14} />}
           {entry.owner === "human" ? "A person's words" : "Written by the inserter"}{entry.pinned ? ", pinned" : ""}
         </span>
-        <span className="issue__mark">{entry.stars} stars</span>
+        {entry.stars ? <span className="issue__mark">{entry.stars} stars</span> : null}
       </p>
       <p className="issue__blurb">{entry.blurb}</p>
-      <p className="issue__why">{entry.why}. Added by {entry.addedBy}, {entry.addedAt}.</p>
+      {entry.why ? <p className="issue__why">{entry.why}. Added by {entry.addedBy}, {entry.addedAt}.</p> : null}
       {mode === "idle" ? (
         <div className="issue__actions">
           <button type="button" className="issue__btn" onClick={() => { setText(entry.blurb); setMode("edit"); }}><PencilLine aria-hidden="true" size={15} /> Rewrite</button>
