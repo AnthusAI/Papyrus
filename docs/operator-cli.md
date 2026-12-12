@@ -1017,6 +1017,7 @@ Deployments, costs and site settings.
 | `papyrus system account write-stacks-file [--definition VALUE] [--check]` | Write infra/stacks.json, the deployer's config, from the definition. | cli | CLI only |
 | `papyrus system site set-google-secrets [--site VALUE] [--profile VALUE] [--account VALUE] [--region VALUE] [--app-id VALUE] [--branch VALUE] [--client-id VALUE] [--secret-stdin]` | Store a site's Google sign-in client id and secret. | cli | CLI only |
 | `papyrus system site check-google-secrets [--site VALUE] [--profile VALUE] [--account VALUE] [--region VALUE] [--app-id VALUE] [--branch VALUE]` | Check a site's Google sign-in client id and secret. | cli | CLI only |
+| `papyrus system authority digest --since VALUE [--repo VALUE] [--no-local] [--json]` | List what ran on delegated authority since a time. | operator | CLI only |
 | `papyrus system release verify [--site VALUE] [--since-version VALUE] [--checks VALUE] [--json]` | Run the post-release checks; print pass, fail or manual. | operator | CLI only |
 | `papyrus system newsroom hold <action> --outputs VALUE [--profile VALUE] [--expect-account VALUE] [--region VALUE] [--json]` | Hold a newsroom for a move, lift the hold, or say whether it is held. | cli | CLI only |
 | `papyrus system deployments show [--limit N]` | Show the recent build and deploy jobs. | system read (site admins) | CLI only |

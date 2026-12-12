@@ -143,6 +143,7 @@ def build_groups(workers: dict[str, int]) -> list[Group]:
             Step("Pilot identifiers stay out of application logic", "python procedures/guards/check_pilot_identifiers.py"),
             Step("Procedure registry matches the procedure files", "python -m papyrus_content.procedure_registry"),
             Step("Pending Reference intake handler and concurrency", "pytest -vv procedures/newsroom/tests/test_reference_intake.py"),
+            Step("allowed-changes.json has a person's approval for every change", "pytest -q procedures/newsroom/tests/test_allowed_changes_approvals.py"),
         ], "python-checks"),
         # The ts-check job's two CDK synths run as groups of their own: they are the longest steps and nothing orders them after the rest.
         Group("ts-check", [
