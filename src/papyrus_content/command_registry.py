@@ -105,6 +105,8 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("references", "show", STAFF, "reference_get", LINEAGE),
     _command("knowledge", "concepts-search", STAFF, "knowledge_concept_search", {}, {"query": STRING, "list": {"type": "boolean"}, **PAGE}),
     _command("knowledge", "concepts-show", STAFF, "knowledge_concept_show", {"id": STRING}),
+    _command("topics", "model", STAFF, "topics_model", {}, {"section": STRING, "period": {"type": "string", "enum": ["week", "month", "quarter", "year"]}, "fromDay": STRING, "toDay": STRING,
+                                                            "sample": {"type": "integer", "minimum": 1}, "seed": STRING, "dryRun": {"type": "boolean"}}),
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),
     _command("stories", "show", STAFF, "story_get", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
     _command("stories", "versions-list", STAFF, "story_versions_list", LINEAGE),
@@ -418,6 +420,7 @@ from .grammar import skills as _skills  # noqa: E402
 from .grammar import files as _files  # noqa: E402
 # --- remaining editorial groups (PPY-e509d3) ---
 from .grammar import ideas as _ideas  # noqa: E402
+from .grammar import topics as _topics  # noqa: E402
 from .grammar import editions as _editions  # noqa: E402
 from .grammar import videos as _videos  # noqa: E402
 from .grammar import readers as _readers  # noqa: E402
@@ -447,6 +450,7 @@ _GROUP_MODULES = (
     _search_verbs,   # verbs only (no GROUP): stories list/search, references list/search (PPY-388a28)
     _stories_extra,  # verbs only (no GROUP): stories rating suggest, confirm-rating, raise-rating-review, backfill-reference-links (PPY-e509d3)
     _ideas,
+    _topics,
     _editions,
     _videos,
     _readers,
