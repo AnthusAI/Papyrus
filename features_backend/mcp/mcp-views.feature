@@ -1,5 +1,5 @@
 Feature: The papyrus tool names the view that draws its result
-  A host that renders MCP Apps draws a result in one of the views the app serves (story, reference, queue). The server only names the view and the commands the site runs; the
+  A host that renders MCP Apps draws a result in one of the views the app serves (story, reference, queue, upload). The server only names the view and the commands the site runs; the
   text and the structured content of a result are the command's own answer and do not change. A host that cannot render Apps gets that answer as text. Nothing a view sends is
   a command the grammar does not have, so a person who clicks in a view does what the same command typed in chat would do.
 

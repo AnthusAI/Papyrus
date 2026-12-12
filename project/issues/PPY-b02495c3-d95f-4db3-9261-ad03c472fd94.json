@@ -1,0 +1,22 @@
+{
+  "id": "PPY-b02495c3-d95f-4db3-9261-ad03c472fd94",
+  "title": "Shadow mode and cutover plan",
+  "description": "Before anything required changes: the worker runs against every open PR and posts `ts (local, shadow)` and `python (local, shadow)` (non-required names) while hosted CI still gates. Compare on at least 20 PRs, including one deliberately failing, one board-only, one into main. Report push-to-result wall clock against hosted queue plus run. Then the cutover PR (PPY-213725). Rollback is reverting it.\n\n## Acceptance criteria\n- Shadow and hosted agree on every compared PR; disagreements explained and fixed first.\n- Push-to-green time reported next to hosted (median 18, p90 45 min).\n- Cutover is one PR; reverting it restores hosted gating, no ruleset edit.\n\n## Gherkin\nFeature: Shadow mode proves the gate before it is required\n  Scenario: Shadow and hosted agree\n    Given twenty pull requests checked by both\n    When their results are compared\n    Then every pair agrees\n  Scenario: A failing pull request fails the shadow check\n    Given a pull request with a deliberately failing test\n    When the worker runs it\n    Then the shadow python status is failure naming the group",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+  "labels": [
+    "ci"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T06:59:36.801784Z",
+  "updated_at": "2026-12-12T07:03:50.984494Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

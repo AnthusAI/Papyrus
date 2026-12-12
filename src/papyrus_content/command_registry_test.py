@@ -709,7 +709,9 @@ def test_the_argv_the_card_sends_parse_in_the_grammar():
             ["references", "reject", "r1", "--version-id=v1", "--revision=t", "--note=No"],
             ["references", "set-rating", "r1", "--version-id=v1", "--revision=t", "--stars=4"],
             ["stories", "set-rating", "s1", "--version-id=v1", "--revision=[\"t\",null]", "--stars=4"],
-            ["today"], ["stories", "list", "--status=draft", "--limit=20"]]
+            ["today"], ["stories", "list", "--status=draft", "--limit=20"],
+            ["images", "uploads", "create", "--story=s1", "--filename=a.png", "--media-type=image/png", "--bytes=10", "--sha256=ab", "--image-type=cover-illustration"],
+            ["images", "candidates", "create", "--story=s1", "--image-type=cover-illustration", "--upload=u1", "--credit=-starts with a dash", "--licence=CC BY 4.0", "--source-url=https://example.org/a"]]
     for argv in sent:
         parsed = parse_command(argv)
         assert isinstance(parsed, Run), argv
@@ -807,6 +809,7 @@ DOMAIN_VERBS = {
     "members": "lists the sampled References that belong to one topic: a membership read, not a list of topics or of one kind of record",
     "model": "Fits (or, with --dry-run, previews) a topic analysis: neither a list nor a show nor a create, and it is the plan of record's own verb (PPY-2bb2a9).",
     "adopt": "make a candidate Concept an accepted one: neither create nor approve",
+    "request": "ask a person for a file the agent could not fetch: it reads and writes nothing",
     "apply": "put a chosen picture on a Story: it changes the Story, not the picture",
     "complete": "close a checklist step with a state and a reason: an update that also moves the procedure",
     "confirm": "a person turns an agent's suggestion into the decision",

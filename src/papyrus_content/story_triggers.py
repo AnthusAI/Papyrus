@@ -37,12 +37,11 @@ from typing import Any
 
 from .policy_location import policy_location
 from . import wake_keys
-from .automation_gate import decide, limits_of
+from .automation_gate import STAGE_ROW_PREFIX, decide, limits_of
 
 STAGE_ENTERED = "story.stage_entered"
 DEFAULT_MAX_HOPS = 5
 MAX_HOPS = 50
-STAGE_ROW_PREFIX = "STAGE#"
 CHAIN_KEY = "botChain"
 BOT_ACTION_KEY = "botAction"
 

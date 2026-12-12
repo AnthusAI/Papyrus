@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Post the ts and python commit statuses from a `scripts/ci-local --report` file (PPY-9c048e). See infra/pipeline/ci_status.py.
+exec python3 "$(cd "$(dirname "$0")/.." && pwd)/infra/pipeline/ci_status.py" "$@"

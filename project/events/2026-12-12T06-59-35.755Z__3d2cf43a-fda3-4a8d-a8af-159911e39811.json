@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "3d2cf43a-fda3-4a8d-a8af-159911e39811",
+  "issue_id": "PPY-2232d579-db10-43c1-981a-f8782df72fd6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T06:59:35.755Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Gate machine: dedicated service account, signing key, GitHub credential",
+    "description": "Stand up the machine chosen in Open question 1. A service account that no interactive session or agent uses owns the private signing key (mode 600, or Keychain) and a GitHub App installation credential (contents write on `refs/receipts/*`, pull requests read, actions write to re-run the check). Public key committed to `.github/ci-receipt/allowed_signers`. Nothing secret in the repo or in Actions. Measure the full `scripts/ci-local` wall clock on it, idle, three times, and record it here.\n\n## Acceptance criteria\n- Another macOS account (an agent's session) cannot read the private key (tested with a read attempt).\n- The key and credential are absent from the repo, its history, and GitHub Actions secrets (checked with the existing gitleaks scan).\n- Documented: how to rotate the key (add the new public key, ship, switch, remove the old) without a window where valid receipts fail.\n- Measured idle wall clock for the full suite is recorded as a comment, against hosted median 18 min and p90 45 min.\n\n## Gherkin\nFeature: Only the gate machine can mint receipts\n  Scenario: An agent session cannot sign\n    Given the signing key is owned by the gate service account\n    When another account on the same machine tries to read the key\n    Then the read is refused\n  Scenario: Key rotation never leaves a window without a valid key\n    Given allowed_signers lists the old key\n    When the new public key is added and merged before the worker switches keys\n    Then receipts signed by either key verify until the old key is removed\n  Scenario: No secret is in the repository\n    When the repository is scanned for private key material\n    Then nothing is found\n",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ee027be2-3371-45c9-87df-99dfd5b50122",
+    "labels": [
+      "ci"
+    ]
+  }
+}

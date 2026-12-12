@@ -8,10 +8,10 @@ from the article's illustrations with its alt text, any text-only posts, and one
 **On the Delivery (PPY-6e1170).** A thread is a list of posts, each ``{text, kind, picture}``, and every save is one new version of the whole list. The words file of a version is the posts'
 words joined by a line holding only ``---`` (``SEPARATOR``), derived when the version is written, so the editor, the versions and the hash that guards a send work on them as they do on
 any words. The catalog holds no text, so the version's log line (``posts``) records the rest of each post: its kind and the picture it carries (source, dark source, alt text, caption).
-A Delivery whose sendable version has ``posts`` is a thread; ``posts_of`` puts words and structure back together. A person edits it with ``show-thread`` and ``save-thread``
+A Delivery whose sendable version has ``posts`` is a thread; ``posts_of`` puts words and structure back together. A person edits it with ``threads show`` and ``threads save-revision``
 (``validate`` refuses, in plain words and with nothing saved, a link anywhere but the last post, a picture that is not one of the Story's published illustrations or has no alt text, a post
 over X's weight, a picture used twice and fewer than two posts). A thread drafted before this, which recorded a check named ``thread`` beside its words, is still read (``legacy_posts``)
-and becomes a structured one with the first ``save-thread``.
+and becomes a structured one with the first ``threads save-revision``.
 
 **Light and dark.** An illustration is one picture however many files show it: a ``srcDark`` on the directive, or a second image whose file is the first one's ``.dark`` sibling, is the
 same illustration (``illustrations``).
@@ -384,11 +384,11 @@ def validate(posts: Sequence[Post], *, link: str | None = None, available: Seque
 
 def restate(structure: Sequence[Mapping[str, Any]], text: str, delivery: str) -> list[dict[str, Any]]:
     """The record of a thread after someone saved only its words: the same kinds and pictures, with the words as the new posts. Refused in words when the words make a different number of posts
-    (a person who adds, removes or reorders posts saves the posts with ``save-thread``) or break a rule a words-only save can break (a post too long, a link before the last post)."""
+    (a person who adds, removes or reorders posts saves the posts with ``threads save-revision``) or break a rule a words-only save can break (a post too long, a link before the last post)."""
     texts = split_posts(text)
     if len(texts) != len(structure):
         raise ThreadRefused([f"{delivery} is a thread of {len(structure)} posts and these words make {len(texts)}; add, remove or reorder posts, or change a picture, by saving the posts "
-                             f"(papyrus announcements threads show, then save-thread)"])
+                             f"(papyrus announcements threads show, then threads save-revision)"])
     posts = with_words(structure, text, delivery)
     problems = problems_of(analyze(posts))
     if problems:
@@ -398,7 +398,7 @@ def restate(structure: Sequence[Mapping[str, Any]], text: str, delivery: str) ->
 
 def document_of(delivery: str, version: int, posts: Sequence[Post], available: Sequence[Illustration], *, link: str | None = None) -> dict[str, Any]:
     """The thread as a person edits it: the Delivery and version read, the Story's link (``link``, the one the last post must carry; the one it carries when not given), the ``posts`` to
-    change, and ``illustrations``, the pictures a post may carry (which post has each now). ``save-thread`` reads ``posts``; the rest is for the reader and is ignored."""
+    change, and ``illustrations``, the pictures a post may carry (which post has each now). ``threads save-revision`` reads ``posts``; the rest is for the reader and is ignored."""
     used = {post.picture["source"]: number for number, post in enumerate(posts, 1) if post.picture and post.picture.get("source")}
     return {"delivery": delivery, "version": version, "link": link or canonical_link(posts), "posts": [post.record() for post in posts],
             "illustrations": [{**picture.picture(), "usedByPost": used.get(picture.src)} for picture in available]}

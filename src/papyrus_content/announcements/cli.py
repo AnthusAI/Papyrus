@@ -1,4 +1,4 @@
-"""``papyrus announcements stories list|recent|explain|dry-run|pause|resume|withdraw|settings show|settings set|account status|review ...``: a thin adapter over the operation table, like ``papyrus guidelines``."""
+"""``papyrus announcements stories list|recent|explain|dry-run|pause|resume|withdraw|settings show|settings update|account status|review ...``: a thin adapter over the operation table, like ``papyrus guidelines``."""
 from __future__ import annotations
 
 from typing import Callable, Mapping, TextIO
@@ -32,7 +32,7 @@ def command(argv: list[str], *, handlers: dict[str, Handler] | None = None, envi
     if handlers is None:
         handlers = default_handlers()
         preflight = preflight or signed_in_preflight
-    # `settings set --dry-run` shows the settings as they would be, through every check a save makes (`settings check`), instead of echoing the input.
+    # `settings update --dry-run` shows the settings as they would be, through every check a save makes (`settings check`), instead of echoing the input.
     return images_cli.command(argv, group=GROUP, handlers=handlers, environ=environ, stdout=stdout, stdin=stdin, preflight=preflight, previews={"announcements_settings_set": "announcements_settings_check"})
 
 

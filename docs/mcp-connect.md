@@ -165,6 +165,13 @@ Status: **Verified** on Shipped in the local app, 11 December 2026; expected to 
 
 Both are **Not confirmed**. Cursor's documentation describes dynamic registration and a static client ID, and a thread on its forum (last staff reply 13 May 2026) says there is no timeline for CIMD. Gemini CLI's documentation describes dynamic registration and a configured `clientId`, and does not mention CIMD. Papyrus has neither dynamic registration nor a pre-registered ID, so these tools are likely to fail at sign-in. You can try one: if it reports "Incompatible auth server" or "does not support dynamic client registration", it cannot connect yet. Do not work around this by entering a made-up client ID.
 
+## Adding a picture a tool cannot fetch
+
+A picture behind a sign-in, on your computer or in a chat attachment is a file the agent cannot fetch. It should say so plainly and run `files request` rather than ask you for a workaround. The picture reaches the site as a private candidate (nothing is public until the agent applies it) in one of two ways:
+
+- **In the Papyrus app**, in a host that draws it: an upload view takes the picture you drop or choose, asks who made it (or lets you say it is ours), sends it straight to the site's own storage and tells the agent the candidate's id. The agent opens it by running `files request`.
+- **In a host without Apps**, `files request` answers with one line, and you run it on the command line, where the file is: `papyrus images candidates create --story <story> --image-type <type> --file <path> --ours` (or `--credit "<who made it>"`). The upload view gives you this line itself when your host does not let the app reach the site's storage.
+
 ## Troubleshooting
 
 **"This app could not be verified."** The site could not read the tool's metadata document, the document did not match, or the tool asked to return to an address the document does not list. Nothing was sent to the tool. Check the tool is on the table above, try again, and if it keeps happening tell an administrator which tool and version you used.

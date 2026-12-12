@@ -303,7 +303,10 @@ def ttab_feed(config: dict, now: float, fetch: Callable, key: str, lookback_days
     def fetch_page(start):
         start = start or 0
         body = ttab_search_body(now, lookback_days, config["pageSize"], precedential_only=precedential_only, offset=start)
-        items, results = parse_ttab_page(fetch(config["sourceUrl"], body), final_decisions_only=final_only)
+        waiting: list[str] = []
+        items, results = parse_ttab_page(fetch(config["sourceUrl"], body), final_decisions_only=final_only, without_document=waiting)
+        if waiting:   # decided, with no PDF posted yet: collected when a later search lists it
+            print(json.dumps({"monitor": "ttab_decision_without_document", "proceedings": waiting}))
         return (items, results), (start + results if results else None)
 
     def items(rows):

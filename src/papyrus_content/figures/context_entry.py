@@ -15,7 +15,7 @@ def design_system_entry(client, store: GuidelineStore | None = None) -> dict | N
         f"This site has a design system for figures (diagrams, charts and illustrations): version {row.get('versionNumber')}, {row.get('contentHash')}. "
         "Its tokens, fonts, role mapping, worked examples and any guide (brand book and component guidelines) are backend data. Before drawing, get it in full with "
         "`papyrus guidelines context show --with-design-system` (or `--with-design-system` on figures rules show, figures check or skills show figures): role colours in light and dark, "
-        "type roles, fonts, the guide and the worked examples' metadata. `papyrus figures design show --guide` reads it on its own. `papyrus figures render FOLDER` draws with it by default and always writes a light and a dark picture; both are mandatory. "
+        "type roles, fonts, the guide and the worked examples' metadata. `papyrus figures design show --guide` reads it on its own. `papyrus figures render FOLDER` (command line only) draws with it by default and always writes a light and a dark picture; both are mandatory. "
         "Follow the figures skill and the rules in `papyrus figures rules show`. Never invent a brand."
     )
     return {"text": text, "row": row}

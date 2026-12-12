@@ -465,8 +465,8 @@ The other writers that still create Messages without a person (research and repo
 ## Reading it back
 
 ```bash
-papyrus stories list [--stage STAGE | --type article|post --status STATUS] [--since DATE|7d] [--limit N] [--next-token TOKEN]
-papyrus stories search <words> [--stage STAGE] [--status STATUS] [--type article|post] [--section ID|SLUG|NAME] [--min-stars N] [--since DATE|7d] [--include-archived] [--language CODE|all] [--sort quality|recent|stars] [--limit N]
+papyrus stories list [--stage STAGE | --type TYPE --status STATUS] [--since DATE|7d] [--limit N] [--next-token TOKEN]
+papyrus stories search <words> [--stage STAGE] [--status STATUS] [--type TYPE] [--section ID|SLUG|NAME] [--min-stars N] [--since DATE|7d] [--include-archived] [--language CODE|all] [--sort quality|recent|stars] [--limit N]
 papyrus stories show <lineage> [--bucket day|week|none]
 papyrus stories set-rating <lineage> --version-id <version-id> --revision <revision> --stars <1-5> [--agent NAME] [--dry-run]
 papyrus stories clear-rating <lineage> --version-id <version-id> --revision <revision>

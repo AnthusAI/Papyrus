@@ -531,3 +531,23 @@ def test_a_shared_stack_reads_the_session_tenants_document_and_offers_search(mon
 def test_a_shared_stack_refuses_a_session_with_no_tenant(monkeypatch):
     result, staff = _shared_list(monkeypatch, {"cognito:groups": ["editor"]})
     assert staff is None and result["structuredContent"]["code"] == "forbidden"
+
+
+def test_a_stale_refusal_carries_the_expected_and_actual_version_and_never_says_card(monkeypatch):
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_ENDPOINT", "https://example.org/graphql")
+    detail = "Expected s-v1 to be the Story's current version, but the Story's current version is s-v2 (that version is superseded). Run `papyrus stories show s` to read it again, then retry with --version-id s-v2."
+
+    def conflict(*args, **kwargs):
+        raise module.GraphQLRequestError(f"stale_version: {detail}")
+
+    monkeypatch.setattr(module, "call_tool", conflict)
+    request = {"operation": "call", "principal": {"kind": "staff", "subject": "editor", "idToken": "token"}, "name": "papyrus_write",
+               "arguments": connection_arguments({"command": "stories save-revision s --version-id s-v1 --reason r"})}
+    assert module.handler(request, None)["structuredContent"]["error"]["message"] == detail
+
+    def bare(*args, **kwargs):
+        raise module.GraphQLRequestError("stale_revision: changed")
+
+    monkeypatch.setattr(module, "call_tool", bare)
+    message = module.handler(request, None)["structuredContent"]["error"]["message"]
+    assert "card" not in message.lower() and "Read it again" in message
