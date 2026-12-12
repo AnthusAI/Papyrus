@@ -28,5 +28,9 @@ VERBS: tuple[Verb, ...] = (
          "cites them, unless --role (consulted, cited or based_on) says otherwise. --site names the site in the output. Needs AWS credentials, so run it as papyrus --auth iam stories "
          "backfill-reference-links. Safe to repeat.", examples=("papyrus stories backfill-reference-links --site shipped --dry-run",),
          lane=OPERATOR_WRITE, writes=True, note="", options=_options(text="site", switch="json dry-run", role=_choice("consulted", "cited", "based_on")), required=("site",)),
+    wrapped("stories", "link-references", "items_commands:items_link_story_references", "Checklist & Links", "Link Stories to References in bulk, from the operator lane.",
+         "Links each Story and Reference pair in --file (a list of {story, reference, role}) with the same link as stories references link, for an operator with AWS credentials and no editor "
+         "session. Every pair is checked first with the editor path's refusals and one refused pair writes nothing. A pair already linked is left. Each write records the declared provenance. "
+         "--dry-run lists what would be linked.", examples=("papyrus --auth iam stories link-references --file pairs.json --dry-run",),
+         lane=OPERATOR_WRITE, writes=True, note="", options=_options(text="file", switch="json dry-run"), required=("file",)),
 )
-
