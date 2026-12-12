@@ -19,7 +19,6 @@ Nothing here reaches storage. ``fetch`` answers with the bytes, and the caller j
 from __future__ import annotations
 
 import http.client
-import importlib.metadata
 import ipaddress
 import socket
 import ssl
@@ -32,20 +31,8 @@ from papyrus_content.picture_limits import MAX_PICTURE_BYTES
 
 from .picture_checks import sniff_type
 
-PACKAGE = "papyrus-newsroom"
-SITE_URL = "https://p.apyr.us/"
-
-
-def client_name() -> str:
-    """The User-Agent a picture host sees: a name, the installed package's version and a contact address, as Wikimedia's policy and others ask."""
-    try:
-        version = importlib.metadata.version(PACKAGE)
-    except importlib.metadata.PackageNotFoundError:   # the hosted image function's bundle carries the source, not the installed distribution
-        from papyrus_content import __version__ as version
-    return f"PapyrusPictureFetch/{version} (+{SITE_URL})"
-
-
-CLIENT_NAME = client_name()
+#: What a picture host sees: a name, a version and a contact address, as Wikimedia's User-Agent policy asks.
+CLIENT_NAME = "PapyrusPictureFetch/1 (+https://p.apyr.us/)"
 SOCKET_SECONDS = 5.0
 DEADLINE_SECONDS = 10.0
 MAX_REDIRECTS = 3

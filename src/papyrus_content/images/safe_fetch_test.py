@@ -4,14 +4,11 @@ The fetch itself, against a local https server and a fake resolver, is features_
 """
 from __future__ import annotations
 
-import importlib.metadata
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-
-import papyrus_content
 
 from papyrus_content.images import safe_fetch
 from papyrus_content.images.safe_fetch import FetchRefused, SafeFetcher, check_address_text, refused_range
@@ -57,15 +54,8 @@ def test_a_name_with_any_private_address_is_refused_and_nothing_is_connected():
     assert not connected
 
 
-def test_the_client_name_carries_the_installed_version_and_a_contact_address():
-    assert safe_fetch.CLIENT_NAME == f"PapyrusPictureFetch/{importlib.metadata.version('papyrus-newsroom')} (+https://p.apyr.us/)"
-
-
-def test_a_bundle_without_the_installed_distribution_names_the_source_version(monkeypatch):
-    def missing(name):
-        raise importlib.metadata.PackageNotFoundError(name)
-    monkeypatch.setattr(importlib.metadata, "version", missing)
-    assert safe_fetch.client_name() == f"PapyrusPictureFetch/{papyrus_content.__version__} (+https://p.apyr.us/)"
+def test_the_client_name_has_a_name_a_version_and_a_contact_address():
+    assert safe_fetch.CLIENT_NAME == "PapyrusPictureFetch/1 (+https://p.apyr.us/)"
 
 
 class _Answers:
