@@ -1,0 +1,25 @@
+{
+  "id": "PPY-fae43b3e-5d3c-4e3c-9212-a42a7d68f4ef",
+  "title": "Story vectors place our published Stories in clusters (after PPY-f1847d)",
+  "description": "Follow-up of PPY-2a8d9a slice A. Stories have no stored vector, so a published Story that no editor linked to evidence cannot show in a cluster. PPY-f1847d plans a story_summary vector (one summary and one vector per Story version, written once on change, summarized not chunked). When it exists, slice A's context step places those Story vectors into the clusters with the same rule as pending References and carries their stars. Not started; depends on PPY-f1847d.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T20:39:57.773513Z",
+  "updated_at": "2026-12-12T20:39:57.773567Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet",
+    "name": "cluster-context"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

@@ -1,0 +1,25 @@
+{
+  "id": "PPY-cbf7ff3c-160b-4582-824f-7da630f9bcab",
+  "title": "Measure whether cluster context helped auto-accept",
+  "description": "Slice E of PPY-2a8d9a: how we will know the context helped.\n\nMeasured per site from the data the auto-accept learner already reads (editors' votes on positive Cyclotron verdicts):\n1. Auto-accept's agreement with editors: the Wilson 95% lower bound of editors' acceptance of positive verdicts at the best confidence, per site (the number that decides whether auto-accept can act at precision 0.9).\n2. Editor acceptance of positive verdicts by confidence band (MoM before: 59% at >= 0.98; 173 votes, best lower bound 54%).\nBoth are computed before the context is live (baseline recorded here, 2026-12-12) and again after, only on verdicts decided with context (their verdicts carry the new bindingRevision, so before and after never mix). The comparison is the same query run on the two revisions.\nA command, `papyrus references auto-accept --measure` (read-only), prints the table so the baseline is reproducible; the baseline numbers are recorded as a comment on this story.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T20:39:58.703270Z",
+  "updated_at": "2026-12-12T20:39:58.703306Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet",
+    "name": "cluster-context"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
