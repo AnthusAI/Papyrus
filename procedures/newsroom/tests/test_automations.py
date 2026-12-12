@@ -243,6 +243,33 @@ def test_outside_runs_exclude_every_run_a_row_links_even_beyond_the_listed_limit
     assert [run["runId"] for run in result["outsideRuns"]] == ["run-outside"]
 
 
+def test_a_history_reads_its_runs_and_their_attachments_in_batches_not_one_run_at_a_time():
+    client = fx.site_client()
+    result = history(client=client)
+    assert len(result["runs"]) == 5
+    kinds = [call[0] for call in client.calls]
+    # one batched read of the runs, and batched index reads for their attachments, the outside runs' attachments and the stories the runs name
+    assert kinds.count("get_many") == 1 and kinds.count("index_many") == 3
+    assert not [call for call in client.calls if call[0] == "list_by_index" and call[1] == "modelAttachmentsByOwnerRoleAndSortKey"]
+
+
+def test_only_the_outside_runs_that_are_shown_have_their_attachments_listed():
+    client = fx.site_client()
+    history(client=client, limit=1)
+    listed = [call for call in client.calls if call[0] == "index_many" and call[1] == "modelAttachmentsByOwnerRoleAndSortKey"]
+    shown = {run_id for call in listed for run_id in call[2]}
+    assert "run-outside" in shown and len(shown) <= 2, shown   # the one listed run and the one outside run, nothing fetched and cut
+
+
+def test_a_client_that_cannot_batch_still_reads_every_run():
+    class OneAtATime(FakeAuthoringClient):
+        get_many = None
+        index_many = None
+    client = OneAtATime({"ProcedureRun": fx.site_client().tables["ProcedureRun"].values(),
+                         "ModelAttachment": fx.site_client().tables.get("ModelAttachment", {}).values()})
+    assert [run["sourceId"] for run in history(client=client)["runs"]] == [run["sourceId"] for run in history()["runs"]]
+
+
 def test_outside_runs_that_cannot_be_read_do_not_break_the_history():
     class Broken(FakeAuthoringClient):
         def recent_procedure_runs(self, *_):
@@ -296,6 +323,9 @@ def test_history_never_returns_the_runner_request_or_endpoints():
 
 def test_a_failed_run_lookup_is_shown_on_its_row_and_the_rest_still_reads():
     class Flaky(FakeAuthoringClient):
+        def get_many(self, *_):
+            raise RuntimeError("AppSync is down")   # the batch fails: each run is then read on its own
+
         def get_record(self, model_name, record_id):
             if record_id == "run-1":
                 raise RuntimeError("AppSync is down")
@@ -656,3 +686,16 @@ def test_a_schedule_automations_runs_are_read_by_its_automation_id():
     assert history["lastRun"]["runId"] == "run-1" and [run["runId"] for run in history["outsideRuns"]] == ["run-2"]
     assert history["notice"] is None and history["link"]["state"] == "schedule"
     assert "run run-1 has no stored body" in history["runs"][0]["error"], "a run without its stored body says so in the run view"
+
+
+def test_the_download_slots_of_many_attachments_are_one_aliased_request():
+    from papyrus_content.graphql_authoring import PapyrusGraphQLAuthoringClient
+
+    client = PapyrusGraphQLAuthoringClient.__new__(PapyrusGraphQLAuthoringClient)
+    sent = []
+    client.graphql = lambda query, variables=None: (sent.append((query, variables)), {"r0": {"downloadUrl": "u0", "requiredHeaders": "{}"}, "r1": {"downloadUrl": "u1"}})[1]
+    slots = client.create_model_attachment_downloads(["a-1", "a-2", "a-1"])
+    assert list(slots) == ["a-1", "a-2"] and slots["a-1"]["requiredHeaders"] == {} and slots["a-2"]["downloadUrl"] == "u1"
+    assert len(sent) == 1 and sent[0][1] == {"k0": "a-1", "k1": "a-2"}
+    assert "r0: createModelAttachmentDownload(attachmentId: $k0)" in sent[0][0] and "r1: createModelAttachmentDownload(attachmentId: $k1)" in sent[0][0]
+    assert sent[0][0].count("{") == sent[0][0].count("}")   # a well-formed document

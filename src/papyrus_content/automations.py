@@ -482,6 +482,69 @@ def read_run(client, run_id: str) -> dict | None:
     return run_bodies.with_body_or_note(client, run) if run else run
 
 
+class Runs(dict):
+    """The runs a history read, by id, and the ids whose read failed (shown on their row as unavailable)."""
+    failed: set[str]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.failed = set()
+
+
+def download_slots(client, attachments: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
+    """The download slots of the runs' stored bodies in one batched request, or ``{}`` for a client that cannot batch (each body then asks for its own)."""
+    many = getattr(client, "create_model_attachment_downloads", None)
+    wanted = [found["id"] for rows in attachments.values() if (found := run_bodies.body_attachment(rows)) and found.get("storagePath")]
+    if many is None or not wanted:
+        return {}
+    try:
+        return many(wanted)
+    except Exception:
+        return {}
+
+
+def list_attachments(client, owner_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+    """The stored-body attachments of many runs in one batched index read (25 runs to a request), or ``{}`` for a client that cannot batch, in which case each
+    run lists its own."""
+    many = getattr(client, "index_many", None)
+    if many is None or not owner_ids:
+        return {}
+    try:
+        return many(run_bodies.ATTACHMENTS_BY_OWNER_INDEX, owner_ids, limit=100)
+    except Exception:   # the runs then list their own attachments, one by one
+        return {}
+
+
+def read_runs(client, run_ids: list[str]) -> Runs:
+    """Each run's record with its usage, cost and stored body, for a history of many runs. The records are read 25 to a request and their attachments listed 25
+    to a request, so a history of ten runs is a few requests plus one file for each body, not three round trips for each run (an overview that read ten runs one by
+    one ran past the Lambda's 25 seconds on distinctive-mark.com, 2026-12-12). A client that cannot batch reads each run on its own, as ``read_run`` does."""
+    found = Runs()
+    ids = [run_id for run_id in dict.fromkeys(run_ids) if run_id]
+    batched: dict[str, dict] | None = None   # None: the batch read did not happen, so every run is read on its own
+    many = getattr(client, "get_many", None)
+    if many is not None and ids:
+        for fields in (RUN_COST_FIELDS, ""):   # a backend that predates the cost fields refuses the longer query: the run is then read without them
+            try:
+                batched = many("ProcedureRun", ids, fields)
+                break
+            except Exception:
+                batched = None
+    attachments = list_attachments(client, list(batched)) if batched else {}
+    slots = download_slots(client, attachments)
+    for run_id in ids:
+        try:
+            if batched is None:
+                run = read_run(client, run_id)
+                if run is not None:
+                    found[run_id] = run
+            elif run_id in batched:   # a run the batch did not return has no record: its row says so
+                found[run_id] = run_bodies.with_body_or_note(client, batched[run_id], attachments.get(run_id) if attachments else None, slots)
+        except Exception:   # a lookup failure is shown on the row; the rest of the history still reads
+            found.failed.add(run_id)
+    return found
+
+
 def cost_fields(run: dict | None) -> dict[str, Any]:
     """The recorded cost of a run and what it was estimated from. An unusual cost, or one over the owner's per-run budget, is a flag (unusual_cost.py), not a mark here."""
     cost = (run or {}).get("costUsd")
@@ -566,15 +629,25 @@ def outside_runs(automation: dict[str, Any], client, linked_ids: set[str], limit
         rows = fetch(automation["procedureKey"], OUTSIDE_FETCH)
     except Exception:   # the rest of the history still reads
         return {"runs": [], "notice": "outside_unavailable"}
-    return {"runs": [outside_entry(run_bodies.with_body_or_note(client, run)) for run in rows
-                     if run.get("id") not in linked_ids and run.get("automationId") != automation["id"]][:limit], "notice": None}
+    # Only the runs that will be shown have their bodies read (a body is more round trips each), never all that were fetched and then cut.
+    wanted = [run for run in rows if run.get("id") not in linked_ids and run.get("automationId") != automation["id"]][:limit]
+    attachments = list_attachments(client, [run["id"] for run in wanted])
+    slots = download_slots(client, attachments)
+    return {"runs": [outside_entry(run_bodies.with_body_or_note(client, run, attachments.get(run["id"]), slots)) for run in wanted], "notice": None}
 
 
 def mark_deleted_stories(client, runs: list[dict[str, Any]]) -> None:
     """Sets `storyExists` on each run that names a story: False when no version of that lineage remains (the story was deleted),
-    None when the lookup failed or is not offered by the client."""
+    None when the lookup failed or is not offered by the client. The stories are looked up in one batched request when the client can."""
     lookup = getattr(client, "list_by_index", None)
+    stories = list(dict.fromkeys(run["storyId"] for run in runs if run.get("storyId")))
     known: dict[str, bool | None] = {}
+    many = getattr(client, "index_many", None)
+    if stories and many is not None:
+        try:
+            known = {story: bool(rows) for story, rows in many("itemsByLineageAndVersion", stories).items()}
+        except Exception:   # the stories are then looked up one by one
+            known = {}
     for run in runs:
         story = run.get("storyId")
         if not story or lookup is None:
@@ -635,15 +708,8 @@ def automation_history(automation: dict[str, Any], *, reader: MonitoringReader |
         rows += reader.manual_rows(config["monitorId"], automation["id"])
     skipped = sum(1 for row in rows if row.get("status") == "notTriggered")
     started = sorted((row for row in rows if row.get("status") != "notTriggered"), key=_row_time, reverse=True)[:limit]
-    runs = []
-    for row in started:
-        run, failed = None, False
-        if row.get("runId"):
-            try:
-                run = read_run(client, row["runId"])
-            except Exception:   # a lookup failure is shown on the row; the rest of the history still reads
-                failed = True
-        runs.append(run_entry(row, run, failed))
+    found = read_runs(client, [row["runId"] for row in started if row.get("runId")])
+    runs = [run_entry(row, found.get(row.get("runId")), row.get("runId") in found.failed) for row in started]
     mark_deleted_stories(client, runs)
     outside = outside_runs(automation, client, {row["runId"] for row in rows if row.get("runId")}, limit)
     return {

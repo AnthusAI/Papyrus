@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "65d21ace-3ef0-4160-9ec8-51bad088acb3",
+  "issue_id": "PPY-9c373cd7-93d0-4a4b-8216-3c390f771c2d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T13:17:17.901Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "papyrus procedures show times out on Distinctive Mark: the automation overview read each run one at a time",
+    "description": "Found 2026-12-12 (Ryan's run of the item-7 script): papyrus procedures show on distinctive-mark.com failed with 'Task timed out after 25.00 seconds' (AutomationOverview, RequestId d11c7391-c052-4c45-9035-c2c94f485062). The Lambda log has only the START, the papyrus_unbounded_list line for Automation and the timeout. Reproduced read-only from the CLI against production: automation_history for distinctive.ttab made 40 serial GraphQL requests (~0.55 s each: for each of 10 runs the record, the attachment listing and the download slot, plus one story lookup per run), 24.5 s. Cause: reads one run at a time, grown with the TTAB runs (the history shows ten runs, each with a stored body). Fix (PR): the runs are read 25 to a request (get_many with the cost fields), their attachments listed in one batched index read, the download slots made in one aliased mutation, the stories looked up in one batched index read, and an outside run's attachments listed only for the outside runs shown (all fetched ones were read, then cut). Same history, 6 requests instead of 40: 7.8 s from a laptop against production, in a Lambda far less. No timeout was raised.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "distinctive lead"
+    }
+  }
+}
