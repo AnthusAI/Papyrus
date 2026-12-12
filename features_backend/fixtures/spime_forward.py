@@ -30,7 +30,8 @@ from papyrus_content.projection.standard.spimes import SpimePresentation
 from papyrus_content.media_store import S3MediaStore
 from papyrus_content.newsroom_process import procedure_from_document
 from papyrus_content.projection.source import PublishedContentSource
-from papyrus_content.publishing import ItemFields, publish_item, save_item
+from papyrus_content.publishing import ItemFields, PublishError, publish_item, save_item
+from papyrus_content.review_requests import answer_review
 from papyrus_content.spime_editorial_sources import capture
 from papyrus_content.spime_item_feed import capture_item_activity
 from papyrus_content.spime_publication import PublicationActivity
@@ -351,14 +352,25 @@ def generate(directory):
         def publish(minute, actor):
             nonlocal live
             client.at = instant(minute)
-            with editing_as(actor):
-                result = publish_item(
-                    client,
-                    head,
-                    actor="Bench team",
-                    now=client.at,
-                    publication_activity=PublicationActivity.for_site(client),
-                )
+
+            def attempt():
+                with editing_as(actor):
+                    return publish_item(
+                        client,
+                        head,
+                        actor="Bench team",
+                        now=client.at,
+                        publication_activity=PublicationActivity.for_site(client),
+                    )
+
+            try:
+                result = attempt()
+            except PublishError as error:
+                # The agent's change to the live story waits for a person (publish_gate.py): the editor approves it, and the agent publishes it.
+                assert error.code == "approval-required" and actor is fixture_actor, error
+                with editing_as(person):
+                    answer_review(client, error.details["reviewRequestId"], decision="approve", by=SENTINEL, roles=["editor"])
+                result = attempt()
             assert result.changed
             live = client.get_record("PublishedItem", result.published_item_id)
             client.consume_streams()

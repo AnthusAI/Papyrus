@@ -46,7 +46,7 @@ VERBS: tuple[Verb, ...] = (
          "and put it on the Story with images apply.",
          ('papyrus stories save-revision-from-files story-1 --version-id v-3 --reason "Add the cover" --images ./pictures',
           'papyrus stories save-revision-from-files story-1 --version-id v-3 --reason "Add the cover" --images ./pictures --dry-run'),
-         positionals=(ID,), flags=VER_FLAGS, body="body"),
+         positionals=(ID,), flags=VER_FLAGS, body="body", sign_in_only=True),
     Verb("stories:update", "stories", "update", "Write & Edit", "Change a Story's title, blurb, slug, section or type.",
          f"Save a new version that changes only the fields given (at least one): --title, --subtitle and --blurb go in the front matter; --slug is lowercase words joined by hyphens and must be free in the section; --section is an id, slug or name; --type is the Story type. "
          f"A published Story gets a new draft: its address moves only when that draft is published. On a site that addresses its Stories by id a new slug never moves the address: the id stays, only the slug after it changes, and the old slug keeps working. {STALE}",
@@ -101,7 +101,8 @@ VERBS: tuple[Verb, ...] = (
          f"Request a person's approval to publish the Story. Nothing is published until that person approves. {VERSION_NOTE}",
          ("papyrus stories request-publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:publish", "stories", "publish", "Publish & Lifecycle", "Publish a Story’s current version under the site’s approval rules.",
-         f"Publish the current version. Where the site needs a person's approval, the approval is checked first: a command line or an agent never approves its own publish, so the answer is approval-required with the request to make (stories request-publish). "
+         f"Publish the current version. Where the site needs a person's approval, the approval is checked first: a command line or an agent never approves its own publish, so the answer is approval-required with the review request it filed. "
+         f"On every site an agent's publish of a Story that is already published (a new version or a correction) is approval-required: nothing public changes, and a person approving the request in the Notification Center publishes that version. "
          f"Use --public-correction to publish a dated correction of the previous public version, optionally with --public-evidence-url and --public-evidence-label. The data is saved at once and the pages are built in the background. {VERSION_NOTE}",
          ("papyrus stories publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:history-suppress", "stories", "suppress", "Publish & Lifecycle", "Withhold all snapshots preceding a dated correction.",
@@ -109,7 +110,7 @@ VERBS: tuple[Verb, ...] = (
          "Repeat the same request to check whether the edge cache has completed invalidation.",
          ("papyrus stories history suppress story-1 --correction-id <correction-id>",), positionals=(ID,), sub_noun="history"),
     Verb("stories:unpublish", "stories", "unpublish", "Publish & Lifecycle", "Take a published Story's page down.",
-         "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. --version-id is the version that is published now (stories versions list shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
+         "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. An agent's unpublish is approval-required: a person approves the review request it files, which takes the page down. --version-id is the version that is published now (stories versions list shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
          ('papyrus stories unpublish story-1 --version-id v-3 --reason "Correction pending"',), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:page-refresh", "stories", "refresh", "Publish & Lifecycle", "Make a Story's page show its latest text now.",
          "Re-render the Story's page and the index pages that list it, then purge them from the edge cache, so an edit shows now instead of when the cache expires. More than five paths are a dry run until you repeat the command with --confirm.",

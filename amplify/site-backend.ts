@@ -11,6 +11,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_RESOLVER_WAVE_SIZE, orderModelStacksInWaves } from "./resolver-waves";
 import { resolveSitePublication } from "./publication/default-publication";
+import { readDraftPreviews } from "./publication/redirect-rules";
 import { REPROJECT_ON_DEPLOY_TIMEOUT_SECONDS, addReprojectOnDeploy, reprojectDeployToken } from "./publication/reproject-on-deploy";
 import { contentActionsCodeFingerprint, renderFingerprint } from "./publication/render-fingerprint";
 import { addProjectionRetries, addS3ProjectionPublication, type S3ProjectionPublication } from "./publication/s3-projection";
@@ -29,6 +30,7 @@ import {
 } from "./revalidate-invalidation-settings";
 import { allowStoryActivityAppend, allowStoryOwnerResolution, createStoryActivityTable } from "./data/story-activity";
 import { enablePointInTimeRecoveryOnDataTables } from "./data-table-recovery";
+import { enableItemExpiry } from "./data-table-expiry";
 import { applySiteBackendCostTags, sharedStackCostAttribution, siteCostAttribution, wireSiteUsageSender } from "./cost-attribution";
 import { addSharedStackAlarms } from "./shared-stack/alarms";
 import { addSharedStackDeny, isModelDataStack } from "./shared-stack/deny";
@@ -44,7 +46,7 @@ import { cliLoginBrokerCode, cliLoginPagesCode } from "./cli-login/bundle";
 import { addCliRemoteLogin, planCliEnrollment, planCliRemoteLogin } from "./cli-login/remote-login";
 import { addMcpOAuth, planMcpOAuth } from "./mcp-oauth/resource";
 import { addMcpStaffClient, assertDistinctMcpClients, planMcpStaffClient } from "./auth/mcp-staff-client";
-import { addMcpTools, mcpToolsOutput, readerPublication } from "./mcp-tools/resource";
+import { addMcpTools, mcpToolsOutput, readerPublication, storageUploadOrigin } from "./mcp-tools/resource";
 import { papyrusVersion } from "./functions/shared/python-bundle";
 import { storyPublicationRequestsAvailable, wireMcpStoryTables } from "./mcp-tools/story-availability";
 import { cognitoAuthorizeEndpoint, cognitoTokenEndpoint } from "./cli-login/cognito-endpoint";
@@ -236,6 +238,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }
 
   enablePointInTimeRecoveryOnDataTables(backend.data.resources.cfnResources.amplifyDynamoDbTables);
+  enableItemExpiry(backend.data.resources.cfnResources.amplifyDynamoDbTables);
 
   if (authConfig.disableGoogleOAuth !== true) {
     applyGoogleEmailVerifiedMapping(backend.auth.stack);
@@ -1048,7 +1051,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     custom: {
       publicForms: { endpoint: publicFormsEndpoint },
       ...(mcpOAuth ? { mcpOAuth: { ...mcpOAuth, ...(mcpStaffProvider && mcpStaffClient ? { staff: { clientId: mcpStaffProvider.clientId, redirectUri: mcpStaffProvider.redirectUri, authorizeEndpoint: cognitoAuthorizeEndpoint(backend.auth.stack) } } : {}) } } : {}),
-      ...(mcpTools ? { mcpTools: mcpToolsOutput(mcpTools, process.env) } : {}),
+      // The App may put a picture straight to the upload slot's address, on the site's own storage host and no other (PPY-c08b0b).
+      ...(mcpTools ? { mcpTools: mcpToolsOutput(mcpTools, process.env, storageUploadOrigin(storageBucket.bucketName, Stack.of(storageBucket).region, Stack.of(storageBucket).urlSuffix)) } : {}),
       // Lets the operator CLI re-project on publish without PAPYRUS_PUBLICATION_KIND / PAPYRUS_CONTENT_ACTIONS_FUNCTION (PPY-0c0b75).
       publication:
         s3ProjectionPublication !== undefined
@@ -1192,6 +1196,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
               bucketName: storageBucket.bucketName,
               bucketArn: storageBucket.bucketArn,
               openAiKeyParameter: site.agents?.openAiKeyParameter,
+              draftPreviewFunction: readDraftPreviews(publication?.staticDir) ? { name: contentActionsLambda.functionName, arn: contentActionsLambda.functionArn } : undefined,
             },
       changeFeeds:
         feedStreams === undefined

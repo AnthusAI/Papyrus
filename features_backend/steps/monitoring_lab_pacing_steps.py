@@ -88,3 +88,52 @@ def step_old(context):
 @then("the lab was called and the old pause row is gone")
 def step_cleared(context):
     assert lab_gets_now(context) > context.gets_seen and PAUSE not in context.table_.items
+
+
+CATALOG_CHANGED = (409, {"detail": "catalog changed; retry the same request id", "_retryAfter": "5"})
+POST_BODY = {"requestId": "req-1", "payload": {"bindings": ["anth-us"], "item": {"id": "x"}}}
+
+
+@given('the lab answers the next post "catalog changed; retry the same request id" twice and then queues it')
+def step_catalog_twice(context):
+    context.cyclotron.combined_post_queue = [CATALOG_CHANGED, CATALOG_CHANGED]
+
+
+@given('the lab answers every post "catalog changed; retry the same request id"')
+def step_catalog_always(context):
+    context.cyclotron.combined_post_override = CATALOG_CHANGED
+
+
+@when("the router posts a story to the lab through the paced client")
+def step_post(context):
+    lab = client(context)
+    context.before = len(lab_posts(context))
+    try:
+        context.posted, context.post_error = lab.post_combined(POST_BODY), None
+    except Exception as error:   # noqa: BLE001 - the scenario checks which refusal it is
+        context.posted, context.post_error = None, error
+
+
+def lab_posts(context):
+    return [call[2]["requestId"] for call in context.cyclotron.combined_calls if call[0] == "POST"]
+
+
+def posts(context):
+    return lab_posts(context)[context.before:]
+
+
+@then("the same post with the same request id was sent three times, waiting between tries")
+def step_three(context):
+    assert len(posts(context)) == 3 and len(set(map(str, posts(context)))) == 1
+    assert context.paced.same_request_retries == 2 and context.clock.t >= 2 * 2.5
+
+
+@then("the story's job was queued with no refusal recorded")
+def step_queued(context):
+    assert context.post_error is None and context.posted[0] and context.paced.refusals == []
+
+
+@then("the post was sent five times and then refused as a story to ask again later")
+def step_five(context):
+    assert len(posts(context)) == 5 and context.paced.same_request_retries == 4
+    assert type(context.post_error).__name__ == "ItemRetryLater" and "catalog changed" in str(context.post_error)

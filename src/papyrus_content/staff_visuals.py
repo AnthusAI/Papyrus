@@ -181,12 +181,14 @@ class StaffImageCommands(_Operations):
 
         put_bytes(url, data, headers)
 
-    def image_create_upload(self, principal, *, filename: str, mediaType: str, byteSize: int, sha256: str, story: str | None = None, reference: str | None = None) -> dict:
+    def image_create_upload(self, principal, *, filename: str, mediaType: str, byteSize: int, sha256: str, story: str | None = None, reference: str | None = None,
+                            imageType: str | None = None, forFigure: bool | None = None) -> dict:
         return self._run(principal, "image_upload_create", {"target": target_of(story, reference, required=True), "filename": filename, "mediaType": mediaType, "byteSize": byteSize,
-                                                            "sha256": sha256})
+                                                            "sha256": sha256, "imageType": imageType, "forFigure": forFigure})
 
-    def _put_picture_file(self, principal, target: dict, path: str, field: str) -> str:
-        """Ask for an upload address for a picture on this machine, put its bytes there and return the upload id: the command line's one-command form of the slot (PPY-99b0d1)."""
+    def _put_picture_file(self, principal, target: dict, path: str, field: str, imageType: str | None = None, forFigure: bool = False) -> str:
+        """Ask for an upload address for a picture on this machine, put its bytes there and return the upload id: the command line's one-command form of the slot (PPY-99b0d1).
+        An image type given goes with the request, so a wrong one is refused before any slot is taken (PPY-38723e)."""
         from .images.uploads import read_picture_file
         from .images.picture_checks import PictureProblem
 
@@ -194,7 +196,8 @@ class StaffImageCommands(_Operations):
             slot, data = read_picture_file(path)
         except PictureProblem as problem:
             raise _errors().InvalidArgument(str(problem), field=field) from problem
-        answer = self._run(principal, "image_upload_create", {"target": target, "filename": slot.filename, "mediaType": slot.media_type, "byteSize": slot.byte_size, "sha256": slot.sha256})
+        answer = self._run(principal, "image_upload_create", {"target": target, "filename": slot.filename, "mediaType": slot.media_type, "byteSize": slot.byte_size, "sha256": slot.sha256,
+                                                              "imageType": imageType, "forFigure": forFigure or None})
         self.put_picture(answer["uploadUrl"], data, answer["requiredHeaders"])
         return answer["uploadId"]
 
@@ -221,10 +224,7 @@ class StaffImageCommands(_Operations):
             problem = credit_problem(ours, credit)
             if problem:
                 raise _errors().InvalidArgument(problem, field="credit")
-        if file is not None:
-            upload = self._put_picture_file(principal, target, file, "file")
-            if darkFile is not None:
-                darkUpload = self._put_picture_file(principal, target, darkFile, "darkFile")
+        record = None
         if figure is not None:
             import json
 
@@ -232,6 +232,11 @@ class StaffImageCommands(_Operations):
                 record = json.loads(Path(figure).read_text(encoding="utf-8"))
             except (OSError, ValueError) as error:
                 raise _errors().InvalidArgument(f"Could not read {figure} as JSON: {error}.", field="figure") from error
+        if file is not None:
+            upload = self._put_picture_file(principal, target, file, "file", imageType=imageType, forFigure=figure is not None)
+            if darkFile is not None:
+                darkUpload = self._put_picture_file(principal, target, darkFile, "darkFile", imageType=imageType, forFigure=figure is not None)
+        if figure is not None:
             return self._run(principal, "image_figure_add", {"target": target, "imageType": imageType, "uploadIds": {"light": upload, **({"dark": darkUpload} if darkUpload else {})},
                                                               "figure": record})
         return self._run(principal, "image_candidate_add", {"target": target, "imageType": imageType, "upload": upload, "darkUpload": darkUpload, "credit": credit, "licence": licence,

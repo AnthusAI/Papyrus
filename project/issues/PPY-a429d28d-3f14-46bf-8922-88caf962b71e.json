@@ -40,10 +40,17 @@
       "text": "scripts/ci-local merged via #2483 (preflight; no gate change). Shared venv now has CI's extras. Gate decision waits for the parallel policy synths and a re-measure.",
       "created_at": "2026-12-11T12:15:46.571745Z",
       "comment_type": "default"
+    },
+    {
+      "id": "1943324f-f71e-41e1-a94b-932a141d5edf",
+      "author": "home",
+      "text": "2026-12-11: #2531 merged (5809b812f). The 16 execution-policy synths now run in parallel: ThreadPoolExecutor, each synth in its own out dir, PAPYRUS_POLICY_SYNTH_WORKERS else min(16, cores/2). Every failure is named and there is no serial fallback. A Gherkin scenario was added to features/execution-policy.feature.\n\nMeasured on this 10-core Mac (busy):\n- Coverage script: serial 25m50s at load 20/55/46; parallel with 5 workers 16m07s at load 19/36/41, peaking near 70.\n- ci-local on the branch: 98m54s at start load 66. It failed on load timeouts (ts-test 'Promise resolution is still pending', a behave browser scenario), not code failures, so it is not a clean measurement.\n- Hosted queue for that PR: about 45 min pending before the aggregates.\n- AGENTS.md already documents scripts/ci-local ('Run before every push').\n- Note: a symlinked node_modules breaks the Amplify backend synth (PathNotUnderRoot); ci-local's APFS clone (cp -cR) is right.\n\nRecommendation for Ryan: option (a), a self-hosted runner that runs the existing tests jobs under the same names, so the ruleset needs no change. Running ci-local per PR on this shared interactive Mac is not viable (99 min, timeouts at load 66+). A runner serializes jobs instead of every agent running the suite at once.\n- Needs a quiet or dedicated host.\n- Restrict it to members' branches (fork PRs never run on it).\n- Floors still to cut: the permissions-boundary backend synth (about 34 min under load) and the unit suites.\n\nLeft open: the gate choice (Ryan) and the runner setup.",
+      "created_at": "2026-12-11T23:33:44.478598Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T23:12:33.071141Z",
-  "updated_at": "2026-12-11T12:15:46.572216Z",
+  "updated_at": "2026-12-11T23:33:44.478929Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

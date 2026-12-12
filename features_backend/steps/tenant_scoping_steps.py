@@ -179,3 +179,24 @@ def adopted_items_keep_updated_at(context) -> None:
     sent = {row_id: payload.get("updatedAt") for row_id, payload in plan.adopt}
     assert any(before.values()), "the fixture holds no last-updated time"
     assert all(sent[row_id] == stamp for row_id, stamp in before.items() if stamp), (sent, before)
+
+
+@when('the adoption for tenant "{tenant}" is applied to the models "{models}"')
+def adoption_applied_to_models(context, tenant: str, models: str) -> None:
+    client = context.legacy_client(None)
+    context.adoption_plan = plan_tenant_adoption(client, tenant, models.split(","))
+    apply_tenant_adoption(client, context.adoption_plan)
+
+
+@then('the MediaAsset row carries the tenant "{tenant}" and its storage path is unchanged')
+def media_row_adopted(context, tenant: str) -> None:
+    assert [model.model_name for model in context.adoption_plan.models] == ["MediaAsset"]
+    row = context.legacy.tables["MediaAsset"]["media-1"]
+    assert row.get("tenantId") == tenant and row["storagePath"] == "media/a/b.png", row
+
+
+@then("the Items and Sections were left without the tenant")
+def others_left_alone(context) -> None:
+    assert not any(row.get("tenantId") for row in context.legacy.tables["Item"].values())
+    assert set(context.legacy.tables["NewsroomSection"]) == {"mission", "world"}
+    assert "tenantId" not in context.legacy.tables["NewsroomSection"]["mission"]

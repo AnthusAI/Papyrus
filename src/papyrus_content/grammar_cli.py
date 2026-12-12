@@ -158,6 +158,10 @@ def _principal(verb: Verb, choice, arguments: dict[str, Any]):
     from .command_runner import Principal
 
     operator = user_auth_mode.iam_requested()
+    if operator and verb.sign_in_only:
+        raise _failure("forbidden", f"papyrus {verb.words} is picture work, which runs on your sign-in and not with AWS credentials: the site's image door admits an editor's "
+                       "sign-in only. Sign in with papyrus login, then run the command again without --auth iam (and with PAPYRUS_GRAPHQL_AUTH unset).", verb,
+                       usage=f"papyrus login {_site_host(choice)}")
     # --- PPY-7f1d9e: a wrapped command that is given its own --auth (system content export-published --auth guest) chooses its own lane ---
     own_lane = bool(verb.cli_function) and "--auth" in (arguments.get("argv") or ())
     # --- end PPY-7f1d9e ---
@@ -173,6 +177,15 @@ def _principal(verb: Verb, choice, arguments: dict[str, Any]):
     # in cli_flags (checked against the operator schema) make the principal an operator's.
     uses_operator_flags = bool(arguments) and any(name in arguments for name in verb.cli_flags if name not in verb.local_inputs)
     return Principal("staff", subject or "cli", is_operator=(operator and verb.lane != EDITORIAL) or uses_operator_flags)
+
+
+def _site_host(choice) -> str:
+    """The site to sign in to, for a refusal's usage line: the one chosen for this run, else the one named in the environment, else a placeholder."""
+    if choice is not None:
+        from .cli_user_auth import site_host
+
+        return site_host(choice.config)
+    return os.environ.get("PAPYRUS_SITE", "").strip() or "<site>"
 
 
 def _staff(client, verb: Verb):
@@ -296,7 +309,7 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     except ToolForbidden as error:
         raise _failure("forbidden", str(error), verb) from None
     except ToolError as error:
-        failure = _failure(error.code, error.message, verb)
+        failure = _failure(error.code, error.message, verb, usage=getattr(error, "usage", None))   # a refusal that a person resolves says how (ApprovalRequired)
         if hasattr(error, "finding"):   # the guidance tripwire's refusal carries the hint that names what to read (PPY-c2747f)
             from .hints import Facts, select
 

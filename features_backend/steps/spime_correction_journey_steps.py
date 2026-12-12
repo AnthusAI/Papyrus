@@ -105,11 +105,17 @@ def budget_story(context):
                                      change_reason="Private editorial note")
 
 
-@when("an authenticated interactive agent publishes the correction with the council minutes")
+@when("an authenticated interactive agent publishes the correction with the council minutes, once an editor approves it")
 def publish_budget(context):
     state = context.budget_journey
-    result = action(state, "publishItem", {"id": state.draft["id"], "publicCorrection": "We corrected the appropriation.",
-                   "publicEvidenceUrl": "https://town.example/minutes", "publicEvidenceLabel": "Council minutes", "provenance": AGENT}, "mcp")
+    correction = {"id": state.draft["id"], "publicCorrection": "We corrected the appropriation.",
+                  "publicEvidenceUrl": "https://town.example/minutes", "publicEvidenceLabel": "Council minutes", "provenance": AGENT}
+    # The story is live, so the agent's correction first waits for a person (publish_gate.py); an editor approves it, and the agent publishes it.
+    held = state.handler.handler({"fieldName": "publishItem", "arguments": {"input": correction}, "identity": identity("mcp")})
+    assert held["ok"] is False and held["errors"][0]["code"] == "approval-required", held
+    from papyrus_content.review_requests import answer_review
+    answer_review(state.client, held["details"]["reviewRequestId"], decision="approve", by="staff-account", roles=["editor"])
+    result = action(state, "publishItem", correction, "mcp")
     assert result["projected"] and state.page_key in result["itemPaths"], result
     state.anchor = "spime-" + result["publicEventId"]
 

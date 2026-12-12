@@ -111,15 +111,20 @@ papyrus reviews backfill-state-index [--apply]                   # once per site
 
 ## The publish gate
 
-A site that sets its [publish approval](how-a-publish-flows.md#a-site-can-require-a-persons-approval-to-publish) to `required` uses `hard_gate` requests as its publish gate (PPY-8c5438). `publish_item` refuses unless the call carries a signed-in person (`approved_by`: the console's Publish and live Save, through the content-actions function's Cognito identity) or a person already approved a request for that version. Otherwise it raises one request and stops:
+Two rules use `hard_gate` requests as the publish gate; both live in `src/papyrus_content/publish_gate.py` and share one request per version.
+
+- **An agent's change to a live Story, on every site** (Ryan, 2026-12-11). When the caller declared itself an agent (`actorKind` agent: the command line's `PAPYRUS_PROVENANCE`, the hosted tools' provenance, a procedure run) and the Story already has a published version, publishing a new version (a dated correction included), unpublishing, retiring and scheduling a new version are not applied. The answer is `approval-required` with the request's id; nothing public changed. The request's `reason` and `ask` name the Story, the version and what would change (title, blurb, body, picture). A Story's first publish keeps the site's setting below; a translation is exempt (it follows its original, which a person approved, and translations have no human review). There is no site setting for this rule.
+- **A site whose [publish approval](how-a-publish-flows.md#a-site-can-require-a-persons-approval-to-publish) is `required`** (PPY-8c5438): any publish without a signed-in person waits for one.
+
+`publish_item` (and `unpublish_item`, for the first rule) refuses unless the call carries a signed-in person (`approved_by`: the console's Publish and live Save, through the content-actions function's Cognito identity; for an unpublish, a caller that is not an agent) or a person already approved a request for that version. Otherwise it raises one request and stops:
 
 | Field | Value |
 |---|---|
-| `id` | `rr-publish-<hash of the item record id and its content hash>`; a later request about the same version, after one was withdrawn, adds `-2`, `-3`. The gate reads them by id in that order until one is missing; it never lists the requests. |
-| `subject` | `{type: story, id: <lineage id>}`; the item record is a link. |
+| `id` | `rr-publish-<hash of the item record id and its content hash>` (`rr-unpublish-...` for taking a live version down); a later request about the same version, after one was withdrawn, adds `-2`, `-3`. The gate reads them by id in that order until one is missing; it never lists the requests. |
+| `subject` | `{type: story, id: <lineage id>}`; the item record is a link labelled `version N`. |
 | `mode`, `raisedBy` | `hard_gate`, `publish-gate`. |
 
-Approve it and the caller's next publish goes through (nothing publishes at the moment of approval). Reject it, or answer with feedback, and the version stays unpublished with the code `approval-rejected` until its text changes. A person\'s own publish settles an open request as approved, recorded as `approver: person`. Under `required` only a person\'s approval counts: an answer whose `by` starts with `agent:` is read as an agent\'s and does not open the gate. The setting is an enum that can grow (delegated approval, where an editor agent may approve after a person\'s first refusal lapses, is a separate task), and each approval records its approver kind. The code is `src/papyrus_content/publish_gate.py`; the setting is read and set with `papyrus system config show|set`.
+**Approving it in the console publishes that version at once** (or takes the page down, for an `rr-unpublish-` request): the Notification Center saves the answer, then calls `publishItem` (or `unpublishItem`) with `approvedRequestId`, and the function checks that the request is the gate's, approved by a person, and about the version's current record and text (`require_approved_request`); otherwise nothing is published and the answer is `approval-stale`. An agent's retry of the same version is let through by the approval too, and finds nothing left to do. Reject it, or answer with feedback, and the version stays unpublished with the code `approval-rejected` until its text changes. A person's own publish settles an open request as approved, recorded as `approver: person`. Only a person's approval counts: an answer whose `by` starts with `agent:` is read as an agent's and does not open the gate, and `reviews answer` refuses a publish-gate request on the command line and the hosted tools. The site setting is an enum that can grow (delegated approval is a separate task), and each approval records its approver kind. The setting is read and set with `papyrus system config show|set`.
 
 ## Recipients (site configuration, no code change)
 
