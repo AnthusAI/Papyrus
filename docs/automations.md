@@ -57,7 +57,10 @@ After its timeout, the grace and the wake queue's settling delivery (960 s more:
 it delivers it a second time to settle a run that died) such a run has no wake left, so it is closed, not only uncounted (PPY-c2763e): at the start
 of its next live run the router sends the runner one wake of the same key marked `settle: expired`, records `settleRequestedAt` on the row (and asks
 again only after another full window), and the runner records the run `failed`, outcome `unknown`, reason `expired`, through the normal record path,
-runs nothing, and writes the trigger row. A run that already has an outcome is left as it is and its outcome goes to the row. Spec:
+runs nothing, and writes the trigger row. A run that already has an outcome is left as it is and its outcome goes to the row. This holds for every row that
+started a run, whoever started it (PPY-e9f21f): a monitor's trigger row, a run started by hand (`MANUAL#`) and a Stage Bot's claim (`STAGE#`); the last two
+are closed with the wake key they were started with. A run that has no row in the monitor's partition (a schedule's tick, an agent definition's change
+wake) is not reached by the router; see the open question on PPY-e9f21f. Spec:
 `features_backend/agents/run-expiry.feature`.
 
 How a deferred item is retried:
