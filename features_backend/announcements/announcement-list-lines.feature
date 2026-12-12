@@ -281,3 +281,35 @@ Feature: A Story and the Announcements list show each Delivery in words and mark
     And the page was read in at most 16 requests
     And no Announcement on the page was read on its own
     And every Announcement on the page names its Story's title
+
+  # --- the audit trail on a Delivery (PPY-a326aa) -----------------------------------------------------------------------------------------------------
+
+  Scenario: A line shows every attempt with its time and the provider's message, what it cost and the checks it passed
+    Given the decision "story-published:slow-water" of kind "story_published" is made for the Story "slow-water" with a release time "2026-11-17T08:00:00Z" and these Deliveries
+      | channel | account  | approval |
+      | x       | handle-1 | none     |
+    And the draft of "x" "handle-1" passed the checks "length, markup, facts" and failed none
+    And one worker serves the channel "x" account "handle-1"
+    And the channel answers the next new event with "failed" and "duplicate content"
+    And the clock reads "2026-11-17T09:00:00Z"
+    And the worker sends the Delivery "x" "handle-1"
+    And the person "ellie" sets the Delivery "x" "handle-1" ready to try again
+    And the clock reads "2026-11-17T10:00:00Z"
+    And the worker sends the Delivery "x" "handle-1"
+    When the Announcements list is read through the door
+    Then the line for "x" "handle-1" lists 2 attempts
+    And attempt 1 of the line for "x" "handle-1" is "Refused" at "2026-11-17T09:00:00Z" with the message "duplicate content"
+    And attempt 2 of the line for "x" "handle-1" is "Sent" at "2026-11-17T10:00:00Z" with no message
+    And the line for "x" "handle-1" shows the cost "$0.20" as "0.200"
+    And the line for "x" "handle-1" lists the checks passed "Fits X, No invented markup, Every claim is in the Story"
+    And the question wrote nothing
+
+  Scenario: A Delivery that has not gone shows no cost, no attempts and only the checks it passed
+    Given the decision "story-published:slow-water" of kind "story_published" is made for the Story "slow-water" with a release time "2026-11-17T09:20:00Z" and these Deliveries
+      | channel | account  | approval |
+      | x       | handle-1 | none     |
+    And the draft of "x" "handle-1" passed the checks "length, rules" and failed "facts"
+    When the Announcements list is read through the door
+    Then the line for "x" "handle-1" shows no cost
+    And the line for "x" "handle-1" lists 0 attempts
+    And the line for "x" "handle-1" lists the checks passed "Fits X, Follows the writing guidelines"
