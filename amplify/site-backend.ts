@@ -29,6 +29,7 @@ import {
 } from "./revalidate-invalidation-settings";
 import { allowStoryActivityAppend, allowStoryOwnerResolution, createStoryActivityTable } from "./data/story-activity";
 import { enablePointInTimeRecoveryOnDataTables } from "./data-table-recovery";
+import { enableItemExpiry } from "./data-table-expiry";
 import { applySiteBackendCostTags, sharedStackCostAttribution, siteCostAttribution, wireSiteUsageSender } from "./cost-attribution";
 import { addSharedStackAlarms } from "./shared-stack/alarms";
 import { addSharedStackDeny, isModelDataStack } from "./shared-stack/deny";
@@ -236,6 +237,7 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   }
 
   enablePointInTimeRecoveryOnDataTables(backend.data.resources.cfnResources.amplifyDynamoDbTables);
+  enableItemExpiry(backend.data.resources.cfnResources.amplifyDynamoDbTables);
 
   if (authConfig.disableGoogleOAuth !== true) {
     applyGoogleEmailVerifiedMapping(backend.auth.stack);

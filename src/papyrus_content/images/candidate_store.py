@@ -147,11 +147,57 @@ class ItemCandidateStore:
         """The id of the catalog row a picture is attached to (the first version of its lineage)."""
         return f"item-{self._picture_slug(path)}-v1"
 
-    def reserve_file(self, path: str) -> str:
-        """The id of the catalog row a picture at this path is attached to, made when it has none: the upload function only accepts a file for an Item that exists."""
-        if self._current(self._picture_slug(path), FILE_TYPE)[1] is None:
-            self._save(self._picture_slug(path), FILE_TYPE, {"path": path}, {"path": path})
+    def file_owner(self, path: str) -> str:
+        """The id of the catalog row a picture at this path is attached to. ``reserve_file`` makes the row."""
         return self._picture_owner(path)
+
+    def _file_row(self, path: str) -> dict | None:
+        slug = self._picture_slug(path)
+        return next((row for row in self._rows(slug, FILE_TYPE) if row["id"] == self._picture_owner(path)), None)
+
+    @staticmethod
+    def _waiting(row: dict) -> bool:
+        metadata = row.get("metadata")
+        metadata = json.loads(metadata) if isinstance(metadata, str) else (metadata or {})
+        return bool(metadata.get("waitingForUpload"))
+
+    def file_reserved(self, path: str) -> bool:
+        """Whether a picture at this path has its catalog row: an upload slot that has not expired, or a file that is kept."""
+        return self._file_row(path) is not None
+
+    def reserve_file(self, path: str, *, expires_at: int | None = None) -> str:
+        """The catalog row a picture at this path is attached to, made when it has none: the upload function only accepts a file for an Item that exists. Returns its id.
+
+        An upload slot passes ``expires_at`` (epoch seconds, the Item table's time-to-live attribute, PPY-38723e): a new row, or one still waiting for its upload, expires then
+        unless ``keep_file`` is called when the upload completes. A row whose file is kept never gets an expiry from a later slot. Without ``expires_at`` the row is kept. The row
+        is catalog only (its path in ``metadata``), with no record file, so an expired slot leaves nothing behind in the table."""
+        row = self._file_row(path)
+        if row is None:
+            self._create_file_row(path, expires_at)
+        elif expires_at is not None and self._waiting(row):
+            self.client.update_record("Item", {"id": row["id"], "expiresAt": expires_at})
+        elif expires_at is None:
+            self.keep_file(path)
+        return self._picture_owner(path)
+
+    def _create_file_row(self, path: str, expires_at: int | None) -> None:
+        slug, stamp = self._picture_slug(path), self.now()
+        lineage = f"item-{slug}"
+        catalog = {"path": path, **({"waitingForUpload": True} if expires_at is not None else {})}
+        row = {"id": self._picture_owner(path), "lineageId": lineage, "versionNumber": 1, "versionState": "current", "versionCreatedAt": stamp, "versionCreatedBy": "image-service",
+               "type": FILE_TYPE, "status": "private", "typeStatus": f"{FILE_TYPE}#private", "slug": slug, "title": f"{FILE_TYPE} {slug}", "headline": FILE_TYPE, "body": [],
+               "bodyMarkus": "", "metadata": to_aws_json(catalog), "contentHash": digest({"path": path}), "updatedAt": stamp,
+               **({"expiresAt": expires_at} if expires_at is not None else {})}
+        tenant_slug = getattr(self.client, "tenant_slug", None)
+        if tenant_slug:
+            row["tenantSlug"] = tenant_slug
+        self.client.create_record("Item", row)
+
+    def keep_file(self, path: str) -> None:
+        """The upload completed and passed its checks: the row no longer expires."""
+        row = self._file_row(path)
+        if row is not None and self._waiting(row):
+            self.client.update_record("Item", {"id": row["id"], "expiresAt": None, "metadata": to_aws_json({"path": path})})
 
     def put_file(self, path: str, data: bytes) -> None:
         from papyrus_content.model_attachments import build_model_payload_attachment
@@ -174,10 +220,14 @@ class ItemCandidateStore:
         found = self._picture_attachments(path)
         return self.files.get(found[0]) if found else None
 
-    def forget_file(self, path: str) -> None:
-        """Mark a picture's attachment rows deleted. The file itself was removed by the upload function (``abort_model_attachment_upload``)."""
+    def forget_file(self, path: str, *, expires_at: int | None = None) -> None:
+        """Mark a picture's attachment rows deleted. The file itself was removed by the upload function (``abort_model_attachment_upload``). With ``expires_at`` its catalog
+        row expires then, as an unused slot's does."""
         for attachment in self._picture_attachments(path):
             self.client.update_record("ModelAttachment", {"id": attachment["id"], "status": "deleted"})
+        row = self._file_row(path) if expires_at is not None else None
+        if row is not None:
+            self.client.update_record("Item", {"id": row["id"], "expiresAt": expires_at, "metadata": to_aws_json({"path": path, "waitingForUpload": True})})
 
     def delete_file(self, path: str) -> None:
         for attachment in self._picture_attachments(path):

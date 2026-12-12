@@ -122,6 +122,16 @@ The release that carries slice B2 does three things, all ordinary updates (nothi
 
 What a deploy cannot show, and a person checks once on a real site after the release: a board move and a CLI save each put one wake per listening agent on the queue, a repeat of the same record puts none, and the dead-letter queue stays empty (PPY-8a374e lists the proof that remains).
 
+## Unused picture upload slots expire: Item time to live (PPY-38723e)
+
+The release that carries this adds one field to Item, `expiresAt` (epoch seconds), and turns on DynamoDB time to live for the Item table on that attribute (`amplify/data-table-expiry.ts`). Both are property changes of the existing table: no index is added, so the one-new-index-per-table rule is untouched, and a site's first deploy gains no resource (`scripts/test-data-table-expiry.ts` proves the template differs only in the setting).
+
+- **What carries an expiry.** Only the catalog row an upload slot makes (`images uploads create`, and `images candidates create --file`) while it waits for its upload: a day after the slot was issued. Completing the upload clears it; a file that fails its checks is deleted and its row expires at once. Every other Item has no `expiresAt` and is never removed this way.
+- **Order.** The site deploys before its editors use this release's CLI for pictures: the CLI writes `expiresAt` when it asks for a slot, and a site whose data API does not have the field yet refuses that write. The hosted tools deploy with the site, so they are always in step. Schema drift is fixed by deploying, never by a shim (AGENTS.md).
+- **Rows made before the release.** Slot rows from earlier releases have no expiry and stay; they are a few small private rows with no file, and nothing reads them.
+
+What a deploy cannot show, and a person checks once on a real site: `aws dynamodb describe-time-to-live` on the site's Item table reads `ENABLED` on `expiresAt` (an operator read), and the row of a slot asked for and never used is gone from the table a few days after its expiry.
+
 ## The agents' model key: the parameter a site names (PPY-8a374e, PPY-6af46b)
 
 A run an agent's wake starts needs a model key, and the wake carries the NAME of the SSM parameter that holds it. A site sets the name in its backend configuration (a name is not a secret; the deploy never reads, prints or stores the key):
