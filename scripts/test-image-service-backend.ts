@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { schema } from "../amplify/data/schema";
 import { IMAGE_SERVICE_TIMEOUT_SECONDS } from "../amplify/functions/image-service/resource";
-import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX } from "../amplify/functions/image-service/wire";
+import { IMAGE_SERVICE_BUCKET_ACTIONS, IMAGE_SERVICE_BUCKET_PREFIX, IMAGE_SERVICE_FUNCTION_FIELDS, IMAGE_SERVICE_LIST_ACTIONS, IMAGE_SERVICE_MEDIA_ACTIONS, IMAGE_SERVICE_MEDIA_PREFIX } from "../amplify/functions/image-service/wire";
 import { imageFunctionStorage } from "./picture-storage-grants";
 
 const text = schema.transform().schema;
@@ -54,7 +54,7 @@ assert.match(announcementsMutation, /requestId: ID!/, "a write carries a request
 const mutations = IMAGE_SERVICE_FUNCTION_FIELDS.filter((field) => field.startsWith("Mutation/"));
 assert.deepEqual(mutations.sort(), ["Mutation/fields/abortModelAttachmentUpload", "Mutation/fields/completeModelAttachmentUpload", "Mutation/fields/createDelivery", "Mutation/fields/createItem", "Mutation/fields/createModelAttachment", "Mutation/fields/createModelAttachmentDownload", "Mutation/fields/createModelAttachmentUpload", "Mutation/fields/createSemanticRelation", "Mutation/fields/updateDelivery", "Mutation/fields/updateItem", "Mutation/fields/updateSemanticRelation"]);
 
-// Its role reaches only the payloads of Item versions in the bucket, to read and write, never delete or list.
+// Its role reaches only the payloads of Item versions in the bucket, to read and write, never delete (it lists the bucket only so a free key answers 404, PPY-3ff949).
 assert.equal(IMAGE_SERVICE_BUCKET_PREFIX, "newsroom/payloads/item/");
 assert.deepEqual([...IMAGE_SERVICE_BUCKET_ACTIONS].sort(), ["s3:GetObject", "s3:PutObject"]);
 
@@ -62,9 +62,19 @@ assert.deepEqual([...IMAGE_SERVICE_BUCKET_ACTIONS].sort(), ["s3:GetObject", "s3:
 assert.equal(IMAGE_SERVICE_MEDIA_PREFIX, "media/assets/");
 assert.deepEqual([...IMAGE_SERVICE_MEDIA_ACTIONS].sort(), ["s3:GetObject", "s3:PutObject"]);
 const storage = imageFunctionStorage();
-assert.equal(storage.length, 2, "two storage grants: the candidate payloads and the picture copies");
+// PPY-3ff949: HeadObject on a key that is not there answers 403 unless the role may list the bucket, so apply's first copy of any picture failed. The bucket-level ListBucket is the
+// third grant; every key prefix apply reads or writes (the media copies and the candidate file) is covered by an object grant, and the listing grant is on the bucket itself.
+assert.deepEqual([...IMAGE_SERVICE_LIST_ACTIONS], ["s3:ListBucket"]);
+assert.equal(storage.length, 3, "three storage grants: the candidate payloads, the picture copies, and listing the bucket so a free key answers 404");
+const listing = storage.filter((statement) => statement.actions.includes("s3:ListBucket"));
+assert.equal(listing.length, 1, "exactly one listing grant");
+assert.ok(listing[0].resources.every((resource) => !resource.includes("/media/") && !resource.includes("/newsroom/")), "the listing grant is on the bucket, not a prefix");
+const objectGrants = storage.filter((statement) => !statement.actions.includes("s3:ListBucket"));
+for (const prefix of ["/media/assets/*", "/newsroom/payloads/item/*"]) {
+  assert.ok(objectGrants.some((statement) => statement.actions.includes("s3:GetObject") && statement.resources.some((resource) => resource.includes(prefix))), `GetObject covers ${prefix}`);
+}
 assert.ok(storage.some((statement) => statement.resources.every((resource) => resource.includes("/media/assets/*"))), "one grant is media/assets/* only");
-assert.ok(storage.every((statement) => statement.resources.every((resource) => resource.includes("/media/assets/*") || resource.includes("/newsroom/payloads/item/*"))), "no other prefix");
+assert.ok(objectGrants.every((statement) => statement.resources.every((resource) => resource.includes("/media/assets/*") || resource.includes("/newsroom/payloads/item/*"))), "no other prefix");
 assert.equal(storage.some((statement) => statement.actions.some((action) => /Delete|\*/.test(action))), false, "the function deletes nothing");
 
 // The section style is one optional JSON field on the section.

@@ -96,6 +96,11 @@ Feature: Put a picture on a Story with sign-in only
     And "images apply" is in the commands the site's hosted tools offer
     And the image function's role may write only "media/assets/" and the candidate prefix
 
+  Scenario: The image function may ask whether a media key is free
+    A key that is not there answers 403 to a role that cannot list the bucket, so the image function may list the bucket and a free key reads as free.
+    Then the image function's role may list the media bucket, so a key that holds nothing answers "not found"
+    And the image function's role reads every key apply reads
+
   Scenario: On a site whose records carry a tenant, the image function reads and writes as that tenant
     Machines on Machines is a dedicated site whose records carry a tenant. Its Stories and candidates are found by slug only through the tenant's own slug index, so an image
     function with no tenant answered "No story in this publication" to a picture from a web address and could not apply a candidate the command line had brought in.
