@@ -180,6 +180,10 @@ class FakeAuthoringClient(MemoryRunBodies):
         del self.calls[mark:]   # one batched request, however many keys it carried
         return found
 
+    def create_model_attachment_downloads(self, attachment_ids: list[str]) -> dict[str, dict[str, Any]]:
+        self.calls.append(("create_model_attachment_downloads", tuple(attachment_ids)))
+        return {attachment_id: {"downloadUrl": f"https://download.example/{attachment_id}", "method": "GET", "requiredHeaders": {}} for attachment_id in dict.fromkeys(attachment_ids)}
+
     def get_records_by_id(self, model_name: str, record_ids: list[str]) -> dict[str, dict[str, Any]]:
         return {record_id: copy.deepcopy(row) for record_id in record_ids if (row := self._table(model_name).get(record_id)) is not None}
 

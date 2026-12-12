@@ -220,15 +220,6 @@ def test_a_record_written_with_the_retired_per_run_budget_reads_without_it_and_c
     assert updated["limits"] == {"timeoutSeconds": 840, "maxConcurrent": 1}
 
 
-def test_a_backend_without_the_cost_fields_still_reads_the_run():
-    class OldBackend(FakeAuthoringClient):
-        def get_record_with_fields(self, *_):
-            raise RuntimeError("Validation error: Field 'usage' in type 'ProcedureRun' is undefined")
-    client = OldBackend({"ProcedureRun": fx.site_client().tables["ProcedureRun"].values()})
-    run = next(run for run in history(client=client)["runs"] if run["runId"] == "run-1")
-    assert run["runRecord"] == "found" and run["status"] == "completed" and run["costUsd"] is None
-
-
 def test_the_procedures_other_runs_are_listed_apart_under_started_outside():
     result = history()
     assert [run["runId"] for run in result["outsideRuns"]] == ["run-outside"]   # run-1 and run-2 belong to trigger rows
@@ -261,13 +252,14 @@ def test_only_the_outside_runs_that_are_shown_have_their_attachments_listed():
     assert "run-outside" in shown and len(shown) <= 2, shown   # the one listed run and the one outside run, nothing fetched and cut
 
 
-def test_a_client_that_cannot_batch_still_reads_every_run():
+def test_a_client_that_cannot_batch_is_refused_plainly_and_never_read_one_run_at_a_time():
     class OneAtATime(FakeAuthoringClient):
         get_many = None
         index_many = None
-    client = OneAtATime({"ProcedureRun": fx.site_client().tables["ProcedureRun"].values(),
-                         "ModelAttachment": fx.site_client().tables.get("ModelAttachment", {}).values()})
-    assert [run["sourceId"] for run in history(client=client)["runs"]] == [run["sourceId"] for run in history()["runs"]]
+    client = OneAtATime({"ProcedureRun": fx.site_client().tables["ProcedureRun"].values()})
+    with pytest.raises(AutomationError, match="cannot read runs in batches"):
+        history(client=client)
+    assert not [call for call in client.calls if call[0] == "get"]   # no run was read on its own
 
 
 def test_outside_runs_that_cannot_be_read_do_not_break_the_history():
@@ -321,18 +313,22 @@ def test_history_never_returns_the_runner_request_or_endpoints():
         assert marker not in blob
 
 
-def test_a_failed_run_lookup_is_shown_on_its_row_and_the_rest_still_reads():
-    class Flaky(FakeAuthoringClient):
-        def get_many(self, *_):
-            raise RuntimeError("AppSync is down")   # the batch fails: each run is then read on its own
+def test_a_body_that_cannot_be_read_is_shown_on_its_row_and_the_rest_still_reads():
+    from papyrus_content import run_bodies
 
-        def get_record(self, model_name, record_id):
-            if record_id == "run-1":
-                raise RuntimeError("AppSync is down")
-            return super().get_record(model_name, record_id)
-    client = Flaky({"ProcedureRun": fx.site_client().tables["ProcedureRun"].values()})
-    runs = {run["sourceId"]: run for run in history(client=client)["runs"]}
-    assert runs["97752244-EXA_26"]["runRecord"] == "unavailable" and runs["97752244-EXA_26"]["status"] == "completed"
+    original = run_bodies.body_from_attachments
+
+    def broken(client, run_id, attachments, slots=None):
+        if run_id == "run-1":
+            raise RuntimeError("the file could not be downloaded")
+        return original(client, run_id, attachments, slots)
+
+    run_bodies.body_from_attachments = broken
+    try:
+        runs = {run["sourceId"]: run for run in history()["runs"]}
+    finally:
+        run_bodies.body_from_attachments = original
+    assert runs["97752244-EXA_26"]["runRecord"] == "unavailable"
     assert runs["97752245-EXA_26"]["runRecord"] == "found"
 
 
@@ -670,6 +666,15 @@ def test_a_schedule_automations_runs_are_read_by_its_automation_id():
     class Runs:
         def list_by_index(self, index, key, **_):
             return []   # no run here has a stored body: each is listed with the plain note that says so
+
+        def index_many(self, index, keys, **_):
+            return {key: [] for key in keys}
+
+        def get_many(self, *_):
+            return {}
+
+        def create_model_attachment_downloads(self, ids):
+            return {}
 
         def agent_procedure_runs(self, automation_id, limit):
             assert automation_id == "distinctive.ttab"

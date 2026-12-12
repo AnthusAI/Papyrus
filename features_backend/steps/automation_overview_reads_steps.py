@@ -37,7 +37,11 @@ def cannot_batch(context):
 
 @when("an editor opens the TTAB automation's overview")
 def opens(context):
-    context.result = overview(context.client)
+    context.refusal = None
+    try:
+        context.result = overview(context.client)
+    except au.AutomationError as error:
+        context.refusal = str(error)
 
 
 @when("an editor opens the TTAB automation's overview showing {limit:d} run")
@@ -67,6 +71,11 @@ def none_cut(context):
     assert listed <= shown, (listed, shown)
 
 
-@then("the runs are listed newest first as they are with batching")
-def same(context):
-    assert [run["sourceId"] for run in context.result["runs"]] == context.baseline
+@then("the overview is refused saying it cannot read runs in batches")
+def refused(context):
+    assert context.refusal and "cannot read runs in batches" in context.refusal, context.refusal
+
+
+@then("no run was read on its own")
+def not_alone(context):
+    assert not [call for call in context.client.calls if call[0] == "get"], context.client.calls

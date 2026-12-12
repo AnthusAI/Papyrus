@@ -491,56 +491,46 @@ class Runs(dict):
         self.failed = set()
 
 
+BATCH_READS = ("get_many", "index_many", "create_model_attachment_downloads")
+
+
+def require_batching(client) -> None:
+    """A history reads its runs in batches (one request for many runs, never three round trips each); a client that cannot is refused plainly, never read one run at a time."""
+    missing = [name for name in BATCH_READS if not callable(getattr(client, name, None))]
+    if missing:
+        raise AutomationError(f"this client cannot read runs in batches (it has no {', '.join(missing)}), and a run history is never read one run at a time.")
+
+
 def download_slots(client, attachments: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
-    """The download slots of the runs' stored bodies in one batched request, or ``{}`` for a client that cannot batch (each body then asks for its own)."""
-    many = getattr(client, "create_model_attachment_downloads", None)
+    """The download slots of the runs' stored bodies in one batched request."""
     wanted = [found["id"] for rows in attachments.values() if (found := run_bodies.body_attachment(rows)) and found.get("storagePath")]
-    if many is None or not wanted:
-        return {}
-    try:
-        return many(wanted)
-    except Exception:
-        return {}
+    return client.create_model_attachment_downloads(wanted) if wanted else {}
 
 
 def list_attachments(client, owner_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
-    """The stored-body attachments of many runs in one batched index read (25 runs to a request), or ``{}`` for a client that cannot batch, in which case each
-    run lists its own."""
-    many = getattr(client, "index_many", None)
-    if many is None or not owner_ids:
-        return {}
-    try:
-        return many(run_bodies.ATTACHMENTS_BY_OWNER_INDEX, owner_ids, limit=100)
-    except Exception:   # the runs then list their own attachments, one by one
-        return {}
+    """The stored-body attachments of many runs in one batched index read (25 runs to a request)."""
+    return client.index_many(run_bodies.ATTACHMENTS_BY_OWNER_INDEX, owner_ids, limit=100) if owner_ids else {}
 
 
 def read_runs(client, run_ids: list[str]) -> Runs:
     """Each run's record with its usage, cost and stored body, for a history of many runs. The records are read 25 to a request and their attachments listed 25
-    to a request, so a history of ten runs is a few requests plus one file for each body, not three round trips for each run (an overview that read ten runs one by
-    one ran past the Lambda's 25 seconds on distinctive-mark.com, 2026-12-12). A client that cannot batch reads each run on its own, as ``read_run`` does."""
+    to a request, and the download slots made in one, so a history of ten runs is a few requests plus one file for each body, not three round trips for each run
+    (an overview that read ten runs one by one ran past the Lambda's 25 seconds on distinctive-mark.com, 2026-12-12). A run the batch does not return has no record;
+    a body that cannot be read is shown on its row."""
+    require_batching(client)
     found = Runs()
     ids = [run_id for run_id in dict.fromkeys(run_ids) if run_id]
-    batched: dict[str, dict] | None = None   # None: the batch read did not happen, so every run is read on its own
-    many = getattr(client, "get_many", None)
-    if many is not None and ids:
-        for fields in (RUN_COST_FIELDS, ""):   # a backend that predates the cost fields refuses the longer query: the run is then read without them
-            try:
-                batched = many("ProcedureRun", ids, fields)
-                break
-            except Exception:
-                batched = None
-    attachments = list_attachments(client, list(batched)) if batched else {}
+    if not ids:
+        return found
+    records = client.get_many("ProcedureRun", ids, RUN_COST_FIELDS)
+    attachments = list_attachments(client, list(records))
     slots = download_slots(client, attachments)
     for run_id in ids:
+        if run_id not in records:
+            continue
         try:
-            if batched is None:
-                run = read_run(client, run_id)
-                if run is not None:
-                    found[run_id] = run
-            elif run_id in batched:   # a run the batch did not return has no record: its row says so
-                found[run_id] = run_bodies.with_body_or_note(client, batched[run_id], attachments.get(run_id) if attachments else None, slots)
-        except Exception:   # a lookup failure is shown on the row; the rest of the history still reads
+            found[run_id] = run_bodies.with_body_or_note(client, records[run_id], attachments.get(run_id, []), slots)
+        except Exception:   # a body that cannot be read is shown on its row; the rest of the history still reads
             found.failed.add(run_id)
     return found
 
@@ -633,31 +623,17 @@ def outside_runs(automation: dict[str, Any], client, linked_ids: set[str], limit
     wanted = [run for run in rows if run.get("id") not in linked_ids and run.get("automationId") != automation["id"]][:limit]
     attachments = list_attachments(client, [run["id"] for run in wanted])
     slots = download_slots(client, attachments)
-    return {"runs": [outside_entry(run_bodies.with_body_or_note(client, run, attachments.get(run["id"]), slots)) for run in wanted], "notice": None}
+    return {"runs": [outside_entry(run_bodies.with_body_or_note(client, run, attachments.get(run["id"], []), slots)) for run in wanted], "notice": None}
 
 
 def mark_deleted_stories(client, runs: list[dict[str, Any]]) -> None:
-    """Sets `storyExists` on each run that names a story: False when no version of that lineage remains (the story was deleted),
-    None when the lookup failed or is not offered by the client. The stories are looked up in one batched request when the client can."""
-    lookup = getattr(client, "list_by_index", None)
+    """Sets `storyExists` on each run that names a story: False when no version of that lineage remains (the story was deleted). The stories are looked up in
+    one batched request."""
     stories = list(dict.fromkeys(run["storyId"] for run in runs if run.get("storyId")))
-    known: dict[str, bool | None] = {}
-    many = getattr(client, "index_many", None)
-    if stories and many is not None:
-        try:
-            known = {story: bool(rows) for story, rows in many("itemsByLineageAndVersion", stories).items()}
-        except Exception:   # the stories are then looked up one by one
-            known = {}
+    known = {story: bool(rows) for story, rows in client.index_many("itemsByLineageAndVersion", stories).items()} if stories else {}
     for run in runs:
-        story = run.get("storyId")
-        if not story or lookup is None:
-            continue
-        if story not in known:
-            try:
-                known[story] = bool(lookup("itemsByLineageAndVersion", story))
-            except Exception:   # a lookup failure never hides the run
-                known[story] = None
-        run["storyExists"] = known[story]
+        if run.get("storyId"):
+            run["storyExists"] = known.get(run["storyId"])
 
 
 def agent_history(automation: dict[str, Any], client, limit: int) -> dict[str, Any]:
@@ -667,8 +643,11 @@ def agent_history(automation: dict[str, Any], client, limit: int) -> dict[str, A
     Nothing here reads the monitoring table: a schedule tick or an event is a wake on the queue, not a monitor's trigger row."""
     origin = automation["trigger"]["kind"]
     own = client.agent_procedure_runs(automation["id"], limit)
+    require_batching(client)
+    attachments = list_attachments(client, [run["id"] for run in own if run.get("id")])
+    slots = download_slots(client, attachments)
     runs = [{**run_entry({"runId": run.get("id"), "startedAt": run.get("startedAt") or run.get("requestedAt"), "requestedBy": run.get("requestedBy")},
-                         run_bodies.with_body_or_note(client, run), False),
+                         run_bodies.with_body_or_note(client, run, attachments.get(run.get("id"), []), slots), False),
              "origin": origin} for run in own]
     mark_deleted_stories(client, runs)
     outside = outside_runs(automation, client, {run.get("id") for run in own}, limit)
