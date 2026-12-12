@@ -68,10 +68,17 @@
       "text": "Open questions for Ryan (revised again; supersedes the earlier comments of the same name). Question 1 is answered: \"Whichever machine we are using for coding at the time is the one that we use for CI.\" (recorded in the description; today BlackbookM1, M1 Max, 10 cores, 32 GB; normal user's gh login, no service account). Each remaining question has the default I proceed on.\n1. If the coding machine sleeps or the worker is not running, PRs stay pending. Is that acceptable? Default yes: the worker starts with one command, and the break-glass path below covers urgent merges.\n2. Do results need to be tamper-proof? Default no: statuses can be posted only by repository writers, as the private sites trust convention. Alternative: signed results (adds a key and a verify step).\n3. What happens to hosted tests.yml? Default, as in Cyclotron-web: workflow_dispatch only, aggregates renamed `ts (hosted)`/`python (hosted)`, comment forbidding re-enabling.\n4. Break-glass when no machine is running the worker? Default: develop keeps its existing admin bypass; main has none and stays that way; you toggle the main ruleset temporarily; the runbook (PPY-94eec0) records it.\n5. Fork PRs? Default: never run on our hardware; a maintainer reviews the diff and pushes the content to a branch here, and the same code tree reuses that result.\n6. Which PRs get a run? Default: every open PR from a branch in this repository, agents' pushes included; develop and main pushes are run or reused too.\n7. Is the repo's check-only LeftBlock hook enough, as on the private sites? Default yes; receipt-mode LeftBlock is not adopted.\n8. While a suite runs at low priority on the machine you are coding on, how much slowdown is acceptable? Default: background priority and pauses between groups under load; if the run exceeds the hosted median (18 min) often, we reduce worker counts rather than skip groups.",
       "created_at": "2026-12-12T07:13:06.149792Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0f68f536-9b1a-41d9-9cf8-cd7740124f6e",
+      "author": "home",
+      "text": "Merged to develop: #2582 (40309d60e) ci-local --report and ts/python statuses, #2583 (ab2fcfadf) pending statuses with queue position, #2585 (5eedaac92) queue worker and lease, #2629 (32bc2822e) admin bypass on main after a local full-suite pass. Left: shadow mode and cutover (PPY-b02495), demote hosted tests.yml and wire release.yml and stack-deploy.yml (PPY-213725), fork adoption comment and security test (PPY-f778d3), docs and runbook (PPY-94eec0), measured wall clock (PPY-2232d5).",
+      "created_at": "2026-12-12T14:58:39.160549Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T23:12:33.071141Z",
-  "updated_at": "2026-12-12T07:13:06.150112Z",
+  "updated_at": "2026-12-12T14:58:39.160858Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

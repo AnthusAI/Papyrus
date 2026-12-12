@@ -3,16 +3,24 @@
   "title": "Milestones 1 and 5: Editors and agents see and act on trends",
   "description": "Outcome: an editor, or an agent with only the MCP App, can read the themes the newsroom's own signals already find (milestone 1), and later gets cited Ideas from the kept-fresh topic analyses (milestone 5). Plan of record and reasoning: PPY-2bb2a9.\n\nMilestone 1 comes first because every trend verb today is CLI-only, and a week of reading the existing context packs (five signals, including clusters of recent accepted References, src/papyrus_content/ideas/context_packs.py) shows what the topic analyses must add.\n\nA lead is an Idea: an Item at the idea stage, through the existing dedupe, point check and gate, with one soft review request per run. No separate lead record and no second story pipeline.\n\nStories: PPY-92e946 (milestone 1), PPY-26ba0c (milestone 5).\n\nHow Ryan sees it: milestone 1, ask Claude through the Machines on Machines connector what themes are in today's packs. Milestone 5, a dry run to read, then cards marked \"Generated\" in the Idea column of the Stories board.\n\nDone when both stories are closed with live proof on Machines on Machines.",
   "type": "epic",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0a026130-0f51-42b8-b49c-e2781c4714e0",
+      "author": "home",
+      "text": "Milestone 1 delivered: PPY-92e946 closed (PR #2588, merged to develop). Left: live proof on Machines on Machines after release, and milestone 5 (PPY-26ba0c).",
+      "created_at": "2026-12-12T14:58:42.101468Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T20:03:03.161020Z",
-  "updated_at": "2026-12-12T06:53:19.920020Z",
+  "updated_at": "2026-12-12T14:58:42.281555Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

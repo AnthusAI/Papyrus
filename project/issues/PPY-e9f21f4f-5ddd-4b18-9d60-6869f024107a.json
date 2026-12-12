@@ -34,10 +34,17 @@
         "model": "claude-sonnet-5-5",
         "name": "distinctive lead"
       }
+    },
+    {
+      "id": "7620d444-0b7e-4a10-9424-95f9d39402e0",
+      "author": "home",
+      "text": "Partly done: PR #2571 (merge 36b450c82), merged to develop: the router closes TRIGGER#, MANUAL# and STAGE# runs past their time. Left: runs with no row in the monitor partition (schedule ticks, agent-definition wakes); Ryan's design choice A, B or C is pending.",
+      "created_at": "2026-12-12T14:58:43.622125Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-12T06:24:51.856150Z",
-  "updated_at": "2026-12-12T06:47:08.294580Z",
+  "updated_at": "2026-12-12T14:58:43.622473Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
