@@ -38,12 +38,18 @@ class StaffDiscovery:
     def story_list(self, principal, *, stage=None, status=None, type=None, since=None, limit=20, nextToken=None) -> dict:
         from .story_reference_list import list_time_zone, story_list_page
 
+        from .story_types import checked_type_argument
+
         self._require_staff(principal)
+        type = checked_type_argument(type)
         return story_list_page(self.client, stage=stage, status=status, type=type, since=since, limit=limit, next_token=nextToken,
                                time_zone=list_time_zone(self.client, since, hosted=self.groups is not None))
 
     def story_search(self, principal, *, query, stage=None, status=None, type=None, section=None, minStars=None, since=None, includeArchived=False,
                      language=None, sort="quality", limit=20, nextToken=None) -> dict:
+        from .story_types import checked_type_argument
+
+        type = checked_type_argument(type)
         return self._discover(principal, "stories", query, dict(stage=stage, status=status, type=type, section=section, minStars=minStars, since=since,
                                                               includeArchived=includeArchived, language=language), sort, limit, nextToken)
 

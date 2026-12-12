@@ -89,6 +89,19 @@ def checked_story_type(raw: object, static_directory: Path | None = None) -> str
     return name
 
 
+def checked_type_argument(value: object, static_directory: Path | None = None) -> str | None:
+    """A command's or tool's ``type`` argument, checked as :func:`checked_story_type` checks ``--type``: ``None`` stays ``None``, and a name the site does not offer
+    (when its list can be read) is an ``InvalidArgument`` naming the types it offers. Nothing here lists types: the site's own ``projection.json`` does."""
+    if value is None:
+        return None
+    from .command_runner import InvalidArgument
+
+    try:
+        return checked_story_type(value, static_directory)
+    except ValueError as error:
+        raise InvalidArgument(str(error), field="type") from None
+
+
 def site_story_types(environ: Mapping[str, str] | None = None) -> StoryTypes:
     """The site's Story types: from the ``projection.json`` in ``PAPYRUS_SITE_STATIC_DIR``, or no types and no default when there is none."""
     environment = os.environ if environ is None else environ
