@@ -94,8 +94,19 @@ def lists_delete(client: Any, arguments: dict, caller: Caller, store: ListSettin
     return Outcome({"version": state.version, "lists": state.document["lists"], "changed": state.version != before.version}, _publication(client))
 
 
+def lists_switch_check(client: Any, arguments: dict, caller: Caller, store: ListSettingsStore) -> Outcome:
+    """A dry run of switching a weekly list to an issue Story (``list_cadence.switch_check``): reads and writes nothing."""
+    from papyrus_content.announcements.records import now_iso
+    from papyrus_content.list_cadence.switch_check import switch_check
+
+    try:
+        return Outcome(switch_check(client, store.read(_tenant(client)), arguments["list"], arguments.get("issueType"), now_iso()), _publication(client))
+    except ListSettingsError as error:
+        raise refused(error) from error
+
+
 LIST_SETTINGS_HANDLERS: dict[str, Callable[..., Outcome]] = {"announcements_lists_show": lists_show, "announcements_lists_check": lists_check, "announcements_lists_update": lists_update,
-                                                             "announcements_lists_delete": lists_delete}
+                                                             "announcements_lists_delete": lists_delete, "announcements_lists_switch_check": lists_switch_check}
 
 
 def signed_in_handlers(client_factory: Callable[[], Any] | None = None, store_factory: Callable[[Any], ListSettingsStore] | None = None) -> dict[str, Handler]:

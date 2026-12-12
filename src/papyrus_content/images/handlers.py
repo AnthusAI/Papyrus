@@ -175,7 +175,7 @@ def _review_handler(name: str) -> Handler:
 HANDLERS.update({name: _review_handler(name) for name in REVIEW_OPERATIONS})
 
 # The list settings (PPY-d99539): show, check, set and remove the site's lists. They read the site store and, on the signed-in lane, send a change to the site's function; imported by the call like the review.
-LIST_SETTINGS_OPERATIONS = ("announcements_lists_show", "announcements_lists_check", "announcements_lists_update", "announcements_lists_delete")
+LIST_SETTINGS_OPERATIONS = ("announcements_lists_show", "announcements_lists_check", "announcements_lists_update", "announcements_lists_delete", "announcements_lists_switch_check")
 
 
 def _list_settings_handler(name: str) -> Handler:

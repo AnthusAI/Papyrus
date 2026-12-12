@@ -126,6 +126,7 @@ class StoryVersions:
             made = compose(row, head, row["_body"], head_number + 1)
             made = replace(made, entry_extra={**{name: head[name] for name in CARRIED if head and name in head}, **made.entry_extra})
             text = dt.join_blocks(made.texts)
+            front = made.row_changes.get("frontMatterYaml", row["_front"])   # an adoption names the issue's subject as the Story's title
             blocks = dt.split_blocks(text)
             flags = list(made.flags)
             if not made.force and blocks == dt.split_blocks(row["_body"]) and flags == dt.flags_of(head, blocks):
@@ -134,7 +135,7 @@ class StoryVersions:
             record = {"version": number, "owner": owner, "blocks": dt.block_records(blocks, flags), "stories": dict(made.entry_extra.get("stories") or {}),
                       "removed": [dict(item) for item in made.entry_extra.get("removed") or []]}
             try:
-                sr.save_story_version(self.client, lineage, front_matter_yaml=row["_front"], body_markus=text, actor=by, change_reason=f"{note}: version {number}", now=now,
+                sr.save_story_version(self.client, lineage, front_matter_yaml=front, body_markus=text, actor=by, change_reason=f"{note}: version {number}", now=now,
                                       metadata_updates={ISSUE: record}, expected_current_id=row["_head"],
                                       atomic_persist=lambda lineage_id, current, following: self.persist(lineage_id, current, following, row["_updated_at"]))
             except ValueError as stale:
@@ -310,3 +311,30 @@ def sent_twins(client: Any, announcements: Any, list_id: str, current_key: str, 
             if story in found:
                 break
     return found
+
+
+def adopt(deliveries: Deliveries, documents: StoryVersions, row: Mapping[str, Any], lineage: str, *, by: str, now: str) -> bool:
+    """A list was switched to the Story while its period's issue already had a Delivery with words: the Story starts as that issue. Its subject is the Story's title and its blocks keep their
+    owners and pins; the entries it holds and the removals people made come with it, so nothing a person wrote or removed is lost. Done once: a Story that holds words is left as it is. Returns
+    whether it adopted. The Delivery then follows the Story (``sync``), which takes an approval of the old words back."""
+    from papyrus_content.newsletter.issue_records import split_words
+
+    story = documents.row(lineage)
+    if dt.split_blocks(story["_body"]) or int(story["version"]) > 1:
+        return False
+    text = deliveries.text(row) or ""
+    head = dt.head_entry(row) if row.get("versions") else None
+    if not text.strip() or working_story_of(row) is not None:
+        return False
+    subject, _ = split_words(text, story["_title"])
+    blocks = dt.split_blocks(text)
+    flags = dt.flags_of(head, blocks)
+    skip = 1 if blocks and blocks[0].startswith("# ") else 0
+    texts, kept = blocks[skip:], flags[skip:]
+    extra = {"stories": dict((head or {}).get("stories") or {}), "removed": [dict(record) for record in (head or {}).get("removed") or []], "leftOut": dict((head or {}).get("leftOut") or {})}
+
+    def compose(current: dict[str, Any], entry: dict[str, Any] | None, entry_text: str, number: int) -> Composed:
+        return Composed(texts, kept, None, entry_extra=extra, force=True, row_changes={"frontMatterYaml": f"title: {json.dumps(subject)}\n"})
+
+    documents._write(lineage, replaces=int(story["version"]), by=by, owner=dt.MACHINE, compose=compose, note="adopted the Delivery's words", now=now)
+    return True
