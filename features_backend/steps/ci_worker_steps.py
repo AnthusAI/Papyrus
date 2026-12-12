@@ -34,6 +34,7 @@ class FakeRepo:
         self.refs, self.commits = {}, {"d" * 40: {"message": "tip", "tree": {"sha": "e" * 40}, "parents": [], "date": 0}}
         self.ids = itertools.count(1)
         self.posted = []
+        self.closed_heads = []
 
     def add_pr(self, number, updated, base="develop", head_repo=REPO):
         sha = f"{number:040x}"
@@ -67,6 +68,8 @@ class FakeRepo:
             return {"head": self.prs[n]["head"], "mergeable": self.mergeable.get(n, True), "merge_commit_sha": f"{n:x}".rjust(40, "m")}
         if path.startswith("commits?sha="):
             return []
+        if path.startswith("pulls?state=closed"):
+            return [{"head": {"sha": sha, "repo": {"full_name": REPO}}} for sha in self.closed_heads]
         raise AssertionError(path)
 
     def get_all(self, path):
