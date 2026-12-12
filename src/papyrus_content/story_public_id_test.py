@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from .story_public_id import ID_SEGMENT_KEY_SHAPE, PublicIdError, check_unique, public_id_of, story_public_id
+from .story_public_id import ID_SEGMENT_KEY_SHAPE, PublicIdError, check_unique, computed_public_id, public_id_of, story_public_id
 
 CASES = json.loads((Path(__file__).resolve().parents[2] / "scripts" / "fixtures" / "story-public-id-cases.json").read_text(encoding="utf-8"))["cases"]
 
@@ -31,9 +31,14 @@ def test_a_summary_has_the_id_of_its_language_group() -> None:
     assert public_id_of(original) == public_id_of(translation) == "a38bc527"
 
 
-def test_a_summary_without_a_group_or_lineage_is_refused() -> None:
+def test_a_summary_without_a_group_or_lineage_takes_its_id_from_its_item_id() -> None:
+    folder = SimpleNamespace(language_group_id=None, lineage_id=None, item_id="file:news/the-sound.md", public_id_override=None)   # a folder of Markdown files has no lineage
+    assert public_id_of(folder) == computed_public_id("file:news/the-sound.md")
+
+
+def test_a_summary_with_no_group_lineage_or_item_id_is_refused() -> None:
     with pytest.raises(PublicIdError, match="language group or lineage"):
-        public_id_of(SimpleNamespace(language_group_id=None, lineage_id=None, public_id_override=None))
+        public_id_of(SimpleNamespace(language_group_id=None, lineage_id=None, item_id=None, public_id_override=None))
 
 
 def test_translations_of_one_story_are_not_a_collision() -> None:

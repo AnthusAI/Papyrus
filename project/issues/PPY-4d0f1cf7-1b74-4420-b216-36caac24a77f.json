@@ -10,9 +10,17 @@
   "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "9ceff9db-56b6-45bd-bc06-2adba2e2a2f7",
+      "author": "home",
+      "text": "Checked 2026-12-11 against develop: not started. The image_review and image_review_queue operations are in images/operations.py with command_line=NOT_ON_THE_COMMAND_LINE and no handler; apply records reviewStatus and imageReview on the MediaAsset row metadata (images/apply.py provenance). Left: (1) handlers for image_review (keep -> human-verified with who/when; remove -> image_unapply) and image_review_queue (from MediaAsset rows by index, not a scan), on the CLI and hosted tools, person-only for review; (2) a publish check that reads the current version's MediaAsset rows and refuses when any has reviewStatus unreviewed and imageReview before_publish, naming the picture and the review command; (3) Gherkin through the real publish path (stories request-publish / publish) and call_unified_tool.",
+      "created_at": "2026-12-11T22:45:16.868487Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T11:50:10.255007Z",
-  "updated_at": "2026-12-11T11:50:10.255079Z",
+  "updated_at": "2026-12-11T22:45:16.869735Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

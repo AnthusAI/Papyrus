@@ -268,10 +268,35 @@ def deliver_after_run(client, trigger: dict[str, Any] | None, result: dict[str, 
     if isinstance(trigger, dict) and trigger.get("event") == STAGE_ENTERED and trigger.get("story") == story:
         return []
     try:
+        from .story_reporting import story_versions
+
+        if not story_versions(client, story):
+            flag_unknown_story(client, trigger, output, story)
+            return []
         return deliver_stage_entered(client, story=story, reader=reader, writer=writer, invoke=invoke, now=now)
     except Exception as error:
         print(f"stage triggers for story {story} not delivered after the run: {type(error).__name__}: {error}")
         return []
+
+
+def flag_unknown_story(client, trigger: dict[str, Any] | None, output: dict[str, Any], named: str) -> None:
+    """A completed run named a story that does not exist, so no stage trigger could fire and the story would sit unmoved without a word.
+
+    The run's own saved version is the evidence of which story it wrote: when ``version_id`` is a real Item, a flag review request
+    goes on that story, saying what the run named. The engine does not move or start anything on the strength of that guess."""
+    from .review_requests import raise_review
+
+    version = output.get("version_id")
+    row = client.get_record("Item", version) if isinstance(version, str) and version else None
+    lineage = (row or {}).get("lineageId")
+    if not lineage:
+        print(f"stage triggers for story {named} not delivered after the run: no such story, and the run's version names none")
+        return
+    run = (trigger or {}).get("sk") or version
+    raise_review(client, subject={"type": "story", "id": lineage}, mode="flag", raised_by="engine",
+                 reason=f"a run finished and named the story {named}, which does not exist; its saved version {version} belongs to {lineage}, so no stage bot started",
+                 ask="Move the story into its stage yourself, which starts that stage's bot, and fix the procedure that returned the wrong story id.",
+                 request_id=f"rr-run-unknown-story-{_safe(str(run), 110)}")
 
 
 def deliver_from_environment(client, story: str) -> list[dict[str, Any]]:

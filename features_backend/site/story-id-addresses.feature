@@ -87,6 +87,13 @@ Feature: A site can address its Stories by a stable id so that a slug is never p
     When the site is deployed with the address setting "random"
     Then the settings are refused saying urls.storyAddress is "slug" or "id"
 
+  Scenario: A Story read from a folder of Markdown files is addressed by the id of its file
+    A folder of content (papyrus system pages project --from-dir, the fixtures every site tests with) has no lineage: the id comes from the item id, file:<path>.
+    Given a site that writes in English and Latin American Spanish, whose Stories are addressed by id
+    When the folder of content with the article "news/the-sound.md" titled "The sound" is projected
+    Then the id site stores the page "articles/bf8f1315/index.html"
+    And the id site page "articles/bf8f1315/index.html" is canonical to "/articles/bf8f1315/the-sound/"
+
   Scenario: A site that does not opt in is served as before
     Given a site that writes in English and Latin American Spanish and does not say how its Stories are addressed
     And the English article "the-sound" is published

@@ -1,0 +1,29 @@
+{
+  "id": "PPY-ae413513-cf83-45d8-9c2a-327232ddd0af",
+  "title": "M4: Trigger editorial refreshes after monitor intake",
+  "description": "Outcome: An opt-in Tactus workflow starts after a monitor collection cycle and after that cycle's routed References become visible and eligible in the relevant publication. A raw collector completion starts coordination, not expensive compute before intake is ready. Reuse existing monitoring, routing, run linkage and always-on procedures. The same analysis can also be started manually for the pilot; do not add a second scheduler or rely on a Knowledge Run/public knowledge map.\n\nProposed operating policy: coalesce nearby completions by publication and requested scope; deduplicate retries and skip a heavy fit when selected inputs are unchanged. Use a bounded readiness wait and existing retry behaviour. A later relevant Reference arriving with usable text or a qualifying acceptance/rating should not be lost if it missed the first check. Confirm the exact completion/readiness signal, wait, batch boundaries, and cost ceiling in review. Pilot disabled in production until explicitly approved.\n\nDone when a local end-to-end fixture shows a monitor cycle can yield one editorial pack without altering collection, publication, or Knowledge Run schedules.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-ae5b1f35-4eef-467e-9183-65a62f8e8bd2",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-c43e59ba-c467-4a51-b294-0bc9f0723b51",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-11T20:03:02.796913Z",
+  "updated_at": "2026-12-11T20:03:04.380854Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

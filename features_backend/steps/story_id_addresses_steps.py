@@ -63,6 +63,7 @@ class IdSite:
         self.context: ProjectionContext | None = None
         self.guard: DeletionGuard | None = None
         self.versions: dict[str, int] = {}
+        self.draft_previews: bool | None = None   # urls.draftPreviews when a scenario sets it (draft-previews.feature)
 
     def build(self, address: str | None = "unchanged") -> None:
         """Write the site's settings and make a projector from them; the stores and the CMS stay as they are."""
@@ -73,6 +74,8 @@ class IdSite:
         urls: dict = {"style": "directory", "types": {"article": {"base": "articles", "label": "Articles"}}}
         if self.address is not None:
             urls["storyAddress"] = self.address
+        if self.draft_previews is not None:
+            urls["draftPreviews"] = self.draft_previews
         projection = {
             "site": {"name": "Machines on Machines", "description": "Machines writing about machines.", "productionUrl": ORIGIN, "language": "en"},
             "urls": urls,
@@ -166,6 +169,18 @@ def step_english(context, slug):
     site = _built(context)
     site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}")
     site.project(f"{slug}-v1")
+
+
+@when('the folder of content with the article "{path}" titled "{title}" is projected')
+def step_folder(context, path, title):
+    from papyrus_content.projection.directory_source import DirectoryContentSource
+
+    site = _built(context)
+    target = site.work / "content" / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(f"---\ntype: article\ntitle: {title}\ndate: 2026-11-01\n---\n\n{title}.\n", encoding="utf-8")
+    report = project_all(ProjectionContext(source=DirectoryContentSource(site.work / "content"), projector=site.context.projector, writer=site.store))
+    assert report.ok, report.errors
 
 
 @given('the English article "{slug}" is published with the alias "{alias}"')

@@ -119,8 +119,10 @@ def choose() -> Choice | None:
     hosts = ', '.join(site_host(config) for config in sites)
     if declared:
         host = declared[len('https://'):]
-        raise AuthError(f'This directory belongs to {host}, and you are not signed in to it (signed in: {hosts}). '
-                        f'Run `papyrus login {host}`, or name a signed-in site with `papyrus --site <site> <group> <command>`.')
+        error = AuthError(f'This directory belongs to {host}, and you are not signed in to it (signed in: {hosts}). '
+                          f'Run `papyrus login {host}`, or name a signed-in site with `papyrus --site <site> <group> <command>`.')
+        error.usage = f'papyrus login {host}'   # a refusal's usage line is how to fix it
+        raise error
     if len(sites) > 1:
         raise SiteRequired(f'Several sites are signed in ({hosts}) and nothing says which one to use. Name one with '
                            f'`papyrus --site {site_host(sites[0])} <group> <command>` (or PAPYRUS_SITE), or run from the site\'s checkout.',

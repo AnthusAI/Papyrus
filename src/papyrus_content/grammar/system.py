@@ -228,6 +228,12 @@ VERBS += (
     _maintenance("content", "backfill-public-id-claims", "public_id_claims:backfill_public_id_claims", "Claim the public id of every published Story.",
                  f"Writes the PublicIdClaim row of each published Story's public id, computed or pinned, so a publish can refuse an id another Story holds without reading the published Stories. Run once on each site after the deploy that adds the PublicIdClaim table; a clash (two Stories with one public id) is reported and never overwritten, and the command exits 1. {_DRY_RUN}", "--dry-run", writes=True,
                  options=DRY_RUN_AND_JSON),
+    wrapped("system", "verify-addresses", "verify_addresses:verify_addresses_command", "Inspect", "Check that every Story is served at its id address.",
+            "Reads the site's sitemap and, for every Story at an id address (/<base>/<id>/<slug>/), fetches that address, the bare id address and the id with "
+            "another slug: each must answer 200 (a redirect fails), carry one papyrus-source-version marker and name the sitemap's address as canonical. "
+            "Old slug-only addresses are not checked: Papyrus keeps no redirect. Reads only and needs no sign-in, so --site-url can be a local preview. Exits 1 when any Story fails.",
+            examples=("papyrus system pages verify-addresses --site-url https://example.com", "papyrus system pages verify-addresses --site-url http://localhost:5492 --json"),
+            sub_noun="pages", lane=CLI_ANY, writes=False, note="", before_site_checks=True, options={"site-url": TEXT, "json": SWITCH}, required=("site-url",)),
     _maintenance("content", "backfill-operational-indexes", f"{_NEWSROOM}newsroom_backfill_operational_indexes", "Write the operational index keys on Assignments and import runs.",
                  f"Run once after the deploy that adds the indexes. {_DRY_RUN} A write needs AWS credentials (papyrus --auth iam); a dry run works signed in.", "--dry-run", writes=True, options=DRY_RUN_AND_JSON),
     _maintenance("content", "prune-attachments", f"{_NEWSROOM}newsroom_prune_attachments", "Remove stored payloads whose owner record is gone.",

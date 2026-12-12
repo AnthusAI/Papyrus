@@ -81,6 +81,13 @@ export type CmsConfig = {
    * callbacks; `PAPYRUS_SITE_ORIGIN` stays the public site's origin.
    */
   consoleOrigin?: string;
+  /**
+   * Public https origin of the staging site of a site served by its own edge (such as https://staging.shipped.anth.us): the staging
+   * counterpart of `siteOrigin`. It becomes the staging branch's `PAPYRUS_SITE_ORIGIN` and `NEXT_PUBLIC_PAPYRUS_STAGING_URL`, the
+   * `StagingOrigin` output, and joins the OAuth redirect list beside the staging Amplify default domain. Requires `siteOrigin` and staging.
+   * Without it the staging origin is the Amplify default domain, as before.
+   */
+  stagingSiteOrigin?: string;
   staging?: boolean;
   stagingPreview?: StagingPreviewConfig;
   cognitoDomainPrefix: string;
@@ -469,6 +476,12 @@ export function resolveSiteOrigin(config: Pick<CmsSiteConfig, "cms">): string | 
   return config.cms.siteOrigin;
 }
 
+/** The staging site's public origin on its own edge (`cms.stagingSiteOrigin`); nothing when staging is off or the site has no such host. */
+export function resolveStagingSiteOrigin(config: Pick<CmsSiteConfig, "cms">): string | undefined {
+  if (!isStagingEnabled(config)) return undefined;
+  return config.cms.stagingSiteOrigin;
+}
+
 export function resolveStagingDomainName(config: Pick<CmsSiteConfig, "cms">): string | undefined {
   if (!isStagingEnabled(config)) return undefined;
   if (config.cms.domainPrefix) {
@@ -561,7 +574,7 @@ export function resolveBuildTimeoutMinutes(cms: Pick<CmsConfig, "buildTimeoutMin
 
 function parseCms(value: unknown, environment: Record<string, string | undefined>): CmsConfig {
   const cmsRecord = requireObject(value, "cms");
-  rejectUnknownKeys(cmsRecord, ["appName", "domainName", "staging", "cognitoDomainPrefix", "applyCognitoDomainPrefix", "buildComputeType", "buildTimeoutMinutes", "environment", "stagingDomainName", "domainPrefix", "siteOrigin", "consoleOrigin", "stagingDomainPrefix", "redirects", "wwwRedirect", "stagingPreview", "prospectusAccountsApiStageArn", "readerRetirementPoll", "cliRemoteLogin", "mcp", "deployStackInBuild", "cms", "alarmTopicArn", "cms", "cliOnFederationClient", "buildRole"], "cms");
+  rejectUnknownKeys(cmsRecord, ["appName", "domainName", "staging", "cognitoDomainPrefix", "applyCognitoDomainPrefix", "buildComputeType", "buildTimeoutMinutes", "environment", "stagingDomainName", "domainPrefix", "siteOrigin", "consoleOrigin", "stagingSiteOrigin", "stagingDomainPrefix", "redirects", "wwwRedirect", "stagingPreview", "prospectusAccountsApiStageArn", "readerRetirementPoll", "cliRemoteLogin", "mcp", "deployStackInBuild", "cms", "alarmTopicArn", "cms", "cliOnFederationClient", "buildRole"], "cms");
   const buildComputeType = cmsRecord.buildComputeType;
   if (buildComputeType !== undefined && buildComputeType !== "STANDARD" && buildComputeType !== "STANDARD_8GB") {
     fail("cms.buildComputeType", `must be "STANDARD" or "STANDARD_8GB", got ${JSON.stringify(buildComputeType)}`);
@@ -609,6 +622,7 @@ function parseCms(value: unknown, environment: Record<string, string | undefined
     domainPrefix: optionalString(cmsRecord.domainPrefix, "cms.domainPrefix", DOMAIN_PREFIX_PATTERN, "single DNS label"),
     siteOrigin: optionalString(cmsRecord.siteOrigin, "cms.siteOrigin", SITE_ORIGIN_PATTERN, "https origin with no path, query or trailing slash, such as https://shipped.anth.us"),
     consoleOrigin: optionalString(cmsRecord.consoleOrigin, "cms.consoleOrigin", SITE_ORIGIN_PATTERN, "https origin with no path, query or trailing slash, such as https://newsroom.shipped.anth.us"),
+    stagingSiteOrigin: optionalString(cmsRecord.stagingSiteOrigin, "cms.stagingSiteOrigin", SITE_ORIGIN_PATTERN, "https origin with no path, query or trailing slash, such as https://staging.shipped.anth.us"),
     staging: cmsRecord.staging as boolean | undefined,
     cognitoDomainPrefix: requireString(
       cmsRecord.cognitoDomainPrefix,
@@ -666,6 +680,15 @@ function parseCms(value: unknown, environment: Record<string, string | undefined
   }
   if (cms.consoleOrigin && cms.consoleOrigin === cms.siteOrigin) {
     fail("cms.consoleOrigin", "must differ from cms.siteOrigin; omit it when the console is served from the site origin");
+  }
+  if (cms.stagingSiteOrigin && !cms.siteOrigin) {
+    fail("cms.stagingSiteOrigin", "requires cms.siteOrigin (a staging host on its own edge belongs to a site served by its own edge)");
+  }
+  if (cms.stagingSiteOrigin && cms.staging === false) {
+    fail("cms.stagingSiteOrigin", "must not be set when cms.staging is false");
+  }
+  if (cms.stagingSiteOrigin && (cms.stagingSiteOrigin === cms.siteOrigin || cms.stagingSiteOrigin === cms.consoleOrigin)) {
+    fail("cms.stagingSiteOrigin", "must differ from cms.siteOrigin and cms.consoleOrigin: staging is a separate host");
   }
   if (cms.mcp?.splitReader && !cms.consoleOrigin) {
     fail("cms.mcp.splitReader", "needs cms.consoleOrigin: the handoff exists only when the console is on a different origin from the public site (cms.siteOrigin)");

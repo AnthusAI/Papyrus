@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { compileRedirectFunctionSource, stripFunctionComments, edgeRulesFromSettings, negotiatesMarkdown, usesDirectoryTwins, usesStoryIdAddress, readEdgeConfig } from "../amplify/publication/redirect-rules";
+import { compileRedirectFunctionSource, stripFunctionComments, edgeRulesFromSettings, negotiatesMarkdown, usesDirectoryTwins, usesStoryIdAddress, usesDraftPreviews, readEdgeConfig } from "../amplify/publication/redirect-rules";
 
 const source = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), "../amplify/publication/redirect-and-index.js"),
@@ -184,6 +184,13 @@ test("urls.storyAddress is read from the settings and only slug or id is accepte
   assert.equal(usesStoryIdAddress({ urls: {} }), false);
   assert.throws(() => usesStoryIdAddress({ urls: { storyAddress: "uuid" } }), /storyAddress/);
   assert.equal(readEdgeConfig(undefined).storyAddressId, false);
+});
+
+test("urls.draftPreviews is on by default on an id site, off on a slug site, and only true or false is accepted", () => {
+  assert.equal(usesDraftPreviews({ urls: { storyAddress: "id" } }), true);
+  assert.equal(usesDraftPreviews({ urls: { storyAddress: "id", draftPreviews: false } }), false);
+  assert.equal(usesDraftPreviews({ urls: { storyAddress: "slug" } }), false);
+  assert.throws(() => usesDraftPreviews({ urls: { storyAddress: "id", draftPreviews: "no" as unknown as boolean } }), /draftPreviews/);
 });
 
 // Accept: text/markdown is a URI rewrite to the page's twin, the same object the page actions copy and link and llms.txt lists.

@@ -122,6 +122,16 @@ The release that carries slice B2 does three things, all ordinary updates (nothi
 
 What a deploy cannot show, and a person checks once on a real site after the release: a board move and a CLI save each put one wake per listening agent on the queue, a repeat of the same record puts none, and the dead-letter queue stays empty (PPY-8a374e lists the proof that remains).
 
+## Unused picture upload slots expire: Item time to live (PPY-38723e)
+
+The release that carries this adds one field to Item, `expiresAt` (epoch seconds), and turns on DynamoDB time to live for the Item table on that attribute (`amplify/data-table-expiry.ts`). Both are property changes of the existing table: no index is added, so the one-new-index-per-table rule is untouched, and a site's first deploy gains no resource (`scripts/test-data-table-expiry.ts` proves the template differs only in the setting).
+
+- **What carries an expiry.** Only the catalog row an upload slot makes (`images uploads create`, and `images candidates create --file`) while it waits for its upload: a day after the slot was issued. Completing the upload clears it; a file that fails its checks is deleted and its row expires at once. Every other Item has no `expiresAt` and is never removed this way.
+- **Order.** The site deploys before its editors use this release's CLI for pictures: the CLI writes `expiresAt` when it asks for a slot, and a site whose data API does not have the field yet refuses that write. The hosted tools deploy with the site, so they are always in step. Schema drift is fixed by deploying, never by a shim (AGENTS.md).
+- **Rows made before the release.** Slot rows from earlier releases have no expiry and stay; they are a few small private rows with no file, and nothing reads them.
+
+What a deploy cannot show, and a person checks once on a real site: `aws dynamodb describe-time-to-live` on the site's Item table reads `ENABLED` on `expiresAt` (an operator read), and the row of a slot asked for and never used is gone from the table a few days after its expiry.
+
 ## The agents' model key: the parameter a site names (PPY-8a374e, PPY-6af46b)
 
 A run an agent's wake starts needs a model key, and the wake carries the NAME of the SSM parameter that holds it. A site sets the name in its backend configuration (a name is not a secret; the deploy never reads, prints or stores the key):
@@ -161,7 +171,7 @@ What a deploy cannot show, and a person checks once on a real site: a soft revie
 The release registers the engine procedure `deliver_due` with the other core procedures (18 now) and puts the owner `deliver` on the engine's own follow-ups, so a Delivery's timer starts it with no adopted agent ([announcement records](announcement-records.md#the-scheduled-send-ppy-e2829f)). It adds no model, index or field.
 
 1. **The runner's role and environment** (`infra/procedures/papyrus-procedure-runner.yaml`, through the release, with Ryan's approval like any role change): `ContinuationTimers` gains `scheduler:DeleteSchedule` on `follow-up-*` entries (a sent Delivery clears its timer), and the function gets `PAPYRUS_AWS_ACCOUNT_ID` and `PAPYRUS_AWS_PARTITION`. The runner also gives each procedure `PAPYRUS_AGENT_PUBLICATION_ID` from the wake. The template and the runner's code are one stack (`papyrus-procedure-runner` in `infra/pipeline/stacks.json`, which also watches `src/`), so they go out together; a runner that had the new code without the new environment would stop the announce agent's run with "a Delivery with a release or lock time sets a follow-up timer on the site's schedule group, which needs PAPYRUS_AWS_ACCOUNT_ID" rather than write a Delivery nothing sends.
-2. **The image service** (the site's deploy): on a dedicated site with a tenant it gets `allowFollowUpTimers` and `PAPYRUS_AGENT_PUBLICATION_ID`, `PAPYRUS_AGENT_TENANT_ID`, `PAPYRUS_SITE_BUCKET`, `PAPYRUS_AWS_ACCOUNT_ID`, `PAPYRUS_AWS_PARTITION`, so a person's review change, release, edit or unlock through the console moves the Delivery's timer.
+2. **The image service** (the site's deploy): on a dedicated site with a tenant it gets `allowFollowUpTimers` and `PAPYRUS_AGENT_PUBLICATION_ID`, `PAPYRUS_TENANT_ID` (it reads and writes as the site's tenant), `PAPYRUS_SITE_BUCKET`, `PAPYRUS_AWS_ACCOUNT_ID`, `PAPYRUS_AWS_PARTITION`, so a person's review change, release, edit or unlock through the console moves the Delivery's timer.
 3. **Deliveries made before the release have no timer.** One that is still due is Overdue after its time; the announce agent's next run for any Story sends every X Delivery that is due, and the hygiene wake re-sends its wake with the timer's own key.
 
 What a deploy cannot show, and a person checks once on a real site: with the announce review `soft` for X and an `editWindows` entry of a few minutes, a Story that qualifies gets an X Delivery with one `follow-up-*` entry in the site's schedule group at its lock time; at that time the runner records one `deliver_due` run, `acted` (`sent`), naming no responsibility; the post is on X and the Delivery reads Sent once the X function settles it; the entry is gone.

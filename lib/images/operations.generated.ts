@@ -29,6 +29,7 @@ export type ImageOperationName =
   | "image_review"
   | "image_review_queue"
   | "image_apply"
+  | "image_story_save"
   | "image_discard"
   | "guidelines_get"
   | "guidelines_resolve"
@@ -574,6 +575,10 @@ export type ImageUploadCreateInput = {
   byteSize: number;
   /** The file's SHA-256, 64 hexadecimal digits. It names the stored file, so the same picture is kept once. */
   sha256: string;
+  /** The image type the picture will be filed under, from the profile's imageTypes. Given, it is checked before any address is issued, so a wrong one takes no slot. */
+  imageType?: string;
+  /** The picture is a drawn figure: the image type must take figures drawn with the figure system. Checked with imageType, before any address is issued. */
+  forFigure?: boolean;
 };
 
 export type ImageUploadCreateResult = {
@@ -931,6 +936,48 @@ export type ImageApplyResult = {
     versionId?: string;
     versionNumber?: number;
   };
+};
+
+/** Save a Story's next version with its text and the pictures it names, uploaded through upload slots, in one step. It never publishes. */
+export type ImageStorySaveInput = {
+  /** What the picture is for: a Story or a Reference. */
+  target: {
+    kind: "story" | "reference";
+    /** The lineage id of the Story or Reference. */
+    lineageId: string;
+  };
+  /** The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. */
+  expectedCurrentVersionId: string;
+  /** The Markdown of the new version. Each new picture is named by its upload id where its address goes; the server puts the stored address there. */
+  body: string;
+  /** The YAML front matter of the new version, which may name an upload id too. Left out, the current front matter is kept. */
+  frontMatter?: string;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+  /** The stage the Story moves to with this save. Left out, it stays where it is. */
+  stage?: string;
+  /** The new pictures. A picture already stored for the Story is named in the text by its stored address and is not listed. */
+  pictures: {
+    /** The upload id of the picture, from image_upload_create, after its bytes were put to the address. */
+    upload: string;
+    /** The upload id of its dark-mode twin, which must have the same shape. */
+    darkUpload?: string;
+    /** What the figure system recorded about a figure: embeddedText and textLabels. */
+    figure?: Record<string, unknown>;
+  }[];
+};
+
+export type ImageStorySaveResult = {
+  versionId: string;
+  versionNumber: number;
+  stage?: string;
+  measurements?: Record<string, unknown>;
+  pictures: ({
+    filename: string;
+    role?: "light" | "dark";
+    srcPath: string;
+    outcome: "stored" | "kept";
+  })[];
 };
 
 /** Reject a picture, or a whole round (which keeps the placeholder). The private file is deleted; the record stays. */
@@ -2692,6 +2739,7 @@ export interface ImageOperations {
   image_review: { input: ImageReviewInput; result: ImageReviewResult };
   image_review_queue: { input: ImageReviewQueueInput; result: ImageReviewQueueResult };
   image_apply: { input: ImageApplyInput; result: ImageApplyResult };
+  image_story_save: { input: ImageStorySaveInput; result: ImageStorySaveResult };
   image_discard: { input: ImageDiscardInput; result: ImageDiscardResult };
   guidelines_get: { input: GuidelinesGetInput; result: GuidelinesGetResult };
   guidelines_resolve: { input: GuidelinesResolveInput; result: GuidelinesResolveResult };
@@ -2788,6 +2836,7 @@ export const IMAGE_OPERATIONS = {
   image_review: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_review_queue: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_apply: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images apply" },
+  image_story_save: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images (no command offers it yet)" },
   image_discard: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "images", command: "papyrus images candidates discard" },
   guidelines_get: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines show" },
   guidelines_resolve: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "guidelines", command: "papyrus guidelines resolve" },

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a8b199de-4755-4285-9ff6-445047b0a34b",
+  "issue_id": "PPY-c43e59ba-c467-4a51-b294-0bc9f0723b51",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T20:03:02.416Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "M3: Read run results consistently and refresh asynchronously",
+    "description": "Outcome: Operators and agents use one typed receipt and artifact-reading contract for monitor, knowledge and Tactus procedure runs: publication and scope, kind and ID, status/times, manifest or inputs, counters, bounded diagnostics and access-checked named outputs. Structured outputs are not debug logs. Adapt existing monitor receipts, knowledge stage records and artifacts, and Tactus procedure outputs in place. This is not an execution-runtime rewrite; coordinate with PPY-433383 and reuse the existing heavy worker path. No new AppSync model, data table, Trends records or migrated storage in the pilot.\n\nCLI and MCP share the operation schema; Tactus calls the same programmatic library. Starting expensive analysis returns a job ID; status and authorized result retrieval are independent. Keep the latest successful pack accessible during a retry or failure. Fit once for equivalent requests; persist privately using existing artifact mechanisms, latest and one previous good pack as proposed retention. Do not let an older completion supersede a newer successful result. Confirm retention, costs and access requirements in review.\n\nDone when the same outcomes can be checked from CLI, MCP and Tactus in a local fixture, including failure, concurrent completions and a denied cross-publication read.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+    "labels": []
+  }
+}

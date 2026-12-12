@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "42f73527-4137-4236-96e7-5e159a51cb05",
+  "issue_id": "PPY-38e8f36b-e4bc-48ac-b893-590aeb71c164",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T20:03:02.979Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Coalesce monitor completions into publication-scoped refreshes",
+    "description": "Review specification. Observable acceptance behaviours only.\n\n```gherkin\nFeature: Monitor-triggered editorial analysis\n\n  Scenario: A collection cycle waits for its publication's usable References\n    Given an enabled editorial workflow for one publication and an independently scheduled Knowledge Run\n    When a monitor cycle completes but the router has not delivered usable References there\n    Then no heavy modeling job starts yet\n    When the cycle's References meet the publication's readiness policy\n    Then one editorial refresh can start for that publication\n    And it does not start or wait for a Knowledge Run\n\n  Scenario: Duplicate events and nearby monitors do not duplicate a fit\n    Given two nearby monitor completions for the same opted-in publication\n    When one completion is retried and the ready References are available together\n    Then the configured batch runs one fit for the changed selected inputs\n    And a later completion that changes no selected inputs starts no new fit\n\n  Scenario: A late eligible Reference is not lost\n    Given the first readiness check ended before a routed Reference was usable\n    When the Reference later becomes eligible\n    Then the next refresh decision can consider it\n    And that decision records whether it changed the selected inputs\n\n  Scenario: Opt-out does not suppress Reference intake\n    Given the editorial trigger is disabled for a publication\n    When a monitor cycle routes References to that publication\n    Then normal intake continues\n    And no editorial trend refresh starts automatically\n```",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-ae413513-cf83-45d8-9c2a-327232ddd0af",
+    "labels": []
+  }
+}

@@ -47,7 +47,7 @@ export PAPYRUS_GRAPHQL_TIMEOUT_SECONDS=300
 | --- | --- | --- |
 | Who | A person or an agent working inside a person's session | Operators and scheduled jobs |
 | Needs | `papyrus login SITE` | `AWS_PROFILE`, an `amplify_outputs.json` or `PAPYRUS_GRAPHQL_ENDPOINT` |
-| Can | Search and read; file pending References; tag and link; create Stories, save versions, publish; re-render pages the site's own function allows | Everything the editor can, plus model writes, procedures, knowledge runs, `retype`, `relations import-types`, local steering files |
+| Can | Search and read; file pending References; tag and link; create Stories, save versions, publish (an agent's change to a Story that is already published answers `approval-required` and waits for a person: `papyrus guide publish`); re-render pages the site's own function allows | Everything the editor can, plus model writes, procedures, knowledge runs, `retype`, `relations import-types`, local steering files |
 | Cannot | Write models directly (concepts and links go through the site's routes); `references prepare-catalog`; `references suggest-links` (no vector index ARN); relation updates | Nothing by design, so use `--dry-run` first |
 | Attribution | Records the person who signed in, with `via cli` | Needs `--author-label NAME` on the commands that are not in the new grammar yet; the `stories` commands in it take no `--author-label` |
 

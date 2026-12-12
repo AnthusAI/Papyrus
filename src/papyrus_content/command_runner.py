@@ -68,6 +68,19 @@ class GuidanceRequired(ToolError):
         self.finding = finding
 
 
+class ApprovalRequired(ToolError):
+    """A person must decide, and nothing changed: the publish gate filed (or found) a review request (publish_gate.py). ``code`` is the gate's
+    (``approval-required`` or ``approval-rejected``), ``finding`` the request and version the refusal's hint names, ``usage`` how a person approves."""
+
+    def __init__(self, code: str, message: str, finding: dict):
+        super().__init__(message)
+        self.code, self.finding = code, finding
+        request = finding.get("reviewRequestId") or "the review request"
+        self.usage = (f"A person approves {request} in the Notification Center (the console's home page); an agent cannot approve it. "
+                      "papyrus reviews show " + str(request) + " reads it.") if code == "approval-required" else \
+            "A person refused this version. Save a changed version and publish it to ask again."
+
+
 class StaleRevision(ToolError):
     code = "stale_revision"
 

@@ -73,3 +73,10 @@ Resources:
           Subscribers:
             - SubscriptionType: EMAIL
               Address: !Ref AlertEmail
+      # The Prospectus cost tags (PPY-25e0d7, Prospectus docs/COST_ACCOUNTING.md): the budget serves the one account it watches, so "owner",
+      # with no deployment (it covers the whole account, not one site). ResourceTags update in place (tagUpdatable; not create-only), so adding
+      # or changing them modifies the budget without replacing it.
+      ResourceTags:
+        - { Key: "anthus:account", Value: owner }
+        - { Key: "anthus:app", Value: papyrus }
+        - { Key: "anthus:cost-key", Value: owner/papyrus/ }

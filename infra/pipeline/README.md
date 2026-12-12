@@ -20,7 +20,8 @@
 2. **Release** (develop merged to main): `scope` compares the push with the last commit this workflow finished on (so a failed or stopped release is retried by the next one, and a docs-only release deploys nothing). The `tests` workflow runs on the merged commit. Then `deploy` (role `papyrus-stack-deploy-github`, only from `main`, one run at a time) takes each stack in scope in order:
    - checks the stack state; builds and uploads the zips with `infra/monitoring/build.py` (content-addressed, so re-uploading is harmless); validates every parameter and key;
    - uploads the template, creates a change set (named `papyrus-release-<sha>-<run>`) through the CloudFormation service role, and polls it;
-   - an empty change set is a quiet success; a Remove or Replace not on `allowed-changes.json` deletes the change set and stops; otherwise it executes and polls the stack until it finishes.
+   - a change set with no resource changes is compared with what the stack stores (`get-template`, `describe-stacks` parameters): identical is a quiet success ("Nothing to deploy"); a stored template or parameter that differs (for example a parameter's type migrated from an SSM name to the value) is executed like any other change set, its summary saying "No resource changes; the stored template and parameters change" and listing them, never the values; if CloudFormation refuses it ("didn't contain changes") while a parameter's definition or stored value differs, the run stops, because the stack still holds the old ones (PPY-9d5663);
+   - a Remove or Replace not on `allowed-changes.json` deletes the change set and stops; otherwise it executes and polls the stack until it finishes.
 
 ## Safety checks
 

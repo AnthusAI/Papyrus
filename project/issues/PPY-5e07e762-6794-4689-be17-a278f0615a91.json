@@ -1,0 +1,20 @@
+{
+  "id": "PPY-5e07e762-6794-4689-be17-a278f0615a91",
+  "title": "Freeze scoped References by recency and quality",
+  "description": "Review specification. Observable acceptance behaviours only.\n\n```gherkin\nFeature: Repeatable editorial input selection\n\n  Scenario: A better older Reference can win a place in a capped sample\n    Given a publication has distinct accepted References with usable text\n    And an older five-star Reference outranks a newer three-star Reference under the selected policy\n    When an editor requests the top one Reference for the publication\n    Then the manifest contains the older Reference and its exact revision\n    And it records the policy, ranking inputs, and as-of time\n\n  Scenario: A Section fixture uses unique sources only\n    Given two copies of the same originating source in the selected Section\n    And a higher-ranked Reference in a different Section\n    When an editor requests a Section sample\n    Then the manifest lists the originating source only once\n    And it excludes the Reference in the other Section\n    And a publication-wide request can consider both Sections\n\n  Scenario: A late import does not rewrite a saved sample\n    Given a completed sample and its exact Reference revisions\n    When a previously selected Reference is revised\n    And an older article is imported after the sample was captured\n    Then a replay of the saved sample returns the original revisions and order\n    And the later import is not in that replay\n\n  Scenario: An insufficient sample explains why\n    Given the selected Section has too few eligible References with usable text\n    When an editor requests a sample\n    Then the result reports the eligible and excluded counts and the reason\n    And it does not substitute References from another Section without an explicit request\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-733be51c-d6e0-4686-9468-df9c9d3966c8",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T20:03:01.867913Z",
+  "updated_at": "2026-12-11T20:03:01.867943Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

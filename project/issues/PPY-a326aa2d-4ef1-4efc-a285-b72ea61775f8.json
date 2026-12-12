@@ -26,10 +26,17 @@
       "text": "Audit: audit list/drawer built on new records; satisfied once efd06c creates X Deliveries; retire-withdrawal history unbuilt.",
       "created_at": "2026-11-18T16:59:14.561396Z",
       "comment_type": "default"
+    },
+    {
+      "id": "15994d4a-711a-42d7-88cc-451fe5eaf4e8",
+      "author": "home",
+      "text": "Checked 2026-12-11, left open. Met: the Story drawer shows one line per Delivery (channel, account, state, review, last attempt with its time and a view link to the post), and Administration > Announcements lists every Delivery under its Announcement, newest first, overdue first (console cucumber storyAnnouncements and newsroomAnnouncementsPage pass; history list answers live on MoM). Not met: (1) the list and drawer do not show what each Delivery cost (the spend is in the ledger and in budget show only as the cycle total); (2) a failed Delivery shows only its last attempt, not every attempt's time and X's message (the attempt log exists on the record); (3) the checks passed are not on the row (they are in deliveries preview). These need the read door to carry cost and attempts and a console layout change, so they need Ryan's LAN preview before release. (4) The revision-history note for a retirement withdrawal depends on PPY-156614, which is not built; moved to PPY-79ef41 under that epic.",
+      "created_at": "2026-12-11T20:56:39.288680Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T18:41:39.148915Z",
-  "updated_at": "2026-11-18T16:59:14.561645Z",
+  "updated_at": "2026-12-11T20:57:00.370065Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

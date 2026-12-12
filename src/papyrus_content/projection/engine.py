@@ -442,10 +442,13 @@ def project(context: ProjectionContext, item_id: str, *, unpublished: bool = Fal
         previous_state = _merge_sibling_states(previous_state, [state for _key, state in siblings])
     site = context.source.site_index()
     item = context.source.published_item(item_id)
+    draft = _draft_of(context, item_id) if item is None else None
     if item is None:
-        _project_removal(context, report, item_id, previous_state, site)
+        if draft is None or previous_state is not None:   # a Story that was never live has nothing to take down: its draft page is all there is
+            _project_removal(context, report, item_id, previous_state, site)
     else:
         _project_publication(context, report, item, previous_state, site)
+    _sync_draft_page(context, report, item_id, draft, site)
     if report.follow_up_item_pages and not context.defer_follow_up:
         _run_follow_up(context, report, item_id)
     for key in adopted_keys:
@@ -456,6 +459,88 @@ def project(context: ProjectionContext, item_id: str, *, unpublished: bool = Fal
     _finish(context, report)
     _log(item_id, report)
     return report
+
+
+# --- draft previews (Ryan, 2026-12-11; PPY-afcd94; docs/story-public-ids.md, "Draft previews") ----------------------------------------------------------
+#
+# An unpublished Story on an id site is served at its own id address, from the page the projector draws for it as it would publish, marked as a draft. The
+# page is written when the Story changes (an ``item`` task, the same one a publish runs), at the key a published Story would use, so publishing it simply
+# replaces the page. A draft page is told from a published one by its ``inputs`` (``draft-preview:<lineage>``) and by a marker in its head; a small record
+# per Story (``state/draft-previews/<lineage>``) remembers where its draft page is, so it can be taken down when the Story is spiked, deleted, moved or when
+# the site turns previews off, without listing the bucket.
+
+DRAFT_INPUTS_PREFIX = "draft-preview:"
+DRAFT_REGISTRY_PREFIX = STATE_PREFIX + "draft-previews/"
+
+
+def draft_registry_key(lineage_id: str) -> str:
+    return DRAFT_REGISTRY_PREFIX + quote(lineage_id, safe="")
+
+
+def _previews_on(context: ProjectionContext) -> bool:
+    return bool(getattr(context.projector, "draft_previews_on", False)) and hasattr(context.projector, "draft_item_pages")
+
+
+def _draft_of(context: ProjectionContext, item_id: str):
+    """The Story's draft to preview, or None: previews are off, the source cannot say, or the Story is not a draft a preview shows (``draft_item``)."""
+    draft_item = getattr(context.source, "draft_item", None)
+    if draft_item is None or not _previews_on(context):
+        return None
+    return draft_item(item_id)
+
+
+def _is_draft_object(stored: StoredObject | None) -> bool:
+    return stored is not None and (stored.inputs or "").startswith(DRAFT_INPUTS_PREFIX)
+
+
+def _sync_draft_page(context: ProjectionContext, report: ProjectionReport, item_id: str, draft, site: SiteIndex) -> None:
+    """Write the draft page of the Story, or take down the one it had. A page at the key that is not a draft (the published page) is never deleted."""
+    import json
+
+    lineage_of = getattr(context.source, "lineage_id_of", None)
+    if not _previews_on(context) or (draft is None and lineage_of is None):
+        return   # previews off: the next full render takes every draft page down (``remove_draft_pages``)
+    lineage_id = draft.summary.lineage_id if draft is not None else None
+    if not lineage_id:
+        found = lineage_of(item_id) if lineage_of is not None else item_id
+        lineage_id = found if found != item_id else _lineage_of_state_id(item_id)   # a deleted version: its id names its lineage
+    registry_key = draft_registry_key(lineage_id)
+    remembered_body = context.writer.get(registry_key)
+    remembered = json.loads(remembered_body.decode("utf-8")).get("key") if remembered_body else None
+    pages = context.projector.draft_item_pages(draft, site) if draft is not None else {}
+    if pages:
+        [(key, body)] = pages.items()
+        version = draft.summary.version_number
+        _put_pages(context, report, [(key, _marked(context, key, body, version), version, f"{DRAFT_INPUTS_PREFIX}{lineage_id}")])
+        report.item_paths = [*report.item_paths, key]
+        if remembered != key:
+            context.writer.put(registry_key, json.dumps({"key": key, "itemId": draft.summary.item_id}, sort_keys=True).encode("utf-8"))
+    if remembered and remembered not in pages and _is_draft_object(context.writer.head(remembered)):
+        _delete_pages(context, report, [remembered])
+    if remembered and not pages:
+        context.writer.delete(registry_key)
+
+
+def draft_page_keys(context: ProjectionContext) -> list[str]:
+    """The keys of the draft pages the store holds now: from the records, each checked to still be a draft page."""
+    import json
+
+    keys = []
+    for entry in context.writer.list(DRAFT_REGISTRY_PREFIX):
+        body = context.writer.get(entry.key)
+        key = json.loads(body.decode("utf-8")).get("key") if body else None
+        if key:
+            keys.append(key)
+    heads = _head_many(context.writer, keys) if keys else {}
+    return sorted(key for key in keys if _is_draft_object(heads.get(key)))
+
+
+def remove_draft_pages(context: ProjectionContext, report: ProjectionReport) -> None:
+    """Take down every draft page and its record: what turning previews off does at the next full render."""
+    keys = draft_page_keys(context)
+    _delete_pages(context, report, keys)
+    for entry in context.writer.list(DRAFT_REGISTRY_PREFIX):
+        context.writer.delete(entry.key)
 
 
 def _project_translations(context: ProjectionContext, report: ProjectionReport, item_id: str, summary: ItemSummary) -> None:
@@ -754,6 +839,8 @@ def project_all(context: ProjectionContext) -> ProjectionReport:
     _write_item_pages(context, report, rendered, _versions_by_page(context, site))
     _write_listing_pages(context, report, listings, inputs)
     _delete_pages(context, report, planned)
+    if not _previews_on(context):
+        remove_draft_pages(context, report)   # a site that turned previews off: every draft address answers not found from this render on
     if context.keep_state:
         for state in states:
             write_item_state(context.writer, state)
@@ -994,6 +1081,9 @@ def _reconcile(context: ProjectionContext, *, dry_run: bool, only: str | None = 
         for key in objects
         if not key.startswith(STATE_PREFIX) and not is_plugin_runtime_key(key) and projector.owns_page_key(key) and key not in expected
     )
+    if report.orphan_pages and _previews_on(context):
+        orphan_heads = _head_many(context.writer, report.orphan_pages)
+        report.orphan_pages = [key for key in report.orphan_pages if not _is_draft_object(orphan_heads.get(key))]   # a draft preview is expected (its Story is a draft)
     prefix = _only_prefix(projector, only)
     if prefix is not None:
         report.orphan_pages = [key for key in report.orphan_pages if key.startswith(prefix)]

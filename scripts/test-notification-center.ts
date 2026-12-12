@@ -10,7 +10,7 @@ import { FIXTURE_IDEAS, FIXTURE_REVIEW_REQUESTS } from "../lib/review-fixture";
 import { batchHasIdeasWaiting, buildNotificationItems, recentDecisions, requestCaption } from "../lib/notification-feed";
 import {
   answerReasonUpdate, answerUpdate, applyReviewUpdate, cyclotronAutoDecided, cyclotronHeldForReview, ideaIdsOf, ideasBoardHref, isIdeaBatch, nextText, normalizeReviewRow,
-  reviewStateKey, sectionReviews, steeringText, subjectHref, subjectLabel, summarize, summaryText,
+  publishGateAction, reviewStateKey, sectionReviews, steeringText, subjectHref, subjectLabel, summarize, summaryText,
 } from "../lib/review-requests";
 
 function text(html: string): string {
@@ -27,6 +27,13 @@ const decision = (label: string, confidence: number, reviewRecommended: boolean,
 
 async function main() {
   (globalThis as { React?: typeof React }).React = React;
+
+  // Approving a publish-gate request publishes the version its link names, or takes it down for an unpublish request; any other request does nothing more.
+  const gate = { id: "rr-publish-abc", raisedBy: "publish-gate", subject: { type: "story", id: "story-1" }, links: [{ type: "story", id: "story-1-v16", label: "version 16" }] };
+  assert.deepEqual(publishGateAction(gate), { kind: "publish", versionId: "story-1-v16" });
+  assert.deepEqual(publishGateAction({ ...gate, id: "rr-unpublish-abc" }), { kind: "unpublish", versionId: "story-1-v16" });
+  assert.equal(publishGateAction({ ...gate, raisedBy: "automation:rate" }), null);
+  assert.equal(publishGateAction({ ...gate, links: [] }), null);
   const { NeedsMeView } = await import("../components/needs-me-feed");
 
   // Sections: hard gates, then soft reviews by deadline, then flags; answered and timed out are kept apart.

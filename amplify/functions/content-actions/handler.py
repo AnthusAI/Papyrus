@@ -16,6 +16,8 @@ from papyrus_content.projection.deploy_render import deploy_render_shell, drift_
 from papyrus_content.projection.lease import ProjectionLeaseHeld
 from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED, RESUME_AFTER, RUNNING, publish_jobs_from_environment
 from papyrus_content.projection.engine import project, project_all, project_item_pages
+from papyrus_content.projection.draft_trigger import DRAFT_PREVIEW_TASK, needs_build
+from papyrus_content.story_types import draft_previews_on
 from papyrus_content.page_refresh.operations import BY_NAME as PAGE_REFRESH_OPERATIONS, run_operation as run_page_refresh, validate as validate_page_refresh
 from papyrus_content.page_refresh.budget import DRY_RUN_ABOVE, budget_from_environment
 from papyrus_content.page_refresh.service import RefreshError, RefreshService
@@ -655,7 +657,9 @@ def drain_queue(client, context, jobs, deadline: float, *, done: set[str], longe
             raise
         except Exception as error:  # noqa: BLE001 - one story that fails must not stop the others; its job says why, and it is retried
             print(json.dumps({"event": "papyrus_publish_drain_failed", "itemId": item_id, "error": f"{type(error).__name__}: {error}"[:500]}))
-            schedule_projection_task({"task": "item", "itemId": item_id}, f"drain: {error}")
+            # The pass is retried as the pass: as a story task it would "build" an item named __item-pages__ and drop the rest of the pass.
+            retry = {"task": "item-pages"} if item_id == ITEM_PAGES_JOB else {"task": "item", "itemId": item_id}
+            schedule_projection_task(retry, f"drain: {error}")
     return built
 
 
@@ -710,14 +714,16 @@ def run_queued_build(client, task: dict, lambda_context=None) -> dict:
             done: set[str] = set()
             longest = 0.0
             if kind == "item-pages":
-                report = build_item_pages_job(client, context, jobs, job_id, task.get("exceptItemId"), deadline=deadline)
+                # Stories already queued are built first, as a drain builds them: a part runs to the deadline, so a publish queued behind it waits a part.
                 done.add(ITEM_PAGES_JOB)
+                built = drain_queue(client, context, jobs, deadline, done=done)
+                report = build_item_pages_job(client, context, jobs, job_id, task.get("exceptItemId"), deadline=deadline)
             elif kind == "item":
                 started = time.monotonic()
                 report = build_item_job(client, context, jobs, item_id, job_id, unpublished=bool(task.get("unpublished")), published=task.get(PUBLISHED_TASK_KEY))
                 longest = time.monotonic() - started
                 done.add(item_id)
-            built = drain_queue(client, context, jobs, deadline, done=done, longest=longest)
+            built += drain_queue(client, context, jobs, deadline, done=done, longest=longest)
     except ProjectionLeaseHeld:
         if jobs is not None and item_id:
             jobs.enqueue(item_id)   # whoever holds the lease builds it before letting go; this task's retry is the backstop
@@ -761,6 +767,11 @@ def _run_projection_task(task: dict, lambda_context=None) -> dict:
     client = authoring_client()
     if task.get("task") in ("item", "item-pages", "drain"):
         return run_queued_build(client, task, lambda_context)
+    if task.get("task") == DRAFT_PREVIEW_TASK:
+        # A Story changed (projection/draft_trigger.py): its draft page is built only when it has no published version; a live Story's page stays as it is.
+        if not projection_configured() or not draft_previews_on() or not needs_build(client, task):
+            return {"ok": True, "skipped": "published or no projection"}
+        return run_queued_build(client, {"task": "item", "itemId": task["itemId"]}, lambda_context)
     if task.get("task") == "all":
         report = project_all(bulk_projection_context(client))
         after_release(publish_jobs_from_environment())
@@ -1040,6 +1051,9 @@ def publish_item_action(arguments: dict, actor: str, approved_by: str | None = N
         return drain_publish_queue_action()
     client = authoring_client()
     candidate = client.get_record("Item", arguments["id"]) or {}
+    if arguments.get("approvedRequestId"):   # the console carrying out a person's approval: only that very version publishes (publish_gate.require_approved_request)
+        from papyrus_content.publish_gate import require_approved_request
+        require_approved_request(client, str(arguments["approvedRequestId"]), candidate or {"id": arguments["id"]}, "publish")
     live = client.get_record("PublishedItem", published_item_id_for(candidate.get("lineageId") or arguments["id"]))
     render_preflight(client, arguments["id"])   # a page the site cannot render is refused before any published data is written
     from papyrus_content.spime_publication import PublicationActivity
@@ -1086,6 +1100,9 @@ def remove_schedules(client, item: dict, version_number: int | None) -> dict:
 def unpublish_item_action(arguments: dict, actor: str) -> dict:
     client = authoring_client()
     candidate = client.get_record("Item", arguments["id"]) or {}
+    if arguments.get("approvedRequestId"):   # the console carrying out a person's approval to take this very version down
+        from papyrus_content.publish_gate import require_approved_request
+        require_approved_request(client, str(arguments["approvedRequestId"]), candidate or {"id": arguments["id"]}, "unpublish")
     from papyrus_content.spime_publication import PublicationActivity
     result = unpublish_item(client, arguments["id"], actor=actor, publication_activity=PublicationActivity.for_site(client))
     response = {"ok": True, "changed": result.changed}
@@ -1118,14 +1135,17 @@ def schedule_item_action(arguments: dict, event: dict) -> dict:
     operation = str(arguments.get("operation") or "")
     caller = caller_from_event(event)
     from papyrus_content.spime_settings import spime_rollout_at
-    if operation == "schedule" and spime_rollout_at(client):
+    from papyrus_content.story_provenance import editing_as
+    provenance = None
+    if operation == "schedule" and (spime_rollout_at(client) or arguments.get("provenance") is not None):
         from papyrus_content.story_provenance import verified_declaration
         identity = event.get("identity") or {}
         who = story_command_caller(identity, client)
         provenance = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity.get("sub"), client=client)
         caller = Caller(actor=provenance.get("agentProduct") or who.actor, groups=caller.groups,
                         person=who.person if provenance["actorKind"] == "person" else None)
-    return run_schedule_operation(operation, arguments.get("arguments") or {}, service, caller)
+    with editing_as(provenance):   # an agent scheduling a new version of a live Story meets the publish gate now, not when the timer fires (publish_gate.py)
+        return run_schedule_operation(operation, arguments.get("arguments") or {}, service, caller)
 
 
 def publish_localization_action(client, task: dict) -> dict:
@@ -1419,7 +1439,7 @@ def _handle(event, context=None):
     if "Records" in event:
         from papyrus_content.spime_publication_feed import process_publication_stream
         return process_publication_stream(event["Records"], client_for=authoring_client,
-                                          schedule=schedule_projection_task, projects=projection_configured)
+                                          schedule=schedule_projection_task, projects=projection_configured, previews=draft_previews_on)
     if PROJECTION_TASK_KEY in event:   # a task the platform invoked: on a shared stack it names its tenant, like any IAM-signed call
         task = event[PROJECTION_TASK_KEY]
         with acting_for(build_invocation_tenant_context(task.get("tenantId"))):

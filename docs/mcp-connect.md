@@ -60,12 +60,12 @@ Status labels:
 
 | Tool | Status | Source |
 | --- | --- | --- |
-| Claude on web, desktop and mobile (custom connector) | Verified on Shipped, 11 December 2026 | [Add a connector that isn't in the directory](https://claude.com/docs/connectors/custom/add-unlisted.md), [Authentication for connectors](https://claude.com/docs/connectors/building/authentication.md) |
+| Claude on web, desktop and mobile (custom connector) | Verified on all five sites (Shipped, Machines on Machines, Threat Intelligence, Distinctive Mark, Anth.us), 11 December 2026 | [Add a connector that isn't in the directory](https://claude.com/docs/connectors/custom/add-unlisted.md), [Authentication for connectors](https://claude.com/docs/connectors/building/authentication.md) |
 | Claude Code | Expected to work | [Authentication for connectors](https://claude.com/docs/connectors/building/authentication.md), [MCP in Claude Code](https://code.claude.com/docs/en/mcp) |
 | ChatGPT (custom MCP plugin) | Expected to work | [ChatGPT developer mode](https://developers.openai.com/api/docs/guides/developer-mode.md), [Developer mode, apps and full MCP client support](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-client-support-in-chatgpt) |
-| OpenAI Codex | Expected to work | [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
+| OpenAI Codex | Verified on Shipped, 11 December 2026 | [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
 | VS Code (GitHub Copilot) | Expected to work | [MCP developer guide](https://code.visualstudio.com/api/extension-guides/ai/mcp.md) |
-| Google Antigravity | Expected to work (local app, IDE and CLI; not Remote Agents) | [Antigravity MCP](https://antigravity.google/docs/mcp) |
+| Google Antigravity | Verified on Shipped (local app), 11 December 2026; not Remote Agents | [Antigravity MCP](https://antigravity.google/docs/mcp) |
 | Cursor | Not confirmed | [Cursor forum: CIMD support plans and timelines](https://forum.cursor.com/t/mcp-oauth-cimd-support-plans-and-timelines/148096) |
 | Gemini CLI | Not confirmed | [MCP servers with Gemini CLI](https://raw.githubusercontent.com/google-gemini/gemini-cli/main/docs/tools/mcp-server.md) |
 
@@ -116,7 +116,7 @@ ChatGPT's deep research and company knowledge use custom servers for reading onl
 
 ## OpenAI Codex
 
-Status: **Expected to work.** Codex documents support for both CIMD and dynamic client registration, so make sure no client ID is configured and it picks CIMD.
+Status: **Verified** on Shipped, 11 December 2026 (`codex mcp add`, then `codex mcp login`). Codex documents support for both CIMD and dynamic client registration, so make sure no client ID is configured and it picks CIMD.
 
 1. Add the server, by command or in `~/.codex/config.toml`:
 
@@ -146,7 +146,7 @@ Do not put a client ID in the configuration.
 
 ## Google Antigravity
 
-Status: **Expected to work** on the local app, IDE and CLI. Antigravity's documentation says Remote Agents use dynamic registration or a pre-registered client instead, so they cannot connect to Papyrus.
+Status: **Verified** on Shipped in the local app, 11 December 2026; expected to work in the IDE and CLI. The local app has no screen for adding a server, so edit the config file below and restart the app. Antigravity's documentation says Remote Agents use dynamic registration or a pre-registered client instead, so they cannot connect to Papyrus.
 
 1. Add an entry to `~/.gemini/config/mcp_config.json` (or `.agents/mcp_config.json` in a workspace). In the IDE, use the agent panel menu, **MCP Servers**, **Manage MCP Servers**, **View raw config**. In the CLI, use `/mcp` or `agy mcp add --type http`.
 

@@ -10,6 +10,16 @@ DECLARATION_ENV = "PAPYRUS_PROVENANCE"
 _current: ContextVar[dict | None] = ContextVar("story_edit_provenance", default=None)
 PERSON_COMMAND = """export PAPYRUS_PROVENANCE='{"actorKind":"person"}'"""
 AI_FIELDS = ("executionMode", "agentVendor", "agentProduct", "modelName", "modelVersionStatus", "modelVersion")
+#: The agent declaration with every required key, for the usage line of a provenance refusal: the line says how to fix the refusal, not the command's syntax.
+AGENT_FORM = '{"actorKind":"agent","executionMode":"interactive","agentVendor":"VENDOR","agentProduct":"PRODUCT","modelName":"MODEL","modelVersionStatus":"unavailable"}'
+
+
+def provenance_usage(surface: str) -> str:
+    """How to declare provenance, as a refusal's ``usage``: the agent form with every required key, the person form, and the guide. ``surface`` is cli or mcp."""
+    tail = ('; with "modelVersionStatus":"reported" add "modelVersion"; a person declares {"actorKind":"person"}. Examples: papyrus guide provenance')
+    if surface == "cli":
+        return f"export {DECLARATION_ENV}='{AGENT_FORM}'{tail}"
+    return f"provenance: {AGENT_FORM} in the call's arguments, or the same JSON in the X-Papyrus-Provenance header{tail}"
 
 
 def declaration(raw, *, agent_only: bool = False) -> dict:

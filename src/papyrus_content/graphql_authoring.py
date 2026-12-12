@@ -854,7 +854,7 @@ LIST_INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     "itemsByStageForList": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "sortKey": "updatedAt", "fields": LIST_STORY_ROW_FIELDS},
     "itemsByTypeStatusForList": {"field": "listItemsByTypeStatusAndPublishedAt", "partitionKey": "typeStatus", "sortKey": "publishedAt", "fields": LIST_STORY_ROW_FIELDS},
     "referencesByNewsroomFeedForList": {"field": "listReferencesByNewsroomFeedAndCreatedAt", "partitionKey": "newsroomFeedKey", "sortKey": "createdAt", "fields": LIST_REFERENCE_ROW_FIELDS},
-    "referencesByCurationStatusKeyForList": {"field": "listReferencesByCurationStatusKeyAndUpdatedAt", "partitionKey": "curationStatusKey", "sortKey": "updatedAt",
+    "referencesByCurationStatusKeyForList": {"field": "listReferencesByCurationStatusKeyAndUpdatedAt", "partitionKey": "curationStatusKey", "sortKey": "curationStatusUpdatedAt",
                                             "fields": LIST_REFERENCE_ROW_FIELDS},
     "referencesByFeedStateAndPredictionForList": {"field": "listReferencesByFeedStateAndPrediction", "partitionKey": "feedStateKey", "sortKey": "predictionSortKey",
                                                   "fields": LIST_REFERENCE_ROW_FIELDS},

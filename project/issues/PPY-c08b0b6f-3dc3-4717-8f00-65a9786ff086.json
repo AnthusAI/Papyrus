@@ -3,16 +3,38 @@
   "title": "An agent that can't fetch a file or transcript says so and opens a widget to upload it or paste text",
   "description": "## Why (Ryan, 2026-12-11)\n\"It would be useful for an agent to tell me that it can't download a file or transcript and to give me a widget where I can do an upload or paste text.\"\n\nAgents in chat hosts often can't fetch what an editor needs: a file behind a sign-in, a PDF on the editor's computer, a meeting or video transcript. Today the agent stalls or asks for a workaround. Instead it should say plainly that it couldn't get the item and open a widget where the person drops a file or pastes text, which then becomes Papyrus material through the same commands as everything else.\n\n## Design\n1. **One \"hand me a file\" view** in the view registry (PPY-f0510e). It is a command result: the agent runs a command (for example `files request --purpose \"<what for>\" --accept image,pdf,text`) when a fetch failed. The view shows why the agent is asking, a drop zone, and a paste box.\n2. **Files go through the upload slots** (PPY-99b0d1): the widget asks `papyrus_write` for a slot, then sends the bytes straight to it, so the 1 MiB tool transport limit doesn't apply. The slot is issued only after the staff and tenant checks, for a server-chosen key, one type and length, for a short time. The upload lands as a private candidate; nothing is public.\n3. **Pasted text** goes in the tool call when it fits the transport limit, and otherwise through a text upload slot. It is stored in S3, never in DynamoDB.\n4. **The result goes back to the agent** as a candidate id it can use with the next command (`images apply`, `references create` from the text, and so on).\n5. **Hosts without Apps** get the same command result as text: a one-line instruction to run `papyrus` on the command line with the file. A host that blocks the widget from reaching the storage host, under PPY-1f0013's connectDomains rule, gets that text answer too. Detecting what the host can do is capability detection, not a fallback.\n6. Provenance records the person, client and agent, the SHA-256 and \"uploaded by a person in the widget\".\n\n## Acceptance\n- Gherkin through call_unified_tool: request a file, issue a slot, upload, get a candidate; paste text small and large; refused for a non-staff caller and for another tenant's backend.\n- The epic records the connectDomains change for PPY-1f0013, adding the storage host to the view's CSP, with the security reasoning.\n- docs/mcp-connect.md and the image skill tell agents to offer the widget instead of asking the person to work around a failed download.\n- Live on Machines on Machines first.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e117b76a-d06c-4de1-a0d7-0ef9be4f4f4d",
+      "author": "home",
+      "text": "Checked 2026-12-11: not started; the pieces it builds on exist (upload slots image_upload_create, the view registry PPY-f0510e, MCP App PPY-1f0013). Left, in order: (1) Ryan's decision on PPY-1f0013's connectDomains (the widget must PUT to the storage host; today connectDomains is empty), recorded in the epic; (2) a 'files request' command returning the view, with the text answer for hosts without Apps; (3) a text upload slot (a new ModelAttachment role for pasted text, stored in S3) and the small-text path in the tool call; (4) Gherkin through call_unified_tool for slot, upload, candidate, paste small/large, non-staff and other-tenant refusals; (5) docs/mcp-connect.md and the image skill. Needs Ryan for (1).",
+      "created_at": "2026-12-11T22:45:17.378403Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "0075b135-0a65-4f66-a31c-af0dd07248a1",
+      "author": "home",
+      "text": "Ryan 2026-12-11, answering 'Defaults': the MCP App's view may connect directly to the site's own storage host for picture uploads, limited to that one host. Server side built here: the deploy writes custom.mcpTools.uploadOrigin (the storage bucket's regional address, the same origin the upload function signs slot addresses on) and the site serves it as the app's csp.connectDomains, with resourceDomains still empty; anything wider than one bucket's exact HTTPS origin is refused. The upload-slot flow the widget uses is the existing one: papyrus_write images uploads create (now with --image-type, PPY-38723e), PUT to uploadUrl with requiredHeaders, then images candidates create --upload. Left for the MCP standards and web panel integration session (PPY-1f0013): the widget UI, the files request command, the text upload slot and the docs/mcp-connect.md and skill text; handoff note in the Papyrus-worktrees _briefs folder (mcp-app-picture-upload-handoff.md).",
+      "created_at": "2026-12-11T23:42:57.950294Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "77376f68-5683-477d-97e4-e7cde5c21f9f",
+      "author": "home",
+      "text": "Server side merged to develop in PR #2555 (https://github.com/AnthusAI/Papyrus/pull/2555), tests green, not released. Stays open for the widget, the files request command and the text slot (MCP App session).",
+      "created_at": "2026-12-12T00:36:18.364351Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T09:46:46.540641Z",
-  "updated_at": "2026-12-11T09:46:46.540715Z",
+  "updated_at": "2026-12-12T00:36:18.364617Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

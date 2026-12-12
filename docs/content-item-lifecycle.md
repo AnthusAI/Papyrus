@@ -130,6 +130,15 @@ the page) sets or changes it. The type is not locked after creation; it follows 
 - **Publishing** a version of another type moves the live page to the address of the new type (`urls.types`); the old address answers not found (Papyrus keeps no redirect store), and the publish result says `typeChangedFrom`. The editor shows both addresses before that happens. Publishing a version whose
   type has no page would remove the live page, so the editor turns Publish off in that case (unpublish is the explicit way).
 
+**Moving published Stories to a new type, in place.** A site that adds a type may already have published Stories of that kind under another type
+(Shipped's signals, published as `article`, are Releases). Republishing each would run it through the publish gates again for a one-field change, so an
+operator moves them in place, by section: `python -m papyrus_content.type_migration plan --site S --from article --to release --section A --section B
+--static web --plan-out plan.json` reads only indexes (each section's published rows, then each Story's versions), lists what would change and checks,
+against the site's `projection.json`, that no page, listing or feed membership moves; `apply --plan plan.json --confirm-site S --yes` writes `type` and
+`typeStatus` on the current version, its draft and every published row, sending each row's `updatedAt` back. Superseded versions keep their type, a
+blocked plan is never applied, a second run writes nothing, and swapping `--from` and `--to` undoes it. Pages show the new type when the site is next
+projected (a deploy re-projects). Spec: `features_backend/site/story-type-migration.feature`.
+
 **Retired** (`retired`, not a board column). `papyrus stories retire X --version-id <version-id> --revision <revision>` unpublishes X and moves its head version to this stage, the stage a
 machine write that was undone also uses (`machine_writes.RETIRED_STAGE`; `CONTENT_ITEM_STAGES` is unchanged). X keeps every version and records `metadata.retiredInto`; every address X was served at answers not found. The command line has no way back out of the stage. See [story reporting](story-reporting.md#retiring-a-story-stories-retire).
 

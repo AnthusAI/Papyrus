@@ -1,3 +1,8 @@
+---
+name: layouts
+description: Edit Papyrus edition layouts, add pages for content, or explain how a page is composed in the layout-plan language. Use when changing an edition's layoutPlan or the newspaper layout solver's inputs.
+---
+
 # Layout Authoring Skill
 
 Use this skill when editing Papyrus edition layouts, adding pages for content,

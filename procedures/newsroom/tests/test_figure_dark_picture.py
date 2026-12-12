@@ -1,4 +1,4 @@
-"""`stories save-revision --images` and a figure with no dark picture: warn by default, refuse when the site (or the editor) asks. No AWS, no backend."""
+"""`stories save-revision-from-files --images` and a figure with no dark picture: warn by default, refuse when the site (or the editor) asks. No AWS, no backend."""
 
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from fake_client import FakeAuthoringClient  # noqa: E402
 
-from papyrus_content import story_commands  # noqa: E402
 from papyrus_content.story_images import is_figure_picture, plan_lines, plan_story_images  # noqa: E402
 
 LINEAGE = "item-figure-story"
@@ -106,20 +106,20 @@ def site_records(tmp_path: Path, settings: dict | None):
 
 
 def save(tmp_path: Path, *, environment: dict | None = None, records=None):
-    """``stories save-revision-from-files --images`` as the library runs it: the pictures are uploaded to a stand-in store, nothing leaves the process."""
-    body = tmp_path / "body.md"
-    body.write_text(BODY)
+    """``papyrus stories save-revision-from-files --images`` run through the command line, signed in, against an in-memory site (``stories_bridge``): nothing leaves the process.
+    A refusal comes back as a ValueError carrying what the command printed."""
+    from features_backend.steps.stories_bridge import SiteOverFake, save_revision_from_files
+
     client, failure, answer = fresh_client(), None, None
-    with mock.patch.dict(os.environ, environment or {}), \
-            mock.patch("papyrus_content.story_images.open_media_store", return_value=object()), \
-            mock.patch("papyrus_content.story_images.upload_planned_images", side_effect=lambda plan, store: [(image, "uploaded") for image in plan.images]), \
+    with mock.patch.dict(os.environ, {"PAPYRUS_PROVENANCE": '{"actorKind": "person"}', **(environment or {})}), \
             mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"notChecked": "test"}), \
             mock.patch("papyrus_content.story_triggers.deliver_from_environment"), \
             (mock.patch("papyrus_content.figures.records.DesignSystemRecords", records) if records else contextlib.nullcontext()):
-        try:
-            answer = story_commands.save_version(client, LINEAGE, expected=f"{LINEAGE}-v1", body=body.read_text(), reason="r", images=str(tmp_path / "pictures"))
-        except BaseException as error:  # noqa: BLE001
-            failure = error
+        ran = save_revision_from_files(SiteOverFake(client), LINEAGE, BODY, "r", images=str(tmp_path / "pictures"), extra="--json", version_id=f"{LINEAGE}-v1")
+    if ran.status == 0:
+        answer = json.loads(ran.out)["result"]
+    else:
+        failure = ValueError(ran.text)
     return answer, failure, client
 
 
@@ -132,7 +132,7 @@ def test_a_save_warns_and_still_saves_by_default(tmp_path):
 def test_a_save_refuses_when_the_environment_asks_and_writes_nothing(tmp_path):
     make_figure(tmp_path / "pictures", dark=False)
     _answer, failure, client = save(tmp_path, environment={"PAPYRUS_REQUIRE_DARK_FIGURES": "1"})
-    assert isinstance(failure, ValueError) and "no dark picture" in str(failure) and "chart.png" in str(failure) and len(client.tables["Item"]) == 1
+    assert isinstance(failure, ValueError) and "no dark picture" in str(failure) and "chart.png" in str(failure) and len(client.tables["Item"]) == 1 and "Nothing was uploaded" in str(failure)
 
 
 def test_a_complete_figure_saves_without_a_warning_even_when_dark_is_required(tmp_path):

@@ -293,7 +293,8 @@ def superseding_update(row: dict[str, Any]) -> dict[str, Any]:
 
 def referenced_media_paths(envelope: dict[str, Any], front_matter_yaml: str | None) -> list[str]:
     """The stored pictures a version names, in order: each body image's ``src`` and ``srcDark`` and each picture the front matter names
-    (``image``, ``cover``, ``thumbnail``, ``ogImage`` and their Night ``...Dark`` twins). Remote addresses are not stored assets."""
+    (``image``, ``cover``, ``thumbnail``, ``ogImage`` and their Night ``...Dark`` twins). Remote addresses are not stored assets, and neither is a rendition
+    (``assets/responsive/...``), which the renditions function makes from a stored picture."""
     from .projection.stored import FRONT_MATTER_IMAGE_KEYS, parse_front_matter
     from .story_illustration import normalize_path
 
@@ -303,7 +304,7 @@ def referenced_media_paths(envelope: dict[str, Any], front_matter_yaml: str | No
     paths: list[str] = []
     for value in named:
         path = normalize_path(value) if isinstance(value, str) else ""
-        if path and "://" not in path and path not in paths:
+        if path and "://" not in path and not path.startswith("assets/responsive/") and path not in paths:
             paths.append(path)
     return paths
 

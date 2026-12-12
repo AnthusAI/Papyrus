@@ -203,12 +203,86 @@ def test_a_change_set_with_no_changes_is_reported_deleted_and_the_next_stack_goe
     assert sum("no changes" in m for m in ctx.messages) == 2
 
 
+MIGRATED = """
+Parameters:
+  Name: {Type: String, AllowedPattern: "^[a-z]+$"}
+Resources:
+  Queue: {Type: "AWS::SQS::Queue"}
+"""
+
+
+class MigrationCloud(FakeCloud):
+    """The stack stores TEMPLATE; the checkout's template only tightens the parameter, so CloudFormation's change set has no resource changes."""
+
+    def __init__(self, **kwargs):
+        super().__init__(changes=[], stacks={"demo-queue": {"StackStatus": "UPDATE_COMPLETE", "Parameters": [{"ParameterKey": "Name", "ParameterValue": "n"}]}}, **kwargs)
+
+
+def test_a_parameter_change_with_no_resource_changes_is_shown_for_what_it_is_and_executes_only_when_typed(tmp_path):
+    cloud = MigrationCloud()
+    ctx = make(tmp_path, cloud, Typed([name_back], cloud))
+    (tmp_path / "q.yaml").write_text(MIGRATED)
+    apply_all(ctx)
+    assert "execute:demo-queue" in cloud.log
+    said = "\n".join(ctx.messages)
+    assert 'No resource changes; the stored template and parameters change:\n- parameter Name: AllowedPattern (none) -> "^[a-z]+$"' in said
+    assert said.index("No resource changes") < said.index("To execute it, type the change set name")
+
+
+def test_a_parameter_change_with_no_resource_changes_is_deleted_unexecuted_on_a_wrong_answer(tmp_path):
+    cloud = MigrationCloud()
+    ctx = make(tmp_path, cloud, Typed(["no\n"], cloud))
+    (tmp_path / "q.yaml").write_text(MIGRATED)
+    with pytest.raises(sd.Stop, match="not confirmed"):
+        apply_all(ctx)
+    assert "execute:demo-queue" not in cloud.log and "delete:demo-queue" in cloud.log
+
+
 def test_the_role_arn_option_replaces_the_configured_service_role(tmp_path):
     cloud = FakeCloud()
     arn = "arn:aws:iam::" + ACCOUNT + ":role/demo-cloudformation-roles"
     ctx = make(tmp_path, cloud, Typed([name_back], cloud), role_arn=arn)
     apply_all(ctx)
     assert cloud.created[0]["role"] == arn
+
+
+CALLER_STACK = [{"name": "demo-queue", "template": "q.yaml", "capabilities": [], "tags": {}, "parameters": {"Name": "n"}, "callerCredentials": True}]
+
+
+def test_a_caller_credentials_stack_passes_no_service_role_and_is_still_typed_back(tmp_path):
+    cloud = FakeCloud()
+    ctx = make(tmp_path, cloud, Typed([name_back], cloud), stacks=CALLER_STACK)
+    apply_all(ctx)
+    assert cloud.created[0]["role"] is None
+    assert cloud.log.index("create:demo-queue") < cloud.log.index("execute:demo-queue")
+    with pytest.raises(sd.Stop, match="not confirmed"):
+        apply_all(ctx)
+
+
+def test_a_caller_credentials_stack_refuses_the_github_mode_and_a_role_arn(tmp_path):
+    cloud = FakeCloud()
+    (tmp_path / "q.yaml").write_text(TEMPLATE)
+    github = sd.Context(cloud, {"region": "us-east-1", "serviceRoleName": "svc", "stacks": CALLER_STACK}, [], "sha-1-1", root=tmp_path, out=lambda m: None, env={})
+    with pytest.raises(sd.Stop, match="only local-apply"):
+        sd.deploy_stack(github, CALLER_STACK[0])
+    ctx = make(tmp_path, cloud, Typed([name_back], cloud), stacks=CALLER_STACK, role_arn="arn:aws:iam::" + ACCOUNT + ":role/x")
+    with pytest.raises(sd.Stop, match="--role-arn"):
+        apply_all(ctx)
+    assert not cloud.created
+
+
+@pytest.mark.parametrize("entry", [{"callerCredentials": "yes"}, {"callerCredentials": False}, {"callerCredentials": True, "serviceRoleName": "svc"}])
+def test_caller_credentials_is_true_and_alone(entry):
+    with pytest.raises(sd.Stop, match="callerCredentials"):
+        sd.validate_config({"stacks": [{"name": "demo-queue", **entry}]})
+
+
+def test_the_aws_wrapper_omits_the_role_only_when_there_is_none(tmp_path):
+    calls = []
+    cli = sd.AwsCli("us-east-1", run=lambda args, **kw: calls.append(args) or subprocess.CompletedProcess(args, 0, "{}", ""))
+    cli.create_change_set("s", "c", "update", None, [], [], {}, None, template_path=tmp_path / "t.yaml")
+    cli.create_change_set("s", "c", "update", None, [], [], {}, "arn:aws:iam::" + ACCOUNT + ":role/svc", template_path=tmp_path / "t.yaml")
+    assert "--role-arn" not in calls[0] and "--role-arn" in calls[1]
 
 
 def test_the_github_mode_has_no_confirmation_and_the_configured_role(tmp_path):

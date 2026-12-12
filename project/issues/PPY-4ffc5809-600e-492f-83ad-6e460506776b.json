@@ -1,0 +1,20 @@
+{
+  "id": "PPY-4ffc5809-600e-492f-83ad-6e460506776b",
+  "title": "Read run receipts and the last good pack without waiting",
+  "description": "Review specification. Observable acceptance behaviours only.\n\n```gherkin\nFeature: Shared, asynchronous run outputs\n\n  Scenario Outline: One contract describes each producer's result\n    Given an authorized reader and a completed <producer> run with a named output\n    When the reader retrieves its receipt through CLI, MCP, or the Tactus library\n    Then each interface returns the same run ID, scope, status, and authorized result descriptor\n    And the receipt does not expose raw logs or credentials\n\n    Examples:\n      | producer  |\n      | monitor   |\n      | knowledge |\n      | procedure |\n\n  Scenario: A slow refresh does not block or remove the last good report\n    Given a completed pack for a publication and Section\n    When a new heavy run starts for that scope\n    Then the request returns a run ID without waiting for analysis\n    And status says the refresh is unfinished while the last successful report remains readable\n    When that refresh fails\n    Then the failure is visible and the last successful report remains readable\n\n  Scenario: Older or duplicated work cannot replace newer output\n    Given overlapping refresh requests for an older and a newer snapshot\n    When the newer succeeds first and the older succeeds later\n    Then the latest request for a completed pack returns the newer snapshot\n    And equivalent submitted inputs do not start a second heavy job\n\n  Scenario: A reader cannot cross publication boundaries\n    Given a reader with access to one publication only\n    When the reader requests the receipt or artifact of another publication\n    Then no private receipt, source excerpts, or result link is returned\n```",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-c43e59ba-c467-4a51-b294-0bc9f0723b51",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T20:03:02.608249Z",
+  "updated_at": "2026-12-11T20:03:02.608288Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

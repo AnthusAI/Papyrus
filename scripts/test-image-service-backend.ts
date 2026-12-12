@@ -50,8 +50,9 @@ assert.ok(!/allow: public|allow: private|provider: apiKey|identityPool/.test(ann
 assert.match(announcementsMutation, /requestId: ID!/, "a write carries a request id");
 
 // The function writes Item versions, the attachment rows of guideline documents, and Deliveries with their words and the relation of a correction: no other model is created or updated.
+// It also gives a failed picture upload back to the upload function (abort), which deletes that file.
 const mutations = IMAGE_SERVICE_FUNCTION_FIELDS.filter((field) => field.startsWith("Mutation/"));
-assert.deepEqual(mutations.sort(), ["Mutation/fields/completeModelAttachmentUpload", "Mutation/fields/createDelivery", "Mutation/fields/createItem", "Mutation/fields/createModelAttachment", "Mutation/fields/createModelAttachmentDownload", "Mutation/fields/createModelAttachmentUpload", "Mutation/fields/createSemanticRelation", "Mutation/fields/updateDelivery", "Mutation/fields/updateItem", "Mutation/fields/updateSemanticRelation"]);
+assert.deepEqual(mutations.sort(), ["Mutation/fields/abortModelAttachmentUpload", "Mutation/fields/completeModelAttachmentUpload", "Mutation/fields/createDelivery", "Mutation/fields/createItem", "Mutation/fields/createModelAttachment", "Mutation/fields/createModelAttachmentDownload", "Mutation/fields/createModelAttachmentUpload", "Mutation/fields/createSemanticRelation", "Mutation/fields/updateDelivery", "Mutation/fields/updateItem", "Mutation/fields/updateSemanticRelation"]);
 
 // Its role reaches only the payloads of Item versions in the bucket, to read and write, never delete or list.
 assert.equal(IMAGE_SERVICE_BUCKET_PREFIX, "newsroom/payloads/item/");
@@ -80,11 +81,12 @@ assert.match(python, /announcementsWrite/, "the function serves the announcement
 assert.match(readFileSync(join(process.cwd(), "src/papyrus_content/guidelines/s3_files.py"), "utf8"), /PAYLOAD_PREFIX = "newsroom\/payloads\/item\/"/, "the Python files stay under the prefix the role allows");
 
 // The announcements write door moves a Delivery's follow-up timer with its due time (PPY-e2829f): the function may set `follow-up-*` entries in its own site's schedule group
-// and names the site, the tenant (as the wake's, never as its own) and the bucket where the runner reads the agent policy.
+// and names the site, the tenant and the bucket where the runner reads the agent policy. It reads and writes as the site's tenant (PPY-83bba1): a tenant site's Stories and candidates
+// are found by slug only through the tenant's slug index.
 const wire = readFileSync(join(process.cwd(), "amplify/functions/image-service/wire.ts"), "utf8");
 assert.match(wire, /allowFollowUpTimers\(lambda, followUps\.brandId\)/, "the write door may set the site's follow-up timers");
-for (const name of ["PAPYRUS_AGENT_PUBLICATION_ID", "PAPYRUS_AGENT_TENANT_ID", "PAPYRUS_SITE_BUCKET", "PAPYRUS_AWS_ACCOUNT_ID"]) assert.match(wire, new RegExp(`"${name}"`), `the function is told ${name}`);
-assert.ok(!/"PAPYRUS_TENANT_ID"/.test(wire), "the function does not read and write as the tenant");
+for (const name of ["PAPYRUS_AGENT_PUBLICATION_ID", "PAPYRUS_TENANT_ID", "PAPYRUS_SITE_BUCKET", "PAPYRUS_AWS_ACCOUNT_ID"]) assert.match(wire, new RegExp(`"${name}"`), `the function is told ${name}`);
+assert.ok(!/"PAPYRUS_AGENT_TENANT_ID"/.test(wire), "the tenant is named once, as the function's own");
 assert.match(python, /DeliveryTimers\.from_environment/, "the write door builds the site's Delivery timers");
 
 console.log("image service backend: ok");

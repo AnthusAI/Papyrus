@@ -39,7 +39,7 @@ Feature: The agent runtime is packaged, described in Git and created by the rele
     Then CloudFormation may manage the runtime by its name and create one only with the Papyrus tag
     And every call CloudFormation's runtime handler makes on create, update and delete is allowed, and one on a runtime with no id yet only with the Papyrus tag
 
-  Scenario: The release creates the runtime's stack and moves no site by itself
+  Scenario: The release creates the runtime's stack and moves the one site named in Git
     Given the release configuration for the runtime
     Then the runtime stack comes after the runner stack and is fed from the runner and monitoring stacks
-    And it is not on hold and names no site
+    And it is not on hold and names Machines on Machines alone

@@ -230,11 +230,12 @@ def test_publish_from_the_newsroom_passes_the_person():
     assert world.recorder.published[0][2] == "sam-sub"
 
 
-def test_publish_needing_approval_says_which_command_asks_for_it():
+def test_publish_needing_approval_answers_with_the_request_the_gate_filed():
     world = World()
-    world.recorder.publish_error = PublishError("approval-required", "This site needs a person's approval to publish.")
+    world.recorder.publish_error = PublishError("approval-required", "Review request rr-publish-1 was filed.", details={"reviewRequestId": "rr-publish-1"})
     refused = world.run("publish", lineageId=LINEAGE, expectedCurrentVersionId=world.current["id"])
-    assert error_code(refused) == "approval-required" and f"papyrus stories request-publish {LINEAGE}" in refused["errors"][0]["message"]
+    assert error_code(refused) == "approval-required" and "rr-publish-1" in refused["errors"][0]["message"]
+    assert refused["details"] == {"reviewRequestId": "rr-publish-1"}
     world.recorder.publish_error = PublishError("checklist-open", "Steps are open.", details={"openSteps": [{"key": "draft"}]})
     other = world.run("publish", lineageId=LINEAGE, expectedCurrentVersionId=world.current["id"])
     assert error_code(other) == "checklist-open" and other["details"] == {"openSteps": [{"key": "draft"}]}

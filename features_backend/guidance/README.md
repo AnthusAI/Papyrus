@@ -15,3 +15,5 @@ Guide: `papyrus guide getting-started`
 - [Guidance reads give a receipt and picture writes can quote it](guidance-receipts.feature)
 - [A picture saved without its guidance is noticed](picture-guidance-tripwire.feature)
 - [A Story's next step is a hint with the exact command](story-next-step-hints.feature)
+- [A refusal's usage line says how to fix what was refused](refusal-usage-says-how-to-fix.feature)
+- [An approval-required refusal says who decides and how to see the answer](approval-required-hints.feature)

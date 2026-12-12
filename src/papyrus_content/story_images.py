@@ -1,16 +1,17 @@
-"""`papyrus stories save-revision --images <dir>`: upload the local pictures a story body uses.
+"""Planning the local pictures a story body uses: what ``papyrus stories save-revision-from-files --images`` checks and sends.
 
 Plans exactly what the newsroom editor's "Insert image" stores (``lib/newsroom-media.ts``: ``srcPathFor``,
 ``mediaIdFor``, the ``MediaAsset`` fields and the ``media/<srcPath>`` S3 key) and what the Markus import stores,
-then rewrites the body's ``src`` (and ``srcDark``) to the stored paths. Planning is pure: it reads local files,
+then rewrites the body's ``src`` (and ``srcDark``) to the planned paths. Planning is pure: it reads local files,
 validates every one of them, and touches neither S3 nor the backend, so ``--dry-run`` and every rejection happen
 before any write.
 
-Which lanes can upload (see the stories docs): the IAM lane writes to S3 with the caller's AWS credentials; the
-signed-in user lane (``PAPYRUS_GRAPHQL_AUTH=user``) trades its Cognito ID token for temporary credentials from the
-site's identity pool, exactly as the browser editor's storage client does, so the ``editor``/``admin`` group's
-``media/*`` write rule applies. ``createModelAttachmentUpload`` cannot be used: it only issues keys under
-``newsroom/payloads`` and ``media/payloads``, never ``media/assets``.
+``save-revision-from-files`` sends each new picture through an upload slot and the site's image function stores it
+(``story_folder_save.py``, ``images/story_save.py``); it never writes the bucket from this machine. The upload helpers
+below (``open_media_store``, ``user_lane_s3_client``, ``upload_planned_images``) remain for the commands that still do:
+figure variants of a translation, Reference thumbnails, renditions and the image-path repair. On the signed-in lane they
+trade the Cognito ID token for temporary credentials from the site's identity pool, as the browser editor's storage
+client does; on the IAM lane they use the caller's AWS credentials.
 """
 
 from __future__ import annotations

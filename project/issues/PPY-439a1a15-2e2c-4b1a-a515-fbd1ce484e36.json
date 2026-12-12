@@ -35,10 +35,17 @@
       "text": "Phase 1 built: hints field #2493, hint checks #2494, skill/guide checks and decision 9 and 6 #2499, skill hints #2500, picture lead-up hints #2501 and #2512, review-associations skill #2503, receipts #2508, tripwire with requireGuidanceReceipt (default off) #2509, decision 3 (suggest folded into hints) #2510, decision 10 (skill spines and references) #2511. Fix for develop after #2493+#2492: #2502. Next: phase 1b automation-ladder hints after adopt/set-rung, phase 2 help context block and withheld reasons (decision 5).",
       "created_at": "2026-12-11T18:09:41.200370Z",
       "comment_type": "default"
+    },
+    {
+      "id": "8417b868-0eed-4872-a75a-97c1f72074f6",
+      "author": "home",
+      "text": "2026-12-11: phase 1 merged (#2493, #2494, #2499, #2500, #2501, #2502, #2503, #2508-#2512) and released in 6.12.0: hints field and table, hint checks, skill and guide checks (agent-cli-guide retired), skill hints, lead-up picture hints, guidance receipts, the picture tripwire (requireGuidanceReceipt default off), nextSteps.suggest folded into hints, long skills split. Still open: phase 1b (hints after procedures adopt and set-rung) and phase 2 (the help context block and reasons for withheld commands, decision 5); MCP gaps PPY-21d67b, PPY-dc23fa, PPY-05512f.",
+      "created_at": "2026-12-11T20:07:25.366390Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T13:27:54.340531Z",
-  "updated_at": "2026-12-11T18:09:41.200631Z",
+  "updated_at": "2026-12-11T20:07:25.366699Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

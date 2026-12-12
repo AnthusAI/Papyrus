@@ -425,7 +425,7 @@ def test_lane_and_access_are_consistent_and_every_verb_in_step_a_is_editorial():
         assert verb.lane in (EDITORIAL, OPERATOR_WRITE, SYSTEM_READ)   # knowledge concepts merge is an operator write; a system read is for the site's admin group
         assert verb.lane != SYSTEM_READ or (verb.noun == "system" and verb.access == "read")
         assert verb.access == ("read" if verb.command.writes == "reads" else "write")
-    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE and not verb.cli_function} == {"knowledge concepts merge", "stories save-revision-from-files"}
+    assert {verb.words for verb in GRAMMAR if verb.lane == OPERATOR_WRITE and not verb.cli_function} == {"knowledge concepts merge"}
     writes = {verb.words for verb in GRAMMAR if verb.access == "write" and not verb.cli_function}
     assert writes >= {
         "stories save-revision", "references approve", "references reject", "references set-rating", "stories set-rating", "reviews answer", "stories request-publish",
@@ -591,7 +591,7 @@ def test_every_built_image_and_guideline_operation_has_one_verb_and_unbuilt_ones
     VERB_OF = {"image_capabilities": "images capabilities show", "image_prompt_preview": "images prompt preview", "image_generate": "images generate",
                "image_round_get": "images candidates list", "image_candidate_get": "images candidates show", "image_select": "images candidates select", "image_apply": "images apply", "image_unapply": "images unapply",
                "image_discard": "images candidates discard", "image_upload_create": "images uploads create", "image_candidate_add": "images candidates create",
-               "image_figure_add": "images candidates create", "image_profile_resolve": "images style resolve", "image_profile_init": "images style create",
+               "image_figure_add": "images candidates create", "image_story_save": "stories save-revision-from-files", "image_profile_resolve": "images style resolve", "image_profile_init": "images style create",
                "image_profile_example_add": "images examples create", "image_profile_example_remove": "images examples delete",
                "image_profile_get": "guidelines show", "image_profile_diff": "guidelines versions diff", "image_profile_save": "guidelines save-revision",
                "image_profile_history": "guidelines versions list", "guidelines_get": "guidelines show", "guidelines_resolve": "guidelines resolve",
@@ -669,7 +669,7 @@ def test_operator_write_stories_verbs_are_cli_only():
 
     staff = StaffReads(client=object())
     operator_only = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane == OPERATOR_WRITE]
-    assert [verb.words for verb in operator_only] == ["stories save-revision-from-files", "stories backfill-checklists", "stories write-outline", "stories write-draft", "stories fire-triggers",
+    assert [verb.words for verb in operator_only] == ["stories backfill-checklists", "stories write-outline", "stories write-draft", "stories fire-triggers",
                                                       "stories assign-research", "stories repair-versions", "stories repair-image-paths", "stories backfill-reference-links"]
     assert not any(_runnable(verb, staff) for verb in operator_only)
     wrapped = [verb for verb in GRAMMAR if verb.noun == "stories" and verb.lane != OPERATOR_WRITE and verb.cli_function]
@@ -824,6 +824,7 @@ DOMAIN_VERBS = {
     "resume": "restart what pause stopped",
     "retire": "take a Story out of service with a reason and a redirect",
     "retry": "try a failed Delivery again",
+    "save-revision-from-files": "save-revision with the body and its pictures read from files on this machine, so the command line alone offers it",
     "select": "record the pick among candidates",
     "spike": "set an idea aside with a reason",
     "suggest": "propose, never decide: links, a rating, a time, a rewrite",
@@ -861,7 +862,7 @@ def test_every_domain_verb_is_used_and_has_a_reason():
 
 def test_the_same_action_has_the_same_verb_in_every_group():
     saves = sorted(verb.words for verb in _editorial_or_system_read_verbs() if verb.verb.startswith("save-") or verb.verb in {"save", "draft"})
-    assert all(words.split()[-1] == "save-revision" for words in saves), saves
+    assert all(words.split()[-1] == "save-revision" or words == "stories save-revision-from-files" for words in saves), saves
 
 
 def test_the_papyrus_tool_description_and_the_server_instructions_name_skills_list_next_to_guide_list():

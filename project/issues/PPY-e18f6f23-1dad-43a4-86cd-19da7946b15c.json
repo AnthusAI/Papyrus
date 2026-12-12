@@ -3,7 +3,7 @@
   "title": "Release 6.7.1 and roll five sites (MoM, Shipped, TI, Distinctive, Anth.us); drop cms.mcp.oauthClients",
   "description": "",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -38,11 +38,18 @@
       "text": "6.8.0 live on all five (ET): TI 11:43 PM (job 121), Distinctive 11:43 (105), Shipped 11:48 (148; content-actions env 2,795 B, no duplicate bucket names), MoM 11:56 (223), Anth.us 11:57 (101). Remaining: 6.7.1 app-shell change sets for MoM (papyrus-release-local-c4dbff6-20261211T015057Z), Shipped (papyrus-release-local-9c420fb-20261211T015231Z), TI (papyrus-release-local-41d9912-20261211T015612Z) await Ryan's typed names in their terminal tabs; Distinctive and Anth.us app-shell (drop PAPYRUS_MCP_OAUTH_CLIENTS from branch env) not yet run; the stale variable is ignored by 6.7+.",
       "created_at": "2026-12-11T04:58:15.388082Z",
       "comment_type": "default"
+    },
+    {
+      "id": "cf9f6e71-d6d8-4f0b-964f-7aa975f8098b",
+      "author": "home",
+      "text": "2026-12-11: done. All five sites (MoM, Shipped, TI, Distinctive, Anth.us) went to 6.8.0 with cms.mcp.oauthClients removed; the app-shell change sets were typed by Ryan (MoM, Shipped and TI at 03:34 ET, Distinctive and Anth.us at 03:49 ET). MCP with client ID metadata documents verified on all five, and Ryan re-added all five connectors.",
+      "created_at": "2026-12-11T20:07:25.063511Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T00:21:23.700276Z",
-  "updated_at": "2026-12-11T04:58:15.388356Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T20:07:25.218092Z",
+  "closed_at": "2026-12-11T20:07:25.218059Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",

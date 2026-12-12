@@ -42,24 +42,23 @@ def signed_in(context, label):
     context.actor, context.operator = f"{label} via cli", False
 
 
-@given("the CLI uses the IAM lane for a save")
-def iam(context):
-    context.actor, context.operator = "Operator via cli", True
-
-
-def _save(context, *extra):
+def _save(context, *extra, verb="save-revision"):
     from stories_bridge import SiteOverFake, current_version_id, run_stories
 
     site = SiteOverFake(context.client, lane="cli-session", actor=context.actor, person=None)
-    verb = "save-revision-from-files" if context.operator else "save-revision"
     with mock.patch("papyrus_content.story_triggers.deliver_from_environment"), mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={}):
-        context.ran = run_stories(site, f"stories {verb} {LINEAGE} --version-id {current_version_id(site, LINEAGE)} --reason test {' '.join(extra)}".strip(), operator=context.operator, body="New text")
+        context.ran = run_stories(site, f"stories {verb} {LINEAGE} --version-id {current_version_id(site, LINEAGE)} --reason test {' '.join(extra)}".strip(), body="New text")
     context.stdout, context.stderr = context.ran.out, context.ran.err
 
 
 @when("the person saves a new version")
 def save_without(context):
     _save(context)
+
+
+@when("the person saves a new version from files")
+def save_from_files(context):
+    _save(context, verb="save-revision-from-files")
 
 
 @when('the person saves a new version naming "{label}" as the author')

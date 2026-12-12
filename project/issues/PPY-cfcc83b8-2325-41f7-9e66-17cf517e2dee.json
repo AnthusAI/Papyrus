@@ -27,9 +27,17 @@
       "type": "relates-to"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "10e95d03-d08c-4e13-a928-1d121da5dbac",
+      "author": "home",
+      "text": "Half done in PR #2537 (PPY-beea64): a save that names a local file it can neither upload nor resolve is now refused at save time by name, with no version written (defect 2). Left: defect 1, carrying forward local names through the previous version's mapping (the rows now record originalFilename in their provenance, which is the mapping to use), and the six scenarios.",
+      "created_at": "2026-12-11T22:44:57.767530Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-13T13:15:57.754321Z",
-  "updated_at": "2026-11-13T13:16:00.808949Z",
+  "updated_at": "2026-12-11T22:44:57.768133Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
