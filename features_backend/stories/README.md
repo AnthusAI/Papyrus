@@ -124,6 +124,7 @@ Publishing makes a draft readable to guests, reports each stage, and can happen 
 - [Publishing reports each stage on its own](publish-stages.feature)
 - [Publishing several versions builds their pages once](publish-batch.feature)
 - [Publishing a new version replaces the pictures of the one it supersedes](publish-prunes-unstamped-media.feature)
+- [A new Item version is created with its language](item-create-keeps-language.feature)
 - [The item-pages pass is done in parts](item-pages-in-parts.feature)
 - [A Story goes live at the time an editor chose](scheduled-publishing.feature)
 - [The command line and agents schedule Stories and read the schedule](scheduled-publishing-cli.feature)
