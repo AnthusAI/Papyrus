@@ -52,6 +52,7 @@ Agents start from changes, timers and schedules. Each wake has a key, runs once 
 - [A paid step waits for quiet before it starts; a free step does not](coalescing-window.feature)
 - [Agents that wake each other stop at the owner's limit](agent-loop-guard.feature)
 - [A deferred monitor item is retried under its own wake key](deferred-item-wake-key.feature)
+- [A deferred monitor item is retried where the site is now, not where it was when it was deferred](deferred-item-site-location.feature)
 - [The once-only create is proved on a real site with one command](wake-guard-check.feature)
 
 ## Asking a person and waiting for one
