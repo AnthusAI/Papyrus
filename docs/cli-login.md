@@ -189,7 +189,7 @@ the CLI refuses it there with the publication mismatch until the old address is 
 
 ```sh
 papyrus login newsroom.shipped.anth.us  # host name, or an https origin
-papyrus login newsroom.shipped.anth.us newsroom.p.apyr.us
+papyrus login newsroom.shipped.anth.us p.apyr.us
 ```
 
 The CLI reads the site's public sign-in values from
