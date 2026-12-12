@@ -16,7 +16,8 @@ def backend_with(*deliveries):
 
 
 def read(backend, monkeypatch, **options):
-    monkeypatch.setattr(lines, "_titles", lambda client, announcement_id: [{"lineageId": f"story-{announcement_id[-1]}", "title": f"Story {announcement_id[-1]}", "versionLookedAt": 1}])
+    monkeypatch.setattr(lines, "_titles", lambda client, announcement_ids: {announcement_id: [{"lineageId": f"story-{announcement_id[-1]}", "title": f"Story {announcement_id[-1]}", "versionLookedAt": 1}]
+                                                                        for announcement_id in announcement_ids})
     monkeypatch.setattr(Deliveries, "text", lambda self, row: f"Words of {row['id']}")
     return lines.scheduled(backend, NOW, limit=options.pop("limit", 25), **options)
 

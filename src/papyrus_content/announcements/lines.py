@@ -173,12 +173,13 @@ def _newest_first(client: Any, before: str | None) -> Iterator[dict[str, Any]]:
     yield from merge(*streams, key=lambda row: (str(row["releaseAt"]), str(row["id"])), reverse=True)
 
 
-def _titles(client: Any, announcement_id: str) -> list[dict[str, Any]]:
-    stories = []
-    for link in link_reads.stories_of_announcement(client, announcement_id):
-        item = client.get_record("Item", link["objectId"]) if link.get("objectId") else None
-        stories.append({"lineageId": link["objectLineageId"], "title": str((item or {}).get("title") or link["objectLineageId"]), "versionLookedAt": link.get("objectVersionNumber")})
-    return stories
+def _titles(client: Any, announcement_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+    """The Stories of each Announcement with their titles, for a page at once: the relations and the Story rows in batched requests (25 to one request), never one each."""
+    links = link_reads.stories_of_announcements(client, list(dict.fromkeys(announcement_ids)))
+    items = client.get_many("Item", [link["objectId"] for found in links.values() for link in found if link.get("objectId")])
+    return {announcement_id: [{"lineageId": link["objectLineageId"], "title": str((items.get(link.get("objectId") or "") or {}).get("title") or link["objectLineageId"]),
+                               "versionLookedAt": link.get("objectVersionNumber")} for link in found]
+            for announcement_id, found in links.items()}
 
 
 def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> dict[str, Any]:
@@ -186,17 +187,22 @@ def recent(client: Any, now: str, *, limit: int, before: str | None = None) -> d
 
     ``limit`` is the size of a page, not a cap on what exists. A page ends where the release time changes, so Announcements released at the same moment (a roundup for
     each list) are never split between two pages. ``next`` is the release time of the last Announcement shown: ask for ``before`` it and the index starts below it; it is
-    None on the last page. ``overdue`` is read from the sparse due index, so it holds only what is due and untouched, however old the Announcement."""
+    None on the last page. ``overdue`` is read from the sparse due index, so it holds only what is due and untouched, however old the Announcement.
+
+    The page's Deliveries, relations and Story titles are read in batched requests (``index_many``, ``get_many``: 25 keys to one request), so a page costs a handful of
+    requests whatever its size; one request per Announcement made a full page outlast the function's time and the console's list failed (Machines on Machines, 2026-12-12)."""
     deliveries = Deliveries(client)
-    page: list[dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     more = False
     for row in _newest_first(client, before):
-        if len(page) >= limit and str(row["releaseAt"]) != page[-1]["releaseAt"]:
+        if len(rows) >= limit and str(row["releaseAt"]) != str(rows[-1]["releaseAt"]):
             more = True
             break
-        entry = announcement_entry(client, row, deliveries.live_for_announcement(row["id"]), now)
-        entry["stories"] = _titles(client, row["id"])
-        page.append(entry)
+        rows.append(row)
+    ids = [str(row["id"]) for row in rows]
+    live = deliveries.live_for_announcements(ids)
+    titles = _titles(client, ids)
+    page = [{**announcement_entry(client, row, live[str(row["id"])], now), "stories": titles[str(row["id"])]} for row in rows]
     overdue = [delivery_line(row, now) for row in deliveries.due(now) if is_overdue(row, now)]
     return {"announcements": page, "overdue": overdue, "next": page[-1]["releaseAt"] if more else None}
 
@@ -207,5 +213,6 @@ def scheduled(client: Any, now: str, *, limit: int, before: str | None = None, a
     deliveries = Deliveries(client)
     rows = [row for row in deliveries.upcoming(now, after=after, before=before) if row.get("state") in LIVE_STATES]
     page = rows[:limit]
-    scheduled_lines = [{**delivery_line(row, now), "stories": _titles(client, row["announcementId"]), "text": deliveries.text(row)} for row in page]
+    titles = _titles(client, [str(row["announcementId"]) for row in page])
+    scheduled_lines = [{**delivery_line(row, now), "stories": titles[str(row["announcementId"])], "text": deliveries.text(row)} for row in page]
     return {"scheduled": scheduled_lines, "next": str(page[-1]["dueAt"]) if len(rows) > limit else None}
