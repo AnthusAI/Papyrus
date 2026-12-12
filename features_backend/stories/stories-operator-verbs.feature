@@ -9,11 +9,11 @@ Feature: The remaining stories commands run on the unified grammar
     Then the site was asked for an agent note from "Claude"
     And the person's note was posted as a message in the Story's thread
 
-  Scenario: A hosted agent that does not name itself is refused
+  Scenario: A hosted agent that does not name itself is named from its declared provenance
     Given a Story on a site that records notes
     When an agent adds a note without naming itself
-    Then the note is refused and asks for the agent's name
-    And no note was written
+    Then the site was asked for an agent note from "Fixture vendor Fixture client Fixture model"
+    And the note was saved as an agent note and not as a person's message
 
   Scenario: Suggested links give the same answer on the command line and on papyrus
     Given a Story whose related content is already ranked

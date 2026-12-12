@@ -695,6 +695,9 @@ class StaffReads(
             from .newsroom_process import resolve
 
             facts["versionTimes"] = {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions}
+            from .newsroom_process import _text_fingerprints
+
+            facts["textFingerprints"] = _text_fingerprints(versions)
             assessment = resolve(assessment, stored, facts)
         offered = getattr(self, "available_commands", ())
 
