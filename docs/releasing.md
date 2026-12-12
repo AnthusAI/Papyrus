@@ -17,6 +17,10 @@ release number. Publishing uses npm and PyPI trusted publishing (OIDC); there is
 - Versions are stamped into the staged copies only; nothing is committed back.
 - Do not hand-tag. Semantic Release picks the first version (`1.0.0-next.1`).
 
+## Verify after every release
+
+After every release, the release owner runs `papyrus --auth iam system release verify` (read-only; `--site SITE` and `--since-version VERSION` narrow it). It runs the checks of [infra/pipeline/post-release-checks.yaml](../infra/pipeline/post-release-checks.yaml) and prints pass, fail or manual with evidence, exiting 1 on a fail. A promise to verify something after a deploy becomes a check in that file, naming the pull request it proves, in the pull request that makes the promise. Spec: `features_backend/platform/post-release-verify.feature`.
+
 ## Green tests gate every merge and every package release
 
 No person approves a merge, so the gate is automatic. Two repository rulesets (`infra/pipeline/protect-branches.sh`, run once by someone with admin rights) make `main` and `develop` take changes only through a pull request whose `ts` and `python` checks passed, and refuse force-pushes and deletion. Repository admins may bypass `main`, but only to merge a release pull request after the full suite passed locally (`scripts/ci-local`) on the release commit (#2629, Ryan 2026-12-12). Repository admins may push straight to `develop`, so board-only commits (`project/`) go in without a pull request; code still goes through one, by rule rather than enforcement. No reviewer is required. A pull request that changes only `project/` is covered by `tests-board-only.yml`, which reports the same two check names. `release.yml` also runs the whole test suite (`tests.yml`, reusing an earlier green run of an identical tree) before it publishes, so a direct push cannot publish red code.
