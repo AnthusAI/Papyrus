@@ -292,6 +292,18 @@ def run_completes(context):
     context.outcomes = [after_run(context, {"runStatus": "completed", "output": {"story": t.LINEAGE, "version_id": t.LINEAGE}})]
 
 
+@when("the run completes naming a story that does not exist")
+def run_names_missing_story(context):
+    context.outcomes = [after_run(context, {"runStatus": "completed", "output": {"story": t.LINEAGE + "-typo", "version_id": t.LINEAGE}})]
+
+
+@then('exactly one flag review request on the story says "{text}"')
+def one_flag(context, text):
+    (review,) = context.world.reviews()
+    assert review["mode"] == "flag" and text in review["reason"]
+    assert json.loads(review["subject"]) == {"type": "story", "id": t.LINEAGE}
+
+
 @then("the fact-check bot starts exactly once")
 def fact_check_once(context):
     assert [r["input"]["automationId"] for r in context.world.invoked] == [FACT]

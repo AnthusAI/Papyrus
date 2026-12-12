@@ -491,14 +491,72 @@ class StandardMarkusProjector(MarkusSiteProjector):
 
     def item_page_paths(self, summary: ItemSummary) -> tuple[str, ...]:
         edition = self._edition_for(summary)
-        return () if edition is None else edition._own_item_page_paths(summary)
+        if edition is None:
+            return ()
+        own = edition._own_item_page_paths(summary)
+        return own + edition._pre_switch_keys(summary, own)
 
     def item_pages(self, item: ProjectedItem, site: SiteIndex) -> dict[str, bytes]:
         edition = self._edition_for(item.summary)
         if edition is None:
             return {}
         own = dict(self._editions_of(site))[edition]
-        return edition._own_item_pages(item, own)
+        pages = edition._own_item_pages(item, own)
+        paths = edition._own_item_page_paths(item.summary)
+        for source, copy in zip(paths, edition._pre_switch_keys(item.summary, paths)):
+            if source in pages:
+                pages[copy] = pages[source]   # the same page: its canonical link already names the id address
+        return pages
+
+    def _pre_switch_keys(self, summary: ItemSummary, own: tuple[str, ...]) -> tuple[str, ...]:
+        """The frozen slug-only page of a Story published before its site switched to id addresses (Ryan, 2026-12-11): ``summary.legacy_key`` and, when the
+        Story has a Markdown twin, the twin beside it, in the order of ``own`` (page, twin). The same page is served there, never a redirect; the set was
+        recorded once at the switch, so a Story first published after it has none and a later slug edit adds none. Nothing on a site addressed by slug."""
+        if not self.id_addresses or not own or not summary.legacy_key or summary.legacy_key in own:
+            return ()
+        twin = md_key(summary.legacy_key) if len(own) > 1 and own[1].endswith(".md") else None
+        return (summary.legacy_key,) + ((twin,) if twin else ())
+
+    def pre_switch_page_key(self, summary: ItemSummary) -> tuple[str, str] | None:
+        """``(the slug-only page key, the id page key)`` of a published Story on its language's edition: where the site's own URL policy stored it with
+        ``storyAddress: "slug"``, and where it stores it addressed by id. None for a page the site does not address by id. Used once, at the switch, by
+        ``record-pre-switch-addresses``: the key comes from the projector, never from a path written by hand."""
+        import dataclasses
+
+        from .entries import entry_for_summary
+        from .urls import UrlPolicy
+
+        edition = self._edition_for(summary)
+        if edition is None:
+            return None
+        as_id = dataclasses.replace(edition.standard, story_address="id")
+        as_slug = dataclasses.replace(edition.standard, story_address="slug")
+        by_id = entry_for_summary(summary, as_id, UrlPolicy(as_id))
+        by_slug = entry_for_summary(summary, as_slug, UrlPolicy(as_slug))
+        if by_id is None or by_slug is None or not by_id.key or not by_slug.key or by_id.key == by_slug.key:
+            return None
+        return by_slug.key, by_id.key
+
+    @property
+    def draft_previews_on(self) -> bool:
+        """Whether an unpublished Story is served at its own id address as a draft preview: an id site that has not set ``urls.draftPreviews`` to false."""
+        return self.id_addresses and self.standard.draft_previews
+
+    def draft_item_pages(self, item: ProjectedItem, site: SiteIndex) -> dict[str, bytes]:
+        """The draft preview of an unpublished Story: its page drawn as it would publish (``item_pages``, against the site with this version in it), only the
+        HTML page at its id address, marked as a draft (``draft_marking.mark_draft``: the DRAFT overlay, noindex, no canonical). No Markdown twin and no
+        history files. Nothing on a site whose previews are off, or for a Story with no page here."""
+        from .draft_marking import mark_draft
+        from ..source import with_saved_version
+
+        if not self.draft_previews_on:
+            return {}
+        paths = self.item_page_paths(item.summary)
+        if not paths:
+            return {}
+        pages = self.item_pages(item, with_saved_version(site, item.summary))
+        key = paths[0]
+        return {key: mark_draft(pages[key], item.summary.item_id)} if key in pages else {}
 
     def item_article(self, item: ProjectedItem, site: SiteIndex) -> dict | None:
         """The article of one item on ``site``, drawn by the same build as its public page (``{"markup", "bodyClass", "stylesheets"}``), or None when the site has no page for it. Nothing is written."""

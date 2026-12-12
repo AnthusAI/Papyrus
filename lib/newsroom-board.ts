@@ -15,6 +15,7 @@ import { assignmentStatusLabel } from "./newsroom-assignments";
 import { scheduleFromFields, type StorySchedule } from "./story-schedule";
 import { storyChecklistSummary, storyClaims, type StoryChecklistSummary, type StoryClaim } from "./story-checklist";
 import { getContentItemName, getContentItemStageDefinitions } from "./site-brand";
+import { storyNewsroomPath } from "./story-newsroom-address";
 
 export type NativeBoardKind = "contentItem" | "assignment";
 export interface NativeBoardIssue extends KanbanIssue {
@@ -22,6 +23,8 @@ export interface NativeBoardIssue extends KanbanIssue {
   nativeId: string;
   nativeStatus: string;
   href: string;
+  /** A Story card's version record id: the version its drawer opens (the card's href is the Story's newsroom address, which names no version). */
+  versionId?: string;
   /** A few lines to show under the headline: the blurb, else the subtitle. */
   excerpt?: string;
   /** The quiet path shown where a board would print the ID, e.g. `articles/my-slug` or `assignments/write-it`. */
@@ -124,7 +127,7 @@ export function projectContentItemBoard(records: {
       id: `contentItem:${version.lineageId}`, nativeId: version.lineageId, kind: "contentItem" as const, type: contentItemType,
       title: version.headline || version.title || version.slug, nativeStatus: stage, status: `${contentItemType}/${stage}`,
       priority: stage === "idea" ? IDEA_ORIGIN_PRIORITIES[ideaOrigin(version)] : 2, description: workCount ? `${workCount} assignment${workCount === 1 ? "" : "s"} on this ${contentItemType}.` : undefined,
-      updated_at: version.updatedAt ?? undefined, href: `/newsroom/articles/${encodeURIComponent(version.id)}`,
+      updated_at: version.updatedAt ?? undefined, href: storyNewsroomPath(version), versionId: version.id,
       excerpt: contentItemExcerpt(version), displayId: contentItemDisplayId(version), starRating: version.starRating,
       ...checklistOf(version), ...scheduleOf(version),
     };

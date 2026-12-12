@@ -160,7 +160,17 @@ def site_has_no_image_style(facts: Facts) -> bool:
     return isinstance(facts.result, dict) and "imageStyleVersion" in facts.result and facts.result["imageStyleVersion"] is None
 
 
+def approval_waiting(facts: Facts) -> dict | None:
+    """The publish gate filed or found a review request for a person (publish_gate.py): the refusal's facts name it and what approving it does."""
+    found = facts.result if isinstance(facts.result, dict) else {}
+    if not found.get("reviewRequestId"):
+        return None
+    outcome = "takes the page down" if found.get("action") == "unpublish" else f"publishes version {found.get('versionNumber') or found.get('versionId')}"
+    return {"request": found["reviewRequestId"], "outcome": outcome}
+
+
 CONDITIONS: dict[str, Callable[[Facts], Any]] = {
+    "approval_waiting": approval_waiting,
     "site_has_no_image_style": site_has_no_image_style,
     "story_saved": story_saved,
     "draft_step_open": draft_step_open,

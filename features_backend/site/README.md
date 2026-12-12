@@ -25,6 +25,7 @@ What a site gets from Papyrus once it declares a site object, and how it is conf
 - [A site's settings, brand and navigation are versioned documents](site-documents.feature)
 - [Images and citations are on for every site](images-citations-default.feature)
 - [A site's type decides where its Stories are published](urls-by-type.feature)
+- [A site moves its published Stories in some sections to a new Story type, in place, without moving a page](story-type-migration.feature)
 - [A site settings file turns each section into a front page](section-fronts.feature)
 - [A listing can show just one Story type](standard-listing-story-types.feature)
 - [A Story saved with a newsroom section's whole id lists in that section](section-id-topic.feature)
@@ -68,7 +69,9 @@ The Markdown copy of a page that agents read, and the buttons readers use.
 Where a Story lives, how a slug can change, and what happens to old addresses.
 
 - [A site can address its Stories by a stable id](story-id-addresses.feature)
+- [An unpublished Story is served at its own id address as a draft, unless the site turns previews off](draft-previews.feature)
 - [The viewer-request function routes a slug address to its id page](edge-id-routes.feature)
+- [Check that every Story is served at its id address](verify-addresses.feature)
 - [A slug can change at any time and nothing grows](story-id-address-editable-slugs.feature)
 - [Every link to a Story names its current slug and survives a slug change](story-id-links.feature)
 - [Papyrus implements no redirect mechanism](no-redirect-mechanism.feature)
@@ -122,6 +125,7 @@ How an editor makes a page current now, and how to see where it is behind.
 What readers and editors can trace about a published Story.
 
 - [A reader can inspect a story's public provenance](story-spimes.feature)
+- [A headline picture change shows both pictures in the story history](spime-headline-image.feature)
 - [Published story history is scoped to its publication and version lineage](spime-source.feature)
 - [A private story timeline follows its committed newsroom records](spime-editorial-sources.feature)
 - [An editor can trace ratings without changing a published article's history](spime-ratings.feature)

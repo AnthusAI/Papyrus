@@ -54,3 +54,23 @@
   kind: related
   command: "papyrus stories set-stage {story} --version-id {version} --revision {revision} --stage {stage}"
   why: "When this stage's work is done, the Story moves to the next stage on the board."
+
+# A live Story changed by an agent, or a site that needs a person's approval: the publish gate filed a review request (publish_gate.py). The refusal is
+# approval-required; these say who decides and how to see the answer. Nothing public changed, so publishing again is never the next step.
+- id: stories.approval.person
+  after: [stories publish, stories unpublish, stories retire, stories request-publish]
+  "on": refusal
+  error: approval-required
+  when: approval_waiting
+  kind: required
+  for: person
+  why: "A person approves review request {request} in the Notification Center; approving it {outcome}. Nothing public changed; do not publish again."
+
+- id: stories.approval.watch
+  after: [stories publish, stories unpublish, stories retire, stories request-publish]
+  "on": refusal
+  error: approval-required
+  when: approval_waiting
+  kind: related
+  command: "papyrus reviews show {request}"
+  why: "Read the request later to see whether a person has answered it."

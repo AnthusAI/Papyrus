@@ -31,7 +31,7 @@ from papyrus_content.projection.source import PublishedContentSource  # noqa: E4
 from papyrus_content.projection.standard.projector import StandardMarkusProjector  # noqa: E402
 from papyrus_content import public_id_claims  # noqa: E402
 from papyrus_content.publishing import ItemFields, PublishError, project_item_to_published, publish_item, save_item  # noqa: E402
-from papyrus_content.story_public_id import PublicIdError  # noqa: E402
+from papyrus_content.story_public_id import PublicIdError, public_id_for  # noqa: E402
 from fake_client import FakeAuthoringClient  # noqa: E402
 from projection_fixtures import RecordingWriter  # noqa: E402
 
@@ -63,6 +63,7 @@ class IdSite:
         self.context: ProjectionContext | None = None
         self.guard: DeletionGuard | None = None
         self.versions: dict[str, int] = {}
+        self.draft_previews: bool | None = None   # urls.draftPreviews when a scenario sets it (draft-previews.feature)
 
     def build(self, address: str | None = "unchanged") -> None:
         """Write the site's settings and make a projector from them; the stores and the CMS stay as they are."""
@@ -73,6 +74,8 @@ class IdSite:
         urls: dict = {"style": "directory", "types": {"article": {"base": "articles", "label": "Articles"}}}
         if self.address is not None:
             urls["storyAddress"] = self.address
+        if self.draft_previews is not None:
+            urls["draftPreviews"] = self.draft_previews
         projection = {
             "site": {"name": "Machines on Machines", "description": "Machines writing about machines.", "productionUrl": ORIGIN, "language": "en"},
             "urls": urls,
@@ -100,7 +103,10 @@ class IdSite:
                 "language": language, "languageGroupId": group or lineage, "contentHash": f"{slug}-{language}-{self.versions[lineage]}",
                 "metadata": metadata, "bodyMarkus": f"{title}.\n" if body is None else body}
         self.client.tables.setdefault("Item", {})[item_id] = item
-        published, _media = project_item_to_published(item, [], published_at=NOW, version_published_at=NOW, version_published_by="t", version_number=self.versions[lineage])
+        # As publish_item does: the claim's frozen pre-switch pages ride on the published row (public_id_claims.LEGACY_PATHS_KEY).
+        claim = self.client.tables.get("PublicIdClaim", {}).get(public_id_for(group or lineage, pinned))
+        published, _media = project_item_to_published(item, [], published_at=NOW, version_published_at=NOW, version_published_by="t", version_number=self.versions[lineage],
+                                                      legacy_paths=public_id_claims.legacy_paths_of(claim))
         self.client.tables.setdefault("PublishedItem", {})[published["id"]] = published
 
     def project(self, item_id: str):
@@ -162,10 +168,23 @@ def step_unsaid_site(context):
 
 
 @given('the English article "{slug}" is published')
+@when('the English article "{slug}" is published')
 def step_english(context, slug):
     site = _built(context)
     site.publish(f"{slug}-v1", lineage=slug, slug=slug, title=f"About {slug}")
     site.project(f"{slug}-v1")
+
+
+@when('the folder of content with the article "{path}" titled "{title}" is projected')
+def step_folder(context, path, title):
+    from papyrus_content.projection.directory_source import DirectoryContentSource
+
+    site = _built(context)
+    target = site.work / "content" / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(f"---\ntype: article\ntitle: {title}\ndate: 2026-11-01\n---\n\n{title}.\n", encoding="utf-8")
+    report = project_all(ProjectionContext(source=DirectoryContentSource(site.work / "content"), projector=site.context.projector, writer=site.store))
+    assert report.ok, report.errors
 
 
 @given('the English article "{slug}" is published with the alias "{alias}"')
@@ -312,7 +331,7 @@ def step_ids_moved(context, free, taken, slug):
     assert claims[taken]["languageGroupId"] == f"draft-{slug}", claims
 
 
-@when('two editors publish the articles "{first}" and "{second}" pinning the public id "{pinned}" at the same moment')
+@when('two editors create the articles "{first}" and "{second}" pinning the public id "{pinned}" at the same moment')
 def step_race(context, first, second, pinned):
     site = _site(context)
     client = site.client
@@ -321,34 +340,80 @@ def step_race(context, first, second, pinned):
     original = client.create_record_if_absent
 
     def at_the_same_moment(model_name, payload):
-        start.wait()   # both writers are at the conditional create before either performs it
+        if model_name == "PublicIdClaim":
+            start.wait()   # both writers are at the conditional create before either performs it
         with lock:
             return original(model_name, payload)
 
     context.race = {}
 
-    def publish(slug):
+    def create(slug):
         try:
-            publish_item(client, f"draft-{slug}", actor="editor", now=NOW)
+            save_item(client, _fields(slug, pinned), actor="editor", now=NOW)
             context.race[slug] = None
         except PublishError as refusal:
             context.race[slug] = refusal.code
 
-    for slug in (first, second):
-        save_item(client, _fields(slug, pinned), actor="editor", now=NOW)
     with mock.patch.object(client, "create_record_if_absent", at_the_same_moment):
-        workers = [threading.Thread(target=publish, args=(slug,)) for slug in (first, second)]
+        workers = [threading.Thread(target=create, args=(slug,)) for slug in (first, second)]
         for worker in workers:
             worker.start()
         for worker in workers:
             worker.join(timeout=20)
 
 
-@then("exactly one of the two is published and the other is refused as public-id-taken")
+@then("exactly one of the two is created and the other is refused as public-id-taken")
 def step_race_outcome(context):
     outcomes = sorted(str(code) for code in context.race.values())
     assert outcomes == ["None", "public-id-taken"], context.race
     assert len(_site(context).client.tables.get("PublicIdClaim", {})) == 1
+    refused = next(slug for slug, code in context.race.items() if code)
+    assert f"draft-{refused}" not in _site(context).client.tables.get("Item", {}), "a refused creation wrote no Story"
+
+
+# ------------------------------------------------------------------ claimed at creation
+
+@when('an editor creates the draft article "{slug}"')
+def step_create_draft(context, slug):
+    site = _site(context)
+    context.created = save_item(site.client, _fields(slug, None), actor="editor", now=NOW)
+
+
+@when('another Story already holds the id the draft article "{slug}" would compute')
+def step_id_taken_before_creation(context, slug):
+    public_id_claims.claim_public_id(_site(context).client, public_id(f"draft-{slug}"), "someone-else", lineage_id="someone-else")
+
+
+@then('the id the draft article "{slug}" computes belongs to it before it is published')
+def step_claimed_before_publish(context, slug):
+    client = _site(context).client
+    claim = client.tables.get("PublicIdClaim", {}).get(public_id(f"draft-{slug}"))
+    assert claim and claim["languageGroupId"] == f"draft-{slug}", client.tables.get("PublicIdClaim")
+    assert f"draft-{slug}" not in client.tables.get("PublishedItem", {}) and not client.tables.get("PublishedItem"), "nothing was published"
+
+
+@then('the draft article "{slug}" pins a different id of its own, which belongs to it')
+def step_fresh_id(context, slug):
+    client = _site(context).client
+    row = client.tables["Item"][f"draft-{slug}"]
+    pinned = json.loads(row["metadata"]).get("publicId")
+    assert pinned and re.fullmatch(r"[0-9a-f]{8}", pinned) and pinned != public_id(f"draft-{slug}"), row["metadata"]
+    assert client.tables["PublicIdClaim"][pinned]["languageGroupId"] == f"draft-{slug}"
+    assert client.tables["PublicIdClaim"][public_id(f"draft-{slug}")]["languageGroupId"] == "someone-else", "the other Story keeps its id"
+
+
+@given('the draft article "{slug}" was created before claims existed')
+def step_unclaimed_draft(context, slug):
+    site = _built(context)
+    site.client.tables.setdefault("Item", {})[f"{slug}-v1"] = {
+        "id": f"{slug}-v1", "lineageId": slug, "type": "article", "stage": "copywriting", "headStageKey": "copywriting", "versionState": "current",
+        "status": "draft", "slug": slug, "metadata": "{}"}
+
+
+@then('the id the draft article "{slug}" computes belongs to it')
+def step_backfilled_draft(context, slug):
+    claim = _site(context).client.tables.get("PublicIdClaim", {}).get(public_id(slug))
+    assert claim and claim["languageGroupId"] == slug, _site(context).client.tables.get("PublicIdClaim")
 
 
 @given('the English articles "{first}" and "{second}" are published holding the same pinned id "{pinned}" with no claims')
@@ -1005,3 +1070,65 @@ def step_ten_edits_deleted_nothing(context):
 @then("the site stores the same pages as before")
 def step_same_pages(context):
     assert _site(context).keys() == context.keys_before, sorted(set(_site(context).keys()) ^ set(context.keys_before))
+
+
+# ------------------------------------------------------------------ pre-switch pages (Ryan, 2026-12-11)
+
+@when("the pre-switch addresses are recorded")
+def step_record_pre_switch(context):
+    site = _site(context)
+    context.pre_switch_refusal = None
+    try:
+        context.pre_switch = public_id_claims.run_record_pre_switch(site.client, site.context.projector, apply=True)
+    except public_id_claims.PreSwitchRefused as refusal:
+        context.pre_switch_refusal = refusal
+
+
+@when("the public id claims are claimed and the pre-switch addresses are recorded")
+def step_claim_and_record(context):
+    report = public_id_claims.run_backfill(_site(context).client, apply=True)
+    assert not report["clashes"], report
+    step_record_pre_switch(context)
+    assert context.pre_switch_refusal is None, context.pre_switch_refusal
+
+
+@then("recording them is refused saying to run the claims backfill first")
+def step_record_needs_claims(context):
+    assert context.pre_switch_refusal is not None and "backfill-public-id-claims" in str(context.pre_switch_refusal), context.pre_switch_refusal
+    assert not any(public_id_claims.legacy_paths_of(row) for row in _site(context).client.tables.get("PublicIdClaim", {}).values())
+
+
+@then("recording them is refused saying the set is frozen")
+def step_record_frozen(context):
+    assert context.pre_switch_refusal is not None and "never grow" in str(context.pre_switch_refusal), context.pre_switch_refusal
+
+
+@then('the claim of "{public_id}" records the old page "{key}" for "{tag}"')
+def step_claim_records(context, public_id, key, tag):
+    claim = _site(context).client.tables["PublicIdClaim"][public_id]
+    assert public_id_claims.legacy_paths_of(claim).get(tag) == key, claim
+
+
+@then('the old page "{old}" is the same page as "{key}"')
+def step_same_page(context, old, key):
+    site = _site(context)
+    assert site.exists(old) and site.exists(key), site.keys()
+    assert site.text(old) == site.text(key), f"{old} differs from {key}"
+
+
+@then('the old page "{key}" is still served')
+def step_old_served(context, key):
+    assert _site(context).exists(key), _site(context).keys()
+
+
+@then('the id site RSS feed does not link to "{path}"')
+def step_rss_omits(context, path):
+    assert f"{ORIGIN}{path}<" not in _site(context).text("feed.xml"), path
+
+
+@when('the English article "{slug}" is taken down')
+def step_take_down(context, slug):
+    site = _site(context)
+    site.client.tables["PublishedItem"].pop(f"published-{slug}", None)
+    site.client.tables["Item"][f"{slug}-v1"]["status"] = "draft"
+    site.project(f"{slug}-v1")

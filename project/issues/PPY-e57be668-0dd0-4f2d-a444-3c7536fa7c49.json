@@ -3,7 +3,7 @@
   "title": "Deploy render runs only when rendering inputs change",
   "description": "ReprojectOnDeploy's DeployToken is job-<AWS_JOB_ID>, so every deploy re-renders the whole site (about 9 of 24 build minutes on MoM; latest run wrote 0 pages). Key the token to a fingerprint of the render code and inputs so unchanged deploys skip it; keep the rollback guard and the job-<n> transition safe. Tests + Gherkin.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -38,11 +38,18 @@
       "text": "MoM job 211 (5.180.0 -> 5.181.1) rendered (written 26), expected: that release changed render code. Still needs a deploy whose Papyrus change does not touch the render closure to show the step skipped.",
       "created_at": "2026-12-09T15:34:35.930308Z",
       "comment_type": "default"
+    },
+    {
+      "id": "20187bfa-37a5-49f9-9214-d8f36d52b577",
+      "author": "home",
+      "text": "Closed 2026-12-11 with live evidence (papyrus-production, read only). Two MoM deploys after Papyrus bumps that changed no render function skipped ReprojectOnDeploy: Amplify job 222 (6.7.1 -> 6.7.2, MoM main f37d888, root stack update 22:06-22:13 ET 12-10) and job 223 (6.7.2 -> 6.8.0, main 2a810d3, stack update 23:49-23:52 ET). The reprojectondeploy nested stack has no events between 21:04 ET 12-10 and 13:45 ET 12-11, and the DeployRenderHandler and its provider were not invoked for either deploy. Those two stack updates took 7 and 3.5 minutes; the deploys that rendered took 8-9. The bumps that did render changed render code or MoM's render inputs: 6.6.x/6.7.1 on 12-10, and 6.11.0 (job 224, written 927, 13:45-13:50 ET 12-11). Specs pass on develop: features_backend/platform/deploy-render-on-change.feature and src/papyrus_content/projection/render_code_closure_test.py.",
+      "created_at": "2026-12-11T20:39:24.421617Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T21:41:05.992270Z",
-  "updated_at": "2026-12-09T15:34:35.930630Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T20:39:24.968664Z",
+  "closed_at": "2026-12-11T20:39:24.968572Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

@@ -338,12 +338,15 @@ supplies an endpoint to the IAM lane.
 site projects its pages, the signed-in lane asks the newsroom's own `publishItem` mutation, which projects the page on a site that does
 and does nothing on one that does not (an `amplify_outputs.json` of the chosen site still decides first).
 
-`stories save-revision --images` needs no outputs file either. The storage bucket and Cognito identity pool come from, in order: `--bucket` /
-`PAPYRUS_MEDIA_BUCKET` and `--identity-pool-id` / `PAPYRUS_IDENTITY_POOL_ID`; an `amplify_outputs.json` of the chosen site; then the values the
-signed-in site publishes in its site file (`media_bucket`, `identity_pool_id`, see [below](#the-site-file-tenant-and-version)). A site that
-publishes neither (it runs an older Papyrus) fails with a message that names the site and says which flag or variable to pass. A file that names a
-different backend than the site you chose is ignored for them rather than used, so a stray file in the working directory cannot send an upload to
-the wrong bucket. An operator on the IAM lane never borrows a signed-in site's values.
+`stories save-revision-from-files --images` needs no outputs file, no bucket and no identity pool: each new picture goes to the site through
+an upload slot and the site's image function stores it and saves the version (see [story-reporting.md](story-reporting.md#saving-a-draft-with-its-pictures)).
+The commands that still reach the media bucket from this machine (`stories repair-image-paths`, `system pages create-renditions`, figure variants,
+Reference thumbnails) take the storage bucket and Cognito identity pool from, in order: `--bucket` / `PAPYRUS_MEDIA_BUCKET` and
+`--identity-pool-id` / `PAPYRUS_IDENTITY_POOL_ID`; an `amplify_outputs.json` of the chosen site; then the values the signed-in site publishes in
+its site file (`media_bucket`, `identity_pool_id`, see [below](#the-site-file-tenant-and-version)). A site that publishes neither (it runs an
+older Papyrus) fails with a message that names the site and says which flag or variable to pass. A file that names a different backend than the
+site you chose is ignored for them rather than used, so a stray file in the working directory cannot send an upload to the wrong bucket. An
+operator on the IAM lane never borrows a signed-in site's values.
 
 ### The site file: tenant and version
 
@@ -359,7 +362,7 @@ login metadata"), so nothing may be added to it. A site therefore also serves
 `tenant_id` is the site's `PAPYRUS_TENANT_ID` build variable and is present only when the site has one;
 `papyrus_version` is the `@anthusai/papyrus` version the site was built with. `media_bucket` and `identity_pool_id` are the site's Amplify
 Storage bucket and Cognito identity pool, read from its own `amplify_outputs.json` and present only when the outputs name them in the shape of
-a bucket name or a pool id; `stories save-revision --images` uses them signed in. All are public and none is a credential: the tenant scopes
+a bucket name or a pool id; the commands above that still reach the bucket from this machine use them signed in (Story pictures saved with `stories save-revision-from-files --images` do not). All are public and none is a credential: the tenant scopes
 requests, it authorizes nothing; the bucket is private and is reached only by trading a signed-in token with the pool, whose role limits what
 it may write. A copy kept before a site published them is fetched again once when a command needs them. The CLI reads the file over HTTPS only, refuses redirects, caps it at 4 KiB,
 ignores fields it does not know, and treats a missing or unusable file as "unknown", never as a failure. It reads it at login

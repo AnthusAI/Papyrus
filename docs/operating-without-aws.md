@@ -37,7 +37,8 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 
 | Operation | Today | Home |
 |---|---|---|
-| Publish, unpublish, set a slug, upload story images | `papyrus system content`, `stories` | Existing CLI |
+| Publish, unpublish, set a slug | `papyrus system content`, `stories` | Existing CLI |
+| Upload story images | `stories save-revision-from-files --images`, `images` | Existing CLI, sign-in only ([Pictures](#pictures)) |
 | Re-project a site, home-page snapshot, reader snapshot | `system pages project`, `system pages write-home-page-snapshot`, `readers publish-proposals` | New CLI and server API (PPY-029a99) |
 | Automations | `papyrus procedures list\|show\|runs\|run` | Existing CLI. Signed in, it asks the site's `automationOverview` and `runAutomation`; `run --dry-run` and `runs --limit` above the site's default are refused there (PPY-544564) |
 | Markus import and export, procedure registration, reference text and corpora sync | Direct S3 from the laptop | New CLI and server API, with signed URLs |
@@ -45,6 +46,24 @@ This page is the inventory behind epic PPY-2069d6. Each operation has one home:
 | App rebuild, preview upload | `system content rebuild`, `upload-preview` | Pipeline |
 | Stuck projection lease | `aws dynamodb` | Break-glass, with a server command later |
 | Whole-site and cross-account copies | `system site copy`, `system content copy-backend` | Break-glass: they bypass the API across accounts |
+
+## Pictures
+
+Picture work runs on a person's sign-in, for operators too (Ryan, 2026-12-11; PPY-7ddedb). The site's image door admits the editors group through a sign-in token and records the client the person came through (command line, MCP or the newsroom); AWS credentials carry neither, so there is no AWS way to put a picture on a Story.
+
+| Operation | Today | Home |
+|---|---|---|
+| Bring a picture in, choose it, put it on a Story or take it off; the visual style and its examples | `papyrus images ...` | Existing CLI, sign-in only |
+| Save a Story with a folder of pictures | `papyrus stories save-revision-from-files --images DIR` | Existing CLI, sign-in only |
+
+Every `images` command and `stories save-revision-from-files` refuses the IAM lane before it reaches the site. `papyrus --auth iam images apply ...` (or the same with `PAPYRUS_GRAPHQL_AUTH=iam`) answers:
+
+```text
+forbidden: papyrus images apply is picture work, which runs on your sign-in and not with AWS credentials ...
+usage: papyrus login <site>
+```
+
+Sign in with `papyrus login <site>`, unset `PAPYRUS_GRAPHQL_AUTH`, and run the command again without `--auth iam`. Each of these commands' help says "sign-in only". The other picture writers that still use AWS (figure variants, Reference thumbnails, renditions, style example uploads from MCP) are listed in epic PPY-83bba1 and move onto the same upload slots. Executable spec: `features_backend/cli/picture-work-needs-sign-in.feature`.
 
 ## Secrets, identity, email and debugging
 

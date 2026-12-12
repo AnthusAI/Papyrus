@@ -40,12 +40,19 @@ VERBS: tuple[Verb, ...] = (
          "Save a new immutable version of a Story. --version-id is the current version-id that stories show printed; if the Story has changed since, the save is refused as a stale revision, so read the Story again and retry. --reason says why the text changed. Give the Markdown in the tool's body field rather than the command line. --front-matter replaces the YAML front matter.",
          ('papyrus stories save-revision story-1 --version-id v-3 --reason "Tighten the opening"',), positionals=(ID,), flags=REV_FLAGS, body="body"),
     Verb("stories:save-revision-from-files", "stories", "save-revision-from-files", "Write & Edit", "Save a new version of a Story from a body file and a folder of pictures.",
-         "Save a new version from the Markdown in the body (on the command line, --body-file PATH) and upload the pictures it names from the folder --images, as the newsroom editor's Insert image does: "
-         "the stored paths replace the local ones in the body, and a figure with no dark picture is refused where the site requires one. The version is saved with a measurement of its size, structure and sourcing, then checked. "
+         "Save a new version from the Markdown in the body (on the command line, --body-file PATH) with the pictures it names from the folder --images, as the newsroom editor's Insert image does. "
+         "The body's ::image lines and Markdown pictures, and the front matter's card pictures (image, cover, thumbnail and the social image, and their dark twins), that name a file in the folder are uploaded "
+         "with NAME.dark.EXT (or the file the image line names as its dark source) as the dark picture; each is checked first (at most 10 MB, a PNG, JPEG, GIF, WebP, AVIF or SVG picture, a dark picture of the same shape), and "
+         "a figure with no dark picture is refused where the site requires one. A picture the Story already holds keeps its stored path and is not uploaded again. Each new picture is put "
+         "through an upload slot, and the site then checks it, stores it under assets/<story slug>/ and saves the version with its rows in one step: all the pictures or none. "
+         "The version is saved with a measurement of its size, structure and sourcing, then checked. "
          "--version-id is the current version-id that stories show printed; a stale one is refused before anything is uploaded. --advance moves the Story to the next stage with the save; --stage names one. "
-         "Runs only with AWS credentials (papyrus --auth iam): the pictures are written to the site's storage.",
-         ('papyrus stories save-revision-from-files story-1 --version-id v-3 --reason "Add the cover" --images ./pictures',),
-         positionals=(ID,), flags=VER_FLAGS, body="body", lane=OPERATOR_WRITE),
+         "--dry-run prints one line per picture (its file, stored path and size) and uploads and saves nothing. "
+         "Your sign-in is enough. The hosted tools do not offer this command because it reads a folder on your machine; there, bring a picture in with images candidates create "
+         "and put it on the Story with images apply.",
+         ('papyrus stories save-revision-from-files story-1 --version-id v-3 --reason "Add the cover" --images ./pictures',
+          'papyrus stories save-revision-from-files story-1 --version-id v-3 --reason "Add the cover" --images ./pictures --dry-run'),
+         positionals=(ID,), flags=VER_FLAGS, body="body", sign_in_only=True),
     Verb("stories:update", "stories", "update", "Write & Edit", "Change a Story's title, blurb, slug, section or type.",
          f"Save a new version that changes only the fields given (at least one): --title, --subtitle and --blurb go in the front matter; --slug is lowercase words joined by hyphens and must be free in the section; --section is an id, slug or name; --type is the Story type. "
          f"A published Story gets a new draft: its address moves only when that draft is published. On a site that addresses its Stories by id a new slug never moves the address: the id stays, only the slug after it changes, and the old slug keeps working. {STALE}",
@@ -100,7 +107,8 @@ VERBS: tuple[Verb, ...] = (
          f"Request a person's approval to publish the Story. Nothing is published until that person approves. {VERSION_NOTE}",
          ("papyrus stories request-publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:publish", "stories", "publish", "Publish & Lifecycle", "Publish a Story’s current version under the site’s approval rules.",
-         f"Publish the current version. Where the site needs a person's approval, the approval is checked first: a command line or an agent never approves its own publish, so the answer is approval-required with the request to make (stories request-publish). "
+         f"Publish the current version. Where the site needs a person's approval, the approval is checked first: a command line or an agent never approves its own publish, so the answer is approval-required with the review request it filed. "
+         f"On every site an agent's publish of a Story that is already published (a new version or a correction) is approval-required: nothing public changes, and a person approving the request in the Notification Center publishes that version. "
          f"Use --public-correction to publish a dated correction of the previous public version, optionally with --public-evidence-url and --public-evidence-label. The data is saved at once and the pages are built in the background. {VERSION_NOTE}",
          ("papyrus stories publish story-1 --version-id v-3",), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:history-suppress", "stories", "suppress", "Publish & Lifecycle", "Withhold all snapshots preceding a dated correction.",
@@ -108,7 +116,7 @@ VERBS: tuple[Verb, ...] = (
          "Repeat the same request to check whether the edge cache has completed invalidation.",
          ("papyrus stories history suppress story-1 --correction-id <correction-id>",), positionals=(ID,), sub_noun="history"),
     Verb("stories:unpublish", "stories", "unpublish", "Publish & Lifecycle", "Take a published Story's page down.",
-         "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. --version-id is the version that is published now (stories versions list shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
+         "Take the published version's page down and have the site project the pages away; every version stays and the Story can be published again. An agent's unpublish is approval-required: a person approves the review request it files, which takes the page down. --version-id is the version that is published now (stories versions list shows it); --reason says why and is recorded. Removing a Story from the site for good is stories retire or stories delete.",
          ('papyrus stories unpublish story-1 --version-id v-3 --reason "Correction pending"',), positionals=(ID,), flags=VER_FLAGS),
     Verb("stories:page-refresh", "stories", "refresh", "Publish & Lifecycle", "Make a Story's page show its latest text now.",
          "Re-render the Story's page and the index pages that list it, then purge them from the edge cache, so an edit shows now instead of when the cache expires. More than five paths are a dry run until you repeat the command with --confirm.",
@@ -205,11 +213,15 @@ def _cell(value) -> str:
     return " ".join(str(value if value is not None else "").split())
 
 
-def _console_rows(command: str, lineage: str, version_id: str, note: str) -> list[str]:
-    """The console link of the version a command worked on, or one row saying the console address is unknown (never a guess, never a lost result)."""
+def _console_rows(command: str, result: dict, version_number: int | None = None, note: str = "") -> list[str]:
+    """The Story's newsroom link (its current version) and, when the command worked on one version, that version's link; or one row saying the console
+    address is unknown (never a guess, never a lost result). ``result`` carries ``newsroomPath``, made where the Story's row was read."""
     from ..console_links import console_row_lines, story_links
 
-    return console_row_lines("stories", command, lambda base: story_links(base, lineage, version_id, note))
+    path = result.get("newsroomPath")
+    if not path:
+        return [f"stories\t{command}\tconsole\tunavailable\tthe answer did not carry the Story's newsroom path"]
+    return console_row_lines("stories", command, lambda base: story_links(base, path, version_number, note))
 
 
 def _type_note(command: str, arguments: dict) -> list[str]:
@@ -231,7 +243,7 @@ def _follow_up_lines(result: dict) -> list[str]:
 def _create_lines(result: dict, arguments: dict) -> list[str]:
     lineage, version = result["lineageId"], result["versionId"]
     lines = [*_type_note("create", arguments), "\t".join(["stories", "create", "created", version]), "\t".join(["stories", "create", "lineage", lineage]),
-             *_console_rows("create", lineage, version, "editor page of the first version")]
+             *_console_rows("create", result)]
     reference = result.get("reference")
     if reference and reference.get("error"):
         lines.append(f"stories\tcreate\tnot attached\t{arguments.get('reference')}\t{reference['error']}")
@@ -260,8 +272,12 @@ def _move_stage_lines(result: dict, arguments: dict) -> list[str]:
 
 def _save_from_files_lines(result: dict, arguments: dict) -> list[str]:
     lineage = result["lineageId"]
-    return ["\t".join(["stories", "save-revision-from-files", lineage, f"version {result['versionNumber']}", result["versionId"]]),
-            *_console_rows("save-revision-from-files", lineage, result["versionId"], f"editor page of the version just saved (version {result['versionNumber']})"),
+    pictures = list(result.get("lines") or [])
+    if result.get("dryRun"):
+        return [*pictures, *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or []),
+                f"stories\tsave-revision-from-files\t{lineage}\tdry run: nothing was uploaded or saved"]
+    return [*pictures, "\t".join(["stories", "save-revision-from-files", lineage, f"version {result['versionNumber']}", result["versionId"]]),
+            *_console_rows("save-revision-from-files", result, result.get("versionNumber"), f"exactly the version just saved (version {result['versionNumber']}); it says when a newer version exists"),
             *(f"stories\tsave-revision-from-files\twarning\t{warning}" for warning in result.get("warnings") or []), *_follow_up_lines(result)]
 
 
@@ -282,7 +298,7 @@ def _show_lines(result: dict, arguments: dict) -> list[str]:
                                 _cell(row.get("note") or row.get("notes") or "")]))
     if result.get("scheduleNote"):
         lines.append(f"stories\tshow\tschedule\tunavailable\t{_cell(result['scheduleNote'])}")
-    lines += _console_rows("show", lineage, story["id"], f"editor page of the current version (version {story.get('versionNumber')})")
+    lines += _console_rows("show", story)
     links = story.get("links") or {}
     for reference in links.get("references") or []:
         lines.append("\t".join(["stories", "show", "reference", _cell(reference.get("referenceLineageId")), _cell(reference.get("role")), _cell(reference.get("citationKey")), _cell(reference.get("title"))]))

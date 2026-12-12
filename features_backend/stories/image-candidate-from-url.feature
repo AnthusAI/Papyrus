@@ -122,6 +122,16 @@ Feature: Bring a picture in from a web address
     When an agent runs "images candidates create --story story-1 --image-type cover-photo --url https://images.example/missing.jpg --credit 'Photo: A. Person'" on the hosted tools
     Then it is refused naming the status 404, nothing was stored and no candidate exists
 
+  Scenario Outline: A picture host that refuses the server's fetch
+    Given the picture server answers <status> at "/blocked.jpg"
+    When an agent runs "images candidates create --story story-1 --image-type cover-photo --url https://images.example/blocked.jpg --credit 'Photo: A. Person'" on the hosted tools
+    Then it is refused saying the host refused the fetch and naming "images candidates create" with "--file" and "files request", with nothing stored and no candidate
+
+    Examples:
+      | status |
+      | 429    |
+      | 403    |
+
   Scenario: No credit
     When I give an address with no --credit
     Then it is refused saying a picture from the web needs a credit, and nothing is fetched or stored

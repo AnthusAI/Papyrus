@@ -137,7 +137,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("stories", "create", STAFF, "story_create", {"title": STRING}, {"type": STRING, "section": STRING, "stage": STAGE3, "summary": STRING, "reference": STRING, "withAssignment": {"type": "boolean"}}, **_STORY_NEW),
     _command("stories", "update", STAFF, "story_update", REVISION,
              {"title": STRING, "subtitle": STRING, "blurb": STRING, "slug": SLUG, "section": STRING, "type": STRING, "reason": REASON}, **_STORY_NEW),
-    _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING, "guidance": GUIDANCE}, **_STORY_NEW),
+    _command("stories", "save-revision-from-files", STAFF, "story_save_revision_from_files", {**VERSION, "body": STRING, "reason": STRING}, {"images": STRING, "frontMatter": {"type": "string"}, "advance": {"type": "boolean"}, "stage": STRING, "dryRun": {"type": "boolean"}, "guidance": GUIDANCE}, **_STORY_NEW),
     _command("stories", "set-stage", STAFF, "story_move_stage", {**REVISION, "stage": STRING}, {"reason": REASON}, **_STORY_NEW),
     _command("stories", "steps-complete", STAFF, "story_complete_step", {**LINEAGE, "step": STRING},
              {"state": STEP_STATE, "reason": STRING, "note": STRING, "evidence": STRING, "onInstructionOf": STRING, "quote": STRING}, **_STORY_NEW),
@@ -328,6 +328,9 @@ class Verb:
     # site makes its own client when it needs one, so the old offline commands keep working with no site selected.
     local: bool = False
     # --- end PPY-9ee137 ---
+    # True: picture work, which runs on a person's sign-in and never on the AWS lane (PPY-7ddedb). The site's image door admits the editors group through a
+    # user-pool token and names the client the person signed in through; AWS credentials carry neither, so ``papyrus --auth iam`` is refused before anything runs.
+    sign_in_only: bool = False
     # --- operator and session groups (PPY-6326a5) ---
     # True: the verb runs before the checkout root guard and before any --site check (login, logout, whoami, doctor and links always did).
     before_site_checks: bool = False

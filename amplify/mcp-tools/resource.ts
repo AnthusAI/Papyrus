@@ -26,9 +26,15 @@ export function mcpBrowserOptions(env: Record<string, string | undefined>) {
   return { appsEnabled, allowedOrigins: [...new Set(origins)] };
 }
 
+/** The origin of the addresses an upload slot gives: the storage bucket's regional virtual-hosted address, the form the upload function's S3 client signs
+ *  (`amplify/functions/model-attachment-upload`). The MCP App may connect to this one host to put a picture (PPY-c08b0b, lib/mcp/apps.ts). */
+export function storageUploadOrigin(bucketName: string, region: string, urlSuffix = 'amazonaws.com'): string {
+  return `https://${bucketName}.s3.${region}.${urlSuffix}`;
+}
+
 /** The `custom.mcpTools` entry in amplify_outputs.json: plain values only. The function itself is a construct, which cannot be written as JSON. */
-export function mcpToolsOutput(tools: { functionArn: string }, env: Record<string, string | undefined>, previewDomains: string[] = []) {
-  return { functionArn: tools.functionArn, ...mcpBrowserOptions(env), ...(previewDomains.length ? { previewDomains } : {}) };
+export function mcpToolsOutput(tools: { functionArn: string }, env: Record<string, string | undefined>, uploadOrigin?: string, previewDomains: string[] = []) {
+  return { functionArn: tools.functionArn, ...mcpBrowserOptions(env), ...(uploadOrigin ? { uploadOrigin } : {}), ...(previewDomains.length ? { previewDomains } : {}) };
 }
 
 /** Only the site's compute role can hand a verified principal to this function. */

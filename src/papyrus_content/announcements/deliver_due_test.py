@@ -21,7 +21,7 @@ DRAFTED, LOCK, RELEASE = "2026-11-22T09:00:00Z", "2026-11-22T09:50:00Z", "2026-1
 WORDS = "A look at whether a system can keep a secret from itself.\n\nhttps://machines.example/s"
 PRICES = {"createPost": 0.015, "createPostWithUrl": 0.2, "deletePost": 0.01, "readPost": 0.005, "asOf": "2026-11-12"}
 ENVIRONMENT = {"PAPYRUS_AGENT_PUBLICATION_ID": "mom", "PAPYRUS_AWS_ACCOUNT_ID": "123456789012", "AWS_REGION": "us-east-1",
-               "PAPYRUS_AGENT_TENANT_ID": "alpha", "PAPYRUS_SITE_BUCKET": "site-bucket"}
+               "PAPYRUS_TENANT_ID": "alpha", "PAPYRUS_SITE_BUCKET": "site-bucket"}
 ENDPOINT = "https://abcdefghijklmnopqrstuvwxyz.appsync-api.us-east-1.amazonaws.com/graphql"
 
 

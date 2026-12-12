@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "99d724a1-d7a1-454f-966e-1422254553c1",
+  "issue_id": "PPY-ab001dcb-353d-4aab-948f-b48171735be7",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T06:52:55.837Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "M5: Turn trend packs into cited reporting leads",
+        "to": "Milestones 1 and 5: Editors and agents see and act on trends"
+      },
+      "description": {
+        "from": "Outcome: A reporting agent reads the latest completed private pack, sees evidence and comparable movement within the sample, and returns concise leads for an editor. This is a separate editorial consumer, not the Knowledge Run's taxonomy consumer and not the existing public-map-based Cited Trends flow. Reuse the newsroom's idea evidence and duplicate checks where useful (PPY-2e9064) instead of another story pipeline. Compare with existing reporting; propose a new angle or a targeted update when earned. When evidence is thin, say so or return no lead. Include source links and explain the movement without suggesting sample interest equals a measured population trend.\n\nDone when a manually triggered, read-only Machines on Machines pilot can show a source-backed reporting opportunity or a justified no-lead result. Review one ordinary and one no-signal case before enabling unattended operation. Pilot does not auto-file or publish Stories, change editorial Sections or Concepts, or send any social announcement. Agree separately whether approved later runs may file Ideas.",
+        "to": "Outcome: an editor, or an agent with only the MCP App, can read the themes the newsroom's own signals already find (milestone 1), and later gets cited Ideas from the kept-fresh topic analyses (milestone 5). Plan of record and reasoning: PPY-2bb2a9.\n\nMilestone 1 comes first because every trend verb today is CLI-only, and a week of reading the existing context packs (five signals, including clusters of recent accepted References, src/papyrus_content/ideas/context_packs.py) shows what the topic analyses must add.\n\nA lead is an Idea: an Item at the idea stage, through the existing dedupe, point check and gate, with one soft review request per run. No separate lead record and no second story pipeline.\n\nStories: PPY-92e946 (milestone 1), PPY-26ba0c (milestone 5).\n\nHow Ryan sees it: milestone 1, ask Claude through the Machines on Machines connector what themes are in today's packs. Milestone 5, a dry run to read, then cards marked \"Generated\" in the Idea column of the Stories board.\n\nDone when both stories are closed with live proof on Machines on Machines."
+      }
+    }
+  }
+}

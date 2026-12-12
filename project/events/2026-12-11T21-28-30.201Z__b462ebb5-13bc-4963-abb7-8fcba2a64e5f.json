@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b462ebb5-13bc-4963-abb7-8fcba2a64e5f",
+  "issue_id": "PPY-6f53c110-598d-4f4f-90c6-6fa38e936826",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T21:28:30.201Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "stories fire-triggers lists every Automation row instead of reading through an index",
+    "description": "Seen 2026-12-11 running papyrus stories fire-triggers on Distinctive: the request meter warned 'unbounded list of every Automation row by process:papyrus, outside a named sweep' (Automation.ListAutomations x2, Items.ListItemsByLineageAndVersion x2). Finding the stage automations for a Story's stage should read through an index (by trigger kind and stage), per the indexes-over-scans rule, not list every automation. Acceptance: fire-triggers makes no unbounded Automation list; a test asserts the request meter records none.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

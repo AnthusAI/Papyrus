@@ -33,10 +33,38 @@
       "text": "**Decision (Ryan, 2026-12-11):** the preview is drawn by the existing page publisher (content-actions), not by the tools function. The tools function invokes content-actions for a new read-only operation that renders one saved Story version to article markup through the projector's own single-Story render, taking no projection lease and writing nothing to S3. **Why:** one drawing path and one copy of the site's templates, hooks and styles; the tools function stays small and inside its env budget. Rejected: bundling site files, projector env and a bucket read into the tools function (a second copy of the site files, bigger bundle, more env).",
       "created_at": "2026-12-11T20:26:42.299073Z",
       "comment_type": "default"
+    },
+    {
+      "id": "18cbe3e3-96f5-45c9-93cf-35a0fd3383b0",
+      "author": "home",
+      "text": "Render op working (3:46 PM Eastern, 2026-12-11). Design note: the preview is a read-only operation 'preview' of the existing storyCommand table (story_operations.py), which content-actions already serves to signed-in staff. The tools function reaches it with the editor's own token through StaffReads.story_preview_show, the same way every other stories write reaches content-actions, so no new invoke grant or env var is needed and the command line uses the same route (it cannot invoke a Lambda). The operation draws the saved version through the standard projector's own single-Story build (item_article, split out of the build that writes the public page, so templates, hooks and stylesheets are shared), over a store that refuses writes (ReadOnlyPageWriter), with no projection lease, no item state and no invalidation. Tests: projection/draft_preview_test.py (7) and story_preview_show_test.py (7) pass. View, Gherkin, docs and screenshots still to do.",
+      "created_at": "2026-12-11T20:46:00.937032Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "3d143caf-b764-483c-8f8a-876be2be0a4b",
+      "author": "home",
+      "text": "PR opened (4:02 PM Eastern, 2026-12-11): https://github.com/AnthusAI/Papyrus/pull/2530 (branch feature/PPY-42cd42-draft-preview, not merged). Built: stories preview show [--version N] and --full; the preview view (lib/mcp/views/preview.ts) with sanitizing and a CSP of the site origin plus the picture preview host only; hint stories.preview.after-save on save-revision; skill lines; both Gherkin files (features_backend/mcp/story-preview.feature, features/mcp-app-preview.feature in the mcpCards profile); docs in mcp.md and story-procedure.md. One change from the brief, flagged in the PR: the render is a read-only 'preview' operation of the existing storyCommand table instead of a direct Lambda invoke, because the command line needs the same route and cannot invoke a Lambda; no new invoke grant, tools function env +57 bytes (PAPYRUS_CONSOLE_URL, 1,028 bytes in all), content-actions env unchanged at 2,347. Screenshots of the layout (light/dark, 700 px and 380 px, cover picture) are ready for Ryan before any release; the papyrus-web page and the trial in Claude on one site are still to do.",
+      "created_at": "2026-12-11T21:02:41.111415Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "f4aca87f-4682-4ca4-96a5-4b44a50260ea",
+      "author": "home",
+      "text": "PR #2530 open, CI green. Screenshots shown to Ryan 2026-12-11 (test site's plain stylesheet). Proposed before release: drop the page-action buttons (View/Copy as Markdown) from the preview since they do nothing there, close the gap above the headline, and take one shot drawn with Machines on Machines' own stylesheet. Render route as built: a read-only 'preview' operation on content-actions' existing storyCommand route (staff token), not a direct Lambda invoke, so the CLI's --full uses the same path; the publisher still does the drawing per Ryan's decision.",
+      "created_at": "2026-12-11T22:21:23.725248Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8b9ecc32-6491-449e-8319-2415c567a266",
+      "author": "home",
+      "text": "Ryan 2026-12-11: MoM-styled screenshots reviewed. Decision: Papyrus gives site hooks a 'this is a preview' signal set only on the draft render, and Machines on Machines' article_actions hook leaves its Markdown/X/Reddit/Share icons out when it is set (public page unchanged). Why: those icons are drawn by the site's own hook, so the engine cannot remove them and must not reach into site markup; one documented signal lets each site decide. Also: the view spans full width with the site's article column inside, and the gap above the headline closes. New shots go to Ryan before release.",
+      "created_at": "2026-12-11T22:55:01.499664Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:22:58.780543Z",
-  "updated_at": "2026-12-11T20:26:42.299625Z",
+  "updated_at": "2026-12-11T22:55:01.500700Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

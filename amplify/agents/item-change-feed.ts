@@ -55,6 +55,11 @@ export type ItemChangeFeedSource = {
   bucketArn: string;
   /** The NAME of the SSM parameter the runs this feed wakes read their model key from (`agents.openAiKeyParameter`; see `model-key.ts`). Unset: the wakes carry none. */
   openAiKeyParameter?: string;
+  /**
+   * The content-actions function, on a site that serves draft previews (`urls.draftPreviews`, docs/story-public-ids.md): the feed asks it, with one asynchronous
+   * invocation, to build a changed Story's draft page (`papyrus_content.projection.draft_trigger`). Unset: the feed asks nothing.
+   */
+  draftPreviewFunction?: { name: string; arn: string };
 };
 
 /**
@@ -119,6 +124,10 @@ export function itemChangeFeedPiece(brandId: string, source: ItemChangeFeedSourc
       );
       allowWakeSending(feed, brandId);
       allowFollowUpTimers(feed, brandId);
+      if (source.draftPreviewFunction) {
+        feed.addEnvironment("PAPYRUS_DRAFT_PREVIEW_FUNCTION", source.draftPreviewFunction.name);
+        feed.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["lambda:InvokeFunction"], resources: [source.draftPreviewFunction.arn] }));
+      }
       feed.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
       feed.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);
       feed.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: STREAM_READ_ACTIONS, resources: [source.streamArn] }));

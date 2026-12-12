@@ -14,7 +14,7 @@ assert.equal(readerPublication(undefined), ''); assert.equal(readerPublication('
 
 assert.deepEqual(mcpBrowserOptions({}), { appsEnabled: false, allowedOrigins: [] });
 // The draft preview's places to load from travel in the deployment output, never in a function's environment (the tools function holds no site files and reaches the projector through the site).
-assert.deepEqual(mcpToolsOutput({ functionArn: 'arn' }, {}, ['https://news.example', 'https://bucket.s3.us-east-1.amazonaws.com']).previewDomains, ['https://news.example', 'https://bucket.s3.us-east-1.amazonaws.com']);
+assert.deepEqual(mcpToolsOutput({ functionArn: 'arn' }, {}, undefined, ['https://news.example', 'https://bucket.s3.us-east-1.amazonaws.com']).previewDomains, ['https://news.example', 'https://bucket.s3.us-east-1.amazonaws.com']);
 assert.equal('previewDomains' in mcpToolsOutput({ functionArn: 'arn' }, {}), false);
 assert.deepEqual(mcpBrowserOptions({ PAPYRUS_MCP_APPS: 'true', PAPYRUS_MCP_ALLOWED_ORIGINS: 'https://one.example,https://two.example' }).allowedOrigins, ['https://one.example', 'https://two.example']);
 for (const bad of ['*', 'http://one.example', 'https://one.example/path']) assert.throws(() => mcpBrowserOptions({ PAPYRUS_MCP_ALLOWED_ORIGINS: bad }));

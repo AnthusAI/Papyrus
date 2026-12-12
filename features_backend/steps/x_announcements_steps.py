@@ -43,6 +43,30 @@ class LogCapture(logging.Handler):
         self.lines.append(record.getMessage())
 
 
+class AtomicTable:
+    """A moto table whose writes are atomic per call, as DynamoDB's are.
+
+    DynamoDB evaluates a conditional write and applies it as one step. moto checks the condition and then writes with
+    nothing between them, so on a busy machine two threads both pass the check of the refresh lease. This wrapper holds
+    one lock around every call, which gives the in-memory table the guarantee the real one has; the lease code under
+    test is unchanged.
+    """
+
+    def __init__(self, table) -> None:
+        self._table = table
+        self._lock = threading.RLock()
+
+    def __getattr__(self, name):
+        method = getattr(self._table, name)
+        if not callable(method):
+            return method
+
+        def atomic(*args, **kwargs):
+            with self._lock:
+                return method(*args, **kwargs)
+        return atomic
+
+
 def world(context):
     return context
 
@@ -67,7 +91,7 @@ def build_world(context, site):
         site_id=site,
         endpoints=XEndpoints(authorize_url="https://x.example/i/oauth2/authorize", token_url=f"{context.x.base}/2/oauth2/token",
                              revoke_url=f"{context.x.base}/2/oauth2/revoke", api_base=context.x.base),
-        parameters=SsmParameters(context.ssm), connection=DynamoConnection(ddb.Table("connection"), context.clock),
+        parameters=SsmParameters(context.ssm), connection=DynamoConnection(AtomicTable(ddb.Table("connection")), context.clock),
         pauses=context.settings, lease_seconds=30, clock=context.clock,
     )
     context.answers = []

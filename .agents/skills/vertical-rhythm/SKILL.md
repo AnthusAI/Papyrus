@@ -1,3 +1,8 @@
+---
+name: vertical-rhythm
+description: Fix Papyrus newsroom UI surfaces that look off-grid against the rhythm overlay, especially after typography, control or spacing changes. Layout alignment only; no behaviour changes.
+---
+
 # Vertical Rhythm Skill (Newsroom)
 
 Use this skill when a Papyrus Newsroom UI surface looks visually "off-grid"

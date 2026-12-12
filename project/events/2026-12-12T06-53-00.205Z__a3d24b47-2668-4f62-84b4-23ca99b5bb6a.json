@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "a3d24b47-2668-4f62-84b4-23ca99b5bb6a",
+  "issue_id": "PPY-6b59c42f-bdf9-409b-86cb-83ef2c923e23",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T06:53:00.205Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Being written.",
+        "to": "Milestone 4 of PPY-2bb2a9. Blocked by PPY-d702f5. Not a blocker for the refresh.\n\nWhen a person pastes or uploads the text of a page the machine could not read, `correctReferenceCapture` stores the text, sets `captureState` to `full` and marks the summary stale, and nothing re-runs (docs/reference-curation-pipeline.md, section 4a). The summary and the vector stay old until someone runs `papyrus references curate` by hand, so an accepted Reference is modeled from an old summary, or left out as having a stale vector.\n\nScope:\n- The Reference change feed (amplify/agents/change-feeds.ts, src/papyrus_content/change_feeds.py) gains a `captured` change: `captureState` changed to a value with text by a person's or an agent's capture.\n- That change wakes the existing `papyrus.reference.curate` procedure (src/papyrus_content/data/procedures/reference_curation.tac) once for that Reference. It summarizes the person's text and never recaptures over it.\n- The new summary's vector follows through PPY-d702f5.\n- The wake key is the Reference, its version and the text's hash, so a repeat delivery starts nothing twice.\n\nAcceptance criteria:\n- On Machines on Machines, pasting text into an accepted Reference leads to a fresh summary and vector with no command run by hand.\n- A capture by the machine's own enrichment does not start a second summary.\n\n```gherkin\nFeature: A pasted text is summarized on change\n\n  Scenario: A person's capture refreshes the summary and the vector\n    Given an accepted Reference with no captured text\n    When an editor pastes its text\n    Then the curation procedure is woken once for that Reference\n    And its summary is written from the pasted text\n    And the new summary's vector replaces the old one\n\n  Scenario: The person's text is never recaptured\n    When the procedure runs after a paste\n    Then the stored text is still the pasted text\n\n  Scenario: A stream record delivered twice starts one run\n    When the same capture change is delivered twice\n    Then one run summarizes the Reference\n```"
+      }
+    }
+  }
+}

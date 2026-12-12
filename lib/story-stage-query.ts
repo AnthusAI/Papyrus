@@ -20,7 +20,7 @@ export type StageQueryFetch = (request: { query: string; field: string; variable
 
 export const STORY_STAGE_PAGE_LIMIT = 25;
 
-const STAGE_ROW_FIELDS = `id lineageId versionNumber stage type status title headline deck metadata slug section updatedAt versionCreatedBy starRating versionState ${SCHEDULE_ROW_FIELDS}`;
+const STAGE_ROW_FIELDS = `id lineageId language languageGroupId versionNumber stage type status title headline deck metadata slug section updatedAt versionCreatedBy starRating versionState ${SCHEDULE_ROW_FIELDS}`;
 
 const STAGE_INDEX = {
   head: { field: "listItemsByHeadStageAndUpdatedAt", key: "headStageKey", name: "ListItemsByHeadStageAndUpdatedAt" },

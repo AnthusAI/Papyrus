@@ -33,7 +33,7 @@ DEFAULTS = {
     "correction": "Correction", "public_metadata_changed": "Story details updated", "withdrawal": "Withdrawal",
     "before": "Before", "after": "After", "version": "Version {number}", "updated": "Updated {date}",
     "headlineImageUpdated": "Headline image updated", "imageUpdated": "Image updated", "imageUploader": "Image uploaded by {actor}",
-    "headlineImageUploader": "Headline image uploaded by {actor}",
+    "headlineImageUploader": "Headline image uploaded by {actor}", "noHeadlineImage": "No headline image.",
     "currentVersion": "This is published version {number}.",
     "coverage": "Detailed change tracking began {date}. Earlier revisions are outside this timeline.", "withheld": "Historical material withheld.",
     "unavailable": "Historical picture unavailable.",
@@ -45,9 +45,10 @@ DEFAULTS = {
 
 IMAGE_LABELS = {
     "es": {"headlineImageUpdated": "Imagen de portada actualizada", "imageUpdated": "Imagen actualizada",
-           "headlineImageUploader": "Imagen de portada subida por {actor}", "imageUploader": "Imagen subida por {actor}"},
+           "headlineImageUploader": "Imagen de portada subida por {actor}", "imageUploader": "Imagen subida por {actor}",
+           "noHeadlineImage": "Sin imagen de portada."},
     "zh": {"headlineImageUpdated": "头图已更新", "imageUpdated": "图片已更新",
-           "headlineImageUploader": "头图上传者：{actor}", "imageUploader": "图片上传者：{actor}"},
+           "headlineImageUploader": "头图上传者：{actor}", "imageUploader": "图片上传者：{actor}", "noHeadlineImage": "无头图。"},
 }
 
 
@@ -121,7 +122,9 @@ class HistoricalImages:
         return f'<figure>{picture}' + (f'<figcaption>{caption}</figcaption>' if caption else "") + "</figure>"
 
 
-def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str, *, image_text=None, approval_label: str = "Approved by {name}") -> list[str]:
+def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str, *, image_text=None, approval_label: str = "Approved by {name}",
+                     no_cover: str = "") -> list[str]:
+    """``no_cover`` is said where the headline picture stands when this version has none (the other side of the comparison has one)."""
     images = HistoricalImages(version, unavailable, image_text)
     def render_part(source):
         return render_fragment_text(source, convert=convert, images=images.pipeline, image_builder=images,
@@ -164,6 +167,8 @@ def _snapshot_blocks(version: SpimeVersion, convert: Callable, unavailable: str,
         approval = approval_label.format(name=version.cover_approval) if version.cover_approval else ""
         result.append(images.render(ImageRequest(src=version.cover_src, src_dark=version.cover_dark_src or None, credit=credit),
                                     depth=0, approval=approval))
+    elif no_cover:
+        result.append(f'<p class="spime-no-image">{esc(no_cover)}</p>')
     result.extend(etree.tostring(node, encoding="unicode", method="html", with_tail=False) for node in root)
     return result
 
@@ -188,7 +193,7 @@ class SpimePresentation:
         if value:
             return value
         language = self.language.split("-")[0]
-        if key in {"headlineImageUpdated", "imageUpdated", "headlineImageUploader", "imageUploader"}:
+        if key in {"headlineImageUpdated", "imageUpdated", "headlineImageUploader", "imageUploader", "noHeadlineImage"}:
             return IMAGE_LABELS.get(language, DEFAULTS)[key]
         if language and language != "en":
             raise ValueError(f"Missing spime.{key} in the {self.language} site's interface strings")
@@ -205,9 +210,9 @@ class SpimePresentation:
         return f'<span class="spime-updated">{esc(self.label("updated")).format(date=time)}</span>'
 
     def comparison(self, event: PublicEvent) -> str:
-        def comparison_blocks(version: SpimeVersion) -> list[str]:
+        def comparison_blocks(version: SpimeVersion, no_cover: str = "") -> list[str]:
             approval_label = self.label("approval") if version.cover_approval else ""
-            return _snapshot_blocks(version, self.convert, self.label("unavailable"), approval_label=approval_label)
+            return _snapshot_blocks(version, self.convert, self.label("unavailable"), approval_label=approval_label, no_cover=no_cover)
 
         if event.withheld:
             return f'<p>{esc(self.label("withheld"))}</p>'
@@ -226,7 +231,9 @@ class SpimePresentation:
             if event.kind == "public_metadata_changed":
                 return f'<p>{esc(self.label("comparisonUnavailable"))}</p>'
             return f'<p>{esc(self.label("unavailableVersion"))}</p>' if event.kind in {"revision_published", "correction", "revision_saved"} else ""
-        sides = [comparison_blocks(version) for version in (event.before, event.after)]
+        # A headline picture added or removed: the side without one says so, rather than showing nothing.
+        no_cover = self.label("noHeadlineImage") if bool(event.before.cover_src) != bool(event.after.cover_src) else ""
+        sides = [comparison_blocks(version, no_cover) for version in (event.before, event.after)]
         for field in ("byline", "section", "tags"):
             previous, following = getattr(event.before, field), getattr(event.after, field)
             if previous is None or following is None or previous == following:

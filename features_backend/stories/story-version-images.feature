@@ -1,27 +1,29 @@
-Feature: Saving a story version with the pictures its text uses
-  An agent or editor writes a story as a text file next to the picture files it uses. "papyrus stories save-revision
-  --images <folder>" uploads every picture the text points at, exactly as the newsroom editor's "Insert image" would:
-  one media row per picture on the new version, and one stored file per picture under assets/<story slug>/. The text
-  is then saved with each picture's address rewritten to the stored one. Both ::image{src="..."} lines and Markdown
+Feature: Saving a story version with the pictures its text uses, signed in
+  An agent or editor writes a story as a text file next to the picture files it uses. "papyrus stories save-revision-from-files
+  --images <folder>" saves the next version with every picture the text points at, exactly as the newsroom editor's "Insert image"
+  would: one media row per picture on the new version, and one stored file per picture under assets/<story slug>/. The text
+  is saved with each picture's address rewritten to the stored one. Both ::image{src="..."} lines and Markdown
   ![...](...) pictures count when the address is a relative path found inside the folder; web addresses and pictures
   the folder does not hold are left alone. A picture named like another with ".dark" before the extension
-  (figure.png and figure.dark.png), or one named by srcDark, is the dark-mode version: it is uploaded too and the
-  ::image line gets an explicit srcDark. Every file is checked before anything is written: at most 10 MB, a PNG, JPEG,
+  (figure.png and figure.dark.png), or one named by srcDark, is the dark-mode version: it is stored too and the
+  ::image line gets an explicit srcDark. Every file is checked before anything is uploaded: at most 10 MB, a PNG, JPEG,
   GIF, WebP, AVIF or SVG picture, and a dark version with the same proportions as its light version (within 0.5%).
-  A rejection names the file and nothing is saved. "--dry-run" prints what would be uploaded (file, media id, stored
-  path, size and dark pairing) and writes nothing at all. Running the same command again does not add media rows or
-  stored files twice: a picture already stored for the story keeps its exact path, even if the story's address has since
-  changed, and a name holding different content is numbered (-2), never overwritten. The pictures named by the front
-  matter (image, cover, ogImage, thumbnail and their Night counterparts) follow the body: a bare file name from the
-  folder is uploaded and replaced by its stored path, and a stored path that the body's pictures have since been
-  numbered away from (chart.png became chart-2.png) is moved to the new path, so the card and the social image name
-  the file that was just uploaded and published, never an older one. Web addresses and renditions are left alone.
-  Pictures never move when the story
-  is published or given a real address; a story with only a generated draft address uses it, as the editor does. The command runs only with AWS credentials (papyrus --auth iam), because the pictures are written to the
-  site's storage.
+  A rejection names the file and nothing is uploaded or saved. "--dry-run" prints what would be stored (file, media id, stored
+  path, size and dark pairing) and asks for nothing. Running the same command again does not upload, store or add rows twice:
+  a picture already stored for the story keeps its exact path, even if the story's address has since changed, and a name
+  holding different content is numbered (-2), never overwritten. The pictures named by the front matter (image, cover,
+  ogImage, thumbnail and their Night counterparts) follow the body: a bare file name from the folder is stored and replaced by
+  its stored path, and a stored path that the body's pictures have since been numbered away from (chart.png became chart-2.png)
+  is moved to the new path, so the card and the social image name the file that was just stored, never an older one. Web
+  addresses and renditions are left alone. Pictures never move when the story is published or given a real address; a story
+  with only a generated draft address uses it, as the editor does.
+  The command needs only the person's sign-in. Each new picture goes to the site through an upload slot; the site's image
+  function checks it from the stored bytes, stores it, and saves the version with its rows in one transaction, so a save
+  stores all of its pictures or none. The hosted tools do not offer the command, because it reads a folder.
 
   Background:
-    Given a story "hello" with a first draft
+    Given I am signed in to the site as an editor, with no AWS credentials
+    And a story "hello" with a first draft
     And a folder of pictures
 
   Scenario: A picture and its dark version are uploaded and the text points at the stored paths
@@ -122,15 +124,6 @@ Feature: Saving a story version with the pictures its text uses
     Then the saved text points at "assets/hello/chart-2.png" with no srcDark
     And the stored files are "media/assets/hello/chart.png" and "media/assets/hello/chart-2.png"
 
-  Scenario: An operator using AWS credentials uploads with them
-    Given the CLI uses the IAM lane
-    And the folder holds "chart.png" at 800 by 400 pixels
-    And the new text is an image line for "chart.png"
-    When the story is saved with the folder of pictures
-    Then the save succeeds
-    And the upload used the operator's AWS credentials
-    And no identity-pool credentials were requested
-
   Scenario: A card picture named by a bare file name in the front matter is uploaded and points at the stored path
     Given the folder holds "chart.png" at 800 by 400 pixels and "cover.png" at 800 by 450 pixels
     And the new text is an image line for "chart.png"
@@ -156,7 +149,8 @@ Feature: Saving a story version with the pictures its text uses
     And the new text is an image line for "chart.png"
     And the front matter names the card picture "/assets/responsive/assets/hello/chart-1024.png"
     When the story is saved with the folder of pictures
-    Then the saved front matter has the card picture "/assets/responsive/assets/hello/chart-1024.png"
+    Then the save succeeds
+    And the saved front matter has the card picture "/assets/responsive/assets/hello/chart-1024.png"
 
   Scenario: A card picture with a leading slash keeps it
     Given the folder holds "chart.png" at 800 by 400 pixels
@@ -166,3 +160,48 @@ Feature: Saving a story version with the pictures its text uses
     And the picture "chart.png" is replaced by a different one at 600 by 300 pixels
     And the story is saved again with the same text and the same folder
     Then the saved front matter has the card picture "/assets/hello/chart-2.png"
+
+  Scenario: The folder command works with sign-in only
+    Given the folder holds cover.png, cover.dark.png, chart.png and chart.figure.json
+    And the draft's front matter says "image: cover.png" and "imageDark: cover.dark.png" and its body has an image line for "chart.png"
+    When the story is saved with the folder of pictures
+    Then the command is not refused as an operator command
+    And one new version exists whose text names the stored paths
+    And it has a MediaAsset row for "cover.png", "cover.dark.png" and "chart.png"
+    And the version's actor is me, via cli
+
+  Scenario: A figure with no dark picture where the site requires one
+    Given the folder holds cover.png, cover.dark.png, chart.png and chart.figure.json
+    And the draft's front matter says "image: cover.png" and "imageDark: cover.dark.png" and its body has an image line for "chart.png"
+    And this site requires a dark picture for every figure
+    When the story is saved with the folder of pictures
+    Then the save is refused naming "chart.png" and nothing was uploaded or saved
+
+  Scenario: One bad file stops everything
+    Given the folder holds cover.png, cover.dark.png, chart.png and chart.figure.json
+    And the draft's front matter says "image: cover.png" and "imageDark: cover.dark.png" and its body has an image line for "chart.png"
+    And "chart.png" is larger than the limit
+    When the story is saved with the folder of pictures
+    Then the save is refused naming "chart.png" and no version exists
+
+  Scenario: A stale version id
+    Given the folder holds "chart.png" at 800 by 400 pixels
+    And the new text is an image line for "chart.png"
+    When I save with a version id that is no longer current
+    Then it is refused as stale and no version or MediaAsset row exists
+
+  Scenario: Running it again
+    Given the folder holds "chart.png" at 800 by 400 pixels
+    And the new text is an image line for "chart.png"
+    When I run the same command twice
+    Then the second version names the same stored paths and no file was uploaded again
+
+  Scenario: Dry run
+    Given the folder holds "chart.png" at 800 by 400 pixels
+    And the new text is an image line for "chart.png"
+    When I save with --dry-run
+    Then one line per picture is printed and no slot was asked for
+
+  Scenario: The help no longer asks for AWS
+    When I run "papyrus stories save-revision-from-files --help"
+    Then the text does not contain "AWS" or "--auth iam"

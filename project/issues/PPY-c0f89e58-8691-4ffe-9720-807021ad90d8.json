@@ -33,10 +33,17 @@
       "text": "Merged to develop via #2482. images apply/unapply run in the image function for every caller; the tools function holds no storage write. Unblocks the PPY-1f0013 contact sheet.",
       "created_at": "2026-12-11T12:25:27.937403Z",
       "comment_type": "default"
+    },
+    {
+      "id": "fbdd5709-a532-4b89-866a-04ec1395b184",
+      "author": "home",
+      "text": "Live verification 2026-12-11 on Machines on Machines (CLI 6.12.0, sign-in only, AWS_PROFILE unset, agent provenance, throwaway draft): this command failed live because the image function had no tenant (PPY-5a22d9). Fix merged in PR #2523, not released. Re-verify on MoM after the next release; the code of this story is otherwise as specified and its specs pass.",
+      "created_at": "2026-12-11T22:44:54.299532Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T09:40:40.816240Z",
-  "updated_at": "2026-12-11T12:25:28.523247Z",
+  "updated_at": "2026-12-11T22:44:54.299879Z",
   "closed_at": "2026-12-11T12:25:28.522808Z",
   "right_now_summary": null,
   "right_now_updated_at": null,

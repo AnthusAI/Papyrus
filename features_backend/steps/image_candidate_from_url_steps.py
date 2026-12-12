@@ -335,6 +335,11 @@ def serves_kind(context, kind, path):
     world.server.routes[path] = answer(200, content_type, body)
 
 
+@given('the picture server answers {status:d} at "{path}"')
+def answers_status(context, status, path):
+    _world(context).server.routes[path] = answer(status, "text/plain", b"Please respect our User-Agent policy.")
+
+
 @given('the picture server does not answer at "{path}"')
 def does_not_answer(context, path):
     world = _world(context)
@@ -529,6 +534,14 @@ def refused_naming(context, reason):
     assert not stored_pictures(world) and not [row for row in world.backend.document_attachments if row.get("role") == "image_candidate_file"]
     assert not candidates(world) and not world.backend.media_assets
     assert world.door_answers and world.door_answers[-1]["error"]["code"] == "invalid_input", world.door_answers
+
+
+@then('it is refused saying the host refused the fetch and naming "{command}" with "{file_flag}" and "{request}", with nothing stored and no candidate')
+def host_refused(context, command, file_flag, request):
+    world = _world(context)
+    text = refusal_text(world)
+    assert not world.answer["ok"] and "host refused the server's fetch" in text and command in text and file_flag in text and request in text, world.answer
+    assert not stored_pictures(world) and not candidates(world) and not world.backend.media_assets
 
 
 @then("it is refused saying a picture from the web needs a credit, and nothing is fetched or stored")

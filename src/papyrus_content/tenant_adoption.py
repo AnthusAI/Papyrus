@@ -139,16 +139,22 @@ def plan_record_adoption(model_name: str, tenant_id: str, rows: list[dict[str, A
     return plan
 
 
-def plan_tenant_adoption(client, tenant_id: str) -> AdoptionPlan:
+def plan_tenant_adoption(client, tenant_id: str, models: list[str] | None = None) -> AdoptionPlan:
+    """``models`` limits the adoption to those models (``--models MediaAsset``): a backend whose other models hold rows that must stay without a
+    tenant (Machines on Machines keeps 1,376 such Items) can adopt only the rows a version saved without one, PPY-716252."""
     validate_tenant_id(tenant_id)
-    models = []
-    for model_name in ADOPTION_MODEL_ORDER:
+    unknown = [name for name in models or () if name not in ADOPTION_MODEL_ORDER]
+    if unknown:
+        raise ValueError(f"{', '.join(unknown)} cannot be adopted by this command. It covers: {', '.join(ADOPTION_MODEL_ORDER)}.")
+    chosen = models or ADOPTION_MODEL_ORDER
+    planned = []
+    for model_name in (name for name in ADOPTION_MODEL_ORDER if name in chosen):
         rows = [row for row in client.list_records(model_name) if isinstance(row.get("id"), str)]
         if model_name == "NewsroomSection":
-            models.append(plan_section_adoption(tenant_id, rows))
+            planned.append(plan_section_adoption(tenant_id, rows))
         else:
-            models.append(plan_record_adoption(model_name, tenant_id, rows))
-    return AdoptionPlan(tenant_id, models)
+            planned.append(plan_record_adoption(model_name, tenant_id, rows))
+    return AdoptionPlan(tenant_id, planned)
 
 
 def apply_tenant_adoption(client, plan: AdoptionPlan) -> dict[str, int]:

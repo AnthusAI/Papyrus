@@ -39,6 +39,8 @@ class StaffStoryCommands:
         result = call_story_operation(self.client, operation, {key: value for key, value in arguments.items() if value is not None})
         if result.get("ok") is False:
             error = (result.get("errors") or [{}])[0]
+            if error.get("code") in ("approval-required", "approval-rejected") and isinstance(result.get("details"), dict):
+                raise _tools().ApprovalRequired(error["code"], _remote(error.get("message"), "A person must approve this."), result["details"])
             raise getattr(_tools(), _STORY_ERROR_CLASSES.get(error.get("code"), "InvalidArgument"))(_remote(error.get("message"), "The site refused the request."))
         return result
 
@@ -95,10 +97,12 @@ class StaffStoryCommands:
     def story_localizations(self, principal, *, lineageId) -> dict:
         return self._story_operation(principal, "list_localizations", {"lineageId": lineageId})
 
-    def story_save_revision_from_files(self, principal, *, lineageId, expectedCurrentVersionId, body, reason, images=None, frontMatter=None, advance=False, stage=None) -> dict:
-        from .story_commands import save_version
+    def story_save_revision_from_files(self, principal, *, lineageId, expectedCurrentVersionId, body, reason, images=None, frontMatter=None, advance=False, stage=None,
+                                       dryRun=False) -> dict:
+        from .story_folder_save import save_from_folder
 
-        return save_version(self.client, lineageId, expected=expectedCurrentVersionId, body=body, reason=reason, images=images, front_matter=frontMatter, advance=advance, stage=stage)
+        return save_from_folder(self, principal, lineageId, expected=expectedCurrentVersionId, body=body, reason=reason, images=images, front_matter=frontMatter,
+                                advance=bool(advance), stage=stage, dry_run=bool(dryRun))
 
     # --- Checklist & Links ---------------------------------------------------------------------------------------------------------------------
     def story_complete_step(self, principal, *, lineageId, step, state="done", reason=None, note=None, evidence=None, onInstructionOf=None, quote=None) -> dict:

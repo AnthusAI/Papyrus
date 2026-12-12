@@ -3,17 +3,39 @@
   "title": "Abandoned picture upload slots leave a catalog row that nothing removes",
   "description": "From #2479 (PPY-99b0d1): asking for an upload slot writes a small private catalog Item row (a storage path, no bytes) because the upload function accepts a file only for an Item that exists. If the person never uploads, nothing removes the row: Item has no TTL attribute. A failed check already deletes the file and marks the attachment deleted. Fix needs either a TTL on the slot row (schema change, release-order plan) or removal when the slot is used or expires, decided with the image epic. No sweep that scans the table (indexes over scans).",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-83bba153-8156-4750-a80b-c1422a709877",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a6e8bc83-b223-4b82-8700-9c55226150b0",
+      "author": "home",
+      "text": "Checked 2026-12-11 against develop: still open. Each images uploads create (and each --file in candidates create) writes a private Item row through PictureUploads._attachment / store.reserve_file; nothing removes it if the bytes never arrive, and Item has no TTL attribute. It happens in practice: a wrong --image-type is refused only after both slots were taken (seen live on MoM). Left: (1) check imageType and the target before asking for any slot (staff_visuals.image_add_candidate calls _put_picture_file first); (2) a TTL attribute on the slot row, set when the slot is issued and cleared when the upload completes (schema change on Item: needs the release-order plan in docs/releasing.md and Ryan's go-ahead because it touches the Item model). No sweep that scans the table.",
+      "created_at": "2026-12-11T22:45:15.535618Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "1d0de334-dc4c-448f-ac0a-fbd54392a481",
+      "author": "home",
+      "text": "Ryan 2026-12-11, answering 'Defaults': (a) check the image type before any upload slot is taken; (b) a temporary upload slot expires, with the small change to the Item model that holds the slot's expiry (approved). Built: images uploads create takes --image-type (and --for-figure) and checks it before issuing an address, and candidates create --file passes it, so a wrong type takes no slot. Item gains expiresAt (epoch seconds) and the Item table gets DynamoDB time to live on it; no new index. A slot's catalog row expires a day after issue, is kept when the upload completes, and expires at once when the file fails its checks. Slot rows no longer carry a record file. Release order in docs/releasing.md: the site deploys before editors use the new CLI for pictures.",
+      "created_at": "2026-12-11T23:31:40.932894Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "39d8010f-3621-4a37-9b35-453ae562a1cb",
+      "author": "home",
+      "text": "Merged to develop in PR #2552 (https://github.com/AnthusAI/Papyrus/pull/2552), tests ts and python green; not released. Verification: features_backend/stories/image-upload-candidates.feature (wrong type takes no slot on CLI and hosted tools, slot row expires in a day, kept on completion, failed file expires at once, expired slot refused), scripts/test-data-table-expiry.ts, GSI ledger ok. Release order: the site deploys before editors use the new CLI for pictures (docs/releasing.md).",
+      "created_at": "2026-12-12T00:36:17.725870Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T10:17:14.409056Z",
-  "updated_at": "2026-12-11T10:17:14.409122Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T00:36:18.223208Z",
+  "closed_at": "2026-12-12T00:36:18.223164Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

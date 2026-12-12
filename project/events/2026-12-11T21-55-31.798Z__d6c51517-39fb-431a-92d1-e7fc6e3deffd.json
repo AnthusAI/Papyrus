@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "event_id": "d6c51517-39fb-431a-92d1-e7fc6e3deffd",
+  "issue_id": "PPY-be3a0684-d70f-4505-be97-683a0069c76e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T21:55:31.798Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "save-revision on a just-created Story returns stale_revision until another write makes v2",
+    "description": "## What happened\n2026-12-11, Machines on Machines. An editor's agent created a Story over the newsroom MCP connector and then called `stories save-revision` on it with the version id and revision it had just read. The save was refused with `stale_revision` (\"The Story changed since you read it\"), even after reading the Story again. It went through only after a `stories update` made a v2; from then on save-revision worked.\n\n## Want\nA Story created a moment ago accepts a save-revision with the version id and revision that `stories show` (or the create's own answer) reported. If something does write to a new Story right after create (a checklist seed, a summary refresh), the create answer and `stories show` report the revision after that write.\n\n## Reproduce\n1. Over the MCP connector, create a Story (Post or article).\n2. Read it with `stories show <lineage>` and take the version id and revision.\n3. `stories save-revision <lineage> --body-file body.md` with that version id and revision. Expected: v2 is saved. Observed: `stale_revision`.\n\n## Done when\nA scenario: create a Story over the hosted tools, read it, save a revision with what was read, and get v2.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [
+      "stories",
+      "mcp"
+    ]
+  }
+}

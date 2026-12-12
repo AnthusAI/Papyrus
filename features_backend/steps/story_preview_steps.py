@@ -188,7 +188,9 @@ def holds_the_new_version(context):
 def text_gives_title_version_and_console(context):
     found = json.loads(context.result["content"][0]["text"])["result"]["preview"]
     assert found["title"] == "Fords and Crossings" and found["versionNumber"] == 3, found
-    assert found["consoleUrl"] == f"{CONSOLE}/articles?open=contentItem%3A{LINEAGE}", found.get("consoleUrl")
+    from papyrus_content.console_links import story_newsroom_path
+
+    assert found["consoleUrl"] == f"{CONSOLE}{story_newsroom_path(context.preview_site.versions[3])}", found.get("consoleUrl")
 
 
 @then("it prints the title and version")

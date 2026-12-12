@@ -1,0 +1,33 @@
+{
+  "id": "PPY-bdeb9033-916b-4b9a-9898-ff09230bc042",
+  "title": "Agent runtime: Machines on Machines' wakes run on AgentCore",
+  "description": "Sites of papyrus-agent-runtime names machines-on-machines. After the release, watch the first runs for AccessDenied in the runtime's log group and measure 100 runs against the Lambda baseline (p50 5 s, p90 103 s, max 844 s, peak 318 MB). Moving back: take the id out of Sites.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-df594e8c-a364-4838-9598-8d6daa315935",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "8b54556a-d8ad-41aa-8240-f9cffc2cc683",
+      "author": "home",
+      "text": "Verified 2026-12-12: SSM /papyrus/agent-runtime/switch (read with the papyrus-production SSO profile, last modified 2026-12-11 21:45 ET) holds the agent runtime's ARN (papyrus_agent_runtime) and sites = machines-on-machines. The switch is on. Not yet done and left open: watching the runtime's log group for AccessDenied and the 100-run measurement against the Lambda baseline (p50 5 s, p90 103 s, max 844 s, peak 318 MB).",
+      "created_at": "2026-12-12T07:00:24.800447Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T21:30:45.102036Z",
+  "updated_at": "2026-12-12T07:00:51.049275Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Cloud thread"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

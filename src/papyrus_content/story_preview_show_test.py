@@ -44,7 +44,9 @@ def test_the_answer_gives_the_storys_console_address_where_the_site_says_where_i
     assert "consoleUrl" not in run_command(STAFF, "stories preview show", {"lineageId": LINEAGE}, staff=staff(site))["preview"], "an address is never guessed"
     monkeypatch.setenv("PAPYRUS_CONSOLE_URL", "https://cms.example/newsroom")
     address = run_command(STAFF, "stories preview show", {"lineageId": LINEAGE}, staff=staff(site))["preview"]["consoleUrl"]
-    assert address == f"https://cms.example/newsroom/articles?open=contentItem%3A{LINEAGE}"
+    from .console_links import story_newsroom_path
+
+    assert address == f"https://cms.example/newsroom{story_newsroom_path(site.versions[3])}"
 
 
 def test_an_earlier_version_is_that_versions_text(site):

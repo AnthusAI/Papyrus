@@ -373,7 +373,7 @@
    }
   },
   {
-   "name": "an old slug-shaped address of a moved Story is a plain path (not found), never a redirect",
+   "name": "an old slug-only address is a plain path: the frozen pre-switch page of a Story is served there, any other answers not found; never a redirect",
    "flags": {
     "storyAddressId": true,
     "negotiateMarkdown": true,

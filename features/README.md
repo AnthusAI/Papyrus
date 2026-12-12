@@ -17,6 +17,7 @@ The board lists one row per story and refreshes cheaply, and a story opens readi
 An editor creates a Story, sets its type, section and stars, edits drafts and threads, and controls when it goes live. Backend chapter: [stories](../features_backend/stories/README.md)
 
 - [An editor creates a Story from a Reference in one tap](newsroom-create-story.feature)
+- [An editor opens a Story by its id, and the link always shows the current version](newsroom-story-address.feature)
 - [A Story's type is a field the editor sets](newsroom-story-type-editor.feature)
 - [The Section picker lists the site's sections](newsroom-story-section-picker.feature)
 - [An editor rates a Story one to five stars](newsroom-story-stars.feature)

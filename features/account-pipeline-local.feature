@@ -34,6 +34,22 @@ Feature: Apply an account from a local checkout
     When the operator runs the apply command
     Then it says there are no changes for that stack, deletes the change set and goes on to the next stack
 
+  Scenario: A parameter-type migration with identical resources is shown, typed and stored
+    Given the live budget stack stores its alert address parameter as the name of an SSM parameter
+    And the checkout's template makes it a plain String with an email pattern, and the typed address equals the live subscriber
+    When the operator runs the apply command and CloudFormation creates a change set with no resource changes
+    Then the change set is shown as "No resource changes; the stored template and parameters change:" with each parameter difference listed
+    And the address itself is never printed
+    And it executes only after the operator types the change set name back, so the new template and parameter are stored
+    And any other answer deletes it unexecuted
+
+  Scenario: A refused change set is never called nothing to deploy while the stored parameters differ
+    Given the same parameter-type migration
+    When CloudFormation refuses the change set because it "didn't contain changes"
+    Then the command stops, executes nothing and lists the parameter differences
+    And it says the stack still holds its old template and parameters
+    But a refused change set that differs only in comments or descriptions is nothing to deploy, and says the stack keeps its older text
+
   Scenario: A stale checkout is refused
     Given the checkout is behind origin, or has diverged from it
     When the operator runs plan or apply
@@ -70,3 +86,10 @@ Feature: Apply an account from a local checkout
     When the baseline is applied in local mode
     Then it creates no GitHub OIDC provider and no role trusted to a repository
     And it creates the two CloudFormation service roles the operator passes with --role-arn
+
+  Scenario: A stack another deployer runs without a service role keeps running without one
+    Given a stack in the config with "callerCredentials": true (a site's edge stack, which its Amplify build updates without a role)
+    When the operator applies it
+    Then the change set is created with no service role, so CloudFormation acts with the operator's credentials and no role is associated with the stack
+    And it is shown and typed back like every other change set
+    But the GitHub Actions mode refuses such a stack, --role-arn beside it is refused, and a callerCredentials that is not true or that sits beside a serviceRoleName is a config error

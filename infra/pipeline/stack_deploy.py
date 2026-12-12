@@ -28,7 +28,8 @@ Safety, in this file and nowhere else:
 
 A deployment repository (another organisation, a client account) uses the same file with its own config: `--config PATH`, optional
 `--allowed PATH`. The config may set `root` (where templates and paths resolve; a template `papyrus:<path>` resolves in this repository),
-`pipelineCheck`, `changeSetPrefix`; omit `templateBucketFrom` to pass templates inline; and per stack `enabled`/`reason`, parameters from the
+`pipelineCheck`, `changeSetPrefix`; omit `templateBucketFrom` to pass templates inline; and per stack `enabled`/`reason`, `callerCredentials` (local-apply
+only: no service role, CloudFormation acts with the operator's credentials, for a stack another deployer runs without one; see service_role()), parameters from the
 environment (`fromEnv`; with `"keepPrevious": true` a later apply without the variable keeps the stack's stored value), another stack's output (`fromStackOutput`), a value read from the account (`fromDiscovery`, account_discovery.py)
 or several of those joined with commas (`join`, for a CommaDelimitedList), `import` (adopt a hand-made resource by CloudFormation IMPORT, then
 update, never replace) and `checks` (name servers of a zone against an expected file) and `when` (see below). A build script `papyrus:<path>` runs from
@@ -331,6 +332,57 @@ def diff_templates(live: dict, new: dict) -> dict:
             "parameters_added": sorted(set(new_p) - set(old_p)), "parameters_removed": sorted(set(old_p) - set(new_p))}
 
 
+# What a parameter is, as CloudFormation checks a value against it. Description is left out: it is text for people, not part of the definition.
+PARAMETER_DEFINITION = ("Type", "Default", "AllowedPattern", "AllowedValues", "MinLength", "MaxLength", "MinValue", "MaxValue", "NoEcho")
+NO_ECHO_MASK = "****"   # what DescribeStacks shows for a NoEcho value; the stored value itself cannot be read
+
+
+def _same(a, b) -> bool:
+    return json.dumps(a, sort_keys=True, default=str) == json.dumps(b, sort_keys=True, default=str)
+
+
+def _shown(value) -> str:
+    return "(none)" if value is None else json.dumps(value, default=str)
+
+
+def stored_changes(live_text: str, new_text: str, live_values: dict[str, str] | None, plan: list[dict]) -> tuple[list[str], list[str], list[str]]:
+    """What executing a change set with no resource changes would still change in what the stack stores: (parameter changes, other template
+    changes, parameter values that cannot be compared). Never prints a parameter value: a value that changes is named, not shown.
+
+    PPY-9d5663: a change set can change no resource yet replace the stored template and parameters (a parameter's type migrated from an SSM name
+    to the value itself). Deleting that change set as "nothing to deploy" left the old definition and value stored, and the next apply that kept the
+    previous value failed the new definition."""
+    live, new = parse_template(live_text) or {}, parse_template(new_text) or {}
+    old_p, new_p = live.get("Parameters") or {}, new.get("Parameters") or {}
+    parameters, template, unknown = [], [], []
+    for name in sorted(set(old_p) | set(new_p)):
+        if name not in old_p:
+            parameters.append(f"parameter {name} is added")
+        elif name not in new_p:
+            parameters.append(f"parameter {name} is removed")
+        else:
+            parameters += [f"parameter {name}: {field} {_shown(old_p[name].get(field))} -> {_shown(new_p[name].get(field))}"
+                           for field in PARAMETER_DEFINITION if not _same(old_p[name].get(field), new_p[name].get(field))]
+    given = {p["ParameterKey"]: p for p in plan}
+    for name in sorted(new_p):
+        current = (live_values or {}).get(name)
+        entry = given.get(name, {})
+        if current is None or entry.get("UsePreviousValue"):
+            continue
+        value = entry.get("ParameterValue", new_p[name].get("Default"))
+        if value is None:
+            continue
+        value = ",".join(map(str, value)) if isinstance(value, list) else str(value)
+        if current == NO_ECHO_MASK:
+            unknown.append(f"parameter {name}: NoEcho, so CloudFormation does not show the stored value to compare")
+        elif value != current:
+            parameters.append(f"parameter {name}: the stored value changes")
+    template += [f"{key} changes" for key in sorted((set(live) | set(new)) - {"Parameters"}) if not _same(live.get(key), new.get(key))]
+    if live_text != new_text and not template and not parameters:
+        template.append("the template's text changes (comments, layout or parameter descriptions)")
+    return parameters, template, unknown
+
+
 # ------------------------------------------------------------------------------------------------------------------ AWS access
 
 
@@ -404,12 +456,13 @@ class AwsCli:
     def list_change_sets(self, name: str) -> list[dict]:
         return self._aws("cloudformation", "list-change-sets", "--stack-name", name)["Summaries"]
 
-    def create_change_set(self, stack: str, name: str, kind: str, template_url: str | None, parameters: list[dict], capabilities: list[str], tags: dict, role_arn: str,
+    def create_change_set(self, stack: str, name: str, kind: str, template_url: str | None, parameters: list[dict], capabilities: list[str], tags: dict, role_arn: str | None,
                           template_path: Path | None = None, resources: list[dict] | None = None) -> None:
-        """`template_url` for a template uploaded to S3; `template_path` (and no URL) passes the file as `--template-body`. `resources` is for kind 'import'."""
+        """`template_url` for a template uploaded to S3; `template_path` (and no URL) passes the file as `--template-body`. `resources` is for kind 'import'.
+        `role_arn` None (a `callerCredentials` stack, local mode only) passes no service role: CloudFormation acts with the caller's credentials."""
         source = ["--template-body", f"file://{template_path}"] if template_path is not None else ["--template-url", template_url]
         args = ["cloudformation", "create-change-set", "--stack-name", stack, "--change-set-name", name, "--change-set-type", kind.upper(),
-                *source, "--parameters", json.dumps(parameters), "--role-arn", role_arn]
+                *source, "--parameters", json.dumps(parameters), *(["--role-arn", role_arn] if role_arn else [])]
         if resources:
             args += ["--resources-to-import", json.dumps(resources)]
         if capabilities:
@@ -857,6 +910,22 @@ def import_template_text(text: str) -> str:
     return re.sub(r"(?ms)^Outputs:.*?(?=^[A-Za-z]|\Z)", "", text).rstrip() + "\n"
 
 
+def service_role(ctx: Context, cfg: dict) -> str | None:
+    """The CloudFormation service role a change set runs with: `--role-arn`, else the config's `serviceRoleName` in this account.
+
+    None for a stack with `"callerCredentials": true`: no role is passed, so CloudFormation acts with the operator's own credentials. That is for a
+    stack another deployer already runs without a service role (a site's edge stack, which its Amplify build updates with `papyrus-infra deploy-edge`):
+    a role passed once stays associated with the stack and every later update, that deployer's too, would run as it. Local operator mode only, where a
+    person reads and types back every change set; the GitHub Actions mode refuses it, and so does `--role-arn` beside it."""
+    if cfg.get("callerCredentials"):
+        if ctx.confirm is None:
+            raise Stop(f"stack {cfg['name']} runs with the caller's credentials (callerCredentials), which only local-apply allows")
+        if ctx.role_arn:
+            raise Stop(f"stack {cfg['name']} runs with the caller's credentials (callerCredentials); --role-arn would associate a service role with it")
+        return None
+    return ctx.role_arn or f"arn:aws:iam::{ctx.cloud.account()}:role/{cfg.get('serviceRoleName', ctx.config['serviceRoleName'])}"
+
+
 def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text: str, overrides: dict[str, str], bucket: str | None, suffix: str = "",
                    resources: list[dict] | None = None) -> str:
     """One change set, from creating it to watching its execution. kind: 'create' | 'update' | 'import'."""
@@ -871,7 +940,7 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
     validate_parameters({p["ParameterKey"]: p["ParameterValue"] for p in plan if "ParameterValue" in p})
 
     change_set = (f"{ctx.prefix}{ctx.run_tag}"[:128 - len(suffix)]) + suffix
-    role = ctx.role_arn or f"arn:aws:iam::{cloud.account()}:role/{cfg.get('serviceRoleName', ctx.config['serviceRoleName'])}"
+    role = service_role(ctx, cfg)
     if ctx.inline:
         cloud.create_change_set(name, change_set, kind, None, plan, cfg.get("capabilities", []), cfg.get("tags", {}), role, template_path=template_path,
                                 **({"resources": resources} if resources else {}))
@@ -881,9 +950,12 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
         cloud.create_change_set(name, change_set, kind, f"https://{bucket}.s3.{cloud.region}.amazonaws.com/{key}", plan, cfg.get("capabilities", []), cfg.get("tags", {}), role,
                                 **({"resources": resources} if resources else {}))
     described = wait_for_change_set(ctx, name, change_set)
+    reason = described.get("StatusReason", "")
+    nothing = described["Status"] == "FAILED" and ("didn't contain changes" in reason or "No updates are to be performed" in reason)
+    if stack is not None and kind == "update" and (nothing or (described["Status"] == "CREATE_COMPLETE" and not described.get("Changes"))):
+        # No resource changes. That is "nothing to deploy" only when the stored template and parameters are the same too (PPY-9d5663).
+        return no_resource_changes(ctx, name, change_set, described, nothing, stored_changes(cloud.get_template(name), text, param_map(stack), plan))
     if described["Status"] == "FAILED":
-        reason = described.get("StatusReason", "")
-        nothing = "didn't contain changes" in reason or "No updates are to be performed" in reason
         detail = []
         if not nothing:
             # Early validation says only "validation failed" in the reason; the events say which resource. Read them before the change set goes.
@@ -904,12 +976,53 @@ def run_change_set(ctx: Context, cfg: dict, stack: dict | None, kind: str, text:
     return gate_and_execute(ctx, name, change_set, described, importing=kind == "import")
 
 
-def gate_and_execute(ctx: Context, name: str, change_set: str, described: dict, importing: bool = False) -> str:
+def no_resource_changes(ctx: Context, name: str, change_set: str, described: dict, refused: bool, changes: tuple[list[str], list[str], list[str]]) -> str:
+    """An update whose change set changes no resource (PPY-9d5663). CloudFormation either refuses it ("didn't contain changes", `refused`) or
+    creates it with an empty Changes list. Which one it does is CloudFormation's choice: the Humorus budget's parameter-type migration was refused
+    on 2026-12-11 although its template differed, and a comment-only edit of the pipeline roles was created empty (run 42066386724).
+
+      * Nothing differs from the stored template and parameters: nothing to deploy, the change set is deleted (as before).
+      * Created, and the stored template or parameters differ: it is shown for what it is and goes through the same gate as any change set
+        (the typed name in local-apply; the normal checks in the pipeline), then executes, so the new template and parameters are stored.
+      * Refused, and a parameter's definition or stored value differs: STOP. The stack still holds the old definition and value, and a later apply
+        that keeps the previous value would send the old value under the new definition. Never reported as "nothing to deploy".
+      * Refused, and only other template text differs (comments, descriptions): nothing to deploy, saying that the stack keeps its older text."""
+    cloud = ctx.cloud
+    parameters, template, unknown = changes
+    if not refused and (parameters or template or unknown):
+        listed = "\n".join(f"- {line}" for line in parameters + template + unknown)
+        note = f"No resource changes; the stored template and parameters change:\n{listed}"
+        return gate_and_execute(ctx, name, change_set, described, note=note)
+    cloud.delete_change_set(name, change_set)
+    if refused and parameters:
+        listed = "\n".join(f"- {line}" for line in parameters + template)
+        ctx.write_summary(f"### {name}: STOPPED, nothing executed\nCloudFormation refused the change set (\"{described.get('StatusReason', '')}\") because no resource "
+                          f"changes, but the stored template and parameters differ from this template:\n{listed}\n\n"
+                          "The stack still holds its old template and parameters, so this is not \"nothing to deploy\".")
+        raise Stop(f"{name}: no resource changes, but the stored template and parameters differ and CloudFormation refused to store them "
+                   f"({'; '.join(parameters + template)}). The stack keeps its old definition and value; a later apply that keeps the previous value "
+                   "would send the old value under the new definition")
+    if template and refused:
+        ctx.write_summary(f"### {name}\nNothing to deploy: no resource or parameter changes. CloudFormation did not store this template's other differences "
+                          f"({'; '.join(template)}), so the stack keeps its older text.")
+    else:
+        ctx.write_summary(f"### {name}\nNothing to deploy: the template and parameters match the live stack.")
+    if ctx.confirm is not None:
+        ctx.out(f"{name}: no changes (change set deleted)")
+    return "unchanged"
+
+
+def gate_and_execute(ctx: Context, name: str, change_set: str, described: dict, importing: bool = False, note: str = "") -> str:
     """What happens to a created change set, in one place for every deploy path (a stack template, the app-shell CDK stack): the Remove/Replace
-    review (a violation deletes the change set unexecuted and stops), the typed confirmation in local mode (a refusal deletes it too), then execute and watch."""
+    review (a violation deletes the change set unexecuted and stops), the typed confirmation in local mode (a refusal deletes it too), then execute and watch.
+    `note` says what an empty table cannot: what else the change set changes (the stored template and parameters); it is printed before the question."""
     cloud = ctx.cloud
     violations, lines = review_changes(name, described.get("Changes", []), ctx.allowed, importing=importing)
     table = "| Action | Logical id | Type | Replacement |\n| --- | --- | --- | --- |\n" + "\n".join(lines)
+    if note:
+        table = f"{note}\n\n{table}"
+        if ctx.confirm is not None:
+            ctx.out(f"\n{name}: {note}")
     if violations:
         cloud.delete_change_set(name, change_set)
         ctx.write_summary(f"### {name}: STOPPED, nothing executed\n{table}\n\n" + "\n".join(f"- {v}" for v in violations) +
@@ -1000,8 +1113,9 @@ def discard_change_set(ctx: Context, stack: str, change_set: str) -> None:
         pass
 
 
-def app_shell_local(ctx: Context, stack_name: str, site: str, out_dir: Path, cwd: Path | None = None) -> str:
+def app_shell_local(ctx: Context, stack_name: str, site: str, out_dir: Path, cwd: Path | None = None, part: str = "shell") -> str:
     """The app-shell CDK stack, deployed by a person at a terminal through a CloudFormation change set that is shown and typed back.
+    `part="chat"` deploys the site's private chat data stack (`papyrus-infra synth --part chat`) through the same gate instead.
 
     The caller has already done the local preflight (terminal, account, fresh checkout). Order: synthesize with `papyrus-infra synth` (no AWS), refuse any
     assembly that is not exactly the one expected stack, let the CDK publish its assets and create the change set WITHOUT executing it
@@ -1010,7 +1124,7 @@ def app_shell_local(ctx: Context, stack_name: str, site: str, out_dir: Path, cwd
     if ctx.confirm is None:
         raise Stop("the app-shell deploy has no confirmation to ask: it never runs without a person typing the change set name")
     cloud, run = ctx.cloud, ctx.runner
-    synth = run(["npx", "papyrus-infra", "synth", "--site", site, "--out", str(out_dir)], cwd=cwd)
+    synth = run(["npx", "papyrus-infra", "synth", "--site", site, *(["--part", "chat"] if part == "chat" else []), "--out", str(out_dir)], cwd=cwd)
     if synth.returncode != 0:
         raise Stop(f"papyrus-infra synth failed (exit {synth.returncode}); nothing was deployed")
     problem = manifest_checker().check(out_dir, stack_name)
@@ -1209,6 +1323,8 @@ def validate_config(config: dict) -> None:
             raise Stop(f"stack {stack['name']} has a `hold` that is not a non-empty reason")
         if "when" in stack:
             validate_when(stack["name"], stack["when"])
+        if "callerCredentials" in stack and (stack["callerCredentials"] is not True or "serviceRoleName" in stack):
+            raise Stop(f"stack {stack['name']}: callerCredentials is true or absent, and a stack with it names no serviceRoleName")
         for pname, spec in stack.get("parameters", {}).items():
             # A source stack in this config must come earlier; a stack outside the config (deployed by another workflow, e.g. the app shell)
             # is only read.
@@ -1322,7 +1438,7 @@ def app_shell_local_command(args, root: Path) -> int:
     scratch = None if args.out else Path(tempfile.mkdtemp(prefix="app-shell-cdk-out-"))
     out_dir = Path(args.out).resolve() if args.out else scratch
     try:
-        app_shell_local(ctx, args.stack_name, str(site), out_dir, cwd=root)
+        app_shell_local(ctx, args.stack_name, str(site), out_dir, cwd=root, part=args.part)
     except Stop as stop:
         print(f"::error::STOPPED, nothing executed: {stop}")
         return 2
@@ -1377,6 +1493,7 @@ def main(argv: list[str] | None = None) -> int:
     shell.add_argument("--region", help="default: aws.region of the site file, then us-east-1")
     shell.add_argument("--allowed", type=Path, default=None, help="allowed-changes.json (default: the one next to this script)")
     shell.add_argument("--out", help="keep the synthesized cloud assembly here (default: a temporary directory that is removed)")
+    shell.add_argument("--part", choices=["shell", "chat"], default="shell", help="chat: the site's private chat data stack (its chat block's stack name) instead of the app shell")
     args = parser.parse_args(argv)
     if args.command == "app-shell-local":
         return app_shell_local_command(args, Path.cwd().resolve())

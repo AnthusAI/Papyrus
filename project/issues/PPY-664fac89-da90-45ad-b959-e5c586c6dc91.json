@@ -3,7 +3,7 @@
   "title": "Item-pages follow-up outlasts the 15-minute Lambda limit on MoM and blocks every publish behind an orphaned lease",
   "description": "Incident 2026-12-10 (MoM). The item-pages follow-up (project_item_pages over every published item, ~2,037 on MoM) grew from ~300 s on 12-03 to ~780 s on 12-09 and first hit the content-actions function's 900 s timeout at 12-09 11:37 ET. A timed-out invocation never runs its finally, so the projection lease stays held to its 30-minute TTL; every publish build in that window waits 10 s, fails, retries once and lands in the dead-letter queue, and its queue entry is never drained. drain_queue sorted the queue so __item-pages__ ran first, so every lease holder that drained re-ran the whole pass and timed out again (timeouts 12-09 11:37, 13:15, 14:11; 12-10 04:07, 04:37, 05:08, 05:56 ET). Fix: the pass runs in parts bounded by the invocation deadline (resumeAfter cursor on the job record, rerun when asked for again mid-pass), the drain builds stories before the pass and starts a story only when the time left exceeds the longest build seen. Spec: features_backend/stories/item-pages-in-parts.feature.",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "2026-12-10 board cleanup: #2388 is in v6.2.0. #2399 (bfee07325a) is merged to develop but is in no release tag yet. Release PR #2401 merged 15:26 UTC and the Release workflow on main is queued (latest tag is still v6.3.0, which does not contain #2399). Leaving open until the tag containing #2399 exists; waiting on #2401's release.",
       "created_at": "2026-12-10T15:32:03.021737Z",
       "comment_type": "default"
+    },
+    {
+      "id": "0b658304-d5de-4391-bb9a-4578e020df87",
+      "author": "home",
+      "text": "Closed 2026-12-11 with live evidence (papyrus-production, read only). MoM runs Papyrus 6.11.0, which contains #2388 and #2399. MoM's content-actions function has not timed out since 12-10 22:00 ET. The item-pages pass now runs in parts that stop before the 900 s limit: 6 parts from 23:22 to 00:32 ET, 5 parts from 06:25 to 07:27 ET, and 4 parts from 13:50 to 14:42 ET (855-867 s each, last 590 s, written 1213, state done). The projection lease for the MoM site bucket is free (no row), the publish queue is empty, and all 20 publish jobs requested today finished, most within 2-13 min. Two defects were found while verifying and fixed in #2522 (merged to develop as 5a86250c, needs the next release and a MoM bump): (1) an item-pages task ran its part before draining queued stories, so a publish waited a whole part (one waited 71 min this morning, 06:35 -> 07:48 ET); (2) a pass that failed inside a drain was retried as a story task with the item id __item-pages__, which dropped the rest of the pass (07:27 ET, after an AppSync 10 s timeout). Remaining dead letters come from other tasks (rerenders, refreshSitePages) that give up on a held lease after 120 s; that is PPY-ad356a. The DLQ has 603 messages, 17 of them from today 06:00-07:00 ET. Spec: features_backend/stories/item-pages-in-parts.feature, 6 scenarios pass.",
+      "created_at": "2026-12-11T21:31:51.808734Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T12:28:18.233665Z",
-  "updated_at": "2026-12-10T15:32:03.022026Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T21:31:56.561956Z",
+  "closed_at": "2026-12-11T21:31:56.561296Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

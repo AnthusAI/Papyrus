@@ -188,6 +188,8 @@ Signing in with Google also needs a person once: the Cognito domain prefix, the 
 
 For an adopted budget the typed value must equal the live subscriber: `NotificationsWithSubscribers` and `BudgetName` are create-only properties of `AWS::Budgets::Budget`, so a difference would replace the budget and the deployer refuses any Replace.
 
+The budget carries the Prospectus cost tags as `ResourceTags` (`anthus:account=owner`, `anthus:app=papyrus`, `anthus:cost-key=owner/papyrus/`; no deployment, since it watches the whole account). Resource tags update in place, so a stack applied before the tags existed sees one Modify of `MonthlyBudget` (Replacement False). CloudFormation refuses a change set that changes only parameters or the stored template, so that Modify is also what let the Humorus budget, imported with the old SSM-name template, store the new template and a typed address (PPY-2ffab8).
+
 **Local operator**: type it without echo, never on the command line or in shell history, then apply:
 
 ```bash
@@ -372,7 +374,7 @@ Review first with `--no-execute-changeset`. After that this stack is changed lik
   "capabilities": ["CAPABILITY_NAMED_IAM"], "serviceRoleName": "<prefix>-cloudformation-roles", "tags": {}, "parameters": {"Prefix": "<prefix>"} }
 ```
 
-The account stacks (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`, your own) use `"serviceRoleName": "<prefix>-cloudformation"` at the top of the config, exactly as in GitHub mode. `--role-arn <arn>` overrides the service role for every stack the run selects.
+The account stacks (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`, your own) use `"serviceRoleName": "<prefix>-cloudformation"` at the top of the config, exactly as in GitHub mode. `--role-arn <arn>` overrides the service role for every stack the run selects. A stack that another deployer already updates without a service role (a site's edge stack, which its Amplify build updates with `papyrus-infra deploy-edge`) sets `"callerCredentials": true` instead: its change set passes no role, so CloudFormation acts with the operator's own credentials and no role becomes associated with the stack. Only `local-apply` accepts it (the GitHub Actions mode and `--role-arn` beside it are refused).
 
 ### The commands
 
@@ -395,7 +397,7 @@ What `local-apply` does, in order:
 2. Reads the caller identity (the first and only AWS call before anything else) and stops, exit 2, unless it is the account in `PAPYRUS_AWS_ACCOUNT_ID` / `AWS_ACCOUNT_ID`.
 3. Refuses a stale checkout, exit 2. It runs `git fetch`, then compares `HEAD` with the branch's upstream: **behind or diverged means "pull first"**; commits not yet pushed mean "push first" (the account is defined in Git, not on one laptop); uncommitted or untracked files under `infra/` and the config file are refused and named. The Papyrus checkout the templates come from must be clean too. `plan --local` does the same, except unpushed commits are allowed (it changes nothing).
 4. For every enabled stack of the group, in config order (all of them: `--stack NAME` narrows it; a stack that waits for delegation or on another stack is skipped with a notice, as in GitHub mode): runs the deployer's checks, creates the change set named `papyrus-release-local-<short sha>-<UTC timestamp>` (the config's `changeSetPrefix` still applies) through the service role, and prints it as a table of action, logical id, type and replacement.
-5. A change set with no changes is reported as "no changes", deleted, and the run goes on. A change set that would Remove or Replace something not on the allowed list is deleted and the run stops, **without asking you**.
+5. A change set with no changes at all (its template and parameters equal what the stack stores) is reported as "no changes", deleted, and the run goes on. One with no resource changes whose stored template or parameters differ (a parameter whose type moved from an SSM name to the value) is shown as "No resource changes; the stored template and parameters change:" with each difference listed (never a value) and asks for the typed name like any other; if CloudFormation refuses it while a parameter differs, the run stops instead of saying "no changes" (PPY-9d5663). A change set that would Remove or Replace something not on the allowed list is deleted and the run stops, **without asking you**.
 6. Otherwise it waits. Type the change set name exactly as printed and press return to execute it and watch it finish. Anything else (another name, an empty line, end of input) deletes our own unexecuted change set and stops with a non-zero exit; later stacks are not touched. Each stack asks separately, and an IMPORT change set asks before the follow-up update change set does.
 
 A run that stopped is simply run again: stale change sets of ours are deleted first and the deployer is idempotent.
@@ -434,7 +436,7 @@ The app-shell CDK stack is deployed by the same gate (story PPY-c22f15). It is a
 python $PAPYRUS/infra/pipeline/stack_deploy.py app-shell-local --site infra/site.json --stack-name <the app-shell stack> --profile <profile>
 ```
 
-`--stack-name` is the CloudFormation stack name `infra/site.json` produces, the same value the workflow's `stack-name` input takes. There is no `--yes`, no `--force` and no non-interactive path, and the command is not an `npm` script or a `papyrus-infra` command: `papyrus-infra deploy` is the unattended deploy of an Amplify build, and keeping one implementation of the review and the confirmation means the Python deployer is the only entry point. `npm run deploy` in `infra/amplify-app-shell` now refuses and points here.
+`--stack-name` is the CloudFormation stack name `infra/site.json` produces, the same value the workflow's `stack-name` input takes. `--part chat` deploys the site's private chat data stack (`papyrus-infra synth --part chat`, the stack named by its `chat` block) through the same gate; see `docs/private-newsroom-chat-per-site.md`. There is no `--yes`, no `--force` and no non-interactive path, and the command is not an `npm` script or a `papyrus-infra` command: `papyrus-infra deploy` is the unattended deploy of an Amplify build, and keeping one implementation of the review and the confirmation means the Python deployer is the only entry point. `npm run deploy` in `infra/amplify-app-shell` now refuses and points here.
 
 In order:
 
