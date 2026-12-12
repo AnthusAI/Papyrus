@@ -88,7 +88,7 @@ def _cli_lane(verb: Verb) -> str:
     if verb.lane == CLI_ANY:   # PPY-50ce3b
         lane = "command line only (signed in with papyrus login, or AWS credentials with papyrus --auth iam)"
     if verb.sign_in_only:   # PPY-7ddedb
-        lane = f"{lane}, sign-in only (papyrus login; refused with papyrus --auth iam)"
+        lane = f"{lane}, sign-in only (papyrus login)"
     return f"[{verb.access}] {action} Lane: {lane}."
 
 

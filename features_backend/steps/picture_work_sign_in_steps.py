@@ -108,13 +108,13 @@ def all_marked(context):
     context.picture_verbs = picture
 
 
-@then("each one's command-line help names papyrus login and says papyrus --auth iam is refused")
+@then("each one's command-line help says it is sign-in only and names papyrus login")
 def help_says(context):
     from papyrus_content.grammar_help import _cli_lane
 
     for verb in context.picture_verbs:
         lane = _cli_lane(verb)
-        assert "sign-in only (papyrus login; refused with papyrus --auth iam)" in lane, (verb.route, lane)
+        assert "sign-in only (papyrus login)" in lane, (verb.route, lane)
 
 
 @then("no other command is marked sign-in only")

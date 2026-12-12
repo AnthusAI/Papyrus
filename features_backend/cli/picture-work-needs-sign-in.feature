@@ -27,7 +27,7 @@ Feature: Picture work runs on a person's sign-in, never with AWS credentials
 
   Scenario: Every picture command is sign-in only and its help says so
     Then every images command and stories save-revision-from-files is marked sign-in only
-    And each one's command-line help names papyrus login and says papyrus --auth iam is refused
+    And each one's command-line help says it is sign-in only and names papyrus login
     And no other command is marked sign-in only
 
   Scenario: Signed in, the same command is not refused on its lane
