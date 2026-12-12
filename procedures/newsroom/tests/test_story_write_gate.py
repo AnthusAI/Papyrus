@@ -53,6 +53,7 @@ class EveryStoryWritingToolAsksTheGateTests(unittest.TestCase):
             "papyrus_record_editor_review": {"story": LINEAGE, "version": "v", "review": {}, "model": "m", "context_hash": "h"},
             "papyrus_check_story_version": {"story": LINEAGE},
             "papyrus_record_story_citation_check": {"story": LINEAGE, "answers": {}, "author_label": "a"},
+            "papyrus_complete_story_step": {"story": LINEAGE, "step": "concepts", "note": "n", "author_label": "a"},
             "papyrus_open_story_assignment": {"story": LINEAGE, "direction": "d", "author_label": "a"},
             "papyrus_record_story_research": {"assignment": "assignment-1", "summary": "s", "sources": [], "author_label": "a"},
             "papyrus_save_story_outline": {"story": LINEAGE, "body_markus": "b", "reason": "r", "author_label": "a"},

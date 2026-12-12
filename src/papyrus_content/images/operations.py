@@ -1427,6 +1427,15 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
         positional=("story",), group="stories", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="draft",
     ),
     Operation(
+        "stories_complete_step", ("complete-step",), "Mark one step of a Story's checklist done, as this agent, with the findings note the step needs. The checklist's own rules apply: a person closes the review of readers, the records close a step they prove, and an agent never skips or reopens.", "write",
+        obj({"story": STORY_LINEAGE, "step": text(), "note": text(), "authorLabel": AUTHOR_LABEL}, ("story", "step", "note", "authorLabel")),
+        record({"story": text(), "step": text(), "state": text()}, ("story", "step", "state")),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "step": "concepts", "note": "Tagged trademark-law; left out a broader concept as too general.", "authorLabel": "Ruling finisher"},
+                 {"story": "story-1", "step": "concepts", "state": "done"}),),
+        positional=("story",), group="stories", command_line="papyrus stories steps complete", agent_rung="draft",
+    ),
+    Operation(
         "stories_open_assignment", ("open-assignment",), "Open the research Assignment of a Story made from a finding: its instructions are the direction, and it works on that Story.", "write",
         obj({"story": STORY_LINEAGE, "direction": text(), "authorLabel": AUTHOR_LABEL, "title": {"type": "string"}}, ("story", "direction", "authorLabel")),
         record({"assignmentId": text(), "story": text()}, ("assignmentId", "story")),

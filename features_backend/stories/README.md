@@ -78,6 +78,7 @@ Code proves what it can and agents or people judge the rest.
 - [The copy-edit gate fixes only what is mechanical](copy-edit-gate.feature)
 - [Everything a model writes from sources is fact checked in layers](fact-check.feature)
 - [Every citation is checked before a Story publishes](story-fact-check.feature)
+- [An agent closes the checklist steps it did, under the checklist's own rules](agent-completes-checklist-steps.feature)
 - [A Story a run makes from a finding closes direction, research and outline by their records](story-real-steps.feature)
 - [check-lenses reports what code can check for the four audiences](lens-check.feature)
 
