@@ -1,0 +1,20 @@
+{
+  "id": "PPY-35ae45a4-91a3-49eb-b1f2-bd3063c6216d",
+  "title": "Show automatic acceptance distinctly wherever an acceptance is seen",
+  "description": "Stored provenance exists (auto:cyclotron, curationActorKind cyclotron, a reason naming confidence and threshold). Make it visible: the console Reference card and detail ('Accepted automatically by Cyclotron: 93% sure, site threshold 91%'), a filter for automatic versus a person's acceptance, the CLI and MCP references show/list output, and the activity history. Undo is one click and becomes the editor's own vote. Check every path that accepts (auto_accept, the direct-monitor rule acceptance, agents acting for a person) records the right actor kind. Gherkin.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T19:06:36.345622Z",
+  "updated_at": "2026-12-12T19:06:36.345674Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

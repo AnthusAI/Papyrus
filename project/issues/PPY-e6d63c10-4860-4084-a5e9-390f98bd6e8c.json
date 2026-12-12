@@ -1,0 +1,20 @@
+{
+  "id": "PPY-e6d63c10-4860-4084-a5e9-390f98bd6e8c",
+  "title": "Find why Threat Intelligence, Shipped and Pilobolus have no learnable editor votes",
+  "description": "Auto-accept reports 'no editor vote latency yet' (0 latency samples, 0 votes) on three sites that have curated References. Find where their votes go: votes recorded without curationActorKind person, votes on References with no relevance_decision_is relation (delivered before the Cyclotron, or by a direct monitor), createdAt missing, or the router reading another corpus or tenant key. Done when each site's next receipt shows its real vote count, or the reason it truly has none. Gherkin for the fix.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T19:06:35.823252Z",
+  "updated_at": "2026-12-12T19:06:35.823344Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
