@@ -41,7 +41,7 @@ def _operation(name: str, required: tuple[str, ...], optional: tuple[str, ...] =
 
 _REVISION = ("expectedCurrentVersionId", "expectedRevision")
 OPERATIONS: dict[str, StoryOperation] = {operation.name: operation for operation in (
-    StoryOperation("create", True, {"required": ("title",), "optional": ("type", "section", "stage", "summary", "reference")}),
+    StoryOperation("create", True, {"required": ("title",), "optional": ("type", "section", "stage", "summary", "reference", "variation")}),
     _operation("update", _REVISION, ("title", "subtitle", "blurb", "slug", "section", "type", "reason")),
     _operation("move_stage", (*_REVISION, "stage"), ("reason",)),
     _operation("spike", (*_REVISION, "reason")),
@@ -333,6 +333,16 @@ def _create(client: Any, arguments: dict, caller: Caller, services: Services) ->
     from .story_types import require_story_type
 
     item_type = require_story_type(arguments["type"], "type") if arguments.get("type") else None
+    wanted = [arguments["reference"]] if arguments.get("reference") else []
+    if wanted:
+        from .story_reporting import current_reference
+        from .story_source_dedupe import StoryAlreadyBasedOnSource, ensure_source_unclaimed
+
+        rows = [current_reference(client, reference) for reference in wanted]
+        try:
+            ensure_source_unclaimed(client, [str(row.get("lineageId") or row["id"]) for row in rows if row], variation=arguments.get("variation") or None)
+        except StoryAlreadyBasedOnSource as error:   # before anything is created
+            raise Refused("source-has-story", str(error)) from error
     item = create_story(client, title=arguments["title"], section_key=arguments.get("section"), stage=arguments.get("stage") or "idea",
                         summary=arguments.get("summary"), actor=caller.actor, item_type=item_type, now=_now(services))
     lineage = item["lineageId"]

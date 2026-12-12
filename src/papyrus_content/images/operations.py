@@ -1344,7 +1344,8 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "stories_create", ("create",), "Create a Story at the idea, assignment or reporting stage, with its first draft version.", "write",
         obj({"title": text(), "section": text("The section's id, slug or name."), "stage": choice("idea", "assignment", "reporting"), "authorLabel": AUTHOR_LABEL,
-             "basedOnReferences": many(text(), "Reference ids the Story is based on; each is linked.")}, ("title", "section", "authorLabel")),
+             "basedOnReferences": many(text(), "Reference ids the Story is based on; each is linked. A Reference that already has a Story based on it is refused, naming that Story."),
+             "variation": text("The id of an offered or accepted StoryVariation of the Story that already holds the source: the one way to ask for another Story from it.")}, ("title", "section", "authorLabel")),
         record({"lineageId": text(), "versionId": text(), "stage": text()}, ("lineageId", "versionId")),
         ("not_found", "constraint_conflict"),
         (Example({"title": "In re Wemby Corporation", "section": "rulings", "stage": "reporting", "authorLabel": "TTAB ruling analyst"},

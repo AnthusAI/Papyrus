@@ -1276,9 +1276,9 @@ def create_story_from_reference_action(arguments: dict, actor: str) -> dict:
     summaries = ReferenceSummaries(client)
     try:
         result = create_story_from_reference(
-            client, arguments["referenceId"], actor=actor, item_type=arguments.get("itemType") or None, again=bool(arguments.get("again")), summary_of=summaries.read,
+            client, arguments["referenceId"], actor=actor, item_type=arguments.get("itemType") or None, again=bool(arguments.get("again")), variation=arguments.get("variation") or None, summary_of=summaries.read,
         )
-    except ValueError as error:
+    except ValueError as error:   # includes StoryAlreadyBasedOnSource, whose message names the Story that holds the source
         return {"ok": False, "errors": [{"code": "story-not-created", "message": str(error), "line": None}]}
     return {"ok": True, **result}
 
