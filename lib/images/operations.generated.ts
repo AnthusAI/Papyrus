@@ -936,8 +936,7 @@ export type ImageApplyInput = {
 
 export type ImageApplyResult = {
   patch: {
-    /** The image line put in the body: an inline picture only, a cover is set in the front matter and never in the body. */
-    bodyDirective?: string;
+    bodyDirective: string;
     frontMatter: Record<string, unknown>;
     /** Where an inline picture went: after a heading, after a paragraph, or at the end of the first section. */
     placement?: Record<string, unknown>;

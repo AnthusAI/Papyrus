@@ -8,7 +8,7 @@ import pytest
 from papyrus_content.appsync_event import amplify_function_event
 from papyrus_content.image_service import handle
 
-from .apply import _body_with_inline, _body_without_cover, _body_without_earlier_cover, _remove_line, _IMAGE_LINE, directive_for
+from .apply import _body_with_cover, _body_with_inline, _body_without_cover, _remove_line, _IMAGE_LINE, directive_for
 from .apply_door import door_handlers
 from .handlers import Caller, ImageOperationError
 
@@ -20,11 +20,12 @@ def test_a_directive_names_the_picture_its_dark_twin_alt_caption_and_credit_with
     assert line == '::image{src="assets/s/a.png" srcDark="assets/s/a.dark.png" alt="A quoted chart" caption="Fig 1" credit="Photo: A. Person"}'
 
 
-def test_a_new_cover_takes_the_earlier_covers_line_out_of_the_body_and_adds_none_of_its_own():
+def test_a_new_cover_takes_the_place_of_the_earlier_covers_line_and_a_first_cover_goes_above_everything():
     body = 'Intro.\n\n::image{src="assets/s/old.png" alt="Old"}\n\nMore.\n'
-    replaced, line = _body_without_earlier_cover(body, {"assets/s/old.png"})
-    assert replaced == "Intro.\n\nMore.\n" and line == '::image{src="assets/s/old.png" alt="Old"}'
-    assert _body_without_earlier_cover("Intro.\n", set()) == ("Intro.\n", None)
+    replaced, line = _body_with_cover(body, '::image{src="assets/s/new.png" alt="New"}', {"assets/s/old.png"})
+    assert replaced == 'Intro.\n\n::image{src="assets/s/new.png" alt="New"}\n\nMore.\n' and line == '::image{src="assets/s/old.png" alt="Old"}'
+    first, none = _body_with_cover("Intro.\n", '::image{src="assets/s/new.png" alt="New"}', set())
+    assert first == '::image{src="assets/s/new.png" alt="New"}\n\nIntro.\n' and none is None
 
 
 PICTURE = '::image{src="assets/s/new.png" alt="New"}'

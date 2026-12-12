@@ -217,7 +217,7 @@ class ApplyService:
         if use == "cover":
             replaced = {"frontMatter": {name: front.get(name) for name in COVER_KEYS}, "bodyLine": None}
             earlier = {normalize_path(front.get("image")), normalize_path((front.get("coverImage") or {}).get("srcPath") if isinstance(front.get("coverImage"), dict) else "")} - {""}
-            body, replaced["bodyLine"] = _body_without_earlier_cover(body, earlier)   # the cover lives in the front matter alone; the page draws it from there
+            body, replaced["bodyLine"] = _body_with_cover(body, directive, earlier)
             changed = _cover_front(front, src, dark_src, alt, candidate, source, credit)
             if front.get("ogImage") and normalize_path(front["ogImage"]) in earlier:
                 changed["ogImage"] = front["ogImage"] = src
@@ -242,7 +242,7 @@ class ApplyService:
         saved = self._save(story, front, body, actor, f"Applied picture {candidate['id']} as the {use}.", added_rows)
         built = rows_by_item[saved["versionId"]]
         self.store.save_candidate({**candidate, "status": "applied", "appliedBy": caller.subject, "appliedAt": applied_at, "mediaAssetId": built[0]["id"], "reviewStatus": review_status})
-        result: dict = {"patch": {"bodyDirective": directive if use == "inline" else None, "frontMatter": changed, **({"placement": placement} if use == "inline" else {})}, "mediaAsset": _public(built[0]), "imageType": candidate["imageType"],
+        result: dict = {"patch": {"bodyDirective": directive, "frontMatter": changed, **({"placement": placement} if use == "inline" else {})}, "mediaAsset": _public(built[0]), "imageType": candidate["imageType"],
                         "reviewStatus": review_status, "savedVersion": saved}
         if len(built) > 1:
             result["darkMediaAsset"] = _public(built[1])
@@ -357,12 +357,12 @@ def _cover_front(front: dict, src: str, dark_src: str | None, alt: str, candidat
     return changed
 
 
-def _body_without_earlier_cover(body: str, earlier: set[str]) -> tuple[str, str | None]:
-    """The body without the earlier cover's image line (the cover is drawn from the front matter now, so it is never drawn twice), and the line it took out."""
+def _body_with_cover(body: str, directive: str, earlier: set[str]) -> tuple[str, str | None]:
+    """The body with the cover's line in: it takes the place of the earlier cover's line, else it goes above everything. Also the line it replaced."""
     for found in _IMAGE_LINE.finditer(body):
         if _source_of(found.group(0)) in earlier:
-            return _remove_line(body, found), found.group(0).strip()
-    return body, None
+            return body[:found.start()] + directive + body[found.end():], found.group(0).strip()
+    return (f"{directive}\n" if not body.strip() else f"{directive}\n\n{body.lstrip(chr(10))}"), None
 
 
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t#]*$")
@@ -446,7 +446,7 @@ def _body_without_cover(body: str, src: str, earlier_line: str | None) -> str:
     for found in _IMAGE_LINE.finditer(body):
         if _source_of(found.group(0)) == src:
             return body[:found.start()] + earlier_line + body[found.end():] if earlier_line else _remove_line(body, found)
-    return f"{earlier_line}\n\n{body.lstrip(chr(10))}" if earlier_line else body
+    return body
 
 
 def _remove_line(body: str, found: re.Match) -> str:

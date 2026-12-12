@@ -330,7 +330,7 @@ def new_draft_with_cover(context):
     assert new["versionNumber"] == 2 and new["status"] == "draft", new
     assert front["image"] == "assets/story-1/cover.png" and front["imageDark"] == "assets/story-1/cover.dark.png" and front["imageAlt"] == ALT, front
     assert front["coverImage"]["srcPath"] == front["image"] and front["coverImage"]["origin"] == "upload", front["coverImage"]
-    assert new["bodyMarkus"] == "The council voted." and "::image" not in new["bodyMarkus"], new["bodyMarkus"]   # the cover lives in the front matter alone
+    assert new["bodyMarkus"].startswith('::image{src="assets/story-1/cover.png" srcDark="assets/story-1/cover.dark.png" alt="A budget chart"}'), new["bodyMarkus"]
 
 
 @then('the files are at "{prefix}" and the version has a MediaAsset row for each')
@@ -397,7 +397,7 @@ def names_second(context):
     assert new["versionNumber"] == 3 and front["image"] == "assets/story-1/second.png" and front["imageDark"] == "assets/story-1/second.dark.png", front
     replaced = metadata_of(light_row(world, new))["replaced"]
     assert replaced["frontMatter"]["image"] == "assets/story-1/cover.png" and replaced["frontMatter"]["imageDark"] == "assets/story-1/cover.dark.png", replaced
-    assert replaced["bodyLine"] is None and "::image" not in new["bodyMarkus"], new["bodyMarkus"]
+    assert replaced["bodyLine"].startswith('::image{src="assets/story-1/cover.png"') and new["bodyMarkus"].count("::image") == 1, new["bodyMarkus"]
 
 
 @then("a newer version names the earlier cover again")
@@ -406,7 +406,7 @@ def earlier_cover_back(context):
     newest = world.backend.current("story-1")
     front = front_matter_of(newest)
     assert newest["versionNumber"] == 4 and front["image"] == "assets/story-1/cover.png" and front["imageDark"] == "assets/story-1/cover.dark.png" and front["imageAlt"] == ALT, front
-    assert front["coverImage"]["srcPath"] == "assets/story-1/cover.png" and "::image" not in newest["bodyMarkus"]
+    assert front["coverImage"]["srcPath"] == "assets/story-1/cover.png" and "second" not in newest["bodyMarkus"] and "cover.png" in newest["bodyMarkus"]
     assert sorted(metadata_of(row)["srcPath"] for row in rows_of(world, newest)) == ["assets/story-1/cover.dark.png", "assets/story-1/cover.png"], rows_of(world, newest)
     assert world.answer["result"]["restored"] == "previous-cover"
 
@@ -616,7 +616,7 @@ def function_client_reads_tenant_index(context, tenant):
     assert asked == [("itemByTenantSlug", {"tenantSlug": f"{tenant}#story-1", "limit": 100, "nextToken": None})], asked
 
 
-# --- where an inline picture goes, and the cover that is never put in the text -----------------------------------------------------------------
+# --- where an inline picture goes -----------------------------------------------------------------
 
 ARTICLE = "Opening one.\n\nOpening two.\n\n## What changed\n\nChange one.\n\nChange two.\n\n## Further sources\n\n- A source\n"
 

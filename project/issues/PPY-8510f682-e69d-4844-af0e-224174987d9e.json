@@ -1,0 +1,20 @@
+{
+  "id": "PPY-8510f682-e69d-4844-af0e-224174987d9e",
+  "title": "Cover in front matter only (held for Ryan's design preview)",
+  "description": "PPY-1f4cc1 item 2, shipped in #2657 (5c2b13aea) and taken out on Ryan's order (12-12: take the cover change out and release) so a release can go before he has previewed the design. Removed: images apply --use cover no longer leaves the cover's ::image line out of the body (restored: it goes in the body, taking an earlier cover's line's place, and images unapply restores it); markdown.with_front_matter_cover and the projector _with_cover (the standard front end drawing the front-matter cover on the page and in the Markdown twin); story_illustration.front_matter_cover_directive and the Illustration credit check reading coverImage.credit; features_backend/site/cover-in-front-matter.feature and its steps; the cover assertions in image_apply_signed_in_steps.py; the docs (images.md, story-illustration-typesetting.md, add-a-picture guide). Kept: inline placement (--after-heading/--after-paragraph), carried reviews after picture-only edits (PPY-a2c230), notes agent from provenance. Redo after Ryan's design preview: revert the hold commit (fix/hold-cover-change) as the starting point.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-12T19:53:45.626229Z",
+  "updated_at": "2026-12-12T19:53:45.627088Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
