@@ -14,9 +14,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from . import topic_analysis, topic_runs
-from .topic_dry_run import vector_key
-
-TEXT_FIELDS = ("referenceSummary", "summary", "text")
+from .topic_dry_run import summary_text, vector_key
 
 
 def vector_rows(read: Callable[[list[str]], Sequence[Mapping[str, Any]]], versions: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, list[float]], dict[str, int]]:
@@ -36,7 +34,7 @@ def vector_rows(read: Callable[[list[str]], Sequence[Mapping[str, Any]]], versio
             dropped["no vector"] += 1
             continue
         metadata = item.get("metadata") or {}
-        text = next((str(metadata[field]) for field in TEXT_FIELDS if metadata.get(field)), "")
+        text = summary_text(metadata)
         if not text.strip():
             dropped["no text"] += 1
             continue

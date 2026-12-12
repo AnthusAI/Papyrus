@@ -28,6 +28,17 @@ Feature: Choose the scope: Section or publication, period, sample
     Then the answer counts it under "no vector" and does not sample it
     And the answer says stale vectors and missing text are checked when the fit reads the sampled summaries
 
+  Scenario: A summary vector without a summary Message id is ready, one without text is not
+    Given ready References in Security and in Policy dated this quarter
+    When the same is asked with no Section
+    Then the Reference whose summary came from curation, with no summary Message id, is counted ready
+
+  Scenario: A summary vector that carries no text is left out as no text
+    Given ready References in Security and in Policy dated this quarter
+    And an accepted Reference in Security whose summary vector carries no summary text
+    When the same is asked with no Section
+    Then the answer counts it under "no text" and does not sample it
+
   Scenario: A scope smaller than the sample is used whole
     Given 800 ready References in scope
     When a sample of 2,000 is asked for
