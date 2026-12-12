@@ -10,9 +10,17 @@
   "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d6e20dfb-78a7-48ac-899a-ad9a5974614a",
+      "author": "home",
+      "text": "Census 2026-12-12 (read-only), accepted/rejected References by who set the status:\n- Shipped: 196 accepted, all auto:rule (its direct monitor); 0 human votes. True: no curation yet.\n- Pilobolus: 0 accepted, 0 rejected. True: no curation yet.\n- Threat Intelligence: 25 curated (11 accepted, 14 rejected), but none counts as a person's vote. Actors: 'Ryan via TI-c46828 E2E agent' (18), 'Papyrus content CLI' (5), 'ChatGPT' (2). human_actor() rejects them all, so TI's curation teaches nothing.\nOpen question: a vote an agent cast on a named person's instruction, or a person's own CLI vote recorded as 'Papyrus content CLI', should count as that person's label. That needs the provenance (actorKind, onInstructionOf) recorded on the vote, not inferred from a display string. Next: read how these labels were written (curationActorKind on the rows) and make human_actor read the recorded actor kind.",
+      "created_at": "2026-12-12T19:16:38.428778Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T19:06:35.823252Z",
-  "updated_at": "2026-12-12T19:06:35.823344Z",
+  "updated_at": "2026-12-12T19:16:38.429677Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
