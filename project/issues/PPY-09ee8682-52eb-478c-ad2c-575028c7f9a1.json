@@ -51,10 +51,17 @@
       "text": "Owner pass 2026-12-11 (all children checked against develop, 6.12.0 and MoM live, read-only). Closed with evidence: PPY-dc0ae8, PPY-a1aaf6, PPY-6e1170, PPY-151d6e, PPY-0459bb, PPY-64378c, PPY-ae9d06. PR #2529 (open): help and refusals name today's commands; settings take --require-native-image. Still open: PPY-a326aa (per-Delivery cost, every attempt and checks on the audit list; needs a console layout and Ryan's LAN preview), PPY-3c5468 (scheduling page, screenshots, command names on p.apyr.us). New: PPY-8086a8 (bug, P1: drafting falls back to a guessed link when the sitemap lacks the Story; the Bengio Post on MoM is stuck blocked by it), PPY-e05b8a (a thread written after publication waits for a wake that may not come; default needs Ryan's yes), PPY-79ef41 under PPY-156614 (revision-history note, moved out of PPY-a326aa). For Ryan: requireNativeImage is ready to turn on (media scope, capability and price all in place); it is off. The epic stays in progress.",
       "created_at": "2026-12-11T20:57:14.657299Z",
       "comment_type": "default"
+    },
+    {
+      "id": "72079b34-b99b-4aa3-bdc2-6a73fdd628bc",
+      "author": "home",
+      "text": "PR #2529 merged to develop (ts and python passed): announcement help and refusals name today's commands; settings check and update take --require-native-image. Not released.",
+      "created_at": "2026-12-12T07:46:07.727639Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T18:41:38.078215Z",
-  "updated_at": "2026-12-11T20:57:14.657637Z",
+  "updated_at": "2026-12-12T07:46:07.728183Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
