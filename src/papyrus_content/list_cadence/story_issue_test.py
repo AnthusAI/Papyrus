@@ -154,3 +154,22 @@ def test_after_the_send_the_issue_story_is_published_once(monkeypatch):
     assert issue_story.publish_sent(site.deliveries, sent, by="worker", now=SEND) == f"{site.lineage}-v2"
     issue_story.publish_sent(site.deliveries, sent, by="worker", now=SEND)
     assert published == [(f"{site.lineage}-v2", "ada")]
+
+
+def test_an_entry_rated_under_the_floor_after_approval_is_taken_out_and_the_issue_returns_to_draft():
+    from papyrus_content.list_cadence import assembler
+    from papyrus_content.list_cadence.announce import Candidate
+    from papyrus_content.announcements.links import StoryRef
+    from papyrus_content.list_cadence.store import ListState
+
+    site = Site()
+    site.fill("tide-tables", "slow-water")
+    issue_story.approve(site.deliveries, site.documents, site.delivery["id"], by="ada", now=BEFORE_LOCK)
+    ratings = {"tide-tables": 4, "slow-water": 2}
+    services = assembler.Services(state=lambda: ListState(1, {"lists": {"weekly": site.entry}}), announcements=site.announcements, qualified=lambda since: [],
+                                  stars=lambda lineages: {name: ratings[name] for name in lineages}, account_id="site-one")
+    (done,) = assembler.assemble(services, policy_rung=lambda list_id: "prepare", now="2026-11-21T09:00:00Z")
+    assert done.removed == ["slow-water"]
+    row = site.row()
+    assert row.get("approvedVersion") is None and "slow-water" not in site.deliveries.text(row) and "tide-tables" in site.deliveries.text(row)
+    assert [record["kind"] for record in site.assembly.removed(site.lineage)] == ["below_floor"]
