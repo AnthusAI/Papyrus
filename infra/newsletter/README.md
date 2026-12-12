@@ -34,7 +34,7 @@ aws cloudformation deploy \
   --no-fail-on-empty-changeset
 ```
 
-The SNS topic carries the Prospectus cost tags. `CostAccount` defaults to `owner` (Prospectus charges whichever Account holds the `papyrus-<SiteId>` entitlement); the operator stack passes `shared`.
+The configuration set, the email identity and the SNS topic carry the Prospectus cost tags (the topic exists only when `EventTransport` is `sns` or `both`, so the operator stack, which uses the bus, has no topic; the other two keep `CostAccount` in use there, and tags update in place, so a stack applied before the tags existed sees a Modify of each, never a Replace). `CostAccount` defaults to `owner` (Prospectus charges whichever Account holds the `papyrus-<SiteId>` entitlement); the operator stack passes `shared`.
 
 ### Operator stack: notify.anth.us (PPY-bf63d5)
 

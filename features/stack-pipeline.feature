@@ -220,3 +220,9 @@ Feature: Shared stacks deploy from the release, never by hand
     When the stack is created, a custom resource writes one HeartbeatDelivered datapoint before the alarm exists
     Then the alarm does not fire during its first thirty to forty-five minutes
     And if heartbeats never start, the datapoint ages out of the three-period window and the alarm fires, which is the check working
+
+  Scenario: A parameter the template never uses cannot be stored on its own
+    Given a stack whose template gains a parameter that no resource that stack creates references
+    When the release plans it
+    Then CloudFormation refuses the change set because no resource changes, and the deployer stops rather than let the stored definition drift
+    And the fix is to use the parameter, so the change touches resources in place: the operator newsletter stack's cost account now tags its configuration set and email identity, which tags update without replacing

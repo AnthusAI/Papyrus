@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -154,3 +155,31 @@ def test_no_tracking_rua_or_addresses():
     assert "rua=" not in text
     assert "mailto:" not in text
     assert "@" not in text
+
+
+COST_TAGS = {
+    "anthus:account": {"Ref": "CostAccount"},
+    "anthus:app": "papyrus",
+    "anthus:deployment": {"Ref": "SiteId"},
+    "anthus:cost-key": {"Fn::Sub": "${CostAccount}/papyrus/${SiteId}"},
+}
+
+
+def test_every_taggable_resource_carries_the_cost_tags_so_the_operator_stack_uses_cost_account(resources):
+    """The operator stack uses the event bus, so it has no SNS topic. CostAccount must still reach a resource it creates: a parameter that
+    changes no resource makes a change set CloudFormation refuses, and the release stops rather than let the stored definition drift."""
+    tagged = {k: v for k, v in resources.items() if v["Type"] in ("AWS::SES::ConfigurationSet", "AWS::SES::EmailIdentity", "AWS::SNS::Topic")}
+    assert set(tagged) == {"ConfigurationSet", "EmailIdentity", "EventTopic"}
+    for name, resource in tagged.items():
+        assert {t["Key"]: t["Value"] for t in resource["Properties"]["Tags"]} == COST_TAGS, name
+    # Tags are neither create-only properties of these types (the createOnly ones are Name and EmailIdentity), so adding them is a Modify.
+    assert "Condition" not in tagged["ConfigurationSet"] and "Condition" not in tagged["EmailIdentity"]
+
+
+def test_every_parameter_the_operator_stack_is_given_is_used_by_a_resource_or_a_condition_that_selects_one(template):
+    """A parameter stacks.json gives the operator stack must be referenced, or CloudFormation refuses the change set that adds it."""
+    config = json.loads((TEMPLATE.parents[1] / "pipeline" / "stacks.json").read_text(encoding="utf-8"))
+    stack = next(s for s in config["stacks"] if s["name"] == "papyrus-newsletter-sending-operators")
+    used = json.dumps({"Resources": template["Resources"], "Conditions": template["Conditions"]}, sort_keys=True)
+    for parameter in stack["parameters"]:
+        assert f'"{parameter}"' in used or f"${{{parameter}}}" in used, f"{parameter} is referenced by nothing the operator stack creates"

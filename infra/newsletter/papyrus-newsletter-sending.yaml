@@ -58,6 +58,11 @@ Resources:
     Type: AWS::SES::ConfigurationSet
     Properties:
       Name: !Sub papyrus-${SiteId}
+      Tags:
+        - { Key: "anthus:account", Value: !Ref CostAccount }
+        - { Key: "anthus:app", Value: papyrus }
+        - { Key: "anthus:deployment", Value: !Ref SiteId }
+        - { Key: "anthus:cost-key", Value: !Sub "${CostAccount}/papyrus/${SiteId}" }
       ReputationOptions:
         ReputationMetricsEnabled: true
       SendingOptions:
@@ -69,6 +74,11 @@ Resources:
     Type: AWS::SES::EmailIdentity
     Properties:
       EmailIdentity: !Ref SendingDomain
+      Tags:
+        - { Key: "anthus:account", Value: !Ref CostAccount }
+        - { Key: "anthus:app", Value: papyrus }
+        - { Key: "anthus:deployment", Value: !Ref SiteId }
+        - { Key: "anthus:cost-key", Value: !Sub "${CostAccount}/papyrus/${SiteId}" }
       DkimSigningAttributes:
         NextSigningKeyLength: RSA_2048_BIT
       MailFromAttributes:
