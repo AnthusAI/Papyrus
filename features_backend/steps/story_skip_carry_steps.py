@@ -40,6 +40,8 @@ def saved_as_version(context, number, change):
         row["metadata"] = _with_picture(previous.get("metadata") or "{}", f"cover-{number}")
     elif change == "its text edited":
         row["bodyMarkus"] = (previous.get("bodyMarkus") or "") + f"\n\nA sentence added in version {number}."
+    elif change == "an image line added to its body":
+        row["bodyMarkus"] = (previous.get("bodyMarkus") or "") + f'\n\n::image{{src="assets/story/figure-{number}.png" alt="A figure added in version {number}"}}\n'
     else:
         assert change == "nothing changed", change
     items[previous["id"]]["versionState"] = "superseded"
@@ -66,3 +68,19 @@ def required_closed_but_review(context):
 @given('a person skips the translation\'s review because "{reason}"')
 def skip_translation_review(context, reason):
     checklist.set_step(context.client, TRANSLATION, checklist.HUMAN_REVIEW_KEY, "skipped", actor={"kind": "person", "label": "An Editor"}, reason=reason)
+
+
+@then('the full procedure view shows "{key}" as "{state}" with the freshness starting "{prefix}"')
+def view_shows_step(context, key, state, prefix):
+    row = next(row for row in context.full_view["steps"] if row["key"] == key)
+    assert row["state"] == state and str(row["freshness"]).startswith(prefix), row
+
+
+@then('the full procedure view lists "{key}" among the remaining steps')
+def view_lists_remaining(context, key):
+    assert key in [row["key"] for row in context.full_view["remaining"]], context.full_view["remaining"]
+
+
+@then('the full procedure view does not list "{key}" among the remaining steps')
+def view_omits_remaining(context, key):
+    assert key not in [row["key"] for row in context.full_view["remaining"]], context.full_view["remaining"]

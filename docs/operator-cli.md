@@ -819,7 +819,7 @@ Cover art and the publication's visual style.
 | `papyrus images candidates list <round-id>` | List the pictures of a round and say whether they are done. | editorial | MCP and CLI |
 | `papyrus images candidates show <candidate-id>` | Read one picture's record with a preview address. | editorial | MCP and CLI |
 | `papyrus images candidates select <candidate-id> --reason VALUE` | Record a picture as the pick of its round. | editorial | MCP and CLI |
-| `papyrus images apply <candidate-id> --use cover|inline|social --alt VALUE --version-id VALUE [--story VALUE] [--reference VALUE] [--image-type VALUE] [--caption VALUE] [--reviewed] [--guidance VALUE]` | Put a candidate picture on a Story as its cover or an inline picture. | editorial | MCP and CLI |
+| `papyrus images apply <candidate-id> --use cover|inline|social --alt VALUE --version-id VALUE [--story VALUE] [--reference VALUE] [--image-type VALUE] [--caption VALUE] [--reviewed] [--after-heading VALUE] [--after-paragraph N] [--guidance VALUE]` | Put a candidate picture on a Story as its cover or an inline picture. | editorial | MCP and CLI |
 | `papyrus images unapply --media-asset VALUE --reason VALUE --version-id VALUE [--story VALUE] [--reference VALUE]` | Take an applied picture off a Story. | editorial | MCP and CLI |
 | `papyrus images candidates discard [<candidate-id>] --reason VALUE [--round VALUE]` | Reject a picture, or a whole round. | editorial | MCP and CLI |
 | `papyrus images style resolve --use cover|inline|social [--story VALUE] [--reference VALUE] [--section VALUE] [--image-type VALUE]` | Show the style that applies to a Story, section and use. | editorial | MCP and CLI |

@@ -56,3 +56,9 @@ def change_kind(before: Mapping[str, Any] | None, after: Mapping[str, Any]) -> s
     if before_text != after_text:
         return TEXT_EDITED
     return PICTURE_ONLY if before_pictures != after_pictures else TEXT_UNCHANGED
+
+
+def text_fingerprints_by_version(versions: list[Mapping[str, Any]]) -> dict[int, str]:
+    """``{version number: text fingerprint}`` for a Story's versions, so a done step recorded against an earlier version can be compared with the current one
+    (PPY-a2c230: a revision whose text is unchanged keeps the text-review steps closed; the pictures never count)."""
+    return {int(row.get("versionNumber") or 0): text_and_picture_fingerprints(row)[0] for row in versions}

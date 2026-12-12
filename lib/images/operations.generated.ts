@@ -925,14 +925,21 @@ export type ImageApplyInput = {
   /** A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. */
   reviewed?: boolean;
   caption?: string;
+  /** An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section. */
+  afterHeading?: string;
+  /** An inline picture only: put it after this paragraph of the text, counting prose paragraphs from 1. Not with afterHeading. */
+  afterParagraph?: number;
   /** The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. */
   expectedCurrentVersionId: string;
 };
 
 export type ImageApplyResult = {
   patch: {
-    bodyDirective: string;
+    /** The image line put in the body: an inline picture only, a cover is set in the front matter and never in the body. */
+    bodyDirective?: string;
     frontMatter: Record<string, unknown>;
+    /** Where an inline picture went: after a heading, after a paragraph, or at the end of the first section. */
+    placement?: Record<string, unknown>;
   };
   mediaAsset: Record<string, unknown>;
   /** The row of the dark twin, when the candidate has one. */

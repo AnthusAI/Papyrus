@@ -146,3 +146,11 @@ Serialising projections, refusing wrong deletions, and one-time conversions and 
 - [A reconcile never deletes the pages a plugin projects](projection-reconcile-plugin-pages.feature)
 - [Copying one site's backend data into another site's backend](site-copy.feature)
 - [Converting legacy body paragraphs to Markus](convert-bodies.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A Story's cover lives in its front matter and the page draws it once](cover-in-front-matter.feature)
+<!-- /generated:chapter-features -->

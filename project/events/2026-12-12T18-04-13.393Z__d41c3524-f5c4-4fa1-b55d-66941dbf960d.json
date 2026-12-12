@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "d41c3524-f5c4-4fa1-b55d-66941dbf960d",
+  "issue_id": "PPY-3105ff75-8e5b-4bb3-ac3e-bd758fcb4d06",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T18:04:13.393Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "stories notes create: name the agent from the declared provenance when --agent is absent",
+    "description": "A note without --agent failed although the declared provenance already says an agent is writing. The name is now vendor, product and model from the declaration.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

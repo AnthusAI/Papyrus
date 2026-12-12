@@ -148,8 +148,11 @@ class StaffStoryCommands:
         """A note on a Story. The caller decides the kind: naming an agent saves an agent note (a hosted tool is always an agent and must name it), otherwise it is a person's note."""
         from .operator_errors import OperatorError
         from .story_commands import add_story_note
+        from .story_provenance import agent_name_of, current_provenance
         from .user_auth_mode import iam_requested
 
+        if not (agent and str(agent).strip()):   # the declared provenance already names the agent: vendor, product and model
+            agent = agent_name_of(current_provenance()) or agent
         if getattr(principal, "is_agent", False) and not (agent and str(agent).strip()):
             raise _tools().InvalidArgument("An agent names itself: give --agent with the agent's name, so the note is shown labelled as AI.", field="agent")
         operator = iam_requested() and (principal.is_operator or principal.subject == "operator")

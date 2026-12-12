@@ -56,6 +56,19 @@ def body_of(source_text: str) -> str:
     return FRONT_MATTER.sub("", source_text, count=1).strip()
 
 
+def with_front_matter_cover(source_text: str, front_matter) -> str:
+    """The source with the Story's cover drawn from its front matter: an ``::image`` line placed first in the body when the front matter records a cover (``image`` and
+    the ``coverImage`` record of the same picture) and the body does not already draw it. A cover is kept in the front matter alone (``papyrus images apply --use cover``),
+    so the page, its Markdown twin and the card read one record and the picture is never drawn twice."""
+    from ...story_illustration import front_matter_cover_directive
+
+    found = FRONT_MATTER.match(source_text)
+    if found is None:
+        return source_text
+    directive = front_matter_cover_directive(dict(front_matter or {}), source_text[found.end():])
+    return source_text if directive is None else f"{found.group(0)}{directive}\n\n{source_text[found.end():].lstrip(chr(10))}"
+
+
 def _opens_with_heading(body: str) -> bool:
     """True when the first line of text is an H1; page-block lines (``::band``) before it do not count."""
     for line in body.split("\n"):
