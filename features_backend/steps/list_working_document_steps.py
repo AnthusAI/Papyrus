@@ -2,6 +2,7 @@
 hook over the in-memory records; only the publish itself (the projection) is replaced by a recorder."""
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from papyrus_content.announcements.fakes import StoryRecordsBackend, story_docum
 from papyrus_content.announcements.links import StoryRef  # noqa: E402
 from papyrus_content.announcements.records_fakes import MemoryDeliveryFiles  # noqa: E402
 from papyrus_content.list_cadence import assembler  # noqa: E402
+from papyrus_content.list_cadence.assembler import story_groups  # noqa: E402
 from papyrus_content.list_cadence.announce import Candidate  # noqa: E402
 from papyrus_content.list_cadence.settings import validate_document  # noqa: E402
 from papyrus_content.list_cadence.store import ListState  # noqa: E402
@@ -84,7 +86,8 @@ def _run(context, now=NOW):
     services = assembler.Services(state=lambda: ListState(1, context.wd_lists), announcements=context.announcements, qualified=lambda since: [story for story in context.wd_qualified if story.lineage not in getattr(context, "wd_retired", ())],
                                   stars=lambda lineages: {name: ratings.get(name, 4) for name in lineages}, account_id="site-one",
                                   retired=lambda lineages: [name for name in lineages if name in getattr(context, "wd_retired", ())],
-                                  groups=lambda lineages: {name: "source-1" for name in lineages if name in getattr(context, "wd_same_source", ())})
+                                  groups=lambda lineages: {name: "source-1" for name in lineages if name in getattr(context, "wd_same_source", ())} or story_groups(context.backend, lineages),
+                                  sent_twins=lambda list_id, key, groups: issue_story.sent_twins(context.backend, context.announcements, list_id, key, groups))
     return assembler.assemble(services, policy_rung=lambda list_id: "prepare", now=now)
 
 
@@ -284,3 +287,30 @@ def retired(context, story):
 def retired_record(context, story):
     record = next(record for record in _assembly(context).removed(_doc_id(context)) if record["story"] == story)
     assert record["kind"] == "retired", record
+
+
+@given('the Story "{story}" is based on the Reference "{reference}"')
+def based_on(context, story, reference):
+    """A Story and its source as the records hold them: the Story's own row, and the ``based_on`` link the indexes read."""
+    from papyrus_content.reference_links import relation_state_keys
+
+    if f"{story}-v1" not in context.backend.items:
+        context.backend.add_story(story)
+    predicate = sr.STORY_REFERENCE_PREDICATE
+    context.backend.create_record("SemanticRelation", {
+        "id": f"link-{story}-{reference}", "predicate": predicate, "relationState": "current", "subjectKind": "item", "subjectId": story, "subjectLineageId": story,
+        "objectKind": "reference", "objectId": reference, "objectLineageId": reference, **relation_state_keys("item", story, "reference", reference, predicate, "current"),
+        "metadata": json.dumps({"role": sr.BASED_ON})})
+
+
+@given("the issue has been sent and the Stories it carried are announced")
+@when("the issue has been sent and the Stories it carried are announced")
+def sent_and_announced(context):
+    row = {**_delivery(context), "state": "sent"}
+    assert issue_story.record_sent_stories(context.deliveries, row, now=LOCK)
+
+
+@when("the next period's assembler runs")
+def next_period(context):
+    context.wd_done = _run(context, now="2026-11-24T09:00:00Z")
+    context.wd_next_key = "roundup:weekly:2026-W49"

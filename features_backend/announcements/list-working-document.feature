@@ -165,3 +165,19 @@ Feature: One working document per list: an issue Story or the Delivery
     And the assembler runs
     Then the working document does not hold "slow-water"
     And the working document records that "slow-water" was retired
+
+  Scenario: A Story whose source twin an earlier issue sent is a duplicate across issues
+    Given a weekly list whose working document is the "story"
+    And the Story "tide-tables" is based on the Reference "reference-1"
+    And the Story "tides-again" is based on the Reference "reference-1"
+    And these Stories qualify for the list
+      | story       | stars |
+      | tide-tables | 4     |
+    And the assembler runs
+    And the admin "ada" approves the issue
+    And the issue has been sent and the Stories it carried are announced
+    When these Stories qualify for the list
+      | story       | stars |
+      | tides-again | 4     |
+    And the next period's assembler runs
+    Then the list run left out "tides-again", saying "a duplicate of tide-tables, which an earlier issue sent"
