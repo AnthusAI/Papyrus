@@ -1,6 +1,6 @@
 @backend @topic-date
 Feature: A Reference with no source date is placed by its arrival date
-  Ryan decided (2026-12-12, PPY-2bb2a9): in topic analysis a Reference with no source publication date is placed by the date it arrived, and the analysis says so.
+  Ryan decided (2026-12-12): in topic analysis a Reference with no source publication date is placed by the date it arrived, and the analysis says so.
   The topic scope index sorts by the Reference's topic date: the source publication date when it begins with an ISO day, otherwise the arrival date (the stored
   feedArrivalAt, else the date the row was created). Every writer of the topic scope key writes the topic date with it. Nothing here touches production.
 
