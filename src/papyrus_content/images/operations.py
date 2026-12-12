@@ -1423,6 +1423,23 @@ STORY_OPERATIONS: tuple[Operation, ...] = (
         positional=("story",), group="stories", command_line=NOT_ON_THE_COMMAND_LINE, agent_rung="draft",
     ),
     Operation(
+        "stories_open_assignment", ("open-assignment",), "Open the research Assignment of a Story made from a finding: its instructions are the direction, and it works on that Story.", "write",
+        obj({"story": STORY_LINEAGE, "direction": text(), "authorLabel": AUTHOR_LABEL, "title": {"type": "string"}}, ("story", "direction", "authorLabel")),
+        record({"assignmentId": text(), "story": text()}, ("assignmentId", "story")),
+        ("not_found", "constraint_conflict"),
+        (Example({"story": "story-1", "direction": "Analyze the Board's decision in proceeding 97752244", "authorLabel": "Ruling analyst"}, {"assignmentId": "assignment-research-story-1", "story": "story-1"}),),
+        positional=("story",), group="stories", command_line="papyrus assignments create", agent_rung="draft",
+    ),
+    Operation(
+        "stories_record_research", ("record-research",), "Record what a run found, and the sources it read, as the research packet of the Story's Assignment.", "write",
+        obj({"assignment": text(), "summary": text(), "sources": many(record({"url": text(), "title": text()}, ("url",))), "authorLabel": AUTHOR_LABEL}, ("assignment", "summary", "sources", "authorLabel")),
+        record({"assignmentId": text(), "messageId": text()}, ("assignmentId", "messageId")),
+        ("not_found", "constraint_conflict"),
+        (Example({"assignment": "assignment-1", "summary": "The Board affirmed the refusal.", "sources": [{"url": "https://example.test/opinion.pdf", "title": "Opinion"}], "authorLabel": "Ruling analyst"},
+                 {"assignmentId": "assignment-1", "messageId": "message-research-packet-ab12"}),),
+        positional=("assignment",), group="stories", command_line="papyrus assignments apply-research-packet", agent_rung="draft",
+    ),
+    Operation(
         "stories_check_version", ("check-version",), "Run the editorial checks on one saved version of a Story and read the findings.", "read",
         obj({"story": STORY_LINEAGE, "version": STORY_VERSION, "versionNumber": whole()}),
         record({"versionId": text(), "status": choice("checked", "skipped", "pending"), "clean": flag()}, ("versionId", "status", "clean")),
