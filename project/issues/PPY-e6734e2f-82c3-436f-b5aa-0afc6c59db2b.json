@@ -10,9 +10,22 @@
   "parent": "PPY-01853061-bccc-4dfd-a3ea-c37ecea3fba2",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1f1d6a7f-784e-4054-8a98-e1b604865e72",
+      "author": "home",
+      "text": "Dry run (nothing written): 18 held rows since Dec 10 (3 notRunnable, 15 deferred). 17 of them already have a completed hand-started analysis (Dec 11 19:43-20:23 UTC); only 90647853-EXA_19 has none. Releasing PPY-c33768 would start the 15 deferred rows and re-analyze finished rulings. Proposal for Ryan: close the 17 as skipped (reason: analyzed by hand run), re-deliver only 90647853-EXA_19. Awaiting Ryan.",
+      "created_at": "2026-12-12T06:53:16.989249Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
+    }
+  ],
   "created_at": "2026-12-12T06:24:52.041659Z",
-  "updated_at": "2026-12-12T06:24:52.041692Z",
+  "updated_at": "2026-12-12T06:53:16.989514Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
