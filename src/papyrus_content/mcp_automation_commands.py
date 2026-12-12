@@ -124,6 +124,44 @@ class StaffAutomationCommands:
         last = automation.get("lastRun")
         return {key: last.get(key) for key in ("runId", "status", "outcome", "startedAt")} if last else None
 
+    def procedure_adopt(self, principal, *, id: str, responsibility: str, rung: str | None = None) -> dict:
+        """Adopt a procedure onto a standing responsibility. An operator who is a person on the AWS lane adopts at once. Every other caller (a hosted tool, a signed-in
+        command line, an agent) asks the site's ``adoptAutomation``: it files the adoption gate's review request and the answer is ``approval-required``; an admin
+        approves it in the Notification Center (``automation_adoption.request_adoption``)."""
+        from .automations import AutomationError
+
+        tools = _tools()
+        if _on_iam_lane(principal) and not principal.is_agent:
+            from .automation_adoption import adopt
+            from .images.handlers import Caller
+            from .images.profile_handlers import identify
+
+            try:
+                result = adopt(self.client, identify(self.client, Caller(kind="person")), id, responsibility, apply=True)
+            except AutomationError as error:
+                raise tools.InvalidArgument(str(error)) from None
+            return {"adoption": {**result, **({"note": f"{result['note']} Set the rung with `papyrus procedures set-rung`; --rung is used on the signed-in lane."} if rung else {})}}
+        from .story_provenance import current_provenance
+
+        payload: dict[str, Any] = {"automationId": id, "responsibility": responsibility}
+        if rung:
+            payload["rung"] = rung
+        if current_provenance() is not None:
+            payload["provenance"] = current_provenance()
+        result = self.client.graphql("mutation AdoptAutomation($input: AWSJSON!) { adoptAutomation(input: $input) }", {"input": json.dumps(payload)})["adoptAutomation"]
+        result = json.loads(result) if isinstance(result, str) else result
+        if not isinstance(result, dict):
+            raise tools.Unavailable("The site did not answer an adoption. It may not have this feature yet. Nothing was changed.")
+        if result.get("ok") is False:
+            error = (result.get("errors") or [{}])[0]
+            message = str(error.get("message") or "The site refused the request.")[:4000]
+            if error.get("code") in ("approval-required", "approval-rejected") and isinstance(result.get("details"), dict):
+                raise tools.ApprovalRequired(error["code"], message, result["details"])
+            if error.get("code") == "not-authorized":
+                raise tools.ToolForbidden(message)
+            raise tools.InvalidArgument(message)
+        return {"adoption": {key: value for key, value in result.items() if key != "ok"}}
+
     def procedures_list(self, principal) -> dict:
         rows = [{"id": item["id"], "title": item.get("title"), "procedureKey": item.get("procedureKey"), "responsibility": item.get("responsibility"),
                  "trigger": (item.get("trigger") or {}).get("kind"), "enabled": item.get("enabled"), "lastRun": self._last_run(item)}

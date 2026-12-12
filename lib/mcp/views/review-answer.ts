@@ -3,7 +3,7 @@
  * never gets a control: a person approves publishing in the newsroom. The choices are exactly Accept and Reject. The note is a full-width box below the buttons that
  * opens when the person chooses Add a note or chooses Reject (a second Reject sends it). After an answer the agent is told which review was answered and how. */
 export const reviewAnswerScript = String.raw`
-function canAnswerReview(row) { return available.has('reviews answer') && row.state === 'open' && typeof row.raisedBy === 'string' && row.raisedBy !== 'publish-gate' && !!row.id && !!row.revision; }
+function canAnswerReview(row) { return available.has('reviews answer') && row.state === 'open' && typeof row.raisedBy === 'string' && row.raisedBy !== 'publish-gate' && row.raisedBy !== 'adoption-gate' && !!row.id && !!row.revision; }
 function decisionWords(decision) { return decision === 'reject' ? 'Rejected' : 'Accepted'; }
 function answerControls(section, row, hooks) {
   if (!canAnswerReview(row)) return;

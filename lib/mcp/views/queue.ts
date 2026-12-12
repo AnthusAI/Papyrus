@@ -23,9 +23,9 @@ function drawQueue(data) {
   if (!data.queue && typeof data?.timeZone === 'string') siteZone = data.timeZone;
   const state = data.queue ? data : {queue: true, rows: queueRows(data), source: queueSource(data), drafts: null, draftsAsked: false, titles: {}, titlesAsked: false};
   shownData = state; current = null; title.textContent = 'Newsroom queue';
-  const needs = state.rows.filter(entry => entry.raisedBy !== 'publish-gate'), approvals = state.rows.filter(entry => entry.raisedBy === 'publish-gate');
+  const gated = entry => entry.raisedBy === 'publish-gate' || entry.raisedBy === 'adoption-gate'; const needs = state.rows.filter(entry => !gated(entry)), approvals = state.rows.filter(gated);
   queueSection('Needs you',needs.length,needs,'Nothing is waiting for you.',(entry,item) => queueRow(state,entry,true,item));
-  queueSection('Publish approvals',approvals.length,approvals,'No publication is waiting for approval.',(entry,item) => queueRow(state,entry,false,item));
+  queueSection('Approvals',approvals.length,approvals,'Nothing is waiting for approval.',(entry,item) => queueRow(state,entry,false,item));
   if (available.has('stories list')) queueSection('Drafts in progress',state.drafts ? state.drafts.length : null,state.drafts || [],state.drafts ? 'No drafts are in progress.' : 'Loading drafts…',(draft,item) => draftRow(draft,item));
   if (available.has('stories list') && !state.draftsAsked) { state.draftsAsked = true; loadDrafts(state); }
   if (available.has('stories show') && !state.titlesAsked) { state.titlesAsked = true; loadTitles(state); }

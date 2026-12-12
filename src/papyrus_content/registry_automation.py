@@ -64,6 +64,8 @@ def _procedures() -> tuple[RegisteredCommand, ...]:
                           operator_extra={"dryRun": {"type": "boolean"}}),
         op("wake", "agents_wake"), op("redirect", "agents_redirect"), op("overdue-wake", "agents_wake_overdue"), op("pause", "agents_pause"), op("resume", "agents_resume"),
         op("runs-undo", "agents_undo"),
+        # An agent's adoption files a review request a person approves (automation_adoption.request_adoption); a person's own adoption is the newsroom's Adopt control.
+        _cmd("procedures", "adopt", "procedure_adopt", {"id": STRING, "responsibility": STRING}, {"rung": STRING}, writes="writes"),
     )
 
 

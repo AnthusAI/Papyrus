@@ -49,6 +49,11 @@ VERBS: tuple[Verb, ...] = (
     Verb("procedures:resume", "procedures", "resume", "Run & Steer", "Resume one agent, or the site.",
          f"Resume one agent or the site, with a reason, and send once each change wake the pause stopped; a timer's skipped ticks stay skipped. {PERSON}",
          ('papyrus procedures resume fact-checker --reason "Fixed"',), positionals=(AGENT,)),
+    Verb("procedures:adopt", "procedures", "adopt", "Run & Steer", "Adopt a procedure onto a standing responsibility.",
+         "Name the standing responsibility a procedure fills (--responsibility), and optionally the rung to start it at (--rung). The runner starts nothing for a procedure that is not adopted. "
+         "Adopting is a person's decision: an agent's command files one review request (rr-adopt-<procedure>-<responsibility>) and answers approval-required, changing nothing; an admin approves it "
+         "in the Notification Center, which adopts the procedure (and sets the rung). The newsroom's Automation page also has an Adopt control for an admin. On the AWS lane (--auth iam) an operator adopts at once.",
+         ("papyrus procedures adopt shipped-release-catalog --responsibility intake --rung draft",), positionals=(RID,)),
     Verb("procedures:runs-undo", "procedures", "undo", "Run & Steer", "Undo what one run wrote.",
          f"Undo one run: take back what it wrote where the records still stand as the run left them, leave alone what somebody changed since, and list what cannot be taken back (a sent email, "
          f"a post) without touching it. Safe to run again; who and why are kept on the run record. {PERSON}",
@@ -61,7 +66,7 @@ _EXAMPLE_FLAGS = {
     "set-rung": "--id rating --rung propose --reason \"Agreement is 94%\"", "set-budget": "--amount 25 --period week --reason \"Busy month\"", "show-evidence": "--id rating",
     "seed-required": "--dry-run", "register": "--file procedures/digest.tac --key digest --dry-run", "check-wake-guard": "", "convert-run-bodies": "--dry-run", "execute-tactus": "--file digest.tac",
     "check-backend-node-scripts": "", "check-reference-action-contract": "", "create-automation": "--title \"Daily digest\" --procedure digest --dry-run",
-    "update-automation": "--id daily-digest --enabled false --dry-run", "adopt": "--id daily-digest --responsibility digest --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run", "skip-trigger": "--monitor ttab --source 98956100-EXA_13 --reason \"Analyzed by a hand-started run\" --dry-run",
+    "update-automation": "--id daily-digest --enabled false --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run", "skip-trigger": "--monitor ttab --source 98956100-EXA_13 --reason \"Analyzed by a hand-started run\" --dry-run",
 }
 
 
@@ -104,8 +109,6 @@ VERBS += (
     _wrapped("create-automation", "automations:create_command", "Create an automation record.",
              "Takes the flags it always took (--title, --procedure, --trigger and the rest); it writes unless --dry-run is given.", lane=OPERATOR_WRITE, writes=True, options=_options(text="id title description procedure enabled input kind monitor publication config on-stage next-stage timeout-seconds max-concurrent max-hops", switch="dry-run json")),
     _wrapped("update-automation", "automations:update_command", "Change an automation record.", "Usage: --id AUTOMATION_ID and the fields to change; it writes unless --dry-run.", lane=OPERATOR_WRITE, writes=True, options=_options(text="id title description procedure enabled input kind monitor publication config on-stage next-stage timeout-seconds max-concurrent max-hops", switch="dry-run json"), required=("id",)),
-    _wrapped("adopt", "automations:adopt_command", "Name the standing responsibility an automation fills.",
-             "Usage: --id AUTOMATION_ID --responsibility KEY [--dry-run] [--json]. The runner then enforces the agent policy for it; admin who is a person, and it sets no rung.", lane=CLI_ANY, writes=True, options=_options(text="id responsibility on-instruction-of quote agent", switch="dry-run json"), required=("id", "responsibility")),
     _wrapped("list-attention", "automations:list_attention_command", "List the runs that need a person.",
              "Usage: [--json]. The runs that failed or whose outcome is unknown and are not yet acknowledged, oldest first (one indexed read).", lane=CLI_ANY, writes=False, options=_options(switch="json")),
     _wrapped("acknowledge-run", "automations:acknowledge_command", "Take one run off the attention list.",

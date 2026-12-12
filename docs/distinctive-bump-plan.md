@@ -208,7 +208,7 @@ Order, each a separate task on the board:
    (the 11-line template of [automated processes](automated-processes.md), a `responsibility` from the catalog, `procedure`, `wakes`, `operations` with the lowest rung each needs). Check offline: `papyrus procedures validate-definitions --dir papyrus-site-agents`.
    `agents apply` then writes only the registered copy on the existing automation (not `enabled`, not a rung). **Which operations the three procedures use, and whether the operation table has any that fit a ruling draft, was not checked**: if none, a definition cannot be filed honestly and the engine needs an operation first.
    This goes in its own release after S7, not in S7, so a definition error cannot fail the 5.130 build.
-4. **Adopt** each automation onto a responsibility: `papyrus --site distinctive-mark.com procedures adopt --id <id> --responsibility <key> --dry-run`, then without `--dry-run`. Adopting sets no rung.
+4. **Adopt** each automation onto a responsibility: `papyrus --site distinctive-mark.com procedures adopt <id> --responsibility <key> --dry-run`, then without `--dry-run`. Adopting sets no rung.
 5. **Rung.** `papyrus procedures set-rung --id <id> --rung <rung> --reason "<Ryan's reason>"` (dry run), then `--apply` (admin who is a person; needs the `admin-agent-policy-grant` S7 deploys; the policy store fix is in 5.130.2). **Ryan decides the responsibility and the rung; an engineer never picks them.**
 6. **Router config in Git.** New file `infra/monitoring/router-config/ttab.json` in Papyrus: the stored item without its key plus `tenantId` and `siteBucket`. It replaces the stored item whole, so every stored field is carried:
 

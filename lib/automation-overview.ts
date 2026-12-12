@@ -94,6 +94,8 @@ export type AutomationRecord = {
   procedureKey: string;
   /** The responsibility an admin adopted the automation onto (`papyrus procedures adopt`): its name in the agent policy, which pause and resume take. Null until adopted. */
   responsibility?: string | null;
+  /** True when the automation's own row names the responsibility (an adoption), as opposed to the one a registered agent definition shows for display. */
+  adopted?: boolean;
   inputTemplate: Record<string, string>;
   limits: { timeoutSeconds?: number; maxConcurrent?: number };
   limitsNote: string;

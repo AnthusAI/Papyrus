@@ -43,7 +43,7 @@ async function main() {
     const initialize = (await host.calls()).find(message => message.method === "ui/initialize");
     assert.deepEqual(initialize.params.appCapabilities, { availableDisplayModes: ["inline", "fullscreen"] });
     await frame.getByRole("heading", { name: "Needs you" }).waitFor();
-    await frame.getByRole("heading", { name: "Publish approvals" }).waitFor();
+    await frame.getByRole("heading", { name: "Approvals" }).waitFor();
     await frame.getByRole("heading", { name: "Drafts in progress" }).waitFor();
     await frame.getByText("Budget draft").waitFor();
     await frame.getByText("Council vote report").waitFor();

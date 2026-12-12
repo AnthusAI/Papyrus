@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BudgetControl, type BudgetHandlers } from "./agent-budget-control";
 import { PauseControl, WakeNowControl, type PokeInHandlers } from "./agent-poke-in-control";
 import { RungControl, type RungHandlers } from "./agent-rung-control";
+import { AdoptControl, type AdoptHandlers } from "./automation-adopt-control";
 import { RunNowControl } from "./automation-run-now";
 import { RunOutcome } from "./run-outcome";
 import {
@@ -84,13 +85,13 @@ function AgentControls({ record, pokeIn, rungs }: { record: AutomationRecord; po
       {rungs && record.responsibility ? <><h4>How far it may go</h4><RungControl key={record.responsibility} responsibility={record.responsibility} handlers={rungs} /></> : null}
       <h4>Pause, resume, wake now</h4>
       {record.responsibility ? <PauseControl agent={record.responsibility} name={record.responsibility} handlers={pokeIn} />
-        : <p className="news-desk-delegation-note" data-agent-pause-unadopted>Not adopted onto a responsibility, so the agent policy does not govern it and there is nothing to pause. An admin adopts it with <code>papyrus procedures adopt</code>.</p>}
+        : <p className="news-desk-delegation-note" data-agent-pause-unadopted>Not adopted onto a responsibility, so the agent policy does not govern it and there is nothing to pause.</p>}
       <WakeNowControl agent={record.id} handlers={pokeIn} />
     </section>
   );
 }
 
-function Detail({ record, demo, onRunNow, pokeIn, rungs }: { record: AutomationRecord; demo: boolean; onRunNow?: RunNowHandler; pokeIn?: PokeInHandlers; rungs?: RungHandlers }) {
+function Detail({ record, demo, onRunNow, pokeIn, rungs, adopt }: { record: AutomationRecord; demo: boolean; onRunNow?: RunNowHandler; pokeIn?: PokeInHandlers; rungs?: RungHandlers; adopt?: AdoptHandlers }) {
   const notice = noticeText(record.notice);
   return (
     <article className="news-desk-doctrine-card" data-automation-detail={record.id}>
@@ -105,6 +106,7 @@ function Detail({ record, demo, onRunNow, pokeIn, rungs }: { record: AutomationR
       </dl>
       {notice ? <p className="news-desk-delegation-note" data-automation-notice>{notice}</p> : null}
       <RunNowControl record={record} demo={demo} onRun={onRunNow} />
+      {adopt && !record.adopted ? <><h4>Adopt</h4><AdoptControl key={record.id} automationId={record.id} suggested={record.responsibility} handlers={adopt} /></> : null}
       {pokeIn && (record.responsibility || record.trigger.kind === "event") ? <AgentControls record={record} pokeIn={pokeIn} rungs={rungs} /> : null}
       <h4>Recent runs</h4>
       {record.runs.length ? (
@@ -164,6 +166,7 @@ export function AutomationView({
   onRunNow,
   pokeIn,
   rungs,
+  adopt,
   budget,
 }: {
   result: AutomationResult | null;
@@ -175,6 +178,8 @@ export function AutomationView({
   pokeIn?: PokeInHandlers;
   /** Each agent's rung and setting it (the rung board). Left out, the page shows no rung. */
   rungs?: RungHandlers;
+  /** Adopting a procedure onto a responsibility, with its rung, in one action. Left out, the page offers none. */
+  adopt?: AdoptHandlers;
   /** The site's AI budget and setting it. Left out, the page shows no budget. */
   budget?: BudgetHandlers;
 }) {
@@ -200,7 +205,7 @@ export function AutomationView({
           </ul>
           {result.monitoring === "not_configured" ? <p className="news-desk-delegation-note" data-automation-notice>{noticeText("monitoring_not_configured")}</p> : null}
         </article>
-        {selected ? <Detail record={selected} demo={demo} onRunNow={onRunNow} pokeIn={pokeIn} rungs={rungs} /> : <p className="news-desk-delegation-note" data-automation-pick>Choose an automation to see its recent runs.</p>}
+        {selected ? <Detail record={selected} demo={demo} onRunNow={onRunNow} pokeIn={pokeIn} rungs={rungs} adopt={adopt} /> : <p className="news-desk-delegation-note" data-automation-pick>Choose an automation to see its recent runs.</p>}
       </>
     );
   }

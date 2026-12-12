@@ -59,6 +59,21 @@ export function publishGateAction(request: Pick<ReviewRequest, "id" | "raisedBy"
   if (!version?.id) return null;
   return { kind: request.id.startsWith("rr-unpublish-") ? "unpublish" : "publish", versionId: version.id };
 }
+/** Who raises the adoption gate's requests (src/papyrus_content/automation_adoption.py). */
+export const ADOPTION_GATE_RAISER = "adoption-gate";
+
+/**
+ * What approving an adoption-gate request does: adopt the automation onto the responsibility its id names (`rr-adopt-<automation>-<responsibility>`), and set the
+ * rung the agent asked for, if it asked for one. Null for any other request. The site checks the request is the gate's, approved by a person, and about this adoption.
+ */
+export function adoptionGateAction(request: Pick<ReviewRequest, "id" | "raisedBy" | "subject" | "links">): { automationId: string; responsibility: string; rung: string | null } | null {
+  if (request.raisedBy !== ADOPTION_GATE_RAISER || request.subject.type !== "automation") return null;
+  const automationId = request.subject.id;
+  const match = request.id.slice("rr-adopt-".length + automationId.length + 1).replace(/-\d+$/, "");
+  if (!request.id.toLowerCase().startsWith(`rr-adopt-${automationId.toLowerCase()}-`) || !match) return null;
+  const rung = request.links.find((link) => link.type === "adopt-rung" && typeof link.id === "string" && link.id)?.id ?? null;
+  return { automationId, responsibility: match, rung };
+}
 const MAX_HISTORY = 50;
 
 function parseJson<T>(value: unknown, fallback: T): T {
@@ -230,7 +245,7 @@ export function subjectHref(subject: { type: string; id: string }, demo = false)
   const id = encodeURIComponent(subject.id);
   if (subject.type === "story") return getNewsroomNavHref(storyNewsroomPath({ lineageId: subject.id }), demo);   // a story subject is its lineage
   if (subject.type === "reference" || subject.type === "cyclotron_decision") return getNewsroomNavHref(`/newsroom/references/${id}`, demo);
-  if (subject.type === "automation_run") return getNewsroomNavHref("/newsroom/administration/automations", demo);
+  if (subject.type === "automation_run" || subject.type === "automation") return getNewsroomNavHref("/newsroom/administration/automations", demo);
   return null;
 }
 

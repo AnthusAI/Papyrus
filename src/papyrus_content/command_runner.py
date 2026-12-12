@@ -861,16 +861,21 @@ class StaffReads(
         if not row or row.get("state") != "open" or row.get("updatedAt") != expectedRevision:
             raise StaleRevision("The review changed. Read it again and retry.")
         self._scope_review(principal, row)
+        from .automation_adoption import RAISED_BY as ADOPTION_GATE_RAISER
         from .publish_gate import RAISED_BY as PUBLISH_GATE_RAISER
         if row.get("raisedBy") == PUBLISH_GATE_RAISER:
             raise ToolForbidden("Publish approval requires a person.")
+        if row.get("raisedBy") == ADOPTION_GATE_RAISER:
+            raise ToolForbidden("Adopting an automation requires a person: an admin approves it in the Notification Center.")
         result = answer_review(ConditionalReviewClient(), id, decision=decision, by=f"agent:{principal.subject}" if principal.is_agent else principal.subject, feedback=feedback, steer=steer, roles=["editor"])
         return {"review": {key: result[key] for key in ("id", "subject", "mode", "reason", "ask", "raisedBy", "raisedAt", "deadline", "state", "answer", "updatedAt", "outcome")}}
 
     def reviews_list(self, principal: Principal, *, subjectType: str | None = None, subjectId: str | None = None, state: str | None = None, mode: str | None = None,
                      kind: str | None = None, limit: int = 20, nextToken: str | None = None, raisedBy: str | None = None) -> dict:
+        from .automation_adoption import RAISED_BY as ADOPTION_GATE_RAISER
         from .publish_gate import RAISED_BY as PUBLISH_GATE_RAISER
 
+        gates = (PUBLISH_GATE_RAISER, ADOPTION_GATE_RAISER)   # the requests only a person answers
         if kind is not None and mode is not None:
             raise InvalidArgument("Give kind or mode, not both: kind is flag, soft-review, hard-gate, publish-approval or handoff.", field="kind")
         if kind == "handoff":
@@ -882,7 +887,7 @@ class StaffReads(
 
             found = operator_reviews_list(self.client, state=state, mode=mode, raised_by=raisedBy, subject_type=subjectType, subject_id=subjectId)
             if kind == "publish-approval":
-                found = {"reviews": [row for row in found["reviews"] if row.get("raisedBy") == PUBLISH_GATE_RAISER]}
+                found = {"reviews": [row for row in found["reviews"] if row.get("raisedBy") in gates]}
             return found
         if kind != "publish-approval":
             for name, missing in (("subjectType", subjectType is None), ("subjectId", subjectId is None)):
@@ -899,7 +904,7 @@ class StaffReads(
         offset = int(nextToken) if nextToken and nextToken.isdigit() else 0
         def about_the_subject(row: dict) -> bool:
             if kind == "publish-approval":
-                return row.get("raisedBy") == PUBLISH_GATE_RAISER and (subjectType is None or about(row, subjectType, subjectId))
+                return row.get("raisedBy") in gates and (subjectType is None or about(row, subjectType, subjectId))
             return about(row, subjectType, subjectId)
 
         def about(row: dict, wanted_type: str | None, wanted_id: str | None) -> bool:

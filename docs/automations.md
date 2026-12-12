@@ -318,7 +318,7 @@ papyrus procedures run --id distinctive.ttab --input '{"proceeding":"97752244","
 papyrus procedures create-automation --id distinctive.ttab --title "Analyze new TTAB rulings" \
   --monitor ttab --publication distinctive --procedure distinctive.ttab.ruling-analysis \
   --input '{"proceeding":"{sourceIdPrefix}","opinion_url":"{documentUrl}"}' [--dry-run]
-papyrus procedures adopt --id distinctive.ttab --responsibility KEY [--dry-run] [--json]
+papyrus procedures adopt distinctive.ttab --responsibility KEY [--rung RUNG]
 papyrus procedures update-automation --id distinctive.ttab [--enabled false] [--title T] [--input JSON] \
   [--timeout-seconds N] [--max-concurrent N] [--dry-run]
 ```
@@ -334,13 +334,22 @@ on either lane.
 ## Adopting an automation
 
 An automation carries an optional `responsibility`: the one standing responsibility of the agent catalog it fills (`rate`, `translate`,
-`announce` and so on). It is set only by `papyrus procedures adopt`, by an admin who is a person, and is never inferred from the
-procedure or the trigger. Adopting writes nothing else: it never sets a rung and never starts or stops a run.
+`announce` and so on). It is set only by an admin who is a person, and is never inferred from the procedure or the trigger. Adopting writes
+nothing else: it never sets a rung on its own and never starts or stops a run. There are two ways, and neither needs a code folder.
 
-```bash
-papyrus procedures adopt --id distinctive.ttab --responsibility KEY --dry-run
-papyrus procedures adopt --id distinctive.ttab --responsibility KEY
-```
+**In the newsroom.** On the Automation page an admin sees an Adopt control for an automation that is not adopted: the responsibility it fills (the
+site's registered agents), how far it may go (the rungs that agent's definition uses) and a reason, then one button. The control adopts through the
+content-actions function (`adoptAutomation`, which admits only an admin who is a person at the newsroom) and then sets the rung through the agent-policy
+function, the one writer of the policy, exactly as the rung board does.
+
+**An agent asks.** `papyrus procedures adopt ID --responsibility KEY [--rung RUNG]`, on the command line or the hosted `papyrus_write` tool, never adopts for
+an agent. It files one `hard_gate` review request, `rr-adopt-<automation>-<responsibility>`, raised by `adoption-gate`, about the automation, and answers
+`approval-required` with the request's id; asking again finds the same request. An admin approves it in the Notification Center, and that approval adopts the
+automation and sets the rung the agent asked for (the console carries the approval out with `adoptAutomation` and the request's id, and the site checks the
+request is the gate's, approved by a person and about exactly this automation and responsibility). Rejecting it, or answering with a note, leaves the
+automation unadopted, and the agent's next ask answers `approval-rejected`. An agent never answers the request (`reviews answer` refuses it). A session
+signed in on the command line is asked the same way, even for a person: the newsroom is where a person approves. On the operator's AWS lane
+(`--auth iam`) a person adopts at once, and sets the rung with `papyrus procedures set-rung`. Spec: `features_backend/agents/automation-adoption-approval.feature`.
 
 The runner starts a run only for an adopted automation whose responsibility the site's agent policy raises above `off` and has not
 paused. Otherwise the run is recorded as "Nothing to do" with the reason `not_adopted`, `rung_off` or `paused` (shown by
@@ -398,7 +407,7 @@ the folder `papyrus-site-agents` at the checkout root (a site without it has the
 * **Never the policy.** Applying does not touch the agent policy document, so a deploy cannot set a rung, lift a pause or change a budget; a new agent
   arrives at `off`, and the policy says so until an admin sets a rung.
 * **Applying and adopting divide the work.** Applying registers the definition and never names the responsibility the record fills: adopting is an
-  authorization by an admin who is a person (`papyrus procedures adopt`) and stays so. Until it is done the runner records `not_adopted`; after it, and
+  authorization by an admin who is a person (the newsroom's Adopt control, or an admin's approval of an agent's request, `papyrus procedures adopt`) and stays so. Until it is done the runner records `not_adopted`; after it, and
   until a rung is set, `rung_off`. Either way nothing starts.
 * **Safe to run again.** A part-way failure is healed by the next run. `--dry-run` reads the site and says what would change; `--check` does the same and
   exits 2 on any difference from Git.
