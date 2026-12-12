@@ -2897,6 +2897,9 @@ const definitions = {
       languageGroupId: a.string().required(),
       itemLineageId: a.id(),
       claimedAt: a.datetime(),
+      // The Story's slug-only page keys from before its site switched to id addresses, one per language ({"en": "articles/the-sound/index.html"}):
+      // written once at the switch (`papyrus system content record-pre-switch-addresses`), never grown; the projector keeps a page there (no redirect).
+      legacyPaths: a.json(),
     })
     .secondaryIndexes((index) => [
       index("tenantId").sortKeys(["id"]).queryField("listPublicIdClaimsByTenant"),
