@@ -79,6 +79,10 @@ How a deferred item is retried:
   can never start a second run. A row without the data for a key (no Reference id) is recorded `startFailed` with the
   reason and counted in `procedureStartFailed`; it is not guessed at. Before and after a release, read the count of
   `deferred`, `starting` and `startFailed` trigger rows per site.
+* Every retry takes where the site is from the router's publication **as it is when the item starts**, never from the row: the site's backend address,
+  its model key parameter, its tenant and its bucket (the agent policy's location). A row can wait for days, and the router config can be fixed while it
+  waits; the retry then starts under the fixed config, not the one the row was deferred under. The runner reads the router's config row for this when a freed
+  slot starts the next item; a publication the router no longer lists starts nothing and the row keeps waiting.
 * Retries happen as often as the router runs (every 15 minutes), one per free slot per run at most.
 * Setting the limit: `papyrus procedures update-automation --id distinctive.ttab --max-concurrent 4`. Clear it with
   `--max-concurrent none`. A record created before this change was given `maxConcurrent: 1` by the old default; if you

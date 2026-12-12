@@ -577,6 +577,14 @@ def frees_a_slot(result: dict) -> bool:
     return bool(result.get("expired") or result.get("versionId"))
 
 
+def router_publication(table, monitor_id: str, publication_id: Any) -> dict | None:
+    """The router's publication entry for a monitor trigger as the router config says it is now (one read of its config row): where the site is."""
+    from .automation_gate import ROUTER_CONFIG_SK
+
+    config = table.get_item(Key={"pk": f"MONITOR#{monitor_id}", "sk": ROUTER_CONFIG_SK}).get("Item") or {}
+    return next((entry for entry in config.get("publications") or [] if entry.get("publicationId") == publication_id), None)
+
+
 def start_next_deferred(table, client, trigger: dict | None, *, send: Callable[[dict], None], now: float | None = None) -> dict | None:
     """A slot of this monitor trigger's automation is free: start its oldest deferred item through the router's own gate (automation_gate.decide over
     the trigger and Run now rows), instead of leaving it for the router's next scheduled pass (PPY-c2763e). One item per freed slot. The row is claimed
@@ -600,7 +608,10 @@ def start_next_deferred(table, client, trigger: dict | None, *, send: Callable[[
         if gate.action != "start":
             return None   # still full, or the automation was disabled: the router's sweep settles those rows
         row = waiting[0]
-        request = ag.retry_request(row, gate)   # numbers made plain: the wake is JSON and its timeout a whole number
+        publication = router_publication(table, monitor_id, row.get("publicationId"))
+        if publication is None:
+            return None   # the router no longer delivers to this publication: the row waits, as it does for the router's own sweep
+        request = ag.retry_request(row, gate, publication)   # numbers made plain: the wake is JSON and its timeout a whole number
         stamp = utc_now()
         try:
             table.update_item(Key={"pk": row["pk"], "sk": row["sk"]}, ConditionExpression="#s = :deferred",

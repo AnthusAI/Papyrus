@@ -2712,7 +2712,7 @@ class Router:
                             self.store.put_any(self.monitor_id, {**row, "status": "startFailed", "error": ("no wake key can be built from this row "
                                                                                                     f"(referenceId={row.get('referenceId')!r}, automationId={row.get('automationId')!r}, procedureKey={row.get('procedureKey')!r}): {error}")[:500]})
                             continue
-                        request = retry_request(row, gate)
+                        request = retry_request(row, gate, publication)
                         row = {k: v for k, v in row.items() if k != "reason"}
                         try:
                             self.store.put_any(self.monitor_id, {**row, "status": "starting", "request": request, "retriedAt": _iso(self.now)})
