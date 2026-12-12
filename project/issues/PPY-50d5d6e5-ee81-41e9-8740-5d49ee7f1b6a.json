@@ -34,10 +34,22 @@
         "model": "claude-sonnet-5-5",
         "name": "distinctive lead"
       }
+    },
+    {
+      "id": "a949c9c1-ab29-48c3-9333-9737cbd04b5a",
+      "author": "home",
+      "text": "DECISION (Ryan, 'Move them to publish'): agents do every other checklist step automatically. The person's review (review_people) and the star rating happen together at the publish request: one human touchpoint. Agreed rules unchanged: agents suggest stars, the person confirms, only a named person closes review_people. So the publish request for a Distinctive Mark story must show the suggested stars and ask for review and rating in the same step; reuse the existing publish request and rating suggestion. Build: Assignment from the TTAB finding; research and outline recorded by the analysis run; concepts, related content, illustration and the four reviews by Stage Bots or existing tools; rating suggested. Also: ttab_ruling_analysis dedupes only by skill prose (the agent is asked to search the board; no code check and no existing-story lookup by Reference), so add a deterministic dedupe (find the Story already linked to the opinion's Reference before creating).",
+      "created_at": "2026-12-12T06:56:06.453277Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "distinctive lead"
+      }
     }
   ],
   "created_at": "2026-12-12T06:24:51.666199Z",
-  "updated_at": "2026-12-12T06:53:17.222340Z",
+  "updated_at": "2026-12-12T06:56:06.454235Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",
