@@ -8,3 +8,27 @@
   command: "papyrus figures render {folder}"
   why: "The check reads only the text; rendering draws the light and dark pictures and measures them."
   elsewhere: "This connection cannot draw the pictures: a person runs papyrus figures render on a machine with Chrome."
+
+- id: figures.design-show.guide
+  after: figures design show
+  when: design_guide_not_shown
+  kind: recommended
+  command: "papyrus figures design show --guide"
+  why: "This design system has a guide (brand book and component guidelines); read it before you draw."
+
+- id: figures.design-show.check
+  after: figures design show
+  when: design_system_shown
+  kind: related
+  command: "papyrus figures check"
+  needs: {"--metadata": "the figure's figure.json, as JSON"}
+  body: true
+  why: "figures check checks a figure's source (figure.svg in the body) against this design system in both themes."
+
+- id: figures.design-show.download
+  after: figures design show
+  when: design_system_shown
+  kind: related
+  command: "papyrus figures download-design-system ./design-system"
+  why: "This writes the design system's files to a folder, which papyrus figures render --design-system DIR draws with."
+  elsewhere: "Drawing needs a person's machine: there, papyrus figures download-design-system DIR, then papyrus figures render FOLDER."
