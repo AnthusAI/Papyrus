@@ -30,6 +30,7 @@ const REQUIRED_INDEXES = [
   'index("starFeedKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByStarFeedAndArrival")',
   'index("mediumFeedKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByMediumFeedAndArrival")',
   'index("contentNeededKey").sortKeys(["feedArrivalAt"]).queryField("listReferencesByContentNeededAndArrival")',
+  'index("topicScopeKey").sortKeys(["sourcePublishedAt"]).queryField("listReferencesByTopicScopeAndSourcePublishedAt")',
   // One row per story (features_backend/platform/story-head-stage-index.feature): only the head row of a lineage carries headStageKey.
   'index("headStageKey").sortKeys(["updatedAt"]).queryField("listItemsByHeadStageAndUpdatedAt")',
   // The old stage index stays until every reader has moved (docs/plans/story-head-stage-index.md, step 7).

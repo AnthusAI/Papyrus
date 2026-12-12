@@ -71,7 +71,7 @@ async function main() {
     curationReasonCode: null, curationShareable: true, curationDecisionRelationId: "prediction-1", starRating: 4, starRatedAt: "2026-11-01T10:05:00.000Z",
     starRatedBy: "editor@example.org", starFeedKey: "corpus-fixture#stars#4", feedStateKey: "corpus-fixture#rated", reviewedFeedKey: "reviewed",
     predictedAcceptProbability: 0.8, updatedAt: "2026-11-01T10:05:00.000Z" };
-  table("Reference").set(referenceId, { id: referenceId, lineageId: "reference-fixture", versionNumber: 1, versionState: "current", corpusId: "corpus-fixture", title: "Video", ...VOTE });
+  table("Reference").set(referenceId, { id: referenceId, lineageId: "reference-fixture", versionNumber: 1, versionState: "current", corpusId: "corpus-fixture", title: "Video", sourcePublishedAt: "2026-03-14", ...VOTE });
   table("NewsroomSection").set("machines-on-machines#security", { id: "machines-on-machines#security", enabled: true, enabledStatus: "enabled" });
   table("NewsroomSection").set("machines-on-machines#retired", { id: "machines-on-machines#retired", enabled: false, enabledStatus: "disabled" });
   const voteNow = () => Object.fromEntries(Object.keys(VOTE).map((key) => [key, current()[key] ?? null]));
@@ -84,7 +84,8 @@ async function main() {
   assert.equal(current().curationSectionUpdatedBy, "editor@example.org via signed-in (Claude)", "who: the signed-in person, with the plain note of the agent that acted through the session");
   assert.ok(typeof current().curationSectionUpdatedAt === "string");
   assert.deepEqual(Object.keys(writes[0].input).sort(), ["curationSectionActorKind", "curationSectionDecisionRelationId", "curationSectionId", "curationSectionReason",
-    "curationSectionUpdatedAt", "curationSectionUpdatedBy", "id"], "only the section and who set it are written");
+    "curationSectionUpdatedAt", "curationSectionUpdatedBy", "id", "topicScopeKey"], "only the section, who set it and the topic scope it moves to are written");
+  assert.equal(current().topicScopeKey, "corpus-fixture#machines-on-machines#security", "the Reference moves to the new Section's topic scope (PPY-bbb4d0)");
   assert.deepEqual([current().curationSectionActorKind, current().curationSectionReason, current().curationSectionDecisionRelationId], ["human", null, null], "a person's choice");
   assert.deepEqual(voteNow(), before, "acceptance, note, feedback and rating are identical");
   assert.equal(table("Message").size + table("SemanticRelation").size, 0, "no Message and no relation");
@@ -111,6 +112,7 @@ async function main() {
   const cleared = await invoke({ sectionId: null });
   assert.deepEqual([cleared.changed, cleared.sectionId, cleared.previousSectionId], [true, null, "machines-on-machines#security"]);
   assert.equal(current().curationSectionId, null);
+  assert.equal(current().topicScopeKey, "corpus-fixture#none", "a cleared Section is the none scope");
   assert.deepEqual(voteNow(), before);
 
   // 5. The operator lane (AWS credentials, no sign-in) can do it; it is recorded by role session, not by a name it sends.

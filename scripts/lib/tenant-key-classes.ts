@@ -57,6 +57,7 @@ export const PARTITION_FIELD_CLASSES: Record<string, FieldClass> = {
   starFeedKey: corpus,
   mediumFeedKey: corpus,
   contentNeededKey: corpus,
+  topicScopeKey: corpus,
 
   // record-id: another record's id, alone or inside a composite such as "reference#<lineage>#current".
   accountId: recordId,

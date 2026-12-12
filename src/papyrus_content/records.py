@@ -304,6 +304,7 @@ def prepare_versioned_knowledge_records(
                     **({"mediumFeedKey": None} if current.get("mediumFeedKey") else {}),   # nor in a medium list
                     **({"contentNeededKey": None} if current.get("contentNeededKey") else {}),   # nor in the list of videos waiting for content
                     **({"publicFeedKey": None, "publicOrderKey": None} if current.get("publicFeedKey") else {}),   # nor in the public index
+                    **({"topicScopeKey": None} if current.get("topicScopeKey") else {}),   # nor in a topic scope
                     "updatedAt": expected.get("updatedAt") or expected.get("importedAt"),
                 },
                 current,

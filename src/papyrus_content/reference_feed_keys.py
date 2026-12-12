@@ -14,6 +14,9 @@ The page asks two indexes on ``Reference`` for a page at a time instead of loadi
   ``corpus#video#needs_content#accepted``), sort ``feedArrivalAt``. Sparse: a current, not archived Reference with a medium whose content the newsroom
   does not hold yet and that nothing else will capture. The transcript worker (``papyrus references capture-transcripts``) reads it; nothing is filtered after reading.
 
+* ``listReferencesByTopicScopeAndSourceDate``: partition ``topicScopeKey`` (``<corpusId>#<sectionId>``, ``<corpusId>#none`` for a Reference with no Section), sort
+  ``sourcePublishedAt``. Sparse: only a current, accepted, not archived Reference with a source date that begins with an ISO day (``YYYY-MM-DD``) has the key. A topic
+  analysis reads a Section and a period as one range query (docs/topic-scope-index.md, PPY-bbb4d0).
 * ``publicFeedKey`` / ``publicOrderKey`` (``public_feed_keys``): the attributes of the index a public block will read (docs/plans/public-blocks-from-indexes.md).
   Plain attributes only for now: the index itself is a later, separate deploy. Sparse: a row that cannot be public carries neither.
 
@@ -51,6 +54,8 @@ PUBLIC_FEED_KEY_FIELD = "publicFeedKey"
 PUBLIC_ORDER_KEY_FIELD = "publicOrderKey"
 PUBLIC_KEY_FIELDS = (PUBLIC_FEED_KEY_FIELD, PUBLIC_ORDER_KEY_FIELD)
 CARD_FIELDS = ("cardImage", "cardSummary", "cardSiteName", "cardPageTitle")   # what a card shows besides the row's own fields (reference_public_fields.py)
+TOPIC_SCOPE_KEY_FIELD = "topicScopeKey"
+NO_SECTION = "none"   # the Section part of a topic scope key for an accepted Reference that has no Section
 PUBLIC_ACCEPTED = "accepted"
 PUBLIC_RECOMMENDED = "recommended"
 RECOMMENDED_FLOOR = 0.5   # a pending row is in the public index only with a stored prediction at or above this; the index cannot serve a lower threshold
@@ -145,6 +150,37 @@ def medium_key_patch(reference: Mapping[str, Any], **changes: Any) -> dict[str, 
     return patch
 
 
+def source_day(value: Any) -> str | None:
+    """The ISO day (``YYYY-MM-DD``) a stored ``sourcePublishedAt`` begins with, or None. Only a value that starts with a real calendar day sorts correctly as text,
+    so only such a Reference is in the topic scope index; a value in any other form (a prose date, a bare year) is in no period."""
+    text = str(value or "").strip()
+    if len(text) < 10 or not (text[:4].isdigit() and text[4] == "-" and text[5:7].isdigit() and text[7] == "-" and text[8:10].isdigit()) or (len(text) > 10 and text[10] not in "T "):
+        return None
+    try:
+        datetime.strptime(text[:10], "%Y-%m-%d")
+    except ValueError:
+        return None
+    return text[:10]
+
+
+def topic_scope_key(reference: Mapping[str, Any]) -> str | None:
+    """The partition of the topic scope index: ``<corpusId>#<sectionId>`` (``<corpusId>#none`` without a Section) for a current, accepted, not archived Reference
+    with a source date (``source_day``); None otherwise, so a rejected, pending, archived or superseded Reference, or one with no source date, is in no scope."""
+    if reference.get("versionState") not in (None, "current") or not reference.get("corpusId"):
+        return None
+    if normalize_reference_curation_status(reference.get("curationStatus")) != "accepted" or source_day(reference.get("sourcePublishedAt")) is None:
+        return None
+    section = str(reference.get("curationSectionId") or "").strip() or NO_SECTION
+    return f"{reference['corpusId']}#{section}"
+
+
+def topic_scope_patch(reference: Mapping[str, Any], **changes: Any) -> dict[str, Any]:
+    """``{"topicScopeKey": ...}`` for a vote, a Section change or an archive written as a patch (``changes`` overrides the Reference's fields). {} for a Reference
+    that neither has the key nor will, so a patch for an ordinary row names no new field and works on a backend that does not have the attribute yet."""
+    wanted = topic_scope_key({**reference, **changes})
+    return {TOPIC_SCOPE_KEY_FIELD: wanted} if wanted or reference.get(TOPIC_SCOPE_KEY_FIELD) else {}
+
+
 def stored_probability(value: Any) -> float | None:
     """The stored original prediction as a number in 0..1, or None when the row has none. Only a finite number counts: a missing prediction is never a number
     (the rule ``home_page/export.stored_prediction`` publishes by, which cannot be imported here)."""
@@ -230,6 +266,9 @@ def feed_keys(reference: Mapping[str, Any], *, probability: float | None = None)
     needed = content_needed_key(reference)
     if needed or reference.get(CONTENT_NEEDED_KEY_FIELD):
         keys[CONTENT_NEEDED_KEY_FIELD] = needed
+    scope = topic_scope_key(reference)   # sparse like the medium key: set when it applies, cleared only when held, never a null on a row that has none
+    if scope or reference.get(TOPIC_SCOPE_KEY_FIELD):
+        keys[TOPIC_SCOPE_KEY_FIELD] = scope
     # The public keys are sparse too: set when the row can be public, cleared only when it currently holds them, never a null on a row that has none.
     public = public_feed_keys({**reference, "feedArrivalAt": reference.get("feedArrivalAt") or arrival}, probability=probability)
     if public[PUBLIC_FEED_KEY_FIELD] or reference.get(PUBLIC_FEED_KEY_FIELD):
