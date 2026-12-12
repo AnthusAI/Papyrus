@@ -309,7 +309,7 @@ def _run_verb(parsed: Run, args: list[str], tokens: list[str], *, enforce_root_g
     except ToolForbidden as error:
         raise _failure("forbidden", str(error), verb) from None
     except ToolError as error:
-        failure = _failure(error.code, error.message, verb)
+        failure = _failure(error.code, error.message, verb, usage=getattr(error, "usage", None))   # a refusal that a person resolves says how (ApprovalRequired)
         if hasattr(error, "finding"):   # the guidance tripwire's refusal carries the hint that names what to read (PPY-c2747f)
             from .hints import Facts, select
 

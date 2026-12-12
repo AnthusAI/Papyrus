@@ -490,6 +490,10 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
     if arguments.get("dryRun"):
         return {"lineageId": lineage, "applied": False, "scheduled": plan.scheduled,
                 "changes": [{"label": label, "text": text} for label, text in plan.changes]}
+    if plan.live_id:
+        from .publish_gate import ensure_unpublish_approval
+
+        ensure_unpublish_approval(client, client.get_record("Item", plan.live_id) or {"id": plan.live_id}, actor=caller.actor)   # before anything is written
     if plan.scheduled:
         services.schedule(client).clear_through(plan.lineage_id, None)
     apply_retire(client, plan, actor=caller.actor, now=_now(services))
@@ -502,20 +506,13 @@ def _retire(client: Any, arguments: dict, caller: Caller, services: Services) ->
 
 
 def _publish(client: Any, arguments: dict, caller: Caller, services: Services) -> dict:
-    from .publish_gate import APPROVAL_REQUIRED
-    from .publishing import PublishError
-
     lineage = arguments["lineageId"]
     row = require_current(client, lineage, arguments["expectedCurrentVersionId"])
     approver = caller.person if caller.lane == "newsroom-session" else None   # only a person at the Newsroom approves; a CLI or agent session never approves itself
-    try:
-        publish_arguments = {"id": row["id"], "async": True}
-        publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel") if key in arguments})
-        result = services.publish(publish_arguments, caller.actor, approver)
-    except PublishError as error:
-        if error.code == APPROVAL_REQUIRED:
-            raise Refused("approval-required", f"A person must approve this version: papyrus stories request-publish {lineage} --version-id {row['id']}") from error
-        raise
+    publish_arguments = {"id": row["id"], "async": True}
+    publish_arguments.update({key: arguments[key] for key in ("publicCorrection", "publicEvidenceUrl", "publicEvidenceLabel") if key in arguments})
+    # A refusal of the gate (approval-required, approval-rejected) is the gate's own words with the review request it filed (publish_gate.py), as is.
+    result = services.publish(publish_arguments, caller.actor, approver)
     return {key: value for key, value in result.items() if key != "ok"} | {"lineageId": lineage, "versionId": row["id"]}
 
 
