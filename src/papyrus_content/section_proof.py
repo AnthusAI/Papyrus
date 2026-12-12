@@ -24,7 +24,9 @@ from typing import Any, Callable, Mapping, Sequence
 
 from .priming_proof import (CROSS_VALIDATION_SET_VERSION, DEFAULT_FOLD_COUNT, _assembled_held_out_set,
                             _ranked_candidates_by_label, agreement_metrics, cross_validation_fingerprint,
-                            run_priming_proof, teaching_examples_from_reviews, verify_cross_validation_set)
+                            reviewed_reference_item_without_the_editor_note, run_priming_proof,
+                            teaching_examples_from_reviews, verify_cross_validation_set)
+from .section_teaching_selection import request_fits_engine_budget, select_bounded_teaching
 from .site_classifier_set import definition_with_classifiers
 from .site_cyclotron import (SECTION_FIT_POSITIVE_LABEL, build_site_cyclotron, enabled_sections_in_order,
                              is_section_selector_classifier_id, section_fit_classifier_id)
@@ -114,8 +116,28 @@ def plan_for_one_classifier(plan, classifier_id: str):
                    seed_rubrics={key: value for key, value in plan.seed_rubrics.items() if key == classifier_id})
 
 
+def bounded_fold_teaching_examples(fold: Mapping[str, Any], section_of_item: Mapping[str, str], classifier_plan) -> list[Any]:
+    """The priming examples a fold teaches with: the fold's teaching pool narrowed by the rule the live cyclotron is taught with.
+
+    Teaching (site_sweep.bounded_section_choices) and this proof choose through one function, ``select_bounded_teaching``, so the engine's bounds on priming hold
+    in the proof exactly as they do live: stratified by the Section a person chose, newest choice first, within the engine's count and request-size bounds."""
+    pool_items = list(fold["teachingPool"])
+    specification = classifier_plan.definition.classifiers[0]
+    values = [item["values"] for item in (*pool_items, *fold["items"])]
+    fits_request = request_fits_engine_budget(specification, classifier_plan.seed_rubrics.get(specification.id, ""),
+                                              max(values, key=lambda each: len(json.dumps(each, ensure_ascii=False))))
+
+    def fits(prefix) -> bool:
+        return fits_request(teaching_examples_from_reviews({"teachingPool": prefix}))
+
+    pool = select_bounded_teaching(pool_items, section=lambda item: section_of_item[item["id"]],
+                                   chosen_at=lambda item: item["reviewedAt"], identity=lambda item: item["id"], fits=fits)
+    return teaching_examples_from_reviews({"teachingPool": pool})
+
+
 def pooled_outcomes_without_and_with_teaching(cross_validation_set: Mapping[str, Any], *, classifier_plan, model,
-                                              publication: str, calibration_sink: list[tuple[float, bool]] | None = None
+                                              publication: str, section_of_item: Mapping[str, str],
+                                              calibration_sink: list[tuple[float, bool]] | None = None
                                               ) -> tuple[list[tuple[str, str]], list[tuple[str, str]] | None]:
     """The (human label, classifier label) pairs of every fold, decided with no teaching and with the other folds' labels.
 
@@ -127,7 +149,7 @@ def pooled_outcomes_without_and_with_teaching(cross_validation_set: Mapping[str,
     calibration: list[tuple[float, bool]] = []
     every_fold_was_taught = True
     for fold in cross_validation_set["folds"]:
-        teaching_examples = teaching_examples_from_reviews(fold)
+        teaching_examples = bounded_fold_teaching_examples(fold, section_of_item, classifier_plan)
         outcome_sink: list[tuple[int, list[tuple[str, str]]]] = []
         confidence_sink: list[tuple[int, list[tuple[str, str, float | None]]]] = []
         run_priming_proof(fold, plan=classifier_plan, priming_examples=teaching_examples, model=model,
@@ -243,7 +265,7 @@ def run_section_proof(placed_references: Sequence[tuple[Mapping[str, Any], str]]
             classifier_report = {**skeleton, "status": "provable", "reason": None}
         else:
             classifier_report = _proven_report(skeleton, is_selector, labeled, plan, specification, model, proof_id,
-                                               publication, enabled_section_ids, fold_count, ran_at)
+                                               publication, enabled_section_ids, fold_count, ran_at, placed_references)
         classifier_reports.append(classifier_report)
         if on_classifier:
             on_classifier(classifier_report)
@@ -288,7 +310,8 @@ def run_section_proof(placed_references: Sequence[tuple[Mapping[str, Any], str]]
 
 
 def _proven_report(skeleton: dict[str, Any], is_selector: bool, labeled, plan, specification, model, proof_id: str,
-                   publication: str, enabled_section_ids: Sequence[str], fold_count: int, ran_at: str) -> dict[str, Any]:
+                   publication: str, enabled_section_ids: Sequence[str], fold_count: int, ran_at: str,
+                   placed_references: Sequence[tuple[Mapping[str, Any], str]]) -> dict[str, Any]:
     classifier_plan = plan_for_one_classifier(plan, specification.id)
     effective_fold_count = max(2, min(fold_count, len(labeled) // 2))
     cross_validation_set = freeze_section_folds(labeled, plan=classifier_plan, proof_id=f"{proof_id}/{specification.id}",
@@ -296,6 +319,8 @@ def _proven_report(skeleton: dict[str, Any], is_selector: bool, labeled, plan, s
     calibration: list[tuple[float, bool]] = []
     without_teaching, with_teaching = pooled_outcomes_without_and_with_teaching(
         cross_validation_set, classifier_plan=classifier_plan, model=model, publication=publication,
+        section_of_item={reviewed_reference_item_without_the_editor_note(reference).id: section_id
+                         for reference, section_id in placed_references},
         calibration_sink=calibration if is_selector else None)
     human_labels = [human for human, _suggested in without_teaching]
     summarize = ((lambda outcomes: selector_metrics(outcomes, enabled_section_ids)) if is_selector
