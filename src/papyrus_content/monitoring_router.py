@@ -81,6 +81,7 @@ from .email_submission_authorization import (
 )
 from .policy_location import policy_location
 from . import agent_wakes, request_meter, wake_keys
+from .reference_vote import WORKER_ACTOR, is_person_vote, person_of_vote, tally_votes
 from .auto_accept import SinceRow, accept_by_rule, run_auto_accept, validate_auto_accept
 from .research_assignments_worker import run_research_assignments, validate_research_assignments
 from .monitoring import SOURCE_TYPES, Monitor, SourceItem, _iso
@@ -141,15 +142,16 @@ AWAITING = "awaiting"
 NEW_REFERENCE = AUTOMATION_NEW_REFERENCE   # what a monitor wake is about, in its wake key (one definition, in automation_gate)
 MIN_REMAINING_SECONDS = 120            # do not start another item with less time than this
 PLAN_RESERVE_SECONDS = 30              # a monitor-stories plan writes no further step rows with less time than this: the head, the pointer and the queue messages need it
-WORKER_ACTOR = "papyrus-monitoring-worker"   # the intake's own curation actor; never a human
+# A link decision's `decidedBy` is a bare label: it records no actor kind, so for link decisions alone a person is recognised by the shape of the label.
 # A human curator is recorded as `user:<x>` (CLI), the editor's sign-in email, a Cognito username
 # (`google_<digits>`) or a Cognito sub (UUID). Everything else (worker, `ai`, `system:*`, `worker:*`,
 # `papyrus*`, `behave-*`, `*-import`, the "Papyrus newsroom" fallback label) is a machine or unknown actor.
+# A Reference's vote never uses this: it asks `reference_vote.is_person_vote`, which reads the recorded actor kind.
 _EMAIL_ACTOR = re.compile(r"^[^@\s:]+@[^@\s:]+\.[^@\s:]+$")
 _COGNITO_ACTOR = re.compile(r"^(?:[A-Za-z][A-Za-z0-9-]*_[0-9]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")
 
 
-def human_actor(actor: str) -> bool:
+def link_decider_is_person(actor: str) -> bool:
     actor = actor.strip()
     if not actor or actor == WORKER_ACTOR:
         return False
@@ -3135,19 +3137,21 @@ class Router:
 
     # feedback ---------------------------------------------------------------------------------------
 
-    def human_votes(self, publication: dict) -> list[dict]:
-        """The publication's current References an editor has accepted or rejected. A person's vote is the only thing feedback sends,
+    def human_votes(self, publication: dict) -> tuple[list[dict], int]:
+        """The publication's current References a person has accepted or rejected, and how many accepted or rejected ones have no recorded actor
+        kind (left out, and counted in the pass's result as ``unclassified``). A person's vote is the only thing feedback sends,
         so the pass starts from the votes (a few dozen to a few hundred a publication) and never walks the deliveries (thousands)."""
         client = self.client(publication)
         rows = [row for status in ("accepted", "rejected")
                 for row in client.list_by_index("referencesByCurationStatusKey", f"{publication['corpusId']}#{status}")]
-        return [row for row in rows if row and row.get("versionState", "current") == "current" and human_actor(str(row.get("curationStatusUpdatedBy") or ""))]
+        people, unclassified = tally_votes(row for row in rows if row and row.get("versionState", "current") == "current")
+        return list(people), unclassified
 
     def feedback(self) -> dict:
         """Send every editor's vote on a Reference this monitor delivered to the Cyclotron, with the editor's explanation. A vote that changed
         (another status, a new time or a new explanation) is a new request, so a changed mind reaches the Cyclotron as a correction; a vote
         already sent, or finally refused, is recognised by its receipt and costs one read. Bounded only by the run's remaining time."""
-        result = {"status": "complete", "sent": 0, "pending": 0, "skipped": 0, "failed": 0, "unchanged": 0, "stoppedBy": None}
+        result = {"status": "complete", "sent": 0, "pending": 0, "skipped": 0, "failed": 0, "unchanged": 0, "unclassified": 0, "stoppedBy": None}
         if self.config["mode"] != "live" or not self.config["feedback"]:
             return {**result, "status": "off"}
         if self.lab_paused():
@@ -3157,7 +3161,8 @@ class Router:
                 result.update(status="stopped", stoppedBy="time_budget")
                 break
             try:
-                votes = self.human_votes(publication)
+                votes, unclassified = self.human_votes(publication)
+                result["unclassified"] += unclassified
             except Exception as error:  # noqa: BLE001 - one publication's unreadable votes must not stop the others
                 result["failed"] += 1
                 print(json.dumps({"feedback": "votes_unreadable", "publicationId": publication["publicationId"], "reason": short(error)}))
@@ -3430,9 +3435,9 @@ class Router:
         time and the editor's explanation (when there is one), never the revision: a retry is the same request, a changed vote is a new one,
         and a vote without an explanation keeps the id it has always had."""
         status = reference.get("curationStatus")
-        actor = str(reference.get("curationStatusUpdatedBy") or "")
-        if status not in ("accepted", "rejected") or not human_actor(actor):
+        if status not in ("accepted", "rejected") or not is_person_vote(reference):
             return "skipped"
+        actor = person_of_vote(reference)
         updated_at = str(reference.get("curationStatusUpdatedAt") or reference.get("updatedAt") or "")
         explanation = str(reference.get("curationStatusReason") or "").strip()
         label = publication["positiveLabel"] if status == "accepted" else publication["negativeLabel"]

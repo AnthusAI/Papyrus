@@ -9,7 +9,7 @@ Fields of ``SignalInputs``:
 * ``messages``: ``SignalMessage`` tuple, oldest first. Only Messages written by people (role ``human``/``user``, active, not deleted, with text)
   count as human signal (role is the test: ``human`` or ``user``; assistant, system and tool Messages are machines); each has ``message_id``, ``thread_id``, ``thread_kind``, ``anchor_key`` (the thread's ``primaryAnchorKey``),
   ``created_at``, ``author_kind`` (staff, reader, ...) and ``text``.
-* ``votes``: ``HumanVote`` tuple for every Reference whose latest vote was cast by a person (``curationActorKind == "human"``, the only kind that
+* ``votes``: ``HumanVote`` tuple for every Reference whose latest vote was cast by a person (``reference_vote.is_person_vote``: kind ``human``, or an agent acting on a named person's recorded instruction; the only votes that
   trains), in every curation status. Each has ``reference_id``, ``lineage_id``, ``title``, ``url``, ``status``, ``voted_at``
   (``curationStatusUpdatedAt``), ``voted_by``, ``reason`` (``curationStatusReason``), ``reason_code``, ``section_id``, ``created_at`` (when the
   Reference arrived) and ``source_published_at`` (the two dates), and ``concept_ids``.
@@ -54,7 +54,7 @@ from typing import Any
 from ..tenant_knowledge_keys import global_key
 from ..priming_export import scrubbed
 from ..reference_stars import latest_stars
-from ..reference_vote import ACTION_FOR_STATUS, HUMAN
+from ..reference_vote import ACTION_FOR_STATUS, is_person_vote
 from ..knowledge_snapshot.parallel import DEFAULT_WORKERS, map_with_clients
 from .context import list_stories, story_entry
 from ..tenant_knowledge_keys import corpus_id_for_key
@@ -343,7 +343,7 @@ def load_signal_inputs(
     messages, anchored = load_messages(client)
     is_pending = lambda row: str(row.get("curationStatus") or "pending") == "pending"  # noqa: E731
     tagged = human_tagged_lineages(client)
-    core = [row for row in references if row.get("curationActorKind") == HUMAN or latest_stars(row) is not None or str(row.get("lineageId") or row["id"]) in anchored | tagged]
+    core = [row for row in references if is_person_vote(row) or latest_stars(row) is not None or str(row.get("lineageId") or row["id"]) in anchored | tagged]
     core_ids = {row["id"] for row in core}
     backlog = sorted((row for row in references if is_pending(row) and row["id"] not in core_ids),
                      key=lambda row: (-(predicted_probability(row) or 0.0), str(row["id"])))
@@ -385,7 +385,7 @@ def load_signal_inputs(
             "url": str(row.get("sourceUri") or ""), "created_at": row.get("createdAt"), "source_published_at": row.get("sourcePublishedAt") or None,
             "concept_ids": concepts,
         }
-        if row.get("curationActorKind") == HUMAN:
+        if is_person_vote(row):
             votes.append(HumanVote(
                 status=status, voted_at=row.get("curationStatusUpdatedAt"), voted_by=row.get("curationStatusUpdatedBy"),
                 reason=(row.get("curationStatusReason") or "").strip() or None, reason_code=row.get("curationReasonCode") or None,
@@ -413,7 +413,7 @@ def load_signal_inputs(
         AcceptedReference(
             reference_id=str(row["id"]), lineage_id=str(row.get("lineageId") or row["id"]), title=str(row.get("title") or row.get("sourceUri") or "").strip(),
             url=str(row.get("sourceUri") or ""), created_at=row.get("createdAt"), source_published_at=row.get("sourcePublishedAt") or None,
-            accepted_at=row.get("curationStatusUpdatedAt") or row.get("createdAt"), accepted_by="human" if row.get("curationActorKind") == HUMAN else "machine",
+            accepted_at=row.get("curationStatusUpdatedAt") or row.get("createdAt"), accepted_by="human" if is_person_vote(row) else "machine",
             concept_ids=tuple(sorted(concepts_by_lineage.get(str(row.get("lineageId") or row["id"]), ()))),
         )
         for row in references if str(row.get("curationStatus") or "pending") == "accepted"

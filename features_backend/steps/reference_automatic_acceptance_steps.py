@@ -73,11 +73,19 @@ def world(context):
     return context.auto
 
 
-def add(context, *, status, actor, verdict, created_days_ago, voted_after_days=None, label="include"):
+ACTOR_KINDS_OF_LABEL = {EDITOR: "human", "editor@example.test": "human", "auto:cyclotron": "cyclotron"}   # the kind each fixture label recorded
+
+
+def add(context, *, status, actor, verdict, created_days_ago, voted_after_days=None, label="include", kind="by-label", delegation=None):
     held = world(context)
     number = len(held.client.rows) + 1
     row = reference(number, status=status, days_ago=created_days_ago, corpus=CORPUS)
     row["curationStatusUpdatedBy"] = actor
+    kind = ACTOR_KINDS_OF_LABEL.get(actor) if kind == "by-label" else kind
+    if kind:
+        row["curationActorKind"] = kind
+    if delegation:
+        row["curationDelegation"] = json.dumps(delegation)
     if voted_after_days is not None:
         created = datetime.fromisoformat(row["createdAt"].replace("Z", "+00:00"))
         row["curationStatusUpdatedAt"] = (created + timedelta(days=voted_after_days)).isoformat().replace("+00:00", "Z")
@@ -136,6 +144,25 @@ def step_auto_voted(context, count, percent):
         add(context, status="accepted", actor="auto:cyclotron", verdict=percent / 100, created_days_ago=20, voted_after_days=15)
 
 
+@given('{count:d} References the Cyclotron was {percent:d}% sure were relevant were {status} by "{label}" with the recorded actor kind "{kind}"')
+def step_recorded_kind(context, count, percent, status, label, kind):
+    for _ in range(count):
+        add(context, status=status, actor=label, verdict=percent / 100, created_days_ago=20, voted_after_days=2, kind=kind)
+
+
+@given('{count:d} References the Cyclotron was {percent:d}% sure were relevant were {status} by "{label}" with no recorded actor kind')
+def step_no_kind(context, count, percent, status, label):
+    for _ in range(count):
+        add(context, status=status, actor=label, verdict=percent / 100, created_days_ago=20, voted_after_days=2, kind=None)
+
+
+@given('{count:d} References the Cyclotron was {percent:d}% sure were relevant were {status} by the agent "{label}" on the recorded instruction of "{person}"')
+def step_instructed(context, count, percent, status, label, person):
+    for _ in range(count):
+        add(context, status=status, actor=label, verdict=percent / 100, created_days_ago=20, voted_after_days=2, kind="agent",
+            delegation={"onInstructionOf": person, "instruction": "Accept it."})
+
+
 @given("a pending Reference delivered {days:d} days ago that the Cyclotron judged {judged} with {percent:d}% confidence")
 @given("a pending Reference delivered {days:d} day ago that the Cyclotron judged {judged} with {percent:d}% confidence")
 def step_pending(context, days, judged, percent):
@@ -145,7 +172,7 @@ def step_pending(context, days, judged, percent):
 
 @given("an editor reopened that Reference")
 def step_reopened(context):
-    world(context).client.rows[world(context).target["id"]]["curationStatusUpdatedBy"] = "editor@example.test"
+    world(context).client.rows[world(context).target["id"]].update(curationStatusUpdatedBy="editor@example.test", curationActorKind="human")
 
 
 @given("the sliding scale first ran on \"{publication}\" {days:d} days ago")
@@ -230,6 +257,12 @@ def step_log(context, publication, status, votes, bar, candidates, accepted):
 def step_no_delay(context):
     line = line_for(context, "anth-us")
     assert line["delaySeconds"] is None and line["latencySamples"] == 0, line
+
+
+@then("the log line counts {votes:d} votes and {unclassified:d} unclassified")
+def step_votes_and_unclassified(context, votes, unclassified):
+    line = line_for(context, "anth-us")
+    assert (line["votes"], line["unclassifiedVotes"]) == (votes, unclassified), line
 
 
 @then("the log line counts {votes:d} votes")
@@ -347,7 +380,7 @@ def step_rule_site(context, site, monitor, count):
 @given("an editor already rejected one of them")
 def step_editor_rejected(context):
     row = next(iter(world(context).client.rows.values()))
-    row.update(curationStatus="rejected", curationStatusUpdatedBy="editor@example.test")
+    row.update(curationStatus="rejected", curationStatusUpdatedBy="editor@example.test", curationActorKind="human")
     world(context).rejected = row["id"]
 
 
