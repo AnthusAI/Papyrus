@@ -74,8 +74,8 @@ def join_topics(client: Any, topics: Sequence[Mapping[str, Any]]) -> dict[int, d
         for story in stories.values():
             changed = source_day(story.get("lastChangedAt"))
             for member in topic["members"]:
-                day = source_day(member.get("sourcePublishedAt"))
+                day = source_day(member.get("topicDate"))
                 if changed and day and day > changed and member["lineageId"] not in story["linkedMembers"]:
-                    evidence.append({"storyLineageId": story["storyLineageId"], "referenceLineageId": member["lineageId"], "sourcePublishedAt": member["sourcePublishedAt"]})
+                    evidence.append({"storyLineageId": story["storyLineageId"], "referenceLineageId": member["lineageId"], "sourcePublishedAt": member.get("sourcePublishedAt"), "topicDate": member["topicDate"], "datedBy": member.get("datedBy")})
         result[int(topic["topicId"])] = {"stories": sorted(stories.values(), key=lambda row: str(row["storyLineageId"])), "newEvidence": evidence}
     return result

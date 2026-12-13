@@ -3,17 +3,32 @@
   "title": "Decide how long auto-accept waits for an editor",
   "description": "The wait is the 0.9-quantile of time from delivery to an editor's vote; on MoM it is about 6 days because some votes come very late (backlog curation). Options for Ryan, none a fixed number: (a) measure latency only over votes cast within an editor's normal session flow; (b) measure from when a Reference first became visible in the curation queue, not from createdAt; (c) a per-site policy value. Ryan decides; record the decision here.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d6fc14ac-749b-435a-805b-7048f9fd8808",
+      "author": "home",
+      "text": "Ryan 2026-12-13 decided option (b): measure the editor wait from when a Reference first became visible in the curation queue, not from createdAt. Same shared logic for every site; no fixed number.",
+      "created_at": "2026-12-13T08:41:44.790262Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "fcb05995-0aec-4cd9-982e-3405632fba84",
+      "author": "home",
+      "text": "Implemented option (b): wait measured from queue arrival = predictionDecidedAt (first real prediction, written once). Used for both latency and candidate wait; rows without it are counted (withoutQueueArrival / votesWithoutQueueArrival), never fall back to createdAt. No schema change, no new backfill. Branch auto-accept-wait; PR opened to develop, not merged.",
+      "created_at": "2026-12-13T08:48:04.409156Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T19:06:37.073386Z",
-  "updated_at": "2026-12-12T19:06:37.073429Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T09:09:11.942456Z",
+  "closed_at": "2026-12-13T09:09:11.942430Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

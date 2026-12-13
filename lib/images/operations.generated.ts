@@ -233,6 +233,12 @@ export type ImageProfileSaveInput = {
   reason: string;
   /** The profile's current version id when you read it. */
   expectedCurrentVersionId: string;
+  /** For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked. */
+  onInstructionOf?: string;
+  /** For an agent only: that person's own words, recorded with the version. */
+  quote?: string;
+  /** For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it. */
+  agent?: string;
 };
 
 export type ImageProfileSaveResult = {
@@ -255,6 +261,8 @@ export type ImageProfileHistoryResult = {
     at: string;
     by: string;
     byKind: "human" | "agent";
+    /** The person an agent saved it for. */
+    delegatedBy?: string;
     reason?: string;
     contentHash: string;
   })[];
@@ -1124,6 +1132,12 @@ export type GuidelinesSaveInput = {
   reason: string;
   /** The current version id of that guideline lineage when you read it (guidelines_get returns it as expectedCurrentVersionId), or none for the first save. */
   expectedCurrentVersionId: string;
+  /** For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked. */
+  onInstructionOf?: string;
+  /** For an agent only: that person's own words, recorded with the version. */
+  quote?: string;
+  /** For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it. */
+  agent?: string;
 };
 
 export type GuidelinesSaveResult = {

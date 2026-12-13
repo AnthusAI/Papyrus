@@ -479,3 +479,93 @@ def step_help_text(context, flag):
 @then("no connection to a site was opened")
 def step_no_connection(context):
     assert context.opened == []
+
+
+# --- an agent saves for an admin (PPY-fa569a) ------------------------------------------------------------------------------------------------------------
+
+OPERATOR_AGENT_ENV = {**AGENT_ENV, "PAPYRUS_GRAPHQL_AUTH": "iam"}
+
+
+def newest_note(context):
+    return ops._saved_by(context.backend)
+
+
+@when("an agent in the admin's session saves a changed tone naming that admin and their words")
+def step_session_agent_saves(context):
+    from unittest import mock
+
+    with mock.patch("papyrus_content.cli_user_auth.signed_in_label", lambda endpoint: "Ada Admin"), \
+            mock.patch("papyrus_content.cli_user_auth.selected_headers", lambda endpoint: {}), mock.patch.object(context.backend, "endpoint", "https://site.example/graphql", create=True):
+        _session_agent_saves(context)
+
+
+def _session_agent_saves(context):
+    context.status, context.answer = run(context.backend, context.files, save_args(context, {**WRITING, "tone": ["Plain."]},
+                                         extra=["--on-instruction-of", "Ada Admin", "--quote", "Make the tone plain.", "--agent", "Claude"]), environ=AGENT_ENV)
+    assert context.status == 0, context.answer
+
+
+@then('the saved writing guidelines are at version 2 with the tone "{tone}"')
+def step_tone(context, tone):
+    assert context.answer["result"]["versionNumber"] == 2
+    assert read(context.backend)["result"]["document"]["tone"] == [tone]
+
+
+@then("the version history shows the agent and the admin it acted for")
+def step_history_both(context):
+    note = newest_note(context)
+    assert note["kind"] == "agent" and note["delegatedBy"] == "Ada Admin" and note["instruction"] == "Make the tone plain."
+
+
+@when("an agent in the admin's session saves naming a person whose session this is not")
+def step_session_agent_other(context):
+    context.before = created(context.backend)
+    context.status, context.answer = run(context.backend, context.files, save_args(context, {**WRITING, "tone": ["Other."]},
+                                         extra=["--on-instruction-of", "Bob", "--quote", "Do it.", "--agent", "Claude"]), environ=AGENT_ENV)
+
+
+@then("the command is refused as not authorised and nothing new is stored")
+def step_refused_not_authorised(context):
+    assert context.status == 1 and context.answer["error"]["code"] == "forbidden" and created(context.backend) == context.before, context.answer
+
+
+def image_save_args(context, extra):
+    return ["save-revision", "--kind", "image", "--body-file", write_document(context, {"schemaVersion": 2, "imageReview": "after_the_fact"}), "--reason", "Review after the fact",
+            "--version-id", "none", *extra]
+
+
+@when("an agent on the operator lane saves the image guidelines with image review after the fact, naming the person, their words and itself")
+def step_operator_agent_image(context):
+    context.status, context.answer = run(context.backend, context.files, image_save_args(context, ["--on-instruction-of", "ryan@example.test", "--quote", "Review images after the fact.",
+                                                                                                   "--agent", "Claude"]), admin=False, environ=OPERATOR_AGENT_ENV)
+    assert context.status == 0, context.answer
+
+
+@then("the image guidelines are saved at version 1 and the version records the agent, the person and their words")
+def step_image_saved(context):
+    assert context.answer["result"]["versionNumber"] == 1
+    note = newest_note(context)
+    assert note["kind"] == "agent" and note["delegatedBy"] == "ryan@example.test" and note["instruction"] == "Review images after the fact."
+
+
+@when("an agent on the operator lane saves without naming a person")
+def step_operator_agent_nobody(context):
+    context.before = created(context.backend)
+    context.status, context.answer = run(context.backend, context.files, save_args(context, {**WRITING, "tone": ["Nobody."]}), admin=False, environ=OPERATOR_AGENT_ENV)
+
+
+@then("the command is refused because it is not an admin and nothing new is stored")
+def step_not_admin(context):
+    assert context.status == 1 and "admin" in context.answer["error"]["message"] and created(context.backend) == context.before, context.answer
+
+
+@when("an agent on the operator lane, naming a person, drops the binding constraint")
+def step_operator_agent_drops(context):
+    context.before = created(context.backend)
+    context.status, context.answer = run(context.backend, context.files, save_args(context, {**WRITING, "constraints": []},
+                                         extra=["--on-instruction-of", "ryan@example.test", "--quote", "Drop it.", "--agent", "Claude"]), admin=False, environ=OPERATOR_AGENT_ENV)
+
+
+@then("the papyrus tools show, list, diff and save guidelines for an admin's agent under the same rules")
+def step_tools(context):
+    ops.test_the_papyrus_tools_read_diff_and_save_guidelines_for_an_admin_with_the_same_rules()

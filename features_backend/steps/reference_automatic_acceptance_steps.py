@@ -76,7 +76,7 @@ def world(context):
 ACTOR_KINDS_OF_LABEL = {EDITOR: "human", "editor@example.test": "human", "auto:cyclotron": "cyclotron"}   # the kind each fixture label recorded
 
 
-def add(context, *, status, actor, verdict, created_days_ago, voted_after_days=None, label="include", kind="by-label", delegation=None):
+def add(context, *, status, actor, verdict, created_days_ago, voted_after_days=None, label="include", kind="by-label", delegation=None, queued_days_ago="at-creation"):
     held = world(context)
     number = len(held.client.rows) + 1
     row = reference(number, status=status, days_ago=created_days_ago, corpus=CORPUS)
@@ -89,6 +89,10 @@ def add(context, *, status, actor, verdict, created_days_ago, voted_after_days=N
     if voted_after_days is not None:
         created = datetime.fromisoformat(row["createdAt"].replace("Z", "+00:00"))
         row["curationStatusUpdatedAt"] = (created + timedelta(days=voted_after_days)).isoformat().replace("+00:00", "Z")
+    if queued_days_ago == "at-creation":   # unless a scenario says otherwise, the Reference was visible in the queue the moment it was created
+        row.update(predictedAcceptProbability=verdict, predictionDecidedAt=row["createdAt"])
+    elif queued_days_ago is not None:
+        row.update(predictedAcceptProbability=verdict, predictionDecidedAt=(NOW - timedelta(days=queued_days_ago)).isoformat().replace("+00:00", "Z"))
     held.client.rows[row["id"]] = row
     held.client.relations[row["lineageId"]] = [decision(row, verdict, label)]
     return row
@@ -168,6 +172,22 @@ def step_instructed(context, count, percent, status, label, person):
 def step_pending(context, days, judged, percent):
     label = "include" if judged == "relevant" else "exclude"
     world(context).target = add(context, status="pending", actor="papyrus-monitoring-worker", verdict=percent / 100, created_days_ago=days, label=label)
+
+
+@given("the editors accepted {count:d} References the Cyclotron was {percent:d}% sure were relevant, each within {days:d} days of reaching the queue, though created 20 days before")
+def step_accepted_from_queue(context, count, percent, days):
+    for _ in range(count):   # created 20 days ago, in the queue 15 days ago (5 days after creation), voted `days` days after that
+        add(context, status="accepted", actor=EDITOR, verdict=percent / 100, created_days_ago=20, queued_days_ago=15, voted_after_days=5 + days)
+
+
+@given("a pending Reference created {created:d} days ago that reached the curation queue {queued:d} days ago, which the Cyclotron judged relevant with {percent:d}% confidence")
+def step_pending_queued(context, created, queued, percent):
+    world(context).target = add(context, status="pending", actor="papyrus-monitoring-worker", verdict=percent / 100, created_days_ago=created, queued_days_ago=queued)
+
+
+@given("a pending Reference delivered {days:d} days ago with no prediction that the Cyclotron judged relevant with {percent:d}% confidence")
+def step_pending_unpredicted(context, days, percent):
+    world(context).target = add(context, status="pending", actor="papyrus-monitoring-worker", verdict=percent / 100, created_days_ago=days, queued_days_ago=None)
 
 
 @given("an editor reopened that Reference")
@@ -257,6 +277,18 @@ def step_log(context, publication, status, votes, bar, candidates, accepted):
 def step_no_delay(context):
     line = line_for(context, "anth-us")
     assert line["delaySeconds"] is None and line["latencySamples"] == 0, line
+
+
+@then("the log line has a learned delay of {days:d} days from {samples:d} samples")
+def step_learned_delay(context, days, samples):
+    line = line_for(context, "anth-us")
+    assert (line["delaySeconds"], line["latencySamples"]) == (days * 86400, samples), line
+
+
+@then("the log line counts {pending:d} pending and {votes:d} votes without a queue arrival")
+def step_without_arrival(context, pending, votes):
+    line = line_for(context, "anth-us")
+    assert (line["withoutQueueArrival"], line["votesWithoutQueueArrival"]) == (pending, votes), line
 
 
 @then("the log line counts {votes:d} votes and {unclassified:d} unclassified")

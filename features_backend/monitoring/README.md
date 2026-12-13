@@ -46,6 +46,7 @@ How items are enriched, posted to the relevance model and collected again.
 - [The router posts only recent items when postSinceHours is set](monitoring-router-post-since.feature)
 - [A monitor delivery records its monitor on the Reference](monitor-delivery-on-reference.feature)
 - [Automatic acceptance runs as its own task](monitoring-auto-accept-task.feature)
+- [Each site's automatic acceptance shows its bar, the votes behind it and what would move it](monitoring-auto-accept-status.feature)
 - [An operator can send a decision again to one publication under the current run](monitoring-redecide.feature)
 
 ## The relevance model learns from editors

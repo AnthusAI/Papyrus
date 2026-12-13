@@ -325,7 +325,7 @@ function ReferenceDetailPanel({
           meta={(
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={referenceStatusBadgeVariant(status)}>{referenceStatusLabel(status)}</Badge>
-              {auto ? <AutoAcceptedBadge actor={reference.curationStatusUpdatedBy} reason={reference.curationStatusReason} /> : null}
+              {auto ? <AutoAcceptedBadge actor={reference.curationStatusUpdatedBy} reason={reference.curationStatusReason} showReason="full" /> : null}
               {reference.corpusId ? <Badge variant="secondary">{reference.corpusId}</Badge> : null}
             </div>
           )}
@@ -1098,7 +1098,7 @@ export function NewsroomReferencesView({
                     </div>
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">{formatReferenceListDate(reference)}</p>
-                  {isAutoAccepted(reference) ? <AutoAcceptedBadge actor={reference.curationStatusUpdatedBy} className="mt-1" reason={reference.curationStatusReason} /> : null}
+                  {isAutoAccepted(reference) ? <AutoAcceptedBadge actor={reference.curationStatusUpdatedBy} className="mt-1" reason={reference.curationStatusReason} showReason="short" /> : null}
                   {decision ? (
                     <div className="flex flex-wrap items-center gap-2" data-reference-relevance-row={lineageId}>
                       <ReferenceSuggestionRowLine decision={decision} referenceLineageId={lineageId} />

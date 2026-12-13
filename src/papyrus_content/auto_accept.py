@@ -10,7 +10,10 @@ Editors Accept or Reject. This pass accepts a pending Reference on its own when 
   ``halfLifeVotes`` votes. Rejections never raise it; they are how the Cyclotron gets more accurate (they go back to it as labels). Every site uses this rule;
   per site only ``startBar``, ``floorBar`` and ``halfLifeVotes`` are configured.
 * **Nobody voted in the time editors normally take, learned per publication.** The delay is the ``q``-quantile (a policy setting, default 0.9)
-  of the time from delivery (``createdAt``) to a human vote, over the publication's human votes. Without any vote there is no learned wait: it is zero.
+  of the time from the moment a Reference first became visible in the curation queue (``queue_arrival``) to a human vote, over the publication's human
+  votes; a candidate has waited when ``now - queue_arrival`` reaches it. Not from ``createdAt``: a backlog curated late would stretch the wait to days.
+  Without any vote there is no learned wait: it is zero. A Reference with no recorded queue arrival is counted (``withoutQueueArrival`` for a pending one,
+  ``votesWithoutQueueArrival`` for a vote), never measured from ``createdAt``, and is not a candidate.
 
 * **Arrived after the sliding scale went live on the site.** The first run for a publication records when it started (``since``, one durable row in the
   monitoring table, written once by compare-and-set, never moved). Only References created at or after it are candidates; the pending pile that predates it
@@ -33,6 +36,8 @@ from typing import Any
 from .tenant_knowledge_keys import REFERENCE_REVIEWED_FEED_KEY, global_key
 from .batched_reads import chunks, current_relations_of_many
 from . import request_meter
+from .auto_accept_status import bar_for as status_bar_for, status_row_fields, status_sk
+from .reference_prediction_queue import has_real_prediction
 from .ideas.digest import parse_time, relations_of, relevance_of
 from .reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch, topic_scope_patch
 from .reference_vote import AUTO_ACTOR, CYCLOTRON, LINKED_ACTOR, RULE, RULE_ACTOR, is_person_vote, tally_votes, vote_fields
@@ -130,7 +135,7 @@ def bar_for(votes: int, *, start_bar: float = DEFAULT_START_BAR, floor_bar: floa
     """The confidence bar after ``votes`` human votes: ``startBar`` with none, sliding down to ``floorBar``, the gap halving every ``half_life_votes``.
 
     It depends only on how many votes there are, never on whether they accepted or rejected, so it never rises."""
-    return floor_bar + (start_bar - floor_bar) * 0.5 ** (max(votes, 0) / half_life_votes)
+    return status_bar_for(votes, start_bar=start_bar, floor_bar=floor_bar, half_life_votes=half_life_votes)   # one formula, shared with what the status row tells a person
 
 
 def quantile(values: Sequence[float], q: float) -> float | None:
@@ -171,9 +176,12 @@ def current_references(client: Any, corpus_id: str, status: str) -> list[dict[st
     return [row for row in rows if row and row.get("versionState", "current") == "current"]
 
 
-def age_seconds(start: Any, end: datetime) -> float | None:
-    moment = parse_time(str(start or ""))
-    return None if moment is None else (end - moment).total_seconds()
+def queue_arrival(row: Mapping[str, Any]) -> datetime | None:
+    """When a Reference first became visible in the curation queue: ``predictionDecidedAt``, written once with the first real prediction
+    (``reference_feed_keys.original_prediction_fields``) and never moved. A Reference with no prediction is hidden from the queue, so it has no arrival (None)."""
+    if not has_real_prediction(dict(row)):
+        return None
+    return parse_time(str(row.get("predictionDecidedAt") or ""))
 
 
 def reason_text(*, confidence: float, bar: float, votes: int, policy: Mapping[str, Any], delay_seconds: float | None) -> str:
@@ -247,8 +255,23 @@ class SinceRow:
         return self.read(publication_id) or moment
 
 
+class StatusRow:
+    """A publication's latest auto-accept status for people: one row in the monitoring table, ``AUTOACCEPTSTATUS#<publicationId>``, overwritten by each real
+    pass (the Monitoring view and ``papyrus monitors list`` read it by key; see ``auto_accept_status.py``)."""
+
+    def __init__(self, store: Any, monitor_id: str):
+        self.store, self.monitor_id = store, monitor_id
+
+    def record(self, result: Mapping[str, Any], *, checked_at: str) -> None:
+        from .monitoring_cloud import pk
+        key = status_sk(result["publicationId"])
+        prior = self.store.get_any(self.monitor_id, key)
+        self.store.put_any(self.monitor_id, {"pk": pk(self.monitor_id), "sk": key, **status_row_fields(result, prior, checked_at=checked_at)})
+
+
 def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping[str, Any], *, now: datetime, dry_run: bool = False,
-                    out_of_time: Callable[[], bool] = lambda: False, since_row: SinceRow | None = None) -> dict[str, Any]:
+                    out_of_time: Callable[[], bool] = lambda: False, since_row: SinceRow | None = None,
+                    status_row: StatusRow | None = None) -> dict[str, Any]:
     """One pass over one publication. Returns the log record: what was learned, how many candidates, how many accepted, or why it skipped.
 
     ``publication`` needs ``publicationId``, ``corpusId`` and ``positiveLabel``; ``policy`` is a validated ``autoAccept`` block.
@@ -259,7 +282,7 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     result: dict[str, Any] = {"publicationId": publication["publicationId"], "status": "skipped", "dryRun": dry_run,
                               "latencyQuantile": policy["latencyQuantile"], "startBar": policy["startBar"], "floorBar": policy["floorBar"],
                               "halfLifeVotes": policy["halfLifeVotes"], "threshold": None, "votes": 0, "since": None, "sinceRecorded": False, "olderPending": 0,
-                              "delaySeconds": None, "latencySamples": 0, "candidates": 0, "accepted": 0, "unclassifiedVotes": 0, "reason": None}
+                              "delaySeconds": None, "latencySamples": 0, "votesWithoutQueueArrival": 0, "withoutQueueArrival": 0, "candidates": 0, "accepted": 0, "unclassifiedVotes": 0, "reason": None}
     corpus_id, positive_label = publication["corpusId"], publication["positiveLabel"]
     if since_row is None and not dry_run:
         result["reason"] = "no place to record when the sliding scale started: run it from the router (the CLI only dry-runs it)"
@@ -270,10 +293,13 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
 
     voted, unclassified = tally_votes(row for status in ("accepted", "rejected") for row in current_references(client, corpus_id, status))
     result["unclassifiedVotes"] = unclassified   # accepted or rejected with no recorded actor kind: left out of the votes, and shown, never hidden
-    latencies = [seconds for row in voted
-                 for seconds in [age_seconds(row.get("createdAt"), parse_time(str(row.get("curationStatusUpdatedAt") or "")) or now)
-                                 if row.get("curationStatusUpdatedAt") else None]
-                 if seconds is not None and seconds > 0]
+    latencies: list[float] = []
+    for row in voted:
+        arrival, voted_at = queue_arrival(row), parse_time(str(row.get("curationStatusUpdatedAt") or ""))
+        if arrival is None:
+            result["votesWithoutQueueArrival"] += 1   # shown, never measured from createdAt
+        elif voted_at is not None and (voted_at - arrival).total_seconds() > 0:
+            latencies.append((voted_at - arrival).total_seconds())
     learned_delay = quantile(latencies, policy["latencyQuantile"])   # None without any editor vote: then there is no wait, so a site with no curation still accepts
     delay = 0.0 if learned_delay is None else learned_delay
     result.update(latencySamples=len(latencies), delaySeconds=None if learned_delay is None else round(learned_delay))
@@ -300,7 +326,9 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     created = {id(row): parse_time(str(row.get("createdAt") or "")) for row in untouched}
     arrived = [row for row in untouched if created[id(row)] is not None and since_moment is not None and created[id(row)] >= since_moment]
     result["olderPending"] = len(untouched) - len(arrived)
-    waiting = [row for row in arrived if (age_seconds(row.get("createdAt"), now) or 0.0) >= delay]
+    visible = {id(row): queue_arrival(row) for row in arrived}
+    result["withoutQueueArrival"] = sum(1 for row in arrived if visible[id(row)] is None)   # no prediction yet, so not in the queue: not a candidate, and shown
+    waiting = [row for row in arrived if visible[id(row)] is not None and (now - visible[id(row)]).total_seconds() >= delay]
     if not dry_run and recorded is None:
         since = since_row.record(publication["publicationId"], moment)   # only now, and only once: a dry run writes nothing
         result.update(since=since, sinceRecorded=True)
@@ -327,6 +355,8 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
         result["summaryUpdated"] = record_summary_after_accepts(client, corpus_id, result["accepted"], reason="references auto-accept")
     if dry_run:
         result["status"] = "dry-run"
+    elif status_row is not None:
+        status_row.record(result, checked_at=moment)   # what the console and `papyrus monitors list` show; a failure here fails the pass visibly, never silently
     return result
 
 

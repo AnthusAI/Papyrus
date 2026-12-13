@@ -20,12 +20,12 @@ def corpus(recent_burst=True):
     for index, day in enumerate(period):
         for number in range(3):
             identifier = f"a-{index}-{number}"
-            rows.append({"id": identifier, "lineageId": f"l-{identifier}", "versionNumber": 1, "sourcePublishedAt": day, "title": identifier, "url": f"https://e.org/{identifier}"})
+            rows.append({"id": identifier, "lineageId": f"l-{identifier}", "versionNumber": 1, "sourcePublishedAt": day, "topicDate": day, "datedBy": "source", "title": identifier, "url": f"https://e.org/{identifier}"})
             report_topics[0].append(identifier); vectors[identifier] = [1.0, 0.1 * number]
         if recent_burst and index >= 85:
             for number in range(12):
                 identifier = f"b-{index}-{number}"
-                rows.append({"id": identifier, "lineageId": f"l-{identifier}", "versionNumber": 1, "sourcePublishedAt": day, "title": identifier, "url": f"https://e.org/{identifier}"})
+                rows.append({"id": identifier, "lineageId": f"l-{identifier}", "versionNumber": 1, "sourcePublishedAt": day, "topicDate": day, "datedBy": "source", "title": identifier, "url": f"https://e.org/{identifier}"})
                 report_topics[1].append(identifier); vectors[identifier] = [0.1 * number, 1.0]
     report = {"topics": [{"topic_id": key, "label": f"Topic {key}", "label_source": "llm", "keywords": [{"keyword": f"k{key}", "score": 1.0}], "document_count": len(ids), "document_ids": ids}
                          for key, ids in report_topics.items()],
@@ -111,3 +111,15 @@ def test_the_same_request_is_the_same_run():
     one = parameters_digest(site="s", scope="x", first="a", last="b", sample=2000, seed="k", sample_digest="d")
     assert one == parameters_digest(site="s", scope="x", first="a", last="b", sample=2000, seed="k", sample_digest="d")
     assert one != parameters_digest(site="s", scope="x", first="a", last="b", sample=500, seed="k", sample_digest="d")
+
+
+def test_the_analysis_says_how_many_references_were_placed_by_their_source_date_and_how_many_by_arrival():
+    rows, report, vectors = corpus()
+    undated = [index for index, row in enumerate(rows) if row["id"].startswith("a-") and index % 4 == 0]
+    for index in undated:
+        rows[index] = {**rows[index], "sourcePublishedAt": None, "datedBy": "arrival"}   # its topic date is the day it arrived
+    analysis = build(rows, report, vectors)
+    assert analysis["placedBy"] == {"source": len(rows) - len(undated), "arrival": len(undated)}
+    assert f"{len(undated)} of the {len(rows)} sampled" in analysis["datePlacement"] and "arrival" in analysis["datePlacement"]
+    member = next(member for topic in analysis["topics"] for member in topic["members"] if member["datedBy"] == "arrival")
+    assert member["topicDate"] and member["sourcePublishedAt"] is None

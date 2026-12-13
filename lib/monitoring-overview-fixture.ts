@@ -17,6 +17,13 @@ export const FIXTURE_MONITORING_OVERVIEW: MonitoringOverview = {
   router: { mode: "live", feedback: true, enabled: true },
   usage: { day: "2026-10-21", decisionsToday: 2, decisionsTotal: 3, historyComplete: true },
   hiddenNotRelevant: 1,
+  autoAccept: [{
+    monitorId: "hn", publicationId: "desk-a", state: "active", checkedAt: "2026-10-21T02:20:00Z", since: "2026-10-11T00:00:00Z", votes: 40, bar: 0.9398, startBar: 0.98,
+    floorBar: 0.85, halfLifeVotes: 75, latencyQuantile: 0.9, delaySeconds: 172800, candidates: 2, accepted: 1, acceptedTotal: 3, trackedSince: "2026-10-12T00:00:00Z",
+    olderPending: 7, unclassifiedVotes: 0, next: { target: 0.93, atVotes: 53, moreVotes: 13 },
+    summary: "40 editor votes, bar 94%; at 53 votes it reaches 93% (13 more). A Reference waits 2.0 days before it is accepted, the 90% quantile of how long editors take to vote. "
+      + "3 accepted automatically since 2026-10-12T00:00:00Z (1 in the last run); 7 pending from before 2026-10-11T00:00:00Z left to editors; 0 votes with no recorded decider left out of the count.",
+  }],
   items: [
     { sourceId: "104", revision: 1, title: "Fresh Show HN", url: "https://example.org/104", discussionUrl: "https://news.ycombinator.com/item?id=104",
       observedAt: "2026-10-21T02:30:00.000000Z", routing: "collected", routingNote: null, decidedAt: null,

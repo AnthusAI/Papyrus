@@ -4,7 +4,10 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
   not everything gets a vote. Every hour the automatic acceptance looks at each publication's pending References and accepts one by
   itself when three things are true. The Cyclotron's verdict is the publication's positive label. The Cyclotron is at least as sure as
   the bar. And nobody voted for as long as the editors normally take, learned from this publication's own vote latency (the 90th
-  percentile by default), which is zero while no editor has voted. The bar is a sliding scale driven by how much the editors have
+  percentile by default), which is zero while no editor has voted. That wait is measured from the moment a Reference first became visible in
+  the curation queue (the time of its first prediction, written once), never from when it was created, so a backlog that editors reach late does
+  not stretch it. A Reference that is not in the queue yet, with no prediction, is not a candidate; it is counted in the log line, never measured from its
+  creation. The bar is a sliding scale driven by how much the editors have
   curated, not by whether they agreed: with no editor votes on positive verdicts it is the start bar, 0.98 by default, and every human
   vote, accepted or rejected, slides it down along a smooth curve toward the floor bar, 0.85 by default, the gap halving every 75 votes
   by default. It never rises. Wrong acceptances early on are expected; an editor's Reject is how the Cyclotron gets more accurate, and the
@@ -92,6 +95,26 @@ Feature: A confident prediction nobody voted on is accepted automatically, on a 
     When the router runs its automatic acceptance
     Then the Reference is accepted by "auto:cyclotron"
     And the log line for "anth-us" says status "ran", 150 votes, bar 0.88, candidates 1 and accepted 1
+
+  Scenario: The editors' wait is measured from the queue, not from creation
+    Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days of reaching the queue, though created 20 days before
+    And a pending Reference created 20 days ago that reached the curation queue 3 days ago, which the Cyclotron judged relevant with 95% confidence
+    When the router runs its automatic acceptance
+    Then the Reference is accepted by "auto:cyclotron"
+    And the log line has a learned delay of 2 days from 40 samples
+
+  Scenario: A Reference that reached the queue more recently than the editors' usual time stays pending however old it is
+    Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days of reaching the queue, though created 20 days before
+    And a pending Reference created 20 days ago that reached the curation queue 1 days ago, which the Cyclotron judged relevant with 95% confidence
+    When the router runs its automatic acceptance
+    Then the Reference stays pending
+    And the log line for "anth-us" says status "ran", 40 votes, bar 0.94, candidates 0 and accepted 0
+
+  Scenario: A Reference with no recorded queue arrival is counted and never a candidate
+    Given a pending Reference delivered 5 days ago with no prediction that the Cyclotron judged relevant with 99% confidence
+    When the router runs its automatic acceptance
+    Then the Reference stays pending
+    And the log line counts 1 pending and 0 votes without a queue arrival
 
   Scenario: Nothing is accepted before the editors' usual time has passed
     Given the editors accepted 40 References the Cyclotron was 90% sure were relevant, each within 2 days
