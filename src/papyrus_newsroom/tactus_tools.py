@@ -949,6 +949,16 @@ def _licence_problem(credit: str, licence: str) -> str:
     return f"A picture from outside needs its {' and '.join(missing)} before it is applied; never apply an image without a licence." if missing else ""
 
 
+def _write_operations(tool: str, arguments: dict[str, Any]) -> tuple[str, ...]:
+    """Every operation the tool asked the gate for (``_ask_the_gate`` and the choose tool's extras): the record writes it makes are made under all of them, and the site's gate must allow each."""
+    operations = [STORY_WRITE_OPERATIONS[tool]]
+    if arguments.get("stage"):
+        operations.append(STORY_STAGE_OPERATION)
+    if tool == "papyrus_choose_story_picture":
+        operations.extend(_CHOOSE_ALSO_ASKS)
+    return tuple(dict.fromkeys(operations))
+
+
 def _conducted(tool: Any, operation: str) -> Any:
     """The tool as a procedure calls it: the gate's answer and what the tool did are kept for the run record (``papyrus_content.agent_gate.story_write_gate``).
 
@@ -958,6 +968,7 @@ def _conducted(tool: Any, operation: str) -> Any:
     import functools
     import inspect
 
+    from papyrus_content.agent_gate.door_client import writing_for
     from papyrus_content.agent_gate.story_write_gate import StoryWriteWouldDo, record_would_do, record_write
     from papyrus_content.images.operations import operation as operation_row
 
@@ -967,7 +978,11 @@ def _conducted(tool: Any, operation: str) -> Any:
     def conducted(*args: Any, **kwargs: Any) -> Any:
         arguments = dict(inspect.signature(tool).bind(*args, **kwargs).arguments)
         try:
-            result = tool(*args, **kwargs)
+            if writes:   # an agent's run sends each record write to the site's gated write door under these operations (agent_gate/door_client.py)
+                with writing_for(*_write_operations(tool.__name__, arguments)):
+                    result = tool(*args, **kwargs)
+            else:
+                result = tool(*args, **kwargs)
         except StoryWriteWouldDo as would:
             record_would_do(would.answer.operation, arguments)
             return {"wouldDo": True, "written": False, "operation": would.answer.operation,

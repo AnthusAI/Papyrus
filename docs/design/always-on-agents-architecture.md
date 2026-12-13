@@ -1008,6 +1008,7 @@ How far an agent may go is site data, not code: seven rungs (off, observe, propo
 - *Infrastructure as code.* Runner template: IAM policy narrowed (a pipeline-roles change: needs approval after merge).
 - *Blocked by.* E2 (PPY-611397)
 - *Unblocks.* —
+- *Built, in parts (Ryan 2026-12-13: a server-side gated write, option a).* Part 1: the door `agentGatedWrite` (`agent_gate/door.py`, `door_client.py`; [procedure runner](../procedure-runner.md#an-agents-record-writes-go-through-the-sites-gated-write-door-ppy-eece43-slice-e3)): one record write at a time, the gate asked on the site against the live policy for every operation the write is made under, both policy versions recorded in `output.conduct.door`. Not yet: the table operations for the writes the self-gating agents make, the engine's post-run stage move, and the narrowed role.
 
 **E4 (PPY-36e7c9): Hard floors hold at every rung**
 
