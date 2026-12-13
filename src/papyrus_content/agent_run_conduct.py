@@ -61,7 +61,6 @@ def of_run(row: Mapping[str, Any]) -> dict[str, Any]:
         "refused": [entry for entry in asked if entry["answer"] in REFUSED],
         "wouldDo": [{**item, "says": writes.says(item)} for item in would],
         "writes": [{**write, "says": writes.says(write)} for write in made],
-        "door": [dict(entry) for entry in conduct.get("door") or () if isinstance(entry, dict)],   # each record write the site's gated write door answered: what, under which operations, made or not, both policy versions
         "reviewRequestId": gate.get("reviewRequestId"),
     }
 
