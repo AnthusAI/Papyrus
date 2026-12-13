@@ -112,6 +112,7 @@ class ListRun:
     version: int | None = None
     note: str = ""
     code: str | None = None         # why nothing was written, as a reason code
+    entries: list[dict[str, Any]] | None = None   # the issue's slots as they stand after the run (``assemble_now`` asks for them)
 
     def as_dict(self) -> dict[str, Any]:
         return {("list" if name == "list_id" else name): value for name, value in self.__dict__.items() if value not in (None, "", [], {})}
@@ -149,12 +150,15 @@ def _make_issue(services: Services, entry: Mapping[str, Any], key: str, list_id:
     return outcome.announcement
 
 
-def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str, by: str = AGENT) -> list[ListRun]:
-    """One wake: fill the coming issue of each list. Nothing here reads which Story woke the run."""
+def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str, by: str = AGENT, only: str | None = None, detail: bool = False) -> list[ListRun]:
+    """One wake: fill the coming issue of each list. Nothing here reads which Story woke the run. ``only`` makes it one list (``assemble_now``), and ``detail`` has each run say the
+    entries the issue holds when it ends."""
     assembly = Assembly(services.announcements.deliveries)
     moment = datetime.fromisoformat(records.utc(now).replace("Z", "+00:00"))
     done: list[ListRun] = []
     for list_id, entry in sorted(services.state().document["lists"].items()):
+        if only is not None and list_id != only:
+            continue
         if entry["cadence"] not in PERIODIC:
             continue   # an every-item list has no issue: the announce agent writes its messages
         rung = effective_rung(entry, policy_rung(list_id))
@@ -180,7 +184,18 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
         filled = assembly.fill(delivery["id"], picks, by=by, stars=services.stars(held) if held else {}, last_issue=_last_issue(assembly, services, list_id, delivery["id"]), now=now,
                                groups=services.groups([*held, *(pick.story for pick in picks)]), retired=services.retired(held) if held else (), sent_twins=services.sent_twins(list_id, key, services.groups([pick.story for pick in picks])))
         done.append(_result(services, list_id, key, delivery, filled, by=by, now=now))
+        if detail:
+            done[-1].entries = issue_entries(assembly, services.announcements.deliveries, delivery["id"])
     return done
+
+
+def issue_entries(assembly: Assembly, deliveries: Any, delivery_id: str) -> list[dict[str, Any]]:
+    """The issue's entries as they stand: each slot's Story, its title (read from the block's own link), its page, its owner and whether a person pinned it, in order."""
+    from .roundup_email import parse
+
+    row = assembly.versions.row(delivery_id)
+    titles = {entry.url: entry.title for entry in parse(assembly.versions.text(row) or "").entries if entry.url} if assembly.versions.text(row) else {}
+    return [{"story": slot["story"], "title": titles.get(slot["url"], ""), "url": slot["url"], "owner": slot["owner"], "pinned": slot["pinned"]} for slot in assembly.slots(delivery_id)]
 
 
 def _fill_story(services: Services, entry: Mapping[str, Any], key: str, list_id: str, announcement: Mapping[str, Any], qualified: Sequence[Qualified], *, by: str, now: str) -> ListRun:
@@ -294,23 +309,32 @@ def default_services(environ: Mapping[str, str]) -> Services:
 
     from papyrus_content.agent_policy.run_gate import SiteCatalogue
     from papyrus_content.announcements.deliveries import Deliveries
-    from papyrus_content.announcements.eligibility import load_story
-    from papyrus_content.announcements.handlers import ORIGIN_ENV, Functions
-    from papyrus_content.story_address import from_environment
     from papyrus_content.graphql_authoring import create_authoring_client
     from papyrus_content.site_store import SiteStore
 
     from .store import ListSettingsStore
-    from .story_wake import issue_types_of, read_candidate, site_delivery_timers
+    from .story_wake import site_delivery_timers
 
     tenant, bucket = (environ.get(TENANT_ENVIRONMENT) or "").strip(), (environ.get(BUCKET_ENVIRONMENT) or "").strip()
     if not tenant or not bucket:
         raise AssemblerError(f"The assembler needs the site's tenant and bucket ({TENANT_ENVIRONMENT} and {BUCKET_ENVIRONMENT}) from the runner, so it can read the lists' settings.")
+    client, _ = create_authoring_client()
+    settings = ListSettingsStore(SiteStore(boto3.client("s3"), bucket, SiteCatalogue(client)))
+    return services_for(client, environ, settings=settings, tenant=tenant, deliveries=Deliveries(client, timers=site_delivery_timers(environ, client)))
+
+
+def services_for(client: Any, environ: Mapping[str, str], *, settings: Any, tenant: str, deliveries: Any, edit_settings: Callable[[], Mapping[str, Any]] | None = None) -> Services:
+    """The services over a site's client: ``settings`` reads the lists document (``ListSettingsStore``), ``deliveries`` writes the issue. The runner builds them from its environment
+    (``default_services``) and the on-demand run (``assemble_now``) from the caller's own lane, so both run the same assembler over the same records."""
+    from papyrus_content.announcements.eligibility import load_story
+    from papyrus_content.announcements.handlers import ORIGIN_ENV, Functions
+    from papyrus_content.story_address import from_environment
+
+    from .story_wake import issue_types_of, read_candidate
+
     origin = (environ.get(ORIGIN_ENV) or "").strip()
     if not origin:
         raise AssemblerError(f"Set {ORIGIN_ENV} to the site's public address so a blurb can link to the Story.")
-    client, _ = create_authoring_client()
-    settings = ListSettingsStore(SiteStore(boto3.client("s3"), bucket, SiteCatalogue(client)))
     addresses = from_environment(environ)
 
     def facts_of(lineage: str) -> Any:
@@ -320,12 +344,26 @@ def default_services(environ: Mapping[str, str]) -> Services:
         types = issue_types_of(settings.read(tenant).document)
         yield from qualified_stories(client.iterate_newest_first(INDEX, PUBLISHED), since, candidate_of=lambda lineage: read_candidate(client, lineage, types), facts_of=facts_of, origin=origin)
 
-    functions = Functions(client)
-    deliveries = Deliveries(client, timers=site_delivery_timers(environ, client))
     return Services(state=lambda: settings.read(tenant), announcements=Announcements(client, deliveries), qualified=qualified,
-                    stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in lineages}, account_id=tenant, edit_settings=functions.read,
+                    stars=lambda lineages: {lineage: int(facts_of(lineage).stars) for lineage in lineages}, account_id=tenant, edit_settings=edit_settings or Functions(client).read,
                     groups=lambda lineages: story_groups(client, lineages), retired=lambda lineages: [lineage for lineage in lineages if facts_of(lineage).retired],
                     sent_twins=lambda list_id, key, groups: issue_story.sent_twins(client, Announcements(client, deliveries), list_id, key, groups))
+
+
+#: The rung of an on-demand run: a person's command makes the draft and nothing more, whatever the agent's rung is. A list's own rung can still narrow it.
+ON_DEMAND_RUNG = "draft"
+
+
+def assemble_now(services: Services, list_id: str, *, now: str | None = None, by: str = AGENT) -> ListRun:
+    """The assembler's run for one list, when a person asks for it (``papyrus announcements lists assemble LIST``): the same fill as a wake, at the rung draft, so the coming issue's
+    Announcement and its draft email Delivery are made or refilled and nothing is approved or sent. The run says the issue's entries, the Stories left out and why, and the Delivery."""
+    lists = services.state().document["lists"]
+    if list_id not in lists:
+        raise AssemblerError(f"{list_id} is not a list of this site.")
+    if lists[list_id]["cadence"] not in PERIODIC:
+        raise AssemblerError(f"{list_id} is an every-item list: it has no issue to assemble, its messages are written when a Story goes live.")
+    (done,) = assemble(services, policy_rung=lambda _list: ON_DEMAND_RUNG, now=now or records.now_iso(), by=by, only=list_id, detail=True)
+    return done
 
 
 def story_groups(client: Any, lineages: Sequence[str]) -> dict[str, str]:

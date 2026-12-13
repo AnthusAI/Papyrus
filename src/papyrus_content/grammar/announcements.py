@@ -133,6 +133,11 @@ VERBS: tuple[Verb, ...] = (
     _v("lists check", "Control & Budget", "Check a list's settings without saving them.",
        "Check a list's settings, given as a YAML or JSON entry in the body (or --body-file), through every check a save makes, and show what would change. Saves nothing.",
        ("papyrus announcements lists check daily",), positionals=(L,), body="entry"),
+    _v("lists assemble", "Edit Deliveries", "Make or refill a list's coming issue now.",
+       "Run the assembler for one periodic list on demand: it makes the coming issue's Announcement and a draft email Delivery, or adds what is new to the one that exists, from the Stories that qualify (best rated first; "
+       "a list that never sent reads its own last week or day). It prints the issue's entries, the Stories it left out and why, and the Delivery's id. It is draft work and never approves or sends: look at the issue "
+       "with deliveries preview and release it with release. A list set to a rung below draft only says what it would add.",
+       ("papyrus announcements lists assemble weekly",), positionals=(L,)),
     _v("lists update", "Control & Budget", "Add a list or replace one whole.",
        "Add a list or replace one whole with the entry in the body (or --body-file), with a --reason. A new list has no readers until they choose it; a change to its time is the next send's, never one already decided. "
        "--dry-run is lists check." + PERSON, ("papyrus announcements lists update daily --reason \"The daily summary\"",), positionals=(L,), body="entry"),

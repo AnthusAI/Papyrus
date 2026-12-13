@@ -75,6 +75,7 @@ export type ImageOperationName =
   | "announcements_lists_show"
   | "announcements_lists_check"
   | "announcements_lists_switch_check"
+  | "announcements_lists_assemble"
   | "announcements_lists_update"
   | "announcements_lists_delete"
   | "ratings_set"
@@ -2411,6 +2412,38 @@ export type AnnouncementsListsSwitchCheckResult = {
   inserter?: Record<string, unknown> | null;
 };
 
+/** Make or refill the coming issue of one list now, instead of waiting for a Story to go live: the assembler's own run for that list, at the rung draft. It writes the issue's Announcement and a draft email Delivery and says what it made. Nothing is approved or sent. */
+export type AnnouncementsListsAssembleInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list: string;
+};
+
+export type AnnouncementsListsAssembleResult = {
+  list: string;
+  /** The coming issue's once-only key, for example roundup:weekly:2026-W51. */
+  issue?: string;
+  /** The draft email Delivery's id; to approve it, `announcements release` it. */
+  delivery?: string;
+  /** The issue's entries now, in order: story, title, url, owner (machine or person) and pinned. */
+  entries?: Record<string, unknown>[];
+  /** The Stories this run added. */
+  added?: string[];
+  /** The Stories this run took out. */
+  removed?: string[];
+  /** Each Story the run left out, with the reason. */
+  leftOut?: Record<string, unknown>;
+  /** The Delivery version this run saved; left out when nothing changed. */
+  version?: number;
+  /** filled, nothing_new, no_items_reached_bar, rung_below_draft, dropped or approved: why the run wrote what it did. */
+  code?: string;
+  /** The run's own words when it wrote nothing. */
+  note?: string;
+  /** At a list rung below draft: the Stories that would have been added. */
+  wouldAdd?: string[];
+  /** Always false: this never sends. */
+  sent: boolean;
+};
+
 /** Add a list or replace one whole. A new list with a cadence and a time needs this and nothing else: no code and no deploy beyond the schedule reconcile. */
 export type AnnouncementsListsUpdateInput = {
   /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
@@ -3409,6 +3442,7 @@ export interface ImageOperations {
   announcements_lists_show: { input: AnnouncementsListsShowInput; result: AnnouncementsListsShowResult };
   announcements_lists_check: { input: AnnouncementsListsCheckInput; result: AnnouncementsListsCheckResult };
   announcements_lists_switch_check: { input: AnnouncementsListsSwitchCheckInput; result: AnnouncementsListsSwitchCheckResult };
+  announcements_lists_assemble: { input: AnnouncementsListsAssembleInput; result: AnnouncementsListsAssembleResult };
   announcements_lists_update: { input: AnnouncementsListsUpdateInput; result: AnnouncementsListsUpdateResult };
   announcements_lists_delete: { input: AnnouncementsListsDeleteInput; result: AnnouncementsListsDeleteResult };
   ratings_set: { input: RatingsSetInput; result: RatingsSetResult };
@@ -3524,6 +3558,7 @@ export const IMAGE_OPERATIONS = {
   announcements_lists_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists show" },
   announcements_lists_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists check" },
   announcements_lists_switch_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists switch-check" },
+  announcements_lists_assemble: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists assemble" },
   announcements_lists_update: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements lists update" },
   announcements_lists_delete: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements lists delete" },
   ratings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories set-rating" },

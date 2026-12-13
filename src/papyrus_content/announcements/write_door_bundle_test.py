@@ -131,8 +131,13 @@ for model, rows in state["records"].items():
 files = MemoryDeliveryFiles(backend)
 files.texts.update(state["texts"])
 from papyrus_content.announcements.fakes import memory_story_persist
+from papyrus_content.list_cadence.store import ListState
+class ListsHere:
+    def read(self, tenant):
+        return ListState(1, state["lists"])
 handlers = review_handlers.door_write_handlers(backend, files, None, {"SITE_ORIGIN": "https://machines.example", "SITE_URLS_JSON": '{"style": "clean"}'},
-                                            settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}}, account=lambda client: "mom", issue_persist=memory_story_persist(backend))
+                                            settings=lambda client: {"spacing": {"x#mom": 30}, "prices": {}}, account=lambda client: "mom", issue_persist=memory_story_persist(backend),
+                                            lists=lambda client: ("mom", ListsHere()))
 caller = Caller(kind=state["caller"], subject="ada@example.test")
 answers = {}
 for operation in review_handlers.DOOR_WRITE_OPERATIONS:
@@ -286,7 +291,13 @@ def seeded_door_state() -> dict:
         # An X post's facts are checked with the model (the judge); another channel's words are written as given, with the relation between the two Deliveries.
         "announcements_correct": [{"delivery": ids["correct"], "text": "Corrected first words."}, {"delivery": ids["correct_email"], "text": "Corrected first words."}],
     }
-    return {"records": backend.records, "texts": files.texts, "calls": calls}
+    from papyrus_content.list_cadence.settings import validate_document
+
+    lists = validate_document({"schemaVersion": 1, "lists": {"weekly": {
+        "name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
+        "workingDocument": "delivery", "template": "roundup", "agent": "assembler"}}})
+    calls["announcements_lists_assemble"] = [{"list": "weekly"}]
+    return {"records": backend.records, "texts": files.texts, "calls": calls, "lists": lists}
 
 
 def run_door_operations(caller: str) -> dict[str, list[str]]:

@@ -1333,6 +1333,25 @@ LIST_SETTINGS_OPERATIONS: tuple[Operation, ...] = (
         notes="Run it before `lists update` sets workingDocument to story. A period whose issue already went blocks the switch; a Delivery with words is adopted by the Story, which keeps each block's owner and pin and each removal by a person.",
     ),
     Operation(
+        "announcements_lists_assemble", ("lists", "assemble"),
+        "Make or refill the coming issue of one list now, instead of waiting for a Story to go live: the assembler's own run for that list, at the rung draft. It writes the issue's Announcement and a draft email Delivery and says what it made. Nothing is approved or sent.",
+        "write",
+        obj({"list": _LIST_ID}, ("list",)),
+        record({"list": text(), "issue": text("The coming issue's once-only key, for example roundup:weekly:2026-W51."), "delivery": text("The draft email Delivery's id; to approve it, `announcements release` it."),
+                "entries": many({"type": "object"}, "The issue's entries now, in order: story, title, url, owner (machine or person) and pinned."),
+                "added": many(text(), "The Stories this run added."), "removed": many(text(), "The Stories this run took out."),
+                "leftOut": {"type": "object", "description": "Each Story the run left out, with the reason."}, "version": whole("The Delivery version this run saved; left out when nothing changed."),
+                "code": text("filled, nothing_new, no_items_reached_bar, rung_below_draft, dropped or approved: why the run wrote what it did."), "note": text("The run's own words when it wrote nothing."),
+                "wouldAdd": many(text(), "At a list rung below draft: the Stories that would have been added."), "sent": flag("Always false: this never sends.")}, ("list", "sent")),
+        ("invalid_input", "constraint_conflict"),
+        (Example({"list": "weekly"}, {"list": "weekly", "issue": "roundup:weekly:2026-W51", "delivery": "announcement-roundup-weekly-2026-w51#email#site#g1", "added": ["tide-tables"],
+                                     "entries": [{"story": "tide-tables", "title": "Tide tables", "url": "https://machines.example/articles/tide-tables/", "owner": "machine", "pinned": False}], "leftOut": {}, "version": 1, "code": "filled", "sent": False}),),
+        group="announcements", positional=("list",), agent_rung="draft",
+        notes="The same fill as a wake of the assembler (best rated first, never over a person's slot or a removed Story), asked for by hand and always at the rung draft: the site's agent policy does not decide it, and a list's own "
+              "rung can still narrow it (below draft the run only says what it would add). A list that never sent an issue reads one cadence period (7 days weekly, 1 day daily). Release the draft with `announcements release`; "
+              "look at it with `deliveries preview`.",
+    ),
+    Operation(
         "announcements_lists_update", ("lists", "update"), "Add a list or replace one whole. A new list with a cadence and a time needs this and nothing else: no code and no deploy beyond the schedule reconcile.", "write",
         obj({"list": _LIST_ID, "entry": _LIST_ENTRY, "reason": REASON}, ("list", "entry", "reason")), _LISTS_RESULT, ("constraint_conflict", "stale_version"),
         (Example({"list": "daily", "entry": {"name": "Daily summary", "cadence": "daily", "sendAt": {"time": "07:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": ["article"], "tags": [], "minStars": 3},
