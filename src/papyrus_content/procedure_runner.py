@@ -417,26 +417,30 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         error.run_id = run_id
         raise
     workdir = Path(tempfile.mkdtemp(prefix="papyrus-procedure-", dir=workroot))
+    conduct = None
     try:
         source_path = materialize(workdir, procedure["source"], procedure["skills"])
         timeout = child_timeout(request, seconds_available)
         environment = {**environment, run_context.DEADLINE_KEY: str(time.time() + timeout)}   # every child may read when it will be stopped and stop itself safely before
-        refusal_log = workdir / "gate-refusals.jsonl"
-        environment = {**environment, story_write_gate.REFUSAL_LOG_KEY: str(refusal_log)}   # a Story write the gate refuses is written here, and settled with the gate when the run ends
+        conduct_log = workdir / "conduct.jsonl"
+        environment = {**environment, story_write_gate.CONDUCT_LOG_KEY: str(conduct_log)}   # every answer the gate gives a tool, and each write or would-do, is written here and put on the run record when the run ends
         if decision.state is not None and decision.responsibility:   # an agent's run: the child gets the policy it was decided under and its deadline
             environment = {**environment, **run_context.to_environment(run_id, decision.responsibility, decision.state, time.time() + timeout)}
         outcome = execute(workdir, source_path, request["input"], timeout_seconds=timeout, environment=environment)
-        refused = story_write_gate.refused_operations(refusal_log)
-        if refused and outcome.get("success"):
+        refused = story_write_gate.refused_operations(conduct_log)
+        conduct = story_write_gate.conduct_of(conduct_log)
+        if (refused or conduct) and outcome.get("success"):
             if not isinstance(outcome.get("output"), dict):
-                outcome = {**outcome, "success": False, "error": f"The gate refused {', '.join(refused)} and the run's output could not carry it to the run record."}
+                outcome = {**outcome, "success": False, "error": f"The gate answered {', '.join(refused) or 'the run'} and the run's output could not carry it to the run record."}
             else:
-                outcome = {**outcome, "output": story_write_gate.with_refusals(outcome["output"], refusal_log)}
+                outcome = {**outcome, "output": story_write_gate.with_refusals(outcome["output"], conduct_log)}
     except Exception as error:
         outcome = {"success": False, "error": f"{type(error).__name__}: {error}", "seconds": 0}
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     output = outcome.get("output")
+    if conduct and not outcome.get("success"):
+        output = {"conduct": conduct}   # a run that failed still says what it asked the gate and what it wrote or would have written
     gate = None
     if outcome.get("success") and decision.state is not None and decision.responsibility:
         gate = run_end.settle(client, decision.state, decision.responsibility, run_id, output,   # the gate's answers; a person's needed answer is `asked`
@@ -459,7 +463,7 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
         "startedAt": started_at, "finishedAt": now(), "attempt": attempt,
         "resultSummary": summarize_output(output, outcome.get("seconds", 0)) if succeeded else None,
         "errorSummary": None if succeeded else ended["error"][:MAX_SUMMARY_CHARACTERS],
-        "output": output if succeeded or gate is not None else None,   # a run the gate stopped keeps its answers
+        "output": output if succeeded or gate is not None or conduct else None,   # a run the gate stopped, or that failed after it answered, keeps its answers
         "error": None if succeeded else {"message": ended["error"], "logTail": outcome.get("logTail")}, **kept_wake(request)}
     cost_recorded = usage is not None
     try:
@@ -480,7 +484,7 @@ def run_procedure_request(request: dict, *, client, policy: Gate, execute: Calla
             "runStatus": ended["runStatus"], "outcome": ended["outcome"], "outcomeReason": ended["outcomeReason"],
             "seconds": outcome.get("seconds"),
             "error": None if succeeded else ended["error"], "costUsd": cost_usd, "costRecorded": cost_recorded and "calls" in (usage or {}),
-            "output": output if succeeded or gate is not None else None}
+            "output": output if succeeded or gate is not None or conduct else None}
 
 
 def continue_or_fail(ended: dict, output: Any, request: dict, run_id: str, schedule_continuation: Callable[[dict, str, str], None] | None) -> dict:

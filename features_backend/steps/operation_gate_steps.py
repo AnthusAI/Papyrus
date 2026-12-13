@@ -161,3 +161,14 @@ def answers_in_order(context, first, first_op, second, second_op, rung, needed):
 def table_names_rungs(context):
     assert all(item.agent_rung == PERSON_ONLY or item.agent_rung in RUNGS[1:] for item in OPERATIONS)
     assert all(item.agent_rung != "off" for item in OPERATIONS)
+
+
+@then('the run lists "{operation}" on "{record}" as what it would have done, and nothing it wrote')
+def run_lists_would_do(context, operation, record):
+    assert [(item["kind"], item["operation"], item["id"]) for item in context.run.would_do] == [("would_do", operation, record)], context.run.would_do
+    assert context.run.writes == [], context.run.writes
+
+
+@then('the run lists "{operation}" on "{record}" as a write and nothing it would have done')
+def run_lists_write(context, operation, record):
+    assert [(item["operation"]) for item in context.run.writes] == [operation] and context.run.would_do == [], (context.run.writes, context.run.would_do)

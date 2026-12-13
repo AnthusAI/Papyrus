@@ -22,9 +22,10 @@ VERBS: tuple[Verb, ...] = (
     Verb("procedures:runs-list", "procedures", "list", "Discover", "List a procedure's recent runs.",
          "List a procedure's recent runs, newest first, with outcome, cost and the Story each touched, and the runs of the same procedure that another automation started. The site returns "
          "its ten most recent; --limit N (1 to 10) asks for fewer.", ("papyrus procedures runs list daily-digest --limit 5",), positionals=(RID,), sub_noun="runs"),
-    Verb("procedures:runs-show", "procedures", "show", "Discover", "Read one run, with what it wrote.",
+    Verb("procedures:runs-show", "procedures", "show", "Discover", "Read one run, with what it wrote and its conduct.",
          "Read one run by its run id: status, outcome, cost, tools used, and what it wrote in order and in words. A run that did not complete, or whose agent does not list its writes, "
-         "has none to show; a note says why.", ("papyrus procedures runs show run-123",), positionals=(RUN,), sub_noun="runs"),
+         "has none to show; a note says why. `conduct` is what the run asked the gate for and the answers (the refused ones apart), its writes by record and version, and what it would have done at "
+         "the rung observe, the dry run.", ("papyrus procedures runs show run-123",), positionals=(RUN,), sub_noun="runs"),
     Verb("procedures:pauses-list", "procedures", "list", "Discover", "Show what is paused on the site.",
          "Show what is paused: the site and each agent the agent policy names, with who paused it, when and why. An admin reads the policy document. Not offered on the hosted tools.",
          ("papyrus procedures pauses list",), sub_noun="pauses"),

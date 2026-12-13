@@ -5,8 +5,8 @@ Feature: The rating agent looks at unrated published Stories each day and, at ob
   rating: the run lists it as a candidate and nothing more. A person's rating is never touched, and a Story a person rated is never listed.
 
   What the agent may do is the site's agent policy, not its code. The run asks the one gate whether it may suggest stars (the operation
-  "ratings_suggest", which the operation table lets an agent call from the rung propose). At the rung observe the gate says a person would have to
-  do it, so the run records what it would suggest and why, writes nothing and raises no review. Raising the rung to propose is a change of the policy
+  "ratings_suggest", which the operation table lets an agent call from the rung propose). At the rung observe the gate says the agent would do it (the dry run, which
+  every agent has), so the run records what it would suggest and why, writes nothing and raises no review. Raising the rung to propose is a change of the policy
   document and changes no code: the same run then writes suggestions beside the ratings (rating-suggestions.feature). A machine never writes a rating.
 
   Every scenario goes through the procedure runner's own entry point with the real procedure file, the site's real policy document and run records.
@@ -32,13 +32,15 @@ Feature: The rating agent looks at unrated published Stories each day and, at ob
     And the Story index was read only as the published head partition
     And the run record names the responsibility "rate", policy version 1 and the rung "observe"
 
-  Scenario: At observe the gate is asked and says a person would have to suggest the stars, and no review request is filed
+  Scenario: At observe the gate is asked and says the agent would suggest the stars, the run lists the suggestion it would have made, and no review request is filed
     Given the policy sets "rate" to "observe"
     And the site has these published Stories nobody has rated
       | story  | title                  | model says |
       | story-a | A routine release note | 3          |
     When the daily wake arrives for the automation
-    Then the run record stores the gate's answer "human_required" for "ratings_suggest" needing the rung "propose"
+    Then the run record stores the gate's answer "would_do" for "ratings_suggest" needing the rung "propose"
+    And the run lists "ratings_suggest" as what it would have done for "story-a" at 3 stars
+    And the run lists no write
     And no review request is filed
     And no rating was written
 

@@ -41,13 +41,14 @@ Feature: Tactus tools a site's cataloging procedure uses
     Then the Story has a suggestion of 4 stars by the agent and no rating
     And the run's gate refusals name nothing
 
-  Scenario: An agent at observe suggests nothing
+  Scenario: An agent at observe suggests nothing and the run lists the suggestion it would have made
     Given a site where "research" is at "observe"
     And a draft Story whose only version is saved
     When the research agent's procedure suggests 4 stars for the Story
-    Then the tool call is refused by the gate with the answer "human_required"
+    Then the tool answers the procedure that the call was recorded as what the run would do and nothing was written
     And the Story has no suggestion
-    And the run's gate refusals name "ratings_suggest"
+    And the run's gate refusals name nothing
+    And the run's conduct lists "ratings_suggest" as what it would have done to the Story with 4 stars
 
   Scenario: A Story a person rated keeps the person's rating
     Given a site where "research" is at "draft"

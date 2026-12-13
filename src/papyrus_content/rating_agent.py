@@ -320,11 +320,15 @@ def work(run: AgentRun, services: Services, wake: RatingWake | None = None) -> t
             tally.candidates.append(entry)   # a person decides a five: suggested as a candidate, never a rating
             if may_write:
                 _suggest(services, caller, {**entry, "stars": FIVE}, tally)
+            else:
+                gate_run.would(WRITE_OPERATION, {"story": entry["story"], "stars": FIVE})
         elif stars in MACHINE_STARS and not isinstance(stars, bool):
             proposal = {**entry, "stars": stars}
             tally.proposals.append(proposal)
             if may_write:
                 _suggest(services, caller, proposal, tally)
+            else:
+                gate_run.would(WRITE_OPERATION, {"story": proposal["story"], "stars": stars})
         else:
             tally.unjudged.append({**entry, "reason": "model_answer_invalid"})
     if tally.written:
@@ -374,7 +378,7 @@ def rate_items(environ: Mapping[str, str] | None = None, services: Services | No
     result = {"rung": rung, "wake": woken.kind, "story": woken.story, "reference": woken.reference, "skipped": tally.skipped, "looked_at": tally.looked_at, "proposed": len(tally.proposals), "candidates": len(tally.candidates), "written": len(tally.written), "review": tally.review,
               "proposals": tally.proposals, "five_star_candidates": tally.candidates, "unjudged": tally.unjudged, "failed": tally.failed,
               "left_alone": tally.left_alone, "written_suggestions": tally.written, "stopped": tally.stopped, "gate_answers": compact_record(gate_run),
-              agent_run_writes.KEY: gate_run.writes}
+              agent_run_writes.KEY: gate_run.writes, agent_run_writes.WOULD_DO_KEY: gate_run.would_do}
     if tally.looked_at and not (tally.proposals or tally.candidates or tally.unjudged or tally.left_alone):
         raise RatingError(f"The model failed for every one of the {tally.looked_at} Stories it was asked about ({tally.failed[0]['reason']}), so nothing was rated.")
     if not tally.looked_at:
