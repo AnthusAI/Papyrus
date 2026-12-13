@@ -11,6 +11,7 @@ only from the explicit Section decisions of people.
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Any, Mapping, Sequence
 
 from .ids import safe_id
@@ -155,8 +156,24 @@ def section_seed_rubric(section: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
+SECTION_DESCRIPTION_LIMIT = 200
+
+
+def short_section_description(section: Mapping[str, Any]) -> str:
+    """One Section for the selector: its title and the first sentence of its mission, cut at a word boundary within ``SECTION_DESCRIPTION_LIMIT`` characters.
+
+    Deterministic, no model call. The selector's rubric is these descriptions and nothing else: the full editorial guidance of every Section would not fit the engine's
+    request budget beside the primed examples (``ContextualDecisionModel`` leaves a selector's rubric as it is)."""
+    mission = " ".join(str(section.get("editorialMission") or "").split())
+    sentence = re.split(r"(?<=[.!?])\s", mission, maxsplit=1)[0] if mission else ""
+    if len(sentence) > SECTION_DESCRIPTION_LIMIT:
+        sentence = sentence[:SECTION_DESCRIPTION_LIMIT].rsplit(" ", 1)[0].rstrip(",;:- ") + "..."
+    title = str(section["title"]).strip().rstrip(".")
+    return f"{title}. {sentence}" if sentence else f"{title}."
+
+
 def selector_seed_rubric(sections: Sequence[Mapping[str, Any]]) -> str:
-    descriptions = [f"- {section['id']}: {section['title']}. {section['editorialMission']}" for section in sections]
+    descriptions = [f"- {section['id']}: {short_section_description(section)}" for section in sections]
     return "Choose the one Section whose mission fits best:\n" + "\n".join(descriptions)
 
 

@@ -25,6 +25,7 @@ from .priming_proof import (CROSS_VALIDATION_SET_VERSION, DEFAULT_FOLD_COUNT, _a
                             _ranked_candidates_by_label, agreement_metrics, cross_validation_fingerprint,
                             reviewed_reference_item_without_the_editor_note, run_priming_proof,
                             teaching_examples_from_reviews, verify_cross_validation_set)
+from .editorial_model_context import effective_rubric
 from .section_teaching_selection import request_fits_engine_budget, select_bounded_teaching
 from .site_cyclotron import (SECTION_FIT_POSITIVE_LABEL, build_site_cyclotron, enabled_sections_in_order, plan_for_one_classifier,
                              is_section_selector_classifier_id, section_fit_classifier_id)
@@ -116,7 +117,7 @@ def bounded_fold_teaching_examples(fold: Mapping[str, Any], section_of_item: Map
     pool_items = list(fold["teachingPool"])
     specification = classifier_plan.definition.classifiers[0]
     values = [item["values"] for item in (*pool_items, *fold["items"])]
-    fits_request = request_fits_engine_budget(specification, classifier_plan.seed_rubrics.get(specification.id, ""),
+    fits_request = request_fits_engine_budget(specification, effective_rubric(specification.id, classifier_plan.seed_rubrics.get(specification.id, "")),
                                               max(values, key=lambda each: len(json.dumps(each, ensure_ascii=False))))
 
     def fits(prefix) -> bool:

@@ -64,6 +64,7 @@ Enrichment, prediction and automatic decisions that run before or instead of an 
 - [An accepted Reference gets its Section automatically when sure enough](reference-auto-section.feature)
 - [An accepted Reference is given its Section by its site's own cyclotron, once, woken by the accept, the same way on every site](section-on-accept.feature)
 - [A Section set with more placed choices than the engine primes still proves, taught the way the live cyclotron is taught](section-proof-priming-bound.feature)
+- [The Section selector describes each Section briefly, so its request fits the engine whatever the editorial guidance weighs](section-selector-short-descriptions.feature)
 - [An editor changes only the section of an accepted Reference](reference-set-section.feature)
 - [Review cards say what actually happened](review-card.feature)
 
