@@ -13,6 +13,7 @@ generated MCP schema and TypeScript types cover them too; their CLI group is ``p
 from __future__ import annotations
 
 from dataclasses import dataclass
+from uuid import UUID
 from typing import Literal
 
 from papyrus_content.agent_rungs import PERSON_ONLY, RUNGS
@@ -207,6 +208,8 @@ ERRORS = (
     ErrorCode("candidate_not_ready", "The picture is still being made."),
     ErrorCode("candidate_closed", "The picture was already discarded, expired or applied."),
     ErrorCode("settings_refused", "The announcement settings break a rule, so nothing was saved.", details="code names the rule"),
+    ErrorCode("search_refused", "The site did not run the X search, and nothing was posted. The code says why: not granted, not enabled, over the allowance, a Reference that does not qualify, a repeated request id, or X's refusal.",
+              details="code names the reason"),
     ErrorCode("unknown_kind", "There is no such kind of guidelines.", details="kinds lists the kinds this site knows"),
     ErrorCode("resolver_not_available", "This kind of guidelines is resolved by its own command, not this one.", details="use names the command"),
     ErrorCode("document_hash_mismatch", "The stored guideline document does not match its recorded hash, so it was not used.", details="itemId"),
@@ -882,6 +885,32 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         (Example({"delivery": "announcement-1#x#handle-1#g1"}, {"id": "announcement-1#x#handle-1#g1", "state": "ready"}),), positional=("delivery",), group="announcements", agent_rung=PERSON_ONLY,
         notes="A person only: an agent is told human_required, because a failed post may be failing for a reason a person should read first. Only a failed Delivery is retried; any other state is refused as "
               "constraint_conflict with the state named. A Delivery whose draft was blocked by a failed check is not retried: change its words or answer its review request.",
+    ),
+    Operation(
+        "announcements_opportunities_search", ("opportunities", "search"),
+        "Run one bounded public X Recent Search (one page of ten posts) for a recent accepted Reference rated four or five stars, on the site's connected X account and its opted-in search allowance, and return the exact post links, "
+        "their context and a receipt. Nothing is posted.", "spend",
+        obj({"reference": text("The id of an accepted, current Reference rated 4 or 5 stars and accepted recently."), "query": text("The X Recent Search query, at most 4096 characters."),
+             "requestId": text("A UUID naming this request; made for you when left out. The site admits one request id once: a repeat is refused before any money is reserved.")},
+            ("reference", "query")),
+        record({"runId": text("The saved receipt's run id."), "query": text(), "reference": text(),
+                "posts": many(record({"id": text(), "url": text("The post's exact address on X."), "text": text(), "conversationId": text(), "createdAt": text(),
+                                      "links": many(text(), "Addresses the post links to.")}, ("id", "url", "text")), "Public posts only, in X's order."),
+                "moreAvailable": flag("X had another page; none was asked for."),
+                "receipt": record({"publicPosts": whole(minimum=0), "postsReturnedByX": whole(minimum=0), "usersReturnedByX": whole(minimum=0), "reservedUsd": text(), "reservedThisCycleUsd": text(),
+                                   "estimatedUsd": text()}, ("publicPosts", "reservedUsd", "estimatedUsd"), "reservedUsd is the worst case held from the allowance; estimatedUsd is the cost of what X returned. Neither is an X invoice.")},
+               ("runId", "query", "reference", "posts", "receipt")),
+        ("search_refused",),
+        (Example({"reference": "reference-1", "query": "independent audit -is:retweet"},
+                 {"runId": f"20261213T150000000000Z-{UUID(int=1)}", "query": "independent audit -is:retweet", "reference": "reference-1",
+                  "posts": [{"id": "100", "url": "https://x.com/i/web/status/100", "text": "Can we get an independent audit?", "conversationId": "100", "createdAt": "2026-12-13T14:00:00Z", "links": []}],
+                  "moreAvailable": False, "receipt": {"publicPosts": 1, "postsReturnedByX": 4, "usersReturnedByX": 3, "reservedUsd": "0.150", "reservedThisCycleUsd": "0.15", "estimatedUsd": "0.050"}}),),
+        positional=("reference",), group="announcements", agent_rung=PERSON_ONLY, delegable=True,
+        notes="Spends from the site's separate X search allowance, which an admin opts in to in the newsroom (Administration, Announcements, Opportunities search). The command line is admitted only when the same admin also "
+              "granted their own signed-in command line there; the grant names that one session, is the allowance's own, and is revoked by turning it off. An agent works only inside that signed-in session, on a person's "
+              "named instruction: the hosted tools' own sign-in is refused. The server makes one public-only GET and keeps the receipt in the search history; it never gives a credential, never retries and never "
+              "posts. A request id is admitted once, so repeating a request (or a transport retry) reserves nothing and does not reach X; to search again, run the command again. A Reference that is not accepted, "
+              "rated 4 or 5 stars is refused before anything is reserved.",
     ),
     Operation(
         "announcements_scheduled", ("scheduled", "list"), "The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words.", "read",

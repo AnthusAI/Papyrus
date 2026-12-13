@@ -21,7 +21,7 @@ export const announcementsParameterPrefix = (siteId: string) => `/papyrus/${site
  * SecureString parameters under the site's announcements path. The tables are written directly with the function's role,
  * so the console reads them only through the function.
  */
-export function wireAnnouncements(backend: any, siteId: string, personOnlyClientIds: string[], dedicatedInbox = false): void {
+export function wireAnnouncements(backend: any, siteId: string, personOnlyClientIds: string[], dedicatedInbox = false, cliClientId?: string): void {
   const lambda = backend.announcements.resources.lambda as LambdaFunction;
   const stack = Stack.of(lambda);
   const tables = backend.data.resources.tables as Record<string, ITable>;
@@ -31,6 +31,12 @@ export function wireAnnouncements(backend: any, siteId: string, personOnlyClient
   connection.grantReadWriteData(lambda);
   lambda.addEnvironment("SITE_ID", siteId);
   lambda.addEnvironment("PERSON_ONLY_CLIENT_IDS", personOnlyClientIds.join(","));
+  // The site's signed-in command line, told apart from the newsroom's client by the app client its token names (the same variables content-actions reads). An admin's grant in the
+  // newsroom settings lets that one session run one search for an accepted Reference; with no CLI client here no command-line session can (PPY-676294).
+  if (cliClientId && personOnlyClientIds[0]) {
+    lambda.addEnvironment("CURATION_WEB_CLIENT_ID", personOnlyClientIds[0]);
+    lambda.addEnvironment("CURATION_CLI_CLIENT_ID", cliClientId);
+  }
   lambda.addEnvironment("ANNOUNCEMENT_SETTINGS_TABLE", settings.tableName);
   lambda.addEnvironment("X_CONNECTION_TABLE", connection.tableName);
   lambda.addEnvironment("X_REFRESH_LEASE_SECONDS", String(ANNOUNCEMENTS_TIMEOUT_SECONDS));

@@ -7,6 +7,7 @@ from io import BytesIO
 from unittest.mock import Mock, patch
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 import boto3
 from behave import given, then, when
@@ -21,6 +22,9 @@ from papyrus_content.tenancy import TENANCY_MODE_ENVIRONMENT_VARIABLE, TENANT_ID
 
 QUERY = "independent audit"
 TOKEN = "test-token-not-for-the-response"
+CLI_ENV = {"CURATION_WEB_CLIENT_ID": "human-console", "CURATION_CLI_CLIENT_ID": "agent-cli"}
+REQUEST_ID = str(UUID(int=1))
+OTHER_REQUEST_ID = str(UUID(int=2))
 PERSON_ENV = {"PERSON_ONLY_CLIENT_IDS": "human-console", TENANT_ID_ENVIRONMENT_VARIABLE: "alpha", TENANCY_MODE_ENVIRONMENT_VARIABLE: "dedicated"}
 RESPONSE = {"data": [
     {"id": "100", "conversation_id": "100", "author_id": "1", "text": "Can we get an independent audit?"},
@@ -42,7 +46,7 @@ def call(context, who, payload=None, operation=PAID_SEARCH):
     body = {"query": QUERY, "maxResults": 10} if payload is None else payload
     return handle_event(amplify_function_event("Query" if operation == RUN_HISTORY else "Mutation", operation, {"input": json.dumps(body)}, who),
                         context.opp_accounts, context.opp_settings, context.opp_ledger, account_id="123456789012",
-                        run_store=getattr(context, "opportunity_run_store_factory", None))
+                        run_store=getattr(context, "opportunity_run_store_factory", None), reference_lookup=getattr(context, "opp_reference_lookup", None))
 
 
 @given("a dedicated site has an existing connected X account and a search cap for one page")
@@ -98,7 +102,7 @@ def x_read_only(context):
     assert parse_qs(url.query)["max_results"] == ["10"]
     assert parse_qs(url.query)["expansions"] == ["author_id"]
     assert request.get_header("Authorization") == f"Bearer {TOKEN}"
-    rows = context.opp_table.scan()["Items"]
+    rows = [row for row in context.opp_table.scan()["Items"] if row["pk"].startswith("SPEND#")]
     assert len(rows) == 1 and rows[0]["pk"].startswith("SPEND#alpha#x:5:opportunities#")
     assert int(rows[0]["microUsd"]) == 150000
 
@@ -568,3 +572,168 @@ def foreign_reference(context):
 def refusal(context):
     assert context.inbox_result["error"] == "opportunity_reference_unavailable"
     assert context.opp_open.call_count == 0
+
+
+# --- a granted command line searches for one Reference (PPY-676294) ---------------------------------------------------------------------------------
+
+
+def cli_search(reference="ref-1", request_id=REQUEST_ID):
+    return {"query": QUERY, "maxResults": 10, "referenceId": reference, "requestId": request_id}
+
+
+def admin_save(context, who, opportunities):
+    return call(context, who, {"settings": {"opportunities": opportunities}}, operation="announcementsSaveSettings")
+
+
+@given("the site's signed-in command line has its own app client")
+def cli_client(context):
+    environment = patch.dict("os.environ", CLI_ENV)
+    environment.start()
+    context.add_cleanup(environment.stop)
+
+
+@given("an accepted Reference rated {stars:d} stars was accepted {days:d} days ago")
+def rated_reference(context, stars, days):
+    when = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    context.opp_references = {"ref-1": {"tenantId": "alpha", "versionState": "current", "curationStatus": "accepted", "starRating": stars, "curationStatusUpdatedAt": when,
+                                         "title": "A Reference", "sourceUri": "https://example.test/source"}}
+    context.opp_reference_lookup = lambda reference_id: context.opp_references.get(reference_id)
+    context.opportunity_run_store = RunStore(context.opp_table, "alpha")
+    context.opportunity_run_store_factory = lambda: context.opportunity_run_store
+
+
+@given("an admin granted their own signed-in command line the search")
+def admin_grants(context):
+    from papyrus_content.announcements.settings import AnnouncementSettings
+
+    stored = {"billingCycleDay": 1, "opportunities": {"enabled": True, "budget": "0.15", "postPrice": "0.005", "userPrice": "0.010"}}
+    context.opp_stored_settings = stored
+    context.opp_settings = AnnouncementSettings(Mock(get=lambda: dict(stored), put=lambda document: (stored.clear(), stored.update(document))), lambda: 0)
+    granted = admin_save(context, identity(role="admin"), {**stored["opportunities"], "allowCliSearch": True})
+    assert granted["ok"], granted
+    assert "opportunityCliGrantSubject" not in granted["settings"]
+
+
+@when("the granted command line searches for the Reference")
+def cli_searches(context):
+    context.opp_answer = call(context, identity(role="admin", client="agent-cli"), cli_search())
+
+
+@then("the answer is the public posts and a saved receipt, and X received one search")
+def cli_answer(context):
+    answer = context.opp_answer
+    assert answer["ok"], answer
+    assert answer["capture"][QUERY]["data"] == [{"id": "100", "conversation_id": "100", "text": "Can we get an independent audit?"}]
+    assert TOKEN not in json.dumps(answer) and "opportunityCliGrantSubject" not in json.dumps(answer)
+    row = context.opp_table.get_item(Key=context.opportunity_run_store.key(answer["runId"]))["Item"]
+    assert row["status"] == "completed" and row["actorSubject"] == "sub-tester" and row["reservedUsd"] == "0.150"
+    x_read_only(context)
+
+
+@when("an ungranted editor, another admin's command line, the hosted tools' client, a foreign site and a person without a grant try to search")
+def cli_denied(context):
+    def someone_else(**kinds):
+        who = identity(client="agent-cli", **kinds)
+        who["sub"] = who["claims"]["sub"] = "someone-else"
+        return who
+
+    cases = (someone_else(role="editor"), someone_else(role="admin"), identity(role="admin", client="agent-mcp"), identity(role="admin", client="agent-cli", tenant="beta"))
+    context.opp_denials = [call(context, who, cli_search()) for who in cases]
+
+
+@then("each is refused and nothing was reserved or sent to X")
+def cli_denied_nothing(context):
+    assert [answer["error"] for answer in context.opp_denials] == ["search_cli_not_granted", "search_cli_not_granted", "person_only", "forbidden"], context.opp_denials
+    context.opp_ledger.assert_not_called()
+    context.opp_accounts.access_token.assert_not_called()
+    context.opp_open.assert_not_called()
+    assert not [row for row in context.opp_table.scan()["Items"] if row["pk"].startswith("OPPORTUNITY_RUN#")]
+
+
+@when("the granted command line sends the same request twice")
+def cli_twice(context):
+    who = identity(role="admin", client="agent-cli")
+    context.opp_results = [call(context, who, cli_search()), call(context, who, cli_search())]
+
+
+@then("the repeat is refused naming the first run, and only one reservation and one X search were made")
+def cli_replay(context):
+    first, second = context.opp_results
+    assert first["ok"], first
+    assert second["error"] == "search_replayed" and first["runId"] in second["message"], second
+    context.opp_open.assert_called_once()
+    rows = [row for row in context.opp_table.scan()["Items"] if row["pk"].startswith("SPEND#")]
+    assert len(rows) == 1 and int(rows[0]["microUsd"]) == 150000
+
+
+@when("the granted command line searches with a different request id after the allowance is used")
+def cli_new_id_after_cap(context):
+    who = identity(role="admin", client="agent-cli")
+    context.opp_results = [call(context, who, cli_search()), call(context, who, cli_search(request_id=OTHER_REQUEST_ID))]
+
+
+@then("the second search is refused for the allowance without contacting X")
+def cli_cap(context):
+    assert context.opp_results[1]["error"] == "search_budget_exhausted", context.opp_results[1]
+    context.opp_open.assert_called_once()
+
+
+@when("the granted command line searches for a Reference that does not qualify")
+def cli_bad_reference(context):
+    who = identity(role="admin", client="agent-cli")
+    context.opp_answer = call(context, who, cli_search())
+    context.opp_missing = call(context, who, cli_search("unknown-reference", str(UUID(int=3))))
+
+
+@then("it is refused before anything is reserved or any request id is used")
+def cli_reference_refused(context):
+    assert context.opp_answer["error"] == "opportunity_reference_unavailable", context.opp_answer
+    assert context.opp_missing["error"] == "opportunity_reference_unavailable", context.opp_missing
+    context.opp_ledger.assert_not_called()
+    context.opp_open.assert_not_called()
+    assert not [row for row in context.opp_table.scan()["Items"] if row["pk"].startswith("OPPORTUNITY_RUN#")]
+
+
+@when("the admin turns the grant off")
+def cli_revoked_by_admin(context):
+    options = context.opp_stored_settings["opportunities"]
+    answer = admin_save(context, identity(role="admin"), {**options, "allowCliSearch": False})
+    assert answer["ok"] and "opportunityCliGrantSubject" not in context.opp_stored_settings, answer
+
+
+@then("the command line is refused and the newsroom editor can still search")
+def cli_revoked_then(context):
+    denied = call(context, identity(role="admin", client="agent-cli"), cli_search())
+    assert denied["error"] == "search_cli_not_granted", denied
+    context.opp_ledger.assert_not_called()
+    context.opp_open.assert_not_called()
+    context.opp_answer = call(context, identity())
+    public_capture(context)
+    x_read_only(context)
+
+
+@when("the granted command line cannot grant itself or anyone else access")
+def cli_cannot_grant(context):
+    options = context.opp_stored_settings["opportunities"]
+    context.opp_answer = admin_save(context, identity(role="admin", client="agent-cli"), {**options, "allowCliSearch": False})
+
+
+@then("the grant is unchanged")
+def cli_grant_unchanged(context):
+    assert context.opp_answer["error"] == "person_only", context.opp_answer
+    assert context.opp_stored_settings["opportunities"]["allowCliSearch"] is True
+
+
+@given("X rate limits the search")
+def x_rate_limits(context):
+    from urllib.error import HTTPError
+
+    context.opp_open.side_effect = HTTPError("https://api.x.com", 429, "do not include raw X body", {}, BytesIO(b"provider detail"))
+
+
+@then("the editor is told X is rate limiting, with no provider text, and no second request was sent")
+def rate_limit_words(context):
+    answer = context.opp_answer
+    assert answer["error"] == "search_provider_rate_limited" and "rate limiting" in answer["message"], answer
+    assert "provider detail" not in json.dumps(answer)
+    context.opp_open.assert_called_once()

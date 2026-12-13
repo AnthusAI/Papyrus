@@ -48,6 +48,7 @@ export type ImageOperationName =
   | "announcements_hashtags"
   | "announcements_blocked"
   | "announcements_retry"
+  | "announcements_opportunities_search"
   | "announcements_scheduled"
   | "announcements_review_show"
   | "announcements_review_set"
@@ -133,6 +134,7 @@ export type ImageErrorCode =
   | "candidate_not_ready"
   | "candidate_closed"
   | "settings_refused"
+  | "search_refused"
   | "unknown_kind"
   | "resolver_not_available"
   | "document_hash_mismatch"
@@ -1576,6 +1578,45 @@ export type AnnouncementsRetryResult = {
   state: string;
 };
 
+/** Run one bounded public X Recent Search (one page of ten posts) for a recent accepted Reference rated four or five stars, on the site's connected X account and its opted-in search allowance, and return the exact post links, their context and a receipt. Nothing is posted. */
+export type AnnouncementsOpportunitiesSearchInput = {
+  /** The id of an accepted, current Reference rated 4 or 5 stars and accepted recently. */
+  reference: string;
+  /** The X Recent Search query, at most 4096 characters. */
+  query: string;
+  /** A UUID naming this request; made for you when left out. The site admits one request id once: a repeat is refused before any money is reserved. */
+  requestId?: string;
+};
+
+export type AnnouncementsOpportunitiesSearchResult = {
+  /** The saved receipt's run id. */
+  runId: string;
+  query: string;
+  reference: string;
+  /** Public posts only, in X's order. */
+  posts: {
+    id: string;
+    /** The post's exact address on X. */
+    url: string;
+    text: string;
+    conversationId?: string;
+    createdAt?: string;
+    /** Addresses the post links to. */
+    links?: string[];
+  }[];
+  /** X had another page; none was asked for. */
+  moreAvailable?: boolean;
+  /** reservedUsd is the worst case held from the allowance; estimatedUsd is the cost of what X returned. Neither is an X invoice. */
+  receipt: {
+    publicPosts: number;
+    postsReturnedByX?: number;
+    usersReturnedByX?: number;
+    reservedUsd: string;
+    reservedThisCycleUsd?: string;
+    estimatedUsd: string;
+  };
+};
+
 /** The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words. */
 export type AnnouncementsScheduledInput = {
   /** The size of a page, 1 to 100; 25 when left out. */
@@ -3001,6 +3042,7 @@ export interface ImageOperations {
   announcements_hashtags: { input: AnnouncementsHashtagsInput; result: AnnouncementsHashtagsResult };
   announcements_blocked: { input: AnnouncementsBlockedInput; result: AnnouncementsBlockedResult };
   announcements_retry: { input: AnnouncementsRetryInput; result: AnnouncementsRetryResult };
+  announcements_opportunities_search: { input: AnnouncementsOpportunitiesSearchInput; result: AnnouncementsOpportunitiesSearchResult };
   announcements_scheduled: { input: AnnouncementsScheduledInput; result: AnnouncementsScheduledResult };
   announcements_review_show: { input: AnnouncementsReviewShowInput; result: AnnouncementsReviewShowResult };
   announcements_review_set: { input: AnnouncementsReviewSetInput; result: AnnouncementsReviewSetResult };
@@ -3108,6 +3150,7 @@ export const IMAGE_OPERATIONS = {
   announcements_hashtags: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements hashtags list" },
   announcements_blocked: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements blocked list" },
   announcements_retry: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements retry" },
+  announcements_opportunities_search: { effect: "spend", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements opportunities search" },
   announcements_scheduled: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements scheduled list" },
   announcements_review_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements review show" },
   announcements_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements set-review" },

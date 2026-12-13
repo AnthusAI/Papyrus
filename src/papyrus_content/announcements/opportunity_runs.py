@@ -60,15 +60,29 @@ class RunStore:
     def stamp(self) -> str:
         return self.clock().astimezone(timezone.utc).isoformat()
 
-    def start(self, query: str, limit: int, subject: str) -> str:
+    def start(self, query: str, limit: int, subject: str, request_id: str | None = None) -> str:
         now = self.clock().astimezone(timezone.utc)
         run_id = f"{now.strftime('%Y%m%dT%H%M%S%fZ')}-{uuid4()}"
+        if request_id is not None:
+            self.admit(request_id, subject, run_id, now)
         self.table.put_item(Item={**self.key(run_id), "runId": run_id, "startedAt": now.isoformat(),
                                   "ttl": int((now + RUN_RETENTION).timestamp()),
                                   "status": "running", "query": query, "maxResults": limit,
                                   "actorSubject": subject},
                             ConditionExpression="attribute_not_exists(pk)")
         return run_id
+
+    def admit(self, request_id: str, subject: str, run_id: str, now: datetime) -> None:
+        """Admit a request id once: the first claim writes its marker, and a repeat is refused with the run it started, before any money is reserved or X is called. The marker
+        is a row of the same table under ``REQUEST#``, which sorts before ``RUN#``, so the history list never reads it. It is kept as long as a run."""
+        try:
+            self.table.put_item(Item={"pk": f"OPPORTUNITY_RUN#{self.tenant_id}", "sk": f"REQUEST#{request_id}", "runId": run_id, "actorSubject": subject,
+                                      "ttl": int((now + RUN_RETENTION).timestamp())},
+                                ConditionExpression="attribute_not_exists(pk)")
+        except self.table.meta.client.exceptions.ConditionalCheckFailedException:
+            first = (self.table.get_item(Key={"pk": f"OPPORTUNITY_RUN#{self.tenant_id}", "sk": f"REQUEST#{request_id}"}, ConsistentRead=True).get("Item") or {}).get("runId")
+            raise AnnouncementError("search_replayed", "This request was already admitted"
+                                    + (f" as run {first}" if isinstance(first, str) else "") + ". Nothing was reserved or searched again.") from None
 
     def reserve(self, run_id: str, amount: str) -> None:
         self.table.update_item(Key=self.key(run_id), UpdateExpression="SET reservedUsd = :usd",
@@ -112,9 +126,11 @@ def _unavailable() -> AnnouncementError:
     return AnnouncementError("search_run_store_unavailable", "The search history is unavailable. Nothing was searched.")
 
 
-def record_search(store: RunStore, query: str, limit: int, subject: str, search: Callable, *, select_candidate=None) -> dict:
+def record_search(store: RunStore, query: str, limit: int, subject: str, search: Callable, *, select_candidate=None, request_id: str | None = None) -> dict:
     try:
-        run_id = store.start(query, limit, subject)
+        run_id = store.start(query, limit, subject, request_id) if request_id is not None else store.start(query, limit, subject)
+    except AnnouncementError:
+        raise
     except Exception as error:
         raise _unavailable() from error
     reserved = False
