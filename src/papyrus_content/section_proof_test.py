@@ -142,6 +142,28 @@ def test_the_selector_report_carries_its_held_out_confidence_pairs_for_calibrati
     assert all("calibration" not in entry for entry in report["fitClassifiers"]), "only the selector names a Section"
 
 
+def test_the_selector_report_adds_how_often_the_neighbours_majority_matched_the_editor_and_only_when_asked(tmp_path):
+    client = eleven_placements_client()
+    steering = prepared(tmp_path)
+    assert "neighbourAgreement" not in prove(client, steering)[0]["selector"]
+
+    def neighbours(reference):
+        """The neighbours of a security Reference agree on security (all ten); those of a cloud Reference are split 5 to 5; one Reference has no vector."""
+        if reference["lineageId"] == "sec-0":
+            return {"available": False, "code": "no_vector", "reason": "no vector"}
+        security = reference["lineageId"].startswith("sec")
+        counts = {"security": 10} if security else {"security": 5, "cloud": 5}
+        shares = {"security": 1.0} if security else {"security": 0.5, "cloud": 0.5}
+        majority = {"sectionId": "security", "share": shares["security"], "count": counts["security"]}
+        return {"available": True, "k": 10, "counts": counts, "shares": shares, "majority": majority}
+
+    agreement = prove(client, steering, neighbours=neighbours)[0]["selector"]["neighbourAgreement"]
+    assert agreement["held"] == 11 and agreement["notAvailable"] == {"no_vector": 1}
+    assert agreement["overall"] == {"n": 10, "agreed": 5, "rate": 0.5}
+    assert agreement["atOrAboveCut"] == {"n": 5, "agreed": 5, "rate": 1.0} and agreement["belowCut"] == {"n": 5, "agreed": 0, "rate": 0.0}
+    assert agreement["unanimous"]["n"] == 5 and agreement["k"] == 10 and agreement["cut"] == 0.7
+
+
 def test_a_section_set_with_more_than_the_engines_bound_of_placements_proves_with_each_fold_primed_within_the_bound(tmp_path):
     from papyrus_content import section_proof
     from papyrus_content.section_teaching_selection import ENGINE_PRIMING_BOUND

@@ -77,7 +77,7 @@ REFERENCE_FIELDS = (
     f"{VERSION_FIELDS} id tenantId corpusId externalItemId title authors sourceUri storagePath mediaType byteSize sha256 "
     "sourcePublishedAt sourceUpdatedAt retrievedAt inboundCitationCount outboundCitationCount "
     "importRunId importedAt createdAt curationStatus "
-    "curationStatusKey curationStatusUpdatedAt curationStatusUpdatedBy curationStatusReason curationReasonCode curationActorKind curationSectionId curationSectionUpdatedAt curationSectionUpdatedBy curationSectionActorKind curationSectionReason curationSectionDecisionRelationId curationShareable curationDelegation curationDecisionRelationId starRating starRatedAt starRatedBy newsroomFeedKey reviewedFeedKey "
+    "curationStatusKey curationStatusUpdatedAt curationStatusUpdatedBy curationStatusReason curationReasonCode curationActorKind curationSectionId curationSectionUpdatedAt curationSectionUpdatedBy curationSectionActorKind curationSectionReason curationSectionDecisionRelationId curationShareable curationDelegation curationDecisionRelationId curationNeighbours starRating starRatedAt starRatedBy newsroomFeedKey reviewedFeedKey "
     "discoveredByMonitorId discoveryDetails discoveryRule feedStateKey feedArrivalAt predictedAcceptProbability predictionDecidedAt predictionSortKey starFeedKey captureState captureReason contentNeededKey medium evidenceLevel playlistUrl mediumFeedKey thumbnailPath publicFeedKey publicOrderKey cardImage cardSummary cardSiteName cardPageTitle topicScopeKey topicDate updatedAt"
 )
 # What the topic scope index projects (amplify/data/schema.ts, PPY-bbb4d0): a scope read asks for these and nothing else, so it reads index pages and no table rows.
@@ -981,12 +981,12 @@ MUTATIONS = {model: _model_mutations(model) for model in LIST_DEFINITIONS}
 TOPIC_SCOPE_KEY_FIELD = "topicScopeKey"
 TOPIC_DATE_FIELD = "topicDate"
 PUBLIC_REFERENCE_FIELDS = ("publicFeedKey", "publicOrderKey", "cardImage", "cardSummary", "cardSiteName", "cardPageTitle")   # the public-blocks attributes (docs/plans/public-blocks-from-indexes.md)
-NEWER_REFERENCE_FIELDS = ("starRating", "starRatedAt", "starRatedBy", "starFeedKey", "captureState", "coreConcepts", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, TOPIC_DATE_FIELD, *PUBLIC_REFERENCE_FIELDS)
+NEWER_REFERENCE_FIELDS = ("curationNeighbours", "starRating", "starRatedAt", "starRatedBy", "starFeedKey", "captureState", "coreConcepts", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, TOPIC_DATE_FIELD, *PUBLIC_REFERENCE_FIELDS)
 _UNDEFINED_NEWER_FIELD = re.compile(r"FieldUndefined: Field '(?:" + "|".join(NEWER_REFERENCE_FIELDS) + r")' in type")
 _NEWER_FIELD_SELECTION = re.compile(r"(?<![$\w])(?:" + "|".join(NEWER_REFERENCE_FIELDS) + r")\b\s*")
-# The medium fields are derived from the address and rebuilt by `papyrus references backfill-medium`, so a write that names them to a site whose data API does
+# The medium fields are derived from the address and rebuilt by `papyrus references backfill-medium` (a vote's neighbourhood, `curationNeighbours`, is as new), so a write that names them to a site whose data API does
 # not have them yet is sent again without them (one router serves sites on different versions) instead of failing the Reference write.
-MEDIUM_REFERENCE_FIELDS = ("medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, TOPIC_DATE_FIELD, *PUBLIC_REFERENCE_FIELDS)
+MEDIUM_REFERENCE_FIELDS = ("curationNeighbours", "medium", "evidenceLevel", "playlistUrl", "mediumFeedKey", "captureReason", "contentNeededKey", "thumbnailPath", TOPIC_SCOPE_KEY_FIELD, TOPIC_DATE_FIELD, *PUBLIC_REFERENCE_FIELDS)
 _UNDEFINED_MEDIUM_INPUT = re.compile(r"field name '(?:" + "|".join(MEDIUM_REFERENCE_FIELDS) + r")'")
 
 
