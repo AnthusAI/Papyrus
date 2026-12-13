@@ -220,7 +220,7 @@ def _host_wheel_entries(packages: dict[str, dict]) -> dict[str, bytes]:
 
 
 def knowledge_query_files() -> dict[str, bytes]:
-    return {f"papyrus_knowledge_query/{path.name}": path.read_bytes() for path in sorted(KNOWLEDGE_QUERY_PACKAGE.glob("*.py")) if path.name not in KNOWLEDGE_QUERY_EXCLUDED}
+    return {f"papyrus_knowledge_query/{path.name}": path.read_bytes() for path in sorted(KNOWLEDGE_QUERY_PACKAGE.glob("*.py")) if path.name not in KNOWLEDGE_QUERY_EXCLUDED and not path.name.endswith("_test.py")}   # tests never ship in the zip
 
 
 def build_package(out: Path, roots, wheels: str | None = None, with_knowledge_query: bool = False, with_router_config: bool = False) -> str:
