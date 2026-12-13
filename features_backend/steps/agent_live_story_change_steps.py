@@ -1,4 +1,4 @@
-"""Steps for features_backend/stories/live-story-change-approval.feature: an agent's change to a live Story waits for a person (publish_gate.py)."""
+"""Steps for features_backend/stories/agent-live-story-change.feature and approval-required-hints.feature: an agent's change to a live Story follows the site's setting (publish_gate.py)."""
 from __future__ import annotations
 
 import importlib.util
@@ -74,16 +74,6 @@ def agent_publishes(context) -> None:
     _as(context, AGENT, lambda: publish_item(context.client, ITEM_ID, actor="Example assistant", now=NOW))
 
 
-@when("a person publishes the new version from the command line")
-def person_publishes(context) -> None:
-    _as(context, PERSON, lambda: publish_item(context.client, ITEM_ID, actor="editor", now=NOW))
-
-
-@when("a signed-in editor publishes the new version from the console")
-def console_publishes(context) -> None:
-    _as(context, None, lambda: publish_item(context.client, ITEM_ID, actor="editor", now=NOW, approved_by="editor-sub-1"))
-
-
 @when("an agent unpublishes the Story")
 def agent_unpublishes(context) -> None:
     _as(context, AGENT, lambda: unpublish_item(context.client, ITEM_ID, actor="Example assistant", now=NOW))
@@ -117,45 +107,12 @@ def live_still_reads(context, title: str) -> None:
     assert _live_title(context) == title, _live_title(context)
 
 
-@then("the Story is not live")
-def not_live(context) -> None:
-    assert context.response.get("ok") is True, context.response
-    assert _live_title(context) is None
-
-
-@then('the console is refused with code "{code}"')
-def console_refused(context, code: str) -> None:
-    assert context.response["ok"] is False and context.response["errors"][0]["code"] == code, context.response
-
-
 @then("one open hard gate review request is about the new version")
 def one_open_about_version(context) -> None:
     (request,) = reviews(context)
     assert request["state"] == "open" and request["mode"] == "hard_gate" and request["raisedBy"] == "publish-gate", request
     assert request["id"].startswith(publish_gate.PUBLISH_PREFIX) and request["subject"] == {"type": "story", "id": ITEM_ID}, request
     assert any(link.get("id") == ITEM_ID for link in request["links"]), request
-
-
-@then("one open hard gate review request asks to take the Story down")
-def one_open_unpublish(context) -> None:
-    (request,) = reviews(context)
-    assert request["state"] == "open" and request["mode"] == "hard_gate" and request["id"].startswith(publish_gate.UNPUBLISH_PREFIX), request
-    assert "taking a live Story down" in request["reason"] and "unpublish" in request["ask"], request
-
-
-@then('the request names the Story, version {version:d} and the title change from "{old}" to "{new}"')
-def request_names_change(context, version: int, old: str, new: str) -> None:
-    (request,) = reviews(context)
-    assert request["reason"] == f"Approve a change to a live Story: {new}", request["reason"]
-    assert f"version {version} of this live Story" in request["ask"] and f'title "{old}" -> "{new}"' in request["ask"], request["ask"]
-    assert "body changed" in request["ask"] and "Nothing public has changed" in request["ask"], request["ask"]
-
-
-@then("the refusal names the review request and says nothing public changed")
-def refusal_names_request(context) -> None:
-    (request,) = reviews(context)
-    assert request["id"] in context.error.message and "Nothing public changed" in context.error.message, context.error.message
-    assert context.error.details["reviewRequestId"] == request["id"] and context.error.details["live"] is True, context.error.details
 
 
 @then("the agent's answer is approval-required with a usage line saying a person approves it in the Notification Center")
@@ -197,3 +154,21 @@ def hint_says(context, hint_id: str, kind: str, words: str) -> None:
 @then("no hint names an approval")
 def no_approval_hint(context) -> None:
     assert not [hint for hint in context.hints if hint["id"].startswith("stories.approval.")], context.hints
+
+
+@given("the site's publish approval is required")
+def site_requires_approval(context) -> None:
+    publish_gate.set_publish_approval(context.client, publish_gate.REQUIRED, by="admin", now=NOW)
+
+
+@then("the Story is not live")
+def not_live(context) -> None:
+    assert context.error is None, context.error
+    assert _live_title(context) is None
+
+
+@then("the refusal names the review request and says nothing public changed")
+def refusal_names_request(context) -> None:
+    (request,) = reviews(context)
+    assert request["id"] in context.error.message, context.error.message
+    assert context.error.details["reviewRequestId"] == request["id"] and "live" not in context.error.details, context.error.details

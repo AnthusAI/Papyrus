@@ -295,3 +295,8 @@ def would_add(context, story, list_id):
 def paused(context):
     decision = context.asm_decisions[-1]
     assert not decision.start and decision.reason_code == "paused" and context.asm_answers[-1] is None and context.asm_asked == [], decision
+
+
+@then('the coming issue needs "{approval}" approval')
+def needs_approval(context, approval):
+    assert _issue_row(context)["approval"] == approval, _issue_row(context)

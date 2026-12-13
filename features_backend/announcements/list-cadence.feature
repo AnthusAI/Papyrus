@@ -182,11 +182,12 @@ Feature: A list carries its cadence, time, time zone and rule as data
     Examples:
       | own          | policy       | approval | rung         |
       | publish_auto | prepare      | hard     | prepare      |
+      | draft        | prepare      | hard     | draft        |
       | publish_soft | publish_auto | soft     | publish_soft |
       | -            | publish_soft | soft     | publish_soft |
       | -            | publish_auto | none     | publish_auto |
 
-  Scenario Outline: Below prepare nothing is made
+  Scenario Outline: Below draft nothing is made
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" with its own rung "<own>"
     And these Stories are in the period
       | story      | stars | section | reviewed |
@@ -194,14 +195,13 @@ Feature: A list carries its cadence, time, time zone and rule as data
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the catalog holds no Announcement
-    And the run says "the rung is below prepare, so nothing is made"
+    And the run says "the rung is below draft, so nothing is made"
 
     Examples:
       | own     |
       | off     |
       | observe |
       | propose |
-      | draft   |
 
   Scenario: Only an admin who is a person changes a list
     When ellie saves the list "weekly" as a weekly list sent on "monday" at "04:00" in "America/New_York" run by "announce-lists" because "I would like one"

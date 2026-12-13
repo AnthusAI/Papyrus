@@ -132,7 +132,7 @@ Feature: An empty period sends nothing and says so
     And the run tells the runner it did its work
     And no email was sent
 
-  Scenario: Below prepare a draft_only list makes no draft
+  Scenario: Below draft a draft_only list makes no draft
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" with its own rung "observe" and its empty period is "draft_only"
     And these Stories are in the period
       | story    | stars | section | reviewed |
@@ -140,7 +140,7 @@ Feature: An empty period sends nothing and says so
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the catalog holds no Announcement
-    And the run says "the rung is below prepare, so nothing is made"
+    And the run says "the rung is below draft, so nothing is made"
 
   Scenario: An empty draft is cancelled when the next period has an issue
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" and its empty period is "draft_only"

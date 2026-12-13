@@ -155,7 +155,18 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
     Then there is no Announcement with the once-only key "roundup:weekly:2026-W48"
     And the run ends nothing for the reason "no_items_reached_bar"
 
-  Scenario: Below the rung prepare it writes nothing and says what it would add
+  Scenario: At the rung draft it writes the draft issue, which only a person can release
+    Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "draft"
+    And the clock reads "2026-11-17T09:00:00Z"
+    And these Stories have qualified
+      | story       | stars | title       | dek                     |
+      | tide-tables | 4     | Tide tables | The new tables are out. |
+    When the assembler wakes
+    Then there is 1 Announcement with the once-only key "roundup:weekly:2026-W48"
+    And the coming issue holds the slots "tide-tables" in that order
+    And the coming issue needs "hard" approval
+
+  Scenario: Below the rung draft it writes nothing and says what it would add
     Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "observe"
     And the clock reads "2026-11-17T09:00:00Z"
     And these Stories have qualified

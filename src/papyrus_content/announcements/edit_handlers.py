@@ -210,9 +210,45 @@ def preview(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
         if shown is not None:
             answer["thread"] = shown
             answer["passed"] = bool(answer["passed"] and shown["passed"])
+    if row["channel"] == "email":
+        issue = _issue_preview(client, row, str(text), arguments.get("emailSettings"))
+        if issue is not None:
+            answer["rendering"] = {**answer["rendering"], **issue, "words": f"Subject: {issue['subject']}. Preview: {issue['preview']}"}
     answer.update(id=row["id"], version=int(arguments["version"]) if arguments.get("version") is not None else int(row["version"]), saved=arguments.get("text") is None and arguments.get("posts") is None,
                   guidelines=[{key: layer.get(key) for key in ("scope", "itemId", "versionNumber", "contentHash")} for layer in resolved["layers"]])
     return Outcome(answer, _publication(client))
+
+
+PLACEHOLDER_POSTAL_ADDRESS = "The postal address is added from the site's settings when the issue is sent."
+
+
+def _issue_preview(client: Any, row: dict[str, Any], words: str, given: Any) -> dict[str, Any] | None:
+    """The whole message of an issue of a roundup list, as the site would send it (PPY-2f14ef): the subject, the intro, the entries, the HTML and the plain text. None for any
+    other email. The site's own look (its name, address and email theme) is not held by the site's data function, so the caller gives it as ``emailSettings``; an issue is refused without it
+    rather than shown in a look it would not have. The reader's manage and unsubscribe links are placeholders: each reader's own are made when the issue is sent."""
+    from papyrus_content.agent_definitions.cli import list_settings_store_for_site
+    from papyrus_content.email_render import theme_from_config
+    from papyrus_content.list_cadence import roundup_email
+
+    tenant = getattr(client, "tenant_id", None)
+    if not tenant:
+        return None
+    lists = list_settings_store_for_site(client).read(str(tenant)).document["lists"]
+    if not roundup_email.roundup_lists(lists, row.get("audience") or ()):
+        return None
+    if not isinstance(given, dict) or not str(given.get("siteName") or "").strip() or not str(given.get("siteUrl") or "").strip() or not isinstance(given.get("theme"), dict):
+        raise ImageOperationError("invalid_input", "This Delivery is an issue of a roundup list: its subject, theme and footer come from the site's email look. Give emailSettings with siteName, siteUrl, "
+                                  "theme (accent, text and background, as the notifications settings hold them) and, optionally, postalAddress.", details={"path": "emailSettings"})
+    site_name, site_url = " ".join(str(given["siteName"]).split()), str(given["siteUrl"]).strip().rstrip("/") + "/"
+    try:
+        facts = roundup_email.roundup_facts(row, words, lists, site_name, site_url)
+        theme = theme_from_config(given["theme"], site_name)
+        mail = roundup_email.render(facts, theme=theme, site_name=site_name, site_url=site_url, manage_url="#manage-your-subscription", unsubscribe_url="#unsubscribe",
+                                    postal_address=str(given.get("postalAddress") or "").strip() or PLACEHOLDER_POSTAL_ADDRESS)
+    except (roundup_email.RoundupError, ValueError) as refused:
+        raise ImageOperationError("invalid_input", str(refused)) from refused
+    shown = facts["roundup"]
+    return {"subject": mail.subject, "preview": shown["intro"], "intro": shown["intro"], "entries": shown["entries"], "html": mail.html, "plainText": mail.text, "listName": shown["listName"]}
 
 
 # --- a thread as posts (PPY-6e1170) -------------------------------------------------------------------------------------------------------------
