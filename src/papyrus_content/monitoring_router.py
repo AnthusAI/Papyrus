@@ -82,7 +82,7 @@ from .email_submission_authorization import (
 from .policy_location import policy_location
 from . import agent_wakes, request_meter, wake_keys
 from .reference_vote import WORKER_ACTOR, is_person_vote, person_of_vote, tally_votes
-from .auto_accept import SinceRow, accept_by_rule, run_auto_accept, validate_auto_accept
+from .auto_accept import SinceRow, StatusRow, accept_by_rule, run_auto_accept, validate_auto_accept
 from .research_assignments_worker import run_research_assignments, validate_research_assignments
 from .monitoring import SOURCE_TYPES, Monitor, SourceItem, _iso
 from .monitoring_cloud import ConditionFailed, DynamoStore, pk
@@ -3203,7 +3203,8 @@ class Router:
             else:
                 try:
                     result = run_auto_accept(self.client(publication), publication, policy, now=datetime.fromtimestamp(self.now, timezone.utc),
-                                             out_of_time=lambda: self.time_left() < MIN_REMAINING_SECONDS, since_row=SinceRow(self.store, self.monitor_id))
+                                             out_of_time=lambda: self.time_left() < MIN_REMAINING_SECONDS, since_row=SinceRow(self.store, self.monitor_id),
+                                             status_row=StatusRow(self.store, self.monitor_id))
                 except Exception as error:  # noqa: BLE001 - never fails the run
                     result = {"publicationId": publication["publicationId"], "status": "failed", "reason": short(error)}
             results[publication["publicationId"]] = result

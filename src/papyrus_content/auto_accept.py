@@ -36,6 +36,7 @@ from typing import Any
 from .tenant_knowledge_keys import REFERENCE_REVIEWED_FEED_KEY, global_key
 from .batched_reads import chunks, current_relations_of_many
 from . import request_meter
+from .auto_accept_status import bar_for as status_bar_for, status_row_fields, status_sk
 from .reference_prediction_queue import has_real_prediction
 from .ideas.digest import parse_time, relations_of, relevance_of
 from .reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch, topic_scope_patch
@@ -134,7 +135,7 @@ def bar_for(votes: int, *, start_bar: float = DEFAULT_START_BAR, floor_bar: floa
     """The confidence bar after ``votes`` human votes: ``startBar`` with none, sliding down to ``floorBar``, the gap halving every ``half_life_votes``.
 
     It depends only on how many votes there are, never on whether they accepted or rejected, so it never rises."""
-    return floor_bar + (start_bar - floor_bar) * 0.5 ** (max(votes, 0) / half_life_votes)
+    return status_bar_for(votes, start_bar=start_bar, floor_bar=floor_bar, half_life_votes=half_life_votes)   # one formula, shared with what the status row tells a person
 
 
 def quantile(values: Sequence[float], q: float) -> float | None:
@@ -254,8 +255,23 @@ class SinceRow:
         return self.read(publication_id) or moment
 
 
+class StatusRow:
+    """A publication's latest auto-accept status for people: one row in the monitoring table, ``AUTOACCEPTSTATUS#<publicationId>``, overwritten by each real
+    pass (the Monitoring view and ``papyrus monitors list`` read it by key; see ``auto_accept_status.py``)."""
+
+    def __init__(self, store: Any, monitor_id: str):
+        self.store, self.monitor_id = store, monitor_id
+
+    def record(self, result: Mapping[str, Any], *, checked_at: str) -> None:
+        from .monitoring_cloud import pk
+        key = status_sk(result["publicationId"])
+        prior = self.store.get_any(self.monitor_id, key)
+        self.store.put_any(self.monitor_id, {"pk": pk(self.monitor_id), "sk": key, **status_row_fields(result, prior, checked_at=checked_at)})
+
+
 def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping[str, Any], *, now: datetime, dry_run: bool = False,
-                    out_of_time: Callable[[], bool] = lambda: False, since_row: SinceRow | None = None) -> dict[str, Any]:
+                    out_of_time: Callable[[], bool] = lambda: False, since_row: SinceRow | None = None,
+                    status_row: StatusRow | None = None) -> dict[str, Any]:
     """One pass over one publication. Returns the log record: what was learned, how many candidates, how many accepted, or why it skipped.
 
     ``publication`` needs ``publicationId``, ``corpusId`` and ``positiveLabel``; ``policy`` is a validated ``autoAccept`` block.
@@ -339,6 +355,8 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
         result["summaryUpdated"] = record_summary_after_accepts(client, corpus_id, result["accepted"], reason="references auto-accept")
     if dry_run:
         result["status"] = "dry-run"
+    elif status_row is not None:
+        status_row.record(result, checked_at=moment)   # what the console and `papyrus monitors list` show; a failure here fails the pass visibly, never silently
     return result
 
 
