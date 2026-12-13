@@ -7,7 +7,7 @@ from ._wrapped import wrapped
 from .knowledge import _options
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb, RID
 
-GROUP = Group("procedures", "Automation", "Procedures, their runs and agents.", ("Discover", "Run & Steer", "Deploy"), cli_migrated=True, sub_nouns={"runs": "Runs of a procedure.", "pauses": "The pauses procedure runs are waiting at.", "overdue": "Procedure runs that are overdue."})
+GROUP = Group("procedures", "Automation", "Procedures, their runs and agents.", ("Discover", "Run & Steer", "Deploy"), cli_migrated=True, sub_nouns={"runs": "Runs of a procedure.", "pauses": "The pauses procedure runs are waiting at.", "overdue": "Procedure runs that are overdue.", "runbook": "The generated runbook of an agent."})
 
 AGENT = Positional("agent", "agent")
 RUN = Positional("run", "run")
@@ -28,10 +28,10 @@ VERBS: tuple[Verb, ...] = (
     Verb("procedures:pauses-list", "procedures", "list", "Discover", "Show what is paused on the site.",
          "Show what is paused: the site and each agent the agent policy names, with who paused it, when and why. An admin reads the policy document. Not offered on the hosted tools.",
          ("papyrus procedures pauses list",), sub_noun="pauses"),
-    Verb("procedures:runbook", "procedures", "runbook", "Discover", "Show an agent's runbook, or list the site's agents.",
+    Verb("procedures:runbook-show", "procedures", "show", "Discover", "Show an agent's runbook, or list the site's agents.",
          "Show one agent's runbook, generated from its definition, this site's agent policy and the operation table: what wakes it, its rung here and what that allows, what it may write and must never "
          "do, how to pause it, how to undo a run, what Outcome unknown means for it and who it asks. Name no agent to list the site's agents with their rungs. An admin reads the policy document. "
-         "Not offered on the hosted tools.", ("papyrus procedures runbook announce",), positionals=(RID,)),
+         "Not offered on the hosted tools.", ("papyrus procedures runbook show announce",), positionals=(RID,), sub_noun="runbook"),
     Verb("procedures:run", "procedures", "run", "Run & Steer", "Start a run of a procedure now.",
          "Start a run of a procedure now (Run now). --input is a JSON object of the procedure's inputs; leave it out to use the automation's own input, which is refused when that input "
          "names an item placeholder. A disabled or unlinked procedure is refused with the reason. With --auth iam on the command line, --dry-run says what would start and starts nothing. "

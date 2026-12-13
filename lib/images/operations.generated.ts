@@ -3244,7 +3244,7 @@ export const IMAGE_OPERATIONS = {
   agents_redirect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures redirect" },
   agents_wake_overdue: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures overdue wake" },
   agents_run_writes: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runs show" },
-  agents_runbook: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runbook" },
+  agents_runbook: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runbook show" },
   agents_undo: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runs undo" },
 } as const;
 

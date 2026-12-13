@@ -65,7 +65,7 @@ def _procedures() -> tuple[RegisteredCommand, ...]:
         RegisteredCommand("procedures", "run", STAFF, "procedure_start", {"id": STRING}, {"input": {"type": "object"}}, writes="writes",
                           operator_extra={"dryRun": {"type": "boolean"}}),
         op("wake", "agents_wake"), op("redirect", "agents_redirect"), op("overdue-wake", "agents_wake_overdue"), op("pause", "agents_pause"), op("resume", "agents_resume"),
-        op("runs-undo", "agents_undo"), op("runbook", "agents_runbook"),
+        op("runs-undo", "agents_undo"), op("runbook-show", "agents_runbook"),
     )
 
 

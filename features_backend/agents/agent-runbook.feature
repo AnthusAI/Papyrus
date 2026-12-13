@@ -2,7 +2,7 @@ Feature: Every agent has a runbook generated from its definition, the site's pol
   When something is wrong with an agent a person needs the same answers every time: what wakes it, how far it may go on this site and what that allows, what it may write and must never do, how
   to pause it, how to undo what a run did, what Outcome unknown means for it and how to settle one, and who it asks. The runbook says all of that in words and marks, readable without the code.
   It is made from the agent's definition, the site's agent policy and the operation table, and from nothing else, so it cannot disagree with them: the commands it names are the operation
-  table's own, and a changed definition changes it. `papyrus procedures runbook AGENT` prints it, and the newsroom's agent page shows the same one. The inventory of every agent, the 11
+  table's own, and a changed definition changes it. `papyrus procedures runbook show AGENT` prints it, and the newsroom's agent page shows the same one. The inventory of every agent, the 11
   lines each, is generated from the definitions into docs/automated-processes.md, and a guard fails when the page and the definitions differ.
 
   Background:

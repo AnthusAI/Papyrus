@@ -182,7 +182,7 @@ def test_the_grammar_help_names_every_flag_the_generated_spec_has():
 
     entries = [entry for entry in COMMANDS if entry["group"] == "agents"]
     assert sorted(entry["op"] for entry in entries) == ["agents_pause", "agents_pauses", "agents_redirect", "agents_resume", "agents_run_writes", "agents_runbook", "agents_undo", "agents_wake", "agents_wake_overdue"]
-    went_to = {"pause": ("pause",), "resume": ("resume",), "pauses": ("pauses", "list"), "wake": ("wake",), "redirect": ("redirect",), "wake-overdue": ("overdue", "wake"), "writes": ("runs", "show"), "runbook": ("runbook",), "undo": ("runs", "undo")}
+    went_to = {"pause": ("pause",), "resume": ("resume",), "pauses": ("pauses", "list"), "wake": ("wake",), "redirect": ("redirect",), "wake-overdue": ("overdue", "wake"), "writes": ("runs", "show"), "runbook": ("runbook", "show"), "undo": ("runs", "undo")}
     for entry in entries:
         help_text = render_help(("procedures", *went_to[entry["words"][-1]]), lambda verb: True, surface="cli")
         # --input-file and --dry-run are the old generic spelling; the grammar takes a body with --body-file and previews with --dry-run only where it writes.
