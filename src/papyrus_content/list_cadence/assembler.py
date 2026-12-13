@@ -16,7 +16,7 @@ every Story that qualified by the time it starts, not the one that woke it.
    removed Story, a Story already in a slot, a Story under the floor, a link that is not the Story's own and a blurb that repeats the last issue's sentences are all left out and said.
 4. A draft that now has words is ready. Nothing is approved, locked or sent here: the approval is the rung's and the lock time is the list's.
 
-Below the rung ``prepare`` nothing is written: the run says what it would add. A list whose working document is an issue Story (PPY-2c29e5) is filled the same way over the Story's versions (``issue_story.StoryVersions``); its Delivery is rendered from the Story.
+Below the rung ``draft`` nothing is written: the run says what it would add. A list whose working document is an issue Story (PPY-2c29e5) is filled the same way over the Story's versions (``issue_story.StoryVersions``); its Delivery is rendered from the Story.
 The site's pause and rung are the agent policy, checked by the runner before any of this starts; a paused agent starts no run.
 """
 from __future__ import annotations
@@ -38,7 +38,7 @@ from papyrus_content.newsletter.confirmation import markus_text
 from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 
 from .alert_text import first_paragraph
-from .announce import APPROVAL_OF_RUNG, BELOW_PREPARE, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
+from .announce import APPROVAL_OF_RUNG, BELOW_DRAFT, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
 from .family import next_period_start
 from .periods import read_history
 from .settings import PERIODIC
@@ -163,7 +163,7 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
         send_at = _utc(next_period_start(entry, moment))
         key = records.roundup_key(list_id, local_period(entry, send_at))
         if rung not in APPROVAL_OF_RUNG:
-            done.append(ListRun(list_id, issue=key, would_add=[story.lineage for story in qualified], note=BELOW_PREPARE, code="rung_below_prepare"))
+            done.append(ListRun(list_id, issue=key, would_add=[story.lineage for story in qualified], note=BELOW_DRAFT, code="rung_below_draft"))
             continue
         announcement = services.announcements.by_dedupe_key(key)
         if announcement is None:

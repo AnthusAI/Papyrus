@@ -22,7 +22,7 @@ template:
   decision: For every every-item list, whether the Story qualifies now (the list's rule and a person's rating of at least three stars) and at which rung the site lets the agent go; and whether the Story qualifies on X (the site's X rules and bar, the same floors, a connected account and the rung). A Story that qualifies on at least one channel gets one Announcement, keyed story-published:<Story>, with one email Delivery for all of the lists that carry it and an X Delivery; a channel that qualifies later, a rating that reached the X bar, adds its Delivery to that Announcement. A Story that qualifies on none gets nothing. An X draft that fails a check is a blocked Delivery with one review request, and is drafted again only when the Story or the guidelines change.
   mayWrite:
     - The run record, which at observe lists what it would announce and why
-    - One Announcement for a Story, with its email Delivery and its X Delivery, only at the rung prepare or above, and only once for each Story and channel however many wakes arrive
+    - One Announcement for a Story, with its email Delivery (from the rung draft up) and its X Delivery (from the rung prepare up), and only once for each Story and channel however many wakes arrive
     - One review request for an X draft that failed a check
   mustNever:
     - Announce a Story whose page is not live now, or one rated under three stars
