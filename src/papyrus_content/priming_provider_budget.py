@@ -15,13 +15,13 @@ import sqlite3
 import time
 from urllib.parse import urlsplit
 
-MODEL='gpt-5.4-mini-2026-03-17'
+MODEL='gpt-6-luna'   # the house model; Biblicus 1.17 accepts only gpt-6-luna for article text and summaries
 TOKENIZER_ENCODING='o200k_base'
 MAX_REQUESTS=7
 MAX_INPUT_TOKENS=12000
 MAX_OUTPUT_TOKENS=2000
 MAX_MICRODOLLARS=500000
-# Pinned standard rates checked 2026-10-15: $0.75 input/$4.50 output per 1M.
+# Reservation sized 2026-10-15 at $0.75 input/$4.50 output per 1M (the earlier pinned model); kept as the per-request ceiling.
 # Reserve the full per-request maxima, even if the response uses fewer tokens.
 RESERVATION_MICRODOLLARS=18000
 PROVIDER_URL='https://api.openai.com/v1/responses'
