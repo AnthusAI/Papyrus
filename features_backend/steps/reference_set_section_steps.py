@@ -155,3 +155,10 @@ def _lambda_refuses(context):
 @then("an operator on AWS credentials can do it and is recorded by role session")
 def _lambda_operator(context):
     assert "reference section: ok" in context.lambda_run.stdout
+
+
+@then("an IAM caller that carries a role session id but no sign-in is an operator, never mistaken for a person, so the automatic lane accepts it")
+def _iam_is_not_a_person(context):
+    # scripts/test-reference-section.ts gives its operator the `username` AppSync gives every IAM caller; the run above passed with it.
+    source = (REPO_ROOT / "scripts" / "test-reference-section.ts").read_text(encoding="utf-8")
+    assert 'username: "AROAEXAMPLEROLEID:ryan-session"' in source and context.lambda_run.returncode == 0

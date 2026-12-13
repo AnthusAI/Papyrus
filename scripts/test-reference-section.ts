@@ -61,7 +61,8 @@ async function main() {
   assert.ok(handler);
   const editor = { sub: "editor-sub", claims: { sub: "editor-sub", email: "editor@example.org", "cognito:groups": ["editor"] } };
   const reader = { sub: "reader-sub", claims: { sub: "reader-sub", email: "reader@example.org", "cognito:groups": ["reader"] } };
-  const operator = { userArn: "arn:aws:sts::123456789012:assumed-role/papyrus-authoring/ryan-session" };
+  // AppSync gives an IAM caller a `username` (its role session id) as well as its ARN, but no `sub`: it must never be mistaken for a signed-in person.
+  const operator = { username: "AROAEXAMPLEROLEID:ryan-session", userArn: "arn:aws:sts::123456789012:assumed-role/papyrus-authoring/ryan-session" };
   const referenceId = "reference-fixture-v1";
   const invoke = (arguments_: Record<string, unknown>, identity: unknown = editor) =>
     handler({ info: { fieldName: "setReferenceSection" }, identity, arguments: { referenceId, ...arguments_ } });

@@ -56,6 +56,8 @@ The machine's Section is written by the site function's automatic lane of `setRe
 same fields a person's Section uses, so every reader treats it the same:
 
 - `curationSectionId`: the Section.
+- A Section the proof could not measure (fewer editor placements than `MINIMUM_EXAMPLES_FOR_SECTION_RECALL`, status `not-yet-provable` in the proof) is never set automatically: its decisions are left with that reason.
+- The function treats a caller as a person only when it has a Cognito `sub`. An IAM caller (the CLI on `--auth iam`, the procedure runner) has a role-session `username` but no `sub`, and is authorized by its IAM policy, so it may use the automatic lane.
 - `curationSectionUpdatedBy`: `auto:cyclotron` (the automatic accept's signature), `curationSectionUpdatedAt`: when.
 - `curationSectionActorKind`: `cyclotron` (a person's choice records `human`, an operator's `agent`).
 - `curationSectionReason`: the evidence, for example "Section set automatically by the site cyclotron's section selector (papyrus-relevance-sections,
