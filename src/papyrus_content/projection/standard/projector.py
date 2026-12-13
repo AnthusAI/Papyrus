@@ -2635,6 +2635,8 @@ class StandardMarkusProjector(MarkusSiteProjector):
             own_versions = ((HOME_PAGE_CSS_PATH, self._home_page_stylesheet_token()),)
         if self.standard.section_fronts and SECTION_FRONTS_CSS_PATH not in sheets:
             sheets.append(SECTION_FRONTS_CSS_PATH)
+        if page.kind == "notifications_page" and notifications_pages.STYLESHEET_PATH not in sheets:
+            sheets.insert(0, notifications_pages.STYLESHEET_PATH)  # first, so the site's own stylesheets can restyle it
         if page.page_actions and own_page_actions_stylesheet(self.standard) and PAGE_ACTIONS_STYLESHEET not in sheets:
             sheets.append(PAGE_ACTIONS_STYLESHEET)  # a page that places the icon actions itself, on a site without the component stylesheet
         if self.standard.islands is not None and self.standard.islands.stylesheet:
