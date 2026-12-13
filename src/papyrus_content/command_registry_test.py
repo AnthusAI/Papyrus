@@ -459,6 +459,16 @@ def test_every_tool_argument_is_a_positional_a_fixed_value_or_exactly_one_flag()
         assert len(set(flags)) == len(flags)
 
 
+def test_a_flag_can_be_spelled_differently_from_its_tool_argument():
+    """``procedures adopt --from`` fills the tool argument ``moveFrom`` (``Verb.flags``); ``--move-from`` is not a flag."""
+    from .command_registry import GRAMMAR
+
+    (verb,) = [candidate for candidate in GRAMMAR if candidate.words == "procedures adopt"]
+    assert verb.flag_spellings()["from"] == "moveFrom"
+    assert "move-from" not in verb.flag_spellings()
+    assert verb.flag_name("moveFrom") == "from"
+
+
 def test_help_and_summaries_use_the_new_vocabulary():
     from .command_registry import GRAMMAR
 

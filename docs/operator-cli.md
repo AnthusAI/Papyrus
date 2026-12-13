@@ -603,7 +603,7 @@ Procedures, their runs and agents.
 | `papyrus procedures overdue wake <id> --record Delivery|ReviewRequest --reason VALUE` | Wake now one Overdue record. | editorial | MCP and CLI |
 | `papyrus procedures pause [<agent>] --reason VALUE` | Pause one agent, or every agent on the site. | editorial | MCP and CLI |
 | `papyrus procedures resume [<agent>] --reason VALUE` | Resume one agent, or the site. | editorial | MCP and CLI |
-| `papyrus procedures adopt <id> --responsibility VALUE [--rung VALUE] [--move-from VALUE]` | Adopt a procedure onto a standing responsibility. | editorial | MCP and CLI |
+| `papyrus procedures adopt <id> --responsibility VALUE [--rung VALUE] [--from VALUE]` | Adopt a procedure onto a standing responsibility. | editorial | MCP and CLI |
 | `papyrus procedures runs undo <run> --reason VALUE` | Undo what one run wrote. | editorial | MCP and CLI |
 | `papyrus procedures validate-definitions --dir VALUE [--core VALUE]` | Check a folder of agent definition files offline. | cli | CLI only |
 | `papyrus procedures apply-definitions [--dir VALUE] [--core VALUE] [--root VALUE] [--site-registry VALUE] [--dry-run] [--check]` | Apply the agent definitions to the site, as its deploy does. | operator | CLI only |

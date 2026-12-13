@@ -102,7 +102,7 @@ def _validated(client, automation_id: str, responsibility: str, rung: str | None
     if moving_from and moving_from != current:
         raise AutomationError(f"automation {automation_id} is adopted as {current or 'nothing'}, not {moving_from}. Nothing was changed.")
     if current and current != responsibility and moving_from != current:
-        raise AutomationError(f"automation {automation_id} is already adopted as {current}; it is not changed to {responsibility}. To move it, add --move-from {current}.")
+        raise AutomationError(f"automation {automation_id} is already adopted as {current}; it is not changed to {responsibility}. To move it, add --from {current}.")
     return row
 
 
