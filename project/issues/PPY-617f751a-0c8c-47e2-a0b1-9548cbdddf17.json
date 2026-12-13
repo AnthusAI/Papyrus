@@ -10,9 +10,17 @@
   "parent": "PPY-c6235408-3ec8-4501-b257-1516db102f17",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "3e2ea08c-0cdb-4eaa-bc9c-8424231ad55a",
+      "author": "home",
+      "text": "How it works (OpenAI docs, read 2026-12-13). OpenAI side is dashboard-only (no Admin API documented): Organization Settings > Security > Workload Identity Provider. Provider: OIDC issuer URL = the AWS account's outbound-federation issuer, audience https://api.openai.com/v1. Mapping per workload: key sub = exact IAM role ARN -> project + service account (+ optional narrowed permissions, e.g. api.model.request). AWS side: aws iam enable-outbound-web-identity-federation (once per account; returns the issuer URL); role policy sts:GetWebIdentityToken with sts:IdentityTokenAudience=https://api.openai.com/v1 and sts:DurationSeconds<=300; regional STS endpoint only; ES384. Exchange: POST https://auth.openai.com/oauth/token (token-exchange grant, identity_provider_id, service_account_id); access token <=1h, no refresh, repeat the exchange. OpenAI Python/TS SDKs do it natively: OpenAI(workload_identity={identity_provider_id, service_account_id, provider:{token_type:'jwt', get_token}}). Not usable for Admin API calls. Needs from Ryan: an OpenAI org admin to create the provider and mappings in the dashboard (IDs then go in code/config).",
+      "created_at": "2026-12-13T11:50:18.706704Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T11:45:20.922871Z",
-  "updated_at": "2026-12-13T11:45:20.922911Z",
+  "updated_at": "2026-12-13T11:50:18.707256Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
