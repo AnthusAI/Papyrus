@@ -80,13 +80,13 @@ def _metadata(row: Mapping[str, Any]) -> dict[str, Any]:
 
 def decided_suggestions(rows: Sequence[Mapping[str, Any]]) -> dict[str, list[tuple[float, bool]]]:
     """``{kind: [(similarity, accepted)]}`` over the suggestions a person decided; rows decided by automation or without a score are skipped."""
-    from .monitoring_router import human_actor
+    from .monitoring_router import link_decider_is_person
     decided: dict[str, list[tuple[float, bool]]] = {REFERENCE_KIND: [], CONCEPT_KIND: []}
     for row in rows:
         metadata = _metadata(row)
         kind = OBJECT_KIND_TO_CUT_KIND.get(str(row.get("objectKind")))
         if (kind is None or metadata.get("provenance") != "suggested" or row.get("score") is None
-                or metadata.get("decision") not in ("accepted", "rejected") or not human_actor(str(metadata.get("decidedBy") or ""))):
+                or metadata.get("decision") not in ("accepted", "rejected") or not link_decider_is_person(str(metadata.get("decidedBy") or ""))):
             continue
         decided[kind].append((float(row["score"]), metadata["decision"] == "accepted"))
     return decided

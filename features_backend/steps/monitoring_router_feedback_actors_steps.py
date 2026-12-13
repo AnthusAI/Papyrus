@@ -28,8 +28,8 @@ def step_editor(context):
 
 @when("the worker accepts a reference and an AI accepts another")
 def step_machine(context):
-    context.references["reference-anth-us-101"] = tr.ref("accepted", "papyrus-monitoring-worker")
-    context.references["reference-p-apyr-us-101"] = tr.ref("accepted", "ai")
+    context.references["reference-anth-us-101"] = tr.ref("accepted", "papyrus-monitoring-worker", kind=None)
+    context.references["reference-p-apyr-us-101"] = tr.ref("accepted", "ai", kind="agent")
 
 
 @when("the feedback task runs")
@@ -134,12 +134,12 @@ def step_old_switch(context):
 
 @when("the Cyclotron accepts a reference automatically")
 def step_auto(context):
-    context.references["reference-anth-us-101"] = tr.ref("accepted", "auto:cyclotron")
+    context.references["reference-anth-us-101"] = tr.ref("accepted", "auto:cyclotron", kind="cyclotron")
 
 
 @given("the Cyclotron accepted a reference automatically and the feedback task ran")
 def step_auto_ran(context):
-    context.references["reference-anth-us-101"] = tr.ref("accepted", "auto:cyclotron")
+    context.references["reference-anth-us-101"] = tr.ref("accepted", "auto:cyclotron", kind="cyclotron")
     step_run(context)
 
 
@@ -167,7 +167,7 @@ def step_auto_queued(context):
 
 @when("a monitor's rule accepts a reference automatically")
 def step_rule(context):
-    context.references["reference-anth-us-101"] = tr.ref("accepted", "auto:rule")
+    context.references["reference-anth-us-101"] = tr.ref("accepted", "auto:rule", kind="rule")
 
 
 def with_reason(status, actor, why, at="2026-10-21T01:00:00Z"):

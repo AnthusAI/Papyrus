@@ -22,7 +22,7 @@ from .tenant_knowledge_keys import SEMANTIC_NODE_FEED_KEY, global_key, tenant_un
 from .catalog import _record, semantic_relation_record
 from .ids import hash_short, safe_id
 from .reference_policy import scope_training_label_for_reference
-from .reference_vote import CYCLOTRON, HUMAN, latest_vote
+from .reference_vote import CYCLOTRON, HUMAN, is_person_vote, latest_vote
 
 RELEVANCE_RELATION = "relevance_decision_is"
 DECISION_NODE_KIND = "relevanceDecision"
@@ -172,8 +172,7 @@ HUMAN_CURATION_ACTOR_KIND = HUMAN
 
 def curation_was_made_by_a_human(reference: Mapping[str, Any]) -> bool:
     """True only when the Reference's latest vote says, in its own fields, that a person made it."""
-    vote = latest_vote(reference)
-    return vote is not None and vote["actorKind"] == HUMAN
+    return latest_vote(reference) is not None and is_person_vote(reference)
 
 
 def human_label_for_review(reference: Mapping[str, Any], *, labels: Sequence[str]) -> str | None:

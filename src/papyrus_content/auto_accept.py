@@ -35,9 +35,8 @@ from .batched_reads import chunks, current_relations_of_many
 from . import request_meter
 from .ideas.digest import parse_time, relations_of, relevance_of
 from .reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch, topic_scope_patch
-from .reference_vote import CYCLOTRON, RULE, RULE_ACTOR, vote_fields
+from .reference_vote import AUTO_ACTOR, CYCLOTRON, LINKED_ACTOR, RULE, RULE_ACTOR, is_person_vote, tally_votes, vote_fields
 
-AUTO_ACTOR = "auto:cyclotron"
 RULE_ACTOR_KIND = RULE
 ACTOR_LABEL = "Cyclotron (automatic)"
 RULE_ACTOR_LABEL = "Monitor rule (automatic)"
@@ -49,7 +48,6 @@ DEFAULT_HALF_LIFE_VOTES = 75.0   # the gap between the bar and the floor halves 
 DEFAULT_LATENCY_QUANTILE = 0.9
 WILSON_Z = 1.96   # two-sided 95%
 POLICY_KEYS = ("enabled", "latencyQuantile", "startBar", "floorBar", "halfLifeVotes")
-LINKED_ACTOR = "auto:linked"   # a Reference a person linked to a Story, concept or another Reference (linked_reference_acceptance.py)
 
 
 def is_auto_actor(actor: Any) -> bool:
@@ -213,11 +211,10 @@ def record_summary_after_accepts(client: Any, corpus_id: str, accepted: int, *, 
 def accept_reference_automatically(client: Any, reference: Mapping[str, Any], *, reason: str, evidence: Mapping[str, Any], now: str,
                                    actor: str = AUTO_ACTOR, actor_kind: str | None = None) -> bool:
     """Accept one still-pending Reference, recording the vote on it. False when it is no longer pending or an editor touched it."""
-    from .monitoring_router import human_actor
     current = client.get_record("Reference", reference["id"])
     if not current or current.get("versionState") != "current" or current.get("curationStatus") != "pending":
         return False
-    if human_actor(str(current.get("curationStatusUpdatedBy") or "")):
+    if is_person_vote(current):
         return False
     recorded_actor_kind = actor_kind or (RULE_ACTOR_KIND if actor == RULE_ACTOR else CYCLOTRON_CURATION_ACTOR_KIND)
     # The vote is recorded on the Reference itself; Messages come only from people.
@@ -257,13 +254,12 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     ``publication`` needs ``publicationId``, ``corpusId`` and ``positiveLabel``; ``policy`` is a validated ``autoAccept`` block.
     ``since_row`` keeps the moment the publication's sliding scale first ran; without it only a dry run is possible (a real run needs somewhere to record it).
     """
-    from .monitoring_router import human_actor
     now = now.astimezone(timezone.utc)
     moment = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
     result: dict[str, Any] = {"publicationId": publication["publicationId"], "status": "skipped", "dryRun": dry_run,
                               "latencyQuantile": policy["latencyQuantile"], "startBar": policy["startBar"], "floorBar": policy["floorBar"],
                               "halfLifeVotes": policy["halfLifeVotes"], "threshold": None, "votes": 0, "since": None, "sinceRecorded": False, "olderPending": 0,
-                              "delaySeconds": None, "latencySamples": 0, "candidates": 0, "accepted": 0, "reason": None}
+                              "delaySeconds": None, "latencySamples": 0, "candidates": 0, "accepted": 0, "unclassifiedVotes": 0, "reason": None}
     corpus_id, positive_label = publication["corpusId"], publication["positiveLabel"]
     if since_row is None and not dry_run:
         result["reason"] = "no place to record when the sliding scale started: run it from the router (the CLI only dry-runs it)"
@@ -272,8 +268,8 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     since = recorded or moment   # the first run starts the clock: what is pending now is not a candidate
     result.update(since=since, sinceRecorded=recorded is not None)
 
-    voted = [row for status in ("accepted", "rejected") for row in current_references(client, corpus_id, status)
-             if human_actor(str(row.get("curationStatusUpdatedBy") or ""))]
+    voted, unclassified = tally_votes(row for status in ("accepted", "rejected") for row in current_references(client, corpus_id, status))
+    result["unclassifiedVotes"] = unclassified   # accepted or rejected with no recorded actor kind: left out of the votes, and shown, never hidden
     latencies = [seconds for row in voted
                  for seconds in [age_seconds(row.get("createdAt"), parse_time(str(row.get("curationStatusUpdatedAt") or "")) or now)
                                  if row.get("curationStatusUpdatedAt") else None]
@@ -296,10 +292,11 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
     bar = bar_for(len(votes), start_bar=policy["startBar"], floor_bar=policy["floorBar"], half_life_votes=policy["halfLifeVotes"])
     result.update(votes=len(votes), threshold=round(bar, 4))
     if not votes:
-        result["reason"] = f"no editor votes on positive verdicts yet: the bar is the start bar {bar:.1%}"
+        left_out = f" ({unclassified} accepted or rejected with no recorded actor kind left out)" if unclassified else ""
+        result["reason"] = f"no editor votes on positive verdicts yet{left_out}: the bar is the start bar {bar:.1%}"
 
     since_moment = parse_time(since)
-    untouched = [row for row in current_references(client, corpus_id, "pending") if not human_actor(str(row.get("curationStatusUpdatedBy") or ""))]
+    untouched = [row for row in current_references(client, corpus_id, "pending") if not is_person_vote(row)]
     created = {id(row): parse_time(str(row.get("createdAt") or "")) for row in untouched}
     arrived = [row for row in untouched if created[id(row)] is not None and since_moment is not None and created[id(row)] >= since_moment]
     result["olderPending"] = len(untouched) - len(arrived)
@@ -379,7 +376,6 @@ def direct_monitors(client: Any, rows: Sequence[Mapping[str, Any]]) -> dict[str,
 def run_rule_backfill(client: Any, publication: Mapping[str, Any], *, now: datetime, dry_run: bool = False) -> dict[str, Any]:
     """Accept the pending deliveries of the publication's rule monitors that no editor touched (the CLI's backfill for deliveries made before this existed)."""
     from .knowledge_snapshot.monitor_records import discovery_monitor_id
-    from .monitoring_router import human_actor
     moment = now.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     corpus_id = publication["corpusId"]
     everything = [row for status in ("pending", "accepted", "rejected") for row in current_references(client, corpus_id, status)]
@@ -387,7 +383,7 @@ def run_rule_backfill(client: Any, publication: Mapping[str, Any], *, now: datet
     result: dict[str, Any] = {"publicationId": publication["publicationId"], "status": "dry-run" if dry_run else "ran", "dryRun": dry_run,
                               "mode": "rule", "monitors": sorted(monitors), "candidates": 0, "accepted": 0, "references": []}
     for row in current_references(client, corpus_id, "pending"):
-        if human_actor(str(row.get("curationStatusUpdatedBy") or "")):
+        if is_person_vote(row):
             continue
         monitor = discovery_monitor_id(row)
         if monitor not in monitors:

@@ -32,7 +32,7 @@ def relation(lineage: str, confidence: float) -> dict:
 
 def backend_with(votes: int, pending: int) -> FakeAppSync:
     voted = [{"id": f"v{n}", "lineageId": f"lv{n}", "versionState": "current", "curationStatus": "accepted",
-              "curationStatusUpdatedBy": "user:editor", "createdAt": "2026-11-01T00:00:00Z", "curationStatusUpdatedAt": "2026-11-01T06:00:00Z"} for n in range(votes)]
+              "curationStatusUpdatedBy": "user:editor", "curationActorKind": "human", "createdAt": "2026-11-01T00:00:00Z", "curationStatusUpdatedAt": "2026-11-01T06:00:00Z"} for n in range(votes)]
     waiting = [{"id": f"p{n}", "lineageId": f"lp{n}", "versionState": "current", "curationStatus": "pending",
                 "curationStatusUpdatedBy": "worker", "createdAt": "2026-11-02T00:00:00Z"} for n in range(pending)]
     relations = {f"reference#lv{n}#current": [relation(f"lv{n}", 0.95)] for n in range(votes)}

@@ -13,8 +13,8 @@ publication's labels"):
    Reference is a judgement of relevance, and that arrives through source 1.
 
 ``labeledBy`` is a role (``editor`` or ``automation``), never an address or an account subject. ``modelMade`` is true when the
-actor that set the state is a machine and no editor confirmed it. For curation that is the router's rule (``human_actor`` in
-``monitoring_router``); for a story stage a machine is an automation, agent or worker actor, while the operator's own CLI is
+actor that set the state is a machine and no editor confirmed it. For curation that is the shared vote rule (``vote_standing`` in
+``reference_vote``: the recorded actor kind, never the label; a vote with no recorded actor kind is left out, unlabelled); for a story stage a machine is an automation, agent or worker actor, while the operator's own CLI is
 an editor's hand.
 """
 
@@ -29,7 +29,8 @@ from typing import Any
 
 from . import run_bodies
 from .graphql_authoring import create_authoring_client
-from .monitoring_router import WORKER_ACTOR, human_actor
+from .monitoring_router import WORKER_ACTOR
+from .reference_vote import MACHINE, PERSON, UNCLASSIFIED, vote_standing
 from .options import normalize_string, parse_options
 from .reference_curation_store import TEXT_SORT_KEY, AttachmentStore, read_card
 
@@ -118,19 +119,21 @@ def reference_content(client, reference: Mapping[str, Any], read_extracted: Body
 def reference_row(client, reference: Mapping[str, Any], read_extracted: BodyReader | None, *, include_unlabeled: bool) -> dict[str, Any] | None:
     status = str(reference.get("curationStatus") or "")
     label = CURATION_LABELS.get(status)
+    standing = vote_standing(reference)
+    if standing == UNCLASSIFIED:
+        label = None   # a vote whose decider is unknown teaches nothing; it is left out, not guessed
     if label is None and not include_unlabeled:
         return None
-    actor = str(reference.get("curationStatusUpdatedBy") or "")
-    human = human_actor(actor)
+    human = standing == PERSON
     labels: dict[str, Any] = {}
     provenance = {"source": SOURCE_CORPUS, "state": status or "pending"}
     if label is not None:
         labels[RELEVANCE] = {"label": label, "explanation": scrubbed(reference.get("curationStatusReason")) if human else ""}
         provenance.update(labeledBy=EDITOR if human else AUTOMATION,
                           labeledAt=iso_day(reference.get("curationStatusUpdatedAt") or reference.get("updatedAt")),
-                          modelMade=not human)
+                          modelMade=standing == MACHINE)
     else:
-        provenance.update(labeledBy="", labeledAt="", modelMade=not human)
+        provenance.update(labeledBy="", labeledAt="", modelMade=standing == MACHINE)
     occurred = iso_day(reference.get("sourcePublishedAt") or reference.get("importedAt") or reference.get("createdAt"))
     return row(f"ref-{reference['lineageId']}", occurred, reference_content(client, reference, read_extracted), labels, provenance)
 
