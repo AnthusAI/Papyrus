@@ -273,9 +273,8 @@ def step_alert(context):
         def list_by_index(self, _index, lineage):
             return [{"id": lineage + "-v1", "versionState": "current", "stage": "published", "starRating": 4, "starRatedBy": "ada", "starRatedAt": "2026-11-17T09:00:00Z"}]
 
-    with mock.patch("papyrus_content.announcements.intake.ChecklistReviewStamps.reviewed", return_value=False):
-        assert story_wake.read_candidate(Client(), STORY).translation is False
-        assert story_wake.read_candidate(Client(), LINEAGE).translation is True
+    assert story_wake.read_candidate(Client(), STORY).translation is False
+    assert story_wake.read_candidate(Client(), LINEAGE).translation is True
 
 
 @then("the roundup of the week names the English Story and not the translation")

@@ -109,5 +109,5 @@ FLOORS: tuple[Floor, ...] = (
           "the operation table: those operations are person-only or blocked", ("agents/hard-floors.feature", "announcements/delivery-pinned-human-edits.feature")),
     Floor("no_machine_messages", "No Message is written by a machine.", "the operation table has no Message operation for an agent; the writers refuse a machine", ("agents/hard-floors.feature", "stories/messages-only-from-people-writers.feature")),
     Floor("spend", "Spend stops at the budget.", "the spend stop before a paid run", ("agents/spend-stop.feature",)),
-    Floor("person_only_settings", "A machine never changes policy, budget or accounts, and never releases under prepare.", "the operation table: blocked or human_required", ("agents/hard-floors.feature", "agents/operation-gate.feature")),
+    Floor("person_only_settings", "A machine never changes the budget, pauses, the announcement review or accounts, and never releases under prepare. Setting a rung and a list's settings are an editor's or an admin's, whoever the actor.", "the operation table: blocked or human_required", ("agents/hard-floors.feature", "agents/operation-gate.feature")),
 )

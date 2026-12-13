@@ -615,7 +615,7 @@ Procedures, their runs and agents.
 | `papyrus procedures apply-definitions [--dir VALUE] [--core VALUE] [--root VALUE] [--site-registry VALUE] [--dry-run] [--check]` | Apply the agent definitions to the site, as its deploy does. | operator | CLI only |
 | `papyrus procedures sync-schedules --brand VALUE [--dry-run] [--check]` | Make the site's schedule group agree with the applied definitions. | operator | CLI only |
 | `papyrus procedures write-listeners [--dir VALUE] [--core VALUE] [--root VALUE] [--dry-run] [--check]` | Write the site's listener index from the agent definitions. | operator | CLI only |
-| `papyrus procedures set-rung --id VALUE --rung VALUE --reason VALUE [--dir VALUE] [--core VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE] [--apply] [--scope VALUE]` | Set how far one agent may go on this site. | cli | CLI only |
+| `papyrus procedures set-rung --id VALUE --rung VALUE --reason VALUE [--dir VALUE] [--core VALUE] [--apply] [--scope VALUE]` | Set how far one agent may go on this site. | cli | CLI only |
 | `papyrus procedures set-budget --reason VALUE [--period VALUE] [--agent VALUE] [--apply] [--amount N] [--per-run N]` | Set the site's AI budget, or one agent's budget for a run. | cli | CLI only |
 | `papyrus procedures seed-required [--site-registry VALUE] [--root VALUE] [--dry-run] [--check] [--json]` | Register the procedures every site needs. | operator | CLI only |
 | `papyrus procedures register --file VALUE --key VALUE [--root VALUE] [--title VALUE] [--description VALUE] [--dry-run] [--json]` | Register a Tactus procedure file on the site. | operator | CLI only |
@@ -758,7 +758,7 @@ Social announcements.
 | `papyrus announcements preview <story>` | Build the exact post a Story would get, sending nothing. | editorial | CLI only |
 | `papyrus announcements deliveries preview <delivery> [--version N] [--text VALUE] [--language VALUE] [--email-settings VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
 | `papyrus announcements stories list <story>` | Where a Story was announced. | editorial | MCP and CLI |
-| `papyrus announcements opportunities search <reference> --query VALUE [--request-id VALUE]` | Run one X search for a Reference; list the posts and their links. | editorial | CLI only |
+| `papyrus announcements opportunities search <reference> --query VALUE [--request-id VALUE]` | Run one X search for a Reference; list the posts and their links. | editorial | MCP and CLI |
 | `papyrus announcements blocked list` | List the Stories that qualified and are waiting. | editorial | MCP and CLI |
 | `papyrus announcements explain [--story VALUE] [--delivery VALUE]` | Why a Story was or was not announced. | editorial | MCP and CLI |
 | `papyrus announcements hashtags list <story>` | List the hashtags a Story's announcement may use. | editorial | MCP and CLI |
@@ -783,8 +783,8 @@ Social announcements.
 | `papyrus announcements budget show` | Show the mode, the pause, the cycle's spend and the connected account. | editorial | MCP and CLI |
 | `papyrus announcements set-budget --amount VALUE [--billing-cycle-day N]` | Set the announcement budget. | editorial | MCP and CLI |
 | `papyrus announcements settings show` | Show the announcement settings. | editorial | MCP and CLI |
-| `papyrus announcements settings update [--mode off|dry_run|on] [--require-reviewed-source] [--require-native-image] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Change the announcement settings. | editorial | MCP and CLI |
-| `papyrus announcements settings check [--mode off|dry_run|on] [--require-reviewed-source] [--require-native-image] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
+| `papyrus announcements settings update [--mode off|dry_run|on] [--require-native-image] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Change the announcement settings. | editorial | MCP and CLI |
+| `papyrus announcements settings check [--mode off|dry_run|on] [--require-native-image] [--budget VALUE] [--billing-cycle-day N] [--label-confirmed] [--changes VALUE]` | Check a settings change without saving it. | editorial | MCP and CLI |
 | `papyrus announcements lists show [<list>]` | Show the site's newsletter and subscription lists. | editorial | MCP and CLI |
 | `papyrus announcements lists check <list> [--entry VALUE]` | Check a list's settings without saving them. | editorial | MCP and CLI |
 | `papyrus announcements lists assemble <list>` | Make or refill a list's coming issue now. | editorial | MCP and CLI |

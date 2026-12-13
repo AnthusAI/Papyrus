@@ -45,9 +45,9 @@ class Records:
         self.made.append(arguments)
 
 
-LISTS = {"everything": {"name": "All", "cadence": "each", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3}, "requireReviewedSource": False,
+LISTS = {"everything": {"name": "All", "cadence": "each", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
                         "workingDocument": "delivery", "template": "roundup", "agent": "announce"}}
-STORY = Candidate(StoryRef("s", "s-v3", 3), "science", "article", [], 4, True)
+STORY = Candidate(StoryRef("s", "s-v3", 3), "science", "article", [], 4)
 
 
 def services(candidate=STORY):

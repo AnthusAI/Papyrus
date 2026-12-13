@@ -12,7 +12,7 @@ rating that reaches the floor adds the X Delivery to the Announcement that alrea
    with the draft's inputs and the Announcements list says it;
 3. the floors under every policy: nothing under three stars, and a five only when a person gave it (``intake.floor_refusal``);
 4. the account: a Delivery names its account, so a site with no connected X account gets none;
-5. the source rule (``requireReviewedSource``) and the review policy of the channel (``review_policy.choose``): below ``prepare`` prepares nothing.
+5. the review policy of the channel (``review_policy.choose``): below ``prepare`` prepares nothing.
 
 **The draft.** One model call from the Story's title, dek and summary under the site's writing guidelines, then every check (``drafting.check_draft``). The post exactly as it will go is the
 Delivery's words. A draft that fails a check is a Delivery that is **blocked: check failed** and raises **one** review request for the Announcement (``blocked_drafts.block_and_flag``), and
@@ -41,7 +41,7 @@ from .drafting import Draft, DraftRefused, Llm, RuleLane, draft_announcement
 from .eligibility import StoryFacts, Verdict, verdict
 from .learned_examples import Read
 from .previous_said import Said
-from .intake import NOT_REVIEWED, NO_DELIVERY, Held, ReviewStamps, floor_refusal, with_review_time
+from .intake import NO_DELIVERY, Held, floor_refusal
 from .post import tagged_link
 from .records import BLOCKED, DRAFTED, READY, RELEASE, json_list, now_iso
 from .review_policy import choose
@@ -155,13 +155,11 @@ def _draft(services: XServices, story: StoryFacts, link: str, guidelines: str, l
     return draft, ([] if draft.passed else draft.failures)
 
 
-def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps: ReviewStamps) -> Prepared:
+def prepare(services: XServices, story: StoryFacts, policy: PolicyState) -> Prepared:
     """Decide whether X gets a Delivery for this Story now, and if so build it (the one model call is here). Writes nothing."""
     settings = settings_view(services)
     if settings["mode"] == OFF:
         return Prepared(held=Held("off", "Announcements are off for this publication, so nothing is announced on X.", CHANNEL))
-    if settings["requireReviewedSource"]:
-        story = with_review_time(story, stamps)   # a person's review of this version is an event that can trigger the announcement (PPY-ddbda4)
     matched = verdict(story, settings)
     if not matched.eligible:
         return Prepared(held=Held(matched.reason, matched.words, CHANNEL))
@@ -170,8 +168,6 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps:
         return Prepared(held=Held(floor.code, floor.reason, CHANNEL))
     if not settings["accountId"]:
         return Prepared(held=Held(NO_ACCOUNT, "No X account is connected to this site, so there is no account to post from.", CHANNEL))
-    if settings["requireReviewedSource"] and not stamps.reviewed(story.lineage_id, story.version_number):
-        return Prepared(held=Held(NOT_REVIEWED, f"{story.lineage_id} version {story.version_number} has not been reviewed by a person, and this publication announces only reviewed Stories.", CHANNEL))
     choice = choose(policy, channel=CHANNEL, kind=STORY_PUBLISHED, doubts=story.doubts)
     if not choice.prepares:
         return Prepared(held=Held(NO_DELIVERY, str(choice.reason), CHANNEL))
@@ -217,7 +213,7 @@ def finish(deliveries: Deliveries, row: Mapping[str, Any], settings: Mapping[str
     return dict(row)
 
 
-def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts, *, by: str, stamps: ReviewStamps, now: str | None = None) -> tuple[dict[str, Any], str]:
+def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any], story: StoryFacts, *, by: str, now: str | None = None) -> tuple[dict[str, Any], str]:
     """An X Delivery that was blocked because its checks failed, and the Story woke the agent again. It is drafted again only when an input changed: the Story's version, or the
     guidelines. Otherwise nothing is done (no model call, no second flag). Returns the Delivery as it stands and what was done: ``unchanged``, ``redrafted`` or ``still blocked``."""
     if not blocked_drafts.blocked_for_check(row):
@@ -231,7 +227,7 @@ def revisit(services: XServices, deliveries: Deliveries, row: Mapping[str, Any],
     previous = _previous(services, story)
     settings = settings_view(services)
     inputs = inputs_of(story, guidelines, services.model, layers=_layers(services, story), learned=learned,
-                       matched=verdict(with_review_time(story, stamps) if settings["requireReviewedSource"] else story, settings), previous=previous, origin=origin)
+                       matched=verdict(story, settings), previous=previous, origin=origin)
     earlier = recorded_inputs(row) or {}
     # A draft from before the origin was recorded has none to compare: it is not drafted again for that alone.
     origin_changed = "siteOrigin" in earlier and earlier["siteOrigin"] != origin
@@ -293,8 +289,8 @@ class XAnnouncer:
     """The X part of one announce wake. A Delivery is drafted once, when its channel first qualifies: a Story whose Announcement already has an X Delivery is never drafted for again
     here, whatever woke the agent (a blocked draft is drafted again only by ``revisit``, when an input changed)."""
 
-    def __init__(self, services: XServices, announcements: Any, policy: PolicyState, stamps: ReviewStamps, *, by: str = "announce"):
-        self.services, self.announcements, self.policy, self.stamps, self.by = services, announcements, policy, stamps, by
+    def __init__(self, services: XServices, announcements: Any, policy: PolicyState, *, by: str = "announce"):
+        self.services, self.announcements, self.policy, self.by = services, announcements, policy, by
 
     @property
     def deliveries(self) -> Deliveries:
@@ -308,7 +304,7 @@ class XAnnouncer:
             rows = [row for row in self.deliveries.for_announcement(announcement_id(key)) if row["channel"] == CHANNEL]
             if rows:
                 return Considered(lineage, existing=max(rows, key=lambda row: int(row["generation"])))
-        return Considered(lineage, prepared=prepare(self.services, self.services.story(lineage), self.policy, self.stamps))
+        return Considered(lineage, prepared=prepare(self.services, self.services.story(lineage), self.policy))
 
     def release_thread(self, row: Mapping[str, Any], *, now: str | None = None) -> tuple[dict[str, Any], str | None]:
         """The Story published and a person's thread waits as a draft: make it ready under the publication's review (``story_thread.release``). The star rule, the account and the site's rules for
@@ -341,7 +337,7 @@ class XAnnouncer:
                 existing = released
             row = finish(self.deliveries, existing, settings_view(self.services), by=self.by, now=now)
             if blocked_drafts.blocked_for_check(row):
-                row, did = revisit(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, stamps=self.stamps, now=now)
+                row, did = revisit(self.services, self.deliveries, row, self.services.story(considered.lineage), by=self.by, now=now)
                 worked = worked or did in ("redrafted", "still blocked")
                 said.append(f"x: blocked draft, {did}")
             elif blocked_drafts.blocked_for_link(row):

@@ -375,7 +375,7 @@ The announcement design's `announcementReview` (`none`, `soft`, `hard`) is the a
 
 - Its overrides (publication, then channel, then kind) are the ladder's overrides. I add **list** as the narrowest scope, for newsletters.
 - The value chosen is written on each Delivery as `approval` with `approvalPolicy` saying where it came from [V: built that way in PR #1618].
-- `requireReviewedSource` is **not** a rung. It is an input rule: no Announcement for a Story no person has reviewed ("reviewed" means the human review stamp of section 6.4.1: the lineage's review step done on its current version by a person, or by an agent on a person's recorded instruction). It stays a separate setting, on the list or channel rule.
+- **Removed (Ryan, 2026-12-13): the source rule `requireReviewedSource`.** The Story checklist (fact check, reference review, the publish rule) is the one place sources are checked, and a published Story has passed it, so announcing and the lists ask nothing more. (It was never a rung; it was an input rule.)
 - So PPY-97c0f2 is built as the ladder's first client, not as a setting of its own. One page shows how automatic everything is.
 
 The other switches that say "how automatic" also become rungs (slice E5): the publish gate [V: `publish_gate.py`], `autoAccept` in the router config [V: on by default], and `languages.auto`. `publishRequiresRating` stays a floor.
@@ -446,7 +446,7 @@ One design, three parts, built in this order. Each is checked against the states
 
 **Review stamp and delegation.** The stamp is the `review_people` step (for a translation, `human_review`) marked done against that language version's current version; an edit afterwards drops it. It is set the same way from the CLI, the API and the web UI, through one operation. It records who set it (`actor`) and, for an agent, the person it acts for (`onBehalfOf`). It counts when a person set it, or when an agent set it under a recorded, revocable delegation that names the person and the sites or steps it covers. An agent with no delegation is refused with a typed reason (`delegation-required`) saying how a person grants one. A delegation is a record (person, agent, sites, steps, granted at, revoked at); revoking it stops the stamp counting for later reads, and a stamp set under a delegation shows as delegated, naming the person, in the checklist. The PROVISIONAL labels are removed.
 
-*Built (PR 2 of PPY-473f8f).* The stamp is read from the lineage being published or announced (`story_checklist.review_stamp`; a translation's own rows). An agent closes `review_people` or `human_review` only with a person's instruction recorded on that change (`onBehalfOf` and the person's words, as `announcements_delivery_review_set` records them; `papyrus stories steps complete --agent --on-instruction-of --quote`, `setStoryStep`), otherwise `delegation-required`. The standing, revocable delegation record (person, agent, sites, steps, granted, revoked) is not built: each delegated change carries its own instruction, so there is nothing to revoke later. The PROVISIONAL labels are removed.
+*Built (PR 2 of PPY-473f8f).* The stamp is read from the lineage being published (`story_checklist.review_stamp`; announcements no longer read it, since `requireReviewedSource` is gone; a translation's own rows). An agent closes `review_people` or `human_review` only with a person's instruction recorded on that change (`onBehalfOf` and the person's words, as `announcements_delivery_review_set` records them; `papyrus stories steps complete --agent --on-instruction-of --quote`, `setStoryStep`), otherwise `delegation-required`. The standing, revocable delegation record (person, agent, sites, steps, granted, revoked) is not built: each delegated change carries its own instruction, so there is nothing to revoke later. The PROVISIONAL labels are removed.
 
 **Translation agent (PPY-98f88e).** The only translation path. It wakes from the Item change feed through the per-scope queue, one wake per Story and language, with `wanted` created when a publish (or a source edit marking blocks stale) names a configured language. It writes its steps into that language lineage's own checklist as it runs, so `wanted -> translating -> ready` is visible as rows. A hold (`held`) is a flag review request that blocks only that language; the other languages of the Story go on. Its rung is `draft` until the gate above is verified, so it leaves a ready draft and never publishes. The `LocalizationRequest` stream, `localization-dispatch` and the dispatcher's direct invocation are deleted in the same change, with no shim. Tests use fakes only. A block a person corrected stays pinned (`stale` never overwrites it).
 
@@ -1449,7 +1449,7 @@ One system produces a weekly Distinctive Mark email, a weekly and a daily Machin
 
 **N1 (PPY-4d74d9): A list carries its cadence, time, time zone and rule as data**
 
-- *Purpose.* Every subscription list (a Caducus public-audience list) gets settings in the site's data: `cadence` (`each`: a message for every new item; `daily`; `weekly`), `sendAt` and `timeZone` for the periodic ones, the rule (sections, types, tags, a minimum star rating never under three), `requireReviewedSource`, the working document (`story`, an issue Story that is published to the archive, or `delivery`, no archive page), the template, and optionally its own rung. A periodic list is a scheduled agent wake (the schedule trigger); an every-item list is woken by the page-is-live and rating-changed changes. All of them create an Announcement (model `AnnouncementDecision`) and an email Delivery. Nothing about a cadence is in code.
+- *Purpose.* Every subscription list (a Caducus public-audience list) gets settings in the site's data: `cadence` (`each`: a message for every new item; `daily`; `weekly`), `sendAt` and `timeZone` for the periodic ones, the rule (sections, types, tags, a minimum star rating never under three), the working document (`story`, an issue Story that is published to the archive, or `delivery`, no archive page), the template, and optionally its own rung. A periodic list is a scheduled agent wake (the schedule trigger); an every-item list is woken by the page-is-live and rating-changed changes. All of them create an Announcement (model `AnnouncementDecision`) and an email Delivery. Nothing about a cadence is in code.
 - *Acceptance.* A new list with a cadence and time needs no code or deploy. A list's minimum rating cannot be set under three. Each cadence produces Announcements and Deliveries of the same shape.
 - *Gherkin.* list-cadence.feature: a weekly list wakes at its local time; a daily list wakes daily; an every-item list reacts to a publish; a rule under three stars is refused; changing the time changes the next send only.
 - *Infrastructure as code.* Schedule entries come from the list settings through the schedule reconciler.
@@ -1662,8 +1662,7 @@ All five are the same records: an **Announcement** (model `AnnouncementDecision`
 | Wake | Schedule: the list's time | Schedule: Monday 4:00 AM Eastern | Schedule: 6:00 AM Eastern [default] | Change: page is live; rating changed |
 | Once-only key | `roundup:<list>:<yyyy-ww>` | same | `roundup:<list>:<yyyy-mm-dd>` | `story-published:<lineage>` |
 | Working document | `story` (the issue Story) | `story` | `delivery` (no archive page) | `delivery` |
-| Rule | Site's sections; three stars or better | Three stars or better; reviewed sources | Same | Same |
-| `requireReviewedSource` | Off | On | On | On |
+| Rule | Site's sections; three stars or better | Three stars or better | Same | Same |
 | Rung | `prepare` (today's behaviour: an admin approves) | `prepare` | `publish_soft` | `publish_auto` |
 | Family | Its own | Its own | "New stories" | "New stories" |
 | Edit window | The week | The week | From the first slot to the lock time | None by default |
@@ -1686,10 +1685,9 @@ Distinctive has sent issues in the old rows. They are converted once, with sends
 
 ### 15.3 Weekly Machines on Machines newsletter
 
-The same ten steps. Three settings differ:
+The same ten steps. Two settings differ:
 
 - The tick is **Monday 4:00 AM Eastern** (Ryan, 2026-11-12).
-- **`requireReviewedSource` is on.** A Story no person has reviewed gets no slot. A Story edited after review loses its stamp and its slot waits until it is reviewed again.
 - It is a **living issue**: a Story on the board all week, getting updates from the agent and from people (Ryan, 2026-11-12).
 
 When nobody acts, nothing goes out. That is the point of `prepare` on this site.

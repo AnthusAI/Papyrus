@@ -187,8 +187,14 @@ def build_runtime(environment: Mapping[str, str] = os.environ) -> Runtime:
         domains=DnsDomainChecker(),
         unsuppress=unsuppress,
         legacy_token_key=legacy_token_key,
-        x=x_wiring(environment, ssm) if environment.get("X_QUEUE_URL") else None,
+        x=x_wiring(environment, ssm) if wired_for_x(environment) else None,
     )
+
+
+def wired_for_x(environment: Mapping[str, str]) -> bool:
+    """Only a function provisioned with the announcements stores (``X_CONNECTION_TABLE``) builds the X channel; the router, email, flush and SES functions share the x queue name
+    but have no grant for those stores, and building the channel there would fail every cold start (the signup route answered 502)."""
+    return bool(environment.get("X_QUEUE_URL") and environment.get("X_CONNECTION_TABLE"))
 
 
 def x_wiring(environment: Mapping[str, str], ssm: Any) -> XWiring:
@@ -223,7 +229,7 @@ def x_wiring(environment: Mapping[str, str], ssm: Any) -> XWiring:
 def x_broadcaster(environment: Mapping[str, str] = os.environ) -> CaducusBroadcaster | None:
     """The site's Broadcaster over Caducus's ``x`` channel, or None where the site's config does not provide one (no ``X_QUEUE_URL``): X is then not wired and a site set to On refuses to run
     (``announcements.x_delivery``)."""
-    return build_runtime(environment).broadcaster if environment.get("X_QUEUE_URL") else None
+    return build_runtime(environment).broadcaster if wired_for_x(environment) else None
 
 
 _RUNTIME: Runtime | None = None

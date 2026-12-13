@@ -1,8 +1,8 @@
 Feature: A list carries its cadence, time, time zone and rule as data
   Every subscription list (a Caducus public-audience list) has settings in the site's data: its cadence (every item, daily or weekly), the local time and
-  time zone of a periodic one, its rule (sections, types, tags and a minimum star rating that is never under three), whether the source must have been
-  reviewed, its working document (an issue Story or the Delivery alone), its template, the agent that runs it and, optionally, its own rung. The settings are a
-  versioned site document that only an admin who is a person changes; each change has a reason.
+  time zone of a periodic one, its rule (sections, types, tags and a minimum star rating that is never under three), its working document (an issue Story or the Delivery alone), its template, the agent that runs it and, optionally, its own rung. The settings are a
+  versioned site document that an editor or an admin changes, a person or an agent acting for one; each change has a reason. A list does not check a Story's sources: the Story
+  checklist is the one place that does.
 
   A periodic list is a scheduled wake. The schedule reconciler, which runs when the site deploys and whenever a person runs the schedules command, makes one
   entry in the site's schedule group for each periodic list, from the list's settings, in the list's own local time and zone. A list that is added, moved or
@@ -27,9 +27,9 @@ Feature: A list carries its cadence, time, time zone and rule as data
   Scenario: A weekly list wakes at its local time and makes its issue
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And these Stories are in the period
-      | story        | stars | section  | reviewed |
-      | slow-water   | 4     | science  | yes      |
-      | quiet-engine | 3     | science  | no       |
+      | story        | stars | section  |
+      | slow-water   | 4     | science  |
+      | quiet-engine | 3     | science  |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     Then the wake queue holds 1 scheduled message
     And the message's wake key is "announce-lists:list:weekly|schedule|2026-11-16T09:00:00Z"
@@ -43,8 +43,8 @@ Feature: A list carries its cadence, time, time zone and rule as data
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And the announcement settings give a roundup issue on the email channel a window of 7200 minutes with a lock lead of 120 minutes
     And these Stories are in the period
-      | story      | stars | section | reviewed |
-      | slow-water | 4     | science | yes      |
+      | story      | stars | section |
+      | slow-water | 4     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the Announcement "roundup:weekly:2026-W47" is planned for "2026-11-16T09:00:00Z"
@@ -53,8 +53,8 @@ Feature: A list carries its cadence, time, time zone and rule as data
   Scenario: A daily list wakes every day and a tick that is delivered twice is one decision
     Given the daily list "daily" is sent at "06:00" in "America/New_York"
     And these Stories are in the period
-      | story      | stars | section | reviewed |
-      | slow-water | 3     | science | yes      |
+      | story      | stars | section |
+      | slow-water | 3     | science |
     When the scheduler fires the entry for the list "daily" for the time "2026-11-16T11:00:00Z"
     And the scheduler fires the entry for the list "daily" for the time "2026-11-16T11:00:00Z" again
     And the scheduler fires the entry for the list "daily" for the time "2026-11-17T11:00:00Z"
@@ -106,9 +106,9 @@ Feature: A list carries its cadence, time, time zone and rule as data
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And the stored settings of the list "weekly" are edited by hand to a minimum of 1 star
     And these Stories are in the period
-      | story       | stars | section | reviewed |
-      | unrated-one | 0     | science | yes      |
-      | two-star    | 2     | science | yes      |
+      | story       | stars | section |
+      | unrated-one | 0     | science |
+      | two-star    | 2     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the run is refused with "A list cannot carry anything under 3 stars"
@@ -117,8 +117,8 @@ Feature: A list carries its cadence, time, time zone and rule as data
   Scenario: Changing the time changes the next send only
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And these Stories are in the period
-      | story      | stars | section | reviewed |
-      | slow-water | 4     | science | yes      |
+      | story      | stars | section |
+      | slow-water | 4     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     And ryan changes the time of the list "weekly" to "tuesday" at "05:30" because "Readers asked for Tuesdays"
@@ -138,8 +138,8 @@ Feature: A list carries its cadence, time, time zone and rule as data
     And the daily list "daily" is sent at "06:00" in "America/New_York"
     And the every-item list "new-stories" with a minimum of 3 stars
     And these Stories are in the period
-      | story      | stars | section | reviewed |
-      | slow-water | 4     | science | yes      |
+      | story      | stars | section |
+      | slow-water | 4     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the scheduler fires the entry for the list "daily" for the time "2026-11-16T11:00:00Z"
     And the runner handles every scheduled message
@@ -152,29 +152,29 @@ Feature: A list carries its cadence, time, time zone and rule as data
   Scenario: An empty period sends nothing and says so
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And these Stories are in the period
-      | story    | stars | section | reviewed |
-      | two-star | 2     | science | yes      |
+      | story    | stars | section |
+      | two-star | 2     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the catalog holds no Announcement
     And the run says "no items reached the list's bar"
 
-  Scenario: A list that requires a reviewed source leaves out a Story nobody reviewed
-    Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" and requires a reviewed source
+  Scenario: A list asks nothing about the source: the Story checklist is the one place sources are checked
+    Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And these Stories are in the period
-      | story        | stars | section | reviewed |
-      | slow-water   | 4     | science | yes      |
-      | quiet-engine | 4     | science | no       |
+      | story        | stars | section |
+      | slow-water   | 4     | science |
+      | quiet-engine | 4     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
-    Then that Announcement is about the Stories "slow-water" and no others
+    Then that Announcement is about the Stories "slow-water" and "quiet-engine"
 
   Scenario Outline: The list's rung and the site's policy: the lower one decides
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" with its own rung "<own>"
     And the site's agent policy has the lists at the rung "<policy>"
     And these Stories are in the period
-      | story      | stars | section | reviewed |
-      | slow-water | 4     | science | yes      |
+      | story      | stars | section |
+      | slow-water | 4     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the Delivery of the list "weekly" needs "<approval>" approval, decided by "<rung>"
@@ -190,8 +190,8 @@ Feature: A list carries its cadence, time, time zone and rule as data
   Scenario Outline: Below draft nothing is made
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" with its own rung "<own>"
     And these Stories are in the period
-      | story      | stars | section | reviewed |
-      | slow-water | 4     | science | yes      |
+      | story      | stars | section |
+      | slow-water | 4     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the catalog holds no Announcement
@@ -203,12 +203,11 @@ Feature: A list carries its cadence, time, time zone and rule as data
       | observe |
       | propose |
 
-  Scenario: Only an admin who is a person changes a list
+  Scenario: An editor and an agent change a list as an admin does
     When ellie saves the list "weekly" as a weekly list sent on "monday" at "04:00" in "America/New_York" run by "announce-lists" because "I would like one"
-    Then the list settings are refused with "Only an admin changes a list's settings."
-    When an agent saves the list "weekly" as a weekly list sent on "monday" at "04:00" in "America/New_York" run by "announce-lists" because "I would like one"
-    Then the list settings are refused with "An agent may never change a list's settings"
-    And the list settings are at version 0
+    Then the list settings are at version 1
+    When an agent saves the list "friday" as a weekly list sent on "friday" at "04:00" in "America/New_York" run by "announce-lists" because "An agent adds the Friday list"
+    Then the list settings are at version 2
 
   Scenario Outline: A list's settings must say what they mean
     When ryan saves a list with <fault>

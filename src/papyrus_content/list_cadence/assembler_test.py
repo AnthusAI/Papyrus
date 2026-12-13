@@ -31,7 +31,7 @@ def document(**changes):
 
 
 def story(name, stars=4, at="2026-11-16T10:00:00Z", **fields):
-    candidate = Candidate(StoryRef(name, f"{name}-v1", 1), "machines", "article", [], stars, True)
+    candidate = Candidate(StoryRef(name, f"{name}-v1", 1), "machines", "article", [], stars)
     return assembler.Qualified(candidate, name.replace("-", " ").title(), f"About {name}.", "", f"{ORIGIN}/{name}", "", at) if not fields else assembler.Qualified(candidate, **fields)
 
 
@@ -168,7 +168,7 @@ def test_qualified_stories_reads_newest_first_and_stops_at_a_row_not_updated_sin
 
 def test_a_story_with_no_recorded_time_is_left_out_and_a_translation_is_never_a_new_story():
     facts = reader({"undated": ("", ""), "dated": ("", "2026-11-17T08:00:00Z")})
-    translation = Candidate(StoryRef("dated", "dated-v1", 1), None, "article", [], 4, True, translation=True)
+    translation = Candidate(StoryRef("dated", "dated-v1", 1), None, "article", [], 4, translation=True)
     found = list(assembler.qualified_stories(iter(rows(("undated", "2026-11-17T09:00:00Z"), ("dated", "2026-11-17T08:00:00Z"))), None,
                                              candidate_of=lambda name: translation if name == "dated" else story(name).candidate, facts_of=facts.__getitem__, origin=ORIGIN))
     assert found == []

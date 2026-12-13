@@ -64,9 +64,9 @@ Feature: The site owner decides what is announced
     When ryan saves rules that are one object
     Then the announcement request is refused with "Rules are a list: each rule has Story types and a star minimum."
 
-  Scenario: Reviewed only is a setting for the whole site, not for one rule
+  Scenario: A rule that carries reviewed only is refused: no rule and no setting checks a Story's sources
     When ryan saves a rule that carries reviewed only
-    Then the announcement request is refused with "Rule 1 has reviewed only. That is one setting for the whole site, not a rule."
+    Then the announcement request is refused with "Rule 1 has a setting this site does not know: 'requireReviewedSource'. A rule has storyTypes, sections and minStars."
 
   Scenario: Limiting to sections and raising the bar are saved
     When ryan saves the announcement settings with a minimum of 4 stars in the sections "Security"
@@ -125,21 +125,17 @@ Feature: The site owner decides what is announced
     Then the rule for "post" took effect at "2026-12-05T10:00:00Z"
     And the rule for "article" took effect at "2026-12-09T11:00:00Z"
 
-  Scenario: Reviewed Stories are not required until the owner turns it on
-    When ellie reads the announcement settings
-    Then reviewed Stories are not required
+  # No setting checks a Story's sources: the Story checklist (fact check, reference review, the publish rule) is the one place that does, and a published Story has passed it.
+  Scenario: Reviewed only is gone: a save that names it is refused
+    When ryan saves the announcement settings with the removed reviewed-only setting
+    Then the announcement request is refused with "Reviewed only is gone: the Story checklist (fact check, reference review, the publish rule) is the one place a Story's sources are checked, and a published Story has passed it."
 
-  # What counts as a person having reviewed a Story is defined in announcement-human-review-stamp.feature and story-review-stamp.feature.
-  Scenario: The owner can require that a person reviewed a Story before it is announced
-    When ryan saves the announcement settings requiring reviewed Stories
-    Then reviewed Stories are required
-    When ryan saves the announcement settings with a minimum of 4 stars
-    Then reviewed Stories are required
-    And reviewed Stories are required for every rule alike
-
-  Scenario: Reviewed Stories required is on or off and nothing else
-    When ryan saves the announcement settings with reviewed Stories required set to "sometimes"
-    Then the announcement request is refused with "Reviewed only is on or off."
+  Scenario: A stored reviewed-only setting is refused by the announcement pipeline and dropped by the next save
+    Given the stored settings still carry the removed reviewed-only setting
+    When the announce pipeline reads the settings
+    Then the pipeline refuses in words that the settings still carry "requireReviewedSource"
+    When the settings are saved once through the command line
+    Then the stored settings no longer carry the removed reviewed-only setting
 
   Scenario: Post spacing is empty until the owner sets it, and empty means no spacing
     When ellie reads the announcement settings

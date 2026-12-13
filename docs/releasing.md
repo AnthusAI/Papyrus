@@ -232,8 +232,8 @@ papyrus --site machines-on-machines procedures runs list --id rate
 ```
 
 * `adopt` names the responsibility and sets no rung. Until a rung is set the policy says `off` for `rate`, and a wake is recorded as "Nothing to do (rung_off)", never run.
-* **`papyrus procedures set-rung` sets the rung** (slice H3, PPY-e6f31e; spec `features_backend/agents/agent-set-rung.feature`). It is admin-only (an admin who is a person, signed in with
-  `papyrus login`; an editor is refused and an agent is blocked), always takes `--reason`, and is a dry run unless `--apply`: the dry run prints the agent's policy entry before and
+* **`papyrus procedures set-rung` sets the rung** (slice H3, PPY-e6f31e; spec `features_backend/agents/agent-set-rung.feature`). It is admin-only (an admin signed in with
+  `papyrus login`, or an agent in that admin's session or holding the operator credentials: no step asks whether the actor is a person; an editor is refused), always takes `--reason`, and is a dry run unless `--apply`: the dry run prints the agent's policy entry before and
   after and the version it would be, and writes nothing. `--apply` saves a new version of the site's policy document (who, when and why on the version; every older version stays) in
   the site's media bucket at `tenants/<tenant>/site/agents/<version>.json`, through the same site store the runner reads, so the next wake runs under it. It refuses a rung that is not on the
   ladder, a rung above the highest one the agent's definition needs (`rate` needs no more than `draft`), and `publish_auto` for every agent until the gate that enforces the "doubt stops

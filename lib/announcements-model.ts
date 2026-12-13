@@ -8,8 +8,6 @@ export type OpportunitySettings = {
   budget: string | null;
   postPrice: string | null;
   userPrice: string | null;
-  /** An admin's grant of this search to their own signed-in command line (the one who turned it on); off revokes it. */
-  allowCliSearch?: boolean;
 };
 
 export type StoryTypeChoice = "article" | "post";
@@ -35,8 +33,6 @@ export type AnnouncementSettings = {
   pause: PauseState;
   /** Ordered; may be empty (nothing is announced while it is). Rules are numbered from 1 in this order. */
   rules: AnnouncementRule[];
-  /** Site-wide; the page does not edit it and sends it back unchanged. */
-  requireReviewedSource?: boolean;
   /** Fail closed unless an automated single-Story announcement has a validated native X cover. */
   requireNativeImage?: boolean;
   budget: number | null;

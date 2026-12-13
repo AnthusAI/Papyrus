@@ -59,7 +59,6 @@ class Candidate:
     story_type: str | None
     tags: Sequence[str]
     stars: int
-    reviewed_source: bool = False
     issue: bool = False         # an issue Story (the Story type of a list's working document) is a list's own message, never announced as a Story
     translation: bool = False   # a translation is no new Story: the readers were told when the original published, so it is never announced
 
@@ -118,8 +117,6 @@ def qualifies(entry: Mapping[str, Any], candidate: Candidate) -> tuple[bool, str
         return False, f"{candidate.stars} stars is under the list's bar of {max(rule['minStars'], QUALITY_FLOOR_STARS)}"
     if not rule_matches(rule, section=candidate.section, tags=candidate.tags, item_type=candidate.story_type):
         return False, "the list's sections, types or tags do not match"
-    if entry.get("requireReviewedSource") and not candidate.reviewed_source:
-        return False, "no person has reviewed the source"
     return True, "qualifies"
 
 

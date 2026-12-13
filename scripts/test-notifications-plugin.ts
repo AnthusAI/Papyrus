@@ -244,6 +244,13 @@ template.hasResourceProperties("AWS::Lambda::Function", {
   FunctionName: notificationsXName("example"),
   Environment: { Variables: Match.objectLike({ X_QUEUE_URL: Match.anyValue(), X_API_BASE: "https://api.x.com", ANNOUNCEMENT_SETTINGS_TABLE: Match.anyValue(), X_CONNECTION_TABLE: Match.anyValue(), PAPYRUS_TENANT_ID: "example-tenant", PAPYRUS_MONITORING_TABLE_PARAMETER: "/papyrus/monitoring/table-name" }) },
 });
+// The router, email, flush and SES functions hold no grant on the announcement stores, so they must not be wired to read them at cold start (the signup answered 502).
+for (const name of [notificationsFunctionName("example"), notificationsEmailName("example"), "papyrus-notifications-flush-example", "papyrus-notifications-ses-example"]) {
+  const [fn] = Object.values(template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: name } })) as Array<{ Properties: { Environment: { Variables: Record<string, string> } } }>;
+  assert.equal(fn.Properties.Environment.Variables.X_CONNECTION_TABLE, undefined, `${name} is not wired for X`);
+  assert.equal(fn.Properties.Environment.Variables.ANNOUNCEMENT_SETTINGS_TABLE, undefined, `${name} does not read the announcement settings`);
+}
+template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "papyrus-notifications-broadcast-example", Environment: { Variables: Match.objectLike({ X_CONNECTION_TABLE: Match.anyValue() }) } });
 assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /parameter\/papyrus\/example\/announcements\/x\/\*/, "the account's token parameters, and no other of the site's");
 // The X spend counter is in the shared ledger (PPY-fa165c): the consumer reads and adds to this site's X rows only, by the leading key, and the site has no spend table of its own.
 assert.match(JSON.stringify(template.findResources("AWS::IAM::Policy")), /"dynamodb:LeadingKeys":\["SPEND#example-tenant#x:\*"\]/, "the spend ledger grant is this tenant's X rows");
