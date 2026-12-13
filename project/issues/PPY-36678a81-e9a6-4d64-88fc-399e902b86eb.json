@@ -33,10 +33,17 @@
       "text": "Ryan 2026-12-13: the localizations (es, zh) also get redirect pages at their old slug addresses ('more than half of our traffic is from Chinese scraper bots'). Redirect pages are one-time static stubs in the site bucket (meta refresh + rel=canonical + plain link to the new id address), no code in Papyrus or the site; transition rule: no non-dry reconcile on MoM while they exist (reconcile treats them as orphan pages). Old-to-new list from record-pre-switch-addresses --dry-run --json.",
       "created_at": "2026-12-13T15:38:12.030386Z",
       "comment_type": "default"
+    },
+    {
+      "id": "814f9bc2-000f-490b-adfc-c40db6f20d0e",
+      "author": "home",
+      "text": "home: 2026-12-13 MoM id switch live and old-address redirect stubs written (done by the MoM release session on Ryan's approvals).\nDeploy: MoM on Papyrus 6.26.1 (#559 bump, release PR #560, Amplify job 254 SUCCEED on f68666c); id-address switch (#553) ships in it. 6.26.0 (job 251/252) failed on Lambda 250 MB; job 253 failed on the assembler automation having no router publication (set to monitor hn, publication machines-on-machines by the coordinator). The re-render came from the site's own __item-pages__ lambda job; a manual project --all --dry-run failed 'A verified editor is required' on the iam lane (item-pages), so no manual re-render was run.\nVerify: papyrus system pages verify-addresses --site-url https://machines-on-machines.anth.us: 686 Stories checked, 0 failed (pre-switch check skipped: no pre-switch file, not signed in). Spot-checks en, es, zh: images load (root-absolute), story links are id addresses.\nStubs: 686 written (690 listed: en 235, es 228, zh 227; 4 es/zh articles skipped because no old page exists). List: /private/tmp/claude-502/-Users-home-Projects/f48eecf1-1905-4a55-ae79-973fb25835bd/scratchpad/redirect_stub_list.json (690 rows). Script: /private/tmp/claude-502/-Users-home-Projects/f48eecf1-1905-4a55-ae79-973fb25835bd/scratchpad/write_redirect_stubs.py (not committed; dry-run by default; --write --replace-existing replaced the old full Story pages; needs exported AWS creds, the production account is asserted). Stubs carry the marker <!-- mom-redirect-stub -->. Live check: 9 sampled old URLs (3 per language) serve a stub whose target returns 200.\nRemove: python3 write_redirect_stubs.py --remove --write deletes only objects carrying the marker (the old full pages are not restored; a projection would not rewrite them either).\nTransition rule: NO non-dry reconcile (papyrus system pages project --reconcile) on MoM while the stubs exist: reconcile treats them as orphan pages and deletes them. record-pre-switch-addresses was never run non-dry.",
+      "created_at": "2026-12-13T22:29:21.977584Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:17:08.124650Z",
-  "updated_at": "2026-12-13T15:38:12.030905Z",
+  "updated_at": "2026-12-13T22:29:39.873531Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
