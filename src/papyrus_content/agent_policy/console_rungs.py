@@ -72,16 +72,13 @@ def rung_choices(ceiling: str) -> list[str]:
 
 def rung_board(store: AgentPolicyStore, tenant_id: str, definitions: Sequence[Any]) -> dict[str, Any]:
     """Each agent with its rung (``off`` when the policy does not name it), the most its definition uses, and the rungs a person may choose."""
-    from papyrus_content import agent_runbook
-
     state = store.read(tenant_id)
     agents = []
     for definition in definitions:
         entry = state.document["agents"].get(definition.responsibility) or {}
         ceiling = set_rung.ceiling_of(definition)
         agents.append({"id": definition.id, "responsibility": definition.responsibility, "rung": entry.get("rung") or "off", "ceiling": ceiling,
-                       "choices": rung_choices(ceiling), "overrides": len(entry.get("overrides") or []),
-                       "runbook": {key: value for key, value in agent_runbook.runbook(definition.data, state.document).items() if key != "text"}})
+                       "choices": rung_choices(ceiling), "overrides": len(entry.get("overrides") or [])})
     return {"policyVersion": state.version, "agents": agents}
 
 

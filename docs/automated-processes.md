@@ -26,7 +26,7 @@ A process that cannot fill a line says so in that line.
 
 ## Inventory
 
-The inventory has two parts. The **agents** are generated: every agent definition in `src/papyrus_content/agent_definitions/core/` states the 11 lines in its file, and this page shows them as they are (PPY-7b05f7). Each agent also has a generated runbook, `papyrus procedures runbook show AGENT`, and the newsroom's agent page shows the same one. The processes numbered 1 to 12 below are **not yet agents**: they are written by hand from the code, until each becomes a definition (the epic PPY-11b33b) and moves into the generated part.
+The inventory has two parts. The **agents** are generated: every agent definition in `src/papyrus_content/agent_definitions/core/` states the 11 lines in its file, and this page shows them as they are (PPY-7b05f7). Each agent also has a generated runbook, `papyrus procedures runbook show AGENT`. It is also offered on the hosted MCP tools. The processes numbered 1 to 12 below are **not yet agents**: they are written by hand from the code, until each becomes a definition (the epic PPY-11b33b) and moves into the generated part.
 
 ### Agents (generated)
 

@@ -16,7 +16,6 @@ for entry in (REPO / "src", REPO):
 from papyrus_content import agent_poke_in_handlers, agent_runbook  # noqa: E402
 from papyrus_content.agent_definitions.definition import CORE_DIRECTORY, load_sets, resolve  # noqa: E402
 from papyrus_content.agent_policy import PolicyState  # noqa: E402
-from papyrus_content.agent_policy.console_rungs import RegisteredDefinition, rung_board  # noqa: E402
 from papyrus_content.images.handlers import Caller, ImageOperationError  # noqa: E402
 from papyrus_content.images.operations import operation  # noqa: E402
 
@@ -204,19 +203,6 @@ def refused(context):
     assert context.refusal is not None and context.refusal.code == "not_found" and "rate" in context.refusal.message and "announce" in context.refusal.message, context.refusal
 
 
-@when("the newsroom reads the rung board")
-def board(context):
-    definitions = [RegisteredDefinition(item["id"], item) for item in context.definitions]
-    context.board = rung_board(Store(context.policy), "alpha", definitions)
-
-
-@then('the board\'s entry for "{agent}" carries the same runbook sections')
-def board_entry(context, agent):
-    entry = next(item for item in context.board["agents"] if item["id"] == agent)
-    expected = agent_runbook.runbook(by_id(context, agent), context.policy)
-    assert entry["runbook"]["sections"] == expected["sections"] and "text" not in entry["runbook"], entry["runbook"].keys()
-
-
 # --- the inventory ---------------------------------------------------------------------------------------------------------------------
 
 @when("the inventory is made")
@@ -257,3 +243,70 @@ def guard_changed(context):
 @then("the guard says the inventory differs and names the command that rewrites it")
 def guard_says(context):
     assert context.problem and "differs" in context.problem and "scripts/generate_agent_inventory.py" in context.problem, context.problem
+
+
+# --- the hosted tools function -----------------------------------------------------------------------------------------------------------
+
+@given('the hosted tools function of a site whose media bucket is "{bucket}"')
+def hosted(context, bucket):
+    context.hosted_bucket = bucket
+
+
+@when("the hosted tools offer their commands")
+def offered(context):
+    from papyrus_content.hosted_commands import hosted_commands
+
+    context.offered = hosted_commands({}, tenant=None, single_publication=True)
+
+
+@then('they offer "{first}" and "{second}"')
+def offers(context, first, second):
+    assert first in context.offered and second in context.offered
+
+
+@when('the agent policy is read for the site "{tenant}" from the hosted tools function')
+def read_policy(context, tenant):
+    import io
+    import json
+    import os
+
+    from papyrus_content.agent_definitions.cli import _site_store_for
+
+    class S3:
+        def __init__(self):
+            self.reads = []
+
+        def get_object(self, Bucket, Key):
+            self.reads.append((Bucket, Key))
+            return {"Body": io.BytesIO(json.dumps({"schemaVersion": 1, "site": {}, "agents": {}}).encode())}
+
+    class Catalogue:
+        def __init__(self, client):
+            pass
+
+        def get(self, model, row_id):
+            if model == "SiteDocument":
+                return {"id": row_id, "tenantId": tenant, "kind": "agents", "currentVersion": 1, "s3Key": f"tenants/{tenant}/site/agents/1.json", "sha256": None}
+            return {"id": row_id, "tenantId": tenant, "documentId": f"{tenant}#agents", "version": 1, "s3Key": f"tenants/{tenant}/site/agents/1.json", "sha256": None}
+
+    context.s3 = S3()
+    with mock.patch.dict(os.environ, {"PAPYRUS_SITE_BUCKET": context.hosted_bucket}), mock.patch("boto3.client", lambda name: context.s3), \
+            mock.patch("papyrus_content.agent_policy.catalogue.SiteCatalogueTable", Catalogue):
+        store = _site_store_for(object())
+        context.bucket_used = store.bucket if hasattr(store, "bucket") else None
+        try:
+            from papyrus_content.agent_policy import AgentPolicyStore
+
+            AgentPolicyStore(store).read(tenant)
+        except Exception as error:   # the fake catalogue need not satisfy every check; what was read is what is asserted
+            context.read_error = error
+
+
+@then('the policy body is read from the bucket "{bucket}" by the function\'s own role')
+def read_bucket(context, bucket):
+    assert context.s3.reads and all(read[0] == bucket for read in context.s3.reads), (context.s3.reads, getattr(context, "read_error", None))
+
+
+@then('the object read is under "{prefix}" and no other prefix')
+def read_prefix(context, prefix):
+    assert all(read[1].startswith(prefix) for read in context.s3.reads), context.s3.reads

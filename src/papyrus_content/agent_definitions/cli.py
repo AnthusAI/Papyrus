@@ -24,6 +24,7 @@ from .. import agent_listeners as listeners
 from . import definition, release, schedules
 
 GROUP = "agents"
+HOSTED_BUCKET_ENV = "PAPYRUS_SITE_BUCKET"   # set on the hosted tools function only (amplify/mcp-tools/system-read-access.ts)
 PREVIEWS = {"agents_undo": "agents_run_writes"}   # `--dry-run` of an undo lists what the run wrote instead of changing anything
 VALIDATE_USAGE = ("Usage: papyrus procedures validate-definitions --dir DIR [--core DIR]\n"
                   "  Check the agent definition files in DIR (one <id>.yaml each) with no network and no model. A site's files may extend the engine's core\n"
@@ -322,6 +323,11 @@ def _site_store_for(client):
     from papyrus_content.story_images import user_lane_s3_client
     from papyrus_content.user_auth_mode import user_auth_requested
 
+    hosted_bucket = os.environ.get(HOSTED_BUCKET_ENV, "").strip()
+    if hosted_bucket:   # the hosted tools function: its own role reads the policy bodies it was granted (tenants/<tenant>/site/agents/), after the caller's token read the catalogue
+        import boto3
+
+        return SiteStore(boto3.client("s3"), hosted_bucket, SiteCatalogueTable(client))
     bucket = storage_bucket_from_amplify_outputs()
     if not bucket:
         raise ValueError("The site's media bucket is not known: sign in to the site (papyrus login) so its published bucket is read, or run where its amplify_outputs.json is.")

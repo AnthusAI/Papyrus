@@ -2,7 +2,7 @@ Feature: Every agent has a runbook generated from its definition, the site's pol
   When something is wrong with an agent a person needs the same answers every time: what wakes it, how far it may go on this site and what that allows, what it may write and must never do, how
   to pause it, how to undo what a run did, what Outcome unknown means for it and how to settle one, and who it asks. The runbook says all of that in words and marks, readable without the code.
   It is made from the agent's definition, the site's agent policy and the operation table, and from nothing else, so it cannot disagree with them: the commands it names are the operation
-  table's own, and a changed definition changes it. `papyrus procedures runbook show AGENT` prints it, and the newsroom's agent page shows the same one. The inventory of every agent, the 11
+  table's own, and a changed definition changes it. `papyrus procedures runbook show AGENT` prints it, on the command line and over the hosted MCP tools. The inventory of every agent, the 11
   lines each, is generated from the definitions into docs/automated-processes.md, and a guard fails when the page and the definitions differ.
 
   Background:
@@ -61,10 +61,13 @@ Feature: Every agent has a runbook generated from its definition, the site's pol
     When an admin asks for the runbook of "no-such-agent"
     Then the answer is refused with not_found and names the agents the site has
 
-  Scenario: The newsroom's rung board carries each agent's runbook
-    Given a site whose registered agents are the core definitions and whose policy puts "rate" at the rung "propose"
-    When the newsroom reads the rung board
-    Then the board's entry for "rate" carries the same runbook sections
+  Scenario: The hosted tools offer the runbook and the pauses, and read the policy through their own role
+    Given the hosted tools function of a site whose media bucket is "site-bucket"
+    When the hosted tools offer their commands
+    Then they offer "procedures runbook show" and "procedures pauses list"
+    When the agent policy is read for the site "alpha" from the hosted tools function
+    Then the policy body is read from the bucket "site-bucket" by the function's own role
+    And the object read is under "tenants/alpha/site/agents/" and no other prefix
 
   Scenario: The inventory page is the generated inventory of the definitions
     When the inventory is made

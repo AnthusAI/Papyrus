@@ -9,7 +9,7 @@ things and holds nothing else, so it cannot disagree with them:
 * the operation table (``images/operations.py``): the rung each operation needs and the commands that pause, undo and wake. A command in a runbook is the operation's own, read from the
   table, so a renamed command changes the runbook and nothing here types one.
 
-``runbook`` is pure: it reads nothing and makes no call, so the newsroom's rung board, ``papyrus procedures runbook show`` and the MCP tool give the same answer. ``inventory`` is the page of every
+``runbook`` is pure: it reads nothing and makes no call, so the command line and the hosted MCP tool give the same answer. ``inventory`` is the page of every
 definition, the same lines in the same order, kept in ``docs/automated-processes.md`` between two markers; a guard test fails when the page and the definitions differ.
 """
 from __future__ import annotations

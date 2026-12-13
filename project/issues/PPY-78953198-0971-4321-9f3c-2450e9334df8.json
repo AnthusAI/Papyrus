@@ -10,9 +10,17 @@
   "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "3d401dfb-ead0-49db-9279-3ccad59c64b6",
+      "author": "home",
+      "text": "PR #2713 (feat/always-on-catalog): the runner now writes runId on the monitor trigger row as soon as start_run_record returns (name_trigger_run), and moves the row to running only after the policy gate. A run that dies in between leaves a row that names its run, so the Automation page lists it under the automation, not as an outside run. Spec: features_backend/agents/trigger-row-names-run.feature; pytest in test_procedure_runner.py. Awaiting merge.",
+      "created_at": "2026-12-13T13:39:00.744511Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T21:26:45.793712Z",
-  "updated_at": "2026-12-10T21:26:45.793737Z",
+  "updated_at": "2026-12-13T13:39:00.744815Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

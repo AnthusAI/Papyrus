@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Gauge } from "lucide-react";
+import { Gauge } from "lucide-react";
 import { useState } from "react";
 import { rungChangeText, rungLabel, rungText, type RungAgent, type RungChange } from "../lib/agent-rungs";
 
@@ -73,22 +73,6 @@ export function RungControl({ responsibility, handlers, initialMessage = null }:
         {phase === "working" ? "Saving…" : "Save"}
       </button>
       {message ? <p className="news-desk-delegation-note" role="status" data-agent-rung-message>{message}</p> : null}
-      {shown.runbook ? <Runbook agent={shown.id} runbook={shown.runbook} /> : null}
     </div>
-  );
-}
-
-/** The agent's runbook, generated from its definition, this site's policy and the operation table: what wakes it, how far it may go, how to pause it and undo a run, and who it asks. */
-function Runbook({ agent, runbook }: { agent: string; runbook: NonNullable<RungAgent["runbook"]> }) {
-  return (
-    <details data-agent-runbook={agent}>
-      <summary className="inline-flex items-center gap-1.5"><BookOpen aria-hidden="true" size={16} />{`Runbook for ${agent}`}</summary>
-      {runbook.sections.map((section) => (
-        <section key={section.key} data-agent-runbook-section={section.key}>
-          <h4>{section.title}</h4>
-          <ul>{section.lines.map((line, index) => <li key={index}>{line}</li>)}</ul>
-        </section>
-      ))}
-    </details>
   );
 }

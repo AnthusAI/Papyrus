@@ -1748,7 +1748,7 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
         (Example({}, {"agents": [{"id": "announce", "responsibility": "announce", "rung": "draft", "paused": False, "running": True}]}),),
         group="agents",
         notes="Read by an admin: the runbook names the site's rung and pauses, which are in the agent policy document, so the command line reads that document and the registered definitions itself and the "
-              "newsroom shows the same runbook on its rung board. The commands in it are the operation table's own (pause, resume, wake, writes and undo), so it cannot name one that is not there. "
+              "hosted MCP tools read it with the tools function's own role. The commands in it are the operation table's own (pause, resume, wake, writes and undo), so it cannot name one that is not there. "
               "Its text is the definition's own words and the table's, never a model's.",
      command_line="papyrus procedures runbook show",),
     Operation(

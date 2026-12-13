@@ -26,12 +26,12 @@ VERBS: tuple[Verb, ...] = (
          "Read one run by its run id: status, outcome, cost, tools used, and what it wrote in order and in words. A run that did not complete, or whose agent does not list its writes, "
          "has none to show; a note says why.", ("papyrus procedures runs show run-123",), positionals=(RUN,), sub_noun="runs"),
     Verb("procedures:pauses-list", "procedures", "list", "Discover", "Show what is paused on the site.",
-         "Show what is paused: the site and each agent the agent policy names, with who paused it, when and why. An admin reads the policy document. Not offered on the hosted tools.",
+         "Show what is paused: the site and each agent the agent policy names, with who paused it, when and why. An admin reads the policy document.",
          ("papyrus procedures pauses list",), sub_noun="pauses"),
     Verb("procedures:runbook-show", "procedures", "show", "Discover", "Show an agent's runbook, or list the site's agents.",
          "Show one agent's runbook, generated from its definition, this site's agent policy and the operation table: what wakes it, its rung here and what that allows, what it may write and must never "
          "do, how to pause it, how to undo a run, what Outcome unknown means for it and who it asks. Name no agent to list the site's agents with their rungs. An admin reads the policy document. "
-         "Not offered on the hosted tools.", ("papyrus procedures runbook show announce",), positionals=(RID,), sub_noun="runbook"),
+         "An admin reads the policy document.", ("papyrus procedures runbook show announce",), positionals=(RID,), sub_noun="runbook"),
     Verb("procedures:run", "procedures", "run", "Run & Steer", "Start a run of a procedure now.",
          "Start a run of a procedure now (Run now). --input is a JSON object of the procedure's inputs; leave it out to use the automation's own input, which is refused when that input "
          "names an item placeholder. A disabled or unlinked procedure is refused with the reason. With --auth iam on the command line, --dry-run says what would start and starts nothing. "
