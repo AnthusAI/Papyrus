@@ -1811,6 +1811,8 @@ export type AnnouncementsPreviewInput = {
   posts?: Record<string, unknown>[];
   /** The language the words are written in, so rule files for that language are decided. */
   language?: string;
+  /** For an issue of a roundup list: the site's email as it looks, so the preview can render the whole message. siteName and siteUrl (the public address), theme (the email theme, accent, text and background colours as the site's notifications settings hold them) and postalAddress (placeholder text when left out). An issue is refused without siteName and siteUrl. */
+  emailSettings?: Record<string, unknown>;
 };
 
 export type AnnouncementsPreviewResult = {
@@ -1819,7 +1821,7 @@ export type AnnouncementsPreviewResult = {
   version?: number;
   /** False when the words shown are the ones given, not a saved version. */
   saved?: boolean;
-  /** How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url. */
+  /** How the channel shows it: kind (x, email or plain), words, lines; X adds weight, limit, over and card; email adds subject, preview and url; an issue of a roundup list adds intro, entries (title, url, text), html and text, the whole message as the site would send it with placeholder reader links. */
   rendering: Record<string, unknown>;
   /** Each check with its name, passed and problems: length for X and rules for every channel. */
   checks: Record<string, unknown>[];

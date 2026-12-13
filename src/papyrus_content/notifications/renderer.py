@@ -8,6 +8,7 @@ from caducus.notify.audience import CONFIRMATION_KIND
 from caducus.notify.channels.email import RenderContext, Renderer
 from caducus.notify.render.operator import RenderedEmail
 
+from papyrus_content.list_cadence import roundup_email
 from papyrus_content.email_render import EmailFooter, render_issue, render_transactional, theme_from_config
 from papyrus_content.newsletter.confirmation import markus_text
 
@@ -42,6 +43,8 @@ class ThemedRenderer(Renderer):
             return self._confirmation(items[0])
         first = items[0]
         name = self._settings.from_name
+        if len(items) == 1 and "roundup" in (first.get("facts") or {}):
+            return self._roundup(first, context)
         subject = first.get("what") or "New story" if len(items) == 1 else f"{len(items)} new stories on {name}"
         markus = "\n".join(story_block(item) for item in items)
         if context is not None and context.klass == "public" and context.links:
@@ -71,6 +74,14 @@ class ThemedRenderer(Renderer):
                 reason=f"You received this because you are on the notification list for {name}.",
                 postal_address=self.postal_address,
             )
+        return RenderedEmail(subject=rendered.subject, text=rendered.text, html=rendered.html)
+
+    def _roundup(self, item: Mapping[str, Any], context: RenderContext | None) -> RenderedEmail:
+        """An issue of a roundup list: one event that carries the whole issue (``list_cadence.roundup_email``), in the site's theme with the reader's own links."""
+        if context is None or context.klass != "public" or not context.links:
+            raise ValueError("an issue is public mail: it needs the reader's manage and unsubscribe links")
+        rendered = roundup_email.render(item["facts"], theme=self._theme, site_name=self._settings.from_name, site_url=self._site_url(), manage_url=context.links["manage"],
+                                        unsubscribe_url=context.links["unsubscribe"], postal_address=self.postal_address)
         return RenderedEmail(subject=rendered.subject, text=rendered.text, html=rendered.html)
 
     def _confirmation(self, item: Mapping[str, Any]) -> RenderedEmail:

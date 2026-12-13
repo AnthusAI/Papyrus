@@ -45,7 +45,11 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements preview story-1",), positionals=(S,)),
     _v("deliveries preview", "Discover", "Show a Delivery's words as its channel will show them.",
        "Show a Delivery's saved words, or words you give in the body (--text), the way the channel will show them, with the checks that apply to that channel. --version reads an older version; "
-       "--language previews a translation.", ("papyrus announcements deliveries preview delivery-9 --version 2",), positionals=(D,), body="text"),
+       "--language previews a translation. For an issue of a roundup list (template roundup) the answer is the whole message as the site would send it: subject, intro, entries, HTML and plain text, "
+       "in the site's look given as --email-settings (a YAML or JSON document with the site's name, its public address, its email theme and, if you have it, its postal address); --html FILE and --plain-text FILE write the message without sending it. The reader's own links are placeholders.",
+       ("papyrus announcements deliveries preview delivery-9 --version 2",
+        "papyrus announcements deliveries preview delivery-9 --email-settings \"$(cat email.yaml)\" --html issue.html"), positionals=(D,), body="text",
+       cli_flags={"html": "html", "plainText": "plain-text"}, local_inputs=("html", "plainText"), local_outputs={"html": "rendering.html", "plainText": "rendering.plainText"}),
     _v("stories list", "Discover", "Where a Story was announced.", "Where a Story was announced: each Announcement that announces it, one line for each live Delivery, with its review and what it waits for.",
        ("papyrus announcements stories list story-1",), positionals=(S,)),
     _v("opportunities search", "Discover", "Run one X search for a Reference; list the posts and their links.",
@@ -167,6 +171,13 @@ def _preview_lines(result: dict, arguments: dict) -> list[str]:
     import json
 
     shown = result.get("thread")
+    issue = result.get("rendering") or {}
+    if "html" in issue:   # an issue of a roundup list: the message is long, so the terminal gets its outline and --html or --plain-text FILE gets the message itself
+        lines = [f"{result['id']} version {result['version']}: an issue of {issue['listName']}", f"subject: {issue['subject']}", f"intro: {issue['intro']}", f"entries: {len(issue['entries'])}"]
+        lines += [f"  {number}. {entry['title'] or '(a note)'}" + (f"  {entry['url']}" if entry["url"] else "") for number, entry in enumerate(issue["entries"], 1)]
+        written = result.get("written") or {}
+        lines += [f"wrote {name}: {target}" for name, target in written.items()] or ["The message is in the JSON answer (--json), or write it with --html FILE and --plain-text FILE."]
+        return [*lines, "passed" if result["passed"] else "not passed"]
     if not shown:
         return json.dumps(result, indent=2, ensure_ascii=False, default=str).split("\n")
     lines = [f"{result['id']} version {result['version']}: {shown['words']}", f"link: {shown.get('link') or 'none'}", ""]
