@@ -28,8 +28,9 @@ def delegated_adopter(caller: Caller, *, person: str, quote: str, agent: str) ->
 
 
 def adopt(client, caller: Caller, automation_id: str, responsibility: str, *, apply: bool, now: str | None = None,
-          on_instruction_of: str = "", quote: str = "", agent: str = "") -> dict[str, Any]:
+          on_instruction_of: str = "", quote: str = "", agent: str = "", moving_from: str = "") -> dict[str, Any]:
     """Name the responsibility ``automation_id`` fills. An admin who is a person adopts, or an agent in that person's session on their named instruction.
+    An automation already adopted as another responsibility moves only when ``moving_from`` names the one it has now, so a move is never by accident.
     Dry run (``apply`` False) writes nothing."""
     instruction = ""
     if caller.kind == "agent" and (on_instruction_of or quote or agent):
@@ -45,8 +46,11 @@ def adopt(client, caller: Caller, automation_id: str, responsibility: str, *, ap
     # The row's own value is the adoption the runner reads. read_record fills in a registered definition's responsibility for display, so
     # comparing against it would report a registered but never-adopted automation as "already adopted" and write nothing (PPY-0b0f90).
     current = row.get("responsibility") or None
-    if current and current != responsibility:
-        raise AutomationError(f"automation {automation_id} is already adopted as {current}; it is not changed to {responsibility}.")
+    if moving_from and moving_from != current:
+        raise AutomationError(f"automation {automation_id} is adopted as {current or 'nothing'}, not {moving_from}. Nothing was changed.")
+    if current and current != responsibility and moving_from != current:
+        raise AutomationError(f"automation {automation_id} is already adopted as {current}; it is not changed to {responsibility}. "
+                              f"To move it, add --from {current}.")
     result = {"automationId": automation_id, "responsibility": responsibility, "was": current, "changed": current != responsibility,
               "applied": False, **({"instruction": instruction} if instruction else {}), "note": "Adopting does not set a rung. Until an admin sets one in the agent policy, the runner records rung_off and starts nothing."}
     if current == responsibility or not apply:
@@ -58,6 +62,7 @@ def adopt(client, caller: Caller, automation_id: str, responsibility: str, *, ap
 
 RAISED_BY = "adoption-gate"
 REQUEST_PREFIX = "rr-adopt-"
+FROM_LINK = "adopt-from"   # the link of the request that names the responsibility the automation is moving away from
 RUNG_LINK = "adopt-rung"   # the link of the request that carries the rung the agent asked for; a person's approval in the console applies it with the adoption
 
 
@@ -77,7 +82,13 @@ def requested_rung(request: dict[str, Any]) -> str | None:
     return str(link["id"]) if link else None
 
 
-def _validated(client, automation_id: str, responsibility: str, rung: str | None) -> dict[str, Any]:
+def requested_from(request: dict[str, Any]) -> str:
+    """The responsibility an agent's request moves the automation away from, or an empty string."""
+    link = next((entry for entry in request.get("links") or [] if entry.get("type") == FROM_LINK), None)
+    return str(link["id"]) if link else ""
+
+
+def _validated(client, automation_id: str, responsibility: str, rung: str | None, moving_from: str = "") -> dict[str, Any]:
     from .agent_rungs import RUNGS
 
     if responsibility not in BY_KEY:
@@ -88,19 +99,21 @@ def _validated(client, automation_id: str, responsibility: str, rung: str | None
     if not row:
         raise AutomationError(f"automation {automation_id} does not exist.")
     current = row.get("responsibility") or None
-    if current and current != responsibility:
-        raise AutomationError(f"automation {automation_id} is already adopted as {current}; it is not changed to {responsibility}.")
+    if moving_from and moving_from != current:
+        raise AutomationError(f"automation {automation_id} is adopted as {current or 'nothing'}, not {moving_from}. Nothing was changed.")
+    if current and current != responsibility and moving_from != current:
+        raise AutomationError(f"automation {automation_id} is already adopted as {current}; it is not changed to {responsibility}. To move it, add --move-from {current}.")
     return row
 
 
-def request_adoption(client, automation_id: str, responsibility: str, *, rung: str | None = None, actor: str) -> dict[str, Any]:
+def request_adoption(client, automation_id: str, responsibility: str, *, rung: str | None = None, actor: str, moving_from: str = "") -> dict[str, Any]:
     """An agent's adoption: file (or find) the one ``hard_gate`` review request a person answers in the Notification Center, as the publish gate does
     (``publish_gate._person_approval``). Raises ``PublishError`` ``approval-required`` naming the request; nothing is adopted. Returns, with no change, when the
     automation is already adopted as this responsibility, or when a person has approved the request (the console carries the adoption out)."""
     from . import review_requests as rr
     from .publish_gate import _person_approval
 
-    row = _validated(client, automation_id, responsibility, rung)
+    row = _validated(client, automation_id, responsibility, rung, moving_from)
     if (row.get("responsibility") or None) == responsibility:
         return {"automationId": automation_id, "responsibility": responsibility, "changed": False, "applied": False, "requested": False,
                 "note": "Already adopted as this responsibility; there is nothing to approve."}
@@ -111,10 +124,12 @@ def request_adoption(client, automation_id: str, responsibility: str, *, rung: s
         links = [{"type": "automation", "id": automation_id, "label": automation_id}]
         if rung:
             links.append({"type": RUNG_LINK, "id": rung, "label": f"rung {rung}"})
+        if moving_from:
+            links.append({"type": FROM_LINK, "id": moving_from, "label": f"moves from {moving_from}"})
         return rr.raise_review(
             client, request_id=found_id, subject={"type": "automation", "id": automation_id}, mode="hard_gate", raised_by=RAISED_BY, links=links,
             reason=f"Approve adopting {automation_id} as {responsibility}",
-            ask=(f"{actor} (an agent) asked to adopt the automation {automation_id} as the standing responsibility {responsibility}{ceiling}. Nothing has changed. "
+            ask=(f"{actor} (an agent) asked to adopt the automation {automation_id} as the standing responsibility {responsibility}{ceiling}{f", moving it from {moving_from}" if moving_from else ""}. Nothing has changed. "
                  "Approve to adopt it now" + (f" and set the rung to {rung}" if rung else "; the rung stays off until an admin sets one") + "; reject to leave it unadopted."))
 
     approve = "an admin approves it in the Notification Center, which adopts it; asking again changes nothing until then."
@@ -157,10 +172,10 @@ def run_command(options: dict[str, Any], *, as_json: bool, apply: bool) -> None:
     kind = actor_kind()
     caller = identify(client, Caller(kind=kind))
     result = adopt(client, caller, automation_id, responsibility, apply=apply, on_instruction_of=str(options.get("on-instruction-of") or ""),
-                   quote=str(options.get("quote") or ""), agent=str(options.get("agent") or ""))
+                   quote=str(options.get("quote") or ""), agent=str(options.get("agent") or ""), moving_from=str(options.get("from") or ""))
     if as_json:
         print(json.dumps({"ok": True, "command": "automations adopt", "dryRun": not apply, **result}, indent=2))
         return
     state = "already adopted, nothing to do" if not result["changed"] else ("adopted" if result["applied"] else "dry run, nothing written")
-    print("\t".join(["automations", automation_id, f"responsibility {responsibility}", state]))
+    print("\t".join(["automations", automation_id, f"responsibility {responsibility}", *([f"was {result['was']}"] if result["was"] and result["changed"] else []), state]))
     print(result["note"])

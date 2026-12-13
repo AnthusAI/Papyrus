@@ -164,6 +164,25 @@ def step_check(context, body, section):
         context.check_error = error
 
 
+@when('an editor reads "{body}" in section "{section}" after the Story named "{names}"')
+def step_check_with_names(context, body, section, names):
+    context.services = _services(context)
+    context.body = body
+    context.check_error = None
+    context.check_result = editorial.handle("checkEditorial", {"body": body, "format": "markus", "section": section, "language": "en",
+                                                                "names": [name.strip() for name in names.split(";")]}, context.services)
+
+
+@then("no finding is raised")
+def step_no_findings(context):
+    assert context.check_result["findings"] == [], context.check_result["findings"]
+
+
+@then('the finding\'s excerpt is "{excerpt}"')
+def step_only_excerpt(context, excerpt):
+    assert [f["excerpt"] for f in context.check_result["findings"]] == [excerpt], context.check_result["findings"]
+
+
 @then('the check result is a valid Humanus "{schema}" document')
 def step_valid(context, schema):
     validate_payload(schema, context.check_result)

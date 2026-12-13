@@ -128,6 +128,16 @@ Added after the first review. The announcement is the touch point on each networ
 - **Nothing is sent that no person looked at, where approval is `soft` or `hard`.** For `none`, the machine draft goes at `releaseAt` as today.
 - **Effort is visible.** The Announcements list shows each Delivery's state, its edit window, who last edited it, and whether any human has touched it, with words and marks, never colour alone.
 
+#### 2.1.1 A list's working document: an issue Story or the Delivery [Ryan, 2026-12-12]
+
+A periodic list's `workingDocument` is `delivery` (the default: the Delivery's own text versions, no Story, no archive page) or `story` (opt-in per list, weekly only, with an `issueType`). Distinctive and Shipped stay on `delivery` until Ryan switches them after a LAN preview, because the editing surface changes from the Delivery editor to the Story editor.
+
+- **One issue Story per period.** Its id is made from the once-only key `roundup:<list>:<period>` (`issue_story.issue_lineage`), so the list's tick and the assembler find the same Story and a retry makes no second one. It is a draft on the board all period.
+- **The words exist once.** The slots are blocks in the Story body, with the same owners, pins and removal records as a Delivery's blocks (`delivery_text`, `assembly.py`). The Assembly works over Story versions through `issue_story.StoryVersions` (`row`, `text`, a conditional `_write` over `story_reporting.save_story_version`, with `expected_current_id` and the atomic write giving the stale-version check). The owners, slots and removals ride in the version's metadata (`issue`); a version saved in the ordinary Story editor is read as a person's save (what they changed is theirs and pinned).
+- **The email is rendered, never edited.** The Delivery's version log names the Story (`workingStory`, `storyVersion`). `issue_story.sync` renders the newest Story version into the Delivery, at approval and at the lock time (`delivery_lock`). A Delivery that follows a Story refuses an edit as a Delivery.
+- **Rules (Ryan, 2026-12-12).** Any editor may remove an entry or edit copy; a removal needs a one-line reason; an edit after approval takes the approval back, so the issue is a draft again, the inserter resumes and nothing is sent until an admin approves again; an issue with no entries cannot be approved, and at its lock time it is not sent and the admins are flagged.
+- **After the send the Story is published** (`publishing.publish_item`, in `attempts.close` on the sent attempt), which replaces the plugin's `archive_item` that made the page from the sent words.
+
 ### 2.2 Human review is a per-publication setting [Ryan, 2026-11-16]
 
 Some publications run fully automatic: the first person to see an announcement is a reader. Others, such as Machines on Machines, release only what a person has reviewed. Both are normal, so this is a setting and not a rule.

@@ -8,14 +8,12 @@ import {
   NEWSLETTER_SITE_ID,
   SES_NAME,
   basePath,
-  itemUrlStyle,
   matching,
   origin,
   record,
   resolveRule,
   resolveTheme,
   text,
-  type ItemUrlStyle,
   type NewsletterRule,
   type NewsletterTheme,
 } from "../newsletter/config";
@@ -62,7 +60,6 @@ export type NotificationsConfig = {
   consent: string;
   /** How long a stranger's address is held unconfirmed and the confirmation link works, in hours (default 72, the newsletter's promise). */
   confirmWindowHours: number;
-  itemUrlStyle: ItemUrlStyle;
   /** The `urls` settings of the site's projection.json, when it has one: the announce agent names a Story's page from them (`SITE_URLS_JSON`, PPY-8086a8). */
   siteUrls?: Record<string, unknown>;
   /** `papyrus-<siteId>` unless overridden: the sending stack's configuration set, shared with the newsletter. */
@@ -76,7 +73,7 @@ export type NotificationsConfig = {
 
 const KNOWN_KEYS = [
   "name", "siteId", "siteOrigin", "basePath", "computeRoleArn", "sendingDomain", "fromAddress", "fromName", "theme", "lists",
-  "itemUrlStyle", "configurationSet", "consent", "confirmWindowHours", "legacyNewsletterLinks",
+  "configurationSet", "consent", "confirmWindowHours", "legacyNewsletterLinks",
 ];
 const LIST_KEYS = ["id", "name", "description", "rule", "approval", "kind", "family", "cadence", "sendAt", "timeZone"];
 const CADENCES = ["each", "daily", "weekly"];
@@ -173,7 +170,6 @@ export function resolveNotificationsConfig(request: PluginRequest, options: Plug
       lists,
       consent: text(raw.consent, "consent", 500),
       confirmWindowHours: confirmWindowHours(raw.confirmWindowHours),
-      itemUrlStyle: itemUrlStyle(raw.itemUrlStyle),
       ...(() => { const siteUrls = readSiteUrls(options.staticDir, options.baseDirectory); return siteUrls === undefined ? {} : { siteUrls }; })(),
       configurationSet: matching(raw.configurationSet, "configurationSet", SES_NAME, "an SES configuration set name", `papyrus-${siteId}`),
       legacyNewsletterLinks: legacyNewsletterLinks(raw.legacyNewsletterLinks),

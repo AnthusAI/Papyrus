@@ -4,9 +4,9 @@
     "models": 74,
     "globalModels": 3,
     "modelCases": 512,
-    "indexCases": 233,
+    "indexCases": 235,
     "subscriptionCases": 9,
-    "operationCases": 151,
+    "operationCases": 155,
     "functionCases": 82,
     "surfaceCases": 9
   },
@@ -5524,6 +5524,22 @@
       "expect": "returns nothing of \"beta\""
     },
     {
+      "id": "index:listReferencesByTopicScopeAndSourcePublishedAt",
+      "kind": "index",
+      "subject": "listReferencesByTopicScopeAndSourcePublishedAt",
+      "operation": "list-by-index-at-foreign-key",
+      "probe": "alpha calls listReferencesByTopicScopeAndSourcePublishedAt on Reference with topicScopeKey at one of \"beta\"'s keys",
+      "expect": "returns nothing of \"beta\""
+    },
+    {
+      "id": "index:listReferencesByTopicScopeAndTopicDate",
+      "kind": "index",
+      "subject": "listReferencesByTopicScopeAndTopicDate",
+      "operation": "list-by-index-at-foreign-key",
+      "probe": "alpha calls listReferencesByTopicScopeAndTopicDate on Reference with topicScopeKey at one of \"beta\"'s keys",
+      "expect": "returns nothing of \"beta\""
+    },
+    {
       "id": "index:listReferenceAttachmentsByTenant",
       "kind": "index",
       "subject": "listReferenceAttachmentsByTenant",
@@ -6068,6 +6084,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:adoptAutomation",
+      "kind": "operation",
+      "subject": "adoptAutomation",
+      "operation": "call-scope",
+      "probe": "alpha calls adoptAutomation with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:agentPolicyChange",
       "kind": "operation",
       "subject": "agentPolicyChange",
@@ -6588,6 +6612,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:issueStorySave",
+      "kind": "operation",
+      "subject": "issueStorySave",
+      "operation": "call-scope",
+      "probe": "alpha calls issueStorySave with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:knowledgeQuery",
       "kind": "operation",
       "subject": "knowledgeQuery",
@@ -6948,6 +6980,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:referenceNeighbours",
+      "kind": "operation",
+      "subject": "referenceNeighbours",
+      "operation": "call-scope",
+      "probe": "alpha calls referenceNeighbours with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:refreshSitePages",
       "kind": "operation",
       "subject": "refreshSitePages",
@@ -7201,6 +7241,14 @@
       "subject": "todayOverview",
       "operation": "call-scope",
       "probe": "alpha calls todayOverview with day, timeZone chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:topicsWrite",
+      "kind": "operation",
+      "subject": "topicsWrite",
+      "operation": "call-with-foreign-ids",
+      "probe": "alpha calls topicsWrite with \"beta\"'s ids for requestId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -8738,6 +8786,16 @@
     },
     {
       "code": "index-not-tenant-prefixed",
+      "subject": "listReferencesByTopicScopeAndSourcePublishedAt",
+      "note": "partition key topicScopeKey on Reference is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
+    },
+    {
+      "code": "index-not-tenant-prefixed",
+      "subject": "listReferencesByTopicScopeAndTopicDate",
+      "note": "partition key topicScopeKey on Reference is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
+    },
+    {
+      "code": "index-not-tenant-prefixed",
       "subject": "listReferencesByVersionStateAndUpdatedAt",
       "note": "partition key versionState on Reference is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
     },
@@ -9278,6 +9336,11 @@
     },
     {
       "code": "open-operation",
+      "subject": "issueStorySave",
+      "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
+    },
+    {
+      "code": "open-operation",
       "subject": "newsroomHold",
       "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
     },
@@ -9289,6 +9352,11 @@
     {
       "code": "open-operation",
       "subject": "recordDelegatedStars",
+      "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
+    },
+    {
+      "code": "open-operation",
+      "subject": "referenceNeighbours",
       "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
     },
     {

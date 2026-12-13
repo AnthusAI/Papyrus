@@ -766,6 +766,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | listReferencesByStarFeedAndArrival                   | returns nothing of "beta"        |
       | listReferencesByMediumFeedAndArrival                 | returns nothing of "beta"        |
       | listReferencesByContentNeededAndArrival              | returns nothing of "beta"        |
+      | listReferencesByTopicScopeAndSourcePublishedAt       | returns nothing of "beta"        |
+      | listReferencesByTopicScopeAndTopicDate               | returns nothing of "beta"        |
       | listReferenceAttachmentsByTenant                     | returns nothing of "beta"        |
       | listReferenceAttachmentsByReferenceLineageAndSortKey | returns nothing of "beta"        |
       | listReferenceAttachmentsByReferenceVersionAndSortKey | returns nothing of "beta"        |
@@ -852,6 +854,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | abortModelAttachmentUpload           | denied, or returns nothing of "beta" |
       | acknowledgeRun                       | denied, or returns nothing of "beta" |
       | addStoryAgentNote                    | denied, or returns nothing of "beta" |
+      | adoptAutomation                      | denied, or returns nothing of "beta" |
       | agentPolicyChange                    | denied, or returns nothing of "beta" |
       | agentRequestStoryPublish             | denied, or returns nothing of "beta" |
       | agentReviewReferenceCuration         | denied, or returns nothing of "beta" |
@@ -917,6 +920,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | importEditorialStarterPack           | denied, or returns nothing of "beta" |
       | intakeEmailSubmissionReferences      | denied, or returns nothing of "beta" |
       | intakePendingReferences              | denied, or returns nothing of "beta" |
+      | issueStorySave                       | denied, or returns nothing of "beta" |
       | knowledgeQuery                       | denied, or returns nothing of "beta" |
       | linkMessageHashtags                  | denied, or returns nothing of "beta" |
       | listAssignmentQueue                  | denied, or returns nothing of "beta" |
@@ -962,6 +966,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | recalibrateEditorialPolicies         | denied, or returns nothing of "beta" |
       | recordDelegatedCuration              | denied, or returns nothing of "beta" |
       | recordDelegatedStars                 | denied, or returns nothing of "beta" |
+      | referenceNeighbours                  | denied, or returns nothing of "beta" |
       | refreshSitePages                     | denied, or returns nothing of "beta" |
       | releaseAssignment                    | denied, or returns nothing of "beta" |
       | renameThread                         | denied, or returns nothing of "beta" |
@@ -994,6 +999,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | suggestEditorialRewrite              | denied, or returns nothing of "beta" |
       | suggestReferenceLinks                | denied, or returns nothing of "beta" |
       | todayOverview                        | denied, or returns nothing of "beta" |
+      | topicsWrite                          | denied, or returns nothing of "beta" |
       | transitionProposal                   | denied, or returns nothing of "beta" |
       | tryEditorialPolicy                   | denied, or returns nothing of "beta" |
       | unpublishItem                        | denied, or returns nothing of "beta" |

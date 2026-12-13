@@ -1236,6 +1236,40 @@ def suggest_reference_links_action(arguments: dict) -> dict:
         return {"ok": False, "errors": [{"code": "suggestion-rejected", "message": str(error), "line": None}]}
 
 
+def reference_neighbours_action(arguments: dict) -> dict:
+    """What the site's vector index says about a Reference's neighbours (src/papyrus_content/reference_neighbours.py). Two kinds:
+
+    * ``section``: the Sections the nearest editor-filed References are in (``referenceId``: a record or lineage id), for the section agent and the Section proof.
+    * ``vote``: the neighbourhood of a Reference a person is voting on (``lineageId``, ``corpusId``), which the vote records.
+
+    The function holds the index and its grants, so no other caller needs either. Without the index the answer says so; it is never an empty result."""
+    from papyrus_knowledge_query.services import S3VectorsProvider
+
+    from papyrus_content.reference_neighbours import section_neighbours, vote_neighbour_numbers
+    from papyrus_content.story_reporting import current_reference
+
+    index_arn = (os.environ.get("PAPYRUS_S3_VECTOR_INDEX_ARN") or "").strip()
+    if not index_arn:
+        return {"ok": False, "errors": [{"code": "knowledge-index-not-configured", "message": "Neighbours need the knowledge index.", "line": None}]}
+    provider = S3VectorsProvider(vector_index_arn=index_arn, region_name=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION"))
+    kind = str(arguments.get("kind") or "").strip()
+    if kind == "vote":
+        lineage_id = str(arguments.get("lineageId") or "").strip()
+        if not lineage_id:
+            raise PublishError("invalid-input", "lineageId is required.")
+        return {"ok": True, "numbers": vote_neighbour_numbers(provider, lineage_id=lineage_id, corpus_id=str(arguments.get("corpusId") or "").strip() or None)}
+    if kind == "section":
+        reference_id = str(arguments.get("referenceId") or "").strip()
+        if not reference_id:
+            raise PublishError("invalid-input", "referenceId is required.")
+        client = authoring_client()
+        reference = current_reference(client, reference_id)
+        if reference is None:
+            return {"ok": False, "errors": [{"code": "reference-not-found", "message": f"Reference {reference_id} was not found.", "line": None}]}
+        return {"ok": True, "evidence": section_neighbours(client, provider, reference)}
+    raise PublishError("invalid-input", "kind must be section or vote.")
+
+
 def request_staging_build_action() -> dict:
     cms_app_id = (os.environ.get("PAPYRUS_CMS_AMPLIFY_APP_ID") or "").strip()
     if not cms_app_id:
@@ -1326,6 +1360,7 @@ def adopt_automation_action(arguments: dict, identity: dict, *, client=None) -> 
     if not all(isinstance(value, str) and value.strip() for value in (automation_id, responsibility)):
         raise PublishError("invalid-input", "An automation and a responsibility are required.")
     rung = arguments.get("rung") if isinstance(arguments.get("rung"), str) and arguments.get("rung") else None
+    moving_from = arguments.get("moveFrom") if isinstance(arguments.get("moveFrom"), str) else ""
     if client is None: client, _ = create_authoring_client()
     from papyrus_content.story_provenance import editing_as, verified_declaration
 
@@ -1338,12 +1373,13 @@ def adopt_automation_action(arguments: dict, identity: dict, *, client=None) -> 
             if arguments.get("approvedRequestId"):
                 request = adoption.require_approved_adoption(client, str(arguments["approvedRequestId"]), automation_id, responsibility)
                 rung = rung or adoption.requested_rung(request)
+                moving_from = moving_from or adoption.requested_from(request)
             caller = Caller(kind="person", subject=str(identity["sub"]), is_admin=True)
-            return {"ok": True, **adoption.adopt(client, caller, automation_id, responsibility, apply=arguments.get("dryRun") is not True), "rung": rung}
+            return {"ok": True, **adoption.adopt(client, caller, automation_id, responsibility, apply=arguments.get("dryRun") is not True, moving_from=moving_from), "rung": rung}
         actor = verified_declaration(arguments.get("provenance"), lane=who.lane, subject=identity["sub"], client=client)
         label = actor.get("agentProduct") or who.actor
         with editing_as(actor):
-            return {"ok": True, **adoption.request_adoption(client, automation_id, responsibility, rung=rung, actor=str(label))}
+            return {"ok": True, **adoption.request_adoption(client, automation_id, responsibility, rung=rung, actor=str(label), moving_from=moving_from)}
     except AutomationError as error:
         raise PublishError("adoption-refused", str(error)) from error
 
@@ -1484,9 +1520,29 @@ def metered_caller(event: dict) -> tuple[str, bool]:
     if PROJECTION_TASK_KEY in event:
         name = str((event.get(PROJECTION_TASK_KEY) or {}).get("task") or "task")
         return f"lambda:content-actions:{name}", name in SWEEP_TASKS
+    if "referenceNeighbours" in event:
+        return "lambda:content-actions:referenceNeighbours", False
     if "refreshSitePages" in event:
         return "lambda:content-actions:refreshSitePages", False
     return f"lambda:content-actions:{event.get('fieldName') or 'unknown'}", False
+
+
+def issue_story_save_action(arguments, identity):
+    """The atomic write of an issue Story's next version, asked by the shared procedure runner (which holds no site table) with its IAM role. Only an IAM principal of this function's own
+    account may ask (``announcements.actions.is_operator_of_this_account``); a stale version is answered as ``{"ok": false, "error": "stale_version"}``."""
+    from papyrus_content.announcements.actions import is_operator_of_this_account
+    from papyrus_content.announcements.issue_story_door import save
+
+    account = (INVOKED_FUNCTION_ARN or "").split(":")[4] if INVOKED_FUNCTION_ARN and INVOKED_FUNCTION_ARN.count(":") >= 4 else None
+    if not is_operator_of_this_account(identity, account):
+        raise PermissionError("Only the site's own procedure runner writes an issue Story through this field.")
+    try:
+        save(authoring_client(), arguments["lineage"], arguments["expected"], arguments["record"], arguments["expectedUpdatedAt"])
+    except ValueError as stale:
+        if str(stale).startswith("stale_version"):
+            return {"ok": False, "error": "stale_version", "message": str(stale)}
+        raise
+    return {"ok": True}
 
 
 def handler(event, context=None):
@@ -1511,6 +1567,10 @@ def _handle(event, context=None):
             return run_freshness_check()
         with acting_for(build_invocation_tenant_context(task.get("tenantId"))):
             return run_projection_task(task, context)
+    if "referenceNeighbours" in event:   # asked by the vote's own function (category-action), which signs no GraphQL call: the neighbourhood the vote records
+        request = event["referenceNeighbours"]
+        with acting_for(build_invocation_tenant_context(request.get("tenantId"))):
+            return reference_neighbours_action({key: value for key, value in request.items() if key != "tenantId"})
     if "refreshSitePages" in event:   # a direct invocation by an operator's profile: the operator lane needs no CloudFront rights of its own
         request = event["refreshSitePages"]
         with acting_for(build_invocation_tenant_context(request.get("tenantId"))):
@@ -1563,6 +1623,8 @@ def _handle_field(event):
                 return correct_reference_capture(client, arguments, event.get("identity") or {})
             except CurationError as error:
                 return {"ok": False, "errors": [{"code": "correction-rejected", "message": str(error)}]}
+        if field == "issueStorySave":   # the runner's write of an issue Story (announcements/issue_story_door.py): an operator of this account only
+            return issue_story_save_action(arguments, event.get("identity") or {})
         if field == "deriveMarkus":
             return derive_markus_action(arguments)
         if field == "storyCommand":
@@ -1606,6 +1668,8 @@ def _handle_field(event):
             return schedule_item_action(arguments, event)
         if field == "suggestReferenceLinks":
             return suggest_reference_links_action(arguments)
+        if field == "referenceNeighbours":
+            return reference_neighbours_action(arguments)
         if field == "refreshSitePages":
             return refresh_site_pages_action(arguments, actor)
         if field == "requestStagingBuild":

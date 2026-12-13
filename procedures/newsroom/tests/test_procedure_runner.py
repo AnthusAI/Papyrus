@@ -462,9 +462,13 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert {statement["Sid"] for statement in statements} == {
         "Logs", "FailedInvocations", "PublicationOpenAiKeys", "AgentModelKeyParameters", "TriggerOutcomes", "StageTriggerRows",
         "ReadWakeQueues", "PutWakes", "PublicationNewsrooms", "SiteAgentPolicyBody", "SpendLedger", "ContinuationTimers", "PassSchedulerRole", "SiteBroadcastFunctions",
-        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime"}
+        "AgentRuntimeLogs", "AgentRuntimeSwitch", "RunWakesOnTheAgentRuntime", "SiteCyclotronStore", "ListSiteCyclotronStore"}
     assert all("*" != statement["Resource"] for statement in statements)
     by_sid = {statement["Sid"]: statement for statement in statements}
+    store = by_sid["SiteCyclotronStore"]   # the section agent's site cyclotron: its saved store and approved Section proof, and nothing else in a site's bucket
+    assert set(store["Action"]) == {"s3:GetObject", "s3:PutObject"} and store["Resource"][1].endswith("/tenants/*/site/cyclotron/*")
+    listing = by_sid["ListSiteCyclotronStore"]   # so a missing store reads as not found, not access denied; the same prefix only
+    assert listing["Action"] == "s3:ListBucket" and listing["Condition"]["StringLike"]["s3:prefix"] == "tenants/*/site/cyclotron/*"
     rows = by_sid["StageTriggerRows"]
     assert set(rows["Action"]) == {"dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query"}
     assert rows["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["MONITOR#*"]
@@ -473,8 +477,9 @@ def test_the_runner_never_retries_and_stops_inside_its_lambda_timeout():
     assert ledger["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["SPEND#*"]
     broadcast = by_sid["SiteBroadcastFunctions"]   # each site's X broadcast function, and no other function
     assert broadcast["Action"] == "lambda:InvokeFunction" and broadcast["Resource"][1].endswith(":function:papyrus-notifications-broadcast-*")
-    model_key = by_sid["AgentModelKeyParameters"]   # PPY-8a374e: one named parameter, GetParameter alone (no decrypt, no wildcard under /papyrus/)
-    assert model_key["Action"] == "ssm:GetParameter" and len(model_key["Resource"]) == 1 and model_key["Resource"][0][1].endswith(":parameter/papyrus/shipped/openai-api-key")
+    model_key = by_sid["AgentModelKeyParameters"]   # PPY-8a374e: named parameters only, GetParameter alone (no decrypt, no wildcard under /papyrus/); PPY-fa51b5 adds the one shared decision-model key
+    assert model_key["Action"] == "ssm:GetParameter" and len(model_key["Resource"]) == 2
+    assert [arn[1].split(":parameter")[1] for arn in model_key["Resource"]] == ["/papyrus/shipped/openai-api-key", "/papyrus/shared/typesafe-api-key"]
     policy_body = by_sid["SiteAgentPolicyBody"]   # PPY-c8175e: read one document's objects, nothing else of S3
     assert policy_body["Action"] == "s3:GetObject" and policy_body["Resource"][1].endswith(":::*/tenants/*/site/agents/*")
     queues = ":papyrus-*-agent-wakes.fifo"   # the wake queues by name pattern (PPY-567bf9); the dead-letter queues do not match

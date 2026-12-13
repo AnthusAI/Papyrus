@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "b6aabfed-6ab5-4fe0-8e42-8a03647bd091",
+  "issue_id": "PPY-c6730b74-6429-4ffc-b672-f7f23c2bccc6",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-12T14:12:48.911Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "",
+        "to": "Live on Machines on Machines (6.16.0), 2026-12-12: /newsroom/announcements says \"The list could not be read. The announcements service did not answer.\" The list is `announcements_recent` on the image service (announcementsRead). `lines.recent` read each Announcement on its own: its Deliveries, its relations and each Story row, three requests per Announcement, so a page of 25 made about 84 GraphQL requests (the CLI `announcements history list` shows 84 requests and takes 36 s from a laptop). In the image service (25 s timeout) the read ran 20 to 25 s and then timed out (\"Status: timeout\", six times in six hours). Fix: the page is read in batched requests (`index_many`, `get_many`, 25 keys to one request), a handful per page whatever its size; the Announcements page links to the settings outside the list."
+      },
+      "labels": {
+        "from": [],
+        "to": [
+          "announcements"
+        ]
+      }
+    }
+  }
+}

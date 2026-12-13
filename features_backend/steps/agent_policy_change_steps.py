@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import unittest.mock
 
 from behave import given, then, when
 
@@ -14,6 +15,7 @@ from papyrus_content.images.handlers import Caller
 from papyrus_content.site_store import SiteStore
 
 TENANT, BUCKET, CONSOLE_CLIENT, OTHER_CLIENT = "alpha", "site-bucket", "console-client", "other-client"
+CLI_CLIENT, MCP_CLIENT = "cli-client", "mcp-client"
 SAVED_AT = "2026-11-22T09:00:00Z"
 # What the CLI believes about its caller: the server decides by the token, so both callers look like a person from here.
 SIGNED_IN_ADMIN = Caller(kind="person", subject="ada", is_admin=True)
@@ -86,25 +88,40 @@ def function_store(context) -> AgentPolicyStore:
                                       now=lambda: SAVED_AT))
 
 
-def signed_in_store(context, token_client: str) -> RemoteAgentPolicyStore:
-    """What `papyrus agents ...` uses on the signed-in lane: reads with the admin's own (read-only) credentials, sends every change to the function."""
+def signed_in_store(context, token_client: str, declared: str | None = None) -> RemoteAgentPolicyStore:
+    """What `papyrus agents ...` uses on the signed-in lane: reads with the admin's own (read-only) credentials, sends every change to the function. ``declared`` is
+    what the command line itself says about who typed it (``actor_identity.actor_kind``); the CLI's real sender adds it, and None sends the request as the console does."""
 
-    def send(request):
-        event = {"identity": {"groups": ["admin"], "claims": {"email": "ada@example.test", "aud": token_client}, "username": "ada"},
+    def call(request):
+        event = {"identity": {"groups": ["admin"], "claims": {"sub": "ada-sub", "email": "ada@example.test", "aud": token_client, "token_use": "id"}, "username": "ada"},
                  "arguments": {"input": json.dumps(request)}}
         return handle(event, function_store(context), context.function_environment, TENANT)
+
+    class FunctionClient:
+        def graphql(self, query, variables):
+            return {"agentPolicyChange": json.dumps(call(json.loads(variables["input"])))}
+
+    if declared is None:
+        send = call
+    else:
+        real_sender = agents_cli._policy_function_sender(FunctionClient())
+
+        def send(request):
+            with unittest.mock.patch.object(agents_cli, "actor_kind", lambda: declared):
+                return real_sender(request)
 
     return RemoteAgentPolicyStore(SiteStore(ObjectsAs(context.shared, None), BUCKET, CatalogueAs(context.shared, None)), send)
 
 
 def client_of(who: str) -> str:
-    return CONSOLE_CLIENT if who == "console" else OTHER_CLIENT
+    return {"console": CONSOLE_CLIENT, "cli": CLI_CLIENT, "mcp": MCP_CLIENT}.get(who, OTHER_CLIENT)
 
 
 @given('a site whose agent policy holds "{agent}" at the rung "{rung}" and a budget of {amount:d} dollars a week, changed only through the policy function')
 def site_with_policy(context, agent, rung, amount):
     context.shared = SharedObjects()
-    context.function_environment = {"PERSON_ONLY_CLIENT_IDS": CONSOLE_CLIENT}
+    context.function_environment = {"PERSON_ONLY_CLIENT_IDS": CONSOLE_CLIENT, "CURATION_WEB_CLIENT_ID": CONSOLE_CLIENT, "CURATION_CLI_CLIENT_ID": CLI_CLIENT,
+                                    "CURATION_MCP_CLIENT_ID": MCP_CLIENT}
     function_store(context).change(TENANT, SIGNED_IN_ADMIN, "Start", lambda document: (document["agents"].__setitem__(agent, {"rung": rung}),
                                                                       document["site"].__setitem__("budget", {"amountUsd": amount, "period": "week"})))
     context.shared.writers.clear()
@@ -115,10 +132,10 @@ def no_person_client(context):
     context.function_environment = {}
 
 
-def set_rung(context, who, agent, rung, reason):
+def set_rung(context, who, agent, rung, reason, declared=None):
     context.refusal = None
     try:
-        context.saved = signed_in_store(context, client_of(who)).set_rung(TENANT, SIGNED_IN_ADMIN, agent, rung, reason=reason)
+        context.saved = signed_in_store(context, client_of(who), declared).set_rung(TENANT, SIGNED_IN_ADMIN, agent, rung, reason=reason)
     except PolicyError as error:
         context.refusal = error
 
@@ -131,6 +148,42 @@ def person_sets_rung(context, agent, rung, reason):
 @when('an agent holding an admin token from another app client sets "{agent}" to the rung "{rung}" because "{reason}"')
 def agent_sets_rung(context, agent, rung, reason):
     set_rung(context, "other", agent, rung, reason)
+
+
+@given("the site's CLI signs in on a client of its own")
+def cli_client_of_its_own(context):
+    assert context.function_environment["CURATION_CLI_CLIENT_ID"] == CLI_CLIENT
+
+
+@given("the site's stack names no app client of its own for the CLI")
+def no_cli_client(context):
+    context.function_environment.pop("CURATION_CLI_CLIENT_ID")
+
+
+@when('ada, an admin who typed the command in her terminal on the CLI\'s app client, sets "{agent}" to the rung "{rung}" because "{reason}"')
+def person_at_terminal_sets_rung(context, agent, rung, reason):
+    set_rung(context, "cli", agent, rung, reason, declared="person")
+
+
+@when('an agent working in ada\'s session on the CLI\'s app client sets "{agent}" to the rung "{rung}" because "{reason}"')
+def agent_in_cli_session_sets_rung(context, agent, rung, reason):
+    set_rung(context, "cli", agent, rung, reason, declared="agent")
+
+
+@when('a connected agent on the MCP app client, claiming to be a person, sets "{agent}" to the rung "{rung}" because "{reason}"')
+def mcp_agent_claims_person(context, agent, rung, reason):
+    set_rung(context, "mcp", agent, rung, reason, declared="person")
+
+
+@when('a script holding ada\'s CLI token and saying nothing about who typed it sets "{agent}" to the rung "{rung}" because "{reason}"')
+def silent_script_sets_rung(context, agent, rung, reason):
+    context.refusal = None
+    request = {"tenantId": TENANT, "op": "set_rung", "responsibility": agent, "rung": rung, "reason": reason, "scope": None}
+    context.review_answer = None
+    event = {"identity": {"groups": ["admin"], "claims": {"sub": "ada-sub", "email": "ada@example.test", "aud": CLI_CLIENT, "token_use": "id"}, "username": "ada"},
+             "arguments": {"input": json.dumps(request)}}
+    answer = handle(event, function_store(context), context.function_environment, TENANT)
+    context.refusal = None if answer.get("ok") else PolicyError(answer["error"], answer["message"])
 
 
 def set_budget(context, who, amount, reason):

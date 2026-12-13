@@ -106,6 +106,17 @@ def _directive_for(body: str, path: str) -> dict[str, str] | None:
     return None
 
 
+def _attribute(value: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r'["{}\r\n]+', " ", value)).strip()
+
+
+def directive_for(src: str, *, alt: str, dark: str | None = None, caption: str | None = None, credit: str | None = None) -> str:
+    """The ``::image{...}`` line for a stored picture."""
+    parts = [f'src="{src}"', *([f'srcDark="{dark}"'] if dark else []), f'alt="{_attribute(alt)}"', *([f'caption="{_attribute(caption)}"'] if caption else []),
+             *([f'credit="{_attribute(credit)}"'] if credit else [])]
+    return "::image{" + " ".join(parts) + "}"
+
+
 def _squash(text: Any) -> str:
     return " ".join(str(text or "").lower().split())
 

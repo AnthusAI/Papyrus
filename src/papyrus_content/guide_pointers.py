@@ -38,7 +38,7 @@ GUIDE_COMMANDS: dict[str, tuple[str, ...]] = {
     "write-story": ("stories create", "stories update", "stories set-stage", "stories export-files", "links"),
     "publish": ("stories publish", "stories schedule", "stories clear-schedule", "stories scheduled list", "stories times suggest", "stories page refresh", "stories retire",
                 "system pages update-live", "system pages rerender"),
-    "checks": ("stories check-lenses", "stories check-facts", "stories measure-text", "stories list-link-problems", "references list-link-problems", "stories steps complete",
+    "checks": ("stories check-lenses", "stories citations worklist", "stories citations record", "stories measure-text", "stories list-link-problems", "references list-link-problems", "stories steps complete",
                "stories localizations create", "stories localize-all", "guidelines languages list", "guidelines set-languages"),
     "ideas": ("ideas write-digest", "ideas generate-from-digest"),
     "announcement-commands": ("announcements budget show", "announcements connection show", "announcements settings check"),

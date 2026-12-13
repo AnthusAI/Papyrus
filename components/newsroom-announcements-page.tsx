@@ -1,6 +1,6 @@
 "use client";
 
-import { Megaphone, TriangleAlert } from "lucide-react";
+import { Megaphone, Settings, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callAnnouncements, type AnnouncementsApi } from "../lib/announcements-client";
 import { announcementsDoor } from "../lib/announcements-door-client";
@@ -58,6 +58,10 @@ export function NewsroomAnnouncementsPage({ demo }: { demo: boolean }) {
         {problem ? <p className="announcements__notice" data-kind="problem" role="alert" data-announcements-page-problem><TriangleAlert aria-hidden="true" size={18} /> {problem}</p> : null}
         {settings ? <AnnouncementsPauseCard api={api} pause={settings.pause} canChange={isAdmin} onChanged={load} /> : null}
         {settings && !isAdmin ? <p className="announcements__quiet" data-announcements-readonly>Only an admin can pause or resume announcements.</p> : null}
+        {/* The settings (rules, budget and prices, the native cover, the X account) have their own page and their own reads: they are reachable here whatever the list below does. */}
+        <p className="announcements__quiet" data-announcements-settings-link>
+          <a href={getNewsroomNavHref(newsroomHref("administration", "announcements"), demo)}><Settings aria-hidden="true" size={14} /> Announcement settings: rules, review, budget and prices, the X account</a>
+        </p>
         <section className="announcements__card" data-announcements-section="list" aria-labelledby="ann-list">
           <header><h3 id="ann-list">Announcements</h3><span>One row for each channel.</span></header>
           <AnnouncementsList door={door} editHref={(line) => getNewsroomNavHref(newsroomHref("announcements", encodeURIComponent(line.id)), demo)} />

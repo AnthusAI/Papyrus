@@ -412,3 +412,122 @@ def test_the_bucket_comes_from_the_functions_environment():
     assert S3DocumentFiles(None, env={"papyrusMedia_BUCKET_NAME": "site-bucket"}).bucket == "site-bucket"
     with pytest.raises(RuntimeError):
         S3DocumentFiles(None, env={}).bucket
+
+
+# --- an agent saves for an admin (PPY-fa569a) ------------------------------------------------------------------------------------------------------------
+
+def _saved_by(backend, kind="writing"):
+    from papyrus_content.guidelines.store import saved_by_of
+
+    rows = [write[2] for write in backend.writes if write[0] == "create" and isinstance(write[2], dict) and saved_by_of(write[2])]
+    return saved_by_of(rows[-1])
+
+
+def _agent_arguments(backend, **extra):
+    guard = read(backend)["result"]["expectedCurrentVersionId"]
+    return {"kind": "writing", "body": json.dumps({**WRITING, "tone": ["Plain."]}), "reason": "Tone", "expectedCurrentVersionId": guard, **extra}
+
+
+def test_an_agent_in_an_admins_session_saves_and_history_says_an_agent_did():
+    backend, files = world()
+    written = staff(backend, files).guideline_save_version(principal(agent=True), **_agent_arguments(backend))
+    assert written["versionNumber"] == 2
+    newest = staff(backend, files).guideline_list_versions(principal(), kind="writing")["versions"][0]
+    assert newest["byKind"] == "agent" and newest["by"] == "Ada Admin"
+
+
+def test_an_agent_naming_the_admin_whose_session_it_runs_in_records_the_person_and_their_words():
+    backend, files = world()
+    staff(backend, files).guideline_save_version(principal(agent=True), **_agent_arguments(backend, onInstructionOf="Ada Admin", quote="Make the tone plain.", agent="Claude"))
+    note = _saved_by(backend)
+    assert note["kind"] == "agent" and note["delegatedBy"] == "Ada Admin" and note["instruction"] == "Make the tone plain." and note["sub"].endswith("(Claude)")
+    newest = staff(backend, files).guideline_list_versions(principal(), kind="writing")["versions"][0]
+    assert newest["byKind"] == "agent" and newest["delegatedBy"] == "Ada Admin"
+
+
+def test_an_agent_cannot_act_for_someone_whose_session_it_does_not_run_in():
+    from papyrus_content.command_runner import ToolForbidden
+
+    backend, files = world()
+    with pytest.raises(ToolForbidden, match="belongs to Ada Admin, not Bob"):
+        staff(backend, files).guideline_save_version(principal(agent=True), **_agent_arguments(backend, onInstructionOf="Bob", quote="Do it.", agent="Claude"))
+    assert created(backend) == 1
+
+
+def test_on_the_operator_lane_an_agent_saves_for_the_person_it_names(monkeypatch):
+    monkeypatch.setattr("papyrus_content.user_auth_mode.iam_requested", lambda: True)
+    backend, files = world()
+    adapter = staff(backend, files, admin=False)
+    written = adapter.guideline_save_version(principal(agent=True), **_agent_arguments(backend, onInstructionOf="ryan@example.test", quote="Set the tone plain.", agent="Claude"))
+    assert written["versionNumber"] == 2
+    note = _saved_by(backend)
+    assert note["kind"] == "agent" and note["delegatedBy"] == "ryan@example.test" and note["instruction"] == "Set the tone plain." and "operator credentials (Claude)" in note["sub"]
+    newest = adapter.guideline_list_versions(principal(), kind="writing")["versions"][0]
+    assert newest["byKind"] == "agent" and newest["delegatedBy"] == "ryan@example.test"
+
+
+@pytest.mark.parametrize("missing", ["onInstructionOf", "quote", "agent"])
+def test_on_the_operator_lane_an_agent_must_name_the_person_their_words_and_itself(monkeypatch, missing):
+    from papyrus_content.command_runner import InvalidArgument, ToolForbidden
+
+    monkeypatch.setattr("papyrus_content.user_auth_mode.iam_requested", lambda: True)
+    backend, files = world()
+    named = {"onInstructionOf": "ryan@example.test", "quote": "Set the tone plain.", "agent": "Claude"}
+    named.pop(missing)
+    with pytest.raises((InvalidArgument, ToolForbidden), match="named person|person, their words"):
+        staff(backend, files, admin=False).guideline_save_version(principal(agent=True), **_agent_arguments(backend, **named))
+    assert created(backend) == 1
+
+
+def test_an_agent_with_no_admin_session_and_no_operator_credentials_is_refused_even_naming_a_person():
+    from papyrus_content.command_runner import ToolForbidden
+
+    backend, files = world()
+    with pytest.raises(ToolForbidden, match="not an admin"):
+        staff(backend, files, admin=False).guideline_save_version(principal(agent=True), **_agent_arguments(backend, onInstructionOf="Ada Admin", quote="Do it.", agent="Claude"))
+    assert created(backend) == 1
+
+
+def test_naming_a_person_never_lets_an_agent_change_a_binding_constraint(monkeypatch):
+    from papyrus_content.command_runner import ToolForbidden
+
+    monkeypatch.setattr("papyrus_content.user_auth_mode.iam_requested", lambda: True)
+    backend, files = world()
+    arguments = {**_agent_arguments(backend, onInstructionOf="ryan@example.test", quote="Drop it.", agent="Claude"), "body": json.dumps({**WRITING, "constraints": []})}
+    with pytest.raises(ToolForbidden, match="needs a person"):
+        staff(backend, files, admin=False).guideline_save_version(principal(agent=True), **arguments)
+    assert created(backend) == 1
+
+
+def test_an_agent_saves_the_image_guidelines_for_an_admin_on_the_operator_lane(monkeypatch):
+    monkeypatch.setattr("papyrus_content.user_auth_mode.iam_requested", lambda: True)
+    backend, files = world()
+    adapter = staff(backend, files, admin=False)
+    written = adapter.guideline_save_version(principal(agent=True), kind="image", body=json.dumps({"schemaVersion": 2, "imageReview": "after_the_fact"}), reason="Review after the fact",
+                                             expectedCurrentVersionId="none", onInstructionOf="ryan@example.test", quote="Set image review to after the fact.", agent="Claude")
+    assert written["versionNumber"] == 1
+    note = _saved_by(backend)
+    assert note["kind"] == "agent" and note["delegatedBy"] == "ryan@example.test" and note["instruction"] == "Set image review to after the fact."
+    newest = adapter.guideline_list_versions(principal(), kind="image")["versions"][0]
+    assert newest["byKind"] == "agent" and newest["delegatedBy"] == "ryan@example.test"
+
+
+def test_the_papyrus_tools_read_diff_and_save_guidelines_for_an_admin_with_the_same_rules():
+    from features_backend.fixtures.tool_session import call_tool
+
+    backend, files = world()
+    adapter = staff(backend, files)
+    agent = principal(agent=True)
+    provenance = {"actorKind": "agent", "executionMode": "interactive", "agentVendor": "Test", "agentProduct": "Client", "modelName": "Model", "modelVersionStatus": "unavailable"}
+    guard = read(backend)["result"]["expectedCurrentVersionId"]
+    shown = call_tool(agent, "papyrus", {"command": "guidelines show --kind writing"}, staff=adapter)
+    assert "Warm and plain." in json.dumps(shown)
+    listed = call_tool(agent, "papyrus", {"command": "guidelines versions list --kind writing"}, staff=adapter)
+    assert "versionNumber" in json.dumps(listed)
+    body = json.dumps({**WRITING, "tone": ["Plain."]})
+    diffed = call_tool(agent, "papyrus", {"command": "guidelines versions diff --kind writing", "body": body}, staff=adapter)
+    assert "tone" in json.dumps(diffed) and created(backend) == 1
+    saved = call_tool(agent, "papyrus_write", {"command": "guidelines save-revision --kind writing --reason Tone --version-id " + guard + " --on-instruction-of 'Ada Admin' --quote 'Plain tone.' --agent Claude",
+                                               "body": body, "provenance": provenance}, staff=adapter)
+    assert "versionNumber" in json.dumps(saved) and created(backend) == 2
+    assert _saved_by(backend)["delegatedBy"] == "Ada Admin"

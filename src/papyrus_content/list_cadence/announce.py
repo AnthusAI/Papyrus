@@ -158,6 +158,8 @@ def announce_period(announcements: Announcements, list_id: str, entry: Mapping[s
     rung = effective_rung(entry, policy_rung)
     if rung not in APPROVAL_OF_RUNG:
         return Result(None, BELOW_PREPARE, (list_id,), code=BELOW_PREPARE_CODE)
+    if entry.get("workingDocument") == "story":
+        return _story_period(announcements, list_id, entry, scheduled_time, history=history, rung=rung, account_id=account_id, by=by, now=now, edit_settings=edit_settings)
     chosen = [candidate for candidate in candidates if qualifies(entry, candidate)[0]]
     empty = not chosen and not notes
     if empty and entry["emptyPeriod"] != "draft_only":
@@ -175,6 +177,21 @@ def announce_period(announcements: Announcements, list_id: str, entry: Mapping[s
     cancelled = carry_forward(announcements, history, key, scheduled_time, by=by, now=now)
     if outcome and outcome.created:
         return Result(outcome, DRAFT_WAITING if empty else "decided", (list_id,), cancelled)
+    return Result(outcome, "already decided for this period", (list_id,), cancelled, ALREADY_DECIDED_CODE)
+
+
+def _story_period(announcements: Announcements, list_id: str, entry: Mapping[str, Any], scheduled_time: str, *, history: History, rung: str, account_id: str, by: str,
+                  now: str | None, edit_settings: Any) -> Result:
+    """The tick of a list whose working document is a Story: the period's issue Story is made when the period begins and sits on the board all period, whether or not anything has
+    qualified yet. The Delivery's words are the Story's (``story_issue.make_issue``), and the assembler fills the Story as Stories qualify."""
+    from .story_issue import make_issue
+
+    now = now or records.now_iso()
+    key = records.roundup_key(list_id, local_period(entry, scheduled_time))
+    outcome, _delivery, _lineage = make_issue(announcements, entry, key, rung, scheduled_time, list_id=list_id, account_id=account_id, by=by, now=now, trigger="schedule", edit_settings=edit_settings)
+    cancelled = carry_forward(announcements, history, key, scheduled_time, by=by, now=now)
+    if outcome.created:
+        return Result(outcome, "decided", (list_id,), cancelled)
     return Result(outcome, "already decided for this period", (list_id,), cancelled, ALREADY_DECIDED_CODE)
 
 

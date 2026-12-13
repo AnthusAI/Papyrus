@@ -32,6 +32,7 @@ STORY_WRITE_OPERATIONS = {
     "papyrus_link_concepts": "stories_link_concepts",
     "papyrus_record_editor_review": "stories_record_review",
     "papyrus_check_story_version": "stories_check_version",
+    "papyrus_complete_story_step": "stories_complete_step",
     "papyrus_open_story_assignment": "stories_open_assignment",
     "papyrus_record_story_research": "stories_record_research",
     "papyrus_save_story_outline": "stories_save_version",
@@ -39,6 +40,10 @@ STORY_WRITE_OPERATIONS = {
     "papyrus_localize_story": "translations_save",
     "papyrus_curate_reference": "references_curate",
     "papyrus_suggest_story_rating": "ratings_suggest",
+    "papyrus_story_picture_guidance": "image_profile_resolve",
+    "papyrus_find_story_pictures": "image_search",
+    "papyrus_generate_story_picture": "image_generate",
+    "papyrus_choose_story_picture": "image_apply",
 }
 #: The stage move a tool makes when it is given a stage: asked in addition to its own operation.
 STORY_STAGE_OPERATION = "stories_set_stage"
@@ -48,6 +53,7 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "papyrus_editorial_context": "reads the editorial guidance",
     "papyrus_fetch_pdf_text": "reads a PDF",
     "papyrus_rate_items": "the rating agent asks the gate for ratings_suggest itself",
+    "papyrus_assign_section": "the section agent asks the gate for references_section_assign itself, and writes a Reference's Section, not a Story",
     "papyrus_review_deadline": "writes a review request's deadline, not a Story",
     "papyrus_deliver_due": "writes a Delivery's due time, not a Story",
     "papyrus_announce_story": "the announce run asks the gate for its own operations",
@@ -57,6 +63,7 @@ TOOLS_THAT_DO_NOT_WRITE_STORIES = {
     "papyrus_search_concepts": "reads",
     "papyrus_story_version": "reads",
     "papyrus_story_versions": "reads",
+    "papyrus_check_story_lenses": "reads",
     "papyrus_stories_citing_source": "reads",
     "papyrus_story_citation_worklist": "reads",
     "papyrus_editor_review_inputs": "reads",
@@ -159,6 +166,16 @@ def papyrus_rate_items(story: str = "", change: str = "", what: str = "", stage:
     from papyrus_content.rating_agent import rate_items
 
     return rate_items(wake={"story": story, "change": change, "what": what, "stage": stage, "subjectKind": subject_kind, "subjectId": subject_id})
+
+
+def papyrus_assign_section(change: str = "", what: str = "", subject_kind: str = "", subject_id: str = "") -> dict:
+    """One wake's Section work, for a Reference that was accepted (change accepted, subject Reference). Decide its Section once with the site cyclotron's section
+    selector and, only at a rung the site's policy allows and when the confidence is at or above the threshold learned from the site's approved Section proof, set
+    it. Never changes a Section a person set or cleared. Returns the Reference, the Section or the reason none was set, the calibration and the gate's answers."""
+
+    from papyrus_content.section_on_accept import assign_section
+
+    return assign_section(wake={"change": change, "what": what, "subjectKind": subject_kind, "subjectId": subject_id})
 
 
 def papyrus_review_deadline(review_request_id: str, due_at: str) -> dict:
@@ -590,6 +607,34 @@ def papyrus_record_editor_review(story: str, version: str, review: dict, model: 
                          at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
 
 
+def papyrus_check_story_lenses(story: str, lens: str = "") -> dict:
+    """Read only. Run the checks of the four review lenses (people, agents, search, social) that code can run on the Story's current version, without the
+    network. Returns each finding with its lens step, state and message, the counts, and the problems that must be fixed before a lens step can close as done.
+    Leave lens empty for all four."""
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.lens_evidence import blockers, load_site, run_checks, story_from_row, summarize
+    from papyrus_content.story_reporting import current_story_version
+
+    client, _ = create_authoring_client()
+    row = story_from_row(current_story_version(client, story))
+    findings = run_checks(row, load_site(None), lens=lens or None, fetch_image=None)
+    return {"story": story, "versionId": row.version_id, "findings": findings, "counts": summarize(findings), "problems": [f"{f['step']}: {f['check']}: {f['message']}" for f in blockers(findings)]}
+
+
+def papyrus_complete_story_step(story: str, step: str, note: str, author_label: str) -> dict:
+    """Mark one step of the Story's checklist done, as this agent, with the findings note the step needs (what you checked and found, what you linked and left
+    out). The checklist's own rules apply: the review of readers (review_people) is closed only by a person, a step the records prove (fact check, illustration,
+    rating) is closed by its records and never by hand, and an agent never skips, marks not applicable or reopens a step. A refused change is raised."""
+
+    _ask_the_gate("papyrus_complete_story_step")
+
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_checklist import ACTOR_AGENT, set_step
+
+    client, _ = create_authoring_client()
+    row = set_step(client, story, step, "done", actor={"kind": ACTOR_AGENT, "label": author_label}, note=note)
+    return {"story": story, "step": step, "state": row["state"]}
 def papyrus_stories_citing_source(reference: str) -> list[dict]:
     """Read only. The Stories already linked to a Reference (its id or lineage id), each with the role it links it by (consulted, cited, based_on). Use it before
     making a Story from a source: a decision that already has a Story is updated, not made again. An empty list means no Story is linked to it."""
@@ -789,3 +834,116 @@ def papyrus_suggest_story_rating(story: str, stars: int, author_label: str) -> d
         raise ValueError(str(error)) from error
     return {"lineageId": current.get("lineageId") or story, "stars": int(stars), "candidate": bool(suggestion.get("candidate")), "suggestedBy": by,
             "run": run.run_id if run else None}
+
+
+# --- Illustration (PPY-579260): the picture toolchain as tools, over the same operation handlers the image-service door and the CLI run (papyrus_content.images) ---------------------
+
+#: What the choose tool also asks the gate for, besides its own image_apply: it brings a picture in as a candidate (from an address) and records the pick.
+_CHOOSE_ALSO_ASKS = ("image_candidate_add", "image_select", "image_profile_resolve")
+#: Candidate origins that are the site's own work and carry no outside licence.
+_OWN_ORIGINS = ("generated", "figure")
+
+
+def _picture_target(story: str) -> dict:
+    return {"kind": "story", "lineageId": story}
+
+
+def _run_image_operation(name: str, arguments: dict, author_label: str) -> dict:
+    """Run one operation of the image table as this agent, through the one executor every front end uses. The gate was asked by the caller; a refusal of the operation itself is raised."""
+    from papyrus_content.images.handlers import Caller, execute
+
+    answer = execute(name, arguments, Caller(kind="agent", subject=author_label, through="tactus"))
+    if not answer["ok"]:
+        error = answer["error"]
+        raise ValueError(f"{name} was refused ({error['code']}): {error['message']} {json.dumps(error.get('details') or {})}")
+    return answer["result"]
+
+
+def papyrus_story_picture_guidance(story: str, use: str = "cover", image_type: str = "") -> dict:
+    """Read only. What to follow before making or choosing a Story's picture: the style that applies to this Story and use (the image types its profile allows, the rules
+    and the constraints) and, when the site has a design system, its figure guide (what `papyrus figures design show --guide` prints). Read it first; pick an image type from availableTypes."""
+
+    _ask_the_gate("papyrus_story_picture_guidance")
+
+    style = _run_image_operation("image_profile_resolve", {"target": _picture_target(story), "use": use, **({"imageType": image_type} if image_type else {})}, "illustration agent")
+    from papyrus_content.figures import records
+    from papyrus_content.figures.design_system_cli import describe_stored, read_stored
+    from papyrus_content.graphql_authoring import create_authoring_client
+
+    client, _ = create_authoring_client()
+    stored = read_stored(records.open_records(client), None)
+    return {"story": story, "style": style, "designSystem": describe_stored(stored, guide=True) if stored is not None else None}
+
+
+def papyrus_find_story_pictures(story: str, query: str = "", image_type: str = "", use: str = "cover", source: str = "", cursor: str = "") -> dict:
+    """Read only. Find stock pictures for a Story, four at a time (empty query: worked out from the Story). Each has its creator and licence; a picture without both cannot be
+    chosen. Choose one with papyrus_choose_story_picture, giving its imageUrl as image_url with its creator as credit and its licence name as licence."""
+
+    _ask_the_gate("papyrus_find_story_pictures")
+
+    arguments = {"target": _picture_target(story), "use": use, "query": query, "imageType": image_type, "source": source, "cursor": cursor}
+    return _run_image_operation("image_search", {key: value for key, value in arguments.items() if value not in ("", None)}, "illustration agent")
+
+
+def papyrus_generate_story_picture(story: str, brief: str, author_label: str, image_type: str = "", use: str = "cover") -> dict:
+    """Make one picture for a Story from a brief, in the publication's style, when the site's image generation is configured and approved for spending (spend ledger, ceilings and
+    the site's models are the service's; a refusal is raised). The brief says what the picture shows, never the style. Returns the round and candidate ids; a generated picture may
+    arrive later: choose it with papyrus_choose_story_picture once its status is ready."""
+
+    _ask_the_gate("papyrus_generate_story_picture")
+
+    arguments = {"target": _picture_target(story), "use": use, "brief": brief, **({"imageType": image_type} if image_type else {})}
+    return _run_image_operation("image_generate", arguments, author_label)
+
+
+def papyrus_choose_story_picture(story: str, alt: str, author_label: str, candidate: str = "", image_url: str = "", credit: str = "", licence: str = "", source_url: str = "",
+                                 image_type: str = "", use: str = "cover", reason: str = "") -> dict:
+    """Put a picture on a Story as its cover (a draft version; this tool never publishes, and no person has reviewed it yet). The site's imageReview setting decides what that means:
+    after_the_fact, the cover does not hold the Story back and a person looks later; before_publish, the Story cannot publish until a person has looked at it (the result says which). Give either candidate (a generated or already brought-in
+    candidate id) or image_url (a stock picture's address, which is brought in as a candidate first). A picture from outside needs its credit AND its licence: with either missing
+    nothing is changed. alt is written by someone who saw the picture: it describes what it shows and never repeats the brief."""
+
+    _ask_the_gate("papyrus_choose_story_picture")
+
+    from papyrus_content.agent_gate.story_write_gate import ask_before_writing
+    from papyrus_content.graphql_authoring import create_authoring_client
+    from papyrus_content.story_reporting import current_story_version
+
+    if bool(candidate) == bool(image_url):
+        raise ValueError("Give exactly one of candidate and image_url.")
+    for operation in _CHOOSE_ALSO_ASKS:
+        ask_before_writing(operation)
+
+    kind_and_use = {"target": _picture_target(story), "use": use}
+    typed = {"imageType": image_type} if image_type else {}
+    if image_url:
+        problem = _licence_problem(credit, licence)
+        if problem:
+            raise ValueError(f"{problem} Nothing was changed.")
+        added = _run_image_operation("image_candidate_add", {"target": _picture_target(story), "url": image_url, "credit": credit, "licence": licence,
+                                                              **({"sourceUrl": source_url} if source_url else {}), **({"imageType": image_type} if image_type else {})}, author_label)
+        candidate = added["candidateId"]
+    else:
+        record = _run_image_operation("image_candidate_get", {"candidateId": candidate}, author_label)["candidate"]
+        provenance = record.get("provenance") or {}
+        if record.get("origin") not in _OWN_ORIGINS and not provenance.get("ours"):
+            problem = _licence_problem(provenance.get("credit") or "", provenance.get("licence") or "")
+            if problem:
+                raise ValueError(f"{problem} Nothing was changed.")
+        typed = typed or ({"imageType": record["imageType"]} if record.get("imageType") else {})
+
+    _run_image_operation("image_select", {"candidateId": candidate, "reason": reason or f"Chosen as the {use} by {author_label}."}, author_label)
+    client, _ = create_authoring_client()
+    guard = current_story_version(client, story)["id"]
+    applied = _run_image_operation("image_apply", {"candidateId": candidate, **kind_and_use, **typed, "alt": alt, "expectedCurrentVersionId": guard}, author_label)
+    review = _run_image_operation("image_profile_resolve", {"target": _picture_target(story), "use": use, **typed}, author_label)["imageReview"]
+    return {"story": story, "candidate": candidate, "reviewStatus": applied["reviewStatus"], "savedVersion": applied["savedVersion"], "imageType": applied.get("imageType", ""),
+            "imageReview": review, "publishBlocked": review == "before_publish",
+            "next": ("The site reviews pictures after the fact: the cover does not hold the Story back, and a person looks at it later." if review == "after_the_fact"
+                     else "The site reviews pictures before publishing: this agent's cover is a draft, and the Story cannot publish until a person looks at it and applies it again with reviewed.")}
+
+
+def _licence_problem(credit: str, licence: str) -> str:
+    """Why a picture from outside may not be put on a Story: it needs who made it and the licence it may be used under. Empty when it has both."""
+    missing = [name for name, value in (("credit", credit), ("licence", licence)) if not (value or "").strip()]
+    return f"A picture from outside needs its {' and '.join(missing)} before it is applied; never apply an image without a licence." if missing else ""

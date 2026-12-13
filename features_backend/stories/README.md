@@ -15,6 +15,7 @@ This group covers what a Story is, what types it can have, and how it is created
 - [A Story's deck is always the dek of its front matter](item-deck.feature)
 - [A Story based on a Reference is linked to it and written in our own words](story-from-reference.feature)
 - [A source that already has a Story is not given a second one](story-from-source-dedupe.feature)
+- [An operator links Stories to their References in bulk, with the declared provenance](story-references-link-in-bulk.feature)
 - [A Story made with a Reference keeps the link and says when it could not be made](story-create-with-assignment.feature)
 - [An editor deletes an unpublished Story with a record of why](story-delete.feature)
 
@@ -33,6 +34,7 @@ One ordered list of steps and one stored checklist per Story record what was don
 Editors and agents reach Stories through one command grammar, and the lists match what the board shows.
 
 - [The stories group on the unified grammar](stories-grammar.feature)
+- [A Story told in several languages is one row in the Stories list](story-list-language-groups.feature)
 - [The remaining stories commands run on the unified grammar](stories-operator-verbs.feature)
 - [stories list lists the same Stories the board shows](stories-list-board-parity.feature)
 - [A Story keeps its star rating through every new version](story-stars.feature)
@@ -78,6 +80,8 @@ Code proves what it can and agents or people judge the rest.
 - [The copy-edit gate fixes only what is mechanical](copy-edit-gate.feature)
 - [Everything a model writes from sources is fact checked in layers](fact-check.feature)
 - [Every citation is checked before a Story publishes](story-fact-check.feature)
+- [The fact-check reads the citations a Story really makes](story-citation-components.feature)
+- [An agent closes the checklist steps it did, under the checklist's own rules](agent-completes-checklist-steps.feature)
 - [A Story a run makes from a finding closes direction, research and outline by their records](story-real-steps.feature)
 - [check-lenses reports what code can check for the four audiences](lens-check.feature)
 
@@ -120,6 +124,7 @@ Publishing makes a draft readable to guests, reports each stage, and can happen 
 - [Publishing reports each stage on its own](publish-stages.feature)
 - [Publishing several versions builds their pages once](publish-batch.feature)
 - [Publishing a new version replaces the pictures of the one it supersedes](publish-prunes-unstamped-media.feature)
+- [A new Item version is created with its language](item-create-keeps-language.feature)
 - [The item-pages pass is done in parts](item-pages-in-parts.feature)
 - [A Story goes live at the time an editor chose](scheduled-publishing.feature)
 - [The command line and agents schedule Stories and read the schedule](scheduled-publishing-cli.feature)
@@ -137,3 +142,11 @@ Editors can trace every change to a Story and its source, while readers see only
 - [A newsroom reads one Story's private editing history](spime-event-pages.feature)
 - [An editor suppresses earlier comparisons after a correction](spime-suppression.feature)
 - [A reader can follow a correction after the old comparison is withdrawn](spime-correction-journey.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A review done for one version stays done when a later version changes only pictures](story-done-carry.feature)
+<!-- /generated:chapter-features -->

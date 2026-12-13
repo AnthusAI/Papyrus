@@ -1,0 +1,15 @@
+# Reading the day's story leads (PPY-92e946, epic PPY-439a1a). Fields: hints/select.py, docs/agent-guidance.md.
+
+- id: ideas.leads.list-to-show
+  after: [ideas leads list]
+  when: leads_listed
+  kind: recommended
+  command: "papyrus ideas leads show {lead}"
+  why: "Read the first lead's References and the idea that covers it."
+
+- id: ideas.leads.empty-curation
+  after: [ideas leads list]
+  when: no_leads_found
+  kind: related
+  command: "papyrus references list --status pending"
+  why: "No lead was found: signals come from accepted References and conversations, so review the pending ones."

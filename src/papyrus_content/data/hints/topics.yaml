@@ -1,0 +1,17 @@
+# Reading a topic (PPY-1d205c, epic PPY-439a1a). Fields: hints/select.py, docs/agent-guidance.md.
+
+- id: topics.uncovered.file-idea
+  after: [topics show]
+  when: uncovered_topic_shown
+  kind: recommended
+  command: "papyrus stories create --reference {reference}"
+  needs: {"--title": "a working title for the idea"}
+  why: "No Story is linked to this topic: file an idea from its first Reference."
+
+- id: topics.evidence.link-story
+  after: [topics show]
+  when: topic_has_new_evidence
+  kind: recommended
+  command: "papyrus stories references link {story} --reference {reference}"
+  needs: {"--role": "consulted, cited or based_on"}
+  why: "A Reference arrived after this Story's last version: link it as evidence."

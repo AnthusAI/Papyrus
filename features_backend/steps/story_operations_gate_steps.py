@@ -102,7 +102,7 @@ def every_operation_in_table(context):
 
 @then('the operations that write a Story need the rung "{rung}" and the check of a version is a read from "observe"')
 def rungs_are_right(context, rung):
-    for name in {*tactus_tools.STORY_WRITE_OPERATIONS.values(), tactus_tools.STORY_STAGE_OPERATION} - {"translations_save", "stories_check_version", "references_curate", "ratings_suggest"}:
+    for name in {*tactus_tools.STORY_WRITE_OPERATIONS.values(), tactus_tools.STORY_STAGE_OPERATION} - {"translations_save", "stories_check_version", "references_curate", "ratings_suggest", "image_profile_resolve", "image_search"}:
         assert BY_NAME[name].agent_rung == rung, name
     assert BY_NAME["references_curate"].agent_rung == "propose"
     assert BY_NAME["ratings_suggest"].agent_rung == "propose"

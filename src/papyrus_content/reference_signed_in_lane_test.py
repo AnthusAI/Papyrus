@@ -98,8 +98,18 @@ def test_a_tenant_site_that_does_not_declare_still_refuses_references(monkeypatc
         staff._reference_scope()
 
 
-def test_the_iam_lane_never_reads_a_signed_in_sites_declaration(monkeypatch):
-    monkeypatch.setattr(env, "site_single_publication", lambda endpoint=None: pytest.fail("the IAM lane must not ask the signed-in site"))
+def test_the_iam_lane_takes_the_named_sites_declaration_but_never_decides_as_a_signed_in_person(monkeypatch):
+    # The declaration is the site's own public file; the site selection answers it for the site the operator named (`--site`, PAPYRUS_SITE) and False when none is named.
+    asked = []
+    monkeypatch.setattr(env, "site_single_publication", lambda endpoint=None: asked.append(endpoint) or True)
+    monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
+    staff = grammar_cli._staff(TenantClient(), VERB)
+    assert staff.single_publication is True and asked == [TenantClient.endpoint]
+    assert staff.decides_as_signed_in_person is False
+
+
+def test_the_iam_lane_without_a_named_site_declares_nothing(monkeypatch):
+    monkeypatch.setattr(env, "site_single_publication", lambda endpoint=None: False)
     monkeypatch.setenv("PAPYRUS_GRAPHQL_AUTH", "iam")
     staff = grammar_cli._staff(TenantClient(), VERB)
     assert staff.single_publication is False and staff.decides_as_signed_in_person is False

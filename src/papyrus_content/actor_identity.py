@@ -61,3 +61,13 @@ def credential_is_person(claims: Mapping[str, object], environ: Mapping[str, str
     """True only when the token was issued to a person-only app client. No configured client means no credential is a person's: the rule fails closed."""
     issued_to = {str(claims.get(name)) for name in ("aud", "client_id") if claims.get(name)}
     return bool(issued_to & person_client_ids(environ))
+
+
+def credential_is_signed_in_cli(identity: Mapping[str, object], environ: Mapping[str, str] | None = None) -> bool:
+    """True when the token is a signed-in person's own command-line session: issued to the site's separate CLI app client (``CURATION_CLI_CLIENT_ID``), which
+    ``curation_caller.classify_caller`` tells apart from the console's client and from the MCP agents' client. A site that gave the CLI no client of its own has none
+    to name, and one whose CLI and MCP clients are the same cannot tell them apart: both fail closed. The token alone cannot say a person is at the keyboard (an agent
+    can work inside the same session), so the command line also declares ``actorKind`` from ``actor_kind()`` and the function admits only a positive ``person``."""
+    from .curation_caller import classify_caller
+
+    return classify_caller(identity, os.environ if environ is None else environ).lane == "cli-session"

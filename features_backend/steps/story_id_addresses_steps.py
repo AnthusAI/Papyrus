@@ -712,7 +712,7 @@ def step_reported_address(context, slug, url):
     assert found == url, found
 
 
-# the newsletter roundup and the X announcement read the address from the site's sitemap, as the functions do
+# the newsletter roundup and the X announcement take the address from the site's URL settings, as the functions do; the sitemap only serves the link guard
 
 
 def _sitemap_reader(context):
@@ -733,15 +733,14 @@ def _fresh_sitemap_cache() -> None:
     public_paths._cache.clear()
 
 
-@when("the roundup is drafted from the site's sitemap")
+@when("the roundup is drafted from the site's URL settings")
 def step_roundup(context):
     from types import SimpleNamespace
 
     from papyrus_content.newsletter.roundup import draft_body
     from papyrus_content.newsletter.selection import Candidate, Selection
 
-    _fresh_sitemap_cache()
-    settings = SimpleNamespace(site_origin=ORIGIN, item_url_style="directory", floor_stars=None, sitemap_reader=_sitemap_reader(context))
+    settings = SimpleNamespace(site_origin=ORIGIN, floor_stars=None, addresses=SiteAddresses.from_urls(_site(context).urls))
     rows = [_published_row(context, slug) for slug in ("the-sound",)]
     selection = Selection(included={None: [Candidate(row, 0, 0.0, 0.0) for row in rows]}, left_out=[])
     context.roundup = draft_body(settings, selection)

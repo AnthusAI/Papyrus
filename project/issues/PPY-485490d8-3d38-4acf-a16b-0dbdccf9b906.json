@@ -12,9 +12,17 @@
     "distinctive"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ff64f419-8fba-453b-a5ad-6669ef500c9e",
+      "author": "home",
+      "text": "Covered by the same change: a version with unchanged text keeps done text-review steps closed (carried from the version they were done for); the fact-check record is inherited by a new version and tied to the text digest already.",
+      "created_at": "2026-12-12T18:04:19.172409Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T15:15:26.798837Z",
-  "updated_at": "2026-12-10T15:15:26.798877Z",
+  "updated_at": "2026-12-12T18:04:19.172700Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

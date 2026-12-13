@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "5cb6e2d9-1b11-4022-96c3-7aae928ab90e",
+  "issue_id": "PPY-e7b8258b-f14f-4847-8130-8d3a5e08409e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T11:45:20.661Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Inventory every stored OpenAI key and who reads it",
+    "description": "List each key (SSM, Secrets Manager, .env, CI secrets, Cyclotron), the workloads and IAM roles that read it, the OpenAI project it belongs to, and its expiry. Output into this ticket.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-c6235408-3ec8-4501-b257-1516db102f17",
+    "labels": []
+  }
+}

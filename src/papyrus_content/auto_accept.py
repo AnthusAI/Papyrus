@@ -1,15 +1,23 @@
-"""Automatic acceptance of confident, unvoted References: on by default per publication (``autoAccept: {"enabled": false}`` turns it off), learned from the editors' own votes, audited and reversible.
+"""Automatic acceptance of confident, unvoted References: on by default per publication (``autoAccept: {"enabled": false}`` turns it off), a sliding scale moved by the editors' own votes, audited and reversible.
 
 A monitor delivers each Reference as ``pending`` with the Cyclotron's verdict (the ``relevance_decision_is`` relation: label and confidence).
 Editors Accept or Reject. This pass accepts a pending Reference on its own when all three hold:
 
 * **Positive verdict.** The Cyclotron's current verdict is the publication's positive label.
-* **Confident enough, learned per publication.** The threshold ``t`` is the smallest verdict confidence for which, among References an editor
-  voted on whose verdict was positive and at least ``t`` sure, the Wilson 95% lower bound of the share the editor accepted is at least the
-  target precision (a policy setting, default 0.9). With too few votes, or votes that disagree too much, no ``t`` qualifies and nothing is
-  accepted; the reason is recorded.
+* **Confident enough: a bar on a sliding scale of how much the editors have curated.** The bar is a schedule, not a verdict on agreement. With no editor
+  votes on the publication's positive verdicts it is ``startBar`` (default 0.98). Each human vote (accepted or rejected, it counts the same) slides it
+  down, smoothly and never back up: ``bar = floorBar + (startBar - floorBar) * 0.5 ** (votes / halfLifeVotes)``, the gap to ``floorBar`` halving every
+  ``halfLifeVotes`` votes. Rejections never raise it; they are how the Cyclotron gets more accurate (they go back to it as labels). Every site uses this rule;
+  per site only ``startBar``, ``floorBar`` and ``halfLifeVotes`` are configured.
 * **Nobody voted in the time editors normally take, learned per publication.** The delay is the ``q``-quantile (a policy setting, default 0.9)
-  of the time from delivery (``createdAt``) to a human vote, over the publication's human votes. Without any, nothing is accepted.
+  of the time from the moment a Reference first became visible in the curation queue (``queue_arrival``) to a human vote, over the publication's human
+  votes; a candidate has waited when ``now - queue_arrival`` reaches it. Not from ``createdAt``: a backlog curated late would stretch the wait to days.
+  Without any vote there is no learned wait: it is zero. A Reference with no recorded queue arrival is counted (``withoutQueueArrival`` for a pending one,
+  ``votesWithoutQueueArrival`` for a vote), never measured from ``createdAt``, and is not a candidate.
+
+* **Arrived after the sliding scale went live on the site.** The first run for a publication records when it started (``since``, one durable row in the
+  monitoring table, written once by compare-and-set, never moved). Only References created at or after it are candidates; the pending pile that predates it
+  is left to editors (or a bulk accept) and counted in the receipt as ``olderPending``. A dry run reports the ``since`` the first real run would record and writes nothing.
 
 Nothing here is a fixed cap or window. The write is the same record shape an editor's accept leaves, except that ``curationStatusUpdatedBy`` is
 ``auto:cyclotron`` (not a person, so the router never sends it to the Cyclotron as an editor's label) and a vote whose
@@ -28,20 +36,23 @@ from typing import Any
 from .tenant_knowledge_keys import REFERENCE_REVIEWED_FEED_KEY, global_key
 from .batched_reads import chunks, current_relations_of_many
 from . import request_meter
+from .auto_accept_status import bar_for as status_bar_for, status_row_fields, status_sk
+from .reference_prediction_queue import has_real_prediction
 from .ideas.digest import parse_time, relations_of, relevance_of
-from .reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch
-from .reference_vote import CYCLOTRON, RULE, RULE_ACTOR, vote_fields
+from .reference_feed_keys import feed_state_key, medium_key_patch, public_key_patch, topic_scope_patch
+from .reference_vote import AUTO_ACTOR, CYCLOTRON, LINKED_ACTOR, RULE, RULE_ACTOR, is_person_vote, tally_votes, vote_fields
 
-AUTO_ACTOR = "auto:cyclotron"
 RULE_ACTOR_KIND = RULE
 ACTOR_LABEL = "Cyclotron (automatic)"
 RULE_ACTOR_LABEL = "Monitor rule (automatic)"
 CYCLOTRON_CURATION_ACTOR_KIND = CYCLOTRON
-DEFAULT_PRECISION = 0.9
+DEFAULT_PRECISION = 0.9   # used by the other Wilson-bound calibrations (suggestions, auto section, duplicate cut, agent evidence); not by automatic acceptance
+DEFAULT_START_BAR = 0.98   # the bar with no editor votes
+DEFAULT_FLOOR_BAR = 0.85   # the bar of a fully curated site, approached as votes accumulate
+DEFAULT_HALF_LIFE_VOTES = 75.0   # the gap between the bar and the floor halves every this many human votes
 DEFAULT_LATENCY_QUANTILE = 0.9
 WILSON_Z = 1.96   # two-sided 95%
-POLICY_KEYS = ("enabled", "precision", "latencyQuantile")
-LINKED_ACTOR = "auto:linked"   # a Reference a person linked to a Story, concept or another Reference (linked_reference_acceptance.py)
+POLICY_KEYS = ("enabled", "latencyQuantile", "startBar", "floorBar", "halfLifeVotes")
 
 
 def is_auto_actor(actor: Any) -> bool:
@@ -50,22 +61,29 @@ def is_auto_actor(actor: Any) -> bool:
 
 def validate_auto_accept(publication_id: str, raw: Any) -> dict[str, Any] | None:
     """The normalized ``autoAccept`` policy of a router publication. Absent means ON with the defaults; ``{"enabled": false}`` turns it off."""
+    defaults = {"enabled": True, "latencyQuantile": DEFAULT_LATENCY_QUANTILE, "startBar": DEFAULT_START_BAR, "floorBar": DEFAULT_FLOOR_BAR,
+                "halfLifeVotes": DEFAULT_HALF_LIFE_VOTES}
     if raw is None:
-        return {"enabled": True, "precision": DEFAULT_PRECISION, "latencyQuantile": DEFAULT_LATENCY_QUANTILE}
+        return defaults
     if not isinstance(raw, dict):
         raise ValueError(f"router publication {publication_id} has an invalid autoAccept (an object is needed)")
     unknown = sorted(set(raw) - set(POLICY_KEYS))
     if unknown:
         raise ValueError(f"router publication {publication_id} autoAccept has unknown keys: {', '.join(unknown)}")
-    enabled = raw.get("enabled", True)
-    if not isinstance(enabled, bool):
+    policy = {**defaults, **raw}
+    if not isinstance(policy["enabled"], bool):
         raise ValueError(f"router publication {publication_id} autoAccept.enabled must be true or false")
-    precision = raw.get("precision", DEFAULT_PRECISION)
-    quantile = raw.get("latencyQuantile", DEFAULT_LATENCY_QUANTILE)
-    for name, value, low, high in (("precision", precision, 0.0, 1.0), ("latencyQuantile", quantile, 0.0, 1.0)):
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not low < value < high:
+    for name in ("latencyQuantile", "startBar", "floorBar"):
+        value = policy[name]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 < value < 1:
             raise ValueError(f"router publication {publication_id} autoAccept.{name} must be a number above 0 and below 1")
-    return {"enabled": enabled, "precision": float(precision), "latencyQuantile": float(quantile)}
+    value = policy["halfLifeVotes"]
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        raise ValueError(f"router publication {publication_id} autoAccept.halfLifeVotes must be a number above 0")
+    if policy["floorBar"] > policy["startBar"]:
+        raise ValueError(f"router publication {publication_id} autoAccept.floorBar must not be above startBar")
+    return {"enabled": policy["enabled"], "latencyQuantile": float(policy["latencyQuantile"]), "startBar": float(policy["startBar"]),
+            "floorBar": float(policy["floorBar"]), "halfLifeVotes": float(policy["halfLifeVotes"])}
 
 
 # --- what is learned -----------------------------------------------------------------------------------------------------------
@@ -113,6 +131,13 @@ def learn_threshold(votes: Sequence[tuple[float, bool]], precision: float) -> di
             "reason": f"no confidence reaches the target precision {precision:.0%}: {total} editor votes on positive verdicts, best 95% lower bound {best:.1%}"}
 
 
+def bar_for(votes: int, *, start_bar: float = DEFAULT_START_BAR, floor_bar: float = DEFAULT_FLOOR_BAR, half_life_votes: float = DEFAULT_HALF_LIFE_VOTES) -> float:
+    """The confidence bar after ``votes`` human votes: ``startBar`` with none, sliding down to ``floorBar``, the gap halving every ``half_life_votes``.
+
+    It depends only on how many votes there are, never on whether they accepted or rejected, so it never rises."""
+    return status_bar_for(votes, start_bar=start_bar, floor_bar=floor_bar, half_life_votes=half_life_votes)   # one formula, shared with what the status row tells a person
+
+
 def quantile(values: Sequence[float], q: float) -> float | None:
     """The nearest-rank ``q``-quantile (the smallest value at least ``q`` of the values are at or below), None without values."""
     if not values:
@@ -151,17 +176,24 @@ def current_references(client: Any, corpus_id: str, status: str) -> list[dict[st
     return [row for row in rows if row and row.get("versionState", "current") == "current"]
 
 
-def age_seconds(start: Any, end: datetime) -> float | None:
-    moment = parse_time(str(start or ""))
-    return None if moment is None else (end - moment).total_seconds()
+def queue_arrival(row: Mapping[str, Any]) -> datetime | None:
+    """When a Reference first became visible in the curation queue: ``predictionDecidedAt``, written once with the first real prediction
+    (``reference_feed_keys.original_prediction_fields``) and never moved. A Reference with no prediction is hidden from the queue, so it has no arrival (None)."""
+    if not has_real_prediction(dict(row)):
+        return None
+    return parse_time(str(row.get("predictionDecidedAt") or ""))
 
 
-def reason_text(*, confidence: float, learned: Mapping[str, Any], precision: float, delay_seconds: float, quantile_: float) -> str:
-    days = delay_seconds / 86400
-    wait = f"{days:.1f} days" if days >= 1 else f"{delay_seconds / 3600:.1f} hours"
-    return (f"Accepted automatically by the Cyclotron: it was {confidence:.1%} sure this is relevant, at or above the {learned['threshold']:.1%} "
-            f"learned from {learned['votes']} editor votes (estimated accept rate {learned['rate']:.1%}, 95% lower bound {learned['lowerBound']:.1%}, "
-            f"target {precision:.0%}), and nobody voted within {wait}, the {quantile_:.0%} quantile of how long editors take. An editor can still Reject it.")
+def reason_text(*, confidence: float, bar: float, votes: int, policy: Mapping[str, Any], delay_seconds: float | None) -> str:
+    if delay_seconds is None:
+        wait = "No editor has voted yet, so there is no wait to learn."
+    else:
+        days = delay_seconds / 86400
+        span = f"{days:.1f} days" if days >= 1 else f"{delay_seconds / 3600:.1f} hours"
+        wait = f"Nobody voted within {span}, the {policy['latencyQuantile']:.0%} quantile of how long editors take."
+    return (f"Accepted automatically by the Cyclotron: it was {confidence:.1%} sure this is relevant, at or above the bar of {bar:.1%}. "
+            f"The bar starts at {policy['startBar']:.1%} and slides toward {policy['floorBar']:.1%} as editors curate (halving the gap every "
+            f"{policy['halfLifeVotes']:g} votes); editors have cast {votes} votes on positive verdicts. {wait} An editor can still Reject it.")
 
 
 def record_summary_after_accepts(client: Any, corpus_id: str, accepted: int, *, reason: str) -> bool:
@@ -187,11 +219,10 @@ def record_summary_after_accepts(client: Any, corpus_id: str, accepted: int, *, 
 def accept_reference_automatically(client: Any, reference: Mapping[str, Any], *, reason: str, evidence: Mapping[str, Any], now: str,
                                    actor: str = AUTO_ACTOR, actor_kind: str | None = None) -> bool:
     """Accept one still-pending Reference, recording the vote on it. False when it is no longer pending or an editor touched it."""
-    from .monitoring_router import human_actor
     current = client.get_record("Reference", reference["id"])
     if not current or current.get("versionState") != "current" or current.get("curationStatus") != "pending":
         return False
-    if human_actor(str(current.get("curationStatusUpdatedBy") or "")):
+    if is_person_vote(current):
         return False
     recorded_actor_kind = actor_kind or (RULE_ACTOR_KIND if actor == RULE_ACTOR else CYCLOTRON_CURATION_ACTOR_KIND)
     # The vote is recorded on the Reference itself; Messages come only from people.
@@ -200,36 +231,78 @@ def accept_reference_automatically(client: Any, reference: Mapping[str, Any], *,
         "curationStatusUpdatedAt": now, "curationStatusUpdatedBy": actor, "curationStatusReason": reason,
         **vote_fields(recorded_actor_kind),
         "reviewedFeedKey": global_key(REFERENCE_REVIEWED_FEED_KEY), "feedStateKey": feed_state_key({**current, "curationStatus": "accepted"}),   # a vote moves it to the rated feed; its prediction stays
-        **medium_key_patch(current, curationStatus="accepted"), **public_key_patch(current, curationStatus="accepted"), "updatedAt": now})
+        **medium_key_patch(current, curationStatus="accepted"), **public_key_patch(current, curationStatus="accepted"), **topic_scope_patch(current, curationStatus="accepted"), "updatedAt": now})
     return True
 
 
+SINCE_SK_PREFIX = "STATE#autoAcceptSince#"
+
+
+class SinceRow:
+    """When a publication's sliding scale first ran: one row in the monitoring table, ``STATE#autoAcceptSince#<publicationId>``, written once and never moved."""
+
+    def __init__(self, store: Any, monitor_id: str):
+        self.store, self.monitor_id = store, monitor_id
+
+    def read(self, publication_id: str) -> str | None:
+        row = self.store.get_any(self.monitor_id, SINCE_SK_PREFIX + publication_id)
+        return str(row["since"]) if row and row.get("since") else None
+
+    def record(self, publication_id: str, moment: str) -> str:
+        """Records ``moment`` unless a row exists (compare-and-set); returns the ``since`` that stands."""
+        from .monitoring_cloud import pk
+        self.store.put_new(self.monitor_id, {"pk": pk(self.monitor_id), "sk": SINCE_SK_PREFIX + publication_id, "publicationId": publication_id, "since": moment})
+        return self.read(publication_id) or moment
+
+
+class StatusRow:
+    """A publication's latest auto-accept status for people: one row in the monitoring table, ``AUTOACCEPTSTATUS#<publicationId>``, overwritten by each real
+    pass (the Monitoring view and ``papyrus monitors list`` read it by key; see ``auto_accept_status.py``)."""
+
+    def __init__(self, store: Any, monitor_id: str):
+        self.store, self.monitor_id = store, monitor_id
+
+    def record(self, result: Mapping[str, Any], *, checked_at: str) -> None:
+        from .monitoring_cloud import pk
+        key = status_sk(result["publicationId"])
+        prior = self.store.get_any(self.monitor_id, key)
+        self.store.put_any(self.monitor_id, {"pk": pk(self.monitor_id), "sk": key, **status_row_fields(result, prior, checked_at=checked_at)})
+
+
 def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping[str, Any], *, now: datetime, dry_run: bool = False,
-                    out_of_time: Callable[[], bool] = lambda: False) -> dict[str, Any]:
+                    out_of_time: Callable[[], bool] = lambda: False, since_row: SinceRow | None = None,
+                    status_row: StatusRow | None = None) -> dict[str, Any]:
     """One pass over one publication. Returns the log record: what was learned, how many candidates, how many accepted, or why it skipped.
 
     ``publication`` needs ``publicationId``, ``corpusId`` and ``positiveLabel``; ``policy`` is a validated ``autoAccept`` block.
+    ``since_row`` keeps the moment the publication's sliding scale first ran; without it only a dry run is possible (a real run needs somewhere to record it).
     """
-    from .monitoring_router import human_actor
     now = now.astimezone(timezone.utc)
     moment = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
     result: dict[str, Any] = {"publicationId": publication["publicationId"], "status": "skipped", "dryRun": dry_run,
-                              "targetPrecision": policy["precision"], "latencyQuantile": policy["latencyQuantile"],
-                              "threshold": None, "precisionLowerBound": None, "estimatedPrecision": None, "votes": 0,
-                              "delaySeconds": None, "latencySamples": 0, "candidates": 0, "accepted": 0, "reason": None}
+                              "latencyQuantile": policy["latencyQuantile"], "startBar": policy["startBar"], "floorBar": policy["floorBar"],
+                              "halfLifeVotes": policy["halfLifeVotes"], "threshold": None, "votes": 0, "since": None, "sinceRecorded": False, "olderPending": 0,
+                              "delaySeconds": None, "latencySamples": 0, "votesWithoutQueueArrival": 0, "withoutQueueArrival": 0, "candidates": 0, "accepted": 0, "unclassifiedVotes": 0, "reason": None}
     corpus_id, positive_label = publication["corpusId"], publication["positiveLabel"]
-
-    voted = [row for status in ("accepted", "rejected") for row in current_references(client, corpus_id, status)
-             if human_actor(str(row.get("curationStatusUpdatedBy") or ""))]
-    latencies = [seconds for row in voted
-                 for seconds in [age_seconds(row.get("createdAt"), parse_time(str(row.get("curationStatusUpdatedAt") or "")) or now)
-                                 if row.get("curationStatusUpdatedAt") else None]
-                 if seconds is not None and seconds > 0]
-    delay = quantile(latencies, policy["latencyQuantile"])
-    result.update(latencySamples=len(latencies), delaySeconds=None if delay is None else round(delay))
-    if delay is None:
-        result["reason"] = "no editor vote latency yet"
+    if since_row is None and not dry_run:
+        result["reason"] = "no place to record when the sliding scale started: run it from the router (the CLI only dry-runs it)"
         return result
+    recorded = since_row.read(publication["publicationId"]) if since_row is not None else None
+    since = recorded or moment   # the first run starts the clock: what is pending now is not a candidate
+    result.update(since=since, sinceRecorded=recorded is not None)
+
+    voted, unclassified = tally_votes(row for status in ("accepted", "rejected") for row in current_references(client, corpus_id, status))
+    result["unclassifiedVotes"] = unclassified   # accepted or rejected with no recorded actor kind: left out of the votes, and shown, never hidden
+    latencies: list[float] = []
+    for row in voted:
+        arrival, voted_at = queue_arrival(row), parse_time(str(row.get("curationStatusUpdatedAt") or ""))
+        if arrival is None:
+            result["votesWithoutQueueArrival"] += 1   # shown, never measured from createdAt
+        elif voted_at is not None and (voted_at - arrival).total_seconds() > 0:
+            latencies.append((voted_at - arrival).total_seconds())
+    learned_delay = quantile(latencies, policy["latencyQuantile"])   # None without any editor vote: then there is no wait, so a site with no curation still accepts
+    delay = 0.0 if learned_delay is None else learned_delay
+    result.update(latencySamples=len(latencies), delaySeconds=None if learned_delay is None else round(learned_delay))
 
     votes: list[tuple[float, bool]] = []
     request_meter.add_units(len(voted))
@@ -242,16 +315,23 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
             verdict = verdict_from_relations(relations.get(str(row.get("lineageId")), []), positive_label)
             if verdict is not None and verdict.positive and verdict.confidence is not None:
                 votes.append((float(verdict.confidence), row.get("curationStatus") == "accepted"))
-    learned = learn_threshold(votes, policy["precision"])
-    result.update(votes=learned["votes"], threshold=learned["threshold"])
-    if learned["threshold"] is None:
-        result.update(reason=learned["reason"], precisionLowerBound=learned["bestLowerBound"])
-        return result
-    result.update(estimatedPrecision=round(learned["rate"], 4), precisionLowerBound=round(learned["lowerBound"], 4))
+    bar = bar_for(len(votes), start_bar=policy["startBar"], floor_bar=policy["floorBar"], half_life_votes=policy["halfLifeVotes"])
+    result.update(votes=len(votes), threshold=round(bar, 4))
+    if not votes:
+        left_out = f" ({unclassified} accepted or rejected with no recorded actor kind left out)" if unclassified else ""
+        result["reason"] = f"no editor votes on positive verdicts yet{left_out}: the bar is the start bar {bar:.1%}"
 
-    waiting = [row for row in current_references(client, corpus_id, "pending")
-               if not human_actor(str(row.get("curationStatusUpdatedBy") or ""))
-               and (age_seconds(row.get("createdAt"), now) or -1) >= delay]
+    since_moment = parse_time(since)
+    untouched = [row for row in current_references(client, corpus_id, "pending") if not is_person_vote(row)]
+    created = {id(row): parse_time(str(row.get("createdAt") or "")) for row in untouched}
+    arrived = [row for row in untouched if created[id(row)] is not None and since_moment is not None and created[id(row)] >= since_moment]
+    result["olderPending"] = len(untouched) - len(arrived)
+    visible = {id(row): queue_arrival(row) for row in arrived}
+    result["withoutQueueArrival"] = sum(1 for row in arrived if visible[id(row)] is None)   # no prediction yet, so not in the queue: not a candidate, and shown
+    waiting = [row for row in arrived if visible[id(row)] is not None and (now - visible[id(row)]).total_seconds() >= delay]
+    if not dry_run and recorded is None:
+        since = since_row.record(publication["publicationId"], moment)   # only now, and only once: a dry run writes nothing
+        result.update(since=since, sinceRecorded=True)
     result["status"] = "ran"
     request_meter.add_units(len(waiting))
     for group in chunks(waiting):   # as above: 25 References' relations per request
@@ -261,22 +341,22 @@ def run_auto_accept(client: Any, publication: Mapping[str, Any], policy: Mapping
         relations = current_relations_of_many(client, group)
         for row in group:
             verdict = verdict_from_relations(relations.get(str(row.get("lineageId")), []), positive_label)
-            if verdict is None or not verdict.positive or verdict.confidence is None or verdict.confidence < learned["threshold"]:
+            if verdict is None or not verdict.positive or verdict.confidence is None or verdict.confidence < bar:
                 continue
             result["candidates"] += 1
             if dry_run:
                 continue
-            evidence = {"confidence": float(verdict.confidence), "threshold": learned["threshold"], "estimatedPrecision": learned["rate"],
-                        "precisionLowerBound": learned["lowerBound"], "votes": learned["votes"], "targetPrecision": policy["precision"],
-                        "delaySeconds": delay, "latencyQuantile": policy["latencyQuantile"]}
+            evidence = {"confidence": float(verdict.confidence), "bar": bar, "votes": len(votes), "startBar": policy["startBar"], "floorBar": policy["floorBar"],
+                        "halfLifeVotes": policy["halfLifeVotes"], "delaySeconds": learned_delay, "latencyQuantile": policy["latencyQuantile"]}
             if accept_reference_automatically(client, row, now=moment, evidence=evidence, reason=reason_text(
-                    confidence=float(verdict.confidence), learned=learned, precision=policy["precision"], delay_seconds=delay,
-                    quantile_=policy["latencyQuantile"])):
+                    confidence=float(verdict.confidence), bar=bar, votes=len(votes), policy=policy, delay_seconds=learned_delay)):
                 result["accepted"] += 1
     if not dry_run:
         result["summaryUpdated"] = record_summary_after_accepts(client, corpus_id, result["accepted"], reason="references auto-accept")
     if dry_run:
         result["status"] = "dry-run"
+    elif status_row is not None:
+        status_row.record(result, checked_at=moment)   # what the console and `papyrus monitors list` show; a failure here fails the pass visibly, never silently
     return result
 
 
@@ -326,7 +406,6 @@ def direct_monitors(client: Any, rows: Sequence[Mapping[str, Any]]) -> dict[str,
 def run_rule_backfill(client: Any, publication: Mapping[str, Any], *, now: datetime, dry_run: bool = False) -> dict[str, Any]:
     """Accept the pending deliveries of the publication's rule monitors that no editor touched (the CLI's backfill for deliveries made before this existed)."""
     from .knowledge_snapshot.monitor_records import discovery_monitor_id
-    from .monitoring_router import human_actor
     moment = now.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     corpus_id = publication["corpusId"]
     everything = [row for status in ("pending", "accepted", "rejected") for row in current_references(client, corpus_id, status)]
@@ -334,7 +413,7 @@ def run_rule_backfill(client: Any, publication: Mapping[str, Any], *, now: datet
     result: dict[str, Any] = {"publicationId": publication["publicationId"], "status": "dry-run" if dry_run else "ran", "dryRun": dry_run,
                               "mode": "rule", "monitors": sorted(monitors), "candidates": 0, "accepted": 0, "references": []}
     for row in current_references(client, corpus_id, "pending"):
-        if human_actor(str(row.get("curationStatusUpdatedBy") or "")):
+        if is_person_vote(row):
             continue
         monitor = discovery_monitor_id(row)
         if monitor not in monitors:

@@ -42,7 +42,7 @@ function browserBundle(): Promise<string> {
           : path === "link"
             ? "import {createElement} from 'react'; export default function Link({href, children, prefetch, ...rest}) { return createElement('a', {href, ...rest}, children); }"
             : path === "network"
-              ? "export const loadReviews = async () => ({ state: 'ready', requests: [], readIds: [], userKey: 'u1' }); export const loadStoryTitles = async () => ({ titles: {}, deleted: [] }); export const markReviewRead = async () => {};"
+              ? "export const loadReviews = async () => ({ state: 'ready', requests: [], readIds: [], userKey: 'u1' }); export const loadStoryTitles = async () => ({ titles: {}, deleted: [] }); export const markReviewRead = async () => {}; export const AGENT_POLICY_CHANGE = \"agentPolicyChange\";"
               : "export {};",
         loader: "js", resolveDir: root,
       }));

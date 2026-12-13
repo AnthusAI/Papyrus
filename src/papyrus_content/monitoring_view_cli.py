@@ -105,6 +105,10 @@ def summarize_overview(data: dict) -> str:
     usage = data.get("usage")
     if usage:
         out.append(f"Decisions: {usage.get('decisionsToday', 0)} today, {usage.get('decisionsTotal', 0)} total")
+    auto = data.get("autoAccept") or []
+    if auto:
+        out.append("Automatic acceptance:")
+        out += _rows(auto, lambda row: f"{_clip(row.get('publicationId'), 24)}  {_clip(row.get('state'), 8)}  {row.get('summary', '-')}")
     feeds = data.get("feeds") or []
     out.append(f"Feeds ({len(feeds)}):")
     out += _rows(feeds, lambda f: f"{_clip(f.get('id'), 24)}  {'on ' if f.get('enabled') else 'off'}  {_clip(f.get('lastStatus'), 12)}  next {_clip(f.get('nextDueAt'), 25)}")

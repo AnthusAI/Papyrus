@@ -220,3 +220,18 @@ def nothing_to_approve(context):
 @then('the request is refused saying it is already adopted as "{responsibility}"')
 def already_refused(context, responsibility):
     assert context.error is not None and f"already adopted as {responsibility}" in str(context.error), context.error
+
+
+@when('an agent over the hosted tools asks to move "{automation_id}" from "{current}" to "{responsibility}"')
+def agent_asks_move(context, automation_id, current, responsibility):
+    call(context, identity("mcp", "agent-sub", ["editor"]), automationId=automation_id, responsibility=responsibility, moveFrom=current, provenance=AGENT)
+
+
+@then('the automation is still adopted as "{responsibility}"')
+def still_adopted(context, responsibility):
+    assert context.client.get_record("Automation", context.automation_id).get("responsibility") == responsibility
+
+
+@then('the request is refused saying it is adopted as "{responsibility}", not "{named}"')
+def wrong_current(context, responsibility, named):
+    assert context.error is not None and f"adopted as {responsibility}, not {named}" in str(context.error), context.error

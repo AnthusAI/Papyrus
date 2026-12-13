@@ -1,6 +1,6 @@
 """The pages a site's sitemap lists, for checking a link against the live site (PPY-1905cc).
 
-The send-time link guard (``link_guard.verify_delivery``) and the newsletter's roundup read the published sitemap to find the page that is live for a Story:
+The send-time link guard (``link_guard.verify_delivery``) reads the published sitemap to find the page that is live for a Story:
 by its public id on a site that addresses Stories by id (``/<base>/<id>/<slug>/``, PPY-461dbb), else by the one page whose last segment is its slug. The
 sitemap is read once per process (and again after ``CACHE_SECONDS``). Nothing here makes an address: drafting takes the Story's address from the site's URL
 settings (``story_address``, PPY-8086a8), and this only says whether that page is the one that is live. Standard library only.
@@ -77,19 +77,3 @@ def canonical_published_path(origin: str, slug: str, rebuilt: str, *, fetch: Cal
         return rebuilt
     shortest = min(matches, key=len)
     return shortest if sum(1 for path in matches if len(path) == len(shortest)) == 1 else None
-
-
-def id_published_path(origin: str, slug: str, public_id: str, *, fetch: Callable[[str], str] = fetch_text, now: Callable[[], float] = time.monotonic) -> str | None:
-    """The path the site's sitemap gives the Story with ``public_id`` (``/<base>/<id>/<slug>/``), or ``None``: the site does not address Stories by id, the
-    sitemap cannot be read, or no single page is the Story's. Nothing but an id address is ever returned, so a site without id addresses is not touched.
-    An unreadable sitemap is remembered for ``CACHE_SECONDS`` too, so a draft of many lines asks once."""
-    if not origin or not public_id:
-        return None
-    cached = _cache.get(origin)
-    if cached is None or now() - cached[0] > CACHE_SECONDS:
-        try:
-            cached = (now(), sitemap_paths(origin, fetch))
-        except Exception:   # an unreachable or malformed sitemap leaves the rebuilt address, never a failed draft
-            cached = (now(), ())
-        _cache[origin] = cached
-    return path_by_id(cached[1], public_id, slug)

@@ -6,7 +6,7 @@ from behave import given, then, when
 
 from papyrus_content import reference_vote_backfill as backfill
 from papyrus_content.reference_exports import build_reference_scope_training_export
-from papyrus_content.reference_vote import latest_vote, vote_fields
+from papyrus_content.reference_vote import latest_vote, tally_votes, vote_fields, vote_standing
 from papyrus_content.relevance_decisions import human_label_for_review
 from papyrus_newsroom.reference_actions import review_reference_curation
 
@@ -167,3 +167,39 @@ def recorded(context):
 @then("the Reference never voted on is left alone")
 def never_left(context):
     assert latest_vote(context.client.references["never-ref-v1"]) is None
+
+
+@given('an accepted Reference voted by "{label}" with the recorded actor kind "{kind}" and the delegation {delegation}')
+def voted_with_delegation(context, label, kind, delegation):
+    context.reference = {"id": "r-v1", "lineageId": "r", "versionState": "current", "curationStatus": "accepted", "curationStatusUpdatedBy": label,
+                         **vote_fields(kind, delegation=None if delegation == "none" else json.loads(delegation))}
+
+
+@given('an accepted Reference voted by "{label}" with no recorded actor kind')
+def voted_with_no_kind(context, label):
+    context.reference = {"id": "r-v1", "lineageId": "r", "versionState": "current", "curationStatus": "accepted", "curationStatusUpdatedBy": label}
+
+
+@given('a {status} Reference voted by "{label}" with no recorded actor kind')
+def status_voted_with_no_kind(context, status, label):
+    context.reference = {"id": "r-v1", "lineageId": "r", "versionState": "current", "curationStatus": status, "curationStatusUpdatedBy": label}
+
+
+@when("the vote is classified")
+def classify_vote(context):
+    context.standing = vote_standing(context.reference)
+
+
+@then('the vote is a "{standing}" vote')
+def vote_is(context, standing):
+    assert context.standing == standing, (context.standing, context.reference)
+
+
+@when("the votes are tallied")
+def tally(context):
+    context.people, context.unclassified = tally_votes([context.reference])
+
+
+@then("the tally has {people:d} person votes and {unclassified:d} unclassified")
+def tally_is(context, people, unclassified):
+    assert (len(context.people), context.unclassified) == (people, unclassified), (context.people, context.unclassified)

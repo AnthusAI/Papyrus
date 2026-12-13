@@ -68,13 +68,20 @@ class StoryRecordsBackend(StoryFixtures, RecordsBackend):
         self.items = self.records.setdefault("Item", {})
         self.published = self.records.setdefault("PublishedItem", {})
 
+    def iterate_newest_first(self, index: str, key: str, **options: Any):
+        """The published head rows (``itemsByHeadStageForRating``): every current published version, newest first."""
+        if index == "itemsByHeadStageForRating":
+            yield from copy.deepcopy(sorted((row for row in self.items.values() if row.get("stage") == "published" and row.get("versionState") == "current"), key=lambda row: str(row.get("updatedAt") or ""), reverse=True))
+            return
+        yield from super().iterate_newest_first(index, key, **options)
+
     def list_by_index(self, index: str, key: str, **options: Any) -> list[dict[str, Any]]:
         if index == "itemsByLineageAndVersion":
             self.reads.append((index, key))
             return copy.deepcopy([row for row in self.items.values() if row["lineageId"] == key])
         if index == "knowledgeCorporaByRoleAndName":
             return [{"id": "knowledge-corpus-mom", "name": "Machines on Machines", "role": "canonical"}]
-        if index in ("itemBySlug", "modelAttachmentsByOwnerRoleAndSortKey"):
+        if index in ("itemBySlug", "modelAttachmentsByOwnerRoleAndSortKey", "itemsByParent"):
             return []
         return super().list_by_index(index, key, **options)
 
@@ -250,3 +257,25 @@ class FakeFunctions:
             raise AnnouncementError("app_keys_missing", "Enter both the client ID and the client secret from your X developer app.")
         self.saved_app = (client_id.strip(), client_secret.strip())
         return dict(self.connected)
+
+
+def memory_story_persist(backend: "StoryRecordsBackend"):
+    """The atomic write of an issue Story's next version over the in-memory records: the version is created and the expected one superseded, or the write is refused as stale when the
+    current version is not the expected one or its ``updatedAt`` is not the one read (the contract of ``mcp_story_transaction.persist_agent_story_version``)."""
+    from papyrus_content import story_reporting as sr
+
+    def persist(lineage: str, expected: str, record: dict, expected_updated_at: str) -> None:
+        current = sr.working_rows(sr.story_versions(backend, lineage))
+        if len(current) != 1 or current[0]["id"] != expected or (current[0].get("updatedAt") or "") != expected_updated_at:
+            raise ValueError("stale_version: The current Story changed; reload it before saving.")
+        backend.create_record("Item", record)
+        backend.update_record("Item", sr.superseding_update(current[0]))
+
+    return persist
+
+
+def story_documents(backend: "StoryRecordsBackend"):
+    """The issue Stories' versions over the in-memory records (``issue_story.StoryVersions``)."""
+    from .issue_story import StoryVersions
+
+    return StoryVersions(backend, memory_story_persist(backend))

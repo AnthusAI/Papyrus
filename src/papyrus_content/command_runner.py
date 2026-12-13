@@ -13,6 +13,7 @@ from typing import Any
 
 from .images.handlers import Caller
 from .reference_policy import REFERENCE_REJECTION_REASON_CODES
+from .reference_vote import acceptance_of
 
 
 @dataclass(frozen=True)
@@ -115,7 +116,8 @@ def _shown(value: Any) -> str:
 #: What a Reference card carries so an agent can call the write tools: ``id`` is the expectedCurrentVersionId, ``updatedAt`` (also ``revision``) is the
 #: expectedRevision, and the Cyclotron's prediction says how likely the newsroom is to accept it (PPY-f02343).
 REFERENCE_FIELDS = ("id lineageId tenantId versionNumber versionState title sourceUri curationStatus starRating updatedAt "
-                    "predictedAcceptProbability predictionDecidedAt curationSectionId captureState")
+                    "predictedAcceptProbability predictionDecidedAt curationSectionId captureState "
+                    "curationStatusUpdatedBy curationStatusUpdatedAt curationStatusReason curationActorKind curationDelegation")
 
 
 def _reference_card(row: dict) -> dict:
@@ -260,6 +262,7 @@ from .mcp_story_writes import StaffStoryWrites
 from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 slice): sites list and today
 from .mcp_reference_curation import StaffReferenceCuration, reference_progress   # references and knowledge (PPY-617c64, PPY-08bb30)
 from .mcp_knowledge import StaffKnowledge
+from .mcp_topics import StaffTopics   # PPY-5e07e7: topics model --dry-run
 from .mcp_discovery import StaffDiscovery   # PPY-388a28: stories list/search, references list/search
 from .mcp_automation_commands import StaffAutomationCommands   # PPY-50ce3b: procedures, monitors, announcements, assignments create
 from .mcp_story_commands import StaffStoryCommands   # stories group (PPY-617c64, PPY-802c06): the commands that change a Story
@@ -305,6 +308,7 @@ class StaffReads(
     StaffNavigation,
     StaffReferenceCuration,
     StaffKnowledge,
+    StaffTopics,   # topics model --dry-run (PPY-5e07e7)
     StaffDiscovery,   # ranked list and search from the search document (PPY-388a28)
     StaffAutomationCommands,
     StaffImageCommands,
@@ -368,6 +372,7 @@ class StaffReads(
             raise NotFound(f"Reference {_shown(lineageId)} was not found, or has no single current version.")
         self._reference_belongs(rows[0])
         card = _reference_card(rows[0])
+        card["acceptance"] = acceptance_of(rows[0])   # automatic or a person's, and who: from the recorded actor kind
         card["section"] = self._section_of(card.get("curationSectionId"))
         card["intake"] = reference_progress(card)
         return {"reference": card}
@@ -693,6 +698,9 @@ class StaffReads(
             from .newsroom_process import resolve
 
             facts["versionTimes"] = {int(row.get("versionNumber") or 0): row.get("versionCreatedAt") for row in versions}
+            from .newsroom_process import _text_fingerprints
+
+            facts["textFingerprints"] = _text_fingerprints(versions)
             assessment = resolve(assessment, stored, facts)
         offered = getattr(self, "available_commands", ())
 

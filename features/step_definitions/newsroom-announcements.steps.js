@@ -320,3 +320,10 @@ Then("the Announcements page shows {string}", async function (words) {
 Then("the Announcements page says {string}", async function (words) {
   await page(this).waitForFunction(([selector, wanted]) => document.querySelector(selector)?.innerText.includes(wanted), [`${ANNOUNCEMENTS_PAGE} [data-announcements-pause]`, words], { timeout: 10_000 });
 });
+
+Then("the Announcements page links to the announcement settings at {string}, outside the list", async function (path) {
+  const link = page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-announcements-settings-link] a`).first();
+  await link.waitFor({ state: "visible" });
+  assert.ok((await link.getAttribute("href")).includes(path), await link.getAttribute("href"));
+  assert.equal(await page(this).locator(`${ANNOUNCEMENTS_PAGE} [data-announcements-section='list'] [data-announcements-settings-link]`).count(), 0, "the link does not depend on the list");
+});

@@ -54,3 +54,4 @@ Feature: An editor, or an agent in their session, changes only the section of an
     And the function leaves the acceptance, note, feedback and rating identical to before
     And a reader, an unknown section, a disabled section and a pending Reference are refused before any write
     And an operator on AWS credentials can do it and is recorded by role session
+    And an IAM caller that carries a role session id but no sign-in is an operator, never mistaken for a person, so the automatic lane accepts it

@@ -50,7 +50,7 @@ VERBS: tuple[Verb, ...] = (
          f"Resume one agent or the site, with a reason, and send once each change wake the pause stopped; a timer's skipped ticks stay skipped. {PERSON}",
          ('papyrus procedures resume fact-checker --reason "Fixed"',), positionals=(AGENT,)),
     Verb("procedures:adopt", "procedures", "adopt", "Run & Steer", "Adopt a procedure onto a standing responsibility.",
-         "Name the standing responsibility a procedure fills (--responsibility), and optionally the rung to start it at (--rung). The runner starts nothing for a procedure that is not adopted. "
+         "Name the standing responsibility a procedure fills (--responsibility), and optionally the rung to start it at (--rung). A procedure already adopted moves to another responsibility only with --move-from naming the one it has now. The runner starts nothing for a procedure that is not adopted. "
          "Adopting is a person's decision: an agent's command files one review request (rr-adopt-<procedure>-<responsibility>) and answers approval-required, changing nothing; an admin approves it "
          "in the Notification Center, which adopts the procedure (and sets the rung). The newsroom's Automation page also has an Adopt control for an admin. On the AWS lane (--auth iam) an operator adopts at once.",
          ("papyrus procedures adopt shipped-release-catalog --responsibility intake --rung draft",), positionals=(RID,)),

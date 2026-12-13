@@ -15,8 +15,8 @@ from zoneinfo import ZoneInfo
 from papyrus_content.announcements import records
 from papyrus_content.announcements.deliveries import Plan
 from papyrus_content.announcements.link_reads import StoryRef
-from papyrus_content.announcements.public_paths import id_published_path
-from papyrus_content.item_front_matter import front_matter as _front_matter, item_path
+from papyrus_content.announcements.eligibility import story_path as site_story_path
+from papyrus_content.item_front_matter import front_matter as _front_matter
 from papyrus_content.item_language import localization_original
 from papyrus_content.item_stars import effective_rating
 from papyrus_content.list_cadence.periods import read_history
@@ -26,7 +26,7 @@ from papyrus_content.story_public_id import PublicIdError, story_public_id
 from .confirmation import markus_text
 from .issue_records import join_words, ledger_token, period_key, split_words
 from .issues import IssueService, log
-from .selection import Candidate, Selection, eligible_at, select
+from .selection import Candidate, LeftOut, Selection, eligible_at, select
 from .store import iso
 
 APPROVAL_POLICY = "a roundup needs a person's approval (the plugin's rule)"
@@ -118,7 +118,8 @@ def candidates(service: IssueService, group_of: Callable[[Mapping[str, Any]], st
 def select_for(service: IssueService, entry: Mapping[str, Any], since: float, until: float) -> Selection:
     """What the list's next issue holds: the standing rules over the site's Stories that qualified since the list's last sent issue. A Story an earlier issue carried qualified before that
     issue went, so the window alone keeps it out; an unsent earlier issue's Stories are offered again (it is cancelled when the next period's issue is made)."""
-    return select(candidates(service), types=declared_types(entry), floor=service.settings.floor_stars, since=since, until=until, sent_ids=set(), sent_groups=set())
+    chosen = select(candidates(service), types=declared_types(entry), floor=service.settings.floor_stars, since=since, until=until, sent_ids=set(), sent_groups=set())
+    return with_addresses(service.settings, chosen, getattr(service.content, "tenant_id", None))
 
 
 def section_heading(section: str | None) -> str:
@@ -129,29 +130,38 @@ def section_heading(section: str | None) -> str:
     return " ".join(word.capitalize() if word.islower() else word for word in words) or OTHER_SECTION
 
 
-def story_path(settings: Any, row: Mapping[str, Any], tenant_id: str | None = None) -> str:
-    """The path of a Story's page. A site that addresses its Stories by id names each at ``/<base>/<id>/<slug>/`` with the slug it has now: the sitemap says
-    which page has the Story's public id. Every other site (and a Story the sitemap does not list) keeps the address rebuilt from section, slug and style."""
-    slug = str(row.get("slug") or "")
-    rebuilt = item_path(row.get("section") or None, slug, settings.item_url_style)
-    origin = str(getattr(settings, "site_origin", "") or "").strip()
-    if not origin:
-        return rebuilt
+def story_address(settings: Any, row: Mapping[str, Any], tenant_id: str | None = None) -> tuple[str | None, str]:
+    """The path of a Story's page and, when it has none, why: ``(path, "")`` or ``(None, words)``. It is the address the projector gives the page, worked out from the site's URL settings
+    (``settings.addresses``, the ``urls`` block of its projection.json, ``SITE_URLS_JSON``), the same whether or not the page is in the sitemap yet. It is never rebuilt from the section and
+    the slug and never read from the sitemap (PPY-8086a8)."""
     try:
         public_id = story_public_id(row, tenant_id)
-    except PublicIdError:
-        return rebuilt
-    reader = getattr(settings, "sitemap_reader", None)
-    found = id_published_path(origin, slug, public_id, **({"fetch": reader} if reader is not None else {}))
-    return found or rebuilt
+    except (PublicIdError, ValueError):
+        public_id = ""
+    return site_story_path(settings.addresses, item_type=str(row.get("type") or ""), section=row.get("section") or None, slug=str(row.get("slug") or ""), public_id=public_id)
+
+
+def with_addresses(settings: Any, selection: Selection, tenant_id: str | None = None) -> Selection:
+    """The selection with every Story that has no public address moved to what was left out, with the reason: a roundup never links a page it cannot name."""
+    included: dict[str | None, list[Candidate]] = {}
+    left_out = list(selection.left_out)
+    for section, slot in selection.included.items():
+        for candidate in slot:
+            path, why = story_address(settings, candidate.row, tenant_id)
+            if path is None:
+                left_out.append(LeftOut(candidate, why))
+            else:
+                included.setdefault(section, []).append(candidate)
+    return Selection(included, left_out)
 
 
 def _item_line(settings: Any, row: Mapping[str, Any], tenant_id: str | None = None) -> str:
     front_matter = _front_matter(row)
     title = " ".join(str(row.get("title") or front_matter.get("title") or str(row.get("slug") or "")).split())
-    url = settings.site_origin.rstrip("/") + story_path(settings, row, tenant_id)
+    path, _why = story_address(settings, row, tenant_id)
     dek = _dek(front_matter)
-    return f"- [{markus_text(title)}]({url})" + (f": {markus_text(dek)}" if dek else "")
+    heading = f"[{markus_text(title)}]({settings.site_origin.rstrip('/') + path})" if path is not None else markus_text(title)   # a Story left out for want of an address is named, not linked
+    return f"- {heading}" + (f": {markus_text(dek)}" if dek else "")
 
 
 def draft_body(settings: Any, selection: Selection, tenant_id: str | None = None) -> str:

@@ -6,7 +6,7 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { contentActionsRequirements } from "../content-actions/resource";
-import { pythonLambdaCode } from "../shared/python-bundle";
+import { pythonLambdaCode, type SiteBundleFile } from "../shared/python-bundle";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(dirname, "../../..");
@@ -36,6 +36,13 @@ export const IMAGE_SERVICE_TIMEOUT_SECONDS = 25;
  */
 export const IMAGE_SERVICE_MEMORY_MB = 3008;
 
+let siteFilesForNextImageServiceBundle: SiteBundleFile[] | undefined;
+
+/** The site files the next image-service bundle holds: the site's URL settings (`papyrus_environment.json`), which the backend sets before the function is built. */
+export function setSiteFilesForImageServiceBundle(siteFiles: SiteBundleFile[] | undefined): void {
+  siteFilesForNextImageServiceBundle = siteFiles;
+}
+
 /** The standard library, the runtime's boto3 and the requirements above, with `papyrus_content`. */
 export const imageService = defineFunction(
   (scope: Construct) =>
@@ -46,7 +53,7 @@ export const imageService = defineFunction(
       timeout: Duration.seconds(IMAGE_SERVICE_TIMEOUT_SECONDS),
       memorySize: IMAGE_SERVICE_MEMORY_MB,
       code: pythonLambdaCode(
-        { functionDir: "image-service", modules: ["papyrus_content"], requirements: imageServiceRequirements, noDeps: true, checkoutExtras: installCheckoutRequirements },
+        { functionDir: "image-service", modules: ["papyrus_content"], requirements: imageServiceRequirements, noDeps: true, checkoutExtras: installCheckoutRequirements, ...(siteFilesForNextImageServiceBundle !== undefined ? { siteFiles: siteFilesForNextImageServiceBundle } : {}) },
         [
           "bash",
           "-c",

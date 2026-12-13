@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "31b683c6-fa0d-4aad-9cf6-ff29b2651e93",
+  "issue_id": "PPY-d086ad2c-656a-4c98-9c9f-2bd2b7b3a57d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-12T20:39:58.473Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Cyclotron classifiers read their site's context field (new binding revision)",
+    "description": "Slice D of PPY-2a8d9a: the Cyclotron reads each site's context (repo Cyclotron, worktree under Cyclotron-worktrees; NOT deployed here; Ryan approves each Cyclotron production deploy).\n\nDesign reasoning (read from Cyclotron code 2026-12-12):\n- A classifier reads one `input_field` (default text); the combined request runs every classifier in one provider call (batched_classification.batch_request). The shared `state.target` is the whole item values dict, so a `context_<site>` value in the item would be shown to EVERY site's classifier. That is a cross-site leak of one site's Stories into another's decision.\n- So the context is a per-classifier scoped input: the binding declares which item field is its context, the batch request moves that field out of the shared target into that classifier's own scope (state.classifiers[<id>].context), and its question text says to use it. Nothing about the question changes, so the criteria fingerprint (sha256 of the exact question) is unchanged and existing votes still apply.\n- The binding row (CYCLOTRON_PUBLICATION_TARGETS / StandingRuns) gains an optional `contextField`. The binding `revision` moves when it is added, because the request shape the binding accepts changed. Papyrus infra/monitoring/router-config/*.json bindingRevision moves with it.\n- Existing configs are not rewritten: a classifier with no contextField builds the identical request as today (the config fingerprint is unchanged when the field is absent).\n- The retraining due 2026-12-13 14:51 ET must not be disturbed: nothing is deployed; the report says exactly what the deploy needs and in what order.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-sonnet",
+      "name": "cluster-context"
+    }
+  }
+}

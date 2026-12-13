@@ -1,0 +1,28 @@
+{
+  "id": "PPY-fa569a11-7091-49f6-84e4-71b42eb0259e",
+  "title": "Agents can manage guidelines through the API, the CLI and MCP",
+  "description": "Ryan 2026-12-13: 'We need to be able to manage the guidelines through the API and agents need to be able to help.' Today save_guidelines (src/papyrus_content/guidelines/handlers.py) and image_profile_save refuse any caller that is not is_admin, and identify_with_operator (images/profile_handlers.py) grants admin on the IAM operator lane only to actorKind person, so an agent on --auth iam is refused ('Only an admin may save guidelines'). Fix: an agent may save guideline documents (every kind: image, writing, etc.) when it acts for an admin — on a signed-in admin's session, or on the operator lane with the person it acts for recorded (who, quote) on the version's savedBy. Same shared logic everywhere: GraphQL/API, CLI, MCP. The version records the agent and the person. Binding-constraint changes keep the existing person-only rule unless Ryan says otherwise (asked 2026-12-13). Gherkin + docs.",
+  "type": "story",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c37968ec-fe6f-4fb6-b3c0-f1c56ad04a63",
+      "author": "home",
+      "text": "Implemented on branch feat/guidelines-agents. One helper (images/profile_handlers.acting_for_admin) reuses agent_policy/delegation.delegated_caller for guidelines_save and image_profile_save: an agent in an admin's session, or on --auth iam naming --on-instruction-of/--quote/--agent, saves any kind; it stays kind agent so the binding-constraint, spend and provider-consent person-only rules are unchanged. savedBy records agent, delegatedBy, instruction and declared provenance; history shows delegatedBy. Admin-session agent path through CLI, hosted MCP (papyrus/papyrus_write guidelines show/versions list/versions diff/save-revision) and the guidelines door already worked; fixed: operator lane, recording the person, provenance on the door. Gherkin in guidelines-cli.feature, pytest in guidelines/operations_test.py, docs updated.",
+      "created_at": "2026-12-13T09:07:56.199598Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-13T08:57:07.578517Z",
+  "updated_at": "2026-12-13T09:09:12.114592Z",
+  "closed_at": "2026-12-13T09:09:12.114545Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

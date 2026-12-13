@@ -110,11 +110,10 @@ def build_each_cyclotron(context) -> None:
 
 @then('tenant "{tenant}" has a site cyclotron with the Sections "{sections}"')
 def cyclotron_has_sections(context, tenant: str, sections: str) -> None:
-    from papyrus_content.site_cyclotron import SECTION_FIT_CLASSIFIER_PREFIX, section_fit_classifier_id
+    from papyrus_content.site_cyclotron import section_selector_classifier_id
 
     classifiers = {spec.id for spec in context.cyclotron_plans[tenant].definition.classifiers}
-    fit = {classifier for classifier in classifiers if classifier.startswith(SECTION_FIT_CLASSIFIER_PREFIX)}
-    assert fit == {section_fit_classifier_id(key) for key in sections.split(", ")}, fit
+    assert classifiers == {section_selector_classifier_id(sections.split(", "))}, classifiers
 
 
 @then("the two site cyclotrons have different ids")

@@ -11,7 +11,7 @@ GROUP = Group("monitors", "Automation", "What monitors collect.", ("Discover", "
 
 VERBS: tuple[Verb, ...] = (
     Verb("monitors:list", "monitors", "list", "Discover", "List the site's monitoring feeds, or one page of a monitoring list.",
-         "With no --section, list the site's monitoring feeds with the router state and usage. --section runs, router-runs, items, email-submissions or classifier-status lists that list one page "
+         "With no --section, list the site's monitoring feeds with the router state, usage and the site's automatic-acceptance status (the bar now, the editor votes behind it, the learned wait, what has been accepted, and how many more votes would lower the bar). --section runs, router-runs, items, email-submissions or classifier-status lists that list one page "
          "at a time; pass --cursor from the previous page to continue. --held narrows email-submissions to the held ones. --scope all (admins only) reads the whole pipeline instead of this "
          "site's publication. It reads through your papyrus login session, not through AWS credentials.",
          ("papyrus monitors list", "papyrus monitors list --section email-submissions --held")),

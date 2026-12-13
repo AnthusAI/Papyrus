@@ -209,3 +209,8 @@ version it saved and stores them on the version record (`metadata.measurements`,
 guidance for an editor or an agent, never a gate: no limit is applied, nothing is blocked, and a check or a publish never reads them. Concept density,
 which would take the Story's concepts as input, is a later slice. Executable spec: `features_backend/stories/story-measurements.feature`. Usage:
 [checks guide](../src/papyrus_content/data/guides/checks.md#measure-a-draft-or-a-story) (`papyrus guide checks`).
+
+## Names are left alone
+
+A Story can declare the names in it with the front matter field `names` (a list: marks, parties, products). A style finding of the rules lane (hollow intensifiers, banned words) that lies wholly inside one of those names is dropped, because a name is spelled as its owner spells it and is not prose to restyle (TRULY inside the mark TRULY GREEK). A finding that reaches outside the name stays, and so does a finding from the judgment lane. The names are never guessed from capital letters; the Story's author (a person or the analysis procedure) lists them. A check that dropped findings says so in `leftAlone` (the names and how many findings). Spec: `features_backend/stories/editorial-checks.feature`.
+

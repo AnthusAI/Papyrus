@@ -83,7 +83,7 @@ It reads the packet's Message (through the metadata attachment when the row has 
 
 ## Story drafts: the Fact-check step
 
-Story drafts are checked by the `fact_check` step of the Story procedure ([story procedure](story-procedure.md#the-fact-check-step)): an agent confirms each cited source exists, quotes the line that supports each cited passage and finds the most primary source, and `papyrus stories check-facts --record` proves each quote is in its source (with this module's `SourceText` and `quote_pieces`) before the check is recorded and the step closes. It is a hard gate before publishing. The model judge here is not wired into it yet: the agent does the judging.
+Story drafts are checked by the `fact_check` step of the Story procedure ([story procedure](story-procedure.md#the-fact-check-step)): an agent confirms each cited source exists, quotes the line that supports each cited passage and finds the most primary source, and `papyrus stories citations record` proves each quote is in its source (with this module's `SourceText` and `quote_pieces`) before the check is recorded and the step closes. It is a hard gate before publishing. The model judge here is not wired into it yet: the agent does the judging.
 
 ## Not built
 

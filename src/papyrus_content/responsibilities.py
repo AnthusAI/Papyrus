@@ -29,6 +29,7 @@ CATALOG: tuple[Responsibility, ...] = (
     Responsibility("newsletter", "Newsletter and summaries"),
     Responsibility("learn", "Learn from edits"),
     Responsibility("accept", "Relevance and acceptance"),
+    Responsibility("section", "Section assignment"),
     Responsibility("knowledge", "Concepts and knowledge", containers=True),
     Responsibility("hygiene", "Operations hygiene"),
     Responsibility("monitor", "Monitoring collection"),

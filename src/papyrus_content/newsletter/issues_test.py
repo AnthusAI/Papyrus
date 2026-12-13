@@ -35,11 +35,13 @@ from papyrus_content.newsletter.postal import PostalAddress
 from papyrus_content.newsletter.scheduler import at_expression, effective_send_time, schedule_name
 from papyrus_content.newsletter.send import BATCH_SIZE, Pacer, SendQueue, Sender
 from papyrus_content.newsletter.store import iso, membership_row, profile_key
+from papyrus_content.story_address import SiteAddresses
 
 ADDRESS = "1 Example Street, Example City"
 ACCOUNT = "site-send"
 DAY = 24 * 60 * 60
 WEEK = "2027-W02"   # the ISO week of START, Friday 15 January 2027, in the list's zone
+SITE_URLS = {"style": "html", "sections": {"security": {}, "tools": {}, "wiki": {}, "articles": {}}}   # the urls block of the site's projection.json, as SITE_URLS_JSON hands it over
 LISTS = (
     {
         "id": "weekly", "name": "Weekly roundup", "description": "", "kind": "roundup",
@@ -156,7 +158,7 @@ class Rig:
         self.settings = Settings(
             site_id="example", site_origin="https://news.example.com", sending_domain="example.com",
             from_address="newsletter@example.com", from_name="Example News", configuration_set="papyrus-example",
-            lists=LISTS, theme=THEME,
+            lists=LISTS, theme=THEME, addresses=SiteAddresses.from_urls(SITE_URLS),
         )
         self.compliance = Compliance(store=harness.store, keys=harness.keys, site_origin=self.settings.site_origin)
         self.service = IssueService(

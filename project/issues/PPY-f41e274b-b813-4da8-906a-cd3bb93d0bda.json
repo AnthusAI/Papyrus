@@ -1,0 +1,28 @@
+{
+  "id": "PPY-f41e274b-b813-4da8-906a-cd3bb93d0bda",
+  "title": "Neighbour score backtest on MoM: relevance not testable (no recent rejections); Sections 73% earlier-only, 85% leave-one-out",
+  "description": "Read-only backtest on MoM production data, 2026-12-13. Scripts and outputs: /private/tmp/claude-502/-Users-home-Projects/f48eecf1-1905-4a55-ae79-973fb25835bd/scratchpad/neighbour-backtest/ (fetch.py, vectors.py, q1.py, q2.py, q1.json, q2.json). Nothing was written to production.\n\n## Question 1: does a neighbour score predict an editor's accept/reject beyond Cyclotron confidence?\nNot answerable as asked. All 70 person rejections happened 2 to 6 November; since then editors only accept. A 70/30 time split has zero rejections in the test slice, so AUC is undefined. Counts: 2,232 person-decided (2,162 accepted, 70 rejected); 1,570 with a vector (44 rejected); 573 of those with a Cyclotron confidence; 662 without a vector (26 of 70 rejections).\nWindow where both outcomes exist (to 2026-11-05, about 88 References, 39 rejected):\n- Window 70/30 by time (n 27, 10 rejected): confidence AUC 0.50 / logloss 0.81; neighbours AUC 0.94 / 0.44; both AUC 0.91 / 0.40.\n- Walk-forward (n 63, 28 rejected): confidence AUC 0.39 (CI 0.25-0.54); neighbours 0.76 (0.63-0.88); both 0.73 (0.59-0.86). Neighbours minus confidence AUC +0.23 to +0.53.\n- Shuffled 5-fold CV (n 88): confidence 0.39; neighbours 0.83; both 0.82.\n- Single features: max cos to accepted-no-story 0.81; kNN k=10 0.79; max cos to rejected 0.35; confidence 0.49.\n- Coefficients (standardised, both model, fitted on the window): confidence +0.39, accepted-no-story +1.12, rejected -0.89, kNN +0.55, 5-star +0.14, 4/3-star 0.\n- Story/star features could not be tested: first Story published 11-04, 108 on 11-06 after the last rejection; in the window only 11% of rows have a 5-star source, none 4/3-star.\nCaveats: tiny early sample (Nov 2-5), early reviewing was by confidence order so confidence looks uninformative, bulk accepts (11-06, 11-11, 12-05) are soft labels. Settling it needs a fresh labelled set with about 100 rejections and the features recorded at the time.\n\n## Question 2: Section agreement of k=10 similarity-weighted neighbour vote\nPerson-sectioned = accepted with a Section whose actor kind is human or unrecorded (legacy, treated as a person per docs/reference-auto-section.md); cyclotron (556) and agent (82) excluded. 672 total, 403 with a vector, 393 with at least 10 earlier neighbours.\n- Earlier neighbours only: 72.8% agree (286/393). Unanimous 95.3% (n 86). Winning share at least 70%: 89.4% (n 226); at least 90%: 93.5% (n 138); below 70%: 50.3% (n 167). Most-common-Section baseline 25.3%. First half 83.7%, second half 61.9% (most labels were placed on 11-06).\n- Per Section recall: agents 98%, gaming 97%, music 87%, security 54%, art 53%, science 48%, full-self-driving 40%, ai-safety 17%, history 14%; law-policy has no placements.\n- Selector proof sections-20261212b (tenants/machines-on-machines/site/cyclotron/section-proof.json): 79.0% with teaching (530/671, 5 shuffled folds, majority rate 18.9%). Like-for-like leave-one-out neighbour vote over all other person-sectioned References: 84.6% (341/403); unanimous 100% (81); share at least 70%: 96.0% (247). Different samples (403 vs 671), indicative only.\nCaveats: 60% vector coverage; labels concentrated on one day; law-policy unmeasured.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "532b9bc5-0134-4373-aee5-0e9bfd4ab8d9",
+      "author": "home",
+      "text": "Ryan 2026-12-13: approved building the Section neighbour evidence and gate, and recording neighbour numbers on each person vote. On relevance he said: 'I understand that I need to do more work to reject things' — editors will reject routinely so a relevance backtest becomes possible (~100 new rejections needed).",
+      "created_at": "2026-12-13T11:26:49.211798Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-13T10:56:26.999664Z",
+  "updated_at": "2026-12-13T11:26:49.212061Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

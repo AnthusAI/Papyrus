@@ -39,7 +39,7 @@ Nothing below is replaced. The plan adds a front door and fills gaps.
 | Piece | Where | What it already does | What this plan adds |
 | --- | --- | --- | --- |
 | The deployer | `infra/pipeline/stack_deploy.py` (1356 lines) | Stack config, `plan`, `deploy`, `local-apply`, `app-shell-local`, `first-build`; state classification (`classify_stack`); parameters from `fromEnv` (with `keepPrevious`), `fromStackOutput`, `lookups`; the Remove/Replace gate (`review_changes`, `allowed-changes.json`); IMPORT; change set polling with proof that the execution ran; "nothing is retried". | New parameter sources, a failed-create cleanup, stages, a run journal, pre-flight, records. The engine and its safety rules stay. |
-| The local operator layer | `infra/pipeline/local_operator.py` | Terminal required, account check as the first AWS call, fresh and clean checkout, `Confirmer` (typed change set name), `run_tag`, `render_table`. | A short code, `/dev/tty`, re-ask, and a person-proof approval mode. |
+| The local operator layer | `infra/pipeline/local_operator.py` | Account check as the first AWS call, fresh and clean checkout, `run_tag`, `render_table`. The terminal requirement and the typed change set name (`Confirmer`) were removed in #2626: a local change set runs without a typed confirmation and the `allowed-changes.json` guard stays. | A short code, `/dev/tty`, re-ask, and a person-proof approval mode. |
 | The seeds | `infra/account/execution-policy.yaml`, `baseline-local.yaml`, `baseline.yaml` | Narrowed CDK execution policy (5 policies and a boundary, versioned, sealed by `execution-policy.sha256`), the two service roles, GitHub OIDC roles. | They become stacks of the same plan (today a runbook step with raw `aws cloudformation deploy`). |
 | Account stacks | `infra/account/stacks/*.yaml` (`dns`, `budget`, `certificate`, `ses`, `cloudtrail`, `placeholder`) | Applied through `stack_deploy.py`. | Unchanged. |
 | Budget address | PPY-f412bb | `NoEcho` parameter, `keepPrevious`, `UsePreviousValue`. | A prompt instead of an exported variable; removal of the value from the process arguments (section 7). |
@@ -175,7 +175,9 @@ Today `classify_stack` stops on `ROLLBACK_COMPLETE` with "a person must repair i
 
 ### 6.1 What the guarantee is, and what the present form does
 
-The rule is that a person, not an agent, approves each change to the account. Today the protection is `require_terminal` (standard input must be a terminal) and typing the change set name. That stops an agent that can only run commands through a chat box (no terminal), which is how M1 ran. It does not stop an agent with a shell on the same machine: it can open a pseudo-terminal, read the printed name and type it. Typing a name or a short code is fakeable by anything that holds the terminal. A longer string does not help; the form carries no proof of a person.
+**Superseded (#2626, Ryan 2026-12-12): the terminal requirement and typed confirmation were removed because nobody read the tables; local change sets run without a prompt and the `allowed-changes.json` check is the guard that stays. The text below records the reasoning at the time.**
+
+The rule was that a person, not an agent, approves each change to the account. The protection was `require_terminal` (standard input must be a terminal) and typing the change set name. That stops an agent that can only run commands through a chat box (no terminal), which is how M1 ran. It does not stop an agent with a shell on the same machine: it can open a pseudo-terminal, read the printed name and type it. Typing a name or a short code is fakeable by anything that holds the terminal. A longer string does not help; the form carries no proof of a person.
 
 A guarantee needs something the agent in the same session does not hold. Options:
 

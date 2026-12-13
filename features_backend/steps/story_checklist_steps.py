@@ -85,7 +85,7 @@ def item_reopened(context, key):
 
 
 def record_passing_citation_check(context) -> None:
-    """A passing citation check of the current version's text, recorded on that version as `papyrus stories check-facts --record` records it."""
+    """A passing citation check of the current version's text, recorded on that version as `papyrus stories citations record` records it."""
     from papyrus_content.story_citation_check import CITATION_CHECK_METADATA_KEY, checked_text_digest, citation_entries_of_metadata
 
     client = client_of(context)
@@ -386,12 +386,14 @@ def lines_of_kind(context, kind: str) -> list[list[str]]:
 
 
 @given("a new version of the Story is saved")
-def new_version(context):
+def new_version(context, edit_text=True):
+    """A version whose words differ from the last one's: a version with the same words carries the done steps over instead of reopening them (story_change_kind)."""
     client = client_of(context)
     previous = latest_story_version(client, LINEAGE)
     number = int(previous["versionNumber"]) + 1
     client.update_record("Item", {"id": previous["id"], "versionState": "superseded", "headStageKey": None})
-    client.create_record("Item", {**previous, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": "current",
+    body = f"{previous.get('bodyMarkus') or ''}\n\nA sentence added in version {number}." if edit_text else previous.get("bodyMarkus")
+    client.create_record("Item", {**previous, "bodyMarkus": body, "id": f"{LINEAGE}-v{number}", "versionNumber": number, "versionState": "current",
                                   "headStageKey": previous["stage"], "versionCreatedAt": f"2026-11-04T09:0{number}:00Z"})   # the new row is the head
     context.world.version_number = number
 

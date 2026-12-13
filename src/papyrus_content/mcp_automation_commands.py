@@ -64,6 +64,16 @@ class StaffAutomationCommands:
             if not isinstance(document, dict):
                 raise tools.InvalidArgument("changes must be a YAML or JSON object of settings.", field="changes")
             arguments = {**document, **arguments}
+        if isinstance(arguments.get("entry"), str):   # one list's settings, given as a YAML or JSON document (a list's entry is an object, not a flag)
+            import yaml
+
+            try:
+                entry = yaml.safe_load(arguments["entry"])
+            except yaml.YAMLError:
+                raise tools.InvalidArgument("entry must be a YAML or JSON document.", field="entry") from None
+            if not isinstance(entry, dict):
+                raise tools.InvalidArgument("entry must be a YAML or JSON object: one list's settings.", field="entry")
+            arguments["entry"] = entry
         # A hosted tool is an agent (is_agent). On the command line the actor is whoever is at the terminal, as it always was: a process with no terminal is an agent.
         caller = caller_from_principal(principal) if principal.is_agent else Caller(kind=actor_kind(), subject=principal.subject or "")
         envelope = execute(name, arguments, caller, self._operation_handlers())
@@ -124,7 +134,7 @@ class StaffAutomationCommands:
         last = automation.get("lastRun")
         return {key: last.get(key) for key in ("runId", "status", "outcome", "startedAt")} if last else None
 
-    def procedure_adopt(self, principal, *, id: str, responsibility: str, rung: str | None = None) -> dict:
+    def procedure_adopt(self, principal, *, id: str, responsibility: str, rung: str | None = None, moveFrom: str | None = None) -> dict:
         """Adopt a procedure onto a standing responsibility. An operator who is a person on the AWS lane adopts at once. Every other caller (a hosted tool, a signed-in
         command line, an agent) asks the site's ``adoptAutomation``: it files the adoption gate's review request and the answer is ``approval-required``; an admin
         approves it in the Notification Center (``automation_adoption.request_adoption``)."""
@@ -137,7 +147,7 @@ class StaffAutomationCommands:
             from .images.profile_handlers import identify
 
             try:
-                result = adopt(self.client, identify(self.client, Caller(kind="person")), id, responsibility, apply=True)
+                result = adopt(self.client, identify(self.client, Caller(kind="person")), id, responsibility, apply=True, moving_from=moveFrom or "")
             except AutomationError as error:
                 raise tools.InvalidArgument(str(error)) from None
             return {"adoption": {**result, **({"note": f"{result['note']} Set the rung with `papyrus procedures set-rung`; --rung is used on the signed-in lane."} if rung else {})}}
@@ -146,6 +156,8 @@ class StaffAutomationCommands:
         payload: dict[str, Any] = {"automationId": id, "responsibility": responsibility}
         if rung:
             payload["rung"] = rung
+        if moveFrom:
+            payload["moveFrom"] = moveFrom
         if current_provenance() is not None:
             payload["provenance"] = current_provenance()
         result = self.client.graphql("mutation AdoptAutomation($input: AWSJSON!) { adoptAutomation(input: $input) }", {"input": json.dumps(payload)})["adoptAutomation"]
@@ -246,7 +258,7 @@ class StaffAutomationCommands:
     def monitors_list(self, principal, *, section: str = "feeds", cursor: str | None = None, held: bool = False, scope: str = "publication") -> dict:
         data = self._monitoring(principal, section, cursor, held, scope)
         if section == "feeds":
-            return {key: data.get(key) for key in ("state", "asOf", "scope", "notice", "router", "usage", "feeds") if key in data}
+            return {key: data.get(key) for key in ("state", "asOf", "scope", "notice", "router", "usage", "autoAccept", "feeds") if key in data}
         return data
 
     def monitor_get(self, principal, *, id: str) -> dict:

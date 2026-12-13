@@ -1,0 +1,33 @@
+{
+  "id": "PPY-88bed3b2-2c8b-4e1d-84f9-e36f188508c5",
+  "title": "Newsletter roundup links come from the site's URL settings, not the sitemap and item_path",
+  "description": "The roundup draft rebuilt a Story's address from section, slug and style, or read the sitemap. It now uses story_address.py and SITE_URLS_JSON, the source X announcements use (PPY-8086a8). A Story with no address is left out with the reason.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-824c144d-8531-404a-8f0e-41dcbfc6ebec",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "eb459fef-5726-4cfb-bd41-5a305bf015fb",
+      "author": "home",
+      "text": "Evidence: roundup.py now names each Story's page with story_address.SiteAddresses from SITE_URLS_JSON (the newsletter plugin hands the site's urls block over, as the notifications plugin does); the sitemap read and item_path guess are gone, and id_published_path with them. A Story with no address is left out under Left out with the reason, unlinked. Tests: src/papyrus_content/newsletter (234 passed), features_backend/announcements/roundup-link-address.feature (5 scenarios), site/story-id-links.feature, scripts/test-newsletter-plugin.ts.",
+      "created_at": "2026-12-12T12:47:13.944477Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-12T12:47:10.165612Z",
+  "updated_at": "2026-12-12T12:47:14.093714Z",
+  "closed_at": "2026-12-12T12:47:14.093675Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude Code"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

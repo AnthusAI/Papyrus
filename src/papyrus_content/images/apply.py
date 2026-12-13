@@ -23,7 +23,7 @@ from papyrus_content.markus_import import media_id_for
 from papyrus_content.picture_limits import MAX_PICTURE_BYTES
 from papyrus_content.record_helpers import to_aws_json
 from papyrus_content.renditions import media_key_for_source
-from papyrus_content.story_illustration import alt_problem, normalize_path
+from papyrus_content.story_illustration import alt_problem, directive_for, normalize_path
 from papyrus_content.story_images import src_path_for
 from papyrus_content.story_provenance import AI_FIELDS, current_provenance, media_change
 
@@ -58,16 +58,6 @@ class AlreadyStored(Exception):
 
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _attribute(value: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r'["{}\r\n]+', " ", value)).strip()
-
-
-def directive_for(src: str, *, alt: str, dark: str | None = None, caption: str | None = None, credit: str | None = None) -> str:
-    parts = [f'src="{src}"', *([f'srcDark="{dark}"'] if dark else []), f'alt="{_attribute(alt)}"', *([f'caption="{_attribute(caption)}"'] if caption else []),
-             *([f'credit="{_attribute(credit)}"'] if credit else [])]
-    return "::image{" + " ".join(parts) + "}"
 
 
 def _source_of(line: str) -> str:
@@ -164,6 +154,10 @@ class ApplyService:
         use = arguments["use"]
         if use not in USES:
             raise ImageOperationError("invalid_input", f"A picture is applied as the cover or inline, not {use}.", details={"path": "use"})
+        if arguments.get("afterHeading") is not None and arguments.get("afterParagraph") is not None:
+            raise ImageOperationError("invalid_input", "Say where the picture goes with --after-heading or --after-paragraph, not both.", details={"path": "afterHeading"})
+        if use == "cover" and (arguments.get("afterHeading") is not None or arguments.get("afterParagraph") is not None):
+            raise ImageOperationError("invalid_input", "A cover has no place in the text: it is set in the front matter. --after-heading and --after-paragraph place an inline picture.", details={"path": "use"})
         candidate = self._candidate(arguments["candidateId"])
         round_record = self.store.get_round(candidate["roundId"]) or {}
         if round_record.get("private"):
@@ -175,6 +169,8 @@ class ApplyService:
         if arguments.get("imageType") and arguments["imageType"] != candidate["imageType"]:
             raise ImageOperationError("image_type_unknown", f"That picture is a {candidate['imageType']}, not a {arguments['imageType']}.")
         story = self._story(arguments["target"], arguments["expectedCurrentVersionId"])
+        if use == "inline":   # a place the Story does not have is refused before anything is copied
+            _body_with_inline(story.get("bodyMarkus") or "", "", after_heading=arguments.get("afterHeading"), after_paragraph=arguments.get("afterParagraph"))
         if arguments.get("reviewed") and caller.kind != "person":
             raise ImageOperationError("human_required", "Only a person who has looked at the picture may say it was reviewed. Leave `reviewed` out: the picture stays unreviewed and a person is asked to look.")
         data = self.store.read_file(candidate["filePath"]) if candidate.get("filePath") else None
@@ -226,7 +222,7 @@ class ApplyService:
             if front.get("ogImage") and normalize_path(front["ogImage"]) in earlier:
                 changed["ogImage"] = front["ogImage"] = src
         else:
-            body = f"{body.rstrip()}\n\n{directive}\n"
+            body, placement = _body_with_inline(body, directive, after_heading=arguments.get("afterHeading"), after_paragraph=arguments.get("afterParagraph"))
             changed = {}
         existing_rows = self.client.list_by_index("mediaAssetsByItemAndSortKey", story["id"])
         asset_rows = [{"srcPath": src, "storagePath": key, "role": LIGHT, "data": data, "mediaType": candidate["mediaType"], "width": candidate.get("width"), "height": candidate.get("height"),
@@ -246,7 +242,7 @@ class ApplyService:
         saved = self._save(story, front, body, actor, f"Applied picture {candidate['id']} as the {use}.", added_rows)
         built = rows_by_item[saved["versionId"]]
         self.store.save_candidate({**candidate, "status": "applied", "appliedBy": caller.subject, "appliedAt": applied_at, "mediaAssetId": built[0]["id"], "reviewStatus": review_status})
-        result: dict = {"patch": {"bodyDirective": directive, "frontMatter": changed}, "mediaAsset": _public(built[0]), "imageType": candidate["imageType"],
+        result: dict = {"patch": {"bodyDirective": directive, "frontMatter": changed, **({"placement": placement} if use == "inline" else {})}, "mediaAsset": _public(built[0]), "imageType": candidate["imageType"],
                         "reviewStatus": review_status, "savedVersion": saved}
         if len(built) > 1:
             result["darkMediaAsset"] = _public(built[1])
@@ -367,6 +363,83 @@ def _body_with_cover(body: str, directive: str, earlier: set[str]) -> tuple[str,
         if _source_of(found.group(0)) in earlier:
             return body[:found.start()] + directive + body[found.end():], found.group(0).strip()
     return (f"{directive}\n" if not body.strip() else f"{directive}\n\n{body.lstrip(chr(10))}"), None
+
+
+_HEADING = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t#]*$")
+_FENCE = re.compile(r"^[ \t]*(```|~~~)")
+
+
+def _blocks(body: str) -> list[dict]:
+    """The body's blocks, each ``{kind, text, end}`` where ``end`` is the offset just past the block: a heading is a block of its own, a block ends at a blank line
+    (never inside a code fence), and ``kind`` is heading, directive, code or paragraph."""
+    blocks: list[dict] = []
+    current: list[tuple[str, int]] = []
+    fenced = False
+
+    def flush() -> None:
+        if current:
+            text = "\n".join(line for line, _ in current)
+            first = current[0][0].lstrip()
+            kind = "code" if _FENCE.match(current[0][0]) else "directive" if first.startswith("::") else "paragraph"
+            blocks.append({"kind": kind, "text": text, "end": current[-1][1]})
+            current.clear()
+
+    offset = 0
+    for line in body.split("\n"):
+        end = offset + len(line)
+        if fenced or _FENCE.match(line):
+            if _FENCE.match(line):
+                fenced = not fenced
+            current.append((line, end))
+            if not fenced:
+                flush()
+        elif _HEADING.match(line):
+            flush()
+            blocks.append({"kind": "heading", "text": line, "end": end, "level": len(_HEADING.match(line).group(1)), "title": _HEADING.match(line).group(2)})
+        elif not line.strip():
+            flush()
+        else:
+            current.append((line, end))
+        offset = end + 1
+    flush()
+    return blocks
+
+
+def _insert_after(body: str, end: int, directive: str) -> str:
+    rest = body[end:]
+    return f"{body[:end]}\n\n{directive}" + (rest if rest.strip() else "\n")
+
+
+def _body_with_inline(body: str, directive: str, *, after_heading: str | None, after_paragraph: int | None) -> tuple[str, dict]:
+    """The body with an inline picture's line in, and where it went. ``after_heading`` puts it right below the heading with that text, ``after_paragraph`` after that
+    paragraph (counting prose paragraphs only, from 1). With neither it goes at the end of the first section: the opening text before the first heading below the
+    title, or, when the text opens with a heading, that heading's section; with no later heading it goes at the end."""
+    blocks = _blocks(body)
+    if after_heading is not None:
+        wanted = " ".join(str(after_heading).lstrip("#").split()).casefold()
+        found = next((block for block in blocks if block["kind"] == "heading" and " ".join(block["title"].split()).casefold() == wanted), None)
+        if found is None:
+            titles = [block["title"] for block in blocks if block["kind"] == "heading"]
+            raise ImageOperationError("invalid_input", f"The Story has no heading \"{after_heading}\". Its headings are: " + ("; ".join(titles) or "none") + ".",
+                                      details={"path": "afterHeading", "headings": titles})
+        return _insert_after(body, found["end"], directive), {"after": "heading", "heading": found["title"]}
+    if after_paragraph is not None:
+        paragraphs = [block for block in blocks if block["kind"] == "paragraph"]
+        if not 1 <= int(after_paragraph) <= len(paragraphs):
+            raise ImageOperationError("invalid_input", f"The Story has {len(paragraphs)} paragraphs; --after-paragraph takes a number from 1 to {len(paragraphs)}.",
+                                      details={"path": "afterParagraph", "paragraphs": len(paragraphs)})
+        return _insert_after(body, paragraphs[int(after_paragraph) - 1]["end"], directive), {"after": "paragraph", "paragraph": int(after_paragraph)}
+    start = 0
+    while start < len(blocks) and (blocks[start]["kind"] == "directive" or (blocks[start]["kind"] == "heading" and blocks[start]["level"] == 1 and start == 0)):
+        start += 1
+    rest = blocks[start:]
+    if not rest:
+        return f"{body.rstrip()}\n\n{directive}\n" if body.strip() else f"{directive}\n", {"after": "end"}
+    first_heading = 0 if rest[0]["kind"] == "heading" else next((index for index, block in enumerate(rest) if block["kind"] == "heading"), len(rest))
+    next_heading = next((index for index in range(first_heading + (1 if first_heading < len(rest) and first_heading == 0 else 0), len(rest)) if rest[index]["kind"] == "heading"), None)
+    last = rest[(next_heading if next_heading is not None else len(rest)) - 1]
+    where = {"after": "first-section"} | ({"before": rest[next_heading]["title"]} if next_heading is not None else {})
+    return _insert_after(body, last["end"], directive), where
 
 
 def _body_without_cover(body: str, src: str, earlier_line: str | None) -> str:

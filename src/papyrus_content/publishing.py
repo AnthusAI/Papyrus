@@ -299,6 +299,15 @@ def _require_images_present(envelope: dict, media: list[dict]) -> None:
             raise PublishError("image-missing", src)
 
 
+def _require_agent_pictures_reviewed(media: list[dict]) -> None:
+    """A picture an agent applied on a site whose image guidelines say ``before_publish`` holds the Story until a person looks at it (PPY-579260). The setting was recorded on
+    the picture's row when it was applied; ``after_the_fact`` sites, and pictures a person applied, are never held."""
+    for row in media:
+        metadata = _parse_json_object(row.get("metadata"))
+        if metadata.get("appliedByKind") == "agent" and metadata.get("reviewStatus") == "unreviewed" and metadata.get("imageReview") == "before_publish":
+            raise PublishError("picture-unreviewed", f"The picture {metadata.get('srcPath')} was added by an agent and this site reviews pictures before publishing: a person looks at it and applies it again with --reviewed.")
+
+
 def project_item_to_published(
     item: dict,
     media: list[dict],
@@ -441,6 +450,7 @@ def publish_item(
         raise PublishError("language-missing", str(error)) from error
     media = client.list_by_index("mediaAssetsByItemAndSortKey", item_id)
     _require_images_present(envelope, media)
+    _require_agent_pictures_reviewed(media)
 
     existing = client.get_record("PublishedItem", published_id)
     existing_metadata = _parse_json_object((existing or {}).get("metadata"))

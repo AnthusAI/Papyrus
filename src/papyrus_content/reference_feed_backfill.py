@@ -6,10 +6,15 @@ its curation status, takes the Cyclotron's current ``relevance_decision_is`` dec
 prediction, and writes only those fields: it changes no vote, no curation field and no relation. A Reference that already has a
 prediction keeps it. Archived References get no feed-state key; one that somehow has a key loses it. ``starFeedKey`` (the star
 partition, ``<corpusId>#stars#<n>``) is set from ``starRating`` where it differs and cleared where a Reference has a key but no stars.
-``captureState`` (how much content the newsroom holds: full, thin, none, running) is set from the Reference's attachments by the rule in
+``topicScopeKey`` (the topic scope index, ``<corpusId>#<sectionId>``, PPY-bbb4d0) is set on a current, accepted, not archived Reference, moved when its Section or status says
+otherwise and cleared where a Reference holds one it should not (``topicScopeKeysChanged`` counts them), and ``topicDate`` (its sort value: the source publication date, else the
+arrival date, PPY-2bb2a9) is set with it and corrected when the source date changes (``topicDatesChanged`` counts them, ``topicDatesFromArrival`` counts the Accepted References
+the run places by arrival; a dry run reports the counts and writes nothing). ``captureState`` (how much content the newsroom holds: full, thin, none, running) is set from the Reference's attachments by the rule in
 ``reference_capture_state.py``, which reads them only for a Reference that could have a capture (not an archived one with the field empty);
 a Reference with no capture keeps the field empty and writes nothing, and a stale value on one that now has none is cleared (never set to
-``none``). Nothing it writes is derived from anything but the Reference, its status, its decision and its attachments, so running it again writes nothing.
+``none``). An index key attribute stored as the NULL type (``sourcePublishedAt`` on a Reference created with no source date, before that field was a key) reads back as null, like an absent
+attribute, but DynamoDB refuses every later update of such a row; the run asks which rows hold one, removes the attribute in its own update before it writes the keys, and counts
+each as ``nullKeysRemoved`` (a dry run reports the count and writes nothing). Nothing it writes is derived from anything but the Reference, its status, its decision and its attachments, so running it again writes nothing.
 """
 from __future__ import annotations
 
@@ -20,9 +25,11 @@ from . import request_meter
 from .ideas.digest import relations_of, relevance_of
 from .reference_capture_state import attachments_for_state, capture_state, normalize_capture_state
 from .reference_policy import normalize_reference_curation_status
-from .reference_feed_keys import FEED_KEY_FIELDS, PREDICTION_FIELDS, PUBLIC_KEY_FIELDS, feed_keys, original_prediction_fields, stale_feed_keys, stale_star_feed_key
+from .reference_feed_keys import TOPIC_DATE_FIELD, topic_date_basis, FEED_KEY_FIELDS, PREDICTION_FIELDS, PUBLIC_KEY_FIELDS, REFERENCE_INDEX_KEY_FIELDS, feed_keys, original_prediction_fields, stale_feed_keys, stale_star_feed_key
 
 STATUSES = ("pending", "accepted", "rejected", "archived")
+# The partition read is by ``curationStatusKey`` and sorted by ``curationStatusUpdatedAt``; DynamoDB refuses a filter on the key of the query itself, and every row has both.
+NULL_CHECKED_KEYS = tuple(name for name in REFERENCE_INDEX_KEY_FIELDS if name not in ("curationStatusKey", "curationStatusUpdatedAt"))
 
 
 def corpus_ids_for(client: Any, *, site: str | None, corpus_keys: str | None, all_corpora: bool) -> list[str]:
@@ -74,25 +81,35 @@ def planned_capture_state(client: Any, reference: dict[str, Any]) -> dict[str, A
 def backfill_feed_keys(client: Any, *, corpus_id: str, positive_label: str = "include", dry_run: bool = False,
                        progress: Callable[[str], None] = lambda line: None) -> dict[str, Any]:
     counts = {"corpusId": corpus_id, "dryRun": dry_run, "scanned": 0, "changed": 0, "predictionsRecorded": 0, "unpredicted": 0,
-              "keysCleared": 0, "starKeysChanged": 0, "captureStatesChanged": 0, "alreadyRight": 0, "written": 0}
+              "keysCleared": 0, "starKeysChanged": 0, "topicScopeKeysChanged": 0, "topicDatesChanged": 0, "topicDatesFromArrival": 0, "captureStatesChanged": 0, "nullKeysRemoved": 0, "alreadyRight": 0, "written": 0}
     for status in STATUSES:
-        for reference in client.list_by_index("referencesByCurationStatusKey", f"{corpus_id}#{status}"):
+        partition = f"{corpus_id}#{status}"
+        null_typed = client.reference_null_typed_fields("referencesByCurationStatusKey", partition, NULL_CHECKED_KEYS)
+        for reference in client.list_by_index("referencesByCurationStatusKey", partition):
             if not reference or reference.get("versionState", "current") != "current":
                 continue
             counts["scanned"] += 1
+            counts["topicDatesFromArrival"] += int(status == "accepted" and topic_date_basis(reference) == "arrival")
+            nulls = null_typed.get(reference["id"], [])
             fields = planned_fields(client, reference, positive_label)
-            if not fields:
+            if not fields and not nulls:
                 counts["alreadyRight"] += 1
                 continue
             counts["changed"] += 1
+            counts["nullKeysRemoved"] += len(nulls)
             counts["predictionsRecorded"] += int("predictionDecidedAt" in fields)
             counts["starKeysChanged"] += int("starFeedKey" in fields)
+            counts["topicScopeKeysChanged"] += int("topicScopeKey" in fields)
+            counts["topicDatesChanged"] += int(TOPIC_DATE_FIELD in fields)
             counts["captureStatesChanged"] += int("captureState" in fields)
             counts["keysCleared"] += int(fields.get("feedStateKey", True) is None and bool(reference.get("feedStateKey")))
             if not (reference.get("predictionDecidedAt") or "predictionDecidedAt" in fields):
                 counts["unpredicted"] += 1
             if not dry_run:
-                client.update_record("Reference", {"id": reference["id"], **fields})
+                if nulls:   # its own update: the one that sets keys is refused while the NULL is stored
+                    client.update_record("Reference", {"id": reference["id"], **{name: None for name in nulls}})
+                if fields:
+                    client.update_record("Reference", {"id": reference["id"], **fields})
                 counts["written"] += 1
                 progress(f"{counts['written']} written")
     return counts

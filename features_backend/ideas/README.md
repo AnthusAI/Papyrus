@@ -19,6 +19,7 @@ The daily path reads recent References and proposes ideas from them.
 - [A site writes about the items its monitors find](idea-monitor-stories.feature)
 - [On a site with thousands of References one run reads what editors worked on](idea-run-large-site.feature)
 - [Context packs from the newsroom's own activity, with no repeat without new evidence](idea-context-packs.feature)
+- [Read today's story leads](story-lead-reads.feature)
 
 ## An idea must say more than its source
 

@@ -50,11 +50,12 @@ Feature: Sign in to many Papyrus sites from one CLI
     Then the request is refused naming the signed-in sites and the login command
     And the operator AWS credentials were not used
 
-  Scenario: A signed-out site tells the user which site to log in to
+  Scenario: A signed-out site is unregistered and a request for it names the sites still signed in
     Given the user is signed in to "a.anth.us" and "b.anth.us"
     When the user runs "papyrus logout a.anth.us"
     And a request is made to the GraphQL endpoint of "a.anth.us"
-    Then the request is refused with "papyrus login a.anth.us"
+    Then the request is refused with "Signed in: b.anth.us"
+    And the request is refused with "papyrus login <site>"
     And the session of "b.anth.us" is still signed in
 
   Scenario: Logging in to all registered sites
@@ -124,3 +125,33 @@ Feature: Sign in to many Papyrus sites from one CLI
     When the user tries to sign in to "a.anth.us"
     Then the sign-in fails saying port 53001 is in use and to stop whatever uses it
     And no site is registered
+
+  Scenario: A site's public host and newsroom host are one site
+    Given "shipped.anth.us" was registered earlier under its public host name, with a session
+    And "newsroom.shipped.anth.us" publishes CLI login metadata for the same API
+    When the user runs "papyrus login newsroom.shipped.anth.us"
+    Then "newsroom.shipped.anth.us" is the only site registered
+    And "newsroom.shipped.anth.us" holds a stored session
+    And "shipped.anth.us" no longer holds a stored session
+
+  Scenario: Either name of a site finds the registered site
+    Given "shipped.anth.us" was registered earlier under its public host name, with a session
+    When the user runs "papyrus whoami shipped.anth.us --no-renew"
+    And the user runs "papyrus whoami newsroom.shipped.anth.us --no-renew"
+    Then the status line names "shipped.anth.us"
+
+  Scenario: A refused registration leaves no session behind
+    Given the sites "a.anth.us" and "b.anth.us" each publish CLI login metadata
+    And the user is signed in to "a.anth.us" and "b.anth.us"
+    When the site "evil.anth.us" publishes the GraphQL endpoint of "a.anth.us" and the user signs in to it
+    Then the sign-in is refused saying the endpoint is already registered for "a.anth.us"
+    And "evil.anth.us" no longer holds a stored session
+
+  Scenario: Logging out removes the site's registry entry, so any name of the site can sign in again
+    Given "shipped.anth.us" was registered earlier under its public host name, with a session
+    And "newsroom.shipped.anth.us" publishes CLI login metadata for the same API
+    When the user runs "papyrus logout shipped.anth.us"
+    Then no site is registered
+    And "shipped.anth.us" no longer holds a stored session
+    When the user runs "papyrus login newsroom.shipped.anth.us"
+    Then "newsroom.shipped.anth.us" is the only site registered

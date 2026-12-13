@@ -28,7 +28,7 @@ from papyrus_content.images.handlers import Caller, execute  # noqa: E402
 import json  # noqa: E402
 
 from announcements_steps import (  # noqa: E402,F401  (the same world as the announcement specs)
-    ORIGIN, PRICES, mom, runner, save, services, site_addresses, site_urls, story, wake, x_row, x_row_fresh,
+    ORIGIN, PRICES, mom, policy_state, runner, save, services, site_addresses, site_urls, story, wake, x_row, x_row_fresh,
 )
 
 MEDIA_PRICE = 0.005
@@ -127,6 +127,15 @@ def _with_illustrations(context, stars=5, story_type="article", body=BODY):
     wake(context)
 
 
+def thread_policy(context):
+    """The publication's agent policy as the write door reads it for a person's thread of a published Story; a spec may say it cannot be read there."""
+    if getattr(context, "policy_unreadable", False):
+        from papyrus_content.images.handlers import ImageOperationError
+
+        raise ImageOperationError("service_unavailable", "The publication's review cannot be read here (this function has no PAPYRUS_SITE_BUCKET or PAPYRUS_TENANT_ID)")
+    return policy_state(context)
+
+
 def handlers(context):
     from papyrus_content.announcements import edit_handlers
 
@@ -137,9 +146,9 @@ def handlers(context):
     environ = {"SITE_ORIGIN": getattr(context, "origin", ORIGIN), "SITE_URLS_JSON": json.dumps(site_urls(context))}
     table["announcements_thread_start"] = lambda arguments, caller: edit_handlers.thread_start(
         context.backend, arguments, caller, None, context.files, context.now, stories=stories, account=lambda client: context.functions.status()["accountId"],
-        environ=environ)
+        environ=environ, policy_of=lambda client: thread_policy(context))
     table["announcements_thread_save"] = lambda arguments, caller: edit_handlers.thread_save(context.backend, arguments, caller, None, context.files, context.now, stories=stories,
-                                                                                             environ=environ)   # the write door's own SITE_ORIGIN and SITE_URLS_JSON
+                                                                                             environ=environ, policy_of=lambda client: thread_policy(context))   # the write door's own SITE_ORIGIN and SITE_URLS_JSON
     return table
 
 

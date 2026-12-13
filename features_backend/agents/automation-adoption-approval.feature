@@ -64,6 +64,20 @@ Feature: An agent asks to adopt an automation, and a person approves it in the n
     When an agent over the hosted tools asks to adopt "shipped-release-catalog" as "accept"
     Then the request is refused saying it is already adopted as "intake"
 
+  Scenario: A move to another responsibility is asked for by naming the one it has now, and a person approves it
+    Given the automation "shipped-release-catalog" is adopted as "intake"
+    When an agent over the hosted tools asks to move "shipped-release-catalog" from "intake" to "accept"
+    Then the answer is "approval-required" naming the review request "rr-adopt-shipped-release-catalog-accept"
+    And the automation is still adopted as "intake"
+    When an admin approves the adoption request
+    And the admin "ada" carries out the approval of "rr-adopt-shipped-release-catalog-accept" as "accept"
+    Then the automation is now adopted as "accept"
+
+  Scenario: A move that names the wrong current responsibility is refused
+    Given the automation "shipped-release-catalog" is adopted as "intake"
+    When an agent over the hosted tools asks to move "shipped-release-catalog" from "improve" to "accept"
+    Then the request is refused saying it is adopted as "intake", not "improve"
+
   Scenario: An admin at the newsroom adopts it directly
     When the admin "ada" adopts "shipped-release-catalog" as "intake" in the newsroom
     Then the automation is now adopted as "intake"

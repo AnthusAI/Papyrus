@@ -44,7 +44,6 @@ class Site:
             from_name=f"{site_id.title()} News",
             from_address=f"notify@{site_id}.example.test",
             configuration_set=f"papyrus-{site_id}",
-            item_url_style="html",
             theme=THEME,
             lists=lists or (
                 {"id": "stories", "name": "New stories", "description": "", "rule": dict(rule or {}), "approval": "admin"},
