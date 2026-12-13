@@ -137,6 +137,15 @@ Feature: The newsletter assembler agent fills the coming issue on its wakes
     Then the run asked for the Stories that qualified after "2026-11-23T09:00:00Z"
     And there is no Announcement with the once-only key "roundup:weekly:2026-W49"
 
+  Scenario: A list that never sent an issue starts at its own cadence period, not at the whole archive
+    Given a weekly list that sends on Monday at 04:00 New York time with the Delivery as its working document, and the policy sets "newsletter" to "prepare"
+    And the clock reads "2026-11-17T09:00:00Z"
+    And these Stories have qualified
+      | story       | stars | title       | dek                     |
+      | tide-tables | 4     | Tide tables | The new tables are out. |
+    When the assembler wakes
+    Then the run asked for the Stories that qualified after "2026-11-10T09:00:00Z"
+
   # --- nothing to do, below the rung, a Story issue, a pause ----------------------------------------------------------------------------------------
 
   Scenario: When no Story qualified no issue is made, and the run says why
