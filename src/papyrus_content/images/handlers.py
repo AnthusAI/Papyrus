@@ -21,7 +21,19 @@ class Caller:
     is_admin: bool = False   # an admin of this site; only a person who is one may change a binding constraint
     request_id: str | None = None   # the door's requestId: a write repeated with the same id gives the first answer
     through: str = ""
+    instruction: str = ""   # an agent acting for an admin: that person's own words (``delegated_by`` is the person), recorded with the version it saves
     gate_run: Any = field(default=None, compare=False)   # an agent's run (agent_gate.GateRun): every call it makes is answered by the one gate
+
+
+def saved_by_note(caller: Caller) -> dict:
+    """The ``savedBy`` note a saved guideline version carries (every kind, the image profile included): who saved it and as what, the person an agent acted for with
+    their words, the agent's declared provenance, and the request id that makes a retry give the first answer."""
+    from papyrus_content.story_provenance import current_provenance
+
+    provenance = current_provenance() if caller.kind == "agent" else None
+    return {"sub": caller.subject, "kind": caller.kind, **({"delegatedBy": caller.delegated_by} if caller.delegated_by else {}),
+            **({"instruction": caller.instruction} if caller.instruction else {}), **({"provenance": provenance} if provenance else {}),
+            **({"requestId": caller.request_id} if caller.request_id else {})}
 
 
 @dataclass(frozen=True)

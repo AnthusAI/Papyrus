@@ -17,9 +17,9 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from papyrus_content.editorial_context import hosted_publication
-from papyrus_content.images.handlers import Caller, Handler, ImageOperationError, Outcome
+from papyrus_content.images.handlers import Caller, Handler, ImageOperationError, Outcome, saved_by_note
 from papyrus_content.images.operations import ERROR_BY_CODE
-from papyrus_content.images.profile_handlers import diff_profile, get_profile, identify, profile_history, save_profile
+from papyrus_content.images.profile_handlers import acting_for_admin, diff_profile, get_profile, identify, profile_history, save_profile
 from papyrus_content.images.visual_style import constraint_changes, diff_documents
 
 from . import field_files
@@ -266,7 +266,8 @@ def guidelines_history(client, arguments: dict, caller: Caller, files: DocumentF
         raise _refused(error) from error
     versions = [{"itemId": row["id"], "versionNumber": int(row.get("versionNumber") or 1), "isCurrent": row.get("versionState") == "current",
                  "at": row.get("versionCreatedAt") or "", "by": str(row.get("versionCreatedBy") or ""),
-                 "byKind": "agent" if saved_by_of(row).get("kind") == "agent" else "human", "reason": row.get("changeReason") or "",
+                 "byKind": "agent" if saved_by_of(row).get("kind") == "agent" else "human",
+                 **({"delegatedBy": saved_by_of(row)["delegatedBy"]} if saved_by_of(row).get("delegatedBy") else {}), "reason": row.get("changeReason") or "",
                  "contentHash": row.get("contentHash") or ""} for row in rows]
     return Outcome(_described(kind, section, language, versions=versions), publication)
 
@@ -290,8 +291,9 @@ def _earlier_answer(rows: list[dict], caller: Caller) -> dict | None:
 def save_guidelines(client, arguments: dict, caller: Caller, files: DocumentFiles | None = None, policies=None) -> Outcome:
     publication = _publication(client)
     kind, section = _scope(arguments)
+    caller = acting_for_admin(client, caller, arguments)
     if not caller.is_admin:
-        raise ImageOperationError("not_authorized", "Only an admin may save guidelines. Nothing was saved.")
+        raise ImageOperationError("not_authorized", "Only an admin may save guidelines, or an agent acting for one: on the operator lane (--auth iam) give --on-instruction-of, --quote and --agent. Nothing was saved.")
     if not caller.subject:
         raise ImageOperationError("not_authorized", "The caller is not identified, so the version cannot record who saved it.")
     if kind == IMAGE_KIND and not section and not arguments.get("language"):
@@ -316,8 +318,7 @@ def save_guidelines(client, arguments: dict, caller: Caller, files: DocumentFile
         changes = _constraint_changes(kind, old, document)
         if changes:
             _require_person_admin(caller, changes)
-        saved_by = {"sub": caller.subject, "kind": caller.kind, **({"delegatedBy": caller.delegated_by} if caller.delegated_by else {}),
-                    **({"requestId": caller.request_id} if caller.request_id else {})}
+        saved_by = saved_by_note(caller)
         saved = store.save(kind, document, section=section, expected_current_version_id=arguments["expectedCurrentVersionId"], actor=caller.subject,
                            reason=arguments["reason"], saved_by=saved_by, language=language, files=given)
     except GuidelineError as error:

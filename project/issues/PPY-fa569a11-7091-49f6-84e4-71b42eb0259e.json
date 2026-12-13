@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c37968ec-fe6f-4fb6-b3c0-f1c56ad04a63",
+      "author": "home",
+      "text": "Implemented on branch feat/guidelines-agents. One helper (images/profile_handlers.acting_for_admin) reuses agent_policy/delegation.delegated_caller for guidelines_save and image_profile_save: an agent in an admin's session, or on --auth iam naming --on-instruction-of/--quote/--agent, saves any kind; it stays kind agent so the binding-constraint, spend and provider-consent person-only rules are unchanged. savedBy records agent, delegatedBy, instruction and declared provenance; history shows delegatedBy. Admin-session agent path through CLI, hosted MCP (papyrus/papyrus_write guidelines show/versions list/versions diff/save-revision) and the guidelines door already worked; fixed: operator lane, recording the person, provenance on the door. Gherkin in guidelines-cli.feature, pytest in guidelines/operations_test.py, docs updated.",
+      "created_at": "2026-12-13T09:07:56.199598Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T08:57:07.578517Z",
-  "updated_at": "2026-12-13T08:57:07.578618Z",
+  "updated_at": "2026-12-13T09:07:56.199978Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
