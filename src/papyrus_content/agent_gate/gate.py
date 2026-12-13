@@ -16,12 +16,14 @@ site's rung in the policy document allows the same call with no code change.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from papyrus_content import agent_run_writes
 from papyrus_content.agent_policy.resolve import PolicyState, decide_start, effective
 from papyrus_content.agent_rungs import RUNGS
 from papyrus_content.images.operations import operation as operation_named
+
+from . import floors
 
 ALLOWED, BLOCKED, HUMAN_REQUIRED = "allowed", "blocked", "human_required"
 ANSWERS = (ALLOWED, BLOCKED, HUMAN_REQUIRED)
@@ -51,8 +53,11 @@ class GateAnswer:
 
 
 def decide(policy: PolicyState | None, actor_kind: str, operation: str, responsibility: str | None = None,
-           context: Mapping[str, str] | None = None) -> GateAnswer:
-    """Answer one call. ``policy`` is the site's agent policy as read once for the run; an agent's call needs it and a person's does not."""
+           context: Mapping[str, str] | None = None, *, arguments: Mapping[str, Any] | None = None, doubts: Sequence[floors.Doubt] = ()) -> GateAnswer:
+    """Answer one call. ``policy`` is the site's agent policy as read once for the run; an agent's call needs it and a person's does not.
+
+    The hard floors (``floors.py``) hold at every rung: a call the rung would allow is still ``human_required`` when it carries a five-star rating, or when it publishes
+    and ``doubts`` is not empty. ``arguments`` are the call's own and ``doubts`` what is recorded against what it would publish."""
     if actor_kind != "agent":
         return GateAnswer(ALLOWED, operation, actor_kind, "A person's own action is not limited by an agent's rung.")
     found = operation_named(operation)
@@ -72,6 +77,9 @@ def decide(policy: PolicyState | None, actor_kind: str, operation: str, responsi
         return GateAnswer(HUMAN_REQUIRED, operation, actor_kind,
                           f"{operation} needs the rung {found.agent_rung}; {responsibility} is at {rung}, so a person must do it or approve it.",
                           responsibility, rung, found.agent_rung, policy.version)
+    floor = floors.five_star_refusal(operation, arguments) or floors.doubt_refusal(found, doubts)
+    if floor:
+        return GateAnswer(HUMAN_REQUIRED, operation, actor_kind, floor, responsibility, rung, found.agent_rung, policy.version)
     return GateAnswer(ALLOWED, operation, actor_kind, f"{responsibility} is at {rung}, which allows {operation} from {found.agent_rung}.",
                       responsibility, rung, found.agent_rung, policy.version)
 
@@ -89,8 +97,9 @@ class GateRun:
         self.answers: list[GateAnswer] = []
         self.writes: list[dict[str, Any]] = []   # what the run changed, in order (agent_run_writes.py): the run record's ``writes``
 
-    def ask(self, operation: str, context: Mapping[str, str] | None = None) -> GateAnswer:
-        answer = decide(self.policy, "agent", operation, self.responsibility, {**self.context, **(context or {})})
+    def ask(self, operation: str, context: Mapping[str, str] | None = None, *, arguments: Mapping[str, Any] | None = None,
+            doubts: Sequence[floors.Doubt] = ()) -> GateAnswer:
+        answer = decide(self.policy, "agent", operation, self.responsibility, {**self.context, **(context or {})}, arguments=arguments, doubts=doubts)
         if answer.answer == HUMAN_REQUIRED and operation in self.approvals:
             request_id = self.approvals[operation]
             answer = replace(answer, answer=ALLOWED, reason=f"A person approved {operation} in review request {request_id}.", approved_in=request_id)
