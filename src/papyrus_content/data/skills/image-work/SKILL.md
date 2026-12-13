@@ -105,6 +105,7 @@ Success: `{"ok": true, "op": "...", "publication": "...", "result": {...}, "warn
 | `candidate_not_ready` | The picture is still being made. | no |  |
 | `candidate_closed` | The picture was already discarded, expired or applied. | no |  |
 | `settings_refused` | The announcement settings break a rule, so nothing was saved. | no | code names the rule |
+| `search_refused` | The site did not run the X search, and nothing was posted. The code says why: not granted, not enabled, over the allowance, a Reference that does not qualify, a repeated request id, or X's refusal. | no | code names the reason |
 | `unknown_kind` | There is no such kind of guidelines. | no | kinds lists the kinds this site knows |
 | `resolver_not_available` | This kind of guidelines is resolved by its own command, not this one. | no | use names the command |
 | `document_hash_mismatch` | The stored guideline document does not match its recorded hash, so it was not used. | no | itemId |

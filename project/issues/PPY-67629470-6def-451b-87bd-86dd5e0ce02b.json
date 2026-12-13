@@ -17,10 +17,17 @@
       "text": "Moved alongside PPY-dad008 under PPY-a3fceb as an open follow-up. Closing the first-site editor MVP does not grant or ship live CLI/MCP search access.",
       "created_at": "2026-12-06T22:20:35.277855Z",
       "comment_type": "default"
+    },
+    {
+      "id": "799ebc80-2411-4765-a15c-48bfcb15d9d1",
+      "author": "home",
+      "text": "Implemented on branch feat/PPY-676294-opportunities-cli, rebuilt on today's develop from the Codex commit b1a871ae2 (archived in Papyrus-codex-archive) rather than cherry-picked: that commit's one-off `announcements search-x` module and its OPPORTUNITIES_CLI_CLIENT_ID wiring did not fit the command registry. Now: row announcements_opportunities_search in the operation table, so `papyrus announcements opportunities search REFERENCE --query TEXT` and its guide, docs and generated reference come from one definition (command-line only; hosted sign-in is not admitted until established delegation exists). Server: an admin ticks the grant in the newsroom (their own subject stored, never sent out; untick or turn search off revokes), the CLI app client is told apart by the existing CURATION_CLI_CLIENT_ID, the Reference must be accepted, current, 4 or 5 stars, accepted within 30 days, and a UUID request id is admitted once in the existing receipt table before any reservation, so a replay reserves nothing and never reaches X. No new table, index, token export or posting. Fake-provider path verified with behave (opportunities-connected.feature); the real narrow search and manual text handoff still need Ryan's permission and a build that carries this.",
+      "created_at": "2026-12-13T12:12:59.969262Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-06T16:55:24.353600Z",
-  "updated_at": "2026-12-06T22:20:35.278131Z",
+  "updated_at": "2026-12-13T12:13:16.313570Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

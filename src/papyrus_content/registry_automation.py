@@ -39,7 +39,7 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
     return (
         op("scheduled-list", "announcements_scheduled"), op("history-list", "announcements_recent"), op("preview", "announcements_dry_run"),
         op("deliveries-preview", "announcements_preview"), op("stories-list", "announcements_where"), op("blocked-list", "announcements_blocked"),
-        op("explain", "announcements_explain"), op("hashtags-list", "announcements_hashtags"), op("versions-list", "announcements_versions"),
+        op("explain", "announcements_explain"), op("hashtags-list", "announcements_hashtags"), op("opportunities-search", "announcements_opportunities_search"), op("versions-list", "announcements_versions"),
         op("save-revision", "announcements_draft"), op("candidates-select", "announcements_candidate_choose"), op("pins-update", "announcements_pinned_change"),
         op("unlock", "announcements_unlock"), op("examples-create", "announcements_example"), op("set-preferred-version", "announcements_preferred"),
         op("threads-show", "announcements_thread_show"), op("threads-create", "announcements_thread_start", extra=CHANGES), op("threads-save-revision", "announcements_thread_save", extra=CHANGES), op("schedule", "announcements_schedule"),
