@@ -69,8 +69,8 @@ Feature: Agents run the site's automation and distribution through the papyrus g
     When the editor sends "assignments create story-1 --kind research --title 'Who owns the old mill'" to papyrus_write with the direction "Start with the deed"
     Then the research assignment is created on "story-1" with the direction "Start with the deed" in the name of the agent
 
-  Scenario: A procedure command the site cannot serve over MCP is not offered
+  Scenario: An automation command the site cannot serve over MCP is not offered
     Given an editor connected to a site with MCP
-    When the editor runs "procedures pauses list" on papyrus
+    When the editor runs "announcements preview story-1" on papyrus
     Then the answer is the error "unavailable"
-    And the help of the procedures group does not list list-pauses
+    And the help of the announcements group does not list preview

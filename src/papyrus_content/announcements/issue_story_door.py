@@ -1,4 +1,4 @@
-"""How an issue Story is written from the shared procedure runner (PPY-2c29e5).
+"""How an issue Story is written (PPY-2c29e5): by everything but the one function that holds the tables, through the site's ``issueStorySave`` mutation.
 
 The runner holds no site table: the Item and Story-activity tables are each site's own, and the one function that holds them and their grants is the site's ``content-actions``. So the issue
 Story's atomic write is the site's ``issueStorySave`` mutation, which the runner signs with its role, as it does every field it asks of a site (its ``appsync:GraphQL`` grant already covers each
@@ -54,3 +54,4 @@ def runner_documents(client: Any):
     from .issue_story import StoryVersions
 
     return StoryVersions(client, through_graphql(client))
+
