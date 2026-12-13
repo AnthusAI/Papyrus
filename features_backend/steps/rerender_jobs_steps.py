@@ -19,6 +19,8 @@ from papyrus_content.page_refresh import cli as refresh_cli  # noqa: E402
 from papyrus_content.projection.publish_jobs import DONE, FAILED, QUEUED  # noqa: E402
 from procedures.newsroom.tests import test_rerender_jobs as support  # noqa: E402
 
+WAIT_THAT_ENDS_AT_ONCE = "0.01"   # for the job that never finishes: the wait must run out, however fast or slow the machine is
+WAIT_THAT_THE_JOB_BEATS = "60"    # for a job that ends after a few answers: the wait must outlast them on a machine under heavy load
 FLAGS = ["--story", support.LINEAGE, "--no-invalidate"]
 
 
@@ -28,7 +30,7 @@ def run_command(context, flags: list[str]) -> None:
     with mock.patch("papyrus_content.user_auth_mode.user_auth_requested", return_value=True), \
             mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(context.newsroom, {})), \
             mock.patch("papyrus_content.projection_trigger.JOB_POLL_SECONDS", 0.001), \
-            mock.patch.dict("os.environ", {"PAPYRUS_PROJECTION_TIMEOUT_SECONDS": "0.01"}), \
+            mock.patch.dict("os.environ", {"PAPYRUS_PROJECTION_TIMEOUT_SECONDS": getattr(context, "wait_seconds", WAIT_THAT_ENDS_AT_ONCE)}), \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
             refresh_cli.content_rerender(flags)
@@ -42,6 +44,7 @@ def run_command(context, flags: list[str]) -> None:
 
 @given("a re-render that is still running when the command first asks and done a moment later")
 def step_slow_then_done(context) -> None:
+    context.wait_seconds = WAIT_THAT_THE_JOB_BEATS
     context.newsroom = support.Newsroom(support.scripted(support.RUNNING, support.RUNNING, support.DONE_JOB))
 
 
@@ -58,6 +61,7 @@ def step_finished(context) -> None:
 @given('a re-render whose job fails with the reason "{reason}"')
 def step_failed(context, reason: str) -> None:
     job = {"state": "failed", "rendered": {"ok": False, "count": 0, "errors": [reason]}, "error": reason}
+    context.wait_seconds = WAIT_THAT_THE_JOB_BEATS
     context.newsroom = support.Newsroom(support.scripted(support.RUNNING, job))
 
 
