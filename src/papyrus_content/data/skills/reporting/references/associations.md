@@ -58,6 +58,8 @@ Judge each candidate by reading its title and, for anything you will link, its s
 papyrus stories related link LINEAGE --to OTHER_LINEAGE_OR_SLUG --note "why"
 ```
 
+**Linking a Story to another Story is always both steps.** First work a natural inline hyperlink into the body copy, built from the other Story's public address (`story_public_path`; the id address on id-address sites, never a slug) and saved as a new draft version; then store the relation with the command above. The relation alone leaves the reader with nothing in the text, and the hyperlink alone leaves no stored association. This applies to a Reference target only as the relation (`--reference`); a Reference you relied on is evidence.
+
 `papyrus stories related link` checks every target before writing anything; a Story target should be published (an unpublished one gets a warning and will not show), and a Reference must be accepted. Repeating a link writes nothing. A Reference you relied on for the draft is evidence, not see-also: use `papyrus stories references link` (Reporting sequence). `papyrus stories related unlink` takes a see-also link back.
 
 Audit what you did: `papyrus stories list-link-problems --story LINEAGE` (command line only) (read only) lists links and tags that are not the official shape.
@@ -72,7 +74,7 @@ papyrus stories steps complete LINEAGE --step related_content --state done --not
 papyrus stories steps complete LINEAGE --step related_content --state skipped --reason "No published Story or accepted Reference shares more than a broad Concept."
 ```
 
-Mark `done` when you did the work, even if the answer was "link nothing", and the note says what you linked and what you left out and why. Mark `skipped` only when you did not do the step (for example the Story has no accepted Concept that fits, or the site has nothing published yet) and `not_applicable` when the step cannot apply to this Story; both need a specific reason, and a skip without one is refused. A `step --dry-run` previews it.
+For every Story relation you stored, `done` means its hyperlink is in the copy of the current version too. Mark `done` when you did the work, even if the answer was "link nothing", and the note says what you linked and what you left out and why. Mark `skipped` only when you did not do the step (for example the Story has no accepted Concept that fits, or the site has nothing published yet) and `not_applicable` when the step cannot apply to this Story; both need a specific reason, and a skip without one is refused. A `step --dry-run` previews it.
 
 ### 4. Create a Story, a note
 

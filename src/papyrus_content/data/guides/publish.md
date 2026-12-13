@@ -80,4 +80,6 @@ The link commands (`stories related link`, `stories concepts link` and their `un
 papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"
 ```
 
+Linking one Story to another is both: the stored relation above and a natural inline hyperlink in the body copy, built from the other Story's public address (never a slug) and saved as a new draft version.
+
 A write that links nothing new re-renders nothing, so `rerender` by hand is only for a page that still looks stale.

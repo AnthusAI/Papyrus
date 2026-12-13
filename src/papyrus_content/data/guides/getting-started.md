@@ -72,7 +72,7 @@ Only these names exist; never invent one:
 
 | Relation | Used for |
 | --- | --- |
-| `see_also` | Story to Story or Story to accepted Reference (`stories related link`) |
+| `see_also` | Story to Story or Story to accepted Reference (`stories related link`); a Story-to-Story link also needs an inline hyperlink in the body copy |
 | `tagged_with` | Story or Reference to a concept (`stories concepts link`, `references concepts link`) |
 | `uses_evidence` | Story to the Reference it uses (`stories references link`; roles `consulted`, `cited`, `based_on`) |
 
