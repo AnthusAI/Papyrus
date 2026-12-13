@@ -32,9 +32,9 @@ def relation(lineage: str, confidence: float) -> dict:
 
 def backend_with(votes: int, pending: int) -> FakeAppSync:
     voted = [{"id": f"v{n}", "lineageId": f"lv{n}", "versionState": "current", "curationStatus": "accepted",
-              "curationStatusUpdatedBy": "user:editor", "curationActorKind": "human", "createdAt": "2026-11-01T00:00:00Z", "curationStatusUpdatedAt": "2026-11-01T06:00:00Z"} for n in range(votes)]
+              "curationStatusUpdatedBy": "user:editor", "curationActorKind": "human", "createdAt": "2026-11-01T00:00:00Z", "predictedAcceptProbability": 0.95, "predictionDecidedAt": "2026-11-01T00:00:00.000Z", "curationStatusUpdatedAt": "2026-11-01T06:00:00Z"} for n in range(votes)]
     waiting = [{"id": f"p{n}", "lineageId": f"lp{n}", "versionState": "current", "curationStatus": "pending",
-                "curationStatusUpdatedBy": "worker", "createdAt": "2026-11-02T00:00:00Z"} for n in range(pending)]
+                "curationStatusUpdatedBy": "worker", "createdAt": "2026-11-02T00:00:00Z", "predictedAcceptProbability": 0.97, "predictionDecidedAt": "2026-11-02T00:00:00.000Z"} for n in range(pending)]
     relations = {f"reference#lv{n}#current": [relation(f"lv{n}", 0.95)] for n in range(votes)}
     relations |= {f"reference#lp{n}#current": [relation(f"lp{n}", 0.97)] for n in range(pending)}
     return FakeAppSync(indexes={"listReferencesByCurationStatusKeyAndUpdatedAt": {"corpus#accepted": voted, "corpus#rejected": [], "corpus#pending": waiting},
