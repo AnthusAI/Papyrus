@@ -187,3 +187,12 @@ def refused_with(context, code):
 @then('the function answers the lists change with "{code}"')
 def function_answers(context, code):
     assert context.answered and context.answered[-1].get("error") == code, context.answered
+
+
+@then("the command line and the hosted tools serve every list settings operation")
+def served_by_the_command_runner(context):
+    from papyrus_content.command_runner import StaffReads
+
+    served = StaffReads(Client())._operation_handlers()   # the real merge, not a stand-in: the command line answered "not built yet" when this module was left out of it
+    missing = [name for name in handlers.LIST_SETTINGS_HANDLERS if name not in served]
+    assert not missing, missing
