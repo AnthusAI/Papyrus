@@ -11,6 +11,8 @@ export type ReferenceVoteInput = {
   decisionRelationId?: string | null
   shareable?: boolean | null
   delegation?: { delegationId: string; relayedBy: string; instruction: string } | null
+  /** The neighbourhood when a person accepted or rejected (reference-vote-neighbours/v1); stored as JSON. Any other vote carries none, which clears the last vote's. */
+  neighbours?: Record<string, unknown> | null
 }
 
 export type CurationActorKind = "human" | "agent" | "cyclotron" | "rule" | "catalog"
@@ -39,6 +41,7 @@ export function referenceVoteFields(input: ReferenceVoteInput): Record<string, u
     curationShareable: decisionRelationId ? input.shareable === true : null,
     curationDelegation: input.delegation ? JSON.stringify(input.delegation) : null,
     curationDecisionRelationId: decisionRelationId,
+    curationNeighbours: input.neighbours ? JSON.stringify(input.neighbours) : null,
   }
 }
 

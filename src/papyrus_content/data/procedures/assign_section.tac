@@ -3,8 +3,8 @@
 --
 -- One wake starts it: a Reference being accepted (the Reference change feed's accepted), through the site's wake queue. The wake only names the Reference; the run
 -- re-reads it and decides its Section once with the site cyclotron's section selector. At a rung that allows it, and when the selector's confidence is at or above
--- the threshold learned from the site's approved Section proof, it sets the Section through the site function's automatic lane. A Section a person set or cleared is
--- never changed. The run ends `acted` (set, or would set at a lower rung) or `nothing` with a reason such as no_learned_threshold, no_store, below_threshold or
+-- the threshold learned from the site's approved Section proof, and the closest editor-filed References agree with its choice (PPY-f41e27, docs/reference-auto-section.md), it sets the Section through the site function's automatic lane. A Section a person set or cleared is
+-- never changed. The run ends `acted` (set, or would set at a lower rung) or `nothing` with a reason such as no_learned_threshold, no_store, below_threshold, neighbours_disagree or
 -- person_owns_section.
 --
 -- It is the same procedure on every site and runs only on an agent's wake adopted as the responsibility "section". The work is in the tool

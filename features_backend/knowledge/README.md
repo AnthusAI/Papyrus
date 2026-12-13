@@ -64,6 +64,7 @@ Suggestions start from vectors and concepts, and a person or a model judges them
 - [Links are explored through trackers, and search finds the page when the link will not](link-exploration.feature)
 - [A knowledge query reads text a person or agent captured for a Reference](knowledge-query-captured-text.feature)
 - [Semantic search finds its OpenAI key at the shared path](knowledge-query-shared-key.feature)
+- [The knowledge-query function ships tiktoken and its encoding](knowledge-query-bundle-tiktoken.feature)
 
 ## What the public wiki shows
 
