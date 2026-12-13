@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import re
-import subprocess
 from pathlib import Path
 
 from behave import given, then
@@ -85,9 +84,9 @@ def open_work_exists(context):
             assert not ids or row[3].lower().startswith("none;"), row
             continue
         assert ids, f"{row[0]} waits on something and names no issue"
-        for found in ids:
-            shown = subprocess.run(["kbs", "show", found], cwd=ROOT, capture_output=True, text=True)
-            assert shown.returncode == 0 and "Title:" in shown.stdout, f"{row[0]} names {found}, which is not on the board"
+        for found in ids:   # read the board's own files: the kbs binary is not installed on every test machine
+            on_board = list((Path(ROOT) / "project" / "issues").glob(f"{found}*.json"))
+            assert on_board, f"{row[0]} names {found}, which is not on the board"
 
 
 @then("the order has the 15 steps of section 18.2 in order")

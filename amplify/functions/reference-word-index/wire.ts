@@ -75,7 +75,7 @@ export function wireReferenceWordIndex(backend: any, knowledgeQueryLambda: Lambd
     memorySize: 256,
     environment: { [WORD_TABLE_ENV]: wordTable.tableName },
     code: pythonLambdaCode(
-      { functionDir: "reference-word-index", modules: ["papyrus_knowledge_query"] },
+      { functionDir: "reference-word-index", modules: ["papyrus_knowledge_query"], noDeps: true },
       [
         "bash",
         "-c",
