@@ -904,9 +904,8 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
                   "posts": [{"id": "100", "url": "https://x.com/i/web/status/100", "text": "Can we get an independent audit?", "conversationId": "100", "createdAt": "2026-12-13T14:00:00Z", "links": []}],
                   "moreAvailable": False, "receipt": {"publicPosts": 1, "postsReturnedByX": 4, "usersReturnedByX": 3, "reservedUsd": "0.150", "reservedThisCycleUsd": "0.15", "estimatedUsd": "0.050"}}),),
         positional=("reference",), group="announcements", agent_rung=PERSON_ONLY, delegable=True,
-        notes="Spends from the site's separate X search allowance, which an admin opts in to in the newsroom (Administration, Announcements, Opportunities search). The command line is admitted only when the same admin also "
-              "granted their own signed-in command line there; the grant names that one session, is the allowance's own, and is revoked by turning it off. An agent works only inside that signed-in session, on a person's "
-              "named instruction: the hosted tools' own sign-in is refused. The server makes one public-only GET and keeps the receipt in the search history; it never gives a credential, never retries and never "
+        notes="Spends from the site's separate X search allowance, which an admin opts in to in the newsroom (Administration, Announcements, Opportunities search). A signed-in editor or admin runs it, and so does an agent in that session (the command line or the hosted tools); there is no other grant. "
+              "The server makes one public-only GET and keeps the receipt in the search history; it never gives a credential, never retries and never "
               "posts. A request id is admitted once, so repeating a request (or a transport retry) reserves nothing and does not reach X; to search again, run the command again. A Reference that is not accepted, "
               "rated 4 or 5 stars is refused before anything is reserved.",
     ),

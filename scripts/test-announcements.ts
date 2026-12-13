@@ -85,15 +85,6 @@ const template = Template.fromStack(stack);
 const variables = Object.values(template.findResources("AWS::Lambda::Function")).map((r) => (r as { Properties: { Environment: { Variables: Record<string, unknown> } } }).Properties.Environment.Variables)[0];
 for (const name of ["SITE_ID", "ANNOUNCEMENT_SETTINGS_TABLE", "X_CONNECTION_TABLE", "X_REFRESH_LEASE_SECONDS", "PERSON_ONLY_CLIENT_IDS", ...Object.keys(X_ENDPOINTS)]) assert.ok(name in variables, `${name} is set`);
 assert.equal(variables.X_TOKEN_URL, "https://api.x.com/2/oauth2/token");
-assert.equal("CURATION_CLI_CLIENT_ID" in variables, false, "with no command-line client of its own, no command-line session can be admitted to the search");
-
-const cliStack = new Stack(new App(), "CliSearch", { env: { account: "123456789012", region: "us-east-1" } });
-const cliLambda = new Function(cliStack, "Announcements", { runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, handler: "handler.handler", code: Code.fromInline("x") });
-const cliTable = (id: string) => new Table(cliStack, id, { partitionKey: { name: "id", type: AttributeType.STRING } });
-wireAnnouncements({ announcements: { resources: { lambda: cliLambda } }, data: { resources: { tables: { AnnouncementSettings: cliTable("S"), XConnection: cliTable("C") } } } }, "mom", ["console-client"], false, "cli-client");
-const cliVariables = Object.values(Template.fromStack(cliStack).findResources("AWS::Lambda::Function")).map((r) => (r as { Properties: { Environment: { Variables: Record<string, unknown> } } }).Properties.Environment.Variables)[0];
-assert.equal(cliVariables.CURATION_CLI_CLIENT_ID, "cli-client", "the function knows the site's command-line client");
-assert.equal(cliVariables.CURATION_WEB_CLIENT_ID, "console-client", "and tells it from the newsroom's client");
 const policy = JSON.stringify(template.findResources("AWS::IAM::Policy"));
 assert.ok(policy.includes("ssm:PutParameter") && policy.includes(`parameter${announcementsParameterPrefix("mom")}/*`), "parameters are limited to the site's announcements path");
 assert.equal(/"Fn::GetAtt":\["I"/.test(policy), false, "no other table");

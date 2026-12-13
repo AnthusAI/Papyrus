@@ -381,11 +381,6 @@ export function AnnouncementsPanel({ isAdmin, isDemo, sections }: { isAdmin: boo
             <input type="checkbox" checked={draftOpportunities.enabled} disabled={disabled} onChange={(event) => patchOpportunities({ enabled: event.target.checked })} />
           </label>
           {draftOpportunities.enabled ? <>
-            <label className="announcements__field">
-              <span>Allow my signed-in command line to run this search</span>
-              <input type="checkbox" checked={draftOpportunities.allowCliSearch ?? false} disabled={disabled} onChange={(event) => patchOpportunities({ allowCliSearch: event.target.checked })} />
-            </label>
-            <p className="announcements__quiet">It admits only the command line of the admin who turns this on, for one search at a time on an accepted Reference rated 4 or 5 stars, and uses this same allowance. It is never given an X credential and cannot post. Turn it off to revoke it.</p>
             <label className="announcements__field"><span>Search budget per X billing cycle (USD)</span>
               <input type="number" min="0.000001" step="0.000001" value={draftOpportunities.budget ?? ""} disabled={disabled}
                 onChange={(event) => patchOpportunities({ budget: event.target.value || null })} />

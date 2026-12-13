@@ -55,8 +55,8 @@ VERBS: tuple[Verb, ...] = (
     _v("opportunities search", "Discover", "Run one X search for a Reference; list the posts and their links.",
        "Run one public X Recent Search for an accepted Reference rated 4 or 5 stars, and list the posts with their exact links, their context and the receipt. It spends from the site's "
        "separate X search allowance (reserved in full before X is asked), makes one GET, keeps the receipt in the search history, never posts and never retries. --query is the X query; one page of ten posts is asked for. "
-       "It runs only in the signed-in command line of the admin who granted it in the newsroom (Administration, Announcements, Opportunities search); the grant is revoked by turning it off. --request-id names the request: "
-       "the site admits one id once, so a repeat is refused before anything is reserved. An agent may run it only inside that signed-in session, on a person's named instruction.",
+       "A signed-in editor or admin runs it, and so does an agent in that session; it needs X search turned on in the newsroom (Administration, Announcements, Opportunities search) and no other grant. --request-id names the request: "
+       "the site admits one id once, so a repeat is refused before anything is reserved.",
        ("papyrus announcements opportunities search reference-1 --query \"independent audit -is:retweet\"",), positionals=(REF,)),
     _v("blocked list", "Discover", "List the Stories that qualified and are waiting.", "List the Stories that qualified for X and are waiting, each with its reason and the next step that moves it for that reason (resume for a pause, the words or the Story for a failed check). Resuming, a bigger budget or a reconnected account puts them back to ready.",
        ("papyrus announcements blocked list",)),
