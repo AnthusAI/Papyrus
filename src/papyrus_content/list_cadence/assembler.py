@@ -40,7 +40,7 @@ from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 from .alert_text import first_paragraph
 from .announce import APPROVAL_OF_RUNG, BELOW_PREPARE, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
 from .family import next_period_start
-from .periods import read_history
+from .periods import read_history, window_start
 from .settings import PERIODIC
 from .store import ListState
 from .story_issue import issue_title, make_issue
@@ -158,7 +158,7 @@ def assemble(services: Services, *, policy_rung: Callable[[str], str], now: str,
         if entry["cadence"] not in PERIODIC:
             continue   # an every-item list has no issue: the announce agent writes its messages
         rung = effective_rung(entry, policy_rung(list_id))
-        since = read_history(services.announcements.deliveries, services.account_id, list_id).last_sent_at
+        since = window_start(entry, read_history(services.announcements.deliveries, services.account_id, list_id), moment)
         qualified = [story for story in services.qualified(since) if qualifies(entry, story.candidate)[0]]
         send_at = _utc(next_period_start(entry, moment))
         key = records.roundup_key(list_id, local_period(entry, send_at))
