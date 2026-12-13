@@ -104,3 +104,16 @@ def test_a_site_without_an_x_queue_has_no_x_channel(aws: None) -> None:  # noqa:
     assert rt.x is None and rt.broadcaster is None and runtime_module.x_broadcaster(environment(queue_url)) is None
     with pytest.raises(RuntimeError, match="not wired for X"):
         notifications_handler.x_with(rt, {"Records": []})
+
+
+def test_a_function_with_the_x_queue_but_no_announcement_stores_still_builds(aws: None) -> None:  # noqa: F811
+    """The router, email, flush and SES functions know the x queue but hold no grant on the announcement stores; building the runtime must not touch them (the signup 502)."""
+    create_table()
+    sqs, ssm = boto3.client("sqs"), boto3.client("ssm")
+    queue_url = sqs.create_queue(QueueName="email")["QueueUrl"]
+    x_queue_url = sqs.create_queue(QueueName="x")["QueueUrl"]
+    ssm.put_parameter(Name=OPERATORS, Type="StringList", Value="operator@alpha.example.test")
+    ssm.put_parameter(Name=KEY, Type="SecureString", Value="secret-for-the-test")
+    env = {**environment(queue_url), "X_QUEUE_URL": x_queue_url}
+    rt = runtime_module.build_runtime(env)
+    assert rt.x is None and rt.broadcaster is None and runtime_module.x_broadcaster(env) is None

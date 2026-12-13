@@ -253,11 +253,15 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
       ...notificationsEnvironment(config, { table: table.tableName, operators: operatorsParameter, key: keyParameter.parameterName }),
       EMAIL_QUEUE_URL: emailQueue.queueUrl,
       X_QUEUE_URL: xQueue.queueUrl,
+      ...siteApiEnvironment(context.graphqlEndpoint),
+    };
+    // Only the two functions that post to X (or hand a post over) are wired for it: the runtime builds its X channel only where X_CONNECTION_TABLE is set (runtime.x_wiring),
+    // and that channel reads the announcement settings, the connection and the spend ledger, which the other functions have no grant for.
+    const xWiringEnvironment = {
       ...X_ENDPOINTS,
       ANNOUNCEMENT_SETTINGS_TABLE: announcementTables.AnnouncementSettings.tableName,
       X_CONNECTION_TABLE: announcementTables.XConnection.tableName,
       X_REFRESH_LEASE_SECONDS: String(ANNOUNCEMENTS_TIMEOUT_SECONDS),
-      ...siteApiEnvironment(context.graphqlEndpoint),
     };
     const common = { runtime: Runtime.PYTHON_3_12, architecture: Architecture.ARM_64, code, environment };
     const router = new LambdaFunction(stack, "RouterFunction", {
@@ -291,6 +295,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
       reservedConcurrentExecutions: 1,
       description: `Posts queued announcements for ${config.siteId} to its connected X account`,
     });
+    for (const [name, value] of Object.entries(xWiringEnvironment)) x.addEnvironment(name, value);
     x.addEventSource(new SqsEventSource(xQueue, { batchSize: 1, reportBatchItemFailures: true }));
     const flush = new LambdaFunction(stack, "FlushFunction", {
       ...common,
@@ -310,6 +315,7 @@ export const notificationsPlugin: PapyrusPlugin<NotificationsConfig, Record<stri
       memorySize: 512,
       description: `Submits, reads or withdraws ${config.siteId} X announcements for the procedure runner`,
     });
+    for (const [name, value] of Object.entries(xWiringEnvironment)) broadcast.addEnvironment(name, value);
     new Rule(stack, "FlushSchedule", {
       description: `Every minute: send ${config.siteId} notification groups that are due`,
       schedule: Schedule.rate(Duration.minutes(1)),

@@ -20,6 +20,7 @@ from procedures.newsroom.tests.standard_frontend_support import FIXTURES, Projec
 KEYS = {name: notifications_pages.site_key(name) for name in notifications_pages.PAGE_NAMES}
 PAGES = "_plugins/papyrus-notifications-pages@1.js"
 COMPONENT = "_plugins/papyrus-notifications@1.js"
+STYLESHEET = "_plugins/papyrus-notifications@1.css"
 FORMS = {"/api/notifications/confirm", "/api/notifications/preferences", "/api/notifications/unsubscribe"}
 
 
@@ -66,6 +67,7 @@ def test_every_page_is_projected_through_the_page_template_with_full_chrome(enab
         assert f'data-notifications-page="{name}"' in html
         assert re.search(r'<main id="main">\s*<div class="markus-document markus-notifications-page"', html), "the content is the main area"
         assert '<link rel="stylesheet" href="/css/site-theme.css' in html and "markus-components.css" in html
+        assert re.search(rf'<link rel="stylesheet" href="/{re.escape(STYLESHEET)}(\?v=\w+)?">', html), "the plugin's own stylesheet, so no site needs component css for it"
         assert "<header" in html and "<footer" in html and '<a class="markus-skip-link"' in html
         assert html.count("<h1>") >= 1
 
@@ -81,7 +83,8 @@ def test_the_pages_are_noindex_same_origin_and_load_only_external_scripts(enable
         assert " style=" not in html.split("<body", 1)[1], "no inline style"
         assert "/api/notifications/state" not in html, "the script owns the JSON endpoint"
     assert "papyrus-notifications" not in enabled.text("404.html"), "other pages do not load the scripts"
-    assert PAGES in enabled.tree and COMPONENT in enabled.tree
+    assert PAGES in enabled.tree and COMPONENT in enabled.tree and STYLESHEET in enabled.tree
+    assert "markus-notifications" not in enabled.text("css/markus-components.css"), "one owner for these rules"
 
 
 def test_no_page_links_to_an_api_url_but_the_forms_post_to_the_machine_endpoints(enabled):
@@ -106,7 +109,7 @@ def test_buttons_not_dropdowns_lucide_icons_and_no_borders(enabled):
         assert re.findall(r'<button type="submit" class="markus-button markus-notifications-button"', html) or "<form" not in html
         for icon in re.findall(r'data-icon="([a-z0-9-]+)"', html.split("<main", 1)[1]):
             assert icon in {"mail", "circle-check", "bell-off", "save", "trash-2", "triangle-alert", "arrow-left"}
-    css = enabled.text("css/markus-components.css")
+    css = enabled.text(STYLESHEET)
     rules = [line for line in css.splitlines() if "markus-notifications" in line]
     borders = [value.strip() for line in rules for value in re.findall(r"(?<![\w-])border(?:-(?!radius)[a-z-]+)?\s*:\s*([^;]+)", line)]
     assert rules and set(borders) <= {"0", "none"}, "flat fills only: no border, outline rule or hairline"
