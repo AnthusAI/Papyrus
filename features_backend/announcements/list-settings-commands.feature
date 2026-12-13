@@ -62,3 +62,6 @@ Feature: A person or an agent reads and checks the site's lists from the command
     When the admin "ryan" sets the list "daily" through the site's function with a credential that is not a person's
     Then the function answers the lists change with "human_required"
     And the lists are still at version 0
+
+  Scenario: The command line and the hosted tools run every list settings operation
+    Then the command line and the hosted tools serve every list settings operation

@@ -84,13 +84,13 @@ class StaffAutomationCommands:
 
     def _operation_handlers(self) -> dict:
         from . import agent_poke_in_handlers, handoff_handlers, rating_handlers
-        from .announcements import edit_handlers, handlers, list_handlers, review_handlers
+        from .announcements import edit_handlers, handlers, list_handlers, list_settings_handlers, review_handlers
 
         def factory():
             return self.client
 
         merged: dict = {}
-        for module in (agent_poke_in_handlers, handlers, list_handlers, edit_handlers, review_handlers, handoff_handlers, rating_handlers):
+        for module in (agent_poke_in_handlers, handlers, list_handlers, list_settings_handlers, edit_handlers, review_handlers, handoff_handlers, rating_handlers):
             # The person's session client may not write Delivery records (PPY-e7a232): the announcements modules send those writes through the write door, as the plain command line does.
             merged.update(module.signed_in_handlers(factory, **({"door": True} if module in (handlers, edit_handlers, review_handlers) else {})))
         return merged
