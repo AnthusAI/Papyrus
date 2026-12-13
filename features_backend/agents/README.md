@@ -134,3 +134,9 @@ These scenarios run against a deployed site and a real model, and only when live
 - [The console agent finds, discusses and rates References](console-agent-live-references.feature)
 - [The console agent carries a Reference through an editor's decision](console-agent-live-reference-curation.feature)
 - [The console agent manages Assignments when a person asks](console-agent-live-assignments.feature)
+
+## The runner reaches writes only through the gate
+
+An agent's record write is sent to the site's gated write door, which asks the site's live policy before it writes (PPY-eece43).
+
+- [An agent's record write is checked by the site's own gate before it is made](runner-least-privilege.feature)
