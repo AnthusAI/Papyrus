@@ -29,8 +29,9 @@ No value here is a default of the code: the only data this module names are the 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
+from papyrus_content.agent_gate.floors import Doubt, doubt_words
 from papyrus_content.agent_policy.document import PolicyError, scope_of
 from papyrus_content.agent_policy.resolve import PolicyState, decide_start, effective
 from papyrus_content.agent_policy.store import AgentPolicyStore
@@ -64,6 +65,7 @@ class ReviewChoice:
     scope: dict[str, str] | None    # the override's scope, when where is "override"
     policy_version: int
     reason: str | None = None       # why no Delivery is prepared; None when one is
+    doubt: str | None = None        # when set, the policy's review was raised to hard because of this doubt (the hard floor), in words
 
     @property
     def prepares(self) -> bool:
@@ -76,11 +78,15 @@ class ReviewChoice:
             source = "publication policy"
         else:
             source = "override: " + ", ".join(f"{dimension} {value}" for dimension, value in (self.scope or {}).items())
-        return f"{source} (agent policy version {self.policy_version})"
+        said = f"{source} (agent policy version {self.policy_version})"
+        return f"{said}; raised to hard review because of doubt: {self.doubt}" if self.doubt else said
 
 
-def choose(state: PolicyState, *, channel: str, kind: str, list_id: str | None = None) -> ReviewChoice:
-    """The review the ``announce`` rung gives a Delivery on ``channel`` for an Announcement of ``kind`` (and, for a newsletter, ``list_id``). Reads only the policy."""
+def choose(state: PolicyState, *, channel: str, kind: str, list_id: str | None = None, doubts: Sequence[Doubt] = ()) -> ReviewChoice:
+    """The review the ``announce`` rung gives a Delivery on ``channel`` for an Announcement of ``kind`` (and, for a newsletter, ``list_id``). Reads only the policy.
+
+    **Doubt stops automatic publishing at every rung** (the hard floor, ``agent_gate/floors.py``): a Story with ``doubts`` against it never gets ``none`` or ``soft``, whatever the
+    policy says, because both let the Delivery go without a person. Its Delivery is prepared as ``hard`` (a person releases it) and says why."""
     context = {"channel": channel, "kind": kind, **({"list": list_id} if list_id else {})}
     found = effective(state, RESPONSIBILITY, context)
     start = decide_start(state, RESPONSIBILITY, context)
@@ -89,6 +95,8 @@ def choose(state: PolicyState, *, channel: str, kind: str, list_id: str | None =
     if not start.start:
         return ReviewChoice(None, found.rung, where, scope, state.version, start.reason if start.reason_code == "paused" else OFF_WORDS)
     approval = APPROVAL_OF.get(found.rung)
+    if approval in (NONE, SOFT) and doubts:
+        return ReviewChoice(HARD, found.rung, where, scope, state.version, doubt=doubt_words(doubts))
     if approval is None:
         return ReviewChoice(None, found.rung, where, scope, state.version,
                             f"announce is at {found.rung}; a Delivery is prepared from prepare upwards (hard), publish_soft (soft) or publish_auto (none)")
@@ -102,8 +110,8 @@ def set_review(policy: AgentPolicyStore, tenant_id: str, caller: Caller, approva
     """Set ``announcementReview`` for the publication, or for one override scope (list, kind, channel; more than one narrows further). Admins who are people only:
     an agent is ``blocked`` and an editor ``not_authorized`` (``AgentPolicyStore``). Each change is a new version of the policy with who, when and why.
 
-    ``none`` is the rung ``publish_auto``, and the ladder's hard floor refuses that rung until the gate that stops automatic publishing on doubt exists
-    (``agent_policy.floors``, PPY-36e7c9); this refuses it in the same words, so a person is not told a fully automatic publication was set when the floor is not there."""
+    ``none`` is the rung ``publish_auto``, and ``agent_policy.floors`` refuses that rung while two kinds of doubt (a contradicted claim, a legal-screen hit) have no recorded source
+    the gate can read (PPY-36e7c9); this refuses it in the same words, so a person is not told a fully automatic publication was set when it is not safe."""
     from papyrus_content.agent_policy import floors
 
     if approval not in RUNG_OF:

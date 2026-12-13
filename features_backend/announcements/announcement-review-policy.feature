@@ -280,7 +280,7 @@ Feature: Human review of announcements is a setting of each publication
     Then the change is refused as "not_authorized"
     And the policy has 1 versions
 
-  Scenario: Fully automatic cannot be set while the floor that stops automatic publishing on doubt is missing
+  Scenario: Fully automatic cannot be set while two kinds of doubt have no recorded source
     Given a publication whose announcement review is "soft"
     When an admin tries to change the publication's announcement review to "none" because "Go fully automatic"
     Then the change is refused as "constraint_conflict"
