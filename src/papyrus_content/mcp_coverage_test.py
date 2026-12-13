@@ -1,7 +1,7 @@
 import pytest
 
 from . import association_suggestions, story_reporting
-from .command_runner import InvalidArgument, Principal
+from .command_runner import InvalidArgument, Principal, Unavailable
 from .mcp_coverage import StaffCoverage
 from .search_document.entries import tokens
 
@@ -28,8 +28,16 @@ class Reader:
         return [story("lead", "Tucson newsroom"), story("other", "Newsroom tools", "tucson"), story("third", "Tucson police", "newsroom")]
 
 
+class EmptyTopicStore:
+    """A site with no stored topic cluster context: nothing to read, so no topics source."""
+
+    def get(self, key):
+        return None
+
+
 class Tools(StaffCoverage):
     client = Client()
+    topic_store_error = None
     groups = None
     vector_data_reader = None
 
@@ -40,7 +48,9 @@ class Tools(StaffCoverage):
         return Reader()
 
     def _topic_store(self, principal):
-        raise RuntimeError("storage unreachable")
+        if self.topic_store_error:
+            raise RuntimeError(self.topic_store_error)
+        return EmptyTopicStore()
 
 
 @pytest.fixture(autouse=True)
@@ -54,12 +64,20 @@ def test_a_story_lead_never_lists_itself_and_shares_its_cited_references():
     answer = Tools().story_coverage(PRINCIPAL, lineageId="lead")
     assert [hit["lineageId"] for hit in answer["hits"]] == ["other", "third"]   # the lead is left out; "other" has two kinds of evidence
     assert answer["hits"][0]["evidenceKinds"] == ["keyword", "references"]
-    assert answer["sources"]["references"] == {"checked": True, "found": 1, "references": 1}
+    assert answer["sources"]["references"] == {"found": 1, "references": 1}
 
 
-def test_a_failing_topic_store_is_not_checked_with_its_error_and_the_other_sources_still_answer():
+def test_a_broken_topic_store_fails_the_command_with_its_error():
+    class Broken(Tools):
+        topic_store_error = "storage unreachable"
+
+    with pytest.raises(Unavailable, match="could not search the topic clusters: storage unreachable"):
+        Broken().story_coverage(PRINCIPAL, lineageId="lead")
+
+
+def test_a_site_with_no_stored_cluster_context_has_no_topics_source():
     answer = Tools().story_coverage(PRINCIPAL, lineageId="lead")
-    assert answer["sources"]["topics"] == {"checked": False, "error": "storage unreachable"} and answer["notChecked"] == ["topics"]
+    assert "topics" not in answer["sources"] and "notChecked" not in answer
 
 
 def test_the_limit_cuts_the_list_and_the_total_still_counts_every_hit():
