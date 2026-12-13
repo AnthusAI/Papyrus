@@ -10,9 +10,17 @@
   "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8a525f3d-b11c-4f5b-a4f9-8b9ddd4c7168",
+      "author": "home",
+      "text": "Implemented on fix/PPY-79e38b-coverage-errors: papyrus stories coverage now fails with the broken search's error (the normal Unavailable shape); the NOT CHECKED status, notChecked list and per-source checked flag are gone from the command, step guidance, reporting skill, guides, docs and Gherkin. A site with no stored topic analysis (or a lead with nothing to place) has no topics source, not an error. PR to follow.",
+      "created_at": "2026-12-13T12:45:57.015308Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T12:42:44.286638Z",
-  "updated_at": "2026-12-13T12:42:44.286676Z",
+  "updated_at": "2026-12-13T12:45:57.015684Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
