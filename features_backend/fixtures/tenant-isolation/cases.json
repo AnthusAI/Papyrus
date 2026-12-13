@@ -6,7 +6,7 @@
     "modelCases": 512,
     "indexCases": 235,
     "subscriptionCases": 9,
-    "operationCases": 154,
+    "operationCases": 155,
     "functionCases": 84,
     "surfaceCases": 9
   },
@@ -6084,6 +6084,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:agentGatedWrite",
+      "kind": "operation",
+      "subject": "agentGatedWrite",
+      "operation": "call-scope",
+      "probe": "alpha calls agentGatedWrite with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:agentPolicyChange",
       "kind": "operation",
       "subject": "agentPolicyChange",
@@ -9331,6 +9339,11 @@
       "code": "no-tenant-claim-rule",
       "subject": "UserRoleAssignment",
       "note": "access rests on group rules, none compares tenantId with a token claim"
+    },
+    {
+      "code": "open-operation",
+      "subject": "agentGatedWrite",
+      "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
     },
     {
       "code": "open-operation",

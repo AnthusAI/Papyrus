@@ -1507,6 +1507,30 @@ def issue_story_save_action(arguments, identity):
     return {"ok": True}
 
 
+def agent_gated_write_action(arguments, identity, *, client=None, read_policy=None):
+    """The site's gated write door (``agent_gate/door.py``): one record write of an agent's run, checked against the site's live agent policy by the one gate and made with this function's rights, or
+    answered with the gate's refusal. Only an IAM principal of this function's own account may ask (the shared procedure runner), and the tenant is the one the call's context names."""
+    from papyrus_content.agent_gate import door
+    from papyrus_content.announcements.actions import is_operator_of_this_account
+
+    account = (INVOKED_FUNCTION_ARN or "").split(":")[4] if INVOKED_FUNCTION_ARN and INVOKED_FUNCTION_ARN.count(":") >= 4 else None
+    if not is_operator_of_this_account(identity, account):
+        raise PermissionError("Only the site's own procedure runner writes through the gated write door.")
+    client = client or authoring_client()
+    if read_policy is None:
+        def read_policy():
+            import boto3
+            from papyrus_content.agent_policy import AgentPolicyStore
+            from papyrus_content.agent_policy.run_gate import SiteCatalogue
+            from papyrus_content.site_store import SiteStore
+
+            bucket = (os.environ.get("PAPYRUS_MEDIA_BUCKET_NAME") or "").strip()
+            if not bucket:
+                raise RuntimeError("The function has no site bucket named, so it cannot read the agent policy.")
+            return AgentPolicyStore(SiteStore(boto3.client("s3"), bucket, SiteCatalogue(client))).read(current_tenant_context().tenant_id)
+    return door.serve(client, arguments, read_policy=read_policy)
+
+
 def handler(event, context=None):
     """One metered run per invocation: its AppSync requests are counted and summarised in one ``papyrus_request_summary`` log line (docs/request-meter.md)."""
     global INVOKED_FUNCTION_ARN, INVOCATION_ENDS_AT
@@ -1587,6 +1611,8 @@ def _handle_field(event):
                 return {"ok": False, "errors": [{"code": "correction-rejected", "message": str(error)}]}
         if field == "issueStorySave":   # the runner's write of an issue Story (announcements/issue_story_door.py): an operator of this account only
             return issue_story_save_action(arguments, event.get("identity") or {})
+        if field == "agentGatedWrite":   # an agent run's record write: the gate is asked here, on the site, before the write is made (agent_gate/door.py)
+            return agent_gated_write_action(arguments, event.get("identity") or {})
         if field == "deriveMarkus":
             return derive_markus_action(arguments)
         if field == "storyCommand":

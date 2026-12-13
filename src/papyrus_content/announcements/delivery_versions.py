@@ -31,7 +31,7 @@ from .records import (
 
 SAVED, PREFERRED, UNCHANGED, DROPPED = "saved", "preferred", "unchanged", "dropped"
 #: The fields of a version's log line that an assembly keeps beside its words (``assembly.py``): each later version carries them forward, whoever saves it, so a person's ordinary save never loses them.
-CARRIED = ("stories", "removed")
+CARRIED = ("stories", "removed", "leftOut")
 EDITABLE_STATES = (DRAFTED, READY, BLOCKED)
 
 

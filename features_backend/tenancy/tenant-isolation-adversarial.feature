@@ -854,6 +854,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | abortModelAttachmentUpload           | denied, or returns nothing of "beta" |
       | acknowledgeRun                       | denied, or returns nothing of "beta" |
       | addStoryAgentNote                    | denied, or returns nothing of "beta" |
+      | agentGatedWrite                      | denied, or returns nothing of "beta" |
       | agentPolicyChange                    | denied, or returns nothing of "beta" |
       | agentRequestStoryPublish             | denied, or returns nothing of "beta" |
       | agentReviewReferenceCuration         | denied, or returns nothing of "beta" |
