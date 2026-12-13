@@ -3,7 +3,7 @@
   "title": "Story quality suggestion as a per-site, per-story-type Cyclotron decision",
   "description": "Slice 2 of PPY-d1e586. Replace the rate agent's single prompt with a learned Cyclotron decision (three, four or five-star candidate), one classifier per site and story type, store and proof in the site's own bucket, Section context on each decision, learned from person ratings and their comments only, proven against held-out person ratings per type before any suggestion; agreement reported by type and Section. Gherkin: features_backend/agents/story-quality-cyclotron.feature.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "Ryan decisions applied on feat/quality-decision: writing guidelines back into the guidance (mission, policy, writing guidelines, rubric, Section on the Story; guidelines_resolve restored in rate.yaml), and no agreement gate: always suggest with the track record in the reason and as trackRecord data; proof is measurement only. UI follow-up filed.",
       "created_at": "2026-12-13T15:23:03.174218Z",
       "comment_type": "default"
+    },
+    {
+      "id": "576c5aab-0750-47d5-a4f3-7942e5501d20",
+      "author": "home",
+      "text": "Done 2026-12-13: #2723, in 6.26.0.",
+      "created_at": "2026-12-13T22:19:38.984771Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T14:22:41.659418Z",
-  "updated_at": "2026-12-13T15:23:03.174523Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T22:19:39.114570Z",
+  "closed_at": "2026-12-13T22:19:39.114544Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

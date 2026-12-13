@@ -3,7 +3,7 @@
   "title": "Quality rubric: versioned guidance per story type, set and read from CLI and MCP",
   "description": "Slice 1 of PPY-d1e586. Ryan's explicit quality rubric per story type (falling back to a site-wide one) as a versioned site-rule guideline kind (quality-rubric), set and read through the shared command registry (papyrus stories quality-rubric show/set, CLI and hosted MCP). It is the editorial guidance the quality decision puts in front of the learned rubric, so the optimizer never rewrites it. Gherkin: features_backend/stories/quality-rubric.feature.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Backend slice in PR (branch feat/quality-rubric): quality-rubric guideline kind (rubric + types), papyrus stories quality show / set-rubric on the CLI and hosted tools, Gherkin quality-rubric.feature. Admin text box is PPY-0d690a (needs Ryan's local preview).",
       "created_at": "2026-12-13T15:02:51.657017Z",
       "comment_type": "default"
+    },
+    {
+      "id": "93856bf0-1d4e-4aaf-878d-59e591978344",
+      "author": "home",
+      "text": "Done 2026-12-13: #2722, in 6.26.0.",
+      "created_at": "2026-12-13T22:19:38.733250Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T14:22:41.453940Z",
-  "updated_at": "2026-12-13T15:02:51.657536Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T22:19:38.859293Z",
+  "closed_at": "2026-12-13T22:19:38.859270Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

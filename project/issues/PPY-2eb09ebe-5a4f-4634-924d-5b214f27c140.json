@@ -3,7 +3,7 @@
   "title": "Roundup assembly rules: first-issue window, reviewed-source requirement, and what the list settings should own",
   "description": "Found 2026-12-13 by a read-only what-if over MoM (777 published head rows; 341 readable non-translation Stories with a page): with no sent issue the window is the whole archive (no recency window, no cap), 107 are under three stars, and 233 of the 234 at three stars or more have no reviewed-source stamp, so with requireReviewedSource the first weekly and daily issue would each hold ONE Story (OpenAI gives its always-on agents identities of their own, 5 stars); without the requirement the first issue would hold 234. Questions for Ryan: (a) may a first issue cover the whole archive, or does a list need a start date or a one-time seed marking older Stories as sent; (b) is requireReviewedSource right for MoM, given the stamp is a person's checklist step per version and few Stories have it; (c) which rules should be list settings instead of code: a cap on entries, the order (today stars descending, then earliest eligible, then id), subject and intro template, section headings, and overlap between daily and weekly (only 'sent by an earlier issue of the same list' is checked, not across lists). In code today: the three-star floor, dedupe by Reference group, the repeats-last-issue check, the blurb (title link, dek, first paragraph up to 600 characters).",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,16 +12,24 @@
     "always-on-agents"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "94920c98-3a91-488b-871f-bc7a9050c4c7",
+      "author": "home",
+      "text": "Done 2026-12-13: #2732 (first-issue window) in 6.26.0; reviewed-source rule removed in #2737.",
+      "created_at": "2026-12-13T22:19:38.227256Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T15:54:04.382962Z",
-  "updated_at": "2026-12-13T15:54:04.393976Z",
-  "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
+  "updated_at": "2026-12-13T22:19:38.352398Z",
+  "closed_at": "2026-12-13T22:19:38.352371Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-opus-5-5",
     "name": "claude"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }
