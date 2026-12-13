@@ -249,7 +249,7 @@ def release(client: Any, arguments: dict, caller: Caller, policy: AgentPolicySto
 
 
 def lists_assemble(client: Any, arguments: dict, caller: Caller, policy: AgentPolicyStore | None = None, files: Any = None, timers: Any = None,
-                   environ: Mapping[str, str] | None = None, lists: Callable[[Any], tuple[str, Any]] | None = None, settings: Callable[[Any], dict] | None = None) -> Outcome:
+                   environ: Mapping[str, str] | None = None, lists: Callable[[Any], tuple[str, Any]] | None = None, settings: Callable[[Any], dict] | None = None, now: str | None = None) -> Outcome:
     """Make or refill the coming issue of one list now (PPY-dc5d9e): the assembler's own run (``list_cadence.assembler.assemble_now``) at the rung draft, so the Announcement and a draft email
     Delivery are written and nothing is approved or sent. A person asks for it, so the site's agent policy does not decide whether it runs; the list's own rung can still narrow it.
     The run reads the Stories and the lists as the site's function does (its ``SITE_ORIGIN`` and ``SITE_URLS_JSON`` name the Story pages), so it goes through the write door on the signed-in lane."""
@@ -270,7 +270,7 @@ def lists_assemble(client: Any, arguments: dict, caller: Caller, policy: AgentPo
     try:
         services = assembler.services_for(client, environment, settings=store, tenant=str(tenant), deliveries=Deliveries(client, files, timers),
                                           edit_settings=(lambda: settings(client)) if settings is not None else None)
-        run = assembler.assemble_now(services, arguments["list"])
+        run = assembler.assemble_now(services, arguments["list"], now=now)
     except assembler.AssemblerError as refused:
         raise ImageOperationError("invalid_input", str(refused)) from refused
     except RecordError as refused:
