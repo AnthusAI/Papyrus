@@ -599,6 +599,7 @@ Procedures, their runs and agents.
 | `papyrus procedures runs show <run>` | Read one run, with what it wrote. | editorial | MCP and CLI |
 | `papyrus procedures pauses list` | Show what is paused on the site. | editorial | MCP and CLI |
 | `papyrus procedures runbook show [<id>]` | Show an agent's runbook, or list the site's agents. | editorial | MCP and CLI |
+| `papyrus procedures evidence show <id> [--all-rungs]` | Show the evidence for raising an agent's rung. | editorial | MCP and CLI |
 | `papyrus procedures run <id> [--input JSON]` | Start a run of a procedure now. | editorial | MCP and CLI |
 | `papyrus procedures wake <agent> --subject VALUE --reason VALUE` | Wake an agent now for one subject. | editorial | MCP and CLI |
 | `papyrus procedures redirect <agent> --subject VALUE --say VALUE` | Redirect an agent for one subject. | editorial | MCP and CLI |
@@ -612,7 +613,6 @@ Procedures, their runs and agents.
 | `papyrus procedures write-listeners [--dir VALUE] [--core VALUE] [--root VALUE] [--dry-run] [--check]` | Write the site's listener index from the agent definitions. | operator | CLI only |
 | `papyrus procedures set-rung --id VALUE --rung VALUE --reason VALUE [--dir VALUE] [--core VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE] [--apply] [--scope VALUE]` | Set how far one agent may go on this site. | cli | CLI only |
 | `papyrus procedures set-budget --reason VALUE [--period VALUE] [--agent VALUE] [--apply] [--amount N] [--per-run N]` | Set the site's AI budget, or one agent's budget for a run. | cli | CLI only |
-| `papyrus procedures show-evidence --id VALUE [--dir VALUE] [--core VALUE] [--all-rungs] [--target N]` | Show the evidence for raising an agent's rung. | cli | CLI only |
 | `papyrus procedures seed-required [--site-registry VALUE] [--root VALUE] [--dry-run] [--check] [--json]` | Register the procedures every site needs. | operator | CLI only |
 | `papyrus procedures register --file VALUE --key VALUE [--root VALUE] [--title VALUE] [--description VALUE] [--dry-run] [--json]` | Register a Tactus procedure file on the site. | operator | CLI only |
 | `papyrus procedures check-wake-guard --procedure-key VALUE [--request-id VALUE] [--dry-run] [--json]` | Check that every procedure that wakes an agent has its wake guard. | operator | CLI only |

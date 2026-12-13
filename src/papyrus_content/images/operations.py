@@ -1752,6 +1752,31 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
               "Its text is the definition's own words and the table's, never a model's.",
      command_line="papyrus procedures runbook show",),
     Operation(
+        "agents_evidence", ("evidence",), "Show what a person sees before raising an agent's rung: how many of its proposals people accepted, changed or rejected, the agreement with its 95% interval and the verdict. "
+        "For the rating agent, also the breakdown by direction and by section. Changes nothing, and never changes a rung.", "read",
+        obj({"id": text("The agent's id, such as rate."),
+             "target": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1,
+                        "description": "The agreement the lower bound must meet, as a share such as 0.9. Left out: the site's automatic-acceptance precision (90%)."},
+             "allRungs": flag("Count the decisions made under every rung the agent has had, not only since its current rung began.")}, ("id",)),
+        record({"agent": text("The agent's responsibility."), "rung": text(), "since": {"type": ["string", "null"], "description": "When the current rung began; null when all rungs are counted."},
+                "target": {"type": "number"}, "accepted": whole(minimum=0), "changed": whole(minimum=0), "rejected": whole(minimum=0), "decided": whole(minimum=0),
+                "agreement": record({"agreed": whole(minimum=0), "decided": whole(minimum=0), "rate": {"type": ["number", "null"]}, "lower": {"type": ["number", "null"]},
+                                     "upper": {"type": ["number", "null"]}, "verdict": choice("no decisions yet", "ready to promote", "too little evidence", "below target")},
+                                    ("agreed", "decided", "verdict")),
+                "readyToPromote": flag("True only when the lower bound meets the target. Nothing is promoted by it: a person raises the rung."),
+                "says": text("The same verdict in a sentence."),
+                "ratings": record({}, (), "Present for the rating agent: suggested, pending and gone counts, agreement overall, by direction of change and by section, each with its interval.")},
+               ("agent", "rung", "target", "accepted", "changed", "rejected", "decided", "agreement", "readyToPromote", "says")),
+        ("not_found",),
+        (Example({"id": "rate"}, {"agent": "rate", "rung": "propose", "since": "2026-12-01T00:00:00Z", "target": 0.9, "accepted": 18, "changed": 2, "rejected": 0, "decided": 20,
+                                  "agreement": {"agreed": 18, "decided": 20, "rate": 0.9, "lower": 0.699, "upper": 0.972, "verdict": "too little evidence"}, "readyToPromote": False,
+                                  "says": "18 of 20 agreed, 95% interval 70% to 97%: the interval still reaches the 90% target but its lower bound does not. Too little evidence."}),),
+        group="agents",
+        notes="Read by an admin: the evidence names the site's rung and when it began, which are in the agent policy document. The decisions are the answers people recorded to the review requests the agent raised, "
+              "and for the rating agent each Story a person rated that it had suggested stars for; both are read by index. The page of an agent in the newsroom shows the same figures from this operation. "
+              "The system never promotes: a person raises the rung with `papyrus procedures set-rung`, and a demotion is the same command.",
+     command_line="papyrus procedures evidence show",),
+    Operation(
         "agents_undo", ("undo",), "Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back.", "write",
         obj({"run": text("The run's id, as Today and the Automation page list it."), "reason": REASON}, ("run", "reason")),
         record({"runId": text(), "agent": {"type": ["string", "null"]}, "subject": {"type": ["string", "null"]}, "undoneBy": text(), "reason": text(),

@@ -29,6 +29,7 @@ ARGUMENTS = {
     "image_search": {"target": {"kind": "story", "lineageId": "story-1"}},
     "image_review": {"mediaAssetId": "media-asset-1", "decision": "keep"},
     "announcements_settings_set": {"mode": "dry_run"},
+    "agents_evidence": {"id": "rate"},
 }
 
 
@@ -44,7 +45,7 @@ def _handlers(context):
     def handler(arguments, caller):
         context.writes += 1
         return Outcome({}, "publication")
-    return {name: handler for name in ("image_apply", "image_discard", "image_search", "announcements_settings_set", "image_review")}
+    return {name: handler for name in ("image_apply", "image_discard", "image_search", "announcements_settings_set", "image_review", "agents_evidence")}
 
 
 @given('the section "{section}" narrows "{responsibility}" to "{rung}"')
