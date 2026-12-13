@@ -1283,8 +1283,11 @@ class StandardMarkusProjector(MarkusSiteProjector):
         return self.standard.story_address == "id"
 
     def _image_url_root(self) -> str | None:
-        """Under ``urls.basePath`` images are addressed from the base path (``/articles/assets/responsive/...``), as the stylesheets are; at the root they stay relative to the page."""
-        return "/" + self.policy.asset_root if self.standard.base_path or self.standard.language_prefix else None
+        """Under ``urls.basePath`` images are addressed from the base path (``/articles/assets/responsive/...``), as the stylesheets are; at the root they stay relative to the page.
+
+        A site that addresses its Stories by id is always root-absolute: a Story is stored at ``<base>/<id>/index.html`` but read at ``<base>/<id>/<slug>/`` (the
+        edge rewrites, never redirects), so a path relative to the stored key resolves one level too shallow from the address a reader sees."""
+        return "/" + self.policy.asset_root if self.standard.base_path or self.standard.language_prefix or self.id_addresses else None
 
     def _pipeline(self):
         pipeline = super()._pipeline()
