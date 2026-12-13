@@ -17,10 +17,17 @@
       "text": "How it works (OpenAI docs, read 2026-12-13). OpenAI side is dashboard-only (no Admin API documented): Organization Settings > Security > Workload Identity Provider. Provider: OIDC issuer URL = the AWS account's outbound-federation issuer, audience https://api.openai.com/v1. Mapping per workload: key sub = exact IAM role ARN -> project + service account (+ optional narrowed permissions, e.g. api.model.request). AWS side: aws iam enable-outbound-web-identity-federation (once per account; returns the issuer URL); role policy sts:GetWebIdentityToken with sts:IdentityTokenAudience=https://api.openai.com/v1 and sts:DurationSeconds<=300; regional STS endpoint only; ES384. Exchange: POST https://auth.openai.com/oauth/token (token-exchange grant, identity_provider_id, service_account_id); access token <=1h, no refresh, repeat the exchange. OpenAI Python/TS SDKs do it natively: OpenAI(workload_identity={identity_provider_id, service_account_id, provider:{token_type:'jwt', get_token}}). Not usable for Admin API calls. Needs from Ryan: an OpenAI org admin to create the provider and mappings in the dashboard (IDs then go in code/config).",
       "created_at": "2026-12-13T11:50:18.706704Z",
       "comment_type": "default"
+    },
+    {
+      "id": "ea2d074e-68c8-4445-ac83-009c581fab1b",
+      "author": "home",
+      "text": "2026-12-13: AWS outbound identity federation enabled in papyrus-production and cyclotron-production (Ryan: 'get it ready to try'). Each account's issuer URL comes from: aws iam get-outbound-web-identity-federation-info (per profile). First workload: the Cyclotron retraining task role (cyclotron-retraining-task). Cyclotron code/IAM PR in progress; stored-key mode stays the default until the OpenAI IDs exist.",
+      "created_at": "2026-12-13T11:57:24.936496Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T11:45:20.922871Z",
-  "updated_at": "2026-12-13T11:50:18.707256Z",
+  "updated_at": "2026-12-13T11:57:33.549176Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
