@@ -27,9 +27,12 @@ from .topic_sample import placement_text
 
 ANALYSIS_VERSION = 1
 LABEL_MODEL = "gpt-6-luna"
-LABEL_PROMPT_VERSION = "topic-label-1"
+LABEL_PROMPT_VERSION = "topic-label-2"
+#: Documents shown to the label model with the keywords: the label has to cover what they share, so several are shown and one event cannot dominate them (it was 4, and some labels named one document).
+LABEL_DOCUMENTS = 8
 LABEL_PROMPT = ("I have a topic that contains these documents, each a short summary of a news item:\n[DOCUMENTS]\n\nThe topic is described by these keywords: [KEYWORDS]\n\n"
-                "Write a short, specific topic label of at most six words. Return only the label.")
+                "Name the theme these documents share, as a short label of at most six words. Describe the subject area they have in common, never one document's event, product, person or detail; "
+                "a document that is only about one thing does not set the label. Return only the label.")
 OUTLIER_TOPIC = -1
 MOST = 0.5   # a fit with more than this share of its documents in the outlier topic is "not enough to cluster"
 REPRESENTATIVES = 3
@@ -55,7 +58,7 @@ def analysis_configuration(*, sample: int, vectors_path: str, dimension: int, ex
     analysis["hdbscan_model"]["parameters"]["min_cluster_size"] = size
     analysis["hdbscan_model"]["parameters"]["min_samples"] = min(3, size)
     analysis["embeddings"] = {"path": vectors_path, "dimension": dimension}
-    analysis["representation_model"] = {"provider": "openai", "model": LABEL_MODEL, "nr_docs": 4, "delay_in_seconds": 0, "prompt_template": LABEL_PROMPT}
+    analysis["representation_model"] = {"provider": "openai", "model": LABEL_MODEL, "nr_docs": LABEL_DOCUMENTS, "delay_in_seconds": 0, "prompt_template": LABEL_PROMPT}
     configuration["text_source"] = {"min_text_characters": 1}
     return configuration
 

@@ -8,6 +8,11 @@ Feature: Cluster context for the pending pile
     When an agent calls "topics context"
     Then the near pending Reference is inside the cluster and the far one is outside every cluster
 
+  Scenario: One outlier member does not stretch a cluster's reach
+    Given a cluster of 5 close accepted References and 1 outlier, and a pending Reference between the close ones and the outlier
+    When an agent calls "topics context"
+    Then the pending Reference is outside every cluster because the outlier does not set the cluster's reach
+
   Scenario: The cluster lists its published Stories with their stars
     Given a cluster whose members are linked to a published 4-star Story and to a draft Story
     When an agent calls "topics context"
