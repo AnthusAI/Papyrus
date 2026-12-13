@@ -1,0 +1,20 @@
+{
+  "id": "PPY-fa569a11-7091-49f6-84e4-71b42eb0259e",
+  "title": "Agents can manage guidelines through the API, the CLI and MCP",
+  "description": "Ryan 2026-12-13: 'We need to be able to manage the guidelines through the API and agents need to be able to help.' Today save_guidelines (src/papyrus_content/guidelines/handlers.py) and image_profile_save refuse any caller that is not is_admin, and identify_with_operator (images/profile_handlers.py) grants admin on the IAM operator lane only to actorKind person, so an agent on --auth iam is refused ('Only an admin may save guidelines'). Fix: an agent may save guideline documents (every kind: image, writing, etc.) when it acts for an admin — on a signed-in admin's session, or on the operator lane with the person it acts for recorded (who, quote) on the version's savedBy. Same shared logic everywhere: GraphQL/API, CLI, MCP. The version records the agent and the person. Binding-constraint changes keep the existing person-only rule unless Ryan says otherwise (asked 2026-12-13). Gherkin + docs.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T08:57:07.578517Z",
+  "updated_at": "2026-12-13T08:57:07.578618Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
