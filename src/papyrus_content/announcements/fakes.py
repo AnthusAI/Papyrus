@@ -68,13 +68,20 @@ class StoryRecordsBackend(StoryFixtures, RecordsBackend):
         self.items = self.records.setdefault("Item", {})
         self.published = self.records.setdefault("PublishedItem", {})
 
+    def iterate_newest_first(self, index: str, key: str, **options: Any):
+        """The published head rows (``itemsByHeadStageForRating``): every current published version, newest first."""
+        if index == "itemsByHeadStageForRating":
+            yield from copy.deepcopy(sorted((row for row in self.items.values() if row.get("stage") == "published" and row.get("versionState") == "current"), key=lambda row: str(row.get("updatedAt") or ""), reverse=True))
+            return
+        yield from super().iterate_newest_first(index, key, **options)
+
     def list_by_index(self, index: str, key: str, **options: Any) -> list[dict[str, Any]]:
         if index == "itemsByLineageAndVersion":
             self.reads.append((index, key))
             return copy.deepcopy([row for row in self.items.values() if row["lineageId"] == key])
         if index == "knowledgeCorporaByRoleAndName":
             return [{"id": "knowledge-corpus-mom", "name": "Machines on Machines", "role": "canonical"}]
-        if index in ("itemBySlug", "modelAttachmentsByOwnerRoleAndSortKey"):
+        if index in ("itemBySlug", "modelAttachmentsByOwnerRoleAndSortKey", "itemsByParent"):
             return []
         return super().list_by_index(index, key, **options)
 

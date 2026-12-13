@@ -13,6 +13,7 @@ generated MCP schema and TypeScript types cover them too; their CLI group is ``p
 from __future__ import annotations
 
 from dataclasses import dataclass
+from uuid import UUID
 from typing import Literal
 
 from papyrus_content.agent_rungs import PERSON_ONLY, RUNGS
@@ -90,6 +91,10 @@ STOCK_CANDIDATE = record({
     "description": {"type": "string"}, "creator": text(), "licence": record({"kind": text(), "name": text(), "url": {"type": ["string", "null"]}}),
     "sourceUrl": text(), "imageUrl": text(), "width": whole(), "height": whole(),
 }, ("candidateRef", "id", "source", "title", "creator", "licence", "sourceUrl", "imageUrl"))
+#: What an agent adds to a guideline save to act for an admin: the person, their words and its own name (the delegation rule of ``agent_policy/delegation.py``).
+ACTING_FOR = {"onInstructionOf": text("For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked."),
+              "quote": text("For an agent only: that person's own words, recorded with the version."),
+              "agent": text("For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it.")}
 PAGE = {"nextToken": text("Pass this to get the next page. Absent when there is no more.")}
 
 # image_generate and image_prompt_preview take the same input.
@@ -180,6 +185,7 @@ ERRORS = (
     ErrorCode("not_implemented", "This operation is described but not built yet.", details="operation"),
     ErrorCode("not_authorized", "You are not an editor or admin of this site, or the grant lacks the permission."),
     ErrorCode("human_required", "A person has to do this one, or approve it; the agent's rung does not let it through. A review request is raised and the run ends asked."),
+    ErrorCode("would_do", "The agent is at the rung observe, the dry run: the call did not happen, and the run records it as what it would have done. No review request is raised."),
     ErrorCode("blocked", "No agent may do this at any rung: it changes policy, budget or accounts."),
     ErrorCode("set_needs_person", "A set of several pictures is for a person choosing. Unattended work gets one picture."),
     ErrorCode("not_found", "No such Story, Reference, round or picture in this publication."),
@@ -203,6 +209,8 @@ ERRORS = (
     ErrorCode("candidate_not_ready", "The picture is still being made."),
     ErrorCode("candidate_closed", "The picture was already discarded, expired or applied."),
     ErrorCode("settings_refused", "The announcement settings break a rule, so nothing was saved.", details="code names the rule"),
+    ErrorCode("search_refused", "The site did not run the X search, and nothing was posted. The code says why: not granted, not enabled, over the allowance, a Reference that does not qualify, a repeated request id, or X's refusal.",
+              details="code names the reason"),
     ErrorCode("unknown_kind", "There is no such kind of guidelines.", details="kinds lists the kinds this site knows"),
     ErrorCode("resolver_not_available", "This kind of guidelines is resolved by its own command, not this one.", details="use names the command"),
     ErrorCode("document_hash_mismatch", "The stored guideline document does not match its recorded hash, so it was not used.", details="itemId"),
@@ -262,7 +270,7 @@ OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "image_profile_save", ("save-style",), "Save a style document as a new profile version.", "write",
-        obj({"document": PROFILE_DOCUMENT, "reason": REASON, "expectedCurrentVersionId": text("The profile's current version id when you read it.")},
+        obj({"document": PROFILE_DOCUMENT, "reason": REASON, "expectedCurrentVersionId": text("The profile's current version id when you read it."), **ACTING_FOR},
             ("document", "reason", "expectedCurrentVersionId")),
         record({"itemId": text(), "versionNumber": whole(), "contentHash": text()}, ("itemId", "versionNumber", "contentHash")),
         ("human_required", "stale_version", "constraint_conflict"),
@@ -277,7 +285,7 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation(
         "image_profile_history", ("list-style-versions",), "List the profile's versions, newest first, with who changed it and why.", "read",
         obj({"limit": whole("How many versions to return."), "nextToken": PAGE["nextToken"]}),
-        record({"versions": many(record({"versionNumber": whole(), "at": text(), "by": text(), "byKind": choice("human", "agent"), "reason": text(),
+        record({"versions": many(record({"versionNumber": whole(), "at": text(), "by": text(), "byKind": choice("human", "agent"), "delegatedBy": text("The person an agent saved it for."), "reason": text(),
                                          "contentHash": text()}, ("versionNumber", "at", "by", "byKind", "contentHash"))), **PAGE}, ("versions",)),
         (), (Example({"limit": 2}, {"versions": [{"versionNumber": 3, "at": "2026-11-07T17:51:39Z", "by": "account-1", "byKind": "human", "reason": "First profile.",
                                                    "contentHash": "sha256:0f3a"}]}),),
@@ -559,9 +567,14 @@ OPERATIONS: tuple[Operation, ...] = (
         obj({"candidateId": text(), "candidateRef": text("A stock picture's reference from image_search."), "target": TARGET, "use": USE,
              "imageType": IMAGE_TYPE, "alt": text("Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief."),
              "reviewed": flag("A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed."),
-             "caption": text(), "expectedCurrentVersionId": VERSION_GUARD},
+             "caption": text(),
+             "afterHeading": text("An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section."),
+             "afterParagraph": {"type": "integer", "minimum": 1, "description": "An inline picture only: put it after this paragraph of the text, counting prose paragraphs from 1. Not with afterHeading."},
+             "expectedCurrentVersionId": VERSION_GUARD},
             ("target", "use", "alt", "expectedCurrentVersionId"), **one_of("candidateId", "candidateRef")),
-        record({"patch": record({"bodyDirective": text(), "frontMatter": {"type": "object"}}, ("bodyDirective", "frontMatter")), "mediaAsset": {"type": "object"},
+        record({"patch": record({"bodyDirective": text(), "frontMatter": {"type": "object"},
+                                 "placement": {"type": "object", "description": "Where an inline picture went: after a heading, after a paragraph, or at the end of the first section."}}, ("bodyDirective", "frontMatter")),
+                "mediaAsset": {"type": "object"},
                 "darkMediaAsset": {"type": "object", "description": "The row of the dark twin, when the candidate has one."},
                 "replaced": {"type": "object", "description": "What a cover apply put aside, for images unapply: the front matter values and the body line the new cover took the place of."},
                 "imageType": text(), "reviewStatus": choice("unreviewed", "human-verified"),
@@ -576,7 +589,7 @@ OPERATIONS: tuple[Operation, ...] = (
         notes="Runs in the image function with the site's own rights for every caller, so the person needs only their sign-in. The candidate's file, and its dark twin, are copied to "
               "media/assets/<story slug>/ (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path) and the Story's next draft version is saved with the "
               "picture's MediaAsset rows in one conditional step: a stale --version-id changes nothing. A cover sets front matter image, imageDark, imageAlt and coverImage; an inline picture "
-              "adds an ::image line. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. "
+              "adds an ::image line at the end of the first section, or below --after-heading, or after paragraph --after-paragraph. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. "
               "Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed "
               "(recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and records the site's imageReview setting on the picture's row. "
               "If the copy succeeds and the save is refused, the copied file stays: it is named by its content, a retry reuses it and no row points at it.",
@@ -685,7 +698,7 @@ GUIDELINE_OPERATIONS: tuple[Operation, ...] = (
     ),
     Operation(
         "guidelines_save", ("save-revision",), "Save a guideline document as the next version of its kind and scope.", "write",
-        obj({"kind": KIND, "section": SECTION, "language": LANGUAGE, "document": GUIDELINE_DOCUMENT, "files": GUIDELINE_FILES, "reason": REASON, "expectedCurrentVersionId": GUIDELINE_GUARD},
+        obj({"kind": KIND, "section": SECTION, "language": LANGUAGE, "document": GUIDELINE_DOCUMENT, "files": GUIDELINE_FILES, "reason": REASON, "expectedCurrentVersionId": GUIDELINE_GUARD, **ACTING_FOR},
             ("kind", "reason", "expectedCurrentVersionId")),
         record({"kind": text(), "section": text(), "language": text(), "itemId": text(), "versionNumber": whole(), "contentHash": text(),
                 "unchanged": flag("True when the document equals the current version, so no version was made."),
@@ -694,7 +707,8 @@ GUIDELINE_OPERATIONS: tuple[Operation, ...] = (
         (Example({"kind": "writing", "document": _GUIDELINE_DOCUMENT, "reason": "Narrowed the audience.", "expectedCurrentVersionId": "item-editorial-doctrine-writing-v1"},
                  {"kind": "writing", **_GUIDELINE_REF}),),
         file_field="document", group="guidelines",
-        notes="Only an admin may save; an editor gets not_authorized. Adding, changing or removing a binding constraint needs an admin who is a person: an agent gets "
+        notes="Only an admin may save; an editor gets not_authorized. An agent saves for an admin: in that admin's signed-in session (the token is in the admin group), or on the operator "
+              "lane (--auth iam) by naming the person (onInstructionOf), their words (quote) and itself (agent); the version records the agent and the person with their words, and history shows both. Adding, changing or removing a binding constraint needs an admin who is a person: an agent gets "
               "human_required and nothing is saved. The first save of a lineage passes none as expectedCurrentVersionId. Give a document, or for writing guidelines the "
               "files (papyrus guidelines files save-revision DIR): the set is stored exactly as given and exports back byte for byte. Saving structured fields keeps the rule files "
               "the current version holds. Saving what equals the current version makes no version. Every problem with a document is listed by field in details.problems.",
@@ -872,6 +886,32 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
         (Example({"delivery": "announcement-1#x#handle-1#g1"}, {"id": "announcement-1#x#handle-1#g1", "state": "ready"}),), positional=("delivery",), group="announcements", agent_rung=PERSON_ONLY,
         notes="A person only: an agent is told human_required, because a failed post may be failing for a reason a person should read first. Only a failed Delivery is retried; any other state is refused as "
               "constraint_conflict with the state named. A Delivery whose draft was blocked by a failed check is not retried: change its words or answer its review request.",
+    ),
+    Operation(
+        "announcements_opportunities_search", ("opportunities", "search"),
+        "Run one bounded public X Recent Search (one page of ten posts) for a recent accepted Reference rated four or five stars, on the site's connected X account and its opted-in search allowance, and return the exact post links, "
+        "their context and a receipt. Nothing is posted.", "spend",
+        obj({"reference": text("The id of an accepted, current Reference rated 4 or 5 stars and accepted recently."), "query": text("The X Recent Search query, at most 4096 characters."),
+             "requestId": text("A UUID naming this request; made for you when left out. The site admits one request id once: a repeat is refused before any money is reserved.")},
+            ("reference", "query")),
+        record({"runId": text("The saved receipt's run id."), "query": text(), "reference": text(),
+                "posts": many(record({"id": text(), "url": text("The post's exact address on X."), "text": text(), "conversationId": text(), "createdAt": text(),
+                                      "links": many(text(), "Addresses the post links to.")}, ("id", "url", "text")), "Public posts only, in X's order."),
+                "moreAvailable": flag("X had another page; none was asked for."),
+                "receipt": record({"publicPosts": whole(minimum=0), "postsReturnedByX": whole(minimum=0), "usersReturnedByX": whole(minimum=0), "reservedUsd": text(), "reservedThisCycleUsd": text(),
+                                   "estimatedUsd": text()}, ("publicPosts", "reservedUsd", "estimatedUsd"), "reservedUsd is the worst case held from the allowance; estimatedUsd is the cost of what X returned. Neither is an X invoice.")},
+               ("runId", "query", "reference", "posts", "receipt")),
+        ("search_refused",),
+        (Example({"reference": "reference-1", "query": "independent audit -is:retweet"},
+                 {"runId": f"20261213T150000000000Z-{UUID(int=1)}", "query": "independent audit -is:retweet", "reference": "reference-1",
+                  "posts": [{"id": "100", "url": "https://x.com/i/web/status/100", "text": "Can we get an independent audit?", "conversationId": "100", "createdAt": "2026-12-13T14:00:00Z", "links": []}],
+                  "moreAvailable": False, "receipt": {"publicPosts": 1, "postsReturnedByX": 4, "usersReturnedByX": 3, "reservedUsd": "0.150", "reservedThisCycleUsd": "0.15", "estimatedUsd": "0.050"}}),),
+        positional=("reference",), group="announcements", agent_rung=PERSON_ONLY, delegable=True,
+        notes="Spends from the site's separate X search allowance, which an admin opts in to in the newsroom (Administration, Announcements, Opportunities search). The command line is admitted only when the same admin also "
+              "granted their own signed-in command line there; the grant names that one session, is the allowance's own, and is revoked by turning it off. An agent works only inside that signed-in session, on a person's "
+              "named instruction: the hosted tools' own sign-in is refused. The server makes one public-only GET and keeps the receipt in the search history; it never gives a credential, never retries and never "
+              "posts. A request id is admitted once, so repeating a request (or a transport retry) reserves nothing and does not reach X; to search again, run the command again. A Reference that is not accepted, "
+              "rated 4 or 5 stars is refused before anything is reserved.",
     ),
     Operation(
         "announcements_scheduled", ("scheduled", "list"), "The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words.", "read",
@@ -1181,6 +1221,9 @@ DELIVERY_LINE = record({
     "releaseAt": {"type": ["string", "null"]}, "lockAt": {"type": ["string", "null"]}, "dueAt": {"type": ["string", "null"], "description": "The earliest time it is still waiting for."},
     "waitingFor": {"type": ["string", "null"]}, "nextAttemptAt": {"type": ["string", "null"]}, "blockedReason": {"type": ["string", "null"]},
     "attempts": whole("How many attempts were opened.", minimum=0), "lastAttempt": {"type": ["object", "null"], "description": "The last attempt: number, at, outcome, code, words and mark."},
+    "attemptLog": many({"type": "object"}, "Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url."),
+    "cost": {"type": ["object", "null"], "description": "What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged."},
+    "checksPassed": many({"type": "object"}, "The checks the words passed, in the order they ran: name and words."),
     "resultUrl": {"type": ["string", "null"]},
     "editing": {"type": "object", "description": "The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open)."},
     "lastEditor": {"type": ["object", "null"], "description": "Who saved the newest version: by, owner (human or machine), version, at and words. Null for a draft with no words yet."},
@@ -1245,6 +1288,71 @@ LIST_OPERATIONS: tuple[Operation, ...] = (
 )
 
 OPERATIONS = OPERATIONS + LIST_OPERATIONS
+
+_LIST_ID = text("The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters).")
+_LIST_ENTRY = {"type": "object", "description": "One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), requireReviewedSource, "
+               "workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list."}
+_LISTS_RESULT = record({"version": whole(minimum=0, description="The list settings' version; 0 is a site that has never saved one."), "lists": {"type": "object", "description": "The lists by id, each as stored."},
+                        "changed": flag("Whether this call saved a new version.")}, ("version", "lists"))
+
+LIST_SETTINGS_OPERATIONS: tuple[Operation, ...] = (
+    Operation(
+        "announcements_lists_show", ("lists", "show"), "Show the site's newsletter and subscription lists: each list's cadence, time, time zone, rule, working document and rung.", "read",
+        obj({"list": _LIST_ID}), _LISTS_RESULT, ("not_found",),
+        (Example({}, {"version": 2, "lists": {"weekly": {"name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": ["article"], "tags": [], "minStars": 3},
+                                                       "requireReviewedSource": True, "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "emptyPeriod": "nothing"}}}),),
+        group="announcements", positional=("list",),
+        notes="The `lists` document of the site: one version for every change, each with who, when and why. A site that has never saved one is version 0 with no lists.",
+    ),
+    Operation(
+        "announcements_lists_check", ("lists", "check"), "Check a list's settings without saving them: every check a save makes, and what would change.", "read",
+        obj({"list": _LIST_ID, "entry": _LIST_ENTRY}, ("list", "entry")),
+        record({"version": whole(minimum=0), "list": text(), "action": choice("add", "change", "remove"), "changed": {"type": "object", "description": "Each field that would change, with its value now and after."},
+                "unchanged": flag(), "entry": {"type": ["object", "null"]}}, ("version", "list", "action", "changed", "unchanged")), ("constraint_conflict",),
+        (Example({"list": "daily", "entry": {"name": "Daily summary", "cadence": "daily", "sendAt": {"time": "07:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": ["article"], "tags": [], "minStars": 3},
+                                            "requireReviewedSource": True, "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "rung": "prepare"}},
+                 {"version": 2, "list": "daily", "action": "add", "changed": {"name": {"from": None, "to": "Daily summary"}}, "unchanged": False, "entry": {"name": "Daily summary"}}),),
+        group="announcements", positional=("list",), document_flags=(("entry", "--entry-file"),),
+        notes="What `lists update --dry-run` runs. A rule under three stars is refused (constraint_conflict); an every-item list that names a time, or a story working document on a daily list is refused in words.",
+    ),
+    Operation(
+        "announcements_lists_switch_check", ("lists", "switch-check"), "Show what switching a weekly list to an issue Story would produce for the current period, and what stops it. Reads and writes nothing.", "read",
+        obj({"list": _LIST_ID, "issueType": text("The Story type of the issue Story, a lowercase name the site's Story types hold, for example roundup_issue.")}, ("list",)),
+        record({"list": text(), "version": whole(minimum=0), "issueType": {"type": ["string", "null"]}, "ok": flag("True when nothing stops the switch."),
+                "blockers": many(record({"code": text(), "words": text()}, ("code", "words")), "What stops the switch, each in words."), "notes": many(text(), "What the switch carries or changes."),
+                "period": {"type": ["object", "null"], "description": "The current period: its once-only key, when it goes and the issue Story's id."},
+                "issue": {"type": ["object", "null"], "description": "Whether the period already has an Announcement and an issue Story."},
+                "delivery": {"type": ["object", "null"], "description": "The period's Delivery now: state, version, approval, blocks, entries and the blocks people wrote or pinned."},
+                "adopts": {"type": ["object", "null"], "description": "What the Story would start with from the Delivery: its blocks, entries, people's blocks, pins and removals."},
+                "inserter": {"type": ["object", "null"], "description": "The Stories the inserter would offer the issue, and those the list's rule refuses with why."}}, ("list", "ok", "blockers", "notes")),
+        ("constraint_conflict", "not_found"),
+        (Example({"list": "weekly", "issueType": "roundup_issue"},
+                 {"list": "weekly", "version": 3, "issueType": "roundup_issue", "ok": True, "blockers": [], "notes": [], "period": {"key": "roundup:weekly:2026-W50", "sendsAt": "2026-12-14T09:00:00Z", "lineage": "content-item-roundup-weekly-2026-w50"},
+                  "issue": {"announcement": None, "story": False}, "delivery": None, "adopts": None, "inserter": {"wouldOffer": ["tide-tables"], "refused": {}, "words": "1 Stories would be offered to the issue; 0 the list's rule refuses."}}),),
+        group="announcements", positional=("list",),
+        notes="Run it before `lists update` sets workingDocument to story. A period whose issue already went blocks the switch; a Delivery with words is adopted by the Story, which keeps each block's owner and pin and each removal by a person.",
+    ),
+    Operation(
+        "announcements_lists_update", ("lists", "update"), "Add a list or replace one whole. A new list with a cadence and a time needs this and nothing else: no code and no deploy beyond the schedule reconcile.", "write",
+        obj({"list": _LIST_ID, "entry": _LIST_ENTRY, "reason": REASON}, ("list", "entry", "reason")), _LISTS_RESULT, ("constraint_conflict", "stale_version"),
+        (Example({"list": "daily", "entry": {"name": "Daily summary", "cadence": "daily", "sendAt": {"time": "07:00"}, "timeZone": "America/New_York", "rule": {"sections": [], "types": ["article"], "tags": [], "minStars": 3},
+                                            "requireReviewedSource": True, "workingDocument": "delivery", "template": "roundup", "agent": "assembler", "rung": "prepare"}, "reason": "The Machines on Machines daily summary."},
+                 {"version": 3, "lists": {"daily": {"name": "Daily summary"}}, "changed": True}),),
+        group="announcements", positional=("list",), document_flags=(("entry", "--entry-file"),), agent_rung=PERSON_ONLY, agent_refusal="blocked",
+        notes="An admin who is a person; an agent is blocked at every rung, and an editor is not authorized. Every change is a new version of the lists with who, when and why, checked against the version it started from "
+              "(stale_version when another admin saved first). Changing a list's time changes the schedule at the next reconcile and the next send, never what was already decided. `--dry-run` is `lists check`. "
+              "A new list starts empty: nobody is enrolled by it (consent is per reader, `papyrus readers`).",
+    ),
+    Operation(
+        "announcements_lists_delete", ("lists", "delete"), "Remove a list from the site's settings. Its schedule entry goes at the next reconcile; what it already decided stays.", "write",
+        obj({"list": _LIST_ID, "reason": REASON}, ("list", "reason")), _LISTS_RESULT, ("stale_version",),
+        (Example({"list": "daily", "reason": "Not wanted."}, {"version": 4, "lists": {}, "changed": True}),),
+        group="announcements", positional=("list",), agent_rung=PERSON_ONLY, agent_refusal="blocked",
+        notes="An admin who is a person; an agent is blocked at every rung. Readers' memberships live in the notifications records and are not changed here.",
+    ),
+)
+
+OPERATIONS = OPERATIONS + LIST_SETTINGS_OPERATIONS
 
 RATING_OPERATIONS: tuple[Operation, ...] = (
     Operation(
@@ -1487,6 +1595,18 @@ REFERENCE_OPERATIONS: tuple[Operation, ...] = (
         notes="It writes the Reference's curation card beside the Reference and calls a model for the summary. It never accepts, rejects or changes the Reference, and a person can run it again. "
               "The rung is propose: like a rating suggestion it adds facts beside a record for a person's decision and changes nothing a reader sees.", agent_rung="propose",
     ),
+    Operation(
+        "references_section_assign", ("assign-section",), "Give one accepted Reference the Section the site's cyclotron is sure of, when its confidence is at or above the threshold learned from the site's approved Section proof.", "write",
+        obj({"reference": text("The Reference's lineage id.")}, ("reference",)),
+        record({"id": text(), "section": {"type": ["string", "null"]}}, ("id",)),
+        ("not_found", "constraint_conflict"),
+        (Example({"reference": "reference-1"}, {"id": "reference-1", "section": "site#security"}),),
+        positional=("reference",), group="references", command_line=NOT_ON_THE_COMMAND_LINE,
+        notes="Only the section agent calls it, on a Reference's accept. A Section a person set or cleared is never changed (the site function refuses it again at the write). "
+              "The Section carries the evidence and the decision it came from, and a person can change or clear it with `papyrus references set-section`. The rung is publish_soft: "
+              "the Section is what the public pages group by, and an editor can change it at any time.", agent_rung="publish_soft",
+    ),
+
 )
 
 OPERATIONS = OPERATIONS + REFERENCE_OPERATIONS
@@ -1614,6 +1734,49 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
         notes="The list is the run record's own `writes`: names and ids, never text. A run that did not complete, or whose agent does not list its writes, has none to show (constraint_conflict). "
               "`papyrus procedures runs undo RUN --dry-run` shows this list instead of changing anything.",
      command_line="papyrus procedures runs show",),
+    Operation(
+        "agents_runbook", ("runbook",), "Show one agent's runbook, generated from its definition, this site's agent policy and the operation table: what wakes it, how far it may go here and what that allows, what it may write and must never do, "
+        "how to pause it, how to undo a run, what Outcome unknown means for it and who it asks. Leave the id out to list the site's agents. Changes nothing.", "read",
+        obj({"id": text("The agent's id, such as announce. Leave it out to list the agents the site has.")}),
+        record({"agents": many(record({"id": text(), "responsibility": text(), "rung": text(), "paused": flag(), "running": flag("False when the agent is off or paused: nothing starts.")},
+                                      ("id", "responsibility", "rung", "paused", "running")), "Every agent registered on the site."),
+                "runbook": record({"agent": text(), "responsibility": text(), "rung": text(), "paused": flag(), "running": flag(),
+                                   "sections": many(record({"key": text(), "title": text(), "lines": many(text())}, ("key", "title", "lines")), "The runbook in order, in words and marks."),
+                                   "text": text("The same runbook as plain lines to print.")},
+                                  ("agent", "responsibility", "rung", "paused", "running", "sections", "text"), "Present when an id was given.")},
+               ("agents",)),
+        ("not_found",),
+        (Example({}, {"agents": [{"id": "announce", "responsibility": "announce", "rung": "draft", "paused": False, "running": True}]}),),
+        group="agents",
+        notes="Read by an admin: the runbook names the site's rung and pauses, which are in the agent policy document, so the command line reads that document and the registered definitions itself and the "
+              "hosted MCP tools read it with the tools function's own role. The commands in it are the operation table's own (pause, resume, wake, writes and undo), so it cannot name one that is not there. "
+              "Its text is the definition's own words and the table's, never a model's.",
+     command_line="papyrus procedures runbook show",),
+    Operation(
+        "agents_evidence", ("evidence",), "Show what a person sees before raising an agent's rung: how many of its proposals people accepted, changed or rejected, the agreement with its 95% interval and the verdict. "
+        "For the rating agent, also the breakdown by direction and by section. Changes nothing, and never changes a rung.", "read",
+        obj({"id": text("The agent's id, such as rate."),
+             "target": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1,
+                        "description": "The agreement the lower bound must meet, as a share such as 0.9. Left out: the site's automatic-acceptance precision (90%)."},
+             "allRungs": flag("Count the decisions made under every rung the agent has had, not only since its current rung began.")}, ("id",)),
+        record({"agent": text("The agent's responsibility."), "rung": text(), "since": {"type": ["string", "null"], "description": "When the current rung began; null when all rungs are counted."},
+                "target": {"type": "number"}, "accepted": whole(minimum=0), "changed": whole(minimum=0), "rejected": whole(minimum=0), "decided": whole(minimum=0),
+                "agreement": record({"agreed": whole(minimum=0), "decided": whole(minimum=0), "rate": {"type": ["number", "null"]}, "lower": {"type": ["number", "null"]},
+                                     "upper": {"type": ["number", "null"]}, "verdict": choice("no decisions yet", "ready to promote", "too little evidence", "below target")},
+                                    ("agreed", "decided", "verdict")),
+                "readyToPromote": flag("True only when the lower bound meets the target. Nothing is promoted by it: a person raises the rung."),
+                "says": text("The same verdict in a sentence."),
+                "ratings": record({}, (), "Present for the rating agent: suggested, pending and gone counts, agreement overall, by direction of change and by section, each with its interval.")},
+               ("agent", "rung", "target", "accepted", "changed", "rejected", "decided", "agreement", "readyToPromote", "says")),
+        ("not_found",),
+        (Example({"id": "rate"}, {"agent": "rate", "rung": "propose", "since": "2026-12-01T00:00:00Z", "target": 0.9, "accepted": 18, "changed": 2, "rejected": 0, "decided": 20,
+                                  "agreement": {"agreed": 18, "decided": 20, "rate": 0.9, "lower": 0.699, "upper": 0.972, "verdict": "too little evidence"}, "readyToPromote": False,
+                                  "says": "18 of 20 agreed, 95% interval 70% to 97%: the interval still reaches the 90% target but its lower bound does not. Too little evidence."}),),
+        group="agents",
+        notes="Read by an admin: the evidence names the site's rung and when it began, which are in the agent policy document. The decisions are the answers people recorded to the review requests the agent raised, "
+              "and for the rating agent each Story a person rated that it had suggested stars for; both are read by index. The page of an agent in the newsroom shows the same figures from this operation. "
+              "The system never promotes: a person raises the rung with `papyrus procedures set-rung`, and a demotion is the same command.",
+     command_line="papyrus procedures evidence show",),
     Operation(
         "agents_undo", ("undo",), "Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back.", "write",
         obj({"run": text("The run's id, as Today and the Automation page list it."), "reason": REASON}, ("run", "reason")),

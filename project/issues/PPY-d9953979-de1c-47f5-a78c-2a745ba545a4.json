@@ -17,10 +17,23 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d8d3b117-41b6-41ed-95d0-6a21ef9b71db",
+      "author": "home",
+      "text": "Re-read against the unified CLI (the issue named src/papyrus/operator, which no longer holds the groups): the commands are rows of the one operation table, so there is no separate papyrus notifications group. Delivered the list-settings write path as announcements_lists_show, _check, _set and _remove (papyrus announcements lists show|check|update|delete): CLI, MCP and the console door run the same handlers. Show and check are open to an agent; set and remove are an admin who is a person, and on the signed-in lane the change is a request to the site's agent-policy function (new list_settings_change), which writes the lists document with its own role; the admin group's S3 read grant and the function's write grant gained tenants/*/site/lists/*. Evidence: list-settings-commands.feature (10 scenarios), list_settings_handlers_test.py (9 tests), test-admin-agent-policy-grant.ts and test-agent-policy-wiring.ts, generated operation files regenerated. NOT in this issue: subscriber commands (subscriptions list|add|remove, history, test) and Slack and Discord connections: subscribers are Caducus records and reader consent is the readers group; no raw address may be printed, so they need their own design and are left to the notification records work. Three tests fail on a clean develop too (ideas list help x2, the tool description word budget).",
+      "created_at": "2026-12-12T13:17:55.842684Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-04T13:14:30.885422Z",
-  "updated_at": "2026-11-04T13:14:33.286892Z",
+  "updated_at": "2026-12-12T13:17:55.842974Z",
   "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude Code"
+  },
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

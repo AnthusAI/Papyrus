@@ -16,7 +16,7 @@ class Tools(StaffTopics):
 
     def __init__(self, bucket):
         self.search_store = type("Reader", (), {"s3": bucket, "bucket": "b"})()
-        self.vector_metadata_reader = lambda keys: {key: {"referenceSummaryMessageId": "m"} for key in keys}
+        self.vector_metadata_reader = lambda keys: {key: {"summarySource": "curation", "summary": "A summary."} for key in keys}
 
     def _require_staff(self, principal):
         return None
@@ -71,3 +71,18 @@ def test_a_pending_run_is_read_as_pending_not_as_topics():
     started = tools.topics_model(PRINCIPAL, section="security", period="month")
     answer = tools.topics_list(PRINCIPAL, run=started["runId"])
     assert answer["status"] == "pending" and answer["topics"] == [] and "pending" in answer["note"]
+
+
+def test_a_signed_in_command_line_records_a_run_through_the_site_and_the_hosted_tools_write_directly(monkeypatch):
+    """PPY-39cc01: the editor's sign-in role may only read topics/, so its write goes through the data API's topicsWrite door; the tools function's own role writes directly."""
+    from .topic_write_door import DoorStore
+
+    bucket = Bucket()
+    assert type(Tools(bucket)._topic_store(PRINCIPAL)) is topic_runs.Store   # hosted: the function's reader is wired
+    cli = Tools(bucket)
+    cli.search_store, cli.groups = None, None
+    monkeypatch.setattr("papyrus_content.search_document.store.reader_for_cli", lambda: type("Reader", (), {"s3": bucket, "bucket": "b"})())
+    monkeypatch.setattr("papyrus_content.user_auth_mode.user_auth_requested", lambda: True)
+    assert isinstance(cli._topic_store(PRINCIPAL), DoorStore)
+    monkeypatch.setattr("papyrus_content.user_auth_mode.user_auth_requested", lambda: False)
+    assert type(cli._topic_store(PRINCIPAL)) is topic_runs.Store   # the operator's AWS credentials write directly

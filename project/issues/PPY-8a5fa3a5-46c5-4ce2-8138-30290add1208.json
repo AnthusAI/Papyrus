@@ -1,0 +1,20 @@
+{
+  "id": "PPY-8a5fa3a5-46c5-4ce2-8138-30290add1208",
+  "title": "Generic webhook publish target with field mapping",
+  "description": "Planned 2026-12-13, not started (Ryan: too much WIP now). Background: Papyrus-worktrees/competitive-lessons.md. Learn from Edisource: alongside named connectors it offers a generic JSON POST webhook with field mapping (docs.edisource.co/integrations/overview/), the cheapest way to reach any CMS. Papyrus version: a publish target that POSTs a Story version as JSON with per-site field mapping, idempotent by lineage and version, storing the target's id/URL back on the Story so updates and corrections follow. Avoid: one-way sending with no update path.",
+  "type": "story",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-c09ff15d-fed3-4045-80fc-b3e4384c1d46",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T12:57:50.639052Z",
+  "updated_at": "2026-12-13T12:57:50.639092Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

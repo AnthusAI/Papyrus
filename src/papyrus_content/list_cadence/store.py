@@ -86,3 +86,51 @@ class ListSettingsStore:
             del document["lists"][list_id]
 
         return self.change(tenant_id, caller, reason, edit)
+
+
+# --- the signed-in lane (PPY-d99539) ---------------------------------------------------------------------------------------------------------------
+
+LIST_OPERATIONS = ("announcements_lists_update", "announcements_lists_delete")
+
+
+class RemoteListSettingsStore(ListSettingsStore):
+    """The list settings as a signed-in person changes them: read from the site store as the local store does, and every change sent to the site's agent-policy function as a plain
+    request, because the person's own credentials hold no write on the document (an agent working in their session holds the same ones). ``send(request)`` answers
+    ``{"ok": True, "version": n, "document": {...}}`` or ``{"ok": False, "error": code, "message": words}``."""
+
+    def __init__(self, site_store: SiteStore, send: Callable[[dict[str, Any]], dict[str, Any]]):
+        super().__init__(site_store)
+        self._send = send
+
+    def _change_by_request(self, tenant_id: str, request: dict[str, Any]) -> ListState:
+        answer = self._send({"tenantId": tenant_id, **request})
+        if not answer.get("ok"):
+            raise ListSettingsError(str(answer.get("error") or "invalid_input"), str(answer.get("message") or "The site's function refused the change to the lists."))
+        return ListState(int(answer["version"]), answer["document"])
+
+    def change(self, tenant_id, caller, reason, edit):
+        raise ListSettingsError("invalid_input", "On the signed-in lane the lists change only through the site function's named changes: set a list or remove one.")
+
+    def set_list(self, tenant_id, caller, list_id, entry, *, reason):
+        validate_list(list_id, entry)   # refused before anything is sent
+        return self._change_by_request(tenant_id, {"op": "announcements_lists_update", "list": list_id, "entry": entry, "reason": reason})
+
+    def remove_list(self, tenant_id, caller, list_id, *, reason):
+        return self._change_by_request(tenant_id, {"op": "announcements_lists_delete", "list": list_id, "reason": reason})
+
+
+def apply_request(store: ListSettingsStore, tenant_id: str, caller: Caller, request: dict[str, Any]) -> ListState:
+    """The function's side: the same change the local store makes. Raises ``ListSettingsError``."""
+    operation, list_id, reason = request.get("op"), request.get("list"), request.get("reason")
+    if operation not in LIST_OPERATIONS:
+        raise ListSettingsError("invalid_input", f"A change to the lists is one of: {', '.join(LIST_OPERATIONS)}.")
+    if not isinstance(list_id, str) or not list_id:
+        raise ListSettingsError("invalid_input", "Name the list.")
+    if not isinstance(reason, str):
+        raise ListSettingsError("invalid_input", "A change to a list needs a reason.")
+    if operation == "announcements_lists_delete":
+        return store.remove_list(tenant_id, caller, list_id, reason=reason)
+    entry = request.get("entry")
+    if not isinstance(entry, dict):
+        raise ListSettingsError("invalid_input", "The list's entry is an object.")
+    return store.set_list(tenant_id, caller, list_id, entry, reason=reason)

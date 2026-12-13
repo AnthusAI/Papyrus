@@ -17,9 +17,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f21ee89e-7780-4357-b86c-daa731ab25e9",
+      "author": "home",
+      "text": "PR #2713 (feat/always-on-catalog): one loader (agent_context.py) at the start of every agent run builds the new 'agent' context-pack profile (writing, image and channel guidelines, section concepts, recent published and accepted) for the Story's section or the publication, lays the definition's must-never rules and instructions, then the site's agent-additions document (versioned site rule) after them. A document naming a base rule is refused on save and on read. The run record's output names context (versions and hashes, no text); the child gets a file (PAPYRUS_AGENT_CONTEXT). No registered definition or unreadable context fails the run context_unreadable. Spec: agent-context-load.feature. Needs the runner image and applied definitions on each site. Awaiting merge.",
+      "created_at": "2026-12-13T13:39:01.232771Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:04.867211Z",
-  "updated_at": "2026-11-16T22:43:28.583833Z",
+  "updated_at": "2026-12-13T13:39:01.233017Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

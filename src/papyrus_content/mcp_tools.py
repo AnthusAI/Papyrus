@@ -72,8 +72,7 @@ class ReaderSteeringInvoke:
 # --- The papyrus and papyrus_write tools (PPY-b46a52) ------------------------------------------------------------------------------------------------
 
 UNIFIED_TOOLS = ("papyrus", "papyrus_write")
-SESSION_HELP = ("Supply provenance on reads and writes, or configure the X-Papyrus-Provenance HTTP header for this connection. "
-                "For setup examples call papyrus guide provenance.")
+SESSION_HELP = "Supply provenance on reads and writes, or set the X-Papyrus-Provenance header; `papyrus guide provenance` shows how."
 
 UNIFIED_SCHEMA = {"type": "object",
                   "properties": {"command": {"type": "string", "maxLength": 4000}, "argv": {"type": "array", "items": {"type": "string"}, "maxItems": 64},
@@ -89,11 +88,11 @@ UNIFIED_SCHEMA = {"type": "object",
 
 PAPYRUS_DESCRIPTION = (
     "Read the newsroom with one CLI command per call: `<group> [<sub-noun>] <verb> [<id>] [--flag value]`. "
-    "Pass shell-quoted `command` or an `argv` array. Put long Markdown in `body`. "
+    "Pass `command` (shell-quoted) or `argv`; Markdown goes in `body`. "
     "Use papyrus_write for [write] commands. Groups: {groups}. "
-    "Start with `help`, then `<group> --help`, then `<group> <verb> --help` for flags and examples; `guide --list` lists workflow recipes and `skills list` the skills you can load. "
-    "For writes, quote the `--version-id` and `--revision` returned by `show`. This server serves one site; `--site` is optional. "
-    "Errors return `{{ok:false, error:{{code, message, usage}}}}`; `usage` is the exact line to fix the call.")
+    "Start with `help`, `<group> --help`, `<group> <verb> --help` (flags, examples); `guide --list` lists workflow recipes and `skills list` the skills you can load. "
+    "For writes, quote the `--version-id` and `--revision` returned by `show`. This server serves one site (`--site` optional). "
+    "Errors return `{{ok:false, error:{{code, message, usage}}}}`; `usage` is the line that fixes the call.")
 
 PAPYRUS_WRITE_DESCRIPTION = (
     "Papyrus newsroom, write side: the papyrus grammar for [write] commands only (for example {examples}). "

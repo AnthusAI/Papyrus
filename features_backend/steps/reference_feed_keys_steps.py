@@ -20,7 +20,7 @@ from papyrus_content.reference_feed_keys import feed_keys  # noqa: E402
 from papyrus_content.reference_stars import star_fields  # noqa: E402
 
 CORPUS = "knowledge-corpus-example-site"
-FEED_FIELDS = {"id", "feedStateKey", "feedArrivalAt", "predictedAcceptProbability", "predictionDecidedAt", "predictionSortKey", "starFeedKey"}
+FEED_FIELDS = {"id", "feedStateKey", "feedArrivalAt", "predictedAcceptProbability", "predictionDecidedAt", "predictionSortKey", "starFeedKey", "topicScopeKey", "topicDate"}
 
 
 class Backend:
@@ -47,6 +47,9 @@ class Backend:
             return []   # no captured text anywhere in these scenarios
         assert index == "referencesByCurationStatusKey", index
         return [dict(row) for row in self.rows.values() if f"{row['corpusId']}#{row['curationStatus']}" == key]
+
+    def reference_null_typed_fields(self, index, key, fields):
+        return {}   # nothing here is stored as the NULL type
 
     def list_records(self, model):
         assert model == "KnowledgeCorpus", model

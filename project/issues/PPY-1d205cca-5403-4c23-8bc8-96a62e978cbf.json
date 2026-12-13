@@ -3,7 +3,7 @@
   "title": "Topics joined to Stories: what we have not covered",
   "description": "Milestone 3 of PPY-2bb2a9. Blocked by PPY-db5dfc.\n\nAs an editor, I want each topic to show the Stories we already have on it and to list the topics we have none on, so I can see gaps in our coverage and new evidence for Stories on the board.\n\nScope:\n- For each topic, the Stories linked to its member References through the existing `based_on` and `uses_evidence` links (story_reporting.link_reference_to_story), with stage and link, read by the existing relation indexes for the members only.\n- `papyrus topics list --uncovered` returns topics whose members have no linked Story.\n- `papyrus topics show TOPIC` lists, for a covered topic, the members that arrived after the Story's last version: new evidence.\n- Hints: from an uncovered topic to filing an Idea; from new evidence to the Story.\n- No model call. No new record.\n\nAcceptance criteria:\n- Works over MCP on Machines on Machines.\n- A request-count test: reads grow with the topic's members, not with the site.\n\n```gherkin\nFeature: Topics joined to Stories\n\n  Scenario: Topics we have not covered\n    Given topic A has members linked to a Story and topic B has none\n    When an agent calls \"topics list --uncovered\"\n    Then only topic B is returned, with its representative References\n\n  Scenario: New evidence for a Story on the board\n    Given a topic with a linked Story and two members dated after the Story's last version\n    When the topic is shown\n    Then those two are listed as new evidence with a link to the Story\n\n  Scenario: A spiked Story still counts as covered\n    Given a topic whose only linked Story was spiked\n    Then the topic shows the Story and its stage, and is not listed as uncovered\n```",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -15,10 +15,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "83aaa2c4-45dd-4fa2-83dc-1b09712d8150",
+      "author": "home",
+      "text": "Delivered: PR #2599 (merge e489a5385; commit 8eab98e31), merged to develop, not yet released. Topics joined to Stories: covered, uncovered and new evidence.",
+      "created_at": "2026-12-12T14:58:34.931433Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T06:47:00.177221Z",
-  "updated_at": "2026-12-12T09:45:06.545741Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T14:58:35.120861Z",
+  "closed_at": "2026-12-12T14:58:35.120815Z",
   "agent": {
     "platform": "claude_code",
     "model": "claude-fable-5-2",

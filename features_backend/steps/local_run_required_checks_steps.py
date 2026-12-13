@@ -17,7 +17,7 @@ HEAD = "d" * 40
 def _report(overrides=None, omit=()):
     names = [name for groups in ci_status.AGGREGATES.values() for name in groups if name not in omit]
     groups = [{"name": name, "result": (overrides or {}).get(name, "pass"), "seconds": 10.0} for name in names]
-    return {"schema": ci_status.SCHEMA, "code_tree": TREE, "head": HEAD, "base": "abcdef1234", "groups": groups}
+    return {"schema": ci_status.SCHEMA, "code_tree": TREE, "head": HEAD, "base": "abcdef1234", "lock_check": {"ok": True, "mismatches": 0}, "groups": groups}
 
 
 @given('a ci-local report in which every group passed on code tree T')

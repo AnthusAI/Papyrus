@@ -6,6 +6,7 @@ import {
   AUTO_ACCEPTED_PAGE_SIZE,
   autoAcceptedBy,
   autoAcceptedFromRecords,
+  autoAcceptedWhy,
   autoAcceptedServerFilter,
   collectAutoAcceptedPage,
   confidenceFromReason,
@@ -110,6 +111,14 @@ const cases: Record<string, () => Promise<void> | void> = {
     assert.equal(confidenceFromReason("Accepted automatically by the Cyclotron: it was 95.0% sure this is relevant, at or above the 90.0% learned."), 0.95);
     assert.equal(confidenceFromReason("Accepted automatically by the hn monitor's rule (every collected item): no relevance prediction."), null);
     assert.equal(confidenceFromReason(null), null);
+  },
+
+  "the card and detail say who accepted it and why in the router's stored words, and never invent a reason": () => {
+    const stored = "Accepted automatically by the Cyclotron: it was 93.0% sure this is relevant, at or above the bar of 91.0%. An editor can still Reject it.";
+    assert.deepEqual(autoAcceptedWhy({ curationStatusUpdatedBy: "auto:cyclotron", curationStatusReason: `  ${stored} ` }), { by: "cyclotron", text: stored });
+    assert.equal(autoAcceptedWhy({ curationStatusUpdatedBy: "auto:rule", curationStatusReason: "Accepted automatically by the hn monitor's rule." }).by, "rule");
+    assert.equal(autoAcceptedWhy({ curationStatusUpdatedBy: "auto:cyclotron", curationStatusReason: null }).text, "Accepted automatically by the Cyclotron. No reason was recorded.");
+    assert.equal(autoAcceptedWhy({ curationStatusUpdatedBy: "auto:rule" }).text, "Accepted automatically by a monitor's rule. No reason was recorded.");
   },
 
   "a later vote in this session replaces the copy that was read": () => {

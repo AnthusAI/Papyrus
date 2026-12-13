@@ -627,3 +627,34 @@ def test_a_modified_papyrus_checkout_is_refused_when_the_templates_come_from_it(
     monkeypatch.setattr(sd, "ROOT", tool)
     assert run_main(operator, "plan", "--local") == 2
     assert "Papyrus checkout" in capsys.readouterr().out and cloud.log == ["account"]
+
+
+# --- hard stop and run log (PPY-964ed6) -------------------------------------------------------------------------------------------------
+
+
+def _item(logical, resource_type, action, replacement="False"):
+    return {"Type": "Resource", "ResourceChange": {"Action": action, "LogicalResourceId": logical, "ResourceType": resource_type, "Replacement": replacement}}
+
+
+@pytest.mark.parametrize("resource_type", sorted(lo.PROTECTED_TYPES))
+def test_the_local_run_refuses_a_protected_remove_or_replace_before_anything_executes(resource_type, tmp_path):
+    log = tmp_path / "runs.jsonl"
+    for item in (_item("Precious", resource_type, "Remove"), _item("Precious", resource_type, "Modify", "True")):
+        with pytest.raises(lo.Refused, match="cannot allow it"):
+            lo.show_and_record("s", "cs", [item], out=lambda *_: None, log=log)
+    assert not log.exists()
+
+
+def test_an_executed_local_change_set_is_recorded_as_a_json_line(tmp_path):
+    log = tmp_path / "state" / "runs.jsonl"
+    lo.show_and_record("demo", "local-abc-1", [_item("Queue", "AWS::SQS::Queue", "Add")], out=lambda *_: None, log=log)
+    lo.show_and_record("demo", "local-abc-2", [_item("Queue", "AWS::SQS::Queue", "Modify")], out=lambda *_: None, log=log)
+    rows = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [r["changeSet"] for r in rows] == ["local-abc-1", "local-abc-2"]
+    assert rows[0]["changes"] == [{"action": "Add", "logicalId": "Queue", "type": "AWS::SQS::Queue", "replacement": "False"}]
+    assert rows[0]["stack"] == "demo" and rows[0]["at"].endswith("Z")
+
+
+def test_the_run_log_lives_in_the_state_folder():
+    assert lo.run_log_path({"PAPYRUS_STATE_DIR": "/tmp/state"}) == Path("/tmp/state/local-operator-runs.jsonl")
+    assert lo.run_log_path({}).name == "local-operator-runs.jsonl" and lo.run_log_path({}).parent.name == ".papyrus"

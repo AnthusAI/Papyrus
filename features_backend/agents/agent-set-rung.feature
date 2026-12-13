@@ -4,7 +4,7 @@ Feature: An admin sets an agent's rung with papyrus procedures set-rung
   agent is blocked from it at every rung. The command is a dry run unless it is given --apply, and prints the agent's policy entry before and after and
   the version the change is. Applying it saves a new version of the policy, so the old versions stay as the history. It refuses a rung that is not on the
   ladder, a rung above the highest one the agent's definition needs (a higher rung would allow it nothing more), and publish_auto while a hard floor
-  forbids it: doubt must stop automatic publishing at every rung, and the gate that enforces that is not built yet. The runner reads the saved version
+  forbids it: doubt must stop automatic publishing at every rung. The gate enforces that for every doubt it is given (hard-floors.feature), but a contradicted claim and a legal-screen hit have no recorded source on a Story yet, so no responsibility goes to publish_auto until they do. The runner reads the saved version
   at its next wake, so a change takes effect without a deploy.
 
   Scenario: The command is a dry run until it is given --apply

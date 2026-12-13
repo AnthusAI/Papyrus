@@ -1,0 +1,33 @@
+{
+  "id": "PPY-1465be62-2c51-4ed7-ba84-e7d2d93d01bf",
+  "title": "Cluster the pending pile with context: topics context",
+  "description": "Slice A of PPY-2a8d9a. Build order: A, B, C, D, E.\n\nRyan 2026-12-12: \"if we end up finding one of our own stories in one of the clusters related to pending recent references, then those references in that cluster are a lot more likely to be accepted. That's a strong signal.\" And: \"if there is a cluster that we find based on our pending references where a cluster has, you know, one or two higher rated stories that have been published, then that's an even stronger signal.\" And: \"Papyrus could somehow do that topic modeling on the pending references as a group. It would probably have to add the pending references to larger topic modeling that would include accepted references. And then it would look specifically at the pending ones to see which ones fell inside versus outside of clusters. And then to see what else is in the cluster in order to use that as a signal to send to the input to the cyclotron.\"\n\n## What it does\n`papyrus topics context --run RUN` (CLI and MCP, one handler) reads a finished topic analysis of the site's accepted References and records, once, a context document next to it (`topics/context/<runId>.json`, S3; DynamoDB holds nothing):\n- Per cluster: its centre and extent (from the members' stored summary vectors), its accepted References, the pending References that fall inside it, and the published Stories linked to its members, each with its star rating.\n- Per pending Reference: its cluster, or \"outside every cluster\", with the similarity.\nPending References are read by index only (the feed-state index, partition <corpusId>#unrated, newest arrival first), their summary vectors by key in batches of 100. No table scan, no list of the vector index.\n\n## Design reasoning\n- Ryan asked to add the pending References to the larger model and see which fall inside or outside. The cluster analysis is fitted on accepted References (the scope index holds only accepted ones). Re-fitting the whole model with the pending pile in it on every ingestion would be an O(N) fit per change (Ryan's no-O(N)-per-change and compute-once-on-change rules) and would let pending References move the clusters that are meant to be evidence. So pending References are placed into the clusters the accepted fit found: inside when their similarity to the nearest cluster centre is at least that cluster's own least-similar member (the cluster's extent, taken from its members, no hand-set threshold), else outside. Cost grows with NEW pending References only. The kept-fresh fit still re-reads everything on its own schedule.\n- It is a derived record computed once per analysis run and per new pending set: a pending Reference already placed under the same run is not read or placed again.\n- Stories: the Stories linked to a cluster's member References (the existing uses_evidence links, topic_stories.py), with their stars. Stories have no stored vector yet (PPY-f1847d plans story_summary vectors); a Story that no editor linked to evidence therefore cannot show in a cluster until that story is built. Filed as a child.\n- No score is computed. The output is facts to put in the prompt; the Cyclotron's Jev decision model weighs it.\n- Trigger: today the analysis is requested and fitted by hand (the shared job stack, PPY-4e2423, is milestone 4). The context step is written so the ingestion-completion event of milestone 4 calls the same function; nothing here schedules anything.\n- Spec: features_backend/references/topic-cluster-context.feature.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "abf7c761-3ffb-430f-b69d-a593455a96a4",
+      "author": "home",
+      "text": "Decision (Ryan 2026-12-12): placing each pending Reference into the clusters of the accepted-References fit is approved over fitting pending and accepted together on every arrival. Ryan: 'I agree that what you did is better than what I described... you're right, that's better.' Reason: placement costs only the new arrivals and keeps pending References from moving the evidence the Cyclotron signal rests on. A joint fit of pending plus accepted, run on request or on a schedule to show emerging topics and accept a whole cluster, stays planned for the curation view under PPY-2bb2a9. It is not part of the Cyclotron signal.",
+      "created_at": "2026-12-12T21:09:19.963587Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-12T20:39:57.521832Z",
+  "updated_at": "2026-12-12T21:09:19.964017Z",
+  "closed_at": "2026-12-12T21:07:26.025835Z",
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet",
+    "name": "cluster-context"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

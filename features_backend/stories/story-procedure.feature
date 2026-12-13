@@ -170,8 +170,8 @@ Feature: One definition of the Story procedure
   Scenario: Stories next-steps prints every step with its state and then what comes next
     Given a Story at the "idea" stage
     When I run "stories procedure show" with "story-1"
-    Then the procedure output has a step line for each of the 18 steps
-    And the procedure output has a "next" line for "choose"
+    Then the procedure output has a step line for each of the 19 steps
+    And the procedure output has a "next" line for "coverage"
 
   Scenario: A step that is off or not built says so instead of offering a command
     Given a Story at the "copywriting" stage
@@ -186,8 +186,16 @@ Feature: One definition of the Story procedure
 
   Scenario: Assigning research reminds the writer
     Given a Story at the "idea" stage
+    And the Story's checklist exists
+    And the review step "coverage" is done with the note "Checked the archive."
     When I run "stories assign-research" with "--story story-1 --direction Look-into-the-board"
     Then the procedure output has a "next" line for "research"
+
+  Scenario: Assigning research before the coverage check was recorded is refused
+    Given a Story at the "idea" stage
+    And the Story's checklist exists
+    When I run "stories assign-research" with "--story story-1 --direction Look-into-the-board"
+    Then the procedure command was refused saying "Check existing coverage"
 
   Scenario: Research on an Assignment that works on a Story reminds the writer
     Given a Story at the "assignment" stage

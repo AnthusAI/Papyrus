@@ -750,7 +750,7 @@ def no_commands(context):
 @then('the answer is short and shows the Story as rated')
 def short_and_rated(context):
     import json
-    assert len(json.dumps(context.result)) < 4000   # the procedure itself stays brief; the commands are hints beside it
+    assert len(json.dumps(context.result)) < 4500   # the procedure itself stays brief (each template step adds about 200 characters); the commands are hints beside it
     assert {row["key"]: row["state"] for row in context.result["procedure"]["steps"]}["rated"] == "done"
 
 

@@ -53,10 +53,7 @@ def agent_note(context, agent):
 
 @when("an agent adds a note without naming itself")
 def unnamed_agent_note(context):
-    try:
-        call_unified_tool(AGENT, "papyrus_write", {"command": f"stories notes create {LINEAGE}", "body": "A note."}, staff=_staff(context))
-    except InvalidArgument as error:
-        context.refusal = error
+    call_unified_tool(AGENT, "papyrus_write", {"command": f"stories notes create {LINEAGE}", "body": "A note."}, staff=_staff(context))
 
 
 @when("a person adds a note on the command line")
@@ -78,14 +75,9 @@ def posted_message(context):
     assert len(context.client.tables["Message"]) == 1
 
 
-@then("the note is refused and asks for the agent's name")
-def asks_for_name(context):
-    assert isinstance(context.refusal, InvalidArgument) and "give --agent with the agent's name" in str(context.refusal), context.refusal
-
-
-@then("no note was written")
-def nothing_written(context):
-    assert context.calls == [] and not context.client.tables.get("Message"), context.calls
+@then("the note was saved as an agent note and not as a person's message")
+def saved_as_agent_note(context):
+    assert [kind for kind, _ in context.calls] == ["agent-note"] and not context.client.tables.get("Message"), context.calls
 
 
 # --- suggest-links on both doors ------------------------------------------------------------------------------------------------------------------

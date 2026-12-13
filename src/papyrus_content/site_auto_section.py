@@ -32,6 +32,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 from .auto_accept import learn_threshold
 from .catalog import _record
 from .ids import knowledge_corpus_id, safe_id
+from .reference_neighbours import evidence_sentence, neighbour_gate
 from .reference_vote import CYCLOTRON
 
 AUTO_SECTION_ACTOR = "auto:cyclotron"
@@ -131,22 +132,32 @@ def calibration_from_proof(report: Mapping[str, Any] | None, *, model_identity: 
     learned = learn_threshold(pairs, precision)
     if learned["threshold"] is None:
         learned["reason"] = learned["reason"].replace("editor votes on positive verdicts", "held-out editor Section choices")
+    recall = ((report.get("selector") or {}).get("withTeaching") or {}).get("perSectionRecall")
+    provable = sorted(section_id for section_id, row in recall.items() if row.get("status") == "measured") if isinstance(recall, Mapping) else None
     return {**learned, "heldOut": len(pairs), "proofId": report.get("proofId"), "decisionModel": report.get("decisionModel"),
-            "targetPrecision": precision}
+            "targetPrecision": precision, "provableSections": provable}
 
 
-def reason_text(*, section_title: str, confidence: float, learned: Mapping[str, Any], relation: Mapping[str, Any]) -> str:
+def reason_text(*, section_title: str, confidence: float, learned: Mapping[str, Any], relation: Mapping[str, Any], neighbour_check: str = "") -> str:
     metadata = _metadata(relation)
     return (f"Section set automatically by the site cyclotron's section selector ({metadata.get('cyclotronId')}, model version "
             f"{relation.get('modelVersion') or metadata.get('version')}): {confidence:.1%} sure this belongs in {section_title}, at or above the "
             f"{learned['threshold']:.1%} learned from {learned['heldOut']} held-out editor Section choices (the {learned['votes']} at or above it agreed "
             f"{learned['rate']:.1%}, 95% lower bound {learned['lowerBound']:.1%}, target {learned['targetPrecision']:.0%}; proof {learned.get('proofId')}). "
-            "An editor can change or clear it.")
+            + (f"Neighbour check: {neighbour_check} " if neighbour_check else "") + "An editor can change or clear it.")
+
+
+def section_titles(sections_by_id: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
+    return {section_id: str(row.get("title") or row.get("shortTitle") or section_id) for section_id, row in sections_by_id.items()}
 
 
 def proposal_for(reference: Mapping[str, Any], relation: Mapping[str, Any], learned: Mapping[str, Any],
-                 sections_by_id: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """What the machine does with one eligible Reference given its current selector decision: ``set``, ``clear``, ``unchanged`` or ``leave``."""
+                 sections_by_id: Mapping[str, Mapping[str, Any]], neighbours: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """What the machine does with one eligible Reference given its current selector decision: ``set``, ``clear``, ``unchanged`` or ``leave``.
+
+    The selector's choice is set only when it clears the learned threshold AND, where the site can say what the Reference's closest editor-filed neighbours chose,
+    equals their similarity-weighted majority with at least ``SECTION_AGREEMENT_SHARE`` of the vote (``reference_neighbours.neighbour_gate``). Where the neighbours
+    cannot be asked, the threshold alone decides, as before, and the proposal says the neighbour check was not available."""
     metadata = _metadata(relation)
     label = str(metadata.get("label") or "")
     probabilities = metadata.get("probabilities") or {}
@@ -157,18 +168,26 @@ def proposal_for(reference: Mapping[str, Any], relation: Mapping[str, Any], lear
     section = sections_by_id.get(label)
     current = str(reference.get("curationSectionId") or "") or None
     machine_tagged = reference.get("curationSectionActorKind") == CYCLOTRON and current is not None
-    confident = confidence is not None and learned.get("threshold") is not None and confidence >= learned["threshold"]
+    provable = learned.get("provableSections")
+    unprovable = provable is not None and label not in provable   # a Section the proof could not measure (too few editor placements) is never set by the machine
+    confident = (confidence is not None and learned.get("threshold") is not None and confidence >= learned["threshold"] and not unprovable)
+    gate = neighbour_gate(neighbours, label, section_titles(sections_by_id)) if confident and section is not None else None
+    held_back_by_neighbours = gate is not None and not gate["passes"]
     top = sorted(((str(key), float(value)) for key, value in probabilities.items() if isinstance(value, (int, float))), key=lambda pair: -pair[1])[:3]
     base = {"referenceId": reference["id"], "lineageId": reference.get("lineageId") or reference["id"], "title": reference.get("title"),
             "medium": reference.get("medium"), "currentSectionId": current, "suggestedSectionId": label or None,
             "sectionTitle": (section or {}).get("title") or (section or {}).get("shortTitle"), "confidence": confidence,
             "threshold": learned.get("threshold"), "decisionRelationId": relation.get("id"), "modelVersion": relation.get("modelVersion"),
-            "classifier": metadata.get("classifier"), "topProbabilities": [{"sectionId": key, "probability": round(value, 4)} for key, value in top]}
-    if confident and section is not None:
+            "classifier": metadata.get("classifier"), "topProbabilities": [{"sectionId": key, "probability": round(value, 4)} for key, value in top],
+            "neighbourCheck": ({"available": gate["available"], "passes": gate["passes"], "reason": gate["reason"]} if gate is not None else None)}
+    if confident and section is not None and not held_back_by_neighbours:
         same = current == label and reference.get("curationSectionDecisionRelationId") == relation.get("id")
         return {**base, "action": "unchanged" if same else "set", "sectionId": label,
-                "reason": reason_text(section_title=base["sectionTitle"] or label, confidence=confidence, learned=learned, relation=relation)}
-    why = ("the suggested Section is not an enabled Section" if confident else
+                "reason": reason_text(section_title=base["sectionTitle"] or label, confidence=confidence, learned=learned, relation=relation,
+                                      neighbour_check=gate["reason"] if gate else "")}
+    why = (f"left for an editor: the selector is {confidence:.1%} sure of {base['sectionTitle'] or label}, but {gate['reason']}" if held_back_by_neighbours else
+           "the suggested Section is not an enabled Section" if confident else
+           f"the Section proof could not yet measure {base['sectionTitle'] or label} (too few editor placements)" if unprovable else
            f"below the learned threshold ({confidence:.1%} < {learned['threshold']:.1%})" if confidence is not None else "the decision has no confidence")
     if machine_tagged:
         return {**base, "action": "clear", "sectionId": None,
@@ -254,10 +273,17 @@ class AutoSectionResult:
                 "stoppedBecause": self.stopped_because, "warnings": self.warnings, "watermark": self.watermark}
 
 
+RUN_REQUEST_CEILING = "run decision request ceiling reached"
+
+
 def auto_section_phase(client, site, plan, *, references: Sequence[Mapping[str, Any]], learned: Mapping[str, Any],
                        sections: Sequence[Mapping[str, Any]], result: AutoSectionResult, now: Callable[[], str],
-                       decisions_allowed: int | None) -> None:
-    """Decide each candidate the selector has not decided in this version (one ``decide``), then set, clear or leave its Section."""
+                       decisions_allowed: int | None, neighbours: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None) -> None:
+    """Decide each candidate the selector has not decided in this version (one ``decide``), then set, clear or leave its Section.
+
+    ``neighbours`` answers, for one Reference, what its closest editor-filed References chose (``reference_neighbours``): asked once per Reference, its sentence goes
+    into the decision's context, and its agreement gates the Section (``proposal_for``). Without one, or where it says not available, the proposal records that the
+    neighbour check was not available and the threshold alone decides."""
     from .relevance_sweep import _apply, reference_item
     from .site_cyclotron import enabled_sections_in_order, section_selector_classifier_id
     from .site_sweep import _site_decision_relations, site_decision_records
@@ -265,19 +291,30 @@ def auto_section_phase(client, site, plan, *, references: Sequence[Mapping[str, 
     enabled = enabled_sections_in_order(sections)
     sections_by_id = {str(section["id"]): section for section in enabled}
     selector_id = section_selector_classifier_id([str(section["id"]) for section in enabled])
+    titles = section_titles(sections_by_id)
     for reference in references:
         relations = _site_decision_relations(client, reference["lineageId"])
         relation = selector_decision(relations, reference, selector_id)
+        evidence = neighbours(reference) if neighbours is not None else None
         if relation is None:
             if decisions_allowed is not None and result.decided >= decisions_allowed:
                 result.stopped_because = "daily decision cap"
                 result.warnings.append(f"{plan.definition.id} reached its daily decision cap; the next pass carries on.")
                 break
             try:
-                decision = asyncio.run(site.cyclotron.decide(site.model.prepare(reference_item(reference))))
+                context = [evidence_sentence(evidence, titles)] if evidence and evidence.get("available") else []
+                decision = asyncio.run(site.cyclotron.decide(site.model.prepare(reference_item(reference, context_lines=context))))
             except ValueError as error:
                 result.warnings.append(f"{reference['lineageId']}: {error}")
                 continue
+            except RuntimeError as error:
+                if str(error) != RUN_REQUEST_CEILING:
+                    raise
+                # The engine's own ceiling on the model requests of one run (maxRequestsPerSweep). Stop cleanly: what was decided is kept, the watermark does not move,
+                # and the next pass carries on without repeating a decision or a write.
+                result.stopped_because = "run request ceiling"
+                result.warnings.append(f"{plan.definition.id} reached the engine's ceiling of {plan.max_requests} model requests for one run; the next pass carries on.")
+                break
             records = site_decision_records(
                 reference, decision.to_json(), cyclotron_id=plan.definition.id, classifier_questions=site.questions,
                 classifier_labels=site.labels, classifier_positive_labels=site.positive_labels, now=now(),
@@ -290,7 +327,7 @@ def auto_section_phase(client, site, plan, *, references: Sequence[Mapping[str, 
             if relation is None:
                 result.warnings.append(f"{reference['lineageId']}: the decision has no section-selector answer.")
                 continue
-        proposal = proposal_for(reference, relation, learned, sections_by_id)
+        proposal = proposal_for(reference, relation, learned, sections_by_id, evidence)
         if not result.dry_run and proposal["action"] in ("set", "clear"):
             saved = apply_proposal(client, proposal)
             if saved.get("skipped"):
@@ -308,6 +345,14 @@ def _load_proof(path: str | None) -> dict[str, Any] | None:
         return None
     from .env import PAPYRUS_ROOT
 
+    if path.startswith("s3://"):   # the site's own proof in its bucket (section_on_accept): the same file the section agent reads
+        from .relevance_sweep import S3SnapshotStore
+        from .section_on_accept import _read_proof
+
+        proof = _read_proof(S3SnapshotStore(), path)
+        if proof is None:
+            raise ValueError(f"siteCyclotron.autoSection.proofPath names {path}, which does not exist: run `papyrus references prove-site-sections --apply`.")
+        return proof
     candidate = Path(path)
     for resolved in (candidate, Path.cwd() / candidate, PAPYRUS_ROOT / candidate):
         if resolved.is_file():
@@ -330,7 +375,7 @@ def _model_identity(plan, model) -> str | None:
 
 
 def auto_section_in_sweep(client, site, plan, steering_config: Mapping[str, Any], *, corpus_id: str, sections: Sequence[Mapping[str, Any]],
-                          now: Callable[[], str], decisions_allowed: int | None) -> dict[str, Any]:
+                          now: Callable[[], str], decisions_allowed: int | None, neighbours=None) -> dict[str, Any]:
     """The on-accept path: inside a writing site sweep, give a Section to the References accepted since the last pass."""
     policy = steering_config["siteCyclotron"].get("autoSection") or {}
     result = AutoSectionResult(dry_run=False, scope="changed")
@@ -344,11 +389,11 @@ def auto_section_in_sweep(client, site, plan, steering_config: Mapping[str, Any]
         result.stopped_because = "no learned threshold"
         return result.to_json()
     _run(client, site, plan, learned=learned, sections=sections, corpus_id=corpus_id, result=result, now=now, decisions_allowed=decisions_allowed,
-         since=(recorded_state(client, plan.definition.id) or {}).get("watermark"))
+         since=(recorded_state(client, plan.definition.id) or {}).get("watermark"), neighbours=neighbours)
     return result.to_json()
 
 
-def _run(client, site, plan, *, learned, sections, corpus_id, result: AutoSectionResult, now, decisions_allowed, since: str | None) -> None:
+def _run(client, site, plan, *, learned, sections, corpus_id, result: AutoSectionResult, now, decisions_allowed, since: str | None, neighbours=None) -> None:
     from .relevance_sweep import _apply
 
     started = now()
@@ -356,7 +401,7 @@ def _run(client, site, plan, *, learned, sections, corpus_id, result: AutoSectio
     result.candidates = len(found)
     if found:
         auto_section_phase(client, site, plan, references=found, learned=learned, sections=sections, result=result, now=now,
-                           decisions_allowed=decisions_allowed)
+                           decisions_allowed=decisions_allowed, neighbours=neighbours)
     if not result.dry_run and result.stopped_because is None:
         # Only a pass that reached the end moves the watermark; an interrupted one is carried on by the next, which repeats no decision and no write.
         result.watermark = started
@@ -367,7 +412,7 @@ def _run(client, site, plan, *, learned, sections, corpus_id, result: AutoSectio
 
 def run_auto_section(client, steering_config: Mapping[str, Any], doctrine: Sequence[Mapping[str, Any]], sections: Sequence[Mapping[str, Any]], *,
                      dry_run: bool, worker: str, scope: str = "changed", model=None, optimizer=None, snapshots=None,
-                     now: Callable[[], str] | None = None) -> AutoSectionResult:
+                     now: Callable[[], str] | None = None, neighbours=None) -> AutoSectionResult:
     """The backfill and the by-hand pass: the same phase as the sweep, on its own.
 
     ``scope`` ``changed`` starts after the last completed pass (all of the accepted partition the first time); ``all`` reads the whole accepted
@@ -411,7 +456,7 @@ def run_auto_section(client, steering_config: Mapping[str, Any], doctrine: Seque
                                set_plan=set_plan, worker=worker, model=model, optimizer=optimizer, snapshots=snapshots, now=now,
                                result=sweep_result, scratch=dry_run) as site:
         _run(client, site, plan, learned=learned, sections=sections, corpus_id=corpus_id, result=result, now=now, decisions_allowed=allowed,
-             since=since)
+             since=since, neighbours=neighbours)
         if not dry_run and plan.max_decisions_per_day is not None and result.decided:
             used = usage["decisions"] if usage and usage.get("day") == today else 0
             _apply(client, [usage_record(plan.definition.id, day=today, decisions=used + result.decided, now=now())])
@@ -465,19 +510,29 @@ def references_auto_section(flags: list[str]) -> None:
 
     options = parse_options(flags)
     dry_run = bool(options.get("dry-run"))
-    if not dry_run:
-        require_explicit_doctrine(options, "references assign-sections-automatically")
-    config_path = options.get("config") if isinstance(options.get("config"), str) else None
-    steering_config = require_steering_config(config_path)
-    if not steering_config.get("siteCyclotron"):
-        raise ValueError("This publication's steering config has no siteCyclotron block; see docs/reference-auto-section.md.")
-    doctrine_file = options.get("doctrine") if isinstance(options.get("doctrine"), str) else None
-    doctrine = load_publication_doctrine_seed(doctrine_file)["doctrine"]
+    if options.get("corpus-key") and not options.get("config"):
+        # The site's own settings, derived (section_on_accept.derived_steering): the store and the approved proof are the ones the section agent reads, and the doctrine
+        # only fingerprints a decision's provenance, so none is needed.
+        from .section_on_accept import cli_steering
+
+        steering_config, _tenant, _bucket, _corpus = cli_steering(options, optimizer=True)
+        doctrine = []
+    else:
+        if not dry_run:
+            require_explicit_doctrine(options, "references assign-sections-automatically")
+        config_path = options.get("config") if isinstance(options.get("config"), str) else None
+        steering_config = require_steering_config(config_path)
+        if not steering_config.get("siteCyclotron"):
+            raise ValueError("This publication's steering config has no siteCyclotron block; see docs/reference-auto-section.md.")
+        doctrine_file = options.get("doctrine") if isinstance(options.get("doctrine"), str) else None
+        doctrine = load_publication_doctrine_seed(doctrine_file)["doctrine"]
     client, _ = create_authoring_client()
     sections = [{**row, "enabled": row.get("enabled") is not False and row.get("enabledStatus") != "disabled"} for row in sections_of(client)]
     worker = options.get("worker") if isinstance(options.get("worker"), str) else f"{socket.gethostname()}:{os.getpid()}"
+    from .reference_neighbours import remote_section_neighbours
+
     result = run_auto_section(client, steering_config, doctrine, sections, dry_run=dry_run, worker=worker,
-                              scope="all" if options.get("all") else "changed")
+                              scope="all" if options.get("all") else "changed", neighbours=remote_section_neighbours(client))
     if options.get("json"):
         print(json.dumps(result.to_json(), indent=2, sort_keys=True))
         return

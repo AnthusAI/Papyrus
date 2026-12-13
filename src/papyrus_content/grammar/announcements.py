@@ -8,11 +8,13 @@ from ._wrapped import wrapped
 from ..command_registry import CLI_ANY, Group, Positional, Verb
 
 GROUP = Group("announcements", "Knowledge & Distribution", "Social announcements.",
-              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "review": "The announcement review policy.", "connection": "The X account connection."})
+              ("Discover", "Edit Deliveries", "Send & Correct", "Control & Budget"), cli_migrated=True, guide="announcements", sub_nouns={"scheduled": "Deliveries waiting for a time.", "history": "Announcements already made.", "deliveries": "Deliveries of an Announcement.", "stories": "The Announcements of a Story.", "blocked": "Announcements that cannot go.", "hashtags": "Hashtags in use.", "versions": "The saved versions of an announcement.", "candidates": "The candidate posts of a draft.", "pins": "Pinned blocks of an announcement.", "threads": "X threads.", "examples": "Examples that teach the post style.", "posts": "Posts made by hand.", "budget": "The announcement budget.", "settings": "The announcement settings.", "lists": "The newsletter and subscription lists.", "review": "The announcement review policy.", "connection": "The X account connection.", "opportunities": "Places on X to reply to, found for a Reference."})
 
 S = Positional("story", "story")
 D = Positional("delivery", "delivery")
 C = Positional("candidate", "candidate")
+L = Positional("list", "list")
+REF = Positional("reference", "reference")
 PERSON = " Only a person may do this; an agent is refused and should ask a person."
 PAGE = " --limit sets the size of a page; pass the next value of the last page to continue."
 
@@ -46,6 +48,12 @@ VERBS: tuple[Verb, ...] = (
        "--language previews a translation.", ("papyrus announcements deliveries preview delivery-9 --version 2",), positionals=(D,), body="text"),
     _v("stories list", "Discover", "Where a Story was announced.", "Where a Story was announced: each Announcement that announces it, one line for each live Delivery, with its review and what it waits for.",
        ("papyrus announcements stories list story-1",), positionals=(S,)),
+    _v("opportunities search", "Discover", "Run one X search for a Reference; list the posts and their links.",
+       "Run one public X Recent Search for an accepted Reference rated 4 or 5 stars, and list the posts with their exact links, their context and the receipt. It spends from the site's "
+       "separate X search allowance (reserved in full before X is asked), makes one GET, keeps the receipt in the search history, never posts and never retries. --query is the X query; one page of ten posts is asked for. "
+       "It runs only in the signed-in command line of the admin who granted it in the newsroom (Administration, Announcements, Opportunities search); the grant is revoked by turning it off. --request-id names the request: "
+       "the site admits one id once, so a repeat is refused before anything is reserved. An agent may run it only inside that signed-in session, on a person's named instruction.",
+       ("papyrus announcements opportunities search reference-1 --query \"independent audit -is:retweet\"",), positionals=(REF,)),
     _v("blocked list", "Discover", "List the Stories that qualified and are waiting.", "List the Stories that qualified for X and are waiting, each with its reason and the next step that moves it for that reason (resume for a pause, the words or the Story for a failed check). Resuming, a bigger budget or a reconnected account puts them back to ready.",
        ("papyrus announcements blocked list",)),
     _v("explain", "Discover", "Why a Story was or was not announced.", "Give --story to learn why a Story was or was not announced, for each channel, naming the rule; or --delivery to learn what a Delivery's draft read. Reads the rules and writes nothing.",
@@ -119,6 +127,17 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements settings update --mode on",), body="changes"),
     _v("settings check", "Control & Budget", "Check a settings change without saving it.",
        "Check a settings change and show the settings as they would be, saving nothing. It takes the same flags and body as settings update.", ("papyrus announcements settings check --mode on",), body="changes"),
+    _v("lists show", "Control & Budget", "Show the site's newsletter and subscription lists.",
+       "Show each list's cadence (each, daily or weekly), send time and time zone, rule, working document and rung, and the version of the lists. Name one list to show only it.",
+       ("papyrus announcements lists show", "papyrus announcements lists show daily"), positionals=(L,)),
+    _v("lists check", "Control & Budget", "Check a list's settings without saving them.",
+       "Check a list's settings, given as a YAML or JSON entry in the body (or --body-file), through every check a save makes, and show what would change. Saves nothing.",
+       ("papyrus announcements lists check daily",), positionals=(L,), body="entry"),
+    _v("lists update", "Control & Budget", "Add a list or replace one whole.",
+       "Add a list or replace one whole with the entry in the body (or --body-file), with a --reason. A new list has no readers until they choose it; a change to its time is the next send's, never one already decided. "
+       "--dry-run is lists check." + PERSON, ("papyrus announcements lists update daily --reason \"The daily summary\"",), positionals=(L,), body="entry"),
+    _v("lists delete", "Control & Budget", "Remove a list from the site's settings.",
+       "Remove a list, with a --reason. Its schedule entry goes at the next reconcile; what it already decided stays." + PERSON, ("papyrus announcements lists delete daily --reason \"Not wanted\"",), positionals=(L,)),
     _v("review show", "Control & Budget", "Show the announcement review policy.", "Show the publication's announcement review and each override, and what a channel, kind and list would get with --channel, --kind and --list.",
        ("papyrus announcements review show --channel x",)),
     _v("set-review", "Control & Budget", "Set the announcement review.",

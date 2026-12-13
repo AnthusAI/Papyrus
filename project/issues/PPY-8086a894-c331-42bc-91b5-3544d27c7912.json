@@ -19,10 +19,17 @@
       "text": "Fix in progress on branch fix/PPY-8086a8-draft-link-address: drafting names the Story's page from the site's urls settings (SITE_URLS_JSON from projection.json, held to the projector's answer by story_address_test.py); no address means nothing is drafted and the wake says why. The stuck Delivery is not touched.",
       "created_at": "2026-12-12T09:08:39.514630Z",
       "comment_type": "default"
+    },
+    {
+      "id": "69160f68-0083-4593-936e-24f8e2d19c96",
+      "author": "home",
+      "text": "Fix merged to develop in PR #2597 (merge 8e8c8b3bb; commit 28d53d5d7, not yet released): X post links come from the site's URL settings, never a guessed address. Left: after release, redraft the stuck Bengio Delivery (a person decides whether it still goes), and confirm the wait-with-retry behaviour when no address is known.",
+      "created_at": "2026-12-12T14:58:42.876202Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-11T20:44:19.575656Z",
-  "updated_at": "2026-12-12T09:08:39.516139Z",
+  "updated_at": "2026-12-12T14:58:42.876517Z",
   "closed_at": null,
   "agent": {
     "platform": "claude_code",

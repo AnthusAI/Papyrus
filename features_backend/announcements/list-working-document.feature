@@ -181,3 +181,16 @@ Feature: One working document per list: an issue Story or the Delivery
       | tides-again | 4     |
     And the next period's assembler runs
     Then the list run left out "tides-again", saying "a duplicate of tide-tables, which an earlier issue sent"
+
+  Scenario: A Story issue goes out through the announcements path with nothing of the plugin in it
+    Given a weekly list whose working document is the "story"
+    And these Stories qualify for the list
+      | story       | stars |
+      | tide-tables | 4     |
+    And the assembler runs
+    And the admin "ada" approves the issue
+    When the lock time comes
+    And the issue is handed to the email channel and the channel says it was sent
+    Then the email channel received the Story's rendered words
+    And the issue Story is published
+    And the issue's Announcement announces "tide-tables"

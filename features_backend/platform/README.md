@@ -24,6 +24,7 @@ Reads are batched and retried, publishing a story costs the same on any site, an
 - [The newsroom summary keeps its counts without recounting](newsroom-summary.feature)
 - [Recounting the newsroom summary from the command line](newsroom-summary-recount-command.feature)
 - [The monthly Amplify cost is checked from one command](amplify-cost-check.feature)
+- [After a release, one read-only command runs the checks that prove it](post-release-verify.feature)
 - [A dedicated site reports what each model call used to Prospectus cost accounting](cost-accounting-reports.feature)
 
 ## Releases and deploys
@@ -33,6 +34,12 @@ A release says whether it affects sites, red changes cannot merge, and a deploy 
 - [Papyrus releases say whether they affect the sites](release-classification.feature)
 - [A red change cannot be merged to the release branches or published](merges-and-releases-need-green-tests.feature)
 - [A run on our own hardware reports under the names the branch rules require](local-run-posts-required-checks.feature)
+- [The local gate runs in shadow beside the hosted one before it is required](local-shadow-results-are-compared-with-hosted.feature)
+- [Release and deploy rely on the statuses the local gate posts](release-and-deploy-rely-on-the-local-gate.feature)
+- [Agents know how the local gate works](agents-know-how-the-local-gate-works.feature)
+- [A database, bucket, user pool, DNS zone, key or API is never removed or replaced by the pipeline](protected-resources-never-removed.feature)
+- [allowed-changes.json cannot change without a person's recorded word](allowed-changes-need-approval.feature)
+- [A daily record of what ran on delegated authority](authority-digest.feature)
 - [A pull request with no result yet is pending with its queue position, never green](pull-requests-wait-pending-for-a-run.feature)
 - [One suite runs at a time, on whichever machine is in use for coding](one-suite-runs-at-a-time-on-the-coding-machine.feature)
 - [A change to the deploy roles is checked by machine, not by a click](pipeline-role-changes-need-no-approval-click.feature)
@@ -44,6 +51,7 @@ A release says whether it affects sites, red changes cannot merge, and a deploy 
 - [The post-deploy render runs only when it could write different pages](deploy-render-on-change.feature)
 - [The post-deploy render waits for the live schema](deploy-render-schema-wait.feature)
 - [A deploy's render fits in the function and never holds the lease past it](deploy-render-in-parts.feature)
+- [A site behind the shared edge knows its own public address](shared-edge-public-url.feature)
 
 ## The newsroom console and editor
 

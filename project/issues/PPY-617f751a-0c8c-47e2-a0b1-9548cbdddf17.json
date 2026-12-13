@@ -1,0 +1,42 @@
+{
+  "id": "PPY-617f751a-0c8c-47e2-a0b1-9548cbdddf17",
+  "title": "Spike: one Lambda calls OpenAI with workload identity federation",
+  "description": "Prove the AWS path end to end on one low-risk workload: IAM outbound identity federation (sts:GetWebIdentityToken) for its role, OpenAI federation trust for that role and audience, token exchange to a short-lived OpenAI access token, a Responses call; measure latency and token lifetime; confirm the OpenAI SDK accepts the exchanged token. Everything from code.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-c6235408-3ec8-4501-b257-1516db102f17",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "3e2ea08c-0cdb-4eaa-bc9c-8424231ad55a",
+      "author": "home",
+      "text": "How it works (OpenAI docs, read 2026-12-13). OpenAI side is dashboard-only (no Admin API documented): Organization Settings > Security > Workload Identity Provider. Provider: OIDC issuer URL = the AWS account's outbound-federation issuer, audience https://api.openai.com/v1. Mapping per workload: key sub = exact IAM role ARN -> project + service account (+ optional narrowed permissions, e.g. api.model.request). AWS side: aws iam enable-outbound-web-identity-federation (once per account; returns the issuer URL); role policy sts:GetWebIdentityToken with sts:IdentityTokenAudience=https://api.openai.com/v1 and sts:DurationSeconds<=300; regional STS endpoint only; ES384. Exchange: POST https://auth.openai.com/oauth/token (token-exchange grant, identity_provider_id, service_account_id); access token <=1h, no refresh, repeat the exchange. OpenAI Python/TS SDKs do it natively: OpenAI(workload_identity={identity_provider_id, service_account_id, provider:{token_type:'jwt', get_token}}). Not usable for Admin API calls. Needs from Ryan: an OpenAI org admin to create the provider and mappings in the dashboard (IDs then go in code/config).",
+      "created_at": "2026-12-13T11:50:18.706704Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ea2d074e-68c8-4445-ac83-009c581fab1b",
+      "author": "home",
+      "text": "2026-12-13: AWS outbound identity federation enabled in papyrus-production and cyclotron-production (Ryan: 'get it ready to try'). Each account's issuer URL comes from: aws iam get-outbound-web-identity-federation-info (per profile). First workload: the Cyclotron retraining task role (cyclotron-retraining-task). Cyclotron code/IAM PR in progress; stored-key mode stays the default until the OpenAI IDs exist.",
+      "created_at": "2026-12-13T11:57:24.936496Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "4d759abb-1b59-4fbb-83a3-07da135375bf",
+      "author": "home",
+      "text": "2026-12-13 Ryan created the OpenAI Workload Identity Provider for cyclotron-production: provider id idp_539ddd94ae92bfb8ac3d0dd7, service account id user-6e16ed513903df821523d01a, mapping sub = the cyclotron-retraining-task role. Next: merge Cyclotron #216, then after the 12-13 14:51 retrain deploy the lab stack with OpenAIAuthMode=workload_identity and these two ids; verify the image's botocore has get_web_identity_token first.",
+      "created_at": "2026-12-13T14:31:48.880562Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-13T11:45:20.922871Z",
+  "updated_at": "2026-12-13T14:31:48.881239Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

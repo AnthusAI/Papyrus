@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping, Sequence
 
+from .item_stars import item_stars
 from .reference_feed_keys import source_day
 from .story_reporting import STORY_REFERENCE_PREDICATE
 
@@ -39,7 +40,7 @@ def reference_links(client: Any, lineage_ids: Sequence[str]) -> dict[str, list[d
 
 
 def story_states(client: Any, story_lineage_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
-    """``{story lineage id: {"title", "stage", "status", "lastChangedAt"}}`` from each Story's newest version."""
+    """``{story lineage id: {"title", "stage", "status", "stars", "published", "lastChangedAt"}}`` from each Story's newest version; ``published`` is true when any version was published, ``stars`` the newest version's rating (1 to 5) or None."""
     out: dict[str, dict[str, Any]] = {}
     if not story_lineage_ids:
         return out
@@ -49,7 +50,7 @@ def story_states(client: Any, story_lineage_ids: Sequence[str]) -> dict[str, dic
             continue
         newest = max(versions, key=lambda row: int(row.get("versionNumber") or 0))
         out[lineage] = {"title": newest.get("headline") or newest.get("title"), "stage": newest.get("stage"), "status": newest.get("status"),
-                        "lastChangedAt": newest.get("versionCreatedAt") or newest.get("updatedAt")}
+                        "stars": item_stars(newest), "published": any(row.get("status") == "published" for row in versions), "lastChangedAt": newest.get("versionCreatedAt") or newest.get("updatedAt")}
     return out
 
 
@@ -65,7 +66,7 @@ def join_topics(client: Any, topics: Sequence[Mapping[str, Any]]) -> dict[int, d
             for link in links.get(str(member.get("lineageId")), []):
                 state = states.get(link["storyLineageId"], {})
                 story = stories.setdefault(link["storyLineageId"], {"storyLineageId": link["storyLineageId"], "title": state.get("title"), "stage": state.get("stage"),
-                                                                   "status": state.get("status"), "lastChangedAt": state.get("lastChangedAt"), "roles": [], "linkedMembers": []})
+                                                                   "status": state.get("status"), "stars": state.get("stars"), "published": bool(state.get("published")), "lastChangedAt": state.get("lastChangedAt"), "roles": [], "linkedMembers": []})
                 if link["role"] not in story["roles"]:
                     story["roles"].append(link["role"])
                 story["linkedMembers"].append(member["lineageId"])
@@ -73,8 +74,8 @@ def join_topics(client: Any, topics: Sequence[Mapping[str, Any]]) -> dict[int, d
         for story in stories.values():
             changed = source_day(story.get("lastChangedAt"))
             for member in topic["members"]:
-                day = source_day(member.get("sourcePublishedAt"))
+                day = source_day(member.get("topicDate"))
                 if changed and day and day > changed and member["lineageId"] not in story["linkedMembers"]:
-                    evidence.append({"storyLineageId": story["storyLineageId"], "referenceLineageId": member["lineageId"], "sourcePublishedAt": member["sourcePublishedAt"]})
+                    evidence.append({"storyLineageId": story["storyLineageId"], "referenceLineageId": member["lineageId"], "sourcePublishedAt": member.get("sourcePublishedAt"), "topicDate": member["topicDate"], "datedBy": member.get("datedBy")})
         result[int(topic["topicId"])] = {"stories": sorted(stories.values(), key=lambda row: str(row["storyLineageId"])), "newEvidence": evidence}
     return result

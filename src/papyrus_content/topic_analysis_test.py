@@ -20,12 +20,12 @@ def corpus(recent_burst=True):
     for index, day in enumerate(period):
         for number in range(3):
             identifier = f"a-{index}-{number}"
-            rows.append({"id": identifier, "lineageId": f"l-{identifier}", "versionNumber": 1, "sourcePublishedAt": day, "title": identifier, "url": f"https://e.org/{identifier}"})
+            rows.append({"id": identifier, "lineageId": f"l-{identifier}", "versionNumber": 1, "sourcePublishedAt": day, "topicDate": day, "datedBy": "source", "title": identifier, "url": f"https://e.org/{identifier}"})
             report_topics[0].append(identifier); vectors[identifier] = [1.0, 0.1 * number]
         if recent_burst and index >= 85:
             for number in range(12):
                 identifier = f"b-{index}-{number}"
-                rows.append({"id": identifier, "lineageId": f"l-{identifier}", "versionNumber": 1, "sourcePublishedAt": day, "title": identifier, "url": f"https://e.org/{identifier}"})
+                rows.append({"id": identifier, "lineageId": f"l-{identifier}", "versionNumber": 1, "sourcePublishedAt": day, "topicDate": day, "datedBy": "source", "title": identifier, "url": f"https://e.org/{identifier}"})
                 report_topics[1].append(identifier); vectors[identifier] = [0.1 * number, 1.0]
     report = {"topics": [{"topic_id": key, "label": f"Topic {key}", "label_source": "llm", "keywords": [{"keyword": f"k{key}", "score": 1.0}], "document_count": len(ids), "document_ids": ids}
                          for key, ids in report_topics.items()],
@@ -89,11 +89,13 @@ def test_listing_uncovered_topics_and_paging_members():
 
 
 def test_the_minimum_topic_size_scales_with_the_sample_and_the_configuration_names_the_vectors_and_the_label_model():
-    assert minimum_topic_size(500) == 5 and minimum_topic_size(2000) == 8 and minimum_topic_size(5000) == 20
+    assert minimum_topic_size(1) == 5 and minimum_topic_size(500) == 5 and minimum_topic_size(2000) == 20 and minimum_topic_size(5000) == 50 and minimum_topic_size(2001) == 21
     configuration = analysis_configuration(sample=2000, vectors_path="v.json", dimension=1536)
     analysis = configuration["bertopic_analysis"]
-    assert analysis["embeddings"] == {"path": "v.json", "dimension": 1536} and analysis["parameters"]["min_topic_size"] == 8
+    assert analysis["embeddings"] == {"path": "v.json", "dimension": 1536} and analysis["parameters"]["min_topic_size"] == 20
     assert analysis["representation_model"]["model"] == "gpt-6-luna" and analysis["umap_model"]["parameters"]["random_state"] == 42
+    label = analysis["representation_model"]
+    assert label["nr_docs"] == 8 and "[KEYWORDS]" in label["prompt_template"] and "[DOCUMENTS]" in label["prompt_template"] and "never one document's event" in label["prompt_template"]
 
 
 def test_the_fit_hands_biblicus_the_stored_vectors_and_embeds_nothing(tmp_path: Path):
@@ -111,3 +113,15 @@ def test_the_same_request_is_the_same_run():
     one = parameters_digest(site="s", scope="x", first="a", last="b", sample=2000, seed="k", sample_digest="d")
     assert one == parameters_digest(site="s", scope="x", first="a", last="b", sample=2000, seed="k", sample_digest="d")
     assert one != parameters_digest(site="s", scope="x", first="a", last="b", sample=500, seed="k", sample_digest="d")
+
+
+def test_the_analysis_says_how_many_references_were_placed_by_their_source_date_and_how_many_by_arrival():
+    rows, report, vectors = corpus()
+    undated = [index for index, row in enumerate(rows) if row["id"].startswith("a-") and index % 4 == 0]
+    for index in undated:
+        rows[index] = {**rows[index], "sourcePublishedAt": None, "datedBy": "arrival"}   # its topic date is the day it arrived
+    analysis = build(rows, report, vectors)
+    assert analysis["placedBy"] == {"source": len(rows) - len(undated), "arrival": len(undated)}
+    assert f"{len(undated)} of the {len(rows)} sampled" in analysis["datePlacement"] and "arrival" in analysis["datePlacement"]
+    member = next(member for topic in analysis["topics"] for member in topic["members"] if member["datedBy"] == "arrival")
+    assert member["topicDate"] and member["sourcePublishedAt"] is None

@@ -9,7 +9,8 @@ import type { IConstruct } from "constructs";
  * the values CloudFormation fills in at deploy (names, ARNs, URLs), which synth can only estimate.
  *
  * Structured settings never belong in a function's environment: bundle them with the code (content-actions reads
- * `papyrus_settings.json`, written from each plugin's `contentActionsSettings`). The environment keeps names and ids.
+ * `papyrus_settings.json`, written from each plugin's `contentActionsSettings`; the newsletter, notifications and image-service functions load
+ * `papyrus_environment.json` into their environment at start). The environment keeps names and ids.
  */
 export const LAMBDA_ENVIRONMENT_LIMIT_BYTES = 4096;
 export const LAMBDA_ENVIRONMENT_BUDGET_BYTES = 3500;
@@ -106,7 +107,7 @@ export function lambdaEnvironmentBudgetErrors(root: IConstruct, budget: number =
     errors.push(
       `The Lambda function ${node.node.path} has environment variables of about ${size.total} bytes, over the ${budget}-byte budget ` +
       `(Lambda refuses more than ${LAMBDA_ENVIRONMENT_LIMIT_BYTES} at deploy). Move structured settings into the function's bundle ` +
-      `(a plugin's contentActionsSettings) and keep only names and ids in the environment. Variables, largest first: ${listing}.`,
+      `(a plugin's contentActionsSettings, or papyrus_environment.json: amplify/functions/shared/bundled-environment.ts) and keep only names and ids in the environment. Variables, largest first: ${listing}.`,
     );
   }
   return errors;

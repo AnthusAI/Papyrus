@@ -1,0 +1,20 @@
+{
+  "id": "PPY-b35f5388-bbc0-4365-ab71-2b85f4012756",
+  "title": "Opportunities search through MCP for an agent acting for a named admin",
+  "description": "Follow-up to PPY-676294 (#2708). The search runs only from an admin's granted signed-in command line; the hosted tools withhold it (COMMAND_LINE_ONLY). Add an MCP lane through established delegation (the agent names the admin and their words) and the same idempotent admission (REQUEST# row), never treating an MCP token as a person.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T12:28:13.716150Z",
+  "updated_at": "2026-12-13T12:28:13.716469Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

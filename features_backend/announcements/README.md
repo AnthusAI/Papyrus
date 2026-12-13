@@ -103,6 +103,7 @@ Fixing a post that went out, and taking back what can be taken back.
 - [A signed-in editor's correction goes through the write door](announcements-correct-signed-in.feature)
 - [A correction on X deletes the old post and records the cost](announcements-correction-deletes-old-post.feature)
 - [A correction is made only for a Delivery that went out](delivery-corrections-hardening.feature)
+- [Whenever the announce agent wakes for an Announcement, a correction a crash left half done is finished and what cannot be finished is on Today](delivery-invariants.feature)
 - [Withdrawing takes a Delivery back where it can be, and says who did](announcements-withdraw.feature)
 - [A signed-in editor's Delivery writes go through the write door](announcements-withdraw-signed-in.feature)
 - [A signed-in editor records a hand-made post through the write door](announcements-record-manual-signed-in.feature)
@@ -114,6 +115,8 @@ The same records carry email: alerts, cadences, roundups and assembled issues.
 
 - [A list carries its cadence, time, time zone and rule as data](list-cadence.feature)
 - [A reader picks one cadence of the same items](cadence-family.feature)
+- [A daily summary list sends one summary a day through the weekly assembly, lock and send](daily-summary.feature)
+- [The site's lists are read and checked by anyone and changed by an admin who is a person, from the command line and the hosted tools](list-settings-commands.feature)
 - [An every-item list holds its messages through its quiet hours and sends them in order afterwards](quiet-hours.feature)
 - [An email alert is the email Delivery of a Story's Announcement](email-alerts-on-the-new-records.feature)
 - [An email Delivery holds counts that match Caducus's records](delivery-counts.feature)
@@ -149,3 +152,12 @@ Announcement history kept in pods, and searching X with the publication's connec
 - [The single announcement rule becomes a one-rule list](announcement-rules-migration.feature)
 - [Every call the Announcements page makes reaches its operation](announcements-appsync-requests.feature)
 - [The write door runs on what the image service function carries](announcements-write-door-bundle.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [One working document per list: an issue Story or the Delivery](list-working-document.feature)
+- [Switching a weekly list to an issue Story is checked first, over the command line and the MCP tools](list-switch-check.feature)
+<!-- /generated:chapter-features -->

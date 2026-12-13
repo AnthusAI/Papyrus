@@ -13,6 +13,8 @@ This group covers what a definition holds, how a deploy registers it and how pro
 - [A deploy applies agent definitions and never moves what a person set](agent-definitions-on-release.feature)
 - [An untenanted site applies its agent definitions as a tenanted site does](agents-apply-untenanted-site.feature)
 - [A definition names a model tier and the site's policy names the model](model-tiers.feature)
+- [Every agent's run starts from the standard context pack and the site's added instructions](agent-context-load.feature)
+- [Every agent has a generated runbook, and the inventory of agents is generated too](agent-runbook.feature)
 - [Every procedure file declares its kind and the registry agrees with the files](procedure-registry.feature)
 - [Tactus procedures ship in the wheel and are found by their kind](packaged-procedures.feature)
 - [A deploy registers every core and site procedure](procedures-registered-on-deploy.feature)
@@ -26,12 +28,14 @@ The agent policy holds one rung per responsibility. Only a person changes it, on
 - [A site's agent policy says how far each agent may go](agent-policy.feature)
 - [Only a person signed in to the console changes the agent policy](agent-policy-change.feature)
 - [An admin sets an agent's rung with papyrus procedures set-rung](agent-set-rung.feature)
+- [The hard floors hold at every rung, in the gate](hard-floors.feature)
 - [A person on the operator lane sets an agent's rung](operator-lane-rung.feature)
 - [An admin sets an agent's rung in the newsroom](console-agent-rungs.feature)
 - [Resuming an agent the policy does not name is refused](agent-policy-resume.feature)
 - [A person sees the evidence before raising an agent's rung](promotion-evidence.feature)
 - [One gate answers every call an agent makes](operation-gate.feature)
 - [A Story-writing tool asks the gate, so an agent's rung says what its procedures may do to Stories](story-operations-gate.feature)
+- [An agent illustrates a ruling Story with the picture toolchain, held to its rung and to the picture licensing rules](illustration-tools.feature)
 - [Tactus tools a site's cataloging procedure uses](catalog-procedure-tools.feature)
 - [The runner reads the agent policy before it starts a run](runner-reads-policy.feature)
 - [Adopting an existing automation onto a standing responsibility](automation-adoption.feature)
@@ -74,12 +78,22 @@ A run has a status and one of five outcomes. This group covers how an outcome is
 - [An interrupted run is settled and Outcome unknown is a state](run-settle.feature)
 - [A run with no outcome after its time is closed, and a freed slot starts the next deferred item](run-expiry.feature)
 - [A held monitor trigger is skipped with a reason, never by hand](skip-trigger-row.feature)
+- [A monitor trigger row names its run as soon as the run record exists](trigger-row-names-run.feature)
 - [A unit of work longer than one run finishes across several runs](run-continuation.feature)
 - [A run's input, output and error are kept in S3](run-bodies-in-s3.feature)
 - [The runs that need a person are one sparse index](run-indexes.feature)
 - [The runner tells every run when it will be stopped](procedure-run-time-window.feature)
 - [A site's wakes can run on AgentCore, and the queue is answered the same way](agentcore-host.feature)
 - [The agent runtime is packaged, described in Git and created by the release](agent-runtime-in-the-pipeline.feature)
+
+## Proof of conduct, the dry run and the alarms
+
+A run's record proves what the agent asked for and did. The rung observe is the one dry run. Each way an agent can stall raises one alarm with a runbook line, and a checklist says what must be true before anything is turned on.
+
+- [A run's record proves what the agent asked for, what the gate answered, and what it wrote](proof-of-conduct.feature)
+- [Observe is the dry run: the agent runs its real procedure, its writes are answered "would do", and the run lists what it would have written](observe-rung.feature)
+- [Each way an agent can stall raises one alarm that names the line of the runbook that says what to do](agent-alarms.feature)
+- [Nothing in the Always-on initiative is turned on until each line of the readiness checklist names what proves it](release-readiness.feature)
 
 ## Spend and cost
 

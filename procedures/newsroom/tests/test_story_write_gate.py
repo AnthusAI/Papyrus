@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import json
 import pathlib
 import sys
@@ -14,7 +15,7 @@ for path in (SRC_ROOT, TESTS_ROOT):
         sys.path.insert(0, str(path))
 
 from papyrus_content.agent_gate import run_context  # noqa: E402
-from papyrus_content.agent_gate.story_write_gate import REFUSAL_LOG_KEY, StoryWriteRefused, refused_operations, with_refusals  # noqa: E402
+from papyrus_content.agent_gate.story_write_gate import CONDUCT_LOG_KEY, StoryWriteRefused, conduct_of, refused_operations, with_refusals  # noqa: E402
 from papyrus_content.agent_policy.resolve import PolicyState  # noqa: E402
 from papyrus_content.images.operations import BY_NAME  # noqa: E402
 from papyrus_newsroom import tactus_tools  # noqa: E402
@@ -24,7 +25,7 @@ from test_tactus_tools import public_tool_names  # noqa: E402
 
 def agent_environment(rung: str, log: pathlib.Path, responsibility: str = "research") -> dict[str, str]:
     state = PolicyState(1, {"schemaVersion": 1, "site": {}, "agents": {responsibility: {"rung": rung}}})
-    return {**run_context.to_environment("run-1", responsibility, state, None), REFUSAL_LOG_KEY: str(log)}
+    return {**run_context.to_environment("run-1", responsibility, state, None), CONDUCT_LOG_KEY: str(log)}
 
 
 class EveryStoryWritingToolAsksTheGateTests(unittest.TestCase):
@@ -41,25 +42,14 @@ class EveryStoryWritingToolAsksTheGateTests(unittest.TestCase):
         self.assertIn(tactus_tools.STORY_STAGE_OPERATION, BY_NAME)
 
     def test_each_story_tool_asks_the_gate_before_it_does_anything_else(self):
+        # The gate is asked before anything else, so any value that binds will do: each required parameter gets a placeholder, derived from the tool's own signature.
         arguments = {
-            "papyrus_create_story": {"title": "T", "section": "s", "author_label": "a"},
-            "papyrus_save_story_version": {"story": LINEAGE, "body_markus": "b", "reason": "r", "author_label": "a"},
-            "papyrus_copy_edit_story_version": {"story": LINEAGE},
-            "papyrus_set_story_slug": {"story": LINEAGE, "slug": "x", "author_label": "a"},
-            "papyrus_find_or_register_source": {"url": "https://example.com/a", "title": "t", "corpus": "c", "author_label": "a"},
-            "papyrus_link_story_reference": {"story": LINEAGE, "reference": "r", "role": "cited", "author_label": "a"},
-            "papyrus_link_stories": {"story": LINEAGE, "see_also_stories": "x", "author_label": "a"},
-            "papyrus_link_concepts": {"target_kind": "story", "target": LINEAGE, "concepts": "x", "author_label": "a"},
-            "papyrus_record_editor_review": {"story": LINEAGE, "version": "v", "review": {}, "model": "m", "context_hash": "h"},
-            "papyrus_check_story_version": {"story": LINEAGE},
-            "papyrus_record_story_citation_check": {"story": LINEAGE, "answers": {}, "author_label": "a"},
-            "papyrus_complete_story_step": {"story": LINEAGE, "step": "concepts", "note": "n", "author_label": "a"},
-            "papyrus_open_story_assignment": {"story": LINEAGE, "direction": "d", "author_label": "a"},
-            "papyrus_record_story_research": {"assignment": "assignment-1", "summary": "s", "sources": [], "author_label": "a"},
-            "papyrus_save_story_outline": {"story": LINEAGE, "body_markus": "b", "reason": "r", "author_label": "a"},
-            "papyrus_localize_story": {"story": LINEAGE, "language": "es"},
-            "papyrus_curate_reference": {"reference_id": "reference-1"},
-            "papyrus_suggest_story_rating": {"story": LINEAGE, "stars": 4, "author_label": "a"},
+            tool: {
+                name: "x"
+                for name, parameter in inspect.signature(getattr(tactus_tools, tool)).parameters.items()
+                if parameter.default is inspect.Parameter.empty
+            }
+            for tool in tactus_tools.STORY_WRITE_OPERATIONS
         }
         self.assertEqual(set(arguments), set(tactus_tools.STORY_WRITE_OPERATIONS))
         import tempfile
@@ -90,24 +80,40 @@ class AnAgentIsHeldToItsRungTests(unittest.TestCase):
                 mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"status": "skipped"}):
             return tactus_tools.papyrus_save_story_version(LINEAGE, "Second draft.\n", "a reason", "Agent", **extra)
 
-    def test_at_observe_a_save_is_refused_nothing_is_written_and_the_refusal_is_logged(self):
+    def test_at_propose_a_save_is_refused_nothing_is_written_and_the_refusal_is_logged(self):
         with self.assertRaises(StoryWriteRefused) as raised:
-            self.save("observe")
+            self.save("propose")
         self.assertIn("stories_save_version", str(raised.exception))
         self.assertEqual(len(self.client.tables["Item"]), 1)
         self.assertEqual(refused_operations(self.log), ["stories_save_version"])
-        self.assertEqual(json.loads(self.log.read_text().splitlines()[0])["answer"], "human_required")
+        self.assertEqual(json.loads(self.log.read_text().splitlines()[0])["answer"]["answer"], "human_required")
+
+    def test_at_observe_a_save_is_the_dry_run_nothing_is_written_nothing_is_refused_and_it_is_recorded_as_what_the_run_would_do(self):
+        answered = self.save("observe")
+        self.assertEqual(answered["wouldDo"], True)
+        self.assertEqual(answered["written"], False)
+        self.assertEqual(len(self.client.tables["Item"]), 1)
+        self.assertEqual(refused_operations(self.log), [])
+        conduct = conduct_of(self.log)
+        self.assertEqual([entry["answer"] for entry in conduct["asked"]], ["would_do"])
+        self.assertEqual([(entry["kind"], entry["id"], entry["operation"]) for entry in conduct["wouldDo"]], [("would_do", LINEAGE, "stories_save_version")])
+        self.assertEqual(conduct["writes"], [])
+        self.assertNotIn("Second draft", self.log.read_text(), "the log names the Story and never its words")
 
     def test_at_off_the_answer_is_blocked(self):
         with self.assertRaises(StoryWriteRefused):
             self.save("off")
-        self.assertEqual(json.loads(self.log.read_text().splitlines()[0])["answer"], "blocked")
+        self.assertEqual(json.loads(self.log.read_text().splitlines()[0])["answer"]["answer"], "blocked")
 
     def test_at_draft_the_version_is_saved(self):
         saved = self.save("draft")
         self.assertEqual(saved["versionNumber"], 2)
         self.assertEqual(len(self.client.tables["Item"]), 2)
         self.assertEqual(refused_operations(self.log), [])
+        conduct = conduct_of(self.log)
+        self.assertEqual([entry["answer"] for entry in conduct["asked"]], ["allowed"])
+        self.assertEqual([(entry["kind"], entry["id"], entry["version"]) for entry in conduct["writes"]], [("story_write", LINEAGE, saved["versionId"])])
+        self.assertEqual(conduct["wouldDo"], [])
 
     def test_a_stage_given_to_a_save_asks_for_the_stage_move_and_never_publishes(self):
         with self.assertRaises(StoryWriteRefused) as raised:
@@ -128,16 +134,17 @@ class AnAgentIsHeldToItsRungTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tactus_tools.papyrus_save_story_version(LINEAGE, "x", "r", "a")
 
-    def test_an_agent_run_with_no_refusal_log_cannot_record_the_refusal_so_it_is_still_refused(self):
-        environment = agent_environment("observe", self.log)
-        del environment[REFUSAL_LOG_KEY]
+    def test_an_agent_run_with_no_conduct_log_cannot_record_the_answer_so_the_write_is_refused(self):
+        environment = agent_environment("draft", self.log)
+        del environment[CONDUCT_LOG_KEY]
         with mock.patch.dict("os.environ", environment, clear=False):
             with self.assertRaises(StoryWriteRefused) as raised:
                 tactus_tools.papyrus_save_story_version(LINEAGE, "x", "r", "a")
         self.assertIn("could not be recorded", str(raised.exception))
 
     def test_the_runner_settles_each_refused_operation_as_one_the_run_named(self):
-        self.log.write_text(json.dumps({"operation": "stories_save_version"}) + "\n" + json.dumps({"operation": "stories_save_version"}) + "\n")
+        refusal = {"answer": {"answer": "human_required", "operation": "stories_save_version"}}
+        self.log.write_text(json.dumps(refusal) + "\n" + json.dumps(refusal) + "\n")
         output = with_refusals({"story": "s", "gate_operations": ["image_apply"]}, self.log)
         self.assertEqual(output["gate_operations"], ["image_apply", "stories_save_version"])
 

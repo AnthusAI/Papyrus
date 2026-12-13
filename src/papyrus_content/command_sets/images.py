@@ -28,7 +28,7 @@ COMMANDS: tuple[RegisteredCommand, ...] = (
     _command("candidates-list", "image_list_candidates", {"roundId": STRING}),
     _command("candidates-show", "image_show_candidate", {"candidateId": STRING}),
     _command("candidates-select", "image_select", {"candidateId": STRING, "reason": STRING}, writes="writes"),
-    _command("apply", "image_apply", {"candidateId": STRING, "use": USE, "alt": STRING, **VERSION_GUARD}, {**TARGETS, "imageType": STRING, "caption": STRING, "reviewed": {"type": "boolean"}, "guidance": GUIDANCE},
+    _command("apply", "image_apply", {"candidateId": STRING, "use": USE, "alt": STRING, **VERSION_GUARD}, {**TARGETS, "imageType": STRING, "caption": STRING, "reviewed": {"type": "boolean"}, "afterHeading": STRING, "afterParagraph": {"type": "integer", "minimum": 1}, "guidance": GUIDANCE},
              writes="writes"),
     _command("unapply", "image_unapply", {"mediaAssetId": STRING, "reason": STRING, **VERSION_GUARD}, TARGETS, writes="writes"),
     _command("candidates-discard", "image_discard", {"reason": STRING}, {"candidateId": STRING, "roundId": STRING}, writes="writes"),

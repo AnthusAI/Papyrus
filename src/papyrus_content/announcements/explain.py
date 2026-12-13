@@ -69,7 +69,7 @@ def _answer(channel: str, story: StoryFacts, settings: Mapping[str, Any], policy
     if settings.get("requireReviewedSource") and not stamps.reviewed(story.lineage_id, story.version_number):
         return {"announced": False, "rule": NOT_REVIEWED,
                 "words": f"{story.lineage_id} version {story.version_number} has not been reviewed by a person, and this publication announces only reviewed Stories."}
-    choice = choose(policy, channel=channel, kind=STORY_PUBLISHED)
+    choice = choose(policy, channel=channel, kind=STORY_PUBLISHED, doubts=story.doubts)
     if not choice.prepares:
         return {"announced": False, "rule": "no_delivery", "words": str(choice.reason)}
     matched = verdict(story, settings) if channel == X else None

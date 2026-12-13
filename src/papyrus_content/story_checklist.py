@@ -773,6 +773,21 @@ def open_required(rows: list[dict[str, Any]], procedure: Procedure = DEFAULT_PRO
     return [row for row in rows if row["stepKey"] in required and row.get("state") == OPEN]
 
 
+def require_coverage_recorded(client, lineage: str) -> None:
+    """A Story leaves the idea stage for a stage where its pitch is committed (assignment, reporting and later) only with the coverage step closed: done with a findings note,
+    or skipped with a reason. Not a publish gate (the step is optional and a Story past the idea stage has no item for it). A Story with no open coverage item (no checklist
+    yet, or a Story that never had the step) is not held. Raises ``ChecklistError`` naming the commands."""
+    from .newsroom_process import COVERAGE_KEY
+
+    row = next((row for row in read_steps(client, lineage) if row["stepKey"] == COVERAGE_KEY), None)
+    if row is not None and row.get("state") == OPEN:
+        raise ChecklistError(
+            f"Check existing coverage (coverage) is open: before this Story leaves the idea stage, ask what the newsroom already covers with papyrus stories coverage --story {lineage}, "
+            f"read the Stories it lists, then record what your evidence adds and update, follow-up or new story: papyrus stories steps complete {lineage} --step coverage --state done --note <findings> "
+            "(or --state skipped --reason <why>). If the lookup fails with an error, the step cannot be completed from it: fix the error and run it again.",
+            [{"key": COVERAGE_KEY, "label": "Check existing coverage"}])
+
+
 def require_checklist_closed(client, item: dict[str, Any]) -> None:
     """The publish rule: a Story publishes only when every required step is done, skipped with a reason or not applicable with a reason.
 

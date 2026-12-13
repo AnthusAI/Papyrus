@@ -519,3 +519,48 @@ def line_editor(context, channel, account, words, number):
 def line_touched(context, channel, account, words, mark):
     touched = _line(context, channel, account)["humanTouched"]
     assert (touched["words"], touched["mark"]) == (words, mark), touched
+
+
+# --- the audit trail on a Delivery (PPY-a326aa) ------------------------------------------------------------------------------------------------------
+
+
+@given('the draft of "{channel:L}" "{account:L}" passed the checks "{passed:L}" and failed {failed}')
+def draft_checks(context, channel, account, passed, failed):
+    row = [row for row in context.backend.rows("Delivery") if row["channel"] == channel and row["accountId"] == account][0]
+    names = [name.strip() for name in passed.split(",")]
+    failing = [name.strip() for name in failed.replace("none", "").replace('"', "").split(",") if name.strip()]
+    checks = [{"name": name, "passed": True, "problems": []} for name in names] + [{"name": name, "passed": False, "problems": ["a problem"]} for name in failing]
+    checks.append({"name": "inputs", "passed": True, "siteOrigin": "https://example.test"})
+    context.deliveries._change(context.deliveries.get(row["id"]), {"checks": checks}, by="announce", note="checks recorded", now=context.now)
+
+
+@then('the line for "{channel:L}" "{account:L}" lists {count:d} attempts')
+def line_attempt_count(context, channel, account, count):
+    assert len(_line(context, channel, account)["attemptLog"]) == count, _line(context, channel, account)["attemptLog"]
+
+
+@then('attempt {number:d} of the line for "{channel:L}" "{account:L}" is "{words:L}" at "{at:L}" with the message "{message:L}"')
+def line_attempt(context, number, channel, account, words, at, message):
+    attempt = _line(context, channel, account)["attemptLog"][number - 1]
+    assert (attempt["words"], attempt["at"], attempt["message"]) == (words, at, message), attempt
+
+
+@then('attempt {number:d} of the line for "{channel:L}" "{account:L}" is "{words:L}" at "{at:L}" with no message')
+def line_attempt_quiet(context, number, channel, account, words, at):
+    attempt = _line(context, channel, account)["attemptLog"][number - 1]
+    assert (attempt["words"], attempt["at"], attempt["message"]) == (words, at, None), attempt
+
+
+@then('the line for "{channel:L}" "{account:L}" shows the cost "{words:L}" as "{amount:L}"')
+def line_cost(context, channel, account, words, amount):
+    assert _line(context, channel, account)["cost"] == {"words": words, "amount": amount}, _line(context, channel, account)["cost"]
+
+
+@then('the line for "{channel:L}" "{account:L}" shows no cost')
+def line_no_cost(context, channel, account):
+    assert _line(context, channel, account)["cost"] is None
+
+
+@then('the line for "{channel:L}" "{account:L}" lists the checks passed "{words:L}"')
+def line_checks(context, channel, account, words):
+    assert [check["words"] for check in _line(context, channel, account)["checksPassed"]] == words.split(", "), _line(context, channel, account)["checksPassed"]

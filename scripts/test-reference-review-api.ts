@@ -284,6 +284,7 @@ async function main() {
   assert.deepEqual([current().publicFeedKey, current().publicOrderKey], ["corpus-fixture#accepted", `p0.730000#2026-10-28T08:00:00.000Z#${referenceId}`], "an accepted Reference is in the accepted public partition");
   // And into its topic scope (PPY-bbb4d0): its corpus, its Section (none here) and its source date.
   assert.equal(current().topicScopeKey, "corpus-fixture#none", "an accepted Reference with a source date is in its topic scope");
+  assert.ok(current().topicDate, "and carries its topic date");
   const vote = writes.find((write) => write.model === "Reference" && write.operation === "update")!.input;
   for (const untouched of ["predictedAcceptProbability", "predictionDecidedAt", "predictionSortKey", "feedArrivalAt"]) {
     assert.ok(!Object.hasOwn(vote, untouched), `a vote does not write ${untouched}`);
@@ -321,6 +322,7 @@ async function main() {
   assert.equal(current().feedStateKey, "corpus-fixture#rated", "a rejection is a rating too");
   assert.deepEqual([current().publicFeedKey, current().publicOrderKey], [null, null], "a rejected Reference is in no public partition");
   assert.equal(current().topicScopeKey, null, "a rejected Reference is in no topic scope");
+  assert.equal(current().topicDate, null, "and has no topic date");
   const reopened = await invoke({ action: "reopen" });
   assert.equal(reopened.status, "pending");
   assert.equal(current().feedStateKey, "corpus-fixture#unrated", "reopening puts the Reference back in the unrated feed");
@@ -447,7 +449,7 @@ async function main() {
   table("Reference").set(movedFrom, { id: movedFrom, lineageId: "reference-moving", versionNumber: 1, versionState: "current", corpusId: "corpus-fixture", externalItemId: "item-moving",
     curationStatus: "accepted", feedStateKey: "corpus-fixture#rated", createdAt: "2026-10-01T00:00:00Z", feedArrivalAt: "2026-10-01T00:00:00.000Z", predictedAcceptProbability: 0.4,
     publicFeedKey: "corpus-fixture#accepted", publicOrderKey: `p0.400000#2026-10-01T00:00:00.000Z#${movedFrom}`,
-    sourcePublishedAt: "2026-02-01", curationSectionId: "section-security", topicScopeKey: "corpus-fixture#section-security",
+    sourcePublishedAt: "2026-02-01", curationSectionId: "section-security", topicScopeKey: "corpus-fixture#section-security", topicDate: "2026-02-01",
     cardImage: "https://img.example.org/moving.jpg", cardSummary: "A description.", cardSiteName: "Example", cardPageTitle: "A page" });
   const moved = await handler({ info: { fieldName: "moveReferenceCorpus" }, identity: editor, arguments: { referenceId: movedFrom, corpusId: "corpus-other" } }) as unknown as { referenceId: string; status: string };
   assert.equal(moved.status, "moved");
@@ -456,7 +458,9 @@ async function main() {
   const newVersion = table("Reference").get(moved.referenceId)!;
   assert.equal(newVersion.publicFeedKey, "corpus-other#accepted");
   assert.equal(oldVersion.topicScopeKey, null, "a superseded version is in no topic scope");
+  assert.equal(oldVersion.topicDate, null, "and has no topic date");
   assert.equal(newVersion.topicScopeKey, "corpus-other#section-security", "the new version is in its corpus's topic scope for the same Section");
+  assert.equal(newVersion.topicDate, "2026-02-01", "and keeps the source date as its topic date");
   assert.match(String(newVersion.publicOrderKey), new RegExp(`^p0\\.400000#2026-10-01T00:00:00\\.000Z#${moved.referenceId}$`), "the sort key carries the new version's id");
   assert.deepEqual([newVersion.cardImage, newVersion.cardSummary, newVersion.cardSiteName, newVersion.cardPageTitle], ["https://img.example.org/moving.jpg", "A description.", "Example", "A page"], "the card copies move with the Reference");
   const movedPlain = "reference-moving-plain-v1";

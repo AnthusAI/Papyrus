@@ -15,7 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT / "procedures" / "newsroom" / "tests"
         sys.path.insert(0, str(entry))
 
 from papyrus_content.agent_gate import run_context  # noqa: E402
-from papyrus_content.agent_gate.story_write_gate import REFUSAL_LOG_KEY, StoryWriteRefused  # noqa: E402
+from papyrus_content.agent_gate.story_write_gate import CONDUCT_LOG_KEY, StoryWriteRefused  # noqa: E402
 from papyrus_newsroom import tactus_tools  # noqa: E402
 from test_story_reporting import LINEAGE, client_with_one_story  # noqa: E402
 
@@ -156,13 +156,13 @@ def rated_story(context, stars):
 @when("the research agent's procedure suggests {stars:d} stars for the Story")
 def suggest(context, stars):
     state = context.policy.read(TENANT)
-    environment = {**run_context.to_environment("run-1", "research", state, None), REFUSAL_LOG_KEY: str(context.refusal_log)}
+    environment = {**run_context.to_environment("run-1", "research", state, None), CONDUCT_LOG_KEY: str(context.refusal_log)}
     client = context.story_client
     context.error = None
     with mock.patch.dict("os.environ", environment, clear=False), _authoring(client), \
             mock.patch("papyrus_content.rating_suggestions.read_suggestion_row", side_effect=lambda _client, item_id: dict(client.tables["Item"][item_id])):
         try:
-            context.suggested = tactus_tools.papyrus_suggest_story_rating(LINEAGE, stars, "release-catalog")
+            context.suggested = context.tool_result = tactus_tools.papyrus_suggest_story_rating(LINEAGE, stars, "release-catalog")
         except StoryWriteRefused as refusal:
             context.refused = refusal
         except ValueError as error:
@@ -184,3 +184,11 @@ def no_suggestion(context):
 @then("the tool refuses because a person's rating always wins")
 def person_wins(context):
     assert context.error is not None and "rating" in str(context.error), context.error
+
+
+@then('the run\'s conduct lists "{operation}" as what it would have done to the Story with {stars:d} stars')
+def conduct_would_with_stars(context, operation, stars):
+    from papyrus_content.agent_gate.story_write_gate import conduct_of
+
+    conduct = conduct_of(context.refusal_log)
+    assert [(entry["operation"], entry["id"], entry.get("stars")) for entry in conduct["wouldDo"]] == [(operation, LINEAGE, stars)] and conduct["writes"] == [], conduct

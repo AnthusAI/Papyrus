@@ -128,6 +128,30 @@ class Services:
     send_x: Callable[[str | None], list[dict[str, Any]]] | None = None
     #: The deliver step for email: ``now -> the Deliveries handed to Caducus`` (``announcements.email_delivery.send_due_email``). None where the site has no email queue.
     send_email: Callable[[str | None], list[dict[str, Any]]] | None = None
+    #: The invariant check of one Announcement (``announcements.invariants.check``): ``announcement id -> the report``. Run for each Announcement a wake is about, before anything is sent.
+    invariants: Callable[[str], Any] | None = None
+
+
+def invariant_check(client: Any, deliveries: Any) -> Callable[[str], Any]:
+    """The invariant check of a real run: finishes what a crashed correction left and flags the rest (``announcements.invariants``), with the attempt guard's own test for a Delivery's words."""
+    from papyrus_content.announcements.attempts import Attempts
+    from papyrus_content.announcements.invariants import check
+
+    attempts = Attempts(deliveries)
+    return lambda announcement: check(deliveries, announcement, words_problem=attempts.words_refusal)
+
+
+def checked_announcements(services: "Services", story: str, announced: str | None) -> list[dict[str, Any]]:
+    """Check every Announcement a Story's wake is about (the one this wake made, and any an earlier wake made) and return each report for the run record. One index read finds the
+    Announcements of a Story. Nothing to check where the run has no invariant check wired."""
+    if services.invariants is None:
+        return []
+    from papyrus_content.announcements.link_reads import announcements_of_story
+
+    found = {link["subjectId"] for link in announcements_of_story(services.announcements.client, story)}
+    if announced:
+        found.add(announced)
+    return [services.invariants(announcement).as_record() for announcement in sorted(found)]
 
 
 def read_candidate(client: Any, lineage: str, issue_types: Collection[str] = ()) -> Candidate | None:
@@ -194,7 +218,7 @@ def default_services(environ: Mapping[str, str]) -> Services:
     send_x, send_email = deliver_steps(client, environ, deliveries, announcements, lists=lambda: settings.read(tenant).document["lists"], functions=functions)
     return Services(state=lambda: settings.read(tenant), announcements=announcements, read_story=lambda lineage: read_candidate(client, lineage, issue_types_of(settings.read(tenant).document)), draft=draft,
                     account_id=tenant, x=x_services(client, environ, model=True, functions=functions), stamps=ChecklistReviewStamps(client), edit_settings=functions.read,
-                    send_x=send_x, send_email=send_email)
+                    send_x=send_x, send_email=send_email, invariants=invariant_check(client, deliveries))
 
 
 def site_delivery_timers(environ: Mapping[str, str], client: Any) -> Any:
@@ -259,7 +283,7 @@ def writes_of(result: Result | None, sent: list[Mapping[str, Any]], story: str =
     outcome = result.outcome if result is not None else None
     if outcome is not None:
         wanted = None if outcome.created else set(result.added)   # a new Announcement made all of its Deliveries; an old one only the channels added to it
-        listed += [writes.entry(writes.DELIVERY_CREATED, row["id"], "announce", announcement=outcome.announcement["id"], channel=row.get("channel"))
+        listed += [writes.entry(writes.DELIVERY_CREATED, row["id"], "announce", announcement=outcome.announcement["id"], channel=row.get("channel"), version=row.get("version"))
                    for row in outcome.deliveries if row["id"] not in went and (wanted is None or row.get("channel") in wanted)]
     for key in (result.cancelled if result is not None else ()):
         listed.append(writes.not_reversible(key, "announce", f"Cancelled the earlier issue {key}, which never went, so its items carry forward; no operation un-cancels an Announcement."))
@@ -308,7 +332,9 @@ def announce_story(story: str, version: str, change: str, what: str = "", stage:
     except RecordError as error:
         raise StoryWakeError(str(error)) from error
     declared = result.declaration()
+    checked = checked_announcements(services, story, result.outcome.announcement["id"] if result.outcome else None)   # before anything is sent: a half-finished correction is finished first
     sent = services.send_x(now) if services.send_x is not None else []
     emailed = services.send_email(now) if services.send_email is not None else []
     return {"story": story, "x_sent": [row["id"] for row in sent], "email_sent": [row["id"] for row in emailed], "summary": result.reason + (" (" + "; ".join(result.notes) + ")" if result.notes else ""), "lists": list(result.list_ids), "notes": list(result.notes), "announcement": result.outcome.announcement["id"] if result.outcome else None,
-            "created": bool(result.outcome and result.outcome.created), writes.KEY: writes_of(result, [*sent, *emailed], story), "run_outcome": declared.get(OUTCOME_KEY, "acted"), "run_outcome_reason": declared.get(REASON_KEY, "announced")}
+            "created": bool(result.outcome and result.outcome.created), **({"invariants": checked} if checked else {}),
+            writes.KEY: [*writes_of(result, [*sent, *emailed], story), *writes.invariant_writes(checked)], "run_outcome": declared.get(OUTCOME_KEY, "acted"), "run_outcome_reason": declared.get(REASON_KEY, "announced")}

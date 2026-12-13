@@ -10,6 +10,7 @@ from .images.operations import BY_NAME
 
 _SCALAR = ("string", "integer", "boolean")
 RUN_LIMIT = {"type": "integer", "minimum": 1, "maximum": 10}   # automations.DEFAULT_RUN_LIMIT: the runs the site returns for one automation
+ENTRY = {"entry": {"type": "string", "minLength": 1}}   # one list's settings as a YAML or JSON document
 CHANGES = {"changes": {"type": "string", "minLength": 1}}      # a YAML or JSON document of the settings that are lists and records, not flags
 
 
@@ -38,7 +39,7 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
     return (
         op("scheduled-list", "announcements_scheduled"), op("history-list", "announcements_recent"), op("preview", "announcements_dry_run"),
         op("deliveries-preview", "announcements_preview"), op("stories-list", "announcements_where"), op("blocked-list", "announcements_blocked"),
-        op("explain", "announcements_explain"), op("hashtags-list", "announcements_hashtags"), op("versions-list", "announcements_versions"),
+        op("explain", "announcements_explain"), op("hashtags-list", "announcements_hashtags"), op("opportunities-search", "announcements_opportunities_search"), op("versions-list", "announcements_versions"),
         op("save-revision", "announcements_draft"), op("candidates-select", "announcements_candidate_choose"), op("pins-update", "announcements_pinned_change"),
         op("unlock", "announcements_unlock"), op("examples-create", "announcements_example"), op("set-preferred-version", "announcements_preferred"),
         op("threads-show", "announcements_thread_show"), op("threads-create", "announcements_thread_start", extra=CHANGES), op("threads-save-revision", "announcements_thread_save", extra=CHANGES), op("schedule", "announcements_schedule"),
@@ -47,7 +48,8 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
         op("budget-show", "announcements_account_status"), op("set-budget", "announcements_settings_set", only=("budget", "billingCycleDay"), required=("budget",)),
         op("settings-show", "announcements_settings_show"), op("settings-update", "announcements_settings_set", extra=CHANGES),
         op("settings-check", "announcements_settings_check", extra=CHANGES), op("review-show", "announcements_review_show"), op("set-review", "announcements_review_set"),
-        op("set-delivery-review", "announcements_delivery_review_set"), op("connection-show", "announcements_account_connect"),
+        op("set-delivery-review", "announcements_delivery_review_set"), op("lists-show", "announcements_lists_show"), op("lists-check", "announcements_lists_check", extra=ENTRY),
+        op("lists-update", "announcements_lists_update", extra=ENTRY), op("lists-delete", "announcements_lists_delete"), op("connection-show", "announcements_account_connect"),
     )
 
 
@@ -63,7 +65,7 @@ def _procedures() -> tuple[RegisteredCommand, ...]:
         RegisteredCommand("procedures", "run", STAFF, "procedure_start", {"id": STRING}, {"input": {"type": "object"}}, writes="writes",
                           operator_extra={"dryRun": {"type": "boolean"}}),
         op("wake", "agents_wake"), op("redirect", "agents_redirect"), op("overdue-wake", "agents_wake_overdue"), op("pause", "agents_pause"), op("resume", "agents_resume"),
-        op("runs-undo", "agents_undo"),
+        op("runs-undo", "agents_undo"), op("runbook-show", "agents_runbook"), op("evidence-show", "agents_evidence"),
     )
 
 

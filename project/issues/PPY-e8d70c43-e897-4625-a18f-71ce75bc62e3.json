@@ -1,0 +1,20 @@
+{
+  "id": "PPY-e8d70c43-e897-4625-a18f-71ce75bc62e3",
+  "title": "Import a publisher's archive read-only for coverage and topics",
+  "description": "Planned 2026-12-13, not started (Ryan: too much WIP now). Background: Papyrus-worktrees/competitive-lessons.md. Learn from Edisource: a separate read-only 'content fetching' link lets its agent search the publisher's past articles. Papyrus version: import published articles from a CMS API, sitemap or feed as own-coverage records so the coverage check (PPY-f6ee88) and topic clusters see them. Design decision noted by the review: imported Stories have no Reference links, so only keyword (and topic, once summarized) lookups find them.",
+  "type": "story",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-c09ff15d-fed3-4045-80fc-b3e4384c1d46",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T12:57:51.215801Z",
+  "updated_at": "2026-12-13T12:57:51.215838Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

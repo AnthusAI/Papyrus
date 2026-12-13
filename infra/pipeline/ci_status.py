@@ -7,7 +7,7 @@ repository can post a status, which is the whole of the trust model: the private
 adds only the part the rulesets can see.
 
 A status is `success` only when every group of its aggregate ran and passed. A group that failed makes its aggregate `failure` and names the
-first failed group. A report that lacks a group (a run with --only, an interrupted run) and has no failure posts nothing for that aggregate:
+first failed group. A report whose `lock_check` is missing or not ok posts nothing at all (a pass on packages that differ from the lock proves nothing). A report that lacks a group (a run with --only, an interrupted run) and has no failure posts nothing for that aggregate:
 absence is never a pass, and never a false failure either. The description holds the code tree (the key of reuse_green_tests.py), the base sha
 and the seconds; nothing about the machine, its paths or its user.
 
@@ -58,6 +58,10 @@ def statuses(report: dict) -> tuple[list[Status], list[str]]:
     results = {group["name"]: group for group in report.get("groups", []) if group.get("name") in KNOWN_GROUPS}
     posted: list[Status] = []
     left_out: list[str] = []
+    lock_check = report.get("lock_check")
+    if not (isinstance(lock_check, dict) and lock_check.get("ok") is True):
+        # The installed packages were not shown to match the lock files, so no group's pass vouches for what ships: post nothing.
+        return [], [f"{context}: the lock check did not pass (installed packages not proven to match poetry.lock and package-lock.json)" for context in AGGREGATES]
     for context, groups in AGGREGATES.items():
         ran = [results[name] for name in groups if name in results]
         failed = [group["name"] for group in ran if group.get("result") != "pass"]

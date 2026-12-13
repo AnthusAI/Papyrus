@@ -179,3 +179,21 @@ def test_a_section_reads_this_sites_cyclotron_classifier_status(env, monkeypatch
     assert env.requests[0][1]["variables"] == {"list": "cyclotronStatus", "cursor": None, "filter": None, "scope": "publication"}
     rows = json.loads(out)["rows"]
     assert [row["output"] for row in rows] == ["anth-us-relevance", "anth-us-topic"] and rows[1]["status"]["alignment"]["labels"] == 41
+
+
+AUTO_ACCEPT = [{"monitorId": "hn", "publicationId": "pub-1", "state": "active", "votes": 40, "bar": 0.9398, "accepted": 1, "olderPending": 7,
+                "next": {"target": 0.93, "atVotes": 53, "moreVotes": 13},
+                "summary": "40 editor votes, bar 94%; at 53 votes it reaches 93% (13 more). No editor has voted yet, so there is no wait to learn."}]
+
+
+def test_list_carries_the_sites_automatic_acceptance_status_as_the_view_serves_it(env, monkeypatch):
+    env.answer = graphql_answer("monitoringOverview", {**OVERVIEW, "autoAccept": AUTO_ACCEPT})
+    code, out, _ = env.run(["list"], monkeypatch)
+    assert code == 0 and json.loads(out)["autoAccept"] == AUTO_ACCEPT
+
+
+def test_the_overview_command_prints_each_publications_status_sentence():
+    from papyrus_content.monitoring_view_cli import summarize_overview
+    text = summarize_overview({**OVERVIEW, "autoAccept": AUTO_ACCEPT})
+    assert "Automatic acceptance:" in text and "pub-1  active  40 editor votes, bar 94%; at 53 votes it reaches 93% (13 more)." in text
+    assert "Automatic acceptance:" not in summarize_overview(OVERVIEW)

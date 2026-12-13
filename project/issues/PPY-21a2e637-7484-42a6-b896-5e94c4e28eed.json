@@ -3,7 +3,7 @@
   "title": "Release readiness checklist and turn-on order",
   "description": "Write and keep in the repository the checklist that must be true before each thing is turned on in production, and the order: records and outcomes first (no behaviour change); the first agent at `observe` on one site; then `propose`; email in dry run with a test send before a live send; one site before the next; X last, with a watched first post. The checklist is in the architecture document (section 18); this task makes each line a named check or spec and records the evidence on the task.\n\n**Acceptance criteria**\n- Each checklist line names the spec or check that proves it.\n- Nothing is turned on without its lines recorded as passed.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- (checklist; each line points at an existing feature file)\n\n**Infrastructure as code touched:** None.\n\n**Part of:** Observability, safety and release readiness. Slice code J5 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -25,10 +25,18 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "54d8815a-a327-4df7-a560-7207f69a0e53",
+      "author": "home",
+      "text": "Written on branch feature/PPY-b7039f-always-on-observability, PR #2715 (merge pending). docs/always-on-release-readiness.md: the 15 lines of design section 18.1 each with the specs and checks that prove it, the open work it waits on, and how a pass is recorded (a comment here per line, per site and rung); the 15 steps of 18.2 with the lines each needs. Spec features_backend/agents/release-readiness.feature holds the page against the design and the repository. Lines that cannot be recorded as passed yet because other work is open: R4 (PPY-36e7c9 hard floors at every rung), R8 (PPY-7b05f7 generated runbook), R13 (PPY-8cf5e2 shared tier), R14 cost side (PPY-04c0d1). Those block turning on above observe / the shared tier, not the first agent at observe.",
+      "created_at": "2026-12-13T13:53:33.465132Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:11.450170Z",
-  "updated_at": "2026-11-16T22:43:39.084708Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T13:53:33.594333Z",
+  "closed_at": "2026-12-13T13:53:33.594301Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

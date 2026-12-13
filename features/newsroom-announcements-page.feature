@@ -36,6 +36,15 @@ Feature: The newsroom has an Announcements page that lists every announcement an
     And the Announcements page says "Last resumed by demo"
     And the Announcements page says "Drafts look right"
 
+  Scenario: Every attempt keeps its time and the provider's message, with the cost and the checks passed
+    Given I open the Announcements page at 1440 by 1000
+    Then a Delivery line should list 3 attempts, each with its time
+    And attempt 1 of that line should quote the provider's message "rate limit: try again in 1 hour"
+    And attempt 2 of that line should quote the provider's message "X refused the post: duplicate content"
+    And that line should show its cost "Cost $0.20" with an icon
+    And that line should list the checks it passed "Fits X"
+    And that line should list the checks it passed "Every claim is in the Story"
+
   Scenario: The page leads to the announcement settings, outside the list
     Given I open the Announcements page at 1440 by 1000
     Then the Announcements page links to the announcement settings at "/administration/announcements", outside the list

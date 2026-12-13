@@ -1,0 +1,20 @@
+{
+  "id": "PPY-37b75a37-7312-4433-818d-9e25159c88a3",
+  "title": "A revised Reference wakes the Stories that cite it",
+  "description": "From the competitive review 2026-12-13 (Papyrus-worktrees/competitive-lessons.md; Ryan asked for it). First confirm what a new collector revision of a Reference does to its citing Stories today. If nothing, send one change-feed wake per citing Story naming the revision, so an update is proposed instead of a fresh Story (Stuff's exact failure).",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T12:33:43.350993Z",
+  "updated_at": "2026-12-13T12:33:43.351023Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

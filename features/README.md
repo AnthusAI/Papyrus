@@ -7,6 +7,7 @@ These are the cucumber features. They cover what the newsroom console shows an e
 The board lists one row per story and refreshes cheaply, and a story opens reading only its own records. Backend chapter: [stories](../features_backend/stories/README.md)
 
 - [The board reads one row per story](newsroom-board-head-index.feature)
+- [A Story is one card on the board, with its localizations on the card and in its detail view](newsroom-board-localizations.feature)
 - [The Stories board lists stories, not every kind of Item](newsroom-board-story-types.feature)
 - [The board and generated ideas read the way an editor expects](newsroom-board-and-ideas.feature)
 - [The board refreshes cheaply](newsroom-board-refresh.feature)
@@ -211,3 +212,11 @@ How tests and builds run and are reused. Backend chapter: [platform](../features
 These 23 features have no step definitions. Each says in its opening which test checks it. They read as specifications but nothing fails when the text and the test drift apart.
 
 `account-as-code`, `account-baseline-shared-account`, `account-budget-typed-address`, `account-pipeline-local`, `account-pipeline`, `account-shared-services`, `app-shell-local-deploy`, `brand-pack-drift`, `ci-behave-side-by-side`, `ci-reuse-green-tests`, `distribution-dns-and-www`, `execution-policy`, `newsroom-organizer-shell`, `reader-base-path`, `reader-mount`, `reader-sign-in-failure-diagnosis`, `reader-sign-in-signed-challenge`, `reader-subject-votes-island`, `reader-submit-island-event`, `reader-video-loading`, `revalidation-secret`, `stack-pipeline`, `with-papyrus-build-checks`.
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A local test run only counts when the installed packages match the lock files](ci-lock-check.feature)
+<!-- /generated:chapter-features -->

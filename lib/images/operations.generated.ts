@@ -48,6 +48,7 @@ export type ImageOperationName =
   | "announcements_hashtags"
   | "announcements_blocked"
   | "announcements_retry"
+  | "announcements_opportunities_search"
   | "announcements_scheduled"
   | "announcements_review_show"
   | "announcements_review_set"
@@ -71,6 +72,11 @@ export type ImageOperationName =
   | "announcements_where"
   | "announcements_recent"
   | "announcements_explain"
+  | "announcements_lists_show"
+  | "announcements_lists_check"
+  | "announcements_lists_switch_check"
+  | "announcements_lists_update"
+  | "announcements_lists_delete"
   | "ratings_set"
   | "ratings_suggest"
   | "ratings_confirm"
@@ -92,6 +98,7 @@ export type ImageOperationName =
   | "stories_record_citation_check"
   | "stories_check_version"
   | "references_curate"
+  | "references_section_assign"
   | "announcements_issue_show"
   | "announcements_issue_remove"
   | "announcements_issue_restore"
@@ -104,6 +111,8 @@ export type ImageOperationName =
   | "agents_redirect"
   | "agents_wake_overdue"
   | "agents_run_writes"
+  | "agents_runbook"
+  | "agents_evidence"
   | "agents_undo"
 ;
 
@@ -113,6 +122,7 @@ export type ImageErrorCode =
   | "not_implemented"
   | "not_authorized"
   | "human_required"
+  | "would_do"
   | "blocked"
   | "set_needs_person"
   | "not_found"
@@ -132,6 +142,7 @@ export type ImageErrorCode =
   | "candidate_not_ready"
   | "candidate_closed"
   | "settings_refused"
+  | "search_refused"
   | "unknown_kind"
   | "resolver_not_available"
   | "document_hash_mismatch"
@@ -232,6 +243,12 @@ export type ImageProfileSaveInput = {
   reason: string;
   /** The profile's current version id when you read it. */
   expectedCurrentVersionId: string;
+  /** For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked. */
+  onInstructionOf?: string;
+  /** For an agent only: that person's own words, recorded with the version. */
+  quote?: string;
+  /** For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it. */
+  agent?: string;
 };
 
 export type ImageProfileSaveResult = {
@@ -254,6 +271,8 @@ export type ImageProfileHistoryResult = {
     at: string;
     by: string;
     byKind: "human" | "agent";
+    /** The person an agent saved it for. */
+    delegatedBy?: string;
     reason?: string;
     contentHash: string;
   })[];
@@ -925,6 +944,10 @@ export type ImageApplyInput = {
   /** A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. */
   reviewed?: boolean;
   caption?: string;
+  /** An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section. */
+  afterHeading?: string;
+  /** An inline picture only: put it after this paragraph of the text, counting prose paragraphs from 1. Not with afterHeading. */
+  afterParagraph?: number;
   /** The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. */
   expectedCurrentVersionId: string;
 };
@@ -933,6 +956,8 @@ export type ImageApplyResult = {
   patch: {
     bodyDirective: string;
     frontMatter: Record<string, unknown>;
+    /** Where an inline picture went: after a heading, after a paragraph, or at the end of the first section. */
+    placement?: Record<string, unknown>;
   };
   mediaAsset: Record<string, unknown>;
   /** The row of the dark twin, when the candidate has one. */
@@ -1117,6 +1142,12 @@ export type GuidelinesSaveInput = {
   reason: string;
   /** The current version id of that guideline lineage when you read it (guidelines_get returns it as expectedCurrentVersionId), or none for the first save. */
   expectedCurrentVersionId: string;
+  /** For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked. */
+  onInstructionOf?: string;
+  /** For an agent only: that person's own words, recorded with the version. */
+  quote?: string;
+  /** For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it. */
+  agent?: string;
 };
 
 export type GuidelinesSaveResult = {
@@ -1553,6 +1584,45 @@ export type AnnouncementsRetryResult = {
   id: string;
   /** The Delivery's state afterwards: ready. */
   state: string;
+};
+
+/** Run one bounded public X Recent Search (one page of ten posts) for a recent accepted Reference rated four or five stars, on the site's connected X account and its opted-in search allowance, and return the exact post links, their context and a receipt. Nothing is posted. */
+export type AnnouncementsOpportunitiesSearchInput = {
+  /** The id of an accepted, current Reference rated 4 or 5 stars and accepted recently. */
+  reference: string;
+  /** The X Recent Search query, at most 4096 characters. */
+  query: string;
+  /** A UUID naming this request; made for you when left out. The site admits one request id once: a repeat is refused before any money is reserved. */
+  requestId?: string;
+};
+
+export type AnnouncementsOpportunitiesSearchResult = {
+  /** The saved receipt's run id. */
+  runId: string;
+  query: string;
+  reference: string;
+  /** Public posts only, in X's order. */
+  posts: {
+    id: string;
+    /** The post's exact address on X. */
+    url: string;
+    text: string;
+    conversationId?: string;
+    createdAt?: string;
+    /** Addresses the post links to. */
+    links?: string[];
+  }[];
+  /** X had another page; none was asked for. */
+  moreAvailable?: boolean;
+  /** reservedUsd is the worst case held from the allowance; estimatedUsd is the cost of what X returned. Neither is an X invoice. */
+  receipt: {
+    publicPosts: number;
+    postsReturnedByX?: number;
+    usersReturnedByX?: number;
+    reservedUsd: string;
+    reservedThisCycleUsd?: string;
+    estimatedUsd: string;
+  };
 };
 
 /** The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words. */
@@ -2083,6 +2153,12 @@ export type AnnouncementsWhereResult = {
       attempts: number;
       /** The last attempt: number, at, outcome, code, words and mark. */
       lastAttempt?: Record<string, unknown> | null;
+      /** Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url. */
+      attemptLog?: Record<string, unknown>[];
+      /** What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged. */
+      cost?: Record<string, unknown> | null;
+      /** The checks the words passed, in the order they ran: name and words. */
+      checksPassed?: Record<string, unknown>[];
       resultUrl?: string | null;
       /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
       editing?: Record<string, unknown>;
@@ -2151,6 +2227,12 @@ export type AnnouncementsRecentResult = {
       attempts: number;
       /** The last attempt: number, at, outcome, code, words and mark. */
       lastAttempt?: Record<string, unknown> | null;
+      /** Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url. */
+      attemptLog?: Record<string, unknown>[];
+      /** What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged. */
+      cost?: Record<string, unknown> | null;
+      /** The checks the words passed, in the order they ran: name and words. */
+      checksPassed?: Record<string, unknown>[];
       resultUrl?: string | null;
       /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
       editing?: Record<string, unknown>;
@@ -2197,6 +2279,12 @@ export type AnnouncementsRecentResult = {
     attempts: number;
     /** The last attempt: number, at, outcome, code, words and mark. */
     lastAttempt?: Record<string, unknown> | null;
+    /** Every attempt, oldest first: number, at, outcome, words, mark, message (the provider's own message when it refused), postId and url. */
+    attemptLog?: Record<string, unknown>[];
+    /** What the Delivery cost X: amount (decimal dollars) and words. Null while nothing was charged. */
+    cost?: Record<string, unknown> | null;
+    /** The checks the words passed, in the order they ran: name and words. */
+    checksPassed?: Record<string, unknown>[];
     resultUrl?: string | null;
     /** The edit window in words and a mark: state (open, locked or closed), words, mark and until (the lock time, else the release time, while open). */
     editing?: Record<string, unknown>;
@@ -2255,6 +2343,108 @@ export type AnnouncementsExplainResult = {
     state: string;
     scope?: string | null;
   })[];
+};
+
+/** Show the site's newsletter and subscription lists: each list's cadence, time, time zone, rule, working document and rung. */
+export type AnnouncementsListsShowInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list?: string;
+};
+
+export type AnnouncementsListsShowResult = {
+  /** The list settings' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The lists by id, each as stored. */
+  lists: Record<string, unknown>;
+  /** Whether this call saved a new version. */
+  changed?: boolean;
+};
+
+/** Check a list's settings without saving them: every check a save makes, and what would change. */
+export type AnnouncementsListsCheckInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list: string;
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), requireReviewedSource, workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  entry: Record<string, unknown>;
+};
+
+export type AnnouncementsListsCheckResult = {
+  version: number;
+  list: string;
+  action: "add" | "change" | "remove";
+  /** Each field that would change, with its value now and after. */
+  changed: Record<string, unknown>;
+  unchanged: boolean;
+  entry?: Record<string, unknown> | null;
+};
+
+/** Show what switching a weekly list to an issue Story would produce for the current period, and what stops it. Reads and writes nothing. */
+export type AnnouncementsListsSwitchCheckInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list: string;
+  /** The Story type of the issue Story, a lowercase name the site's Story types hold, for example roundup_issue. */
+  issueType?: string;
+};
+
+export type AnnouncementsListsSwitchCheckResult = {
+  list: string;
+  version?: number;
+  issueType?: string | null;
+  /** True when nothing stops the switch. */
+  ok: boolean;
+  /** What stops the switch, each in words. */
+  blockers: {
+    code: string;
+    words: string;
+  }[];
+  /** What the switch carries or changes. */
+  notes: string[];
+  /** The current period: its once-only key, when it goes and the issue Story's id. */
+  period?: Record<string, unknown> | null;
+  /** Whether the period already has an Announcement and an issue Story. */
+  issue?: Record<string, unknown> | null;
+  /** The period's Delivery now: state, version, approval, blocks, entries and the blocks people wrote or pinned. */
+  delivery?: Record<string, unknown> | null;
+  /** What the Story would start with from the Delivery: its blocks, entries, people's blocks, pins and removals. */
+  adopts?: Record<string, unknown> | null;
+  /** The Stories the inserter would offer the issue, and those the list's rule refuses with why. */
+  inserter?: Record<string, unknown> | null;
+};
+
+/** Add a list or replace one whole. A new list with a cadence and a time needs this and nothing else: no code and no deploy beyond the schedule reconcile. */
+export type AnnouncementsListsUpdateInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list: string;
+  /** One list's settings, as a whole: name, cadence (each, daily or weekly), sendAt and timeZone for a periodic list, rule (sections, types, tags, minStars of 3 or more), requireReviewedSource, workingDocument, template, agent, optionally rung, family, issueType (a story list), and emptyPeriod. The entry replaces the list. */
+  entry: Record<string, unknown>;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+};
+
+export type AnnouncementsListsUpdateResult = {
+  /** The list settings' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The lists by id, each as stored. */
+  lists: Record<string, unknown>;
+  /** Whether this call saved a new version. */
+  changed?: boolean;
+};
+
+/** Remove a list from the site's settings. Its schedule entry goes at the next reconcile; what it already decided stays. */
+export type AnnouncementsListsDeleteInput = {
+  /** The list's id: lowercase letters, digits and hyphens, starting with a letter (at most 40 characters). */
+  list: string;
+  /** Why, in plain words. It is recorded with who and when. */
+  reason: string;
+};
+
+export type AnnouncementsListsDeleteResult = {
+  /** The list settings' version; 0 is a site that has never saved one. */
+  version: number;
+  /** The lists by id, each as stored. */
+  lists: Record<string, unknown>;
+  /** Whether this call saved a new version. */
+  changed?: boolean;
 };
 
 /** Give a Story a star rating, 1 to 5. Only a person rates; an agent suggests with ratings_suggest. */
@@ -2613,6 +2803,17 @@ export type ReferencesCurateInput = {
 export type ReferencesCurateResult = {
   outcome: string;
   stages?: Record<string, unknown>;
+};
+
+/** Give one accepted Reference the Section the site's cyclotron is sure of, when its confidence is at or above the threshold learned from the site's approved Section proof. */
+export type ReferencesSectionAssignInput = {
+  /** The Reference's lineage id. */
+  reference: string;
+};
+
+export type ReferencesSectionAssignResult = {
+  id: string;
+  section?: string | null;
 };
 
 /** Show a weekly issue that is a Story: its entries and who owns each, what was left out and why, what a person removed, and whether it is approved. */
@@ -3034,6 +3235,77 @@ export type AgentsRunWritesResult = {
   }[];
 };
 
+/** Show one agent's runbook, generated from its definition, this site's agent policy and the operation table: what wakes it, how far it may go here and what that allows, what it may write and must never do, how to pause it, how to undo a run, what Outcome unknown means for it and who it asks. Leave the id out to list the site's agents. Changes nothing. */
+export type AgentsRunbookInput = {
+  /** The agent's id, such as announce. Leave it out to list the agents the site has. */
+  id?: string;
+};
+
+export type AgentsRunbookResult = {
+  /** Every agent registered on the site. */
+  agents: {
+    id: string;
+    responsibility: string;
+    rung: string;
+    paused: boolean;
+    /** False when the agent is off or paused: nothing starts. */
+    running: boolean;
+  }[];
+  /** Present when an id was given. */
+  runbook?: {
+    agent: string;
+    responsibility: string;
+    rung: string;
+    paused: boolean;
+    running: boolean;
+    /** The runbook in order, in words and marks. */
+    sections: {
+      key: string;
+      title: string;
+      lines: string[];
+    }[];
+    /** The same runbook as plain lines to print. */
+    text: string;
+  };
+};
+
+/** Show what a person sees before raising an agent's rung: how many of its proposals people accepted, changed or rejected, the agreement with its 95% interval and the verdict. For the rating agent, also the breakdown by direction and by section. Changes nothing, and never changes a rung. */
+export type AgentsEvidenceInput = {
+  /** The agent's id, such as rate. */
+  id: string;
+  /** The agreement the lower bound must meet, as a share such as 0.9. Left out: the site's automatic-acceptance precision (90%). */
+  target?: number;
+  /** Count the decisions made under every rung the agent has had, not only since its current rung began. */
+  allRungs?: boolean;
+};
+
+export type AgentsEvidenceResult = {
+  /** The agent's responsibility. */
+  agent: string;
+  rung: string;
+  /** When the current rung began; null when all rungs are counted. */
+  since?: string | null;
+  target: number;
+  accepted: number;
+  changed: number;
+  rejected: number;
+  decided: number;
+  agreement: {
+    agreed: number;
+    decided: number;
+    rate?: number | null;
+    lower?: number | null;
+    upper?: number | null;
+    verdict: "no decisions yet" | "ready to promote" | "too little evidence" | "below target";
+  };
+  /** True only when the lower bound meets the target. Nothing is promoted by it: a person raises the rung. */
+  readyToPromote: boolean;
+  /** The same verdict in a sentence. */
+  says: string;
+  /** Present for the rating agent: suggested, pending and gone counts, agreement overall, by direction of change and by section, each with its interval. */
+  ratings?: Record<string, unknown>;
+};
+
 /** Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back. */
 export type AgentsUndoInput = {
   /** The run's id, as Today and the Automation page list it. */
@@ -3110,6 +3382,7 @@ export interface ImageOperations {
   announcements_hashtags: { input: AnnouncementsHashtagsInput; result: AnnouncementsHashtagsResult };
   announcements_blocked: { input: AnnouncementsBlockedInput; result: AnnouncementsBlockedResult };
   announcements_retry: { input: AnnouncementsRetryInput; result: AnnouncementsRetryResult };
+  announcements_opportunities_search: { input: AnnouncementsOpportunitiesSearchInput; result: AnnouncementsOpportunitiesSearchResult };
   announcements_scheduled: { input: AnnouncementsScheduledInput; result: AnnouncementsScheduledResult };
   announcements_review_show: { input: AnnouncementsReviewShowInput; result: AnnouncementsReviewShowResult };
   announcements_review_set: { input: AnnouncementsReviewSetInput; result: AnnouncementsReviewSetResult };
@@ -3133,6 +3406,11 @@ export interface ImageOperations {
   announcements_where: { input: AnnouncementsWhereInput; result: AnnouncementsWhereResult };
   announcements_recent: { input: AnnouncementsRecentInput; result: AnnouncementsRecentResult };
   announcements_explain: { input: AnnouncementsExplainInput; result: AnnouncementsExplainResult };
+  announcements_lists_show: { input: AnnouncementsListsShowInput; result: AnnouncementsListsShowResult };
+  announcements_lists_check: { input: AnnouncementsListsCheckInput; result: AnnouncementsListsCheckResult };
+  announcements_lists_switch_check: { input: AnnouncementsListsSwitchCheckInput; result: AnnouncementsListsSwitchCheckResult };
+  announcements_lists_update: { input: AnnouncementsListsUpdateInput; result: AnnouncementsListsUpdateResult };
+  announcements_lists_delete: { input: AnnouncementsListsDeleteInput; result: AnnouncementsListsDeleteResult };
   ratings_set: { input: RatingsSetInput; result: RatingsSetResult };
   ratings_suggest: { input: RatingsSuggestInput; result: RatingsSuggestResult };
   ratings_confirm: { input: RatingsConfirmInput; result: RatingsConfirmResult };
@@ -3154,6 +3432,7 @@ export interface ImageOperations {
   stories_record_citation_check: { input: StoriesRecordCitationCheckInput; result: StoriesRecordCitationCheckResult };
   stories_check_version: { input: StoriesCheckVersionInput; result: StoriesCheckVersionResult };
   references_curate: { input: ReferencesCurateInput; result: ReferencesCurateResult };
+  references_section_assign: { input: ReferencesSectionAssignInput; result: ReferencesSectionAssignResult };
   announcements_issue_show: { input: AnnouncementsIssueShowInput; result: AnnouncementsIssueShowResult };
   announcements_issue_remove: { input: AnnouncementsIssueRemoveInput; result: AnnouncementsIssueRemoveResult };
   announcements_issue_restore: { input: AnnouncementsIssueRestoreInput; result: AnnouncementsIssueRestoreResult };
@@ -3166,6 +3445,8 @@ export interface ImageOperations {
   agents_redirect: { input: AgentsRedirectInput; result: AgentsRedirectResult };
   agents_wake_overdue: { input: AgentsWakeOverdueInput; result: AgentsWakeOverdueResult };
   agents_run_writes: { input: AgentsRunWritesInput; result: AgentsRunWritesResult };
+  agents_runbook: { input: AgentsRunbookInput; result: AgentsRunbookResult };
+  agents_evidence: { input: AgentsEvidenceInput; result: AgentsEvidenceResult };
   agents_undo: { input: AgentsUndoInput; result: AgentsUndoResult };
 }
 
@@ -3216,6 +3497,7 @@ export const IMAGE_OPERATIONS = {
   announcements_hashtags: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements hashtags list" },
   announcements_blocked: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements blocked list" },
   announcements_retry: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements retry" },
+  announcements_opportunities_search: { effect: "spend", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements opportunities search" },
   announcements_scheduled: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements scheduled list" },
   announcements_review_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements review show" },
   announcements_review_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements set-review" },
@@ -3239,6 +3521,11 @@ export const IMAGE_OPERATIONS = {
   announcements_where: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements stories list" },
   announcements_recent: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements history list" },
   announcements_explain: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements explain" },
+  announcements_lists_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists show" },
+  announcements_lists_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists check" },
+  announcements_lists_switch_check: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements lists switch-check" },
+  announcements_lists_update: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements lists update" },
+  announcements_lists_delete: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "blocked", group: "announcements", command: "papyrus announcements lists delete" },
   ratings_set: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories set-rating" },
   ratings_suggest: { effect: "write", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "ratings", command: "papyrus stories rating suggest" },
   ratings_confirm: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "ratings", command: "papyrus stories rating confirm" },
@@ -3260,6 +3547,7 @@ export const IMAGE_OPERATIONS = {
   stories_record_citation_check: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "stories", command: "papyrus stories citations record" },
   stories_check_version: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "stories", command: "papyrus images (no command offers it yet)" },
   references_curate: { effect: "spend", agentAllowed: true, agentRung: "propose", agentRefusal: "human_required", group: "references", command: "papyrus references curate" },
+  references_section_assign: { effect: "write", agentAllowed: true, agentRung: "publish_soft", agentRefusal: "human_required", group: "references", command: "papyrus images (no command offers it yet)" },
   announcements_issue_show: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements issues show" },
   announcements_issue_remove: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements issues remove" },
   announcements_issue_restore: { effect: "write", agentAllowed: true, agentRung: "draft", agentRefusal: "human_required", group: "announcements", command: "papyrus announcements issues restore" },
@@ -3272,6 +3560,8 @@ export const IMAGE_OPERATIONS = {
   agents_redirect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures redirect" },
   agents_wake_overdue: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures overdue wake" },
   agents_run_writes: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runs show" },
+  agents_runbook: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runbook show" },
+  agents_evidence: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures evidence show" },
   agents_undo: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runs undo" },
 } as const;
 

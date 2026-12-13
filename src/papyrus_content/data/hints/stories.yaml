@@ -25,6 +25,13 @@
   needs: {"--stars": "the rating, 1 to 5"}
   why: "This site needs an editor's star rating before the Story publishes."
 
+- id: stories.next.coverage
+  after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
+  when: coverage_step_open
+  kind: recommended
+  command: "papyrus stories coverage --story {story}"
+  why: "Check what we already cover before you pitch; read what it lists, then record what your evidence adds and update, follow-up or new story."
+
 - id: stories.next.checklist-step
   after: [stories procedure show, stories save-revision, stories save-revision-from-files, stories set-stage, stories steps complete, stories create, stories update]
   when: checklist_step_open

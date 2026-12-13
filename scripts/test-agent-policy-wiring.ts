@@ -51,6 +51,7 @@ assert.match(JSON.stringify(sqs[0].Resource), new RegExp(wakeQueueNames("mom").q
 const reads = allowing("s3:GetObject").map((statement) => JSON.stringify(statement.Resource));
 assert.ok(reads.some((resource) => resource.includes(`${BUCKET_ARN}/${LISTENER_INDEX_KEY_PATTERN}`)), "the listener index is read");
 assert.ok(!allowing("s3:PutObject").some((statement) => JSON.stringify(statement.Resource).includes("listeners")), "the listener index is never written here");
+assert.ok(allowing("s3:PutObject").some((statement) => JSON.stringify(statement.Resource).includes("/site/lists/")), "the site's lists are written here, and only here (PPY-d99539)");
 assert.ok(!allowing("s3:DeleteObject").length, "nothing is deleted");
 
 const environment = template.findResources("AWS::Lambda::Function");

@@ -1,8 +1,8 @@
 @backend @topic-scope-index
-Feature: References are read by Section and source date
-  A topic analysis reads the ready References of one Section, or of the whole publication, inside a period on the source publication date. The Reference table has no
-  index on the Section or the source date, so a scope used to be a whole-table read. One sparse index on the Reference (partition "<corpusId>#<sectionId>", sort
-  sourcePublishedAt) answers a Section and a period as one range query. Only a current, accepted, not archived Reference with a source date that begins with an ISO day is
+Feature: References are read by Section and topic date
+  A topic analysis reads the ready References of one Section, or of the whole publication, inside a period on the topic date (the source publication date, else the arrival date). The Reference table has no
+  index on the Section or the dates, so a scope used to be a whole-table read. One sparse index on the Reference (partition "<corpusId>#<sectionId>", sort
+  topicDate) answers a Section and a period as one range query. Only a current, accepted, not archived Reference is
   in it. Nothing here touches production: the backend is in memory and counts every read.
 
   Scenario: A Section and period is one range query
@@ -27,9 +27,9 @@ Feature: References are read by Section and source date
     When an accepted Reference moves from Security to Policy
     Then it is read under Policy and no longer under Security
 
-  Scenario: A Reference with no source date is in no period
+  Scenario: A Reference with no source date is read on its arrival date
     Given an accepted Reference with no source date
-    Then it has no key and no period read returns it
+    Then it is read on its arrival date
 
   Scenario: A Reference that leaves the accepted state leaves the index
     Given accepted References in Security dated across two years

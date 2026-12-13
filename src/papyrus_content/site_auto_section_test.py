@@ -102,6 +102,19 @@ def test_the_watermark_limits_the_next_pass_to_what_changed(tmp_path):
     assert row(client, "video-b")["curationSectionId"] == ART
 
 
+def test_the_engines_run_request_ceiling_stops_the_pass_cleanly_and_the_next_pass_carries_on(tmp_path):
+    client = AutoSectionClient({"Reference": [accepted("video-a", "Clearly a security exploit walkthrough"),
+                                              accepted("video-b", "Clearly an art piece", updated_at="2026-11-13T09:00:00Z")]})
+    steering = steering_for(tmp_path, proof=proof_report(CONFIDENT_PROOF))
+    steering["relevanceCyclotron"]["maxRequestsPerSweep"] = 1   # the engine's own ceiling on the model requests of one run
+    first = run(client, steering, tmp_path)
+    assert first.stopped_because == "run request ceiling" and first.decided == 1 and first.watermark is None
+    assert any("ceiling of 1" in warning for warning in first.warnings)
+    second = run(client, steering, tmp_path)
+    assert second.stopped_because is None and second.decided == 1 and second.watermark
+    assert row(client, "video-a")["curationSectionId"] == SECURITY and row(client, "video-b")["curationSectionId"] == ART
+
+
 def test_switched_off_decides_nothing(tmp_path):
     client = AutoSectionClient({"Reference": [accepted("video-a", "Clearly a security exploit walkthrough")]})
     model = SlugModel()

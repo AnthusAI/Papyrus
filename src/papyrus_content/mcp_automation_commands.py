@@ -64,6 +64,16 @@ class StaffAutomationCommands:
             if not isinstance(document, dict):
                 raise tools.InvalidArgument("changes must be a YAML or JSON object of settings.", field="changes")
             arguments = {**document, **arguments}
+        if isinstance(arguments.get("entry"), str):   # one list's settings, given as a YAML or JSON document (a list's entry is an object, not a flag)
+            import yaml
+
+            try:
+                entry = yaml.safe_load(arguments["entry"])
+            except yaml.YAMLError:
+                raise tools.InvalidArgument("entry must be a YAML or JSON document.", field="entry") from None
+            if not isinstance(entry, dict):
+                raise tools.InvalidArgument("entry must be a YAML or JSON object: one list's settings.", field="entry")
+            arguments["entry"] = entry
         # A hosted tool is an agent (is_agent). On the command line the actor is whoever is at the terminal, as it always was: a process with no terminal is an agent.
         caller = caller_from_principal(principal) if principal.is_agent else Caller(kind=actor_kind(), subject=principal.subject or "")
         envelope = execute(name, arguments, caller, self._operation_handlers())
@@ -144,7 +154,7 @@ class StaffAutomationCommands:
         return {"runs": (item.get("runs") or [])[:limit or DEFAULT_RUN_LIMIT], "outsideRuns": item.get("outsideRuns") or [], "outsideNotice": item.get("outsideNotice")}
 
     def procedure_run_get(self, principal, *, run: str) -> dict:
-        from . import agent_poke_in, agent_run_undo, automations
+        from . import agent_poke_in, agent_run_conduct, agent_run_undo, automations
         from .agent_run_writes import says
         from .tenancy import rows_for_tenant
 
@@ -153,11 +163,12 @@ class StaffAutomationCommands:
         if row is None or not rows_for_tenant("ProcedureRun", getattr(self.client, "tenant_id", None), [row]):
             raise tools.NotFound(f"Run {tools._shown(run)} was not found.")
         entry = automations.run_entry({"runId": run, "startedAt": row.get("startedAt"), "requestedBy": row.get("requestedBy")}, row)
+        conduct = agent_run_conduct.of_run(row)   # what it asked, what the gate answered, what it wrote and would have written: the proof of conduct (PPY-e0c85a)
         try:
             written = [{"kind": write["kind"], "id": write["id"], "operation": write["operation"], "says": says(write)} for write in agent_run_undo.recorded_writes(row)]
-            return {"run": {**entry, "writes": written, "writesNote": None}}
+            return {"run": {**entry, "writes": written, "writesNote": None, "conduct": conduct}}
         except agent_poke_in.PokeInError as error:
-            return {"run": {**entry, "writes": None, "writesNote": error.message}}
+            return {"run": {**entry, "writes": None, "writesNote": error.message, "conduct": conduct}}
 
     def procedure_start(self, principal, *, id: str, input: dict | None = None, dryRun: bool = False) -> dict:
         from . import agent_wakes, automations
@@ -208,7 +219,7 @@ class StaffAutomationCommands:
     def monitors_list(self, principal, *, section: str = "feeds", cursor: str | None = None, held: bool = False, scope: str = "publication") -> dict:
         data = self._monitoring(principal, section, cursor, held, scope)
         if section == "feeds":
-            return {key: data.get(key) for key in ("state", "asOf", "scope", "notice", "router", "usage", "feeds") if key in data}
+            return {key: data.get(key) for key in ("state", "asOf", "scope", "notice", "router", "usage", "autoAccept", "feeds") if key in data}
         return data
 
     def monitor_get(self, principal, *, id: str) -> dict:

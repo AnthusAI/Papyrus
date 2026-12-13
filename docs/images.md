@@ -78,7 +78,7 @@ It never publishes: the copy raises the storage event the renditions function al
 - **One conditional save.** The new Item version, the superseding of the current one, its activity event and the `MediaAsset` rows of every picture it names (the new ones and those carried forward
   from earlier versions) are one DynamoDB transaction (`mcp_story_transaction.py`), conditional on the current version. A stale `--version-id` is `stale_version` and changes nothing.
 - **What a cover and an inline picture do.** `--use cover` sets front matter `image` (and `imageDark`), `imageAlt` and the `coverImage` record, clears the older card pictures, makes an `ogImage` that
-  named the old cover follow the new one, and puts the picture's `::image` line where the earlier cover's line was (or above the body). `--use inline` adds an `::image{src srcDark alt caption credit}` line.
+  named the old cover follow the new one, and puts the picture's `::image` line where the earlier cover's line was (or above the body). `--use inline` adds an `::image{src srcDark alt caption credit}` line: by default at the end of the first section (the opening text before the first heading below the title, or the first heading's section when the text opens with one; at the end when there is no later heading), `--after-heading "Heading text"` puts it right below that heading and `--after-paragraph N` after the Nth prose paragraph; a heading or number the Story does not have is refused before anything is copied, listing the headings.
   The cover row records what it replaced (the front matter values and the body line), which is what `images unapply` puts back; an inline picture's line is taken out.
 - **Credit.** The credit comes from the candidate: a third-party picture is applied with its credit, our own figure with none. A candidate that is not ours and has no credit is refused. A site that
   requires dark figures (the design system's `requireDarkFigures`) refuses a figure with no dark twin, as the folder command does.
@@ -145,6 +145,7 @@ Every operation may return `invalid_input`, `not_authorized`, `service_unavailab
 | `not_implemented` | This operation is described but not built yet. | no | operation |
 | `not_authorized` | You are not an editor or admin of this site, or the grant lacks the permission. | no |  |
 | `human_required` | A person has to do this one, or approve it; the agent's rung does not let it through. A review request is raised and the run ends asked. | no |  |
+| `would_do` | The agent is at the rung observe, the dry run: the call did not happen, and the run records it as what it would have done. No review request is raised. | no |  |
 | `blocked` | No agent may do this at any rung: it changes policy, budget or accounts. | no |  |
 | `set_needs_person` | A set of several pictures is for a person choosing. Unattended work gets one picture. | no |  |
 | `not_found` | No such Story, Reference, round or picture in this publication. | no |  |
@@ -164,6 +165,7 @@ Every operation may return `invalid_input`, `not_authorized`, `service_unavailab
 | `candidate_not_ready` | The picture is still being made. | no |  |
 | `candidate_closed` | The picture was already discarded, expired or applied. | no |  |
 | `settings_refused` | The announcement settings break a rule, so nothing was saved. | no | code names the rule |
+| `search_refused` | The site did not run the X search, and nothing was posted. The code says why: not granted, not enabled, over the allowance, a Reference that does not qualify, a repeated request id, or X's refusal. | no | code names the reason |
 | `unknown_kind` | There is no such kind of guidelines. | no | kinds lists the kinds this site knows |
 | `resolver_not_available` | This kind of guidelines is resolved by its own command, not this one. | no | use names the command |
 | `document_hash_mismatch` | The stored guideline document does not match its recorded hash, so it was not used. | no | itemId |
@@ -391,6 +393,9 @@ Input:
 | `document` | object | yes | The visual style document: a full or partial profile (design section 5.2). |
 | `reason` | string | yes | Why, in plain words. It is recorded with who and when. |
 | `expectedCurrentVersionId` | string | yes | The profile's current version id when you read it. |
+| `onInstructionOf` | string | no | For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked. |
+| `quote` | string | no | For an agent only: that person's own words, recorded with the version. |
+| `agent` | string | no | For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it. |
 
 Result:
 
@@ -1735,7 +1740,7 @@ Put a candidate picture on a Story as its cover or an inline picture: copy it in
 - MCP tool: `image_apply`
 - Effect: write
 - Agent may call: from `draft`
-- Note: Runs in the image function with the site's own rights for every caller, so the person needs only their sign-in. The candidate's file, and its dark twin, are copied to media/assets/<story slug>/ (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path) and the Story's next draft version is saved with the picture's MediaAsset rows in one conditional step: a stale --version-id changes nothing. A cover sets front matter image, imageDark, imageAlt and coverImage; an inline picture adds an ::image line. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed (recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and records the site's imageReview setting on the picture's row. If the copy succeeds and the save is refused, the copied file stays: it is named by its content, a retry reuses it and no row points at it.
+- Note: Runs in the image function with the site's own rights for every caller, so the person needs only their sign-in. The candidate's file, and its dark twin, are copied to media/assets/<story slug>/ (numbered -2, -3 when the name holds other content, never overwritten; the same content keeps its path) and the Story's next draft version is saved with the picture's MediaAsset rows in one conditional step: a stale --version-id changes nothing. A cover sets front matter image, imageDark, imageAlt and coverImage; an inline picture adds an ::image line at the end of the first section, or below --after-heading, or after paragraph --after-paragraph. A third-party picture is applied with its credit, our own figure with none; a site that requires dark figures refuses a figure with no dark twin. Alt text is required and must describe the picture: never copy the brief, which is an instruction to the model. A picture is human-verified only when a person passes reviewed (recorded with who and when). Every other apply, an agent's always, leaves it unreviewed and records the site's imageReview setting on the picture's row. If the copy succeeds and the save is refused, the copied file stays: it is named by its content, a retry reuses it and no row points at it.
 
 Input:
 
@@ -1749,6 +1754,8 @@ Input:
 | `alt` | string | yes | Alt text written by someone who has seen the picture. Required: it describes what the picture shows, and is refused when empty or when it equals or contains the generation brief. |
 | `reviewed` | boolean | no | A person says they looked at the picture. Only a person may; an agent is refused. Without it the picture stays unreviewed. |
 | `caption` | string | no |  |
+| `afterHeading` | string | no | An inline picture only: put it right below the heading with this text (case does not matter). Without this and afterParagraph it goes at the end of the first section. |
+| `afterParagraph` | integer | no | An inline picture only: put it after this paragraph of the text, counting prose paragraphs from 1. Not with afterHeading. |
 | `expectedCurrentVersionId` | string | yes | The Story's current version id when you read it. The write is refused with stale_version if the Story has moved on. |
 
 Give exactly one of: `candidateId`, `candidateRef`.

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Compare the local shadow results (`ts (local, shadow)`, `python (local, shadow)`) with the hosted tests results per commit (PPY-b02495). See infra/pipeline/ci_shadow_compare.py.
+exec python3 "$(cd "$(dirname "$0")/.." && pwd)/infra/pipeline/ci_shadow_compare.py" "$@"

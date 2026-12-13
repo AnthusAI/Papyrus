@@ -16,6 +16,7 @@ read once for each Announcement (``blocked_drafts.open_flag``).
 """
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterator, Mapping
 
 from . import delivery_text as dt
@@ -25,7 +26,7 @@ from .blocked_drafts import blocked_for_check, open_flag
 from .decisions import Announcements
 from .deliveries import Deliveries
 from .records import (
-    ANNOUNCEMENT_STATES, BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, FAILED, LIVE_STATES, READY, SENDING, SENT, SUPERSEDED, attempt_log, open_attempt_of, utc,
+    json_list, ANNOUNCEMENT_STATES, BLOCKED, DELIVERY_WITHDRAWN, DRAFTED, DRY_RUN, FAILED, LIVE_STATES, READY, SENDING, SENT, SUPERSEDED, attempt_log, open_attempt_of, utc,
 )
 from .approval_words import MARKS as APPROVAL_MARKS, approval_label
 
@@ -85,11 +86,30 @@ def delivery_line(row: Mapping[str, Any], now: str) -> dict[str, Any]:
         "approval": approval_label(row) if state in REVIEW_SHOWN_IN else None,
         "releaseAt": row.get("releaseAt"), "lockAt": row.get("lockAt"), "dueAt": row.get("dueAt"),
         "waitingFor": row.get("waitingFor"), "nextAttemptAt": row.get("nextAttemptAt"), "blockedReason": row.get("blockedReason"),
-        "attempts": len(log), "lastAttempt": _attempt(last) if last else None,
+        "attempts": len(log), "lastAttempt": _attempt(last) if last else None, "attemptLog": [_attempt(entry) for entry in log],
+        "cost": cost_of(row), "checksPassed": checks_passed(row),
         "resultUrl": row.get("resultUrl"), "attention": attention, "rule": matched_rule(row),
         "editing": editing_of(row), "lastEditor": last_editor_of(row), "humanTouched": human_touched_of(row),
     }
     return line
+
+
+#: The checks on a draft's words, in the words a person reads. The record of how hashtags were chosen and the record of what the draft was written under are not checks.
+CHECK_WORDS = {"length": "Fits X", "markup": "No invented markup", "repeats": "Does not repeat the last post", "rules": "Follows the writing guidelines", "facts": "Every claim is in the Story"}
+
+
+def checks_passed(row: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The checks this Delivery's words passed, in the order they ran, each as its name and words. A failed check is not listed (it is why the draft was blocked)."""
+    return [{"name": str(check["name"]), "words": CHECK_WORDS[str(check["name"])]} for check in json_list(row.get("checks"))
+            if check.get("passed") is True and str(check.get("name")) in CHECK_WORDS]
+
+
+def cost_of(row: Mapping[str, Any]) -> dict[str, str] | None:
+    """What this Delivery cost X, as the decimal dollars Caducus charged and as words; None while nothing was charged (a Delivery that has not gone, or one that never will)."""
+    if row.get("cost") is None:
+        return None
+    amount = Decimal(str(row["cost"]))
+    return {"amount": str(row["cost"]), "words": "No charge" if amount == 0 else f"${amount.quantize(Decimal('0.01'), ROUND_HALF_UP) if amount >= Decimal('0.01') else amount.normalize():f}"}
 
 
 def editing_of(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -133,7 +153,7 @@ def matched_rule(row: Mapping[str, Any]) -> str | None:
 def _attempt(entry: Mapping[str, Any]) -> dict[str, Any]:
     mark, words = shown(entry)
     return {"number": int(entry.get("number") or 0), "at": entry.get("at"), "outcome": entry["outcome"], "code": entry.get("code"), "words": words, "mark": mark,
-            "postId": entry.get("postId"), "url": entry.get("url")}
+            "postId": entry.get("postId"), "url": entry.get("url"), "message": entry.get("code")}
 
 
 def _flag(client: Any, announcement_id: str) -> dict[str, Any] | None:

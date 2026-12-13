@@ -31,14 +31,16 @@ REFERENCE_WRITES = verb_words("references create", "references clear-rating", "r
                               "references related link")
 #: Merging Concepts moves rows the editor's session cannot: it is a command-line operator action. Saving a Story from a body file and a folder of pictures reads files on the
 #: caller's machine, which a hosted tool has none of: there a picture comes in with images candidates create (an upload or an address) and goes on with images apply.
-COMMAND_LINE_ONLY = verb_words("knowledge concepts merge", "stories save-revision-from-files")
+#: The Opportunities search spends the site's X allowance only for the signed-in command line an admin granted it (PPY-676294); the hosted tools' own sign-in is not admitted, and a
+#: lane for it waits for established delegation, so it is not offered there.
+COMMAND_LINE_ONLY = verb_words("knowledge concepts merge", "stories save-revision-from-files", "announcements opportunities search")
 #: Served from the site's search document; offered only where the site has the document's bucket.
 DISCOVERY_COMMANDS = verb_words("stories list", "stories search", "references list", "references search")
 #: Answered from the search document alone. A shared stack keeps one document per tenant (search_document.document_prefix), so these read only the caller's
 #: tenant's rows and are offered wherever the bucket is wired, though the Reference rows themselves carry no tenant key.
 TENANT_DOCUMENT_SEARCH = verb_words("stories search", "references search")
-#: The pauses are read from S3 through the signed-in identity pool, and a Story's draft post needs the site's origin and a model key; neither is in the function.
-NOT_IN_THIS_FUNCTION = verb_words("procedures pauses list", "announcements preview")
+#: A Story's draft post needs the site's origin and a model key; neither is in the function. (The pauses and a runbook read the agent policy document: the function's role holds a read of its bodies, PPY-7b05f7.)
+NOT_IN_THIS_FUNCTION = verb_words("announcements preview")
 #: References and Concepts carry no tenant key, so a tenant-scoped backend links and unlinks them only where it declares one publication.
 STORY_LINKS = verb_words("stories references link", "stories references unlink", "stories concepts link", "stories concepts unlink")
 #: A tenant backend never offers these (an Assignment has no tenant ownership key).

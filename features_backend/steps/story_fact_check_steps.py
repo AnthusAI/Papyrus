@@ -286,3 +286,112 @@ def claim_status(context, text, status):
 def claim_shows_line(context, text, quote, label):
     sources = console_claim(context, text)["sources"]
     assert any(source["label"] == label and source["quote"] == quote for source in sources), sources
+
+
+# --- citations in the Story's own markup (features_backend/stories/story-citation-components.feature) -------------------------------
+
+@given("the draft body is")
+def draft_body_is(context):
+    world(context).body = context.text
+    world(context).client = None
+
+
+@given('the source at "{address}" redirects to "{final}" showing "{text}"')
+def source_redirects(context, address, final, text):
+    fact_check_state(context)["sources"][address] = SourceReading("read", 200, final, text)
+
+
+def key_of_address(context, address: str) -> str:
+    keys = [key for key, row in answers(context)["sources"].items() if row["address"] == address]
+    assert len(keys) == 1, (address, answers(context)["sources"])
+    return keys[0]
+
+
+@then("the worklist lists {count:d} sources")
+def worklist_source_count(context, count):
+    assert len(answers(context)["sources"]) == count, answers(context)["sources"]
+
+
+@then('the worklist lists the source at "{address}"')
+def worklist_lists_address(context, address):
+    key_of_address(context, address)
+
+
+@then('the worklist lists the source "{key}" with no address')
+def worklist_lists_addressless(context, key):
+    assert answers(context)["sources"][key]["address"] is None, answers(context)["sources"]
+
+
+@then('the worklist source at "{address}" is titled "{title}" by "{author}"')
+def worklist_source_titled(context, address, title, author):
+    row = answers(context)["sources"][key_of_address(context, address)]
+    assert (row["title"], row.get("author")) == (title, author), row
+
+
+@then("the worklist has {count:d} passages")
+def worklist_passage_count(context, count):
+    assert len(answers(context)["passages"]) == count, answers(context)["passages"]
+
+
+@then('the worklist passage {number:d} reads "{text}"')
+def worklist_passage_reads(context, number, text):
+    assert answers(context)["passages"][number - 1]["text"] == text, answers(context)["passages"]
+
+
+@then("the worklist lists nothing as uncovered")
+def worklist_nothing_uncovered(context):
+    assert answers(context)["uncovered"] == [], answers(context)["uncovered"]
+
+
+@then('the worklist lists as uncovered a "{kind}" on line {line:d}')
+def worklist_uncovered(context, kind, line):
+    assert any(row["kind"] == kind and row["line"] == line for row in answers(context)["uncovered"]), answers(context)["uncovered"]
+
+
+@when('the checker confirms the source at "{address}" exists as a primary "{kind}"')
+def confirms_address_primary(context, address, kind):
+    confirms_primary(context, key_of_address(context, address), kind)
+
+
+@when('the checker quotes "{quote}" from the source at "{address}" for passage {number:d}')
+def quotes_from_address(context, quote, address, number):
+    answers(context)["passages"][number - 1]["support"][key_of_address(context, address)] = quote
+
+
+@when('the checker gives the text of the source at "{address}" reading "{text}"')
+def gives_text_of_address(context, address, text):
+    answer_source(context, key_of_address(context, address), sourceText=text)
+
+
+@then('the citation check found "{text}" for a scope starting "{prefix}"')
+def check_found_for_prefix(context, text, prefix):
+    lines = [line.split("\t") for line in context.error.splitlines() if line.startswith("finding\t")]
+    assert any(line[1].startswith(prefix) and text in line[3] for line in lines), context.error
+
+
+@then('the citation check found no "{text}" finding')
+def check_found_no(context, text):
+    assert text not in context.error, context.error
+
+
+@then('the source at "{address}" is recorded as read from "{how}" supplied by "{who}"')
+def recorded_supplied(context, address, how, who):
+    sources = current_metadata(context)[CITATION_CHECK_METADATA_KEY]["sources"]
+    row = next(row for row in sources.values() if row["address"] == address)
+    assert row["readVia"] == how and row["suppliedText"]["by"] == who, row
+
+
+def guide_text(name: str) -> str:
+    from importlib import resources
+
+    return (resources.files("papyrus_content") / "data" / "guides" / f"{name}.md").read_text(encoding="utf-8")
+
+
+@then('the guide "{name}" names "{first}" and "{second}"')
+def guide_names(context, name, first, second):
+    assert first in guide_text(name) and second in guide_text(name)
+
+
+@then('the guide "{name}" does not name "{text}"')
+def guide_does_not_name(context, name, text):
+    assert text not in guide_text(name)

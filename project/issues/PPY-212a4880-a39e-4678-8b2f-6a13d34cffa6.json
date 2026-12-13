@@ -1,0 +1,35 @@
+{
+  "id": "PPY-212a4880-a39e-4678-8b2f-6a13d34cffa6",
+  "title": "Verify editor votes reach the Cyclotron and that it retrains on them",
+  "description": "The feedback pass looks at ~100 votes per pass, sends a few, and fails 1 every pass (receipts 12-11/12-12). Establish: (a) every human vote on a Cyclotron-decided Reference is sent once (no silent cap; page to the end, no arbitrary limit); (b) the recurring failure, named and fixed; (c) whether and when the shared Cyclotron run retrains on those labels and moves to a new binding revision (Cyclotron docs, Retraining). If it never retrains, that alone explains MoM's 54% and is the first fix, done in Cyclotron itself. Report per site: votes sent, votes the run has learned from, last retrain.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "71528ac2-280c-4808-b04c-589dc22d11a0",
+      "author": "home",
+      "text": "Findings 12-12: (1) paging is to the end (list_by_index follows nextToken); no cap. MoM 323 human votes, 197 on Cyclotron-delivered refs, 188 final receipts, 9 delivered-unsent; anth-us 75/75; TI, shipped, pilobol 0 votes; data-parade unreadable. (2) recurring failure = data-parade API schema behind. (3) shared run never retrained: 12 tasks failed 11-07..11-27, backoff doubling reached 21 days. Fix Cyclotron PR 212. Anth-us votes have no decision found in the run (compared 0), so they cannot count as evidence.",
+      "created_at": "2026-12-12T19:28:55.305658Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "57cf04ab-0b4d-4b97-84b8-5d351460eb22",
+      "author": "home",
+      "text": "Plan: (a) Cyclotron PR https://github.com/AnthusAI/Cyclotron/pull/212 caps retrain retry wait at a day; after merge, lab package + change set, then watch /ecs/cyclotron-retraining for the first task (Luna optimizer, max 1000 calls per task). (b) Data Parade API backend redeploy (DataParade session): votes_unreadable, auto-accept and monitor-stories all fail there. (c) Open: anth-us votes have no decision found in the run, so they never count as evidence; check whether decisions were made under an earlier run.",
+      "created_at": "2026-12-12T19:29:08.334892Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-12T19:06:36.094191Z",
+  "updated_at": "2026-12-12T19:29:08.335213Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

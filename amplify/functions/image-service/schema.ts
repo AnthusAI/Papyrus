@@ -48,6 +48,16 @@ export const imageServiceSchemaDefinitions = {
     .returns(a.json())
     .authorization((allow) => [allow.groups(editors)])
     .handler(functionHandler("imageService", imageService)),
+  /**
+   * The topics write door (PPY-39cc01): a signed-in editor's own session records a topic analysis and places pending References. The function checks who is asking and what the
+   * object is for, and answers with an upload address for that one object under `topics/`; the editor and admin sign-in roles keep read only there.
+   */
+  topicsWrite: a
+    .mutation()
+    .arguments({ op: a.string().required(), input: a.json(), requestId: a.id().required(), actorKind: a.string() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(editors)])
+    .handler(functionHandler("imageService", imageService)),
   imageRead: a
     .query()
     .arguments({ op: a.string().required(), input: a.json(), actorKind: a.string() })

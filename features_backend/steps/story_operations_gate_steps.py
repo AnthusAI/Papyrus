@@ -15,7 +15,7 @@ for entry in (REPO_ROOT / "src", REPO_ROOT / "procedures" / "newsroom" / "tests"
         sys.path.insert(0, str(entry))
 
 from papyrus_content.agent_gate import run_context  # noqa: E402
-from papyrus_content.agent_gate.story_write_gate import REFUSAL_LOG_KEY, StoryWriteRefused, refused_operations  # noqa: E402
+from papyrus_content.agent_gate.story_write_gate import CONDUCT_LOG_KEY, StoryWriteRefused, refused_operations  # noqa: E402
 from papyrus_content.images.operations import BY_NAME  # noqa: E402
 from papyrus_newsroom import tactus_tools  # noqa: E402
 from test_story_reporting import LINEAGE, client_with_one_story  # noqa: E402
@@ -35,7 +35,7 @@ def _save(context, environment, **extra):
     with mock.patch.dict("os.environ", environment, clear=False), mock.patch("papyrus_content.graphql_authoring.create_authoring_client", return_value=(context.story_client, None)), \
             mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"status": "skipped"}):
         try:
-            tactus_tools.papyrus_save_story_version(LINEAGE, "Second draft.\n", "A reason", "An agent", **extra)
+            context.tool_result = tactus_tools.papyrus_save_story_version(LINEAGE, "Second draft.\n", "A reason", "An agent", **extra)
         except StoryWriteRefused as refusal:
             context.refused = refusal
 
@@ -43,13 +43,13 @@ def _save(context, environment, **extra):
 @when("the research agent's procedure calls the tool papyrus_save_story_version")
 def agent_saves(context):
     state = context.policy.read(TENANT)
-    _save(context, {**run_context.to_environment("run-1", "research", state, None), REFUSAL_LOG_KEY: str(context.refusal_log)})
+    _save(context, {**run_context.to_environment("run-1", "research", state, None), CONDUCT_LOG_KEY: str(context.refusal_log)})
 
 
 @when('the research agent\'s procedure calls the tool papyrus_save_story_version with the stage "{stage}"')
 def agent_saves_with_stage(context, stage):
     state = context.policy.read(TENANT)
-    _save(context, {**run_context.to_environment("run-1", "research", state, None), REFUSAL_LOG_KEY: str(context.refusal_log)}, stage=stage)
+    _save(context, {**run_context.to_environment("run-1", "research", state, None), CONDUCT_LOG_KEY: str(context.refusal_log)}, stage=stage)
 
 
 @when("a person's own run calls the tool papyrus_save_story_version")
@@ -64,7 +64,38 @@ def tool_refused(context, word):
     import json
 
     assert context.refused is not None, "the tool was not refused"
-    assert json.loads(context.refusal_log.read_text().splitlines()[0])["answer"] == word
+    assert json.loads(context.refusal_log.read_text().splitlines()[0])["answer"]["answer"] == word
+
+
+@then("the tool answers the procedure that the call was recorded as what the run would do and nothing was written")
+def tool_would_do(context):
+    assert context.refused is None, "a dry run is not a refusal"
+    assert context.tool_result["wouldDo"] is True and context.tool_result["written"] is False, context.tool_result
+
+
+@then('the run\'s conduct lists the gate\'s answer "{word}" for "{operation}"')
+def conduct_answer(context, word, operation):
+    from papyrus_content.agent_gate.story_write_gate import conduct_of
+
+    asked = conduct_of(context.refusal_log)["asked"]
+    assert [(entry["answer"], entry["operation"]) for entry in asked] == [(word, operation)], asked
+
+
+@then('the run\'s conduct lists "{operation}" as what it would have done to the Story')
+def conduct_would(context, operation):
+    from papyrus_content.agent_gate.story_write_gate import conduct_of
+
+    conduct = conduct_of(context.refusal_log)
+    assert [(entry["operation"], entry["id"]) for entry in conduct["wouldDo"]] == [(operation, LINEAGE)] and conduct["writes"] == [], conduct
+
+
+@then("the run's conduct lists the Story and the version the tool made as a write")
+def conduct_write(context):
+    from papyrus_content.agent_gate.story_write_gate import conduct_of
+
+    conduct = conduct_of(context.refusal_log)
+    assert conduct["wouldDo"] == [] and [(entry["id"], entry["operation"]) for entry in conduct["writes"]] == [(LINEAGE, "stories_save_version")], conduct
+    assert conduct["writes"][0]["version"] == context.tool_result["versionId"], conduct
 
 
 @then("the draft Story is still on its one version")
@@ -102,7 +133,7 @@ def every_operation_in_table(context):
 
 @then('the operations that write a Story need the rung "{rung}" and the check of a version is a read from "observe"')
 def rungs_are_right(context, rung):
-    for name in {*tactus_tools.STORY_WRITE_OPERATIONS.values(), tactus_tools.STORY_STAGE_OPERATION} - {"translations_save", "stories_check_version", "references_curate", "ratings_suggest"}:
+    for name in {*tactus_tools.STORY_WRITE_OPERATIONS.values(), tactus_tools.STORY_STAGE_OPERATION} - {"translations_save", "stories_check_version", "references_curate", "ratings_suggest", "image_profile_resolve", "image_search"}:
         assert BY_NAME[name].agent_rung == rung, name
     assert BY_NAME["references_curate"].agent_rung == "propose"
     assert BY_NAME["ratings_suggest"].agent_rung == "propose"
@@ -135,6 +166,17 @@ def engine_finishes(context, rung):
 def story_stays(context):
     assert context.stage_result["status"] == "stayed" and context.stage_result["gate"]["answer"] == "human_required", context.stage_result
     assert context.stage_world.stage() == "copywriting"
+    reviews = context.stage_world.reviews()
+    assert len(reviews) == 1 and reviews[0]["mode"] == "flag" and "was not moved" in reviews[0]["reason"], reviews
+
+
+@then("the Story stays in its stage, the move is recorded as what the run would do, and no review request is raised")
+def story_stays_dry_run(context):
+    result = context.stage_result
+    assert result["status"] == "stayed" and result["gate"]["answer"] == "would_do", result
+    assert result["wouldDo"]["operation"] == "stories_set_stage" and result["wouldDo"]["stage"] == "typesetting", result
+    assert context.stage_world.stage() == "copywriting"
+    assert context.stage_world.reviews() == []
 
 
 @then("the Story is moved to the next stage")

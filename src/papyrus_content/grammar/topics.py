@@ -12,6 +12,7 @@ VERBS: tuple[Verb, ...] = (
          "and fits nothing and calls no model. When the scope holds more than the sample, every day keeps the same fraction, so a topic's share over time is not biased; the same --seed and an unchanged scope draw the same References. "
          "A Reference counts as ready when it is in the scope and has a summary vector; stale vectors and missing text are found when the fit reads the sampled summaries, and the run records what it dropped. "
          "Only accepted References with a source date are in any period. Without --dry-run it records a run and returns its run id at once; the same request returns the stored run and never fits twice. "
+         "A signed-in editor's own session records the run (the site's data API stores it); the hosted tools record it the same way. "
          "Until the shared job stack exists an operator fits a run by hand with papyrus topics fit --run RUN.",
          ("papyrus topics model --section security --period quarter --dry-run", "papyrus topics model --from 2026-03-01 --to 2026-05-31 --sample 500 --dry-run"),
          flags={"fromDay": "from", "toDay": "to", "dryRun": "dry-run"}),
@@ -22,6 +23,12 @@ VERBS: tuple[Verb, ...] = (
          "read through the links for those References only. A run where most documents fall in no topic ends 'not enough to cluster' with its counts.",
          ("papyrus topics list --run topics-0123456789abcdef", "papyrus topics list --section security --period quarter"),
          flags={"fromDay": "from", "toDay": "to"}),
+    Verb("topics:context", "topics", "context", "Analyse", "Place the pending References into an analysis's clusters.",
+         "Take a finished analysis (--run RUN, or the same scope flags as `topics list`) and place every pending Reference into its clusters: inside the nearest cluster it reaches, or outside every cluster. "
+         "A cluster's reach is taken from its own accepted members (the least similar member to its centre), so no threshold is set by hand. For each cluster it reports the accepted References, the pending "
+         "References inside it and the published Stories linked to its members with their star ratings: the facts the Cyclotron is given as context for a pending Reference. It reads the pending References by index and "
+         "their summary vectors by key, only for the pending References it has not placed under this run before; no score is computed and no model is called. The result is stored beside the run, from a signed-in editor's own session too.",
+         ("papyrus topics context --run topics-0123456789abcdef",), flags={"fromDay": "from", "toDay": "to"}),
     Verb("topics:show", "topics", "show", "Read", "Show one topic: keywords, trend window and example References.",
          "Show one topic of an analysis, chosen like `topics list` (--run, or the same scope flags), with its trend window, its representative References, the Stories linked to its members (with stage, status and link roles) and, for a covered topic, "
          "the members whose source date is after the Story's last version (new evidence). The member list is `topics members`.",

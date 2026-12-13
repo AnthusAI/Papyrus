@@ -32,6 +32,10 @@ POKE_IN_OPERATIONS = ("agents_pause", "agents_resume", "agents_pauses")
 ANNOUNCEMENT_REVIEW_OPERATIONS = ("announcements_review_show", "announcements_review_set")
 ANNOUNCEMENT_REVIEW_SCOPES = ("channel", "kind", "list")
 
+#: The changes to the site's lists (``list_cadence``: a list's cadence, time, rule, rung) the signed-in command line sends here (PPY-d99539): the person's own credentials hold no write on
+#: the ``lists`` document, so the function checks the credential and writes with its own role.
+ANNOUNCEMENT_LIST_OPERATIONS = ("announcements_lists_update", "announcements_lists_delete")
+
 
 def refusal(code: str, message: str) -> dict[str, Any]:
     return {"ok": False, "error": code, "message": message}
@@ -71,6 +75,8 @@ def handle(event: dict[str, Any], store: AgentPolicyStore, environ: Mapping[str,
         caller = Caller(kind="person", subject=f"{who[:92]} via cli" if via_cli else who, is_admin=True)
         if request.get("op") in ANNOUNCEMENT_REVIEW_OPERATIONS:
             return announcement_review(store, site_tenant_id, caller, request)
+        if request.get("op") in ANNOUNCEMENT_LIST_OPERATIONS:
+            return list_settings_change(store, site_tenant_id, caller, request)
         if request.get("op") in POKE_IN_OPERATIONS:
             return poke_in(store, site_tenant_id, caller, request, services)
         if request.get("op") in CONSOLE_RUNG_OPERATIONS:
@@ -147,3 +153,21 @@ def announcement_review(store: AgentPolicyStore, site_tenant_id: str, caller: Ca
     if not isinstance(reason, str) or not reason.strip():
         return refusal("invalid_input", "A review change needs a reason.")
     return {"ok": True, "result": set_review_by_person(store, tenant_id, caller, approval, scope, reason.strip())}
+
+
+def list_settings_change(store: AgentPolicyStore, site_tenant_id: str, caller: Caller, request: Mapping[str, Any]) -> dict[str, Any]:
+    """Set a list or remove one on the caller's own site, with the code the local store runs (``list_cadence.store.apply_request``). ``caller`` is a person who is an admin: the two checks above have passed."""
+    from papyrus_content.list_cadence.settings import ListSettingsError
+    from papyrus_content.list_cadence.store import ListSettingsStore, apply_request as apply_list_request
+
+    if request.get("actorKind") == "agent":   # a declaration can only make a call stricter
+        return refusal("blocked", "An agent never changes a list's settings. A person signed in to the console does. Nothing was saved.")
+    tenant_id = validate_tenant_id(site_tenant_id)
+    given = request.get("tenantId")
+    if given not in (None, "") and given != tenant_id:
+        return refusal("not_authorized", "That tenant is not this site's.")
+    try:
+        state = apply_list_request(ListSettingsStore(store.site_store), tenant_id, caller, request)
+    except ListSettingsError as error:
+        return refusal(error.code, error.message)
+    return {"ok": True, "version": state.version, "document": state.document}

@@ -172,7 +172,7 @@ def prepare(services: XServices, story: StoryFacts, policy: PolicyState, stamps:
         return Prepared(held=Held(NO_ACCOUNT, "No X account is connected to this site, so there is no account to post from.", CHANNEL))
     if settings["requireReviewedSource"] and not stamps.reviewed(story.lineage_id, story.version_number):
         return Prepared(held=Held(NOT_REVIEWED, f"{story.lineage_id} version {story.version_number} has not been reviewed by a person, and this publication announces only reviewed Stories.", CHANNEL))
-    choice = choose(policy, channel=CHANNEL, kind=STORY_PUBLISHED)
+    choice = choose(policy, channel=CHANNEL, kind=STORY_PUBLISHED, doubts=story.doubts)
     if not choice.prepares:
         return Prepared(held=Held(NO_DELIVERY, str(choice.reason), CHANNEL))
     if not story.path:

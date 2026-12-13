@@ -34,7 +34,7 @@ STORY_DISCOVERY = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "sectio
 REFERENCE_DISCOVERY = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "section": STRING, "minStars": STARS,
                        "minPrediction": {"type": "number", "minimum": 0, "maximum": 1}, "since": STRING,
                        "sort": {"type": "string", "enum": ["quality", "recent", "stars", "prediction"]}, **PAGE}
-STORY_LIST = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "since": STRING, **PAGE}
+STORY_LIST = {"stage": STAGE, "status": STRING, "type": STORY_TYPE, "since": STRING, "includeTranslations": {"type": "boolean"}, **PAGE}
 REFERENCE_LIST = {"status": {"type": "string", "enum": ["pending", "accepted", "rejected"]}, "since": STRING, "sort": {"type": "string", "enum": ["recent", "prediction"]}, **PAGE}
 # --- end ranked discovery ---
 
@@ -110,11 +110,14 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("ideas", "leads-list", STAFF, "ideas_leads_list", {}, PAGE),
     _command("ideas", "leads-show", STAFF, "ideas_leads_show", {"id": STRING}),
     _command("topics", "model", STAFF, "topics_model", {}, {"section": STRING, "period": {"type": "string", "enum": ["week", "month", "quarter", "year"]}, "fromDay": STRING, "toDay": STRING,
-                                                            "sample": {"type": "integer", "minimum": 1}, "seed": STRING, "dryRun": {"type": "boolean"}}),
+                                                            "sample": {"type": "integer", "minimum": 1}, "seed": STRING, "dryRun": {"type": "boolean"}},
+             writes="writes"),   # records a run (and, with --dry-run, only previews): a signed-in session's write goes through the topicsWrite door (PPY-39cc01)
     _command("topics", "list", STAFF, "topics_list", {}, {**_TOPIC_SCOPE, "uncovered": {"type": "boolean"}}),
+    _command("topics", "context", STAFF, "topics_context", {}, _TOPIC_SCOPE, writes="writes"),
     _command("topics", "show", STAFF, "topics_show", {"id": STRING}, _TOPIC_SCOPE),
     _command("topics", "members", STAFF, "topics_members", {"id": STRING}, {**_TOPIC_SCOPE, **PAGE}),
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),
+    _command("stories", "coverage", STAFF, "story_coverage", {}, {**LINEAGE, "reference": STRING, "url": STRING, "text": STRING, "limit": LIMIT}, **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "show", STAFF, "story_get", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
     _command("stories", "versions-list", STAFF, "story_versions_list", LINEAGE),
     _command("stories", "preview-show", STAFF, "story_preview_show", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "full": {"type": "boolean"}}),

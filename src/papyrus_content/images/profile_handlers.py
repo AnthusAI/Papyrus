@@ -20,7 +20,7 @@ from papyrus_content.guidelines.document import GuidelineError
 from papyrus_content.guidelines.store import DocumentFiles
 from papyrus_content.publishing import utc_now_iso
 
-from .handlers import Caller, Handler, ImageOperationError, Outcome
+from .handlers import Caller, Handler, ImageOperationError, Outcome, saved_by_note
 from .profile_store import (IMAGE_KIND, NO_PROFILE_GUARD, current_version, document_store, profile_versions, read_current_profile, read_section_document, is_inline_shape, reference,
                             to_document)
 from .visual_style import (Problem, StyleError, as_object, constraint_changes, diff_documents, image_review_of, keys_permanent, merge_document,
@@ -57,6 +57,11 @@ def _who(row: dict) -> str:
 def _kind_of(row: dict) -> str:
     saved = as_object(as_object(row.get("metadata")).get("savedBy"))
     return "agent" if saved.get("kind") == "agent" else "human"
+
+
+def _delegated(row: dict) -> dict:
+    person = as_object(as_object(row.get("metadata")).get("savedBy")).get("delegatedBy")
+    return {"delegatedBy": person} if person else {}
 
 
 def _stored(error: GuidelineError) -> ImageOperationError:
@@ -215,6 +220,7 @@ def _already_saved(versions: list[dict], caller: Caller) -> dict | None:
 
 def save_profile(client, arguments: dict, caller: Caller, files: DocumentFiles | None = None) -> Outcome:
     publication = _publication(client)
+    caller = acting_for_admin(client, caller, arguments)
     earlier = _already_saved(profile_versions(client, files=files), caller)
     if earlier is not None:
         return Outcome({"itemId": earlier["id"], "versionNumber": int(earlier.get("versionNumber") or 1), "contentHash": reference(earlier)["contentHash"], "repeated": True}, publication)
@@ -246,8 +252,7 @@ def save_profile(client, arguments: dict, caller: Caller, files: DocumentFiles |
     inline = row is not None and is_inline_shape(row)
     if old is not None and not inline and not diff_documents(old, merged):
         return Outcome({"itemId": row["id"], "versionNumber": int(row.get("versionNumber") or 1), "contentHash": reference(row)["contentHash"], "unchanged": True}, publication)
-    saved_by = {"sub": caller.subject, "kind": caller.kind, **({"delegatedBy": caller.delegated_by} if caller.delegated_by else {}),
-                **({"requestId": caller.request_id} if caller.request_id else {})}
+    saved_by = saved_by_note(caller)
     try:
         saved = document_store(client, files).save(IMAGE_KIND, merged, expected_current_version_id=guard, actor=caller.subject, reason=arguments["reason"], now=now, saved_by=saved_by,
                                                              even_if_unchanged=inline)
@@ -269,7 +274,7 @@ def profile_history(client, arguments: dict, caller: Caller, files: DocumentFile
     except ValueError:
         raise ImageOperationError("invalid_input", "nextToken is not one this operation gave.", details={"path": "nextToken"}) from None
     page = versions[start:start + limit]
-    result: dict[str, Any] = {"versions": [{"versionNumber": int(row.get("versionNumber") or 1), "at": row.get("versionCreatedAt") or "", "by": _who(row), "byKind": _kind_of(row),
+    result: dict[str, Any] = {"versions": [{"versionNumber": int(row.get("versionNumber") or 1), "at": row.get("versionCreatedAt") or "", "by": _who(row), "byKind": _kind_of(row), **_delegated(row),
                                             "reason": row.get("changeReason") or "", "contentHash": reference(row)["contentHash"]} for row in page]}
     if start + limit < len(versions):
         result["nextToken"] = str(start + limit)
@@ -313,6 +318,34 @@ def identify(client, caller: Caller) -> Caller:
     headers = selected_headers(endpoint) or {}
     groups = groups_from_token(headers.get("Authorization") or headers.get("authorization"))
     return replace(caller, subject=subject, is_admin=caller.is_admin or "admin" in groups)
+
+
+def acting_for_admin(client, caller: Caller, arguments: dict) -> Caller:
+    """The caller a guideline save runs as. A person or an admin's own session is unchanged. An agent that names the person it acts for (``onInstructionOf``, their words in
+    ``quote``, its own name in ``agent``, which the declared provenance supplies when it is left out) is checked by the one delegation rule the agent policy and the
+    announcement review use (``agent_policy/delegation.py``): in an admin's own session the person must be that admin; on the operator lane (``--auth iam``, the AWS
+    credentials that already write guidelines directly) the person named is the one it acts for. The result stays an agent, so a binding constraint, spend and provider
+    consent keep their person-only rules, and it records the agent as ``subject`` and the person and their words on the saved version. Without a person named, an agent
+    is only as admin as its session is, as before."""
+    from dataclasses import replace
+
+    from papyrus_content.agent_policy import PolicyError
+    from papyrus_content.agent_policy.delegation import delegated_caller
+    from papyrus_content.story_provenance import agent_name_of, current_provenance
+    from papyrus_content.user_auth_mode import iam_requested
+
+    person, quote = str(arguments.get("onInstructionOf") or "").strip(), str(arguments.get("quote") or "").strip()
+    if caller.kind != "agent" or caller.delegated_by or not (person or quote or arguments.get("agent")):
+        return caller
+    agent = str(arguments.get("agent") or "").strip() or agent_name_of(current_provenance()) or ""
+    operator = iam_requested() and not caller.is_admin
+    if not operator:   # in a signed-in session the person is the one the session was signed in as, not the command line's placeholder name for it
+        caller = replace(caller, subject=identify(client, replace(caller, subject="")).subject or caller.subject)
+    try:
+        acting, _ = delegated_caller(caller, person=person, quote=quote, agent=agent, rung="prepare", operator=operator)
+    except PolicyError as error:
+        raise ImageOperationError("not_authorized" if error.code == "not_authorized" else "invalid_input", f"{error.message} Nothing was saved.") from error
+    return replace(caller, subject=acting.subject, is_admin=True, delegated_by=person, instruction=quote)
 
 
 def identify_with_operator(client, caller: Caller) -> Caller:

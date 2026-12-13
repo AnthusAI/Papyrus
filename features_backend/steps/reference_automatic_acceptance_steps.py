@@ -19,7 +19,7 @@ sys.path.insert(0, str(REPO_ROOT / "procedures" / "newsroom" / "tests"))
 
 import test_monitoring_router as tr  # noqa: E402
 from ideas_fixtures import NOW, reference  # noqa: E402
-from papyrus_content.auto_accept import validate_auto_accept  # noqa: E402
+from papyrus_content.auto_accept import SINCE_SK_PREFIX, SinceRow, bar_for, run_auto_accept, validate_auto_accept  # noqa: E402
 from papyrus_content.monitoring_cloud import DynamoStore, run_collection  # noqa: E402
 from papyrus_content.monitoring_router import CyclotronClient, run_router, validate_router_config  # noqa: E402
 from papyrus_content.reference_vote import latest_vote  # noqa: E402
@@ -73,14 +73,26 @@ def world(context):
     return context.auto
 
 
-def add(context, *, status, actor, verdict, created_days_ago, voted_after_days=None, label="include"):
+ACTOR_KINDS_OF_LABEL = {EDITOR: "human", "editor@example.test": "human", "auto:cyclotron": "cyclotron"}   # the kind each fixture label recorded
+
+
+def add(context, *, status, actor, verdict, created_days_ago, voted_after_days=None, label="include", kind="by-label", delegation=None, queued_days_ago="at-creation"):
     held = world(context)
     number = len(held.client.rows) + 1
     row = reference(number, status=status, days_ago=created_days_ago, corpus=CORPUS)
     row["curationStatusUpdatedBy"] = actor
+    kind = ACTOR_KINDS_OF_LABEL.get(actor) if kind == "by-label" else kind
+    if kind:
+        row["curationActorKind"] = kind
+    if delegation:
+        row["curationDelegation"] = json.dumps(delegation)
     if voted_after_days is not None:
         created = datetime.fromisoformat(row["createdAt"].replace("Z", "+00:00"))
         row["curationStatusUpdatedAt"] = (created + timedelta(days=voted_after_days)).isoformat().replace("+00:00", "Z")
+    if queued_days_ago == "at-creation":   # unless a scenario says otherwise, the Reference was visible in the queue the moment it was created
+        row.update(predictedAcceptProbability=verdict, predictionDecidedAt=row["createdAt"])
+    elif queued_days_ago is not None:
+        row.update(predictedAcceptProbability=verdict, predictionDecidedAt=(NOW - timedelta(days=queued_days_ago)).isoformat().replace("+00:00", "Z"))
     held.client.rows[row["id"]] = row
     held.client.relations[row["lineageId"]] = [decision(row, verdict, label)]
     return row
@@ -93,6 +105,21 @@ def step_router(context, publication):
     run_collection(DynamoStore(table), "hn", fetch=lambda url: tr.FEED, now=1000)
     store, cyclotron = tr.setup_router(table)
     context.auto = type("State", (), {"table": table, "store": store, "cyclotron": cyclotron, "client": AutoClient(), "lines": [], "target": None})()
+    set_since(context, publication, 30)   # unless a scenario says otherwise, the sliding scale went live on the site 30 days ago
+
+
+def since_key(publication):
+    return {"pk": "MONITOR#hn", "sk": SINCE_SK_PREFIX + publication}
+
+
+def set_since(context, publication, days_ago):
+    held = world(context)
+    moment = (NOW - timedelta(days=days_ago)).isoformat().replace("+00:00", "Z")
+    held.table.put_item({**since_key(publication), "publicationId": publication, "since": moment})
+
+
+def since_row(context, publication="anth-us"):
+    return world(context).table.get_item(since_key(publication)).get("Item")
 
 
 @given("the publication's autoAccept setting is {setting}")
@@ -121,6 +148,25 @@ def step_auto_voted(context, count, percent):
         add(context, status="accepted", actor="auto:cyclotron", verdict=percent / 100, created_days_ago=20, voted_after_days=15)
 
 
+@given('{count:d} References the Cyclotron was {percent:d}% sure were relevant were {status} by "{label}" with the recorded actor kind "{kind}"')
+def step_recorded_kind(context, count, percent, status, label, kind):
+    for _ in range(count):
+        add(context, status=status, actor=label, verdict=percent / 100, created_days_ago=20, voted_after_days=2, kind=kind)
+
+
+@given('{count:d} References the Cyclotron was {percent:d}% sure were relevant were {status} by "{label}" with no recorded actor kind')
+def step_no_kind(context, count, percent, status, label):
+    for _ in range(count):
+        add(context, status=status, actor=label, verdict=percent / 100, created_days_ago=20, voted_after_days=2, kind=None)
+
+
+@given('{count:d} References the Cyclotron was {percent:d}% sure were relevant were {status} by the agent "{label}" on the recorded instruction of "{person}"')
+def step_instructed(context, count, percent, status, label, person):
+    for _ in range(count):
+        add(context, status=status, actor=label, verdict=percent / 100, created_days_ago=20, voted_after_days=2, kind="agent",
+            delegation={"onInstructionOf": person, "instruction": "Accept it."})
+
+
 @given("a pending Reference delivered {days:d} days ago that the Cyclotron judged {judged} with {percent:d}% confidence")
 @given("a pending Reference delivered {days:d} day ago that the Cyclotron judged {judged} with {percent:d}% confidence")
 def step_pending(context, days, judged, percent):
@@ -128,19 +174,58 @@ def step_pending(context, days, judged, percent):
     world(context).target = add(context, status="pending", actor="papyrus-monitoring-worker", verdict=percent / 100, created_days_ago=days, label=label)
 
 
+@given("the editors accepted {count:d} References the Cyclotron was {percent:d}% sure were relevant, each within {days:d} days of reaching the queue, though created 20 days before")
+def step_accepted_from_queue(context, count, percent, days):
+    for _ in range(count):   # created 20 days ago, in the queue 15 days ago (5 days after creation), voted `days` days after that
+        add(context, status="accepted", actor=EDITOR, verdict=percent / 100, created_days_ago=20, queued_days_ago=15, voted_after_days=5 + days)
+
+
+@given("a pending Reference created {created:d} days ago that reached the curation queue {queued:d} days ago, which the Cyclotron judged relevant with {percent:d}% confidence")
+def step_pending_queued(context, created, queued, percent):
+    world(context).target = add(context, status="pending", actor="papyrus-monitoring-worker", verdict=percent / 100, created_days_ago=created, queued_days_ago=queued)
+
+
+@given("a pending Reference delivered {days:d} days ago with no prediction that the Cyclotron judged relevant with {percent:d}% confidence")
+def step_pending_unpredicted(context, days, percent):
+    world(context).target = add(context, status="pending", actor="papyrus-monitoring-worker", verdict=percent / 100, created_days_ago=days, queued_days_ago=None)
+
+
 @given("an editor reopened that Reference")
 def step_reopened(context):
-    world(context).client.rows[world(context).target["id"]]["curationStatusUpdatedBy"] = "editor@example.test"
+    world(context).client.rows[world(context).target["id"]].update(curationStatusUpdatedBy="editor@example.test", curationActorKind="human")
+
+
+@given("the sliding scale first ran on \"{publication}\" {days:d} days ago")
+def step_since(context, publication, days):
+    set_since(context, publication, days)
+
+
+@given("the sliding scale has not run on \"{publication}\" yet")
+def step_no_since(context, publication):
+    world(context).table.items.pop(("MONITOR#hn", SINCE_SK_PREFIX + publication), None)
+
+
+@when("the router runs its automatic acceptance an hour later")
+def step_run_later(context):
+    step_run(context, offset=3600)
+
+
+@when("the operator dry-runs the automatic acceptance for \"{publication}\"")
+def step_dry_run(context, publication):
+    held = world(context)
+    pub = {"publicationId": publication, "corpusId": CORPUS, "positiveLabel": "include"}
+    held.result = run_auto_accept(held.client, pub, validate_auto_accept(publication, None), now=NOW, dry_run=True, since_row=SinceRow(held.store, "hn"))
+    held.lines = [{"autoAccept": held.result["status"], **held.result}]
 
 
 @when("the router runs its automatic acceptance")
-def step_run(context):
+def step_run(context, offset=0):
     held = world(context)
     config = validate_router_config(held.table.get_item({"pk": "MONITOR#hn", "sk": "CONFIG#router"})["Item"])
     cyclotron = CyclotronClient(config, sign=lambda m, u, b: {}, http=held.cyclotron.http, sleep=lambda s: None, clock=lambda: 0)
     out = io.StringIO()
     with redirect_stdout(out):
-        held.result = run_router(held.store, "hn", now=NOW.timestamp(), task="auto-accept", cyclotron=cyclotron,
+        held.result = run_router(held.store, "hn", now=NOW.timestamp() + offset, task="auto-accept", cyclotron=cyclotron,
                                  appsync=lambda endpoint: held.client, deliver=tr.Delivery())
     held.lines = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{"autoAccept"')]
 
@@ -169,25 +254,47 @@ def step_pending_still(context):
     assert not world(context).client.written
 
 
-@then("its reason names the {confidence}% confidence, the {threshold}% threshold, the {votes:d} votes and the {days:d} day delay")
-def step_reason(context, confidence, threshold, votes, days):
+@then("its reason names the {confidence}% confidence, the bar {bar}% and {votes:d} votes")
+def step_reason(context, confidence, bar, votes):
     reason = target_row(context)["curationStatusReason"]
-    for fact in (f"{confidence}.0% sure", f"{threshold}.0%", f"{votes} editor votes", f"{days}.0 days", "95% lower bound", "estimated accept rate"):
+    for fact in (f"{confidence}% sure", f"bar of {bar}%", f"cast {votes} votes", "slides toward 85.0%"):
         assert fact in reason, (fact, reason)
 
 
-@then('the log line for "{publication}" says status "{status}", threshold {threshold:f}, candidates {candidates:d} and accepted {accepted:d}')
-def step_log(context, publication, status, threshold, candidates, accepted):
-    line = line_for(context, publication)
-    assert (line["status"], line["threshold"], line["candidates"], line["accepted"]) == (status, threshold, candidates, accepted), line
-    assert line["autoAccept"] == status and line["delaySeconds"] and line["precisionLowerBound"] and line["targetPrecision"] == 0.9, line
+@then("its reason names the {days:d}.0 days delay")
+def step_reason_delay(context, days):
+    assert f"within {days}.0 days" in target_row(context)["curationStatusReason"]
 
 
-@then('the log line for "{publication}" says status "{status}" because "{reason}"')
-def step_log_reason(context, publication, status, reason):
+@then('the log line for "{publication}" says status "{status}", {votes:d} votes, bar {bar:f}, candidates {candidates:d} and accepted {accepted:d}')
+def step_log(context, publication, status, votes, bar, candidates, accepted):
     line = line_for(context, publication)
-    assert line["status"] == status and reason in line["reason"], line
-    assert line["accepted"] == 0 and line["threshold"] is None, line
+    assert (line["status"], line["votes"], round(line["threshold"], 2), line["candidates"], line["accepted"]) == (status, votes, bar, candidates, accepted), line
+    assert line["autoAccept"] == status and (line["startBar"], line["floorBar"], line["halfLifeVotes"]) == (0.98, 0.85, 75.0), line
+
+
+@then("the log line has no learned delay")
+def step_no_delay(context):
+    line = line_for(context, "anth-us")
+    assert line["delaySeconds"] is None and line["latencySamples"] == 0, line
+
+
+@then("the log line has a learned delay of {days:d} days from {samples:d} samples")
+def step_learned_delay(context, days, samples):
+    line = line_for(context, "anth-us")
+    assert (line["delaySeconds"], line["latencySamples"]) == (days * 86400, samples), line
+
+
+@then("the log line counts {pending:d} pending and {votes:d} votes without a queue arrival")
+def step_without_arrival(context, pending, votes):
+    line = line_for(context, "anth-us")
+    assert (line["withoutQueueArrival"], line["votesWithoutQueueArrival"]) == (pending, votes), line
+
+
+@then("the log line counts {votes:d} votes and {unclassified:d} unclassified")
+def step_votes_and_unclassified(context, votes, unclassified):
+    line = line_for(context, "anth-us")
+    assert (line["votes"], line["unclassifiedVotes"]) == (votes, unclassified), line
 
 
 @then("the log line counts {votes:d} votes")
@@ -202,8 +309,16 @@ def step_no_line(context, publication):
 
 @then("the autoAccept setting {setting} is accepted as written")
 def step_valid(context, setting):
-    expected = {"enabled": True, "precision": 0.9, "latencyQuantile": 0.9, **json.loads(setting)}
-    assert validate_auto_accept("anth-us", json.loads(setting)) == expected
+    expected = {"enabled": True, "latencyQuantile": 0.9, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75.0, **json.loads(setting)}
+    assert validate_auto_accept("anth-us", json.loads(setting)) == {key: float(value) if key != "enabled" else value for key, value in expected.items()}
+
+
+@then('the sites {sites} with no autoAccept setting all slide on the same curve')
+def step_same_rule(context, sites):
+    names = [name.strip().strip('"') for name in sites.replace(" and ", ",").split(",") if name.strip()]
+    policies = [validate_auto_accept(name, None) for name in names]
+    assert len(names) == 3 and all(policy == policies[0] for policy in policies)
+    assert [round(bar_for(votes), 3) for votes in (0, 25, 75, 179, 500)] == [0.98, 0.953, 0.915, 0.875, 0.851]
 
 
 @then("the autoAccept setting {setting} is refused")
@@ -297,7 +412,7 @@ def step_rule_site(context, site, monitor, count):
 @given("an editor already rejected one of them")
 def step_editor_rejected(context):
     row = next(iter(world(context).client.rows.values()))
-    row.update(curationStatus="rejected", curationStatusUpdatedBy="editor@example.test")
+    row.update(curationStatus="rejected", curationStatusUpdatedBy="editor@example.test", curationActorKind="human")
     world(context).rejected = row["id"]
 
 
@@ -375,3 +490,35 @@ def step_stays_accepted(context):
 def step_confirmed(context, days):
     # The record an editor's Accept leaves on an automatically accepted Reference: same status, but the editor is the actor.
     add(context, status="accepted", actor=EDITOR, verdict=0.95, created_days_ago=20, voted_after_days=days)
+
+
+# --- only References that arrive after the sliding scale went live ------------------------------------------------------------------
+
+
+@then('the log line for "{publication}" says the sliding scale started at the time of this run, with {older:d} older pending')
+def step_since_now(context, publication, older):
+    line = line_for(context, publication)
+    assert line["since"] == NOW.isoformat().replace("+00:00", "Z") and line["olderPending"] == older, line
+
+
+@then('the log line for "{publication}" says the sliding scale started {days:d} days ago, with {older:d} older pending')
+def step_since_days(context, publication, days, older):
+    line = line_for(context, publication)
+    assert line["since"] == (NOW - timedelta(days=days)).isoformat().replace("+00:00", "Z") and line["olderPending"] == older and line["sinceRecorded"], line
+
+
+@then('the since row for "{publication}" holds the time of the first run')
+def step_row_first(context, publication):
+    assert since_row(context, publication)["since"] == NOW.isoformat().replace("+00:00", "Z"), since_row(context, publication)
+
+
+@then('there is no since row for "{publication}"')
+def step_row_none(context, publication):
+    assert since_row(context, publication) is None
+
+
+@then('the dry run reports it would record the time of the run as since and accept {count:d}')
+def step_dry_report(context, count):
+    result = world(context).result
+    assert result["status"] == "dry-run" and not result["sinceRecorded"] and result["since"] == NOW.isoformat().replace("+00:00", "Z"), result
+    assert result["candidates"] == count and not world(context).client.written, result

@@ -1,0 +1,4 @@
+{
+  "_readme": "One entry for every entry added to allowed-changes.json after 2026-12-12: the change (stack, logicalId, change), the person who approved it, the date they said so and their own words. Edited only on a person's word, never by an agent on its own; an agent copies the quote it was given and never writes one. test_allowed_changes_approvals.py fails when allowed-changes.json holds an entry that is neither in its baseline of 2026-12-12 nor listed here. A Remove or Replace of a DynamoDB table, S3 bucket, Cognito user pool, Route 53 hosted zone, KMS key or AppSync API is refused whatever either file says.",
+  "approvals": []
+}
