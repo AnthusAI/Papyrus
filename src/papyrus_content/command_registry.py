@@ -110,9 +110,10 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("ideas", "leads-list", STAFF, "ideas_leads_list", {}, PAGE),
     _command("ideas", "leads-show", STAFF, "ideas_leads_show", {"id": STRING}),
     _command("topics", "model", STAFF, "topics_model", {}, {"section": STRING, "period": {"type": "string", "enum": ["week", "month", "quarter", "year"]}, "fromDay": STRING, "toDay": STRING,
-                                                            "sample": {"type": "integer", "minimum": 1}, "seed": STRING, "dryRun": {"type": "boolean"}}),
+                                                            "sample": {"type": "integer", "minimum": 1}, "seed": STRING, "dryRun": {"type": "boolean"}},
+             writes="writes"),   # records a run (and, with --dry-run, only previews): a signed-in session's write goes through the topicsWrite door (PPY-39cc01)
     _command("topics", "list", STAFF, "topics_list", {}, {**_TOPIC_SCOPE, "uncovered": {"type": "boolean"}}),
-    _command("topics", "context", STAFF, "topics_context", {}, _TOPIC_SCOPE),
+    _command("topics", "context", STAFF, "topics_context", {}, _TOPIC_SCOPE, writes="writes"),
     _command("topics", "show", STAFF, "topics_show", {"id": STRING}, _TOPIC_SCOPE),
     _command("topics", "members", STAFF, "topics_members", {"id": STRING}, {**_TOPIC_SCOPE, **PAGE}),
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),

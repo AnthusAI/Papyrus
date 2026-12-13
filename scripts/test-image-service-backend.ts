@@ -49,6 +49,15 @@ assert.match(announcementsMutation, /groups: \["editor", "admin"\]|groups: \["ed
 assert.ok(!/allow: public|allow: private|provider: apiKey|identityPool/.test(announcementsMutation), "no public, API-key or guest access");
 assert.match(announcementsMutation, /requestId: ID!/, "a write carries a request id");
 
+// The topics write door (PPY-39cc01): a signed-in editor's own session records a topic analysis through it, so the editor roles keep read only under topics/.
+const topicsMutation = /topicsWrite\([^)]*\): AWSJSON[^\n]*/.exec(text)?.[0] ?? "";
+assert.ok(topicsMutation, "the base schema defines topicsWrite");
+assert.match(topicsMutation, /groups: \["editor", "admin"\]|groups: \["editor","admin"\]/, "editors and admins only");
+assert.ok(!/allow: public|allow: private|provider: apiKey|identityPool/.test(topicsMutation), "no public, API-key or guest access");
+assert.match(topicsMutation, /requestId: ID!/, "a write carries a request id");
+assert.match(readFileSync(join(process.cwd(), "amplify/functions/image-service/wire.ts"), "utf8"), /allowTopicRunsAccess\(lambda, bucket\)/, "the function's role (not the editor's) reaches topics/");
+assert.doesNotMatch(readFileSync(join(process.cwd(), "amplify/storage/resource.ts"), "utf8"), /"topics\/\*": \[\s*allow\.groups\(\["editor", "admin"\]\)\.to\(\[[^\]]*"write"/, "the editor and admin grant on topics/ stays read only");
+
 // The function writes Item versions, the attachment rows of guideline documents, and Deliveries with their words and the relation of a correction: no other model is created or updated.
 // It also gives a failed picture upload back to the upload function (abort), which deletes that file.
 const mutations = IMAGE_SERVICE_FUNCTION_FIELDS.filter((field) => field.startsWith("Mutation/"));
@@ -65,16 +74,17 @@ const storage = imageFunctionStorage();
 // PPY-3ff949: HeadObject on a key that is not there answers 403 unless the role may list the bucket, so apply's first copy of any picture failed. The bucket-level ListBucket is the
 // third grant; every key prefix apply reads or writes (the media copies and the candidate file) is covered by an object grant, and the listing grant is on the bucket itself.
 assert.deepEqual([...IMAGE_SERVICE_LIST_ACTIONS], ["s3:ListBucket"]);
-assert.equal(storage.length, 3, "three storage grants: the candidate payloads, the picture copies, and listing the bucket so a free key answers 404");
+// PPY-39cc01: the topics write door adds the two grants of `allowTopicRunsAccess` (read and put on `topics/*`, and listing with that prefix), so a signed-in editor's request can be checked and signed.
+assert.equal(storage.length, 5, "five storage grants: the candidate payloads, the picture copies, listing the bucket so a free key answers 404, and topics/ read, put and list");
 const listing = storage.filter((statement) => statement.actions.includes("s3:ListBucket"));
-assert.equal(listing.length, 1, "exactly one listing grant");
-assert.ok(listing[0].resources.every((resource) => !resource.includes("/media/") && !resource.includes("/newsroom/")), "the listing grant is on the bucket, not a prefix");
+assert.equal(listing.length, 2, "a listing grant for the free-key answer and one limited to topics/");
+assert.ok(listing.every((statement) => statement.resources.every((resource) => !resource.includes("/media/") && !resource.includes("/newsroom/") && !resource.includes("/topics/"))), "the listing grants are on the bucket, not a prefix");
 const objectGrants = storage.filter((statement) => !statement.actions.includes("s3:ListBucket"));
-for (const prefix of ["/media/assets/*", "/newsroom/payloads/item/*"]) {
+for (const prefix of ["/media/assets/*", "/newsroom/payloads/item/*", "/topics/*"]) {
   assert.ok(objectGrants.some((statement) => statement.actions.includes("s3:GetObject") && statement.resources.some((resource) => resource.includes(prefix))), `GetObject covers ${prefix}`);
 }
 assert.ok(storage.some((statement) => statement.resources.every((resource) => resource.includes("/media/assets/*"))), "one grant is media/assets/* only");
-assert.ok(objectGrants.every((statement) => statement.resources.every((resource) => resource.includes("/media/assets/*") || resource.includes("/newsroom/payloads/item/*"))), "no other prefix");
+assert.ok(objectGrants.every((statement) => statement.resources.every((resource) => resource.includes("/media/assets/*") || resource.includes("/newsroom/payloads/item/*") || resource.includes("/topics/*"))), "no other prefix");
 assert.equal(storage.some((statement) => statement.actions.some((action) => /Delete|\*/.test(action))), false, "the function deletes nothing");
 
 // The section style is one optional JSON field on the section.
@@ -88,6 +98,7 @@ assert.match(readFileSync(join(process.cwd(), "src/papyrus_content/images/profil
 assert.match(python, /guidelinesRead/, "the function serves the guidelines doors");
 assert.match(python, /announcementsRead/, "the function serves the announcements door");
 assert.match(python, /announcementsWrite/, "the function serves the announcements write door");
+assert.match(python, /topicsWrite/, "the function serves the topics write door");
 assert.match(readFileSync(join(process.cwd(), "src/papyrus_content/guidelines/s3_files.py"), "utf8"), /PAYLOAD_PREFIX = "newsroom\/payloads\/item\/"/, "the Python files stay under the prefix the role allows");
 
 // The announcements write door moves a Delivery's follow-up timer with its due time (PPY-e2829f): the function may set `follow-up-*` entries in its own site's schedule group

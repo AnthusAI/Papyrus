@@ -114,7 +114,7 @@ Feature: Put a picture on a Story with sign-in only
   Scenario: The tools function holds no storage rights
     Then the hosted tools function's role allows no write to the media bucket
     And "images apply" is in the commands the site's hosted tools offer
-    And the image function's role may write only "media/assets/" and the candidate prefix
+    And the image function's role may write only "media/assets/", the candidate prefix and "topics/" (the topics write door)
 
   Scenario: The image function may ask whether a media key is free
     A key that is not there answers 403 to a role that cannot list the bucket, so the image function may list the bucket and a free key reads as free.
