@@ -524,7 +524,7 @@ One operation table gives the newsroom, the CLI and MCP the same operations (sli
 | Redirect | `papyrus procedures redirect --subject --say "..."` | Editor |
 | Undo one run | `papyrus procedures runs undo --run` | Editor; lists what cannot be undone |
 | Explain | `papyrus agents explain --subject [--agent]` | Anyone signed in |
-| Evidence for promotion | `papyrus procedures show-evidence --id` | Anyone signed in |
+| Evidence for promotion | `papyrus procedures evidence show ID` (the operation `agents_evidence`, also on the hosted MCP tools) | An admin (it reads the policy document) |
 | Runbook | `papyrus agents runbook --id` | Anyone signed in |
 
 Every write takes `--dry-run`. Every write records who and why.
@@ -1027,7 +1027,7 @@ How far an agent may go is site data, not code: seven rungs (off, observe, propo
 
 **E6 (PPY-994ff6): Promotion evidence: what a person sees before raising a rung**
 
-- *Purpose.* A site starts quiet and is promoted by a person, on evidence. For each agent, `papyrus procedures show-evidence --id` and the agent's page show, from its runs at the current rung: how often people accepted, changed or rejected what it proposed or drafted, with the interval, read by index. The system may say 'ready to promote' when the lower bound of agreement meets the site's target, the same way automatic acceptance learns its threshold; it never promotes by itself. A demotion is one operation and takes effect at the next wake.
+- *Purpose.* A site starts quiet and is promoted by a person, on evidence. For each agent, `papyrus procedures evidence show ID` (the table operation `agents_evidence`, offered on the command line and the hosted MCP tools) and the agent's page show, from its runs at the current rung: how often people accepted, changed or rejected what it proposed or drafted, with the interval, read by index. The system may say 'ready to promote' when the lower bound of agreement meets the site's target, the same way automatic acceptance learns its threshold; it never promotes by itself. A demotion is one operation and takes effect at the next wake.
 - *Acceptance.* The evidence is computed from recorded decisions, not from a fixed count. The system never changes a rung. Demotion takes effect at the next wake.
 - *Gherkin.* promotion-evidence.feature: proposals people accepted raise agreement; rejected ones lower it; too little evidence says so; a demotion applies to the next run.
 - *Infrastructure as code.* None.

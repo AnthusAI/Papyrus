@@ -26,6 +26,12 @@ Feature: One gate answers every call an agent makes
     When the agent calls "image_search"
     Then the gate answers "allowed"
 
+  Scenario: An agent may read an agent's promotion evidence from the first rung
+    Given a site where "rate" is at "observe"
+    And an agent run of "rate"
+    When the agent calls "agents_evidence"
+    Then the gate answers "allowed"
+
   Scenario Outline: A blocked operation is blocked at every rung
     Given a site where "illustrate" is at "<rung>"
     And an agent run of "illustrate"

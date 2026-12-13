@@ -7,7 +7,7 @@ from ._wrapped import wrapped
 from .knowledge import _options
 from ..command_registry import CLI_ANY, OPERATOR_WRITE, Group, Positional, Verb, RID
 
-GROUP = Group("procedures", "Automation", "Procedures, their runs and agents.", ("Discover", "Run & Steer", "Deploy"), cli_migrated=True, sub_nouns={"runs": "Runs of a procedure.", "pauses": "The pauses procedure runs are waiting at.", "overdue": "Procedure runs that are overdue.", "runbook": "The generated runbook of an agent."})
+GROUP = Group("procedures", "Automation", "Procedures, their runs and agents.", ("Discover", "Run & Steer", "Deploy"), cli_migrated=True, sub_nouns={"runs": "Runs of a procedure.", "pauses": "The pauses procedure runs are waiting at.", "overdue": "Procedure runs that are overdue.", "runbook": "The generated runbook of an agent.", "evidence": "The evidence for raising an agent's rung."})
 
 AGENT = Positional("agent", "agent")
 RUN = Positional("run", "run")
@@ -33,6 +33,11 @@ VERBS: tuple[Verb, ...] = (
          "Show one agent's runbook, generated from its definition, this site's agent policy and the operation table: what wakes it, its rung here and what that allows, what it may write and must never "
          "do, how to pause it, how to undo a run, what Outcome unknown means for it and who it asks. Name no agent to list the site's agents with their rungs. An admin reads the policy document. "
          "An admin reads the policy document.", ("papyrus procedures runbook show announce",), positionals=(RID,), sub_noun="runbook"),
+    Verb("procedures:evidence-show", "procedures", "show", "Discover", "Show the evidence for raising an agent's rung.",
+         "From the decisions people recorded on what the agent proposed: how many were accepted, changed or rejected, the agreement with its 95% interval, and whether it is ready to promote "
+         "(the lower bound meets the target). For the rating agent, also the breakdown by direction and by section. --target SHARE sets the agreement to meet (default: the site's automatic-acceptance "
+         "precision); --all-rungs counts every rung the agent has had. Reads only; a person raises the rung. An admin reads the policy document.",
+         ("papyrus procedures evidence show rate",), positionals=(RID,), sub_noun="evidence"),
     Verb("procedures:run", "procedures", "run", "Run & Steer", "Start a run of a procedure now.",
          "Start a run of a procedure now (Run now). --input is a JSON object of the procedure's inputs; leave it out to use the automation's own input, which is refused when that input "
          "names an item placeholder. A disabled or unlinked procedure is refused with the reason. With --auth iam on the command line, --dry-run says what would start and starts nothing. "
@@ -63,7 +68,7 @@ VERBS: tuple[Verb, ...] = (
 
 _EXAMPLE_FLAGS = {
     "validate-definitions": "--dir papyrus-site-agents", "apply-definitions": "--dry-run", "sync-schedules": "--brand shipped --dry-run", "write-listeners": "--dry-run",
-    "set-rung": "--id rating --rung propose --reason \"Agreement is 94%\"", "set-budget": "--amount 25 --period week --reason \"Busy month\"", "show-evidence": "--id rating",
+    "set-rung": "--id rating --rung propose --reason \"Agreement is 94%\"", "set-budget": "--amount 25 --period week --reason \"Busy month\"",
     "seed-required": "--dry-run", "register": "--file procedures/digest.tac --key digest --dry-run", "check-wake-guard": "", "convert-run-bodies": "--dry-run", "execute-tactus": "--file digest.tac",
     "check-backend-node-scripts": "", "check-reference-action-contract": "", "create-automation": "--title \"Daily digest\" --procedure digest --dry-run",
     "update-automation": "--id daily-digest --enabled false --dry-run", "adopt": "--id daily-digest --responsibility digest --dry-run", "list-attention": "", "acknowledge-run": "--run run-123 --dry-run", "skip-trigger": "--monitor ttab --source 98956100-EXA_13 --reason \"Analyzed by a hand-started run\" --dry-run",
@@ -95,9 +100,6 @@ VERBS += (
     _wrapped("set-budget", f"{_DEFINITIONS}set_budget_command", "Set the site's AI budget, or one agent's budget for a run.",
              "Usage: --amount USD --period day|week|month --reason TEXT [--apply]; or --agent RESPONSIBILITY --per-run USD --reason TEXT [--apply]. Admin who is a person only. A dry run unless --apply.",
              lane=CLI_ANY, writes=True, options=_options(text="period reason agent", number="amount per-run", switch="apply"), required=("reason",)),
-    _wrapped("show-evidence", f"{_DEFINITIONS}evidence_command", "Show the evidence for raising an agent's rung.",
-             "Usage: --id AGENT [--target SHARE] [--all-rungs] [--dir DIR] [--core DIR]. From the decisions people recorded on what the agent proposed: how many were accepted, changed or "
-             "rejected, the agreement with its 95% interval, and whether it is ready to promote. Reads only.", lane=CLI_ANY, writes=False, options=_options(text="id dir core", number="target", switch="all-rungs"), required=("id",)),
     _wrapped("seed-required", "newsroom_commands:newsroom_seed_required_procedures", "Register the procedures every site needs.", "Takes the flags it always took.", lane=OPERATOR_WRITE, writes=True, options=_options(text="site-registry root", switch="dry-run check json")),
     _wrapped("register", "site_procedures:procedures_register", "Register a Tactus procedure file on the site.",
              "Usage: --file PATH.tac --key PROCEDURE_KEY [--root DIR] [--title TEXT] [--description TEXT] [--dry-run] [--json].", lane=OPERATOR_WRITE, writes=True, options=_options(text="file key root title description", switch="dry-run json"), required=("file", "key")),

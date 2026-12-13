@@ -104,6 +104,31 @@ def show_runbook(client, arguments: dict, caller: Caller) -> dict:
     return {"agents": agents, "runbook": books[found.id]}
 
 
+def show_evidence(client, arguments: dict, caller: Caller) -> dict:
+    """What a person sees before raising an agent's rung (``agent_evidence.py``): the registered definitions name the responsibility, the policy names its rung and when it began,
+    the decisions are read by index. Read as the person (an admin may read the policy). Writes nothing."""
+    from .agent_policy import AgentPolicyStore
+    from .agent_policy.console_rungs import registered_definitions
+    from .graphql_authoring import AUTOMATION_FIELDS
+
+    definitions = registered_definitions(client.list_tenant_rows("Automation", AUTOMATION_FIELDS))
+    return evidence_of(client, AgentPolicyStore(_site_store(client)), _tenant(client), definitions, arguments)
+
+
+def evidence_of(client, policy, tenant_id: str, definitions, arguments: dict) -> dict:
+    """The evidence for the agent ``arguments["id"]`` among ``definitions``, as the operation answers it."""
+    from . import agent_evidence
+    from .auto_accept import DEFAULT_PRECISION
+
+    wanted = arguments["id"]
+    found = next((item for item in definitions if item.id == wanted), None)
+    if found is None:
+        known = ", ".join(sorted(item.id for item in definitions)) or "none: apply the definitions (papyrus procedures apply-definitions)"
+        raise ImageOperationError("not_found", f"{wanted} is not an agent registered on this site. The agents are: {known}.")
+    return agent_evidence.evidence(client, policy, tenant_id, found.data["responsibility"], target=arguments.get("target", DEFAULT_PRECISION),
+                                   all_rungs=bool(arguments.get("allRungs"))).as_dict()
+
+
 def wake_now(client, arguments: dict, caller: Caller) -> dict:
     from . import agent_poke_in
     from .agent_wakes import wake_sender
@@ -197,6 +222,7 @@ POKE_IN_HANDLERS: dict[str, Callable[..., dict]] = {
     "agents_wake_overdue": wake_overdue_now,
     "agents_run_writes": show_run_writes,
     "agents_runbook": show_runbook,
+    "agents_evidence": show_evidence,
     "agents_undo": undo_run,
 }
 

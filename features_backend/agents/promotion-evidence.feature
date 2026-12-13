@@ -1,9 +1,9 @@
 Feature: A person sees the evidence before raising an agent's rung
-  A site starts quiet and is promoted by a person, on evidence. For an agent, `papyrus procedures show-evidence --id` counts the decisions people recorded on
+  A site starts quiet and is promoted by a person, on evidence. For an agent, `papyrus procedures evidence show ID` (the operation `agents_evidence`, offered on the hosted MCP tools too, so an agent that has only the tools reads it) counts the decisions people recorded on
   what it proposed since its current rung began: a review it raised that a person approved or acknowledged was accepted, one answered with
   feedback was changed, and one rejected was rejected (a review that timed out was decided by nobody and is not counted). Agreement is the share
   accepted with its 95% interval. The agent is ready to promote when the lower bound meets the target, the way automatic acceptance learns its
-  threshold, so there is no fixed count: a handful of decisions leaves the interval too wide and the answer says so. The command only reads. It
+  threshold, so there is no fixed count: a handful of decisions leaves the interval too wide and the answer says so. The operation only reads. It
   never changes a rung; a person does that with `papyrus procedures set-rung`, and a demotion is the same one operation, read at the agent's next wake.
 
   Background:
@@ -75,3 +75,8 @@ Feature: A person sees the evidence before raising an agent's rung
   Scenario: An agent that is not defined is refused
     When an admin asks for the evidence on "poet"
     Then the evidence is refused naming the agents there are
+
+  Scenario: The evidence is one operation of the table, offered to every way in
+    Then "agents_evidence" is an operation of the table that only reads
+    And "papyrus procedures evidence show" is among the commands the hosted tools offer
+    And "papyrus procedures show-evidence" is not a command of the site

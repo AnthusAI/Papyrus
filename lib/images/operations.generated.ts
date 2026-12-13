@@ -107,6 +107,7 @@ export type ImageOperationName =
   | "agents_wake_overdue"
   | "agents_run_writes"
   | "agents_runbook"
+  | "agents_evidence"
   | "agents_undo"
 ;
 
@@ -3002,6 +3003,43 @@ export type AgentsRunbookResult = {
   };
 };
 
+/** Show what a person sees before raising an agent's rung: how many of its proposals people accepted, changed or rejected, the agreement with its 95% interval and the verdict. For the rating agent, also the breakdown by direction and by section. Changes nothing, and never changes a rung. */
+export type AgentsEvidenceInput = {
+  /** The agent's id, such as rate. */
+  id: string;
+  /** The agreement the lower bound must meet, as a share such as 0.9. Left out: the site's automatic-acceptance precision (90%). */
+  target?: number;
+  /** Count the decisions made under every rung the agent has had, not only since its current rung began. */
+  allRungs?: boolean;
+};
+
+export type AgentsEvidenceResult = {
+  /** The agent's responsibility. */
+  agent: string;
+  rung: string;
+  /** When the current rung began; null when all rungs are counted. */
+  since?: string | null;
+  target: number;
+  accepted: number;
+  changed: number;
+  rejected: number;
+  decided: number;
+  agreement: {
+    agreed: number;
+    decided: number;
+    rate?: number | null;
+    lower?: number | null;
+    upper?: number | null;
+    verdict: "no decisions yet" | "ready to promote" | "too little evidence" | "below target";
+  };
+  /** True only when the lower bound meets the target. Nothing is promoted by it: a person raises the rung. */
+  readyToPromote: boolean;
+  /** The same verdict in a sentence. */
+  says: string;
+  /** Present for the rating agent: suggested, pending and gone counts, agreement overall, by direction of change and by section, each with its interval. */
+  ratings?: Record<string, unknown>;
+};
+
 /** Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back. */
 export type AgentsUndoInput = {
   /** The run's id, as Today and the Automation page list it. */
@@ -3137,6 +3175,7 @@ export interface ImageOperations {
   agents_wake_overdue: { input: AgentsWakeOverdueInput; result: AgentsWakeOverdueResult };
   agents_run_writes: { input: AgentsRunWritesInput; result: AgentsRunWritesResult };
   agents_runbook: { input: AgentsRunbookInput; result: AgentsRunbookResult };
+  agents_evidence: { input: AgentsEvidenceInput; result: AgentsEvidenceResult };
   agents_undo: { input: AgentsUndoInput; result: AgentsUndoResult };
 }
 
@@ -3246,6 +3285,7 @@ export const IMAGE_OPERATIONS = {
   agents_wake_overdue: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures overdue wake" },
   agents_run_writes: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runs show" },
   agents_runbook: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runbook show" },
+  agents_evidence: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures evidence show" },
   agents_undo: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runs undo" },
 } as const;
 
