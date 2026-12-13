@@ -49,7 +49,7 @@ VERBS: tuple[Verb, ...] = (
     _v("stories list", "Discover", "Where a Story was announced.", "Where a Story was announced: each Announcement that announces it, one line for each live Delivery, with its review and what it waits for.",
        ("papyrus announcements stories list story-1",), positionals=(S,)),
     _v("opportunities search", "Discover", "Run one X search for a Reference; list the posts and their links.",
-       "Run one public X Recent Search for an accepted Reference rated 4 or 5 stars and accepted in the last 30 days, and list the posts with their exact links, their context and the receipt. It spends from the site's "
+       "Run one public X Recent Search for an accepted Reference rated 4 or 5 stars, and list the posts with their exact links, their context and the receipt. It spends from the site's "
        "separate X search allowance (reserved in full before X is asked), makes one GET, keeps the receipt in the search history, never posts and never retries. --query is the X query; one page of ten posts is asked for. "
        "It runs only in the signed-in command line of the admin who granted it in the newsroom (Administration, Announcements, Opportunities search); the grant is revoked by turning it off. --request-id names the request: "
        "the site admits one id once, so a repeat is refused before anything is reserved. An agent may run it only inside that signed-in session, on a person's named instruction.",

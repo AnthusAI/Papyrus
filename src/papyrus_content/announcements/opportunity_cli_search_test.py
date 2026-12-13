@@ -72,11 +72,11 @@ def test_a_refusal_keeps_its_code():
     ({"starRating": Decimal("5"), "curationStatusUpdatedAt": (NOW - timedelta(days=1)).isoformat().replace("+00:00", "Z")}, True),
     ({"starRating": 3, "curationStatusUpdatedAt": NOW.isoformat()}, False),
     ({"starRating": None, "curationStatusUpdatedAt": NOW.isoformat()}, False),
-    ({"starRating": 5, "curationStatusUpdatedAt": (NOW - timedelta(days=31)).isoformat()}, False),
-    ({"starRating": 5}, False),
-    ({"starRating": 5, "curationStatusUpdatedAt": "yesterday"}, False),
+    ({"starRating": 5, "curationStatusUpdatedAt": (NOW - timedelta(days=400)).isoformat()}, True),   # no age limit
+    ({"starRating": 5}, True),
+    ({"starRating": "5"}, False),
 ])
-def test_only_a_recent_four_or_five_star_reference_is_searched_for(row, ok):
+def test_only_a_four_or_five_star_reference_is_searched_for(row, ok):
     if ok:
         opportunity_search.check_reference(row, NOW)
     else:

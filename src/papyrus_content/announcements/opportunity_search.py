@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping
 from urllib.error import HTTPError, URLError
@@ -20,7 +20,6 @@ from .x_account import CONNECTED, AnnouncementError
 
 GRANT_SUBJECT = "opportunityCliGrantSubject"
 #: A Reference is searched for only while it is recent: accepted within this many days, and rated at least this many stars (PPY-676294).
-RECENT_REFERENCE_DAYS = 30
 MIN_REFERENCE_STARS = 4
 REQUEST_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 CLI_KEYS = {"query", "maxResults", "referenceId", "requestId"}
@@ -162,18 +161,13 @@ def cli_request(payload: dict) -> tuple[dict, str, str]:
 
 
 def check_reference(row: Mapping[str, Any], now: datetime) -> None:
-    """The Reference a search is for: accepted (the caller already checked), rated four or five stars, and accepted recently."""
+    """The Reference a search is for: accepted (the caller already checked) and rated four or five stars. No age limit (Ryan 2026-12-13): the allowance bounds the spend."""
     stars = row.get("starRating")
-    accepted = row.get("curationStatusUpdatedAt")
-    try:
-        when = datetime.fromisoformat(accepted.replace("Z", "+00:00")) if isinstance(accepted, str) else None
-    except ValueError:
-        when = None
     if type(stars) is not int and not (isinstance(stars, Decimal) and stars == int(stars)):
         stars = None
-    if stars is None or int(stars) < MIN_REFERENCE_STARS or when is None or now - when.astimezone(timezone.utc) > timedelta(days=RECENT_REFERENCE_DAYS):
+    if stars is None or int(stars) < MIN_REFERENCE_STARS:
         raise AnnouncementError("opportunity_reference_unavailable",
-                                f"Search for an accepted Reference rated {MIN_REFERENCE_STARS} or {MIN_REFERENCE_STARS + 1} stars and accepted in the last {RECENT_REFERENCE_DAYS} days.")
+                                f"Search for an accepted Reference rated {MIN_REFERENCE_STARS} or {MIN_REFERENCE_STARS + 1} stars.")
 
 
 def search(payload: dict, accounts: Any, settings: Any, ledger_factory: Any, *, fetch=x_page,

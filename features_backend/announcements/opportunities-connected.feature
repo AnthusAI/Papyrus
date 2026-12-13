@@ -131,7 +131,7 @@ Feature: A newsroom editor can search X with the publication's existing connecti
     When the granted command line searches with a different request id after the allowance is used
     Then the second search is refused for the allowance without contacting X
 
-  Scenario Outline: A Reference that is not recent, accepted and rated four or five stars is refused first
+  Scenario Outline: A Reference that is not accepted and rated four or five stars is refused first
     Given a dedicated site has an existing connected X account and a search cap for one page
     And the site's signed-in command line has its own app client
     And an accepted Reference rated <stars> stars was accepted <days> days ago
@@ -142,7 +142,14 @@ Feature: A newsroom editor can search X with the publication's existing connecti
     Examples:
       | stars | days |
       | 3     | 2    |
-      | 5     | 45   |
+
+  Scenario: An older Reference rated five stars can still be searched for
+    Given a dedicated site has an existing connected X account and a search cap for one page
+    And the site's signed-in command line has its own app client
+    And an accepted Reference rated 5 stars was accepted 400 days ago
+    And an admin granted their own signed-in command line the search
+    When the granted command line searches for the Reference
+    Then the answer is the public posts and a saved receipt, and X received one search
 
   Scenario: An admin revokes the command line without turning off the newsroom search
     Given a dedicated site has an existing connected X account and a search cap for one page

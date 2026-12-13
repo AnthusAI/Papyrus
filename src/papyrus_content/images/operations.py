@@ -910,7 +910,7 @@ ANNOUNCEMENT_OPERATIONS: tuple[Operation, ...] = (
               "granted their own signed-in command line there; the grant names that one session, is the allowance's own, and is revoked by turning it off. An agent works only inside that signed-in session, on a person's "
               "named instruction: the hosted tools' own sign-in is refused. The server makes one public-only GET and keeps the receipt in the search history; it never gives a credential, never retries and never "
               "posts. A request id is admitted once, so repeating a request (or a transport retry) reserves nothing and does not reach X; to search again, run the command again. A Reference that is not accepted, "
-              "rated 4 or 5 stars and accepted in the last 30 days is refused before anything is reserved.",
+              "rated 4 or 5 stars is refused before anything is reserved.",
     ),
     Operation(
         "announcements_scheduled", ("scheduled", "list"), "The Deliveries waiting for a time, soonest first: Story, channel, release time, state and words.", "read",
