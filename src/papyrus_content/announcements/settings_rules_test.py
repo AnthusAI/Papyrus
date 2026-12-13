@@ -12,6 +12,7 @@ from papyrus_content.announcements.settings import (
     validate,
     validate_rules,
 )
+from papyrus_content.announcements.rules import SettingsIncomplete, view
 from papyrus_content.announcements.x_account import AnnouncementError
 
 PRICES = {"createPost": 1, "createPostWithUrl": 1, "deletePost": 1, "readPost": 1, "asOf": "2026-11-12"}
@@ -49,7 +50,7 @@ def test_no_rules_is_a_list_that_announces_nothing_and_none_means_the_same():
     ([{"storyTypes": ["article"], "minStars": 5, "sections": "ai"}], "sections_invalid", "Rule 1: sections must be a list of section names."),
     ([{"storyTypes": ["article"], "minStars": 5, "sections": [""]}], "sections_invalid", "sections must be a list"),
     ([{"storyTypes": ["article"], "minStars": 5, "color": "red"}], "rule_field_unknown", "'color'"),
-    ([{"storyTypes": ["article"], "minStars": 5, "requireReviewedSource": True}], "rule_field_unknown", "one setting for the whole site"),
+    ([{"storyTypes": ["article"], "minStars": 5, "requireReviewedSource": True}], "rule_field_unknown", "'requireReviewedSource'"),
     ([{"storyTypes": ["article"], "minStars": 5}, {"storyTypes": ["article"], "minStars": 5}], "rule_repeated", "Rule 2 repeats rule 1."),
     ([{"storyTypes": ["article", "post"], "minStars": 4, "sections": ["a", "b"]}, {"storyTypes": ["post", "article"], "minStars": 4, "sections": ["b", "a"]}], "rule_repeated", "Rule 2 repeats rule 1."),
 ])
@@ -102,9 +103,21 @@ def test_native_cover_is_off_by_default_and_requires_a_site_configured_upload_pr
     assert saved["requireNativeImage"] is True and saved["prices"]["mediaUpload"] == 0.01
 
 
-def test_reviewed_only_is_one_setting_of_the_site_beside_the_rules():
-    saved = validate(base(requireReviewedSource=True, rules=[{"storyTypes": ["article"], "minStars": 5}]), "connected")
-    assert saved["requireReviewedSource"] is True and "requireReviewedSource" not in saved["rules"][0]
+def test_reviewed_only_is_gone_a_save_that_names_it_is_refused_and_a_stored_one_is_dropped_on_the_next_save():
+    with pytest.raises(AnnouncementError) as error:
+        validate(base(requireReviewedSource=True, rules=[{"storyTypes": ["article"], "minStars": 5}]), "connected")
+    assert error.value.code == "setting_removed" and "Story checklist" in error.value.message
+    document = MemoryDocument()
+    document.put({"mode": "off", "rules": [], "requireReviewedSource": True, "budget": 4})
+    settings = AnnouncementSettings(document, lambda: 0.0)
+    with pytest.raises(SettingsIncomplete) as read:
+        view(settings.read(), {})
+    assert "requireReviewedSource" in str(read.value) and "settings update" in str(read.value)
+    saved = settings.save({"budget": 5}, "connected")
+    assert "requireReviewedSource" not in saved and "requireReviewedSource" not in document.document
+    settings.store.put({**document.document, "requireReviewedSource": False})
+    settings.pause("manual", "Paused by hand.", "ryan", "2026-12-13T10:00:00Z")
+    assert "requireReviewedSource" not in document.document
 
 
 def test_saving_stamps_the_rules_with_the_clock_and_a_check_writes_nothing():

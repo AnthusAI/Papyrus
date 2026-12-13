@@ -80,18 +80,7 @@ def _roundup_lists(context, included, left_out):
 def _announce(context, first, second):
     from papyrus_content.list_cadence.story_wake import read_candidate
 
-    class NoStamps:
-        def __init__(self, client):
-            pass
-
-        def reviewed(self, lineage, version):
-            return False
-
-        def reviewed_at(self, lineage, version):
-            return None
-
-    with mock.patch("papyrus_content.announcements.intake.ChecklistReviewStamps", NoStamps):
-        context.read = {lineage: read_candidate(context.content, lineage) for lineage in (first, second)}
+    context.read = {lineage: read_candidate(context.content, lineage) for lineage in (first, second)}
 
 
 @then("the original is not marked as a translation")

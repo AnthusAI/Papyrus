@@ -141,7 +141,7 @@ def pauses(context, responsibility, why):
 
 
 def _qualified(row, at):
-    candidate = Candidate(StoryRef(row["story"], f"{row['story']}-v1", 1), "machines", "article", [], int(row["stars"]), True)
+    candidate = Candidate(StoryRef(row["story"], f"{row['story']}-v1", 1), "machines", "article", [], int(row["stars"]))
     return assembler.Qualified(candidate, row["title"], row["dek"], "", f"{ORIGIN}/{row['story']}", "The Story's own words.", at)
 
 

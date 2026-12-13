@@ -16,7 +16,6 @@ for entry in (REPO_ROOT / "src", REPO_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-from papyrus_content import story_checklist as checklist  # noqa: E402
 from papyrus_content.agent_gate import GateRun  # noqa: E402
 from papyrus_content.agent_policy import AgentPolicyStore  # noqa: E402
 from papyrus_content.announcements import intake, review_handlers, review_policy  # noqa: E402
@@ -39,42 +38,10 @@ CREATED_BY = "announce agent"
 SETTLED_BY = {"person": "a person", "machine": "a machine"}
 
 
-class ChecklistClient:
-    """Just the three calls the checklist makes to write and read one sub-task Item: the real stamp reader runs over it."""
-
-    def __init__(self) -> None:
-        self.rows: dict[str, dict] = {}
-
-    def create_record(self, model, record):
-        self.rows[record["id"]] = record
-
-    def update_record(self, model, record):
-        self.rows[record["id"]].update(record)
-
-    def list_by_index(self, index, partition, **_):
-        assert index == checklist.INDEX
-        return [row for row in self.rows.values() if row.get("parentLineageId") == partition]
-
-
-class ChecklistStamps(intake.ChecklistReviewStamps):
-    """The human review stamp, read the way production reads it (``intake.ChecklistReviewStamps``): a Story's checklist step ``review_people`` done against the
-    Story's current version by a person, or by an agent on a person's recorded instruction. ``mark`` writes the step's row as a person or an agent left it."""
-
-    def __init__(self) -> None:
-        super().__init__(ChecklistClient())
-
-    def mark(self, lineage_id: str, version: int, state: str, actor_kind: str, instruction: dict | None = None) -> None:
-        row = checklist._apply(checklist._new_row(lineage_id, intake.REVIEW_STEP), state, {"kind": actor_kind, "label": "Someone"}, "2026-11-16T10:00:00Z",
-                               note="read it", story_version=version, instruction=instruction)
-        checklist._write(self.client, row)
-
-
 def _fresh_policy(context):
     context.s3, context.catalogue = FakeS3(), FakeTable()
     clock = iter(f"2026-11-16T00:{minute:02d}:00Z" for minute in range(60))
     context.policy = AgentPolicyStore(SiteStore(context.s3, "bucket", context.catalogue, now=lambda: next(clock)))
-    context.require_reviewed = False
-    context.stamps = ChecklistStamps()
     context.facts = {}
     context.intake = None
     context.writes = 0
@@ -130,21 +97,10 @@ def channel_kind_review(context, channel, kind, approval):
     _seed(context, approval, {"channel": channel, "kind": kind})
 
 
-@given("the publication announces only Stories a person has reviewed")
-def requires_review(context):
-    context.require_reviewed = True
-
-
-@given("the publication does not require a review before it announces")
-def does_not_require_review(context):
-    context.require_reviewed = False
-
-
 @given("the publication starts from the settings of a new publication")
 def new_publication(context):
     _fresh_policy(context)
     _seed(context, review_policy.APPROVAL_OF[review_policy.NEW_PUBLICATION["announce"]["rung"]])
-    context.require_reviewed = review_policy.NEW_PUBLICATION["requireReviewedSource"]
 
 
 @given("the publication starts from the settings of Machines on Machines")
@@ -154,7 +110,6 @@ def machines_on_machines(context):
     _seed(context, review_policy.APPROVAL_OF[entry["rung"]])
     for override in entry["overrides"]:
         _seed(context, review_policy.APPROVAL_OF[override["rung"]], {key: value for key, value in override.items() if key != "rung"})
-    context.require_reviewed = review_policy.MACHINES_ON_MACHINES["requireReviewedSource"]
 
 
 # --- the Story --------------------------------------------------------------------------------------------------------------------------------------
@@ -175,11 +130,6 @@ def story_unrated(context, lineage, version):
     _story(context, lineage, version, 0, "")
 
 
-@given('a person has reviewed version {version:d} of the Story "{lineage:R}"')
-def person_reviewed(context, version, lineage):
-    context.stamps.mark(lineage, version, "done", "person")
-
-
 @when('the Story "{lineage:R}" is edited to version {version:d}')
 def story_edited(context, lineage, version):
     old = context.facts[lineage]
@@ -193,52 +143,14 @@ def story_edited_alone(context, lineage, version):
     _story(context, lineage, version, old.stars, old.rated_by)
 
 
-@when('a person reviews version {version:d} of the Story "{lineage:R}"')
-def person_reviews(context, version, lineage):
-    context.stamps.mark(lineage, version, "done", "person")
-
-
-@given('an agent has marked the review step done on version {version:d} of the Story "{lineage:R}"')
-def agent_reviewed(context, version, lineage):
-    context.stamps.mark(lineage, version, "done", "agent")
-
-
-@given('an agent on the instruction of "{person}" has marked the review step done on version {version:d} of the Story "{lineage:R}"')
-def agent_reviewed_on_instruction(context, person, version, lineage):
-    context.stamps.mark(lineage, version, "done", "agent", {"person": person, "quote": "I read it; mark it reviewed"})
-
-
-@given('a person has opened the review step again on version {version:d} of the Story "{lineage:R}"')
-def person_reopened(context, version, lineage):
-    context.stamps.mark(lineage, version, "open", "person")
-
-
-@then('the Story "{lineage:R}" at version {version:d} has a human review stamp')
-def has_stamp(context, lineage, version):
-    assert context.stamps.reviewed(lineage, version), f"{lineage} version {version} has no stamp"
-
-
-@then('the Story "{lineage:R}" at version {version:d} has no human review stamp')
-def has_no_stamp(context, lineage, version):
-    assert not context.stamps.reviewed(lineage, version), f"{lineage} version {version} has a stamp"
-
-
 @when("the words of the drafted Deliveries are made again")
 def words_again(context):
-    stories = list(context.facts.values())
-    context.ready, context.held_again = intake.make_ready(context.announcements, context.stamps, context.announcement, stories, require_reviewed_source=context.require_reviewed,
-                                                         by="drafter", now=context.now)
+    context.ready = intake.make_ready(context.announcements, context.announcement, by="drafter", now=context.now)
 
 
 @then("{count:d} Deliveries are ready again")
 def ready_again(context, count):
     assert len(context.ready) == count, [row["channel"] for row in context.ready]
-
-
-@then('"{channel:R}" waits because "{reason:R}"')
-def waits_because(context, channel, reason):
-    found = [held for held in context.held_again if held.channel == channel]
-    assert found and reason in found[0].reason, [held.reason for held in context.held_again]
 
 
 # --- announcing -------------------------------------------------------------------------------------------------------------------------------------
@@ -252,8 +164,8 @@ def _targets(table):
 
 def _announce(context, lineages, kind, key, release=None):
     stories = [context.facts[name.strip()] for name in lineages.split(",")]
-    context.intake = intake.announce_story(context.announcements, context.policy.read(TENANT), context.stamps, stories, dedupe_key=key, kind=kind, targets=_targets(context.table),
-                                           require_reviewed_source=context.require_reviewed, created_by=CREATED_BY, trigger="publish", release_at=release, now=context.now)
+    context.intake = intake.announce_story(context.announcements, context.policy.read(TENANT), stories, dedupe_key=key, kind=kind, targets=_targets(context.table),
+                                           created_by=CREATED_BY, trigger="publish", release_at=release, now=context.now)
     context.outcome = context.intake.outcome
     context.outcomes.append(context.outcome)
     if context.outcome:

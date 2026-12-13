@@ -51,8 +51,8 @@ class Store:
         self.objects[key] = body
 
 
-def test_the_object_becomes_a_rule_that_takes_effect_at_the_move_and_review_moves_beside_the_rules():
-    assert list_shape(OLD, AT) == {"mode": "on", "budget": 10, "pause": {"paused": False}, "requireReviewedSource": True,
+def test_the_object_becomes_a_rule_that_takes_effect_at_the_move_and_the_removed_review_flag_is_dropped():
+    assert list_shape(OLD, AT) == {"mode": "on", "budget": 10, "pause": {"paused": False},
                                    "rules": [{"storyTypes": ["article"], "sections": ["ai"], "minStars": 5, "effectiveFrom": AT}]}
 
 
@@ -61,9 +61,8 @@ def test_a_rule_that_cannot_be_one_becomes_no_rule_so_nothing_is_announced_by_mi
         assert list_shape({"mode": "on", "rules": old}, AT)["rules"] == []
 
 
-def test_types_come_in_their_own_order_and_a_missing_review_flag_is_off():
-    assert list_shape({"rules": {"minStars": 4, "storyTypes": ["post", "article"]}}, AT) == {"rules": [{"storyTypes": ["article", "post"], "sections": [], "minStars": 4, "effectiveFrom": AT}],
-                                                                                              "requireReviewedSource": False}
+def test_types_come_in_their_own_order():
+    assert list_shape({"rules": {"minStars": 4, "storyTypes": ["post", "article"]}}, AT) == {"rules": [{"storyTypes": ["article", "post"], "sections": [], "minStars": 4, "effectiveFrom": AT}]}
 
 
 def test_migrate_rewrites_the_old_shape_only():
@@ -172,6 +171,6 @@ def test_the_reader_that_sees_the_old_object_inside_the_string_refuses_in_words_
     migrate(migrated.graphql, now=lambda: AT)
     table.item = {"id": "settings", "settings": migrated.row["settings"]}
     document = settings.read()
-    assert document["rules"][0]["effectiveFrom"] == AT and document["requireReviewedSource"] is True
+    assert document["rules"][0]["effectiveFrom"] == AT and "requireReviewedSource" not in document
     settings.store.put({**document, "budget": 3})
     assert isinstance(table.item["settings"], str) and json.loads(table.item["settings"])["budget"] == 3

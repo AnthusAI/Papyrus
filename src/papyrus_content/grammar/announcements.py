@@ -144,9 +144,9 @@ VERBS: tuple[Verb, ...] = (
        ("papyrus announcements lists assemble weekly",), positionals=(L,)),
     _v("lists update", "Control & Budget", "Add a list or replace one whole.",
        "Add a list or replace one whole with the entry in the body (or --body-file), with a --reason. A new list has no readers until they choose it; a change to its time is the next send's, never one already decided. "
-       "--dry-run is lists check." + PERSON, ("papyrus announcements lists update daily --reason \"The daily summary\"",), positionals=(L,), body="entry"),
+       "--dry-run is lists check. An editor or an admin, a person or an agent acting for one.", ("papyrus announcements lists update daily --reason \"The daily summary\"",), positionals=(L,), body="entry"),
     _v("lists delete", "Control & Budget", "Remove a list from the site's settings.",
-       "Remove a list, with a --reason. Its schedule entry goes at the next reconcile; what it already decided stays." + PERSON, ("papyrus announcements lists delete daily --reason \"Not wanted\"",), positionals=(L,)),
+       "Remove a list, with a --reason. Its schedule entry goes at the next reconcile; what it already decided stays. An editor or an admin, a person or an agent acting for one.", ("papyrus announcements lists delete daily --reason \"Not wanted\"",), positionals=(L,)),
     _v("review show", "Control & Budget", "Show the announcement review policy.", "Show the publication's announcement review and each override, and what a channel, kind and list would get with --channel, --kind and --list.",
        ("papyrus announcements review show --channel x",)),
     _v("set-review", "Control & Budget", "Set the announcement review.",

@@ -50,7 +50,7 @@ Feature: Asking any command for help never runs it
     And nothing was touched
     When the operator runs "papyrus procedures set-rung --id rating --rung propose"
     Then the exit code is 2
-    And the error says "Missing --reason." and shows the usage line "papyrus procedures set-rung --id VALUE --rung VALUE --reason VALUE [--dir VALUE] [--core VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE] [--apply] [--scope VALUE]"
+    And the error says "Missing --reason." and shows the usage line "papyrus procedures set-rung --id VALUE --rung VALUE --reason VALUE [--dir VALUE] [--core VALUE] [--apply] [--scope VALUE]"
     And nothing was touched
     When the operator runs "papyrus reviews list-submissions --kind form_submission --status maybe"
     Then the exit code is 2

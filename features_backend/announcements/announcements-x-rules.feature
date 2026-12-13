@@ -124,13 +124,6 @@ Feature: X is one channel of an Announcement, and the channel's own rules decide
     When the owner turns the mode On without a budget
     Then the announcement settings are refused with "Enter a budget per X billing cycle before turning announcements on."
 
-  Scenario: A person must have reviewed the Story when the publication requires it
-    Given the site announces Articles rated 5 stars, in Dry run
-    And the publication wants a person's review of a Story before X announces it
-    When a 5-star Article is published
-    Then nothing is announced on X
-    And the reason is "story_not_reviewed"
-
   Scenario: A rung that prepares nothing makes no Delivery
     Given the site announces Articles rated 5 stars, in Dry run
     And the announce agent is at the rung "observe"
