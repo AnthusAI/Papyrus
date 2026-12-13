@@ -26,10 +26,17 @@
       "text": "2026-12-11 Ryan's decision 14 (epic PPY-8b3eb5): at the switch every Story published before it keeps a real page (not a redirect) at its old slug-only address, the same page with a canonical link to the id address; the set is frozen at the switch and never grows; later slug edits add none; a pre-switch Story's old page is rewritten on every publish; Stories first published after the switch get none; sitemaps and feeds list only the id address. Build (branch feat/PPY-36678a-pre-switch-slug-pages): PublicIdClaim.legacyPaths {language: page key}, written once by papyrus system content record-pre-switch-addresses (refused a second time, refused without claims), copied by each publish onto the published row's metadata, where the projector reads it and writes the same page bytes at the frozen key; verify-addresses checks each frozen address (200, same papyrus-source-version marker, canonical = id address). Switch order for MoM changes: release with this; backfill-public-id-claims; record-pre-switch-addresses (site still on slug, keep the --json); then the MoM switch PR, deploy, re-project --all; verify-addresses --pre-switch-file <json>.",
       "created_at": "2026-12-12T00:37:46.571754Z",
       "comment_type": "default"
+    },
+    {
+      "id": "43cfe44d-a9df-4aa7-b505-577ed5c4ed3a",
+      "author": "home",
+      "text": "Ryan 2026-12-13: the localizations (es, zh) also get redirect pages at their old slug addresses ('more than half of our traffic is from Chinese scraper bots'). Redirect pages are one-time static stubs in the site bucket (meta refresh + rel=canonical + plain link to the new id address), no code in Papyrus or the site; transition rule: no non-dry reconcile on MoM while they exist (reconcile treats them as orphan pages). Old-to-new list from record-pre-switch-addresses --dry-run --json.",
+      "created_at": "2026-12-13T15:38:12.030386Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-09T18:17:08.124650Z",
-  "updated_at": "2026-12-12T00:37:46.572025Z",
+  "updated_at": "2026-12-13T15:38:12.030905Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
