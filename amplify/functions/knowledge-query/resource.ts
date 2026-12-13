@@ -25,7 +25,7 @@ function installRequirements(outputDir: string): void {
     "python3",
     [
       "-m", "pip", "install", "-r", path.join(functionDirectory, "requirements.txt"), "-t", outputDir, "--no-cache-dir",
-      "--platform", "manylinux2014_aarch64", "--implementation", "cp", "--python-version", "3.12",
+      "--platform", "manylinux2014_aarch64", "--platform", "manylinux_2_28_aarch64", "--implementation", "cp", "--python-version", "3.12",
       "--only-binary=:all:", "--ignore-requires-python",
     ],
     { stdio: "inherit" },
