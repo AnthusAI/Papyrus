@@ -126,3 +126,25 @@ def test_the_write_door_holds_the_timers_its_environment_names_and_none_where_th
     timers = site_delivery_timers({**ENVIRONMENT, "PAPYRUS_GRAPHQL_ENDPOINT": ENDPOINT})
     assert isinstance(timers, DeliveryTimers) and timers._base["tenantId"] == "alpha" and timers._base["appsyncEndpoint"] == ENDPOINT
     assert site_delivery_timers({"PAPYRUS_GRAPHQL_ENDPOINT": ENDPOINT}) is None
+
+
+def test_a_half_finished_correction_is_finished_before_the_send_and_the_old_post_is_not_made_again():
+    from papyrus_content.announcements.attempts import Attempts
+    from papyrus_content.announcements.invariants import check
+
+    site = Site()
+    old = site.draft(approval="none")
+    site.deliveries.finish(old, "sent", by="worker", note="sent", now=DRAFTED)
+    site.backend.fail_next("update", "Delivery")
+    try:
+        site.deliveries.supersede(site.deliveries.get(old["id"]), Plan(channel="x", account_id="mom", approval="none", approval_policy="publication default", text=WORDS + " (corrected)"),
+                                  by="ellie", now=DRAFTED)
+    except RuntimeError:
+        pass   # the crash after the successor was created
+    attempts = Attempts(site.deliveries)
+    site.services.invariants = lambda announcement: check(site.deliveries, announcement, words_problem=attempts.words_refusal, now=RELEASE)
+    successor = next(row for row in site.deliveries.for_announcement("announcement-1") if row["generation"] == 2)
+    done = deliver_due_run(site.services, successor["id"], successor["dueAt"], now=RELEASE)
+    assert [found["kind"] for found in done["result"]["invariants"]["fixed"]] == ["finished_correction"], done
+    assert site.deliveries.get(old["id"])["state"] == "superseded" and site.deliveries.get(old["id"])["supersededBy"] == successor["id"]
+    assert [event["text"] for event in site.x.events.values()] in ([], [WORDS + " (corrected)"]), "only the corrected words may ever be posted"

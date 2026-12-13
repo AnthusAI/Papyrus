@@ -103,6 +103,7 @@ Fixing a post that went out, and taking back what can be taken back.
 - [A signed-in editor's correction goes through the write door](announcements-correct-signed-in.feature)
 - [A correction on X deletes the old post and records the cost](announcements-correction-deletes-old-post.feature)
 - [A correction is made only for a Delivery that went out](delivery-corrections-hardening.feature)
+- [Whenever the announce agent wakes for an Announcement, a correction a crash left half done is finished and what cannot be finished is on Today](delivery-invariants.feature)
 - [Withdrawing takes a Delivery back where it can be, and says who did](announcements-withdraw.feature)
 - [A signed-in editor's Delivery writes go through the write door](announcements-withdraw-signed-in.feature)
 - [A signed-in editor records a hand-made post through the write door](announcements-record-manual-signed-in.feature)

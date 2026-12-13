@@ -41,34 +41,42 @@ class DeliverServices:
     deliveries: Deliveries
     send_x: Sender | None = None
     send_email: Sender | None = None
+    #: The invariant check of one Announcement (``invariants.check``): a half-finished correction is finished before anything is sent.
+    invariants: Callable[[str], Any] | None = None
 
 
 def deliver_due_run(services: DeliverServices, delivery_id: str, due_at: str, *, now: str | None = None) -> dict[str, Any]:
     """The ``deliver_due`` procedure's one step for the wake of ``delivery_id`` at ``due_at``, with the outcome the runner records."""
     now = utc(now or now_iso())
     deliveries = services.deliveries
-    answer = follow_up_timers.check_wake(follow_up_timers.follow_up_key(OWNER, delivery_id, due_at), deliveries.get(delivery_id))
+    row = deliveries.get(delivery_id)
+    checked = None
+    if row is not None and services.invariants is not None:   # before anything else: a half-finished correction is finished, and a superseded Delivery leaves the due index
+        report = services.invariants(row["announcementId"])
+        checked = report.as_record()
+        row = deliveries.get(delivery_id) if report.fixed else row
+    answer = follow_up_timers.check_wake(follow_up_timers.follow_up_key(OWNER, delivery_id, due_at), row)
     if not answer["waiting"]:
-        return _ended(answer["reason"], "nothing", NOT_WAITING, delivery_id)
+        return _ended(answer["reason"], "nothing", NOT_WAITING, delivery_id, invariants=checked)
     lock = lock_at_time(deliveries, delivery_id, now=now, by=BY)
     if lock.action == WAITING_FOR_PERSON:
         return _ended(f"Delivery {delivery_id} reached its lock time with no approval: nothing is locked or sent, and a person is asked to look at it ({lock.reason}).",
-                      "asked", ASKED_REASON, delivery_id, lock=lock.action, flag=lock.flag)
+                      "asked", ASKED_REASON, delivery_id, lock=lock.action, flag=lock.flag, invariants=checked)
     handed = [*(services.send_x(now) if services.send_x else []), *(services.send_email(now) if services.send_email else [])]
     went = [row["id"] for row in handed if _handed_over(row, now)]
     lock_words = f"{lock.action}: {lock.reason}" if lock.reason else lock.action
     if went:
-        return _ended(f"Handed {len(went)} Delivery(ies) to their channel at {now}: {', '.join(went)} (the lock: {lock_words}).", "acted", SENT, delivery_id, lock=lock.action, sent=went)
+        return _ended(f"Handed {len(went)} Delivery(ies) to their channel at {now}: {', '.join(went)} (the lock: {lock_words}).", "acted", SENT, delivery_id, lock=lock.action, sent=went, invariants=checked)
     if lock.action in (LOCKED, APPROVED_AND_LOCKED):
         row = deliveries.get(delivery_id) or lock.row
         ok, why = deliveries.releasable(row, now)
         return _ended(f"Delivery {delivery_id} is locked with version {row.get('lockedVersion')}; it is not sent yet ({why or 'its channel did not take it'}).", "acted",
-                      LOCKED_REASON, delivery_id, lock=lock.action, releasable=ok)
+                      LOCKED_REASON, delivery_id, lock=lock.action, releasable=ok, invariants=checked)
     row = deliveries.get(delivery_id) or lock.row
     ok, why = deliveries.releasable(row, now)
     reason = (lock.action if lock.reason else NOT_RELEASABLE) if not ok else NOT_SENT
     words = why if not ok else "it may go, but its channel did not take it (announcements are not on, the account needs connecting, or the budget is not set)"
-    return _ended(f"Nothing was sent for Delivery {delivery_id}: {words}.", "nothing", reason, delivery_id, lock=lock.action, releasable=ok)
+    return _ended(f"Nothing was sent for Delivery {delivery_id}: {words}.", "nothing", reason, delivery_id, lock=lock.action, releasable=ok, invariants=checked)
 
 
 def _handed_over(row: Mapping[str, Any], now: str) -> bool:
@@ -78,6 +86,7 @@ def _handed_over(row: Mapping[str, Any], now: str) -> bool:
 
 
 def _ended(summary: str, outcome: str, reason: str, delivery_id: str, **result: Any) -> dict[str, Any]:
+    result = {name: value for name, value in result.items() if not (name == "invariants" and value is None)}   # a run with no invariant check wired says nothing about one
     return {"summary": summary, "result": {"deliveryId": delivery_id, **result}, "run_outcome": outcome, "run_outcome_reason": reason}
 
 
@@ -100,7 +109,9 @@ def default_services(environ: Mapping[str, str]) -> DeliverServices:
         return ListSettingsStore(SiteStore(boto3.client("s3"), bucket, SiteCatalogue(client))).read(tenant).document["lists"]
 
     send_x, send_email = deliver_steps(client, environ, deliveries, Announcements(client, deliveries), lists=lists)
-    return DeliverServices(deliveries=deliveries, send_x=send_x, send_email=send_email)
+    from papyrus_content.list_cadence.story_wake import invariant_check
+
+    return DeliverServices(deliveries=deliveries, send_x=send_x, send_email=send_email, invariants=invariant_check(client, deliveries))
 
 
 def deliver_due(delivery_id: str, due_at: str, environ: Mapping[str, str] | None = None, services: DeliverServices | None = None, now: str | None = None) -> dict[str, Any]:

@@ -151,6 +151,10 @@ A Delivery under `soft` review posts by itself at its time with nobody looking; 
 - **Overdue.** A Delivery whose time passed with no run (a lost wake, a paused site) is Overdue in the list and on Today, and its wake re-sent with its own key (`overdue.recover`, `DeliveryTimers.wake_request`) starts the same `deliver_due` run.
 - **Specs:** `features_backend/announcements/delivery-scheduled-send.feature` (through the runner); `deliver_due_test.py`.
 
+## Invariant checks on a wake (PPY-9922b2)
+
+A correction is three ordered conditional writes that a retry finishes (`Deliveries.supersede`), so a crash can leave a half-finished one. Whenever the announce agent wakes for an Announcement, and when a Delivery's timer fires (`deliver_due`), `announcements/invariants.py` reads that Announcement's Deliveries (one index read) before anything is sent and puts right what it can: a successor whose predecessor is not marked superseded is finished (the old Delivery is marked superseded and points forward, so no second post is made); a superseded Delivery still in the due index leaves it; a missing `supersedes` relation is written. What a wake cannot finish is flagged, one flag for each problem and found again by its id, which Today lists under Needs attention with the Delivery ids in its words: two generations of one channel and account that are both live with no correction between them, a correction that names a Delivery that is not there or that another correction already replaced, and a Delivery whose words file is missing or does not match its hash. The attempt guard is unchanged: an attempt never opens on a lower generation or on words that do not match. The run's result lists what the check found (`invariants`) and its writes list each fix. Spec: `features_backend/announcements/delivery-invariants.feature`.
+
 ## Reads: every one is an index or a get
 
 | Read | Index |
