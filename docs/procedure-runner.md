@@ -99,10 +99,19 @@ For each request, the runner does these steps:
      write through the gate while it works (the rating agent writes a rating only at a rung that allows it) builds its `GateRun` from that, so the gate it asks
      is the one gate over the one policy the run was decided under, and no rung is written into a procedure. A person's own run has no such entry, and a
      procedure that needs one refuses to run without it.
+   * **An agent's run starts from the standard context** (PPY-dd0653; `agent_context.py`). After the policy and the spend checks and before anything is run, one loader
+     builds the pack of the `agent` profile (see [context packs](newsroom-context-packs.md#the-standard-pack-every-agent-starts-from)) for the section of the Story the wake names
+     (the publication, when the work sits in no section), lays the agent's rules (the registered definition's must-never lines, then its instructions) and then the site's
+     added instructions (the `agent-additions` document) after them, and writes the result to `agent-context.json` in the run's working directory; the child's environment
+     names it in `PAPYRUS_AGENT_CONTEXT`. The run's record keeps, under `context` in the output, the hash of what was given and the name, version and content hash of every
+     guideline and instruction document it read (no text). A definition that is not registered on the automation, or a context that cannot be read, fails the run with the
+     reason `context_unreadable` and runs nothing; a site's `agent-additions` that names a base rule fails it with `base_rule_removed`. Spec:
+     `features_backend/agents/agent-context-load.feature`.
    The runner's role gains `s3:GetObject` on `tenants/*/site/agents/*` (the policy bodies). **Before enforcement reaches a site**, adopt
    its automations and write their policy lines: see [releasing](releasing.md#enforcing-the-agent-policy-on-a-site).
-8. When the request came from a trigger, it names the run on the trigger's row in the monitoring table as soon
-   as the run exists (status `running`, `runId`) and records the outcome (status, outcome, reason, error) there when it ends.
+8. When the request came from a trigger, it writes the run's id (`runId`) on the trigger's row in the monitoring table as soon as the run record exists, so a run
+   that dies before the policy gate still leaves a row that names it (PPY-789531). The row moves to `running` once the policy gate lets the run begin, and the
+   outcome (status, outcome, reason, error) is recorded there when it ends.
 
 The runner signs its AppSync calls with its own role. The procedure tools in the child process do the
 same (`PAPYRUS_GRAPHQL_AUTH=iam`). The OpenAI key comes from the publication's Amplify secret in SSM. For a run a change feed starts (the Item change feed, `change-feeds`), the wake names the parameter: the site's `agents.openAiKeyParameter`, put on the feeds as `PAPYRUS_OPENAI_KEY_PARAMETER` ([releasing](releasing.md#the-agents-model-key-the-parameter-a-site-names-ppy-8a374e-ppy-6af46b)). The runner's role may read only the parameters its template names (`AgentModelKeyParameters`); with none named the run has no key and fails closed.

@@ -104,6 +104,14 @@ How to read what follows:
 - A picture you add without a person looking at it is marked as not reviewed. Never say a person approved a picture.
 """
 
+AGENT_ROLE = """You are an always-on agent at this publication. A person decided how far you may go, and you work inside that. You never publish unless your rung allows it, and you never do what your rules say you must never do.
+
+How to read what follows:
+- The rules for your job come first and are the base: the site's own instructions are added after them and never replace one.
+- What follows is the publication's standing memory: its writing and image guidelines, its channel rules, the core concepts of the section you work in, and what the section and the publication have recently published and accepted.
+- The wake says which record changed. Read that record as it is now, not as the wake describes it.
+"""
+
 #: What every agent on a Story reads about it, what every agent in a section reads about that section, and what it reads about the publication beyond.
 STORY_BLOCK = ("assignment", "story", "process", "audience_lenses", "story_references", "related_references", "story_conversation", "prior_research")
 SECTION_CONCEPT_LAYERS = ("section_concepts", "concept_references")
@@ -118,6 +126,10 @@ PROFILES: dict[str, dict[str, Any]] = {
     "copywriter": {"role": COPYWRITER_ROLE, "needsStory": True, "sheds": ("section_concepts", "story_references", "story_conversation", "prior_research"),
                    "layers": ("writing_guidelines", "editorial_policies", "byline", *STORY_BLOCK, "voice_examples", *SECTION_BLOCK, *PUBLICATION_BLOCK)},
     "editor": {"role": EDITOR_ROLE, "needsStory": False, "sheds": ("section_concepts", "story_references", "story_conversation", "prior_research"), "layers": ("writing_guidelines", "visual_style", *STORY_BLOCK, "desk_in_progress", *SECTION_BLOCK, *PUBLICATION_BLOCK)},
+    #: The standing memory of every always-on agent (``agent_context.py``, PPY-dd0653): the guidelines that apply, then the section's concepts and what was recently published and accepted. It is for a
+    #: section, or for the publication when the agent's work sits in no section; the same pack for every agent of one scope.
+    "agent": {"role": AGENT_ROLE, "needsStory": False, "publicationWide": True,
+              "layers": ("writing_guidelines", "visual_style", "channel_guidelines", *SECTION_BLOCK, *PUBLICATION_BLOCK)},
     "illustrator": {"role": ILLUSTRATOR_ROLE, "needsStory": True, "sheds": ("story_references", "story_conversation"),
                     "layers": ("visual_style", "assignment", "story", "process", "story_references", "story_conversation")},
 }
@@ -242,6 +254,8 @@ class Situation:
         return usable
 
     def _resolve_section(self) -> dict[str, Any] | None:
+        if self.story is None and not self.requested_section:   # a standing agent's pack (``publicationWide``) for work that sits in no section
+            return None
         if self.story is None:
             section = find_section(self.store, self.requested_section)
             if section is None:
@@ -715,7 +729,7 @@ def build_context_pack(store: Any, *, profile: str, assignment: Any = None, stor
     if max_characters < 0:
         raise ValueError("The context budget must be nonnegative.")
     definition = PROFILES[profile]
-    if bool(story_lineage_id) == bool(section_id):
+    if bool(story_lineage_id) == bool(section_id) and not (definition.get("publicationWide") and not story_lineage_id):
         raise ValueError("A context pack is for a Story or for a section: give one of them.")
     if definition["needsStory"] and not story_lineage_id:
         raise ValueError(f"The {profile} works on a Story: a section alone is not enough.")
@@ -912,6 +926,19 @@ def writing_guidelines_layer(situation: Situation) -> tuple[list[Entry], str | N
                    contentHash=reference["contentHash"], **layer_sources(resolved))], None
 
 
+def channel_guidelines_layer(situation: Situation) -> tuple[list[Entry], str | None]:
+    """The site's rules for its channels (the announcement voice): what an agent that drafts or sends for a channel is held to. None saved is no layer, and nothing is invented."""
+    from .guidelines.announcement import announcement_rules, announcement_text
+
+    rules = announcement_rules(situation.store, guidelines_store(situation.store))
+    text = announcement_text(rules["document"])
+    if not text or not rules["reference"]:
+        return [], "the site has saved no channel guidelines"
+    reference = rules["reference"]
+    return [_entry("channel_guidelines", str(reference.get("itemId") or "announcement"), text, slug=reference["slug"], versionNumber=reference["versionNumber"],
+                   contentHash=reference["contentHash"])], None
+
+
 def voice_layer(situation: Situation) -> tuple[Iterable[Entry], str | None]:
     return voice_entries(situation), "nothing is published yet, so there is no example of the publication's voice"
 
@@ -1094,6 +1121,7 @@ LAYERS: dict[str, Layer] = {
     "editorial_policies": Layer("The site's editorial policies", True, editorial_policies_layer),
     "byline": Layer("Who the story may be credited to", True, byline_layer),
     "visual_style": Layer("The publication's image style and image types", True, visual_style_layer),
+    "channel_guidelines": Layer("The publication's rules for its channels", True, channel_guidelines_layer),
     "assignment": Layer("The editor's assignment", True, assignment_layer),
     "story": Layer("The Story", True, story_layer, needs_story=True),
     "process": Layer("Where the Story is in the newsroom's procedure", True, process_layer, needs_story=True),

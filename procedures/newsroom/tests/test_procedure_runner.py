@@ -46,11 +46,11 @@ SITE_POLICY = {"tenantId": "distinctive", "siteBucket": "distinctive-storage-buc
 # --- monitor triggers --------------------------------------------------------------------------------
 
 class TriggerTable(FakeTable):
-    def update_item(self, Key, UpdateExpression, ExpressionAttributeNames, ExpressionAttributeValues, **_):
+    def update_item(self, Key, UpdateExpression, ExpressionAttributeValues, ExpressionAttributeNames=None, **_):
         item = self.items[(Key["pk"], Key["sk"])]
         for assignment in UpdateExpression.removeprefix("SET ").split(", "):
             name, value = assignment.split(" = ")
-            item[ExpressionAttributeNames.get(name, name)] = ExpressionAttributeValues[value]
+            item[(ExpressionAttributeNames or {}).get(name, name)] = ExpressionAttributeValues[value]
 
 
 def triggered_table(**publication):
@@ -324,6 +324,36 @@ def test_record_trigger_run_marks_the_row_running_with_the_run_id():
     assert row["status"] == "running" and row["runId"] == "run-7" and row["runStartedAt"].endswith("Z")
     pr.record_trigger_run(None, {"pk": "p", "sk": "s"}, "run-8")           # no table: nothing to do
     pr.record_trigger_run(table, None, "run-8")                            # no trigger: nothing to do
+
+
+def test_name_trigger_run_sets_only_the_run_id_and_leaves_the_status_alone():
+    table = TriggerTable()
+    table.put_item({"pk": "MONITOR#ttab", "sk": "TRIGGER#a", "status": "started"})
+    pr.name_trigger_run(table, {"pk": "MONITOR#ttab", "sk": "TRIGGER#a"}, "run-3")
+    assert table.items[("MONITOR#ttab", "TRIGGER#a")] == {"pk": "MONITOR#ttab", "sk": "TRIGGER#a", "status": "started", "runId": "run-3"}
+    pr.name_trigger_run(None, {"pk": "p", "sk": "s"}, "run-4")             # no table: nothing to do
+    pr.name_trigger_run(table, None, "run-4")                              # no trigger: nothing to do
+
+
+def test_the_row_names_its_run_as_soon_as_the_record_exists_even_when_the_run_dies_before_the_policy_gate(tmp_path):
+    named = []
+
+    class Dies:
+        def decide(self, request):
+            assert named == ["run-1"], "the row was named before the policy gate was asked"
+            raise RuntimeError("the worker died")
+
+    with pytest.raises(RuntimeError, match="died"):
+        pr.run_procedure_request({**REQUEST}, policy=Dies(), client=NewsroomClient(), execute=None, seconds_available=900, environment={}, workroot=tmp_path,
+                                 run_recorded=named.append)
+    assert named == ["run-1"]
+
+
+def test_a_row_that_cannot_be_named_does_not_stop_the_run(tmp_path):
+    def failing(run_id):
+        raise RuntimeError("AccessDenied")
+    result, _, _ = run_with({}, {"success": True, "output": {}}, run_recorded=failing, tmp_path=tmp_path)
+    assert result["runStatus"] == "completed"
 
 
 def test_the_automation_id_in_the_request_survives_validation():

@@ -87,6 +87,10 @@ export function systemReadSettings(input: SystemReadInput & { region: string; ac
   if (input.siteBucketArn !== "" && input.siteBucketName !== "") {
     environment.PAPYRUS_SITE_BUCKET = input.siteBucketName;
     statements.push({ actions: ["s3:GetObject"], resources: [`${input.siteBucketArn}/*/metadata/catalog.json`] });
+    // The site's agent policy document, which `procedures runbook show` and `procedures pauses list` read (PPY-7b05f7): only the bodies of the `agents` site document
+    // (`tenants/<tenant>/site/agents/<version>.json`), of this site's tenant when it has one, and of the call's tenant on a shared stack (the code reads only the call's own).
+    // The catalogue rows are read with the caller's own token, which only an admin holds, before any body is read.
+    statements.push({ actions: ["s3:GetObject"], resources: [`${input.siteBucketArn}/tenants/${tenant !== "" ? tenant : "*"}/site/agents/*`] });
   }
   environment.PAPYRUS_SITE_CONFIG = siteConfigJson(input.siteConfig);
   return { environment, statements };
