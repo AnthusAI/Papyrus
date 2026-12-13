@@ -82,6 +82,11 @@ def _read_vectors(read: Callable[[list[str]], Sequence[Mapping[str, Any]]], line
     return found
 
 
+def stored_vectors(read: Callable[[list[str]], Sequence[Mapping[str, Any]]], lineage_ids: Sequence[str]) -> dict[str, list[float]]:
+    """``{reference lineage id: summary vector}`` for the References that have one stored (read by key, 100 to a request); the rest are absent."""
+    return _read_vectors(read, lineage_ids)
+
+
 def cluster_geometry(analysis: Mapping[str, Any], read: Callable[[list[str]], Sequence[Mapping[str, Any]]]) -> list[dict[str, Any]]:
     """Each topic with its centre and extent, from its members' stored summary vectors (read once; a member with no vector is left out of the geometry)."""
     members = [member["lineageId"] for topic in analysis["topics"] for member in topic["members"] if member.get("lineageId")]

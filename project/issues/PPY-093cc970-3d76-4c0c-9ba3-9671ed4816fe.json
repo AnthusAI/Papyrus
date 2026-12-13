@@ -1,0 +1,20 @@
+{
+  "id": "PPY-093cc970-3d76-4c0c-9ba3-9671ed4816fe",
+  "title": "summarize-corpus aborts on a Reference without text; 693 accepted and 739 pending References have no summary vector",
+  "description": "summarize-corpus crashed on the first Reference without text (exit 0) and its dry run took 20 minutes (a per-Reference metadata read, and a listing of the whole corpus). Fix: skip with reason, count, exit non-zero on failure; read accepted by index. Also fill the summary vectors on Machines on Machines (Ryan 12-13).",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T11:14:39.475645Z",
+  "updated_at": "2026-12-13T11:14:39.475718Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

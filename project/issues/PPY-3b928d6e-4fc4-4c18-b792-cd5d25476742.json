@@ -3,7 +3,7 @@
   "title": "The daily summary list",
   "description": "A `daily` list for a site, first on Machines on Machines: each day at the list's time the assembler fills the day's slots from items that qualified since the last sent summary (three stars or better, reviewed sources where the list requires it), best first, in a Delivery-only working document. The rung decides the rest: at `publish_soft` it locks and sends at the send time unless a person stops or edits it; at `prepare` a person releases it. Uses the same assembly, lock, attempt and fan-out as the weekly issue.\n\n**Acceptance criteria**\n- A day with items produces one summary to the daily family's members.\n- A day with none sends nothing.\n- The same code path as the weekly issue, different list data.\n- Every behaviour change ships with narrative Gherkin specs (below).\n\n**Gherkin features needed**\n- daily-summary.feature: items since the last summary appear once, best first; an item already in a sent summary is not repeated; soft review silence sends at the send time; a stop holds it.\n\n**Infrastructure as code touched:** None beyond N1.\n\n**Part of:** Newsletters and subscriptions: weekly, daily and every new item. Slice code N5 in `docs/design/always-on-agents-architecture.md` (section 12).\n**Standing rules:** no fallbacks, no workarounds, no interim systems, no arbitrary caps; no text in DynamoDB; indexes over scans; no AppSync subscriptions; nothing created by hand in AWS; no real email addresses in specs or fixtures; status shown as words and marks, never colour alone.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -29,10 +29,23 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "62e507e1-ffff-4d1a-98ac-d3966d2a0f05",
+      "author": "home",
+      "text": "Evidence: the daily cadence already runs through the weekly machinery (list_cadence.assembler fills any periodic list whose working document is the Delivery; announce.announce_period keys it roundup:<list>:<local date>; Deliveries.releasable decides soft and hard review). Nothing in the code needed to change. features_backend/announcements/daily-summary.feature (8 scenarios) now proves the acceptance criteria against the real records: one summary a day best rated first; made once; an already-sent Story not repeated; an empty day makes nothing and says why; soft review goes at the send time; a stop holds it and its Stories wait for the next day; prepare needs a person's approval; no issue Story or archive page. The assembler steps were generalised so one set serves weekly and daily. Not done here: turning the Machines on Machines daily list on is a production settings write and waits for a dry run and Ryan's go.",
+      "created_at": "2026-12-12T12:57:24.345094Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-16T22:43:17.704743Z",
-  "updated_at": "2026-11-16T22:43:50.258219Z",
-  "closed_at": null,
+  "updated_at": "2026-12-12T12:57:24.489429Z",
+  "closed_at": "2026-12-12T12:57:24.489065Z",
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude Code"
+  },
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {

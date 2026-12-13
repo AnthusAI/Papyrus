@@ -13,7 +13,8 @@ Feature: The editorial checklist of a Story
     Given an empty newsroom
     When I run "stories create" with "--title Brand-new-Story"
     Then the procedure command succeeded
-    And the Story has 15 checklist items
+    And the Story has 16 checklist items
+    And the checklist item "coverage" is "open"
     And the checklist item "choose" is "open"
     And the checklist item "fact_check" is "open"
     And the checklist item "review_people" is "open"
@@ -21,7 +22,7 @@ Feature: The editorial checklist of a Story
     And the checklist item "review_search" is "open"
     And the checklist item "review_social" is "open"
     And the checklist item "publish" is "open"
-    And every checklist item records template version 7
+    And every checklist item records template version 8
 
   Scenario: Steps that are off or not built have no item
     Given an empty newsroom

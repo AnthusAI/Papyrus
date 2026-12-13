@@ -10,9 +10,17 @@
   "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c78442e0-69e7-4101-9603-420536de7a60",
+      "author": "home",
+      "text": "Implemented in PR 2704 (branch feat/coverage-check): papyrus stories coverage (src/papyrus_content/mcp_coverage.py, story_coverage.py, search_document/related.py), registered in the shared command registry so the CLI and the hosted papyrus tool both get it. Keyword (rarity-weighted over the search document), shared References (Story-Reference links) and topic cluster (stored cluster context, topic_context.place) sources, each checked or NOT CHECKED with its error. Free text has no stored summary vector and nothing is embedded here, so its topic source is NOT CHECKED with that reason. Specs: features_backend/stories/existing-coverage-lookup.feature. Docs: docs/story-coverage.md. Not merged; needs an engine release and a site deploy for the hosted tools.",
+      "created_at": "2026-12-13T11:36:03.906818Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T10:49:16.644163Z",
-  "updated_at": "2026-12-13T10:49:16.644193Z",
+  "updated_at": "2026-12-13T11:36:03.907257Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

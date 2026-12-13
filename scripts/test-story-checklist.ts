@@ -217,7 +217,7 @@ test("a stored Illustration step is shown like any other, and counts in the prog
   assert.ok(illustration, "the panel has an Illustration step");
   assert.equal(illustration.title, "Illustrate");
   assert.equal(illustration.state, "open");
-  assert.equal(steps.length, PREVIEW_CHECKLIST_TEMPLATE.length, "the denominator includes it");
+  assert.equal(steps.length, PREVIEW_CHECKLIST_TEMPLATE.length - 1, "the denominator includes it (a Story past the idea stage has no coverage item)");
 });
 
 test("a stored Rated step is shown like any other, named by the command that rates the Story", () => {
