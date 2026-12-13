@@ -11,7 +11,8 @@ DEFAULT_TIKTOKEN_ENCODING = "o200k_base"
 class TokenCounter:
     """Token counter backed by tiktoken, so context budgets track model-token behavior.
 
-    tiktoken is a declared dependency. When it cannot be imported or the encoding cannot be loaded, the query fails with that error;
+    tiktoken is a declared dependency, and the Lambda carries the encoding file in `tiktoken_cache/` (`TIKTOKEN_CACHE_DIR` points there), so nothing is
+    downloaded at run time. When it cannot be imported or the encoding cannot be loaded, the query fails with that error;
     there is no approximate count to fall back on.
     """
 

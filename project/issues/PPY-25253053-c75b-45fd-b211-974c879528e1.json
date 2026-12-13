@@ -10,9 +10,17 @@
   "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "daafb943-d9bf-48d8-8b53-bd836a3187f8",
+      "author": "home",
+      "text": "Fix: requirements.txt now pins tiktoken (package, checkout and Docker bundles install it); the o200k_base encoding is vendored in src/papyrus_knowledge_query/tiktoken_cache and the function sets TIKTOKEN_CACHE_DIR to it, so nothing downloads at cold start. Tests: src/papyrus_knowledge_query/bundle_test.py and features_backend/knowledge/knowledge-query-bundle-tiktoken.feature. Live after each site's backend deploy.",
+      "created_at": "2026-12-13T10:51:46.562374Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T10:49:16.458615Z",
-  "updated_at": "2026-12-13T10:49:16.458645Z",
+  "updated_at": "2026-12-13T10:51:46.562629Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
