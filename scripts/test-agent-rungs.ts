@@ -53,6 +53,16 @@ async function main() {
   assert.deepEqual(options, ["off", "observe", "propose"]);
   assert.match(html, /data-agent-rung-save/);
 
+  // The runbook the function sends with each agent is shown under the control, section by section, in the words the function wrote.
+  const runbook = { agent: "rate", responsibility: "rate", rung: "observe", paused: false, running: true,
+    sections: [{ key: "pause", title: "How to pause it", lines: ["Pause this agent only: papyrus procedures pause --agent rate --reason TEXT."] },
+               { key: "unknown", title: "What Outcome unknown means for it, and how to settle one", lines: ["It is safe to repeat: every write it makes is keyed."] }] };
+  const withRunbook = renderToStaticMarkup(createElement(RungControl, { responsibility: "rate", handlers: { ...handlers, rungs: { state: "loaded", agents: [{ ...board.agents[0], runbook }] } } }));
+  assert.match(withRunbook, /<details data-agent-runbook="rate">/);
+  assert.match(text(withRunbook), /Runbook for rate How to pause it Pause this agent only: papyrus procedures pause --agent rate --reason TEXT\. What Outcome unknown means for it, and how to settle one It is safe to repeat/);
+  assert.match(withRunbook, /data-agent-runbook-section="pause"/);
+  assert.doesNotMatch(html, /data-agent-runbook/, "an agent whose function sent no runbook shows none");
+
   // Not loaded, forbidden, or an agent the site did not register: words, and nothing to press.
   const loading = renderToStaticMarkup(createElement(RungControl, { responsibility: "rate", handlers: { ...handlers, rungs: null } }));
   assert.match(loading, /data-agent-rung-state="loading"/);

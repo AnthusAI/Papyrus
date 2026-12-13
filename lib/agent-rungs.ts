@@ -5,7 +5,11 @@
  */
 import { AGENT_POLICY_CHANGE } from "./announcement-review-client";
 
-export type RungAgent = { id: string; responsibility: string; rung: string; ceiling: string; choices: string[]; overrides: number };
+/** One section of an agent's runbook (src/papyrus_content/agent_runbook.py): a title and the lines under it, in words and marks. */
+export type RunbookSection = { key: string; title: string; lines: string[] };
+/** The agent's runbook, generated from its definition, the site's agent policy and the operation table. Absent when the site's agent-policy function predates it. */
+export type Runbook = { agent: string; responsibility: string; rung: string; paused: boolean; running: boolean; sections: RunbookSection[] };
+export type RungAgent = { id: string; responsibility: string; rung: string; ceiling: string; choices: string[]; overrides: number; runbook?: Runbook };
 export type RungBoard = { policyVersion: number; agents: RungAgent[] };
 export type RungChange = {
   id: string;

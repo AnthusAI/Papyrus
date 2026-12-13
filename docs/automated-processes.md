@@ -26,6 +26,137 @@ A process that cannot fill a line says so in that line.
 
 ## Inventory
 
+The inventory has two parts. The **agents** are generated: every agent definition in `src/papyrus_content/agent_definitions/core/` states the 11 lines in its file, and this page shows them as they are (PPY-7b05f7). Each agent also has a generated runbook, `papyrus procedures runbook AGENT`, and the newsroom's agent page shows the same one. The processes numbered 1 to 12 below are **not yet agents**: they are written by hand from the code, until each becomes a definition (the epic PPY-11b33b) and moves into the generated part.
+
+### Agents (generated)
+
+<!-- generated:agent-inventory -->
+
+5 agent definitions, from `src/papyrus_content/agent_definitions/core/`. Each states the 11 lines of the template. Do not edit this block by hand: `python3 scripts/generate_agent_inventory.py` rewrites it, and a test fails when it differs from the definitions.
+
+| Agent | Responsibility | Procedure | Wakes | Paid | Safe to repeat | Highest rung it uses |
+| --- | --- | --- | --- | --- | --- | --- |
+| announce | announce | announce_story | Item stage entered; Item rated; Delivery approved | no | yes | draft |
+| assembler | newsletter | assemble_issue | Item stage entered; Item rated; Item stage entered | yes | yes | draft |
+| rate | rate | rate_items | Item stage entered; Reference accepted; timer 30 3 * * * America/New_York | yes | yes | propose |
+| section | section | assign_section | Reference accepted | yes | yes | publish_soft |
+| translate | translate | story.localize | dispatcher localization | yes | yes | draft |
+
+#### announce
+
+- **Trigger.** A Story's page goes live (its Item record enters the published stage) or a published Story's rating is set, changed or cleared, both from the Item change feed; or a person approves a version of a Delivery, from the Delivery change feed, and then the run only sends what is due. All arrive through the site's wake queue; nothing a publish does calls this agent, so a missed call cannot lose one.
+- **Inputs.** The Story as it is now, re-read at the start of the run (its published copy, its rating, its section, type and tags, and whether a person reviewed its source), the site's list settings, and the site policy's rung for each list. The wake says only which of the two things happened.
+- **The decision.** For every every-item list, whether the Story qualifies now (the list's rule and a person's rating of at least three stars) and at which rung the site lets the agent go; and whether the Story qualifies on X (the site's X rules and bar, the same floors, a connected account and the rung). A Story that qualifies on at least one channel gets one Announcement, keyed story-published:<Story>, with one email Delivery for all of the lists that carry it and an X Delivery; a channel that qualifies later, a rating that reached the X bar, adds its Delivery to that Announcement. A Story that qualifies on none gets nothing. An X draft that fails a check is a blocked Delivery with one review request, and is drafted again only when the Story or the guidelines change.
+- **May write.**
+  - The run record, which at observe lists what it would announce and why
+  - One Announcement for a Story, with its email Delivery and its X Delivery, only at the rung prepare or above, and only once for each Story and channel however many wakes arrive
+  - One review request for an X draft that failed a check
+- **Must never.**
+  - Announce a Story whose page is not live now, or one rated under three stars
+  - Make a second Announcement or a second Delivery for a Story that already has one
+  - Assign a rating, or treat a prediction as a rating
+  - Send a message; a Delivery goes only through its own approval and attempt
+  - Decide from what the wake says instead of from what the records say now
+- **Seen and reversed.** On the Story (where it was announced), in the Announcements list and on Today. A person may edit or stop a Delivery that has not gone, according to its approval, and may withdraw the Announcement.
+- **Records.** One run record per wake, with the policy version and rung it ran under, the Story, what changed and what was decided for each list. A wake that finds the Story already announced says so and writes nothing.
+- **Fails.** Closed. A run that cannot read the Story or the settings makes nothing and ends failed, and the same wake runs again; the Story's once-only key keeps the retry from making a second Announcement.
+- **Cost and bound.** No model call in the decision about an email list. One read of the Story, one of the list settings and, when something qualifies, the writes of one Announcement and its Deliveries. The X draft is one model call, made once for a Story when X first qualifies (and once more only when a blocked draft's Story or guidelines changed); with X off, or below the rung that prepares, there is none.
+- **Measured.** How many Announcements a person stops or edits before they go, and how often a rating change is what made a Story eligible. The measure is a later task and has no spec yet.
+- **Gherkin.** announce-durable-triggers.feature; announce-agent-definition.feature; item-change-feed.feature
+
+#### assembler
+
+- **Trigger.** A Story's page goes live (its Item record enters the published stage) a published Story's rating is set, changed or cleared, or a Story is retired (its Item record enters the retired stage), all from the Item change feed, through the site's wake queue and after the site's quiet window. Every such wake of the agent waits on ONE timer, whichever Story it is about, so ten Stories that qualify in a minute are one run. Nothing a publish does calls this agent.
+- **Inputs.** The site's list settings; for each periodic list whose working document is the Delivery, the list's last sent issue and the Stories that qualified since it (the published head rows newest first, by the site's head stage index, read until a row older than that issue), each as it is when the run starts; the coming issue's Delivery, its slots, pins and removed-Story records; the site policy's rung for the newsletter responsibility. The wake says only that a Story changed; the run decides from what the records say now.
+- **The decision.** For each such list, the coming issue is the one for the list's next send time. A Story the list carries (its rule, a person's rating of at least three stars, a reviewed source where the list requires it) and the issue does not already hold, did not drop, and did not repeat from the last issue, is added as one slot, best rated first, with its blurb (the Story's title as a link to its own page, its dek and its first paragraph). A slot an editor rewrote, swapped in or pinned is never changed, and a Story an editor removed is never added back. A slot whose Story is now rated under three stars, or was retired, leaves, even a pinned one. A list whose working document is an issue Story on the board is named and left alone.
+- **May write.**
+  - The run record, which at observe lists the slots it would add, with each Story it left out and why
+  - The coming issue's Announcement and its empty email draft, once for each list and period (the once-only key roundup:<list>:<period>), only at the rung prepare or above
+  - One new version of the coming issue's Delivery for each run, naming the version it replaced, only at the rung prepare or above and only while the Delivery can be edited
+- **Must never.**
+  - Change or remove a slot a person rewrote, swapped in or pinned, or add back a Story an editor removed
+  - Put a Story rated under three stars in an issue
+  - Write a link into a blurb that is neither the Story's own page nor in the Story
+  - Approve, lock, release or send an issue; the lock time and the approval are a person's and the policy's
+  - Overwrite a version a person saved after the run read the Delivery; a save that finds a newer version is dropped and says so
+- **Seen and reversed.** In the Announcements list and on the issue's own editor, where each slot shows who owns it, whether it is pinned and which Stories were removed; the run record names each Story it added, left out or took out. An editor drops, rewrites, swaps, reorders or pins any slot, and each is the next version of the Delivery, so the version before it is kept.
+- **Records.** One run record per wake, with the policy version and rung it ran under, and for each list the issue, the Stories added, the Stories left out with the reason, and the slots taken out.
+- **Fails.** Closed. A run that cannot read the lists, the Stories or the Delivery writes nothing and ends failed, and the same wake runs again; the once-only key of the issue and the check of each Story already in a slot keep a retry from adding anything twice.
+- **Cost and bound.** No model call. One read of the list settings, one read of the head stage index (newest first, stopping at the last sent issue), one read of each Story that qualified, and for each list one Delivery version. No count limits the Stories read, and the read ends at the last sent issue.
+- **Measured.** How many slots a person rewrites, swaps or drops before the issue goes, and how many a person pins. The measure is a later task and has no spec yet.
+- **Gherkin.** newsletter-assembler-agent.feature; newsletter-assembly.feature; coalescing-window.feature
+
+#### rate
+
+- **Trigger.** Once a day by its schedule; when a Story's page goes live (its Item record enters the published stage, from the Item change feed, after the site's quiet window); and when a Reference is accepted (from the Reference change feed). All arrive through the site's wake queue; nothing a publish or an acceptance does calls this agent.
+- **Inputs.** On its schedule, the published Stories that have no rating, read newest first from the site's head stage index one page at a time. On a Story's wake, that one Story as it is when the run starts. On a Reference's wake, the Stories whose sources name that Reference (the Story's uses_evidence links, read by the relation index), each as it is when the run starts; a suggestion sits beside a Story's rating, so the Reference itself is given none. Always the site's writing guidelines. The wake says only which Story or Reference it is about; the run re-reads each Story and decides from what it finds.
+- **The decision.** For each published, unrated Story with no suggestion yet (a Story a person rated before the run, or one with a suggestion waiting, is skipped and listed), three stars (the default), four stars (clearly better than the usual item), or a five-star candidate. Every answer is a suggestion for a person; none is ever a rating.
+- **May write.**
+  - The run record, which lists each Story it looked at, the stars it suggested and why
+  - A suggestion of three or four stars, or five for a five-star candidate, beside the rating of a Story nobody has rated, only at a rung that allows suggestions (propose)
+  - One soft review per day, "N ratings suggested, M five-star candidates", linking each Story, only at a rung that allows suggestions; a wake later that day adds its Story to that review instead of raising another
+- **Must never.**
+  - Assign five stars, or write any rating; a rating is a person's alone
+  - Suggest anything but three, four, or five as a candidate
+  - Change or replace a rating a person gave, or suggest stars for a Story a person rated
+  - Publish, unpublish, accept or reject a Story or a Reference
+  - Write a suggestion or raise a review at a rung that does not allow it; at observe it writes nothing but its run record
+- **Seen and reversed.** Beside each Story's rating in its editor, on the day's one soft review, and in the run record, which lists every Story with the stars and the reason. A person confirms a suggestion (it becomes their rating), rates other stars, or ignores it.
+- **Records.** One run record per wake, with the policy version and rung it ran under, what woke it, the items it looked at, the Stories it skipped and why, and what it decided for each.
+- **Fails.** Closed. A failed run rates nothing and ends failed; a run that finds nothing unrated (on a wake, a Story already rated, already suggested, not published now or a translation) ends nothing with the reason nothing_unrated.
+- **Cost and bound.** One call to the bulk-tier model for each unrated Story the run reads (one on a Story's wake; one for each unrated Story based on the Reference on a Reference's wake), inside the site's monthly budget ($10 when the site sets none). No limit on the number of Stories; the run's own deadline ends the reading, and the run says so.
+- **Measured.** How often a person confirms a suggestion and how often they change it, and in which direction. The measure is a later task and has no spec yet.
+- **Gherkin.** rating-agent-definition.feature; rating-agent.feature; rating-suggestions.feature; rating-suggestion-triggers.feature
+
+#### section
+
+- **Trigger.** A Reference is accepted, by a person, by the automatic accept or by an agent (the Reference change feed's accepted, through the site's wake queue). The same definition runs on every site; nothing else wakes it, and no schedule or sweep does.
+- **Inputs.** That one Reference as it is when the run starts, the site's NewsroomSection records, the site's approved Section proof and the site cyclotron's taught store, both in the site's own bucket. The wake says only which Reference it is about.
+- **The decision.** Which Section the site cyclotron's section selector chooses for the Reference, once, and whether its confidence is at or above the threshold learned from the held-out editor Section choices in the site's approved proof. With no proof, no taught store, too few editor choices, or a Section list that changed since the store was taught, no Section is set and the run says which of these it is.
+- **May write.**
+  - The run record, which at a rung below publish_soft records the Section it would set and why and writes nothing else
+  - The selector's decision about the Reference (the site_decision_is records) and the cyclotron's saved store, only at the rung publish_soft or above
+  - The Reference's Section, with the evidence, the decision it came from and actor kind cyclotron, only at the rung publish_soft or above, and only when nobody but the machine has touched the Section
+- **Must never.**
+  - Set, change or clear a Section a person set or cleared, or one named with an accept; the site function refuses it again at the write
+  - Set a Section below the learned threshold, or with no learned threshold; no fixed confidence is ever used
+  - Teach the cyclotron from its own Section; a machine Section never teaches it
+  - Accept, reject, rate or move a Reference, or touch its vote
+  - Read the accepted Reference partition, keep a watermark or scan a table
+- **Seen and reversed.** On the Reference as its Section, with who set it (auto:cyclotron), the confidence, the learned threshold and the proof; on the run record; and in the cyclotron's decision about it. A person changes or clears it with papyrus references set-section, and that is theirs from then on.
+- **Records.** One run record per wake, with the policy version and rung it ran under, the Reference, the Section chosen or the reason none was set, the confidence and the threshold.
+- **Fails.** Closed. A run whose model cannot be called, whose store cannot be opened or whose cyclotron another worker holds ends failed and sets nothing; running the same wake again repeats no decision already recorded.
+- **Cost and bound.** One decision of the site cyclotron's decision model for the one Reference, inside the site's monthly budget. Nothing grows with the number of References.
+- **Measured.** How often a person changes or clears a machine Section, per Section (the site cyclotron's live agreement record already counts editor Section choices after the machine's decision).
+- **Gherkin.** section-on-accept.feature
+
+#### translate
+
+- **Trigger.** A translation is asked for, one Story and one language. Translate on publish (the site's languages setting) or a person (papyrus stories localizations create, the console) writes the Story's LocalizationRequest as wanted, and the translation dispatcher starts one run for it through the site's translation automation (the automation adopted as translate, such as <site>.story-localize), within that automation's limit of runs at a time. No change feed and no schedule wakes this agent, so a request is never started twice.
+- **Inputs.** The Story's newest published source version, re-read at the start of the run, and the translation's earlier version and the blocks a person corrected, when there are any. The site's glossary for the language, the writing guidelines with that language's overlay, and the language's editing packs. The request says only which Story, which language and which source version.
+- **The decision.** Which blocks changed since the last translation and need translating; for each, a draft that the agent then revises against the deterministic checks' and the bilingual judge's findings (tools check, check_document, revise, dismiss and done), dismissing with a recorded reason any finding it judges wrong for the text, until it judges the translation done. Code checks everything again when it says done and returns what is neither fixed nor dismissed; a finding about a link target, an image or figure directive, a protected attribute or the block structure can only be fixed. The outcome is always the translation the agent declared done, since nobody who can read the language reviews it, so there is no held or failed translation.
+- **May write.**
+  - The run record, with its usage and cost, and the outcome on the LocalizationRequest (saved, waiting for budget, or unchanged)
+  - One unpublished version of the translation (<story>--<language>) holding the changed blocks (draft, the agent's ceiling)
+  - The provenance of the version, with every turn of the agent (the findings it was shown, its revisions, its dismissals with their reasons, its summary)
+  - The translation tool asks the gate for translations_save (draft) before the run starts, so a run above its rung is stopped and recorded on the run before any model call
+- **Must never.**
+  - Publish or unpublish a translation or a Story; publishing a translation is a person's, or translate on publish's own publish step after a clean save
+  - Overwrite a block a person corrected in a translation while its English is unchanged
+  - Dismiss a finding about a link target, an image or figure directive, a protected attribute or the block structure
+  - Raise a review request for a translation, since no translation is held
+  - Change the source Story or any other language
+- **Seen and reversed.** The translation's version history in its editor, where an earlier version can be restored; the dismissals and revisions in the version's provenance; the run on the Automation page. A person edits the translation (their blocks are pinned until their English changes), or discards the version.
+- **Records.** One run record per request, with the policy version and rung it ran under, the Story, language and source version, the blocks translated, the cost, and the outcome with its reason; the LocalizationRequest carries the same outcome.
+- **Fails.** Closed. A run whose model cannot be called or whose answer cannot be used (the machinery, never the translation) ends with no translation written and the request says why; running the same request again continues from its stored turns. A run that reaches its budget waits and resumes where it stopped. A request whose translation is already current ends unchanged.
+- **Cost and bound.** The work-tier model calls of one translation (the draft, the judge and the agent's turns) for the changed blocks only, priced in the run record and inside the site's monthly budget; no fixed number of turns, since the agent's own done ends the loop, the site's budget pauses and resumes it, and the translation automation's limit of runs at a time bounds how many run together. Cost above the learned prediction band is recorded, never a reason to stop.
+- **Measured.** How often each check's finding is dismissed by the agent and how often a person's later correction overrules a dismissal (per check and language, from the provenance's evaluation record), and how much a person edits a saved translation before it is published. The read side of the measure is PPY-d130d5.
+- **Gherkin.** translation-agent-definition.feature; story-localize.feature
+
+<!-- /generated:agent-inventory -->
+
+### Processes that are not yet agents (hand-written)
+
 ### 1. Monitoring collection
 
 - **Trigger.** The collector Lambda on its schedule (every 15 minutes for the Hacker News monitor, 6 hours for TTAB and Hugging Face), or a fixed time of day when the monitor's `runAt` is set. A pass stopped by its time budget is due at once.

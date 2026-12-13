@@ -106,6 +106,7 @@ export type ImageOperationName =
   | "agents_redirect"
   | "agents_wake_overdue"
   | "agents_run_writes"
+  | "agents_runbook"
   | "agents_undo"
 ;
 
@@ -2966,6 +2967,40 @@ export type AgentsRunWritesResult = {
   }[];
 };
 
+/** Show one agent's runbook, generated from its definition, this site's agent policy and the operation table: what wakes it, how far it may go here and what that allows, what it may write and must never do, how to pause it, how to undo a run, what Outcome unknown means for it and who it asks. Leave the id out to list the site's agents. Changes nothing. */
+export type AgentsRunbookInput = {
+  /** The agent's id, such as announce. Leave it out to list the agents the site has. */
+  id?: string;
+};
+
+export type AgentsRunbookResult = {
+  /** Every agent registered on the site. */
+  agents: {
+    id: string;
+    responsibility: string;
+    rung: string;
+    paused: boolean;
+    /** False when the agent is off or paused: nothing starts. */
+    running: boolean;
+  }[];
+  /** Present when an id was given. */
+  runbook?: {
+    agent: string;
+    responsibility: string;
+    rung: string;
+    paused: boolean;
+    running: boolean;
+    /** The runbook in order, in words and marks. */
+    sections: {
+      key: string;
+      title: string;
+      lines: string[];
+    }[];
+    /** The same runbook as plain lines to print. */
+    text: string;
+  };
+};
+
 /** Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back. */
 export type AgentsUndoInput = {
   /** The run's id, as Today and the Automation page list it. */
@@ -3100,6 +3135,7 @@ export interface ImageOperations {
   agents_redirect: { input: AgentsRedirectInput; result: AgentsRedirectResult };
   agents_wake_overdue: { input: AgentsWakeOverdueInput; result: AgentsWakeOverdueResult };
   agents_run_writes: { input: AgentsRunWritesInput; result: AgentsRunWritesResult };
+  agents_runbook: { input: AgentsRunbookInput; result: AgentsRunbookResult };
   agents_undo: { input: AgentsUndoInput; result: AgentsUndoResult };
 }
 
@@ -3208,6 +3244,7 @@ export const IMAGE_OPERATIONS = {
   agents_redirect: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures redirect" },
   agents_wake_overdue: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures overdue wake" },
   agents_run_writes: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runs show" },
+  agents_runbook: { effect: "read", agentAllowed: true, agentRung: "observe", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runbook" },
   agents_undo: { effect: "write", agentAllowed: false, agentRung: "person", agentRefusal: "human_required", group: "agents", command: "papyrus procedures runs undo" },
 } as const;
 

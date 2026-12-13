@@ -64,9 +64,7 @@ POLICY_FIELDS = ("rung", "paused", "pausedReason", "budget", "budgetUsdPerRun", 
 OVERLAY_FIELDS = ("schemaVersion", "extends", "instructions", "mustNever", "removes")
 EXECUTORS = ("lambda", "container")
 
-#: The engine's dispatchers that start an agent's runs themselves, with the run's input, instead of a change feed's wake or a schedule (``wakes.dispatcher``).
-#: The listener index and the schedules ignore them, so a dispatched agent is never also woken by a feed.
-DISPATCHERS = {"localization": "the translation dispatcher (localize/dispatch.py): one run for each LocalizationRequest that becomes wanted, through the automation it names"}
+from ..agent_dispatchers import DISPATCHERS  # noqa: E402,F401  (the engine's dispatchers; a module of its own so the agent-policy function can read them without the YAML loader)
 
 _ID = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 _MONITOR = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")

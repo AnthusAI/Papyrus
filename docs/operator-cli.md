@@ -598,6 +598,7 @@ Procedures, their runs and agents.
 | `papyrus procedures runs list <id> [--limit N]` | List a procedure's recent runs. | editorial | MCP and CLI |
 | `papyrus procedures runs show <run>` | Read one run, with what it wrote. | editorial | MCP and CLI |
 | `papyrus procedures pauses list` | Show what is paused on the site. | editorial | CLI only |
+| `papyrus procedures runbook [<id>]` | Show an agent's runbook, or list the site's agents. | editorial | CLI only |
 | `papyrus procedures run <id> [--input JSON]` | Start a run of a procedure now. | editorial | MCP and CLI |
 | `papyrus procedures wake <agent> --subject VALUE --reason VALUE` | Wake an agent now for one subject. | editorial | MCP and CLI |
 | `papyrus procedures redirect <agent> --subject VALUE --say VALUE` | Redirect an agent for one subject. | editorial | MCP and CLI |

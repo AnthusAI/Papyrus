@@ -244,7 +244,7 @@ HANDLERS.update(_handoff_handlers())
 
 # The poke-in operations (PPY-e6f31e): pause, resume, the pauses, wake now and wake now on an Overdue record (PPY-97180c). They read the agent policy, the run index and the wake queue, which the image service and
 # the monitoring router never do, so the module is imported by the call.
-AGENT_OPERATIONS = ("agents_pause", "agents_resume", "agents_pauses", "agents_wake", "agents_redirect", "agents_wake_overdue", "agents_run_writes", "agents_undo")
+AGENT_OPERATIONS = ("agents_pause", "agents_resume", "agents_pauses", "agents_wake", "agents_redirect", "agents_wake_overdue", "agents_run_writes", "agents_undo", "agents_runbook")
 
 
 def _agent_handler(name: str) -> Handler:

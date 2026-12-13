@@ -1734,6 +1734,24 @@ AGENT_OPERATIONS: tuple[Operation, ...] = (
               "`papyrus procedures runs undo RUN --dry-run` shows this list instead of changing anything.",
      command_line="papyrus procedures runs show",),
     Operation(
+        "agents_runbook", ("runbook",), "Show one agent's runbook, generated from its definition, this site's agent policy and the operation table: what wakes it, how far it may go here and what that allows, what it may write and must never do, "
+        "how to pause it, how to undo a run, what Outcome unknown means for it and who it asks. Leave the id out to list the site's agents. Changes nothing.", "read",
+        obj({"id": text("The agent's id, such as announce. Leave it out to list the agents the site has.")}),
+        record({"agents": many(record({"id": text(), "responsibility": text(), "rung": text(), "paused": flag(), "running": flag("False when the agent is off or paused: nothing starts.")},
+                                      ("id", "responsibility", "rung", "paused", "running")), "Every agent registered on the site."),
+                "runbook": record({"agent": text(), "responsibility": text(), "rung": text(), "paused": flag(), "running": flag(),
+                                   "sections": many(record({"key": text(), "title": text(), "lines": many(text())}, ("key", "title", "lines")), "The runbook in order, in words and marks."),
+                                   "text": text("The same runbook as plain lines to print.")},
+                                  ("agent", "responsibility", "rung", "paused", "running", "sections", "text"), "Present when an id was given.")},
+               ("agents",)),
+        ("not_found",),
+        (Example({}, {"agents": [{"id": "announce", "responsibility": "announce", "rung": "draft", "paused": False, "running": True}]}),),
+        group="agents",
+        notes="Read by an admin: the runbook names the site's rung and pauses, which are in the agent policy document, so the command line reads that document and the registered definitions itself and the "
+              "newsroom shows the same runbook on its rung board. The commands in it are the operation table's own (pause, resume, wake, writes and undo), so it cannot name one that is not there. "
+              "Its text is the definition's own words and the table's, never a model's.",
+     command_line="papyrus procedures runbook",),
+    Operation(
         "agents_undo", ("undo",), "Undo one run: take back what it wrote where the records still stand as it left them, and list what cannot be taken back.", "write",
         obj({"run": text("The run's id, as Today and the Automation page list it."), "reason": REASON}, ("run", "reason")),
         record({"runId": text(), "agent": {"type": ["string", "null"]}, "subject": {"type": ["string", "null"]}, "undoneBy": text(), "reason": text(),
