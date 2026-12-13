@@ -480,15 +480,6 @@ def rule_for_kind_took_effect(context, kind, when):
     assert rule["effectiveFrom"] == when, rule
 
 
-@step("reviewed Stories are required for every rule alike")
-def review_is_site_wide(context):
-    from papyrus_content.announcements import rules as pipeline_rules
-
-    document = context.settings.read()
-    assert all("requireReviewedSource" not in rule for rule in document["rules"]), document
-    assert pipeline_rules.view(document, {})["requireReviewedSource"] is True
-
-
 @step("the budget is not set")
 def budget_unset(context):
     assert context.answer["settings"]["budget"] is None
@@ -524,25 +515,40 @@ def label_budget_mode(context, amount, mode):
     propose(context, "ryan", mode=mode, labelConfirmed=True, budget=amount)
 
 
-@step("ryan saves the announcement settings requiring reviewed Stories")
-def save_require_reviewed(context):
+@step("ryan saves the announcement settings with the removed reviewed-only setting")
+def save_removed_setting(context):
     propose(context, "ryan", requireReviewedSource=True)
 
 
-@step('ryan saves the announcement settings with reviewed Stories required set to "{value}"')
-def save_require_reviewed_value(context, value):
-    propose(context, "ryan", requireReviewedSource=value)
+@step("the stored settings still carry the removed reviewed-only setting")
+def stored_removed_setting(context):
+    context.settings.store.put({**context.settings.read(), "requireReviewedSource": True})
 
 
-@step("reviewed Stories are not required")
-def reviewed_not_required(context):
-    settings = context.answer.get("settings") or context.settings.read()
-    assert settings.get("requireReviewedSource", False) is False, settings
+@step("the announce pipeline reads the settings")
+def pipeline_reads(context):
+    from papyrus_content.announcements import rules as pipeline_rules
+
+    try:
+        pipeline_rules.view(context.settings.read(), {})
+        context.refusal = None
+    except pipeline_rules.SettingsIncomplete as error:
+        context.refusal = error
 
 
-@step("reviewed Stories are required")
-def reviewed_required(context):
-    assert context.settings.read()["requireReviewedSource"] is True
+@step('the pipeline refuses in words that the settings still carry "{name}"')
+def pipeline_refuses(context, name):
+    assert context.refusal is not None and name in str(context.refusal) and "settings update" in str(context.refusal), context.refusal
+
+
+@step("the settings are saved once through the command line")
+def saved_once(context):
+    context.settings.save({"budget": 5}, "connected")
+
+
+@step("the stored settings no longer carry the removed reviewed-only setting")
+def stored_without_removed_setting(context):
+    assert "requireReviewedSource" not in context.settings.store.get(), context.settings.store.get()
 
 
 @step('ryan saves the announcement settings with the story types "{types}"')

@@ -85,7 +85,7 @@ papyrus stories links suggest LINEAGE --kinds articles,posts,references --limit 
 papyrus stories links suggest LINEAGE --include-linked --json
 ```
 
-Ranks published articles and posts and accepted References that share the Story's concepts (rare concepts count most), shows the shared concepts and the path, and prints the exact command that would link each one. Already linked items are left out unless `--include-linked`. It writes nothing: run the printed `stories related link` command yourself.
+Ranks published articles and posts and accepted References that share the Story's concepts (rare concepts count most), shows the shared concepts and the path, and prints the exact command that would link each one. Already linked items are left out unless `--include-linked`. It writes nothing: run the printed `stories related link` command yourself, and for a Story target also work an inline hyperlink to its public address into the body copy (a link is both).
 
 ### Suggested links for a Reference (operator only)
 **Lane:** operator.

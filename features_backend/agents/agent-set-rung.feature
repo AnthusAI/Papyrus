@@ -1,7 +1,7 @@
 Feature: An admin sets an agent's rung with papyrus procedures set-rung
   How far an always-on agent may go on a site is one line of the site's agent policy document, and a person raises or lowers it with
-  "papyrus procedures set-rung". The rung is a decision that belongs to a person: only an admin who is a person may set one, always with a reason, and an
-  agent is blocked from it at every rung. The command is a dry run unless it is given --apply, and prints the agent's policy entry before and after and
+  "papyrus procedures set-rung". Only an admin may set one, always with a reason: a person, or an agent working in an admin's signed-in session or holding the site's
+  operator credentials (Ryan, 2026-12-13: no step asks whether the actor is a person; agent permissions wait for Dogwood). An agent with no admin's session behind it is not authorized. The command is a dry run unless it is given --apply, and prints the agent's policy entry before and after and
   the version the change is. Applying it saves a new version of the policy, so the old versions stay as the history. It refuses a rung that is not on the
   ladder, a rung above the highest one the agent's definition needs (a higher rung would allow it nothing more), and publish_auto while a hard floor
   forbids it: doubt must stop automatic publishing at every rung. The gate enforces that for every doubt it is given (hard-floors.feature), but a contradicted claim and a legal-screen hit have no recorded source on a Story yet, so no responsibility goes to publish_auto until they do. The runner reads the saved version
@@ -94,60 +94,29 @@ Feature: An admin sets an agent's rung with papyrus procedures set-rung
     When an editor runs set-rung for "rate" to "observe" because "Let me see" 
     Then the command is refused as not authorized
 
-  Scenario: An agent is blocked at every rung
+  Scenario: An agent with no admin's session behind it is not authorized
     Given a site where "rate" was set to "propose" with the command
     When an agent runs set-rung for "rate" to "off" because "Quieter" and applies it
-    Then the command is refused as blocked
+    Then the command is refused as not authorized
     And the site's policy is version 1 and "rate" is at "propose"
 
-  Scenario: An agent in an admin's session may set a rung up to prepare on that person's instruction, and the record names both
+  Scenario: An agent in an admin's session sets a rung as the admin does, and the version names the session
     Given a site with no agent policy saved yet
-    When an agent in ada's session sets "rate" to "propose" on the instruction of "ada" who said "turn the rating agent on"
+    When an agent in ada's session sets "rate" to "propose" because "turn the rating agent on"
     Then the command succeeds and applied the change
-    And the policy version 1 says it was saved by "ada via cli (Claude)" and its reason holds "entered by Claude on the instruction of ada"
-    And the policy version 1 says it was saved by "ada via cli (Claude)" and its reason holds "turn the rating agent on"
+    And the policy version 1 says it was saved by "ada" and its reason holds "turn the rating agent on"
 
-  Scenario: An agent may not name someone other than the person whose session it runs in
+  Scenario: An agent in an editor's session cannot change the policy
     Given a site with no agent policy saved yet
-    When an agent in ada's session sets "rate" to "propose" on the instruction of "bea" who said "do it"
+    When an agent in ed's session sets "rate" to "propose" because "do it"
     Then the command is refused as not authorized
     And the site's policy is still version 0
 
-  Scenario: An agent in an editor's session cannot change the policy on anyone's instruction
+  Scenario: An agent holding the operator's credentials sets a rung
     Given a site with no agent policy saved yet
-    When an agent in ed's session sets "rate" to "propose" on the instruction of "ed" who said "do it"
-    Then the command is refused as not authorized
-
-  Scenario: An agent that names no one is blocked as before
-    Given a site with no agent policy saved yet
-    When an agent in ada's session sets "rate" to "propose" without naming anyone
-    Then the command is refused as blocked
-    And the site's policy is still version 0
-
-  Scenario: An agent may not raise a rung above prepare, whoever told it to
-    Given a site with no agent policy saved yet
-    When an agent in ada's session sets "announce" to "publish_soft" on the instruction of "ada" who said "go all the way"
-    Then the command is refused as blocked
-    And the site's policy is still version 0
-
-  Scenario: An agent holding the operator's credentials may set a rung up to prepare on a named person's instruction
-    Given a site with no agent policy saved yet
-    When an agent with the operator's credentials sets "rate" to "propose" on the instruction of "ryan" who said "set it yourself"
+    When an agent with the operator's credentials sets "rate" to "propose" because "set it yourself"
     Then the command succeeds and applied the change
-    And the policy version 1 says it was saved by "ryan via operator credentials (Claude)" and its reason holds "entered by Claude on the instruction of ryan"
-    And the policy version 1 says it was saved by "ryan via operator credentials (Claude)" and its reason holds "set it yourself"
-
-  Scenario: An agent holding the operator's credentials that names no one is blocked
-    Given a site with no agent policy saved yet
-    When an agent with the operator's credentials sets "rate" to "propose" without naming anyone
-    Then the command is refused as blocked
-    And the site's policy is still version 0
-
-  Scenario: An agent holding the operator's credentials may not raise a rung above prepare
-    Given a site with no agent policy saved yet
-    When an agent with the operator's credentials sets "announce" to "publish_soft" on the instruction of "ryan" who said "go all the way"
-    Then the command is refused as blocked
-    And the site's policy is still version 0
+    And the site's policy is version 1 and "rate" is at "propose"
 
   Scenario: A change made while another admin saved is refused, not overwritten
     Given a site with no agent policy saved yet

@@ -5,7 +5,7 @@
     {"schemaVersion": 1,
      "lists": {"weekly": {"name": "Weekly", "cadence": "weekly", "sendAt": {"day": "monday", "time": "04:00"}, "timeZone": "America/New_York",
                           "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
-                          "requireReviewedSource": true, "workingDocument": "story", "template": "roundup", "agent": "announce", "rung": "prepare"}}}
+                          "workingDocument": "story", "template": "roundup", "agent": "announce", "rung": "prepare"}}}
 
 * ``cadence`` is ``each`` (a message for every new item), ``daily`` or ``weekly``. A periodic list names ``sendAt`` and ``timeZone``; an every-item list names neither.
 * ``rule.minStars`` is three, four or five. Nothing under three stars goes out on any list (the site's quality floor), so a lower number is refused, and so is
@@ -49,10 +49,32 @@ LIST_ID = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 AGENT_ID = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 CLOCK = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 TEMPLATE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
-LIST_FIELDS = {"name", "cadence", "sendAt", "timeZone", "rule", "requireReviewedSource", "workingDocument", "template", "agent", "rung", "emptyPeriod", "family", "issueType", "quietHours"}
+LIST_FIELDS = {"name", "cadence", "sendAt", "timeZone", "rule", "workingDocument", "template", "agent", "rung", "emptyPeriod", "family", "issueType", "quietHours"}
 RULE_FIELDS = {"sections", "types", "tags", "minStars"}
 
 EMPTY_DOCUMENT: dict[str, Any] = {"schemaVersion": SCHEMA_VERSION, "lists": {}}
+
+
+#: A list's fields that no longer exist, with the words a person is told. A document that stores one is refused (``retired_in``); ``ListSettingsStore.change`` is what rewrites it without.
+RETIRED_FIELDS = {"requireReviewedSource": "A list does not check a Story's sources: the Story checklist (fact check, reference review, the publish rule) is the one place that does, and a published Story has passed it."}
+
+
+def retired_in(document: Any) -> dict[str, list[str]]:
+    """The retired fields a stored document still carries, by field, with the ids of the lists that carry them."""
+    lists = document.get("lists") if isinstance(document, dict) else None
+    found: dict[str, list[str]] = {}
+    for list_id, entry in sorted((lists or {}).items()) if isinstance(lists, dict) else []:
+        for field in RETIRED_FIELDS:
+            if isinstance(entry, dict) and field in entry:
+                found.setdefault(field, []).append(list_id)
+    return found
+
+
+def without_retired(document: Any) -> Any:
+    """The stored document with every retired field taken out of every list."""
+    if not isinstance(document, dict) or not isinstance(document.get("lists"), dict):
+        return document
+    return {**document, "lists": {list_id: ({key: value for key, value in entry.items() if key not in RETIRED_FIELDS} if isinstance(entry, dict) else entry) for list_id, entry in document["lists"].items()}}
 
 
 class ListSettingsError(ValueError):
@@ -130,6 +152,9 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
     where = f"lists.{list_id}"
     if not isinstance(entry, dict):
         raise _invalid(f"{where} must be an object.")
+    for retired in RETIRED_FIELDS:
+        if retired in entry:
+            raise _invalid(f"{where}.{retired} no longer exists. {RETIRED_FIELDS[retired]}")
     extra = sorted(set(entry) - LIST_FIELDS)
     if extra:
         raise _invalid(f"{where} has unknown field(s): {', '.join(extra)}.")
@@ -160,10 +185,6 @@ def validate_list(list_id: str, entry: Any) -> dict[str, Any]:
         if cadence != "each":
             raise _invalid(f"{where}.quietHours is for an every-item list: a periodic list sends at its own time.")
         stored["quietHours"] = _quiet_hours(entry["quietHours"], f"{where}.quietHours")
-    review = entry.get("requireReviewedSource", False)
-    if not isinstance(review, bool):
-        raise _invalid(f"{where}.requireReviewedSource must be true or false.")
-    stored["requireReviewedSource"] = review
     working = entry.get("workingDocument", "delivery")
     if working not in WORKING_DOCUMENTS:
         raise _invalid(f"{where}.workingDocument must be story or delivery.")

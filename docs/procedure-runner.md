@@ -107,7 +107,7 @@ For each request, the runner does these steps:
      guideline and instruction document it read (no text). A definition that is not registered on the automation, or a context that cannot be read, fails the run with the
      reason `context_unreadable` and runs nothing; a site's `agent-additions` that names a base rule fails it with `base_rule_removed`. Spec:
      `features_backend/agents/agent-context-load.feature`.
-   The runner's role gains `s3:GetObject` on `tenants/*/site/agents/*` (the policy bodies). **Before enforcement reaches a site**, adopt
+   The runner's role gains `s3:GetObject` on `tenants/*/site/agents/*` (the policy bodies). It also reads `tenants/*/site/lists/*` (the site's lists document, which the announce agent and the roundup assembler read; read only, PPY-0bb72a; spec `features_backend/agents/runner-reads-lists.feature`). **Before enforcement reaches a site**, adopt
    its automations and write their policy lines: see [releasing](releasing.md#enforcing-the-agent-policy-on-a-site).
 8. When the request came from a trigger, it writes the run's id (`runId`) on the trigger's row in the monitoring table as soon as the run record exists, so a run
    that dies before the policy gate still leaves a row that names it (PPY-789531). The row moves to `running` once the policy gate lets the run begin, and the
@@ -117,6 +117,21 @@ The runner signs its AppSync calls with its own role. The procedure tools in the
 same (`PAPYRUS_GRAPHQL_AUTH=iam`). The OpenAI key comes from the publication's Amplify secret in SSM. For a run a change feed starts (the Item change feed, `change-feeds`), the wake names the parameter: the site's `agents.openAiKeyParameter`, put on the feeds as `PAPYRUS_OPENAI_KEY_PARAMETER` ([releasing](releasing.md#the-agents-model-key-the-parameter-a-site-names-ppy-8a374e-ppy-6af46b)). The runner's role may read only the parameters its template names (`AgentModelKeyParameters`); with none named the run has no key and fails closed.
 The runner keeps no state of its own. A failure never starts a second run: the wake key's run record is created once,
 and a second delivery of the same wake only finds it (`duplicate`).
+
+## The site's gated write door (PPY-eece43, slice E3)
+
+The runner's role may call every field of a site's API, so the gate that runs in a tool's own process could be written around. Each site's `content-actions` function therefore answers
+`agentGatedWrite` (`agent_gate/door.py`), one record write of an agent's run at a time:
+
+1. it reads the run's own `ProcedureRun` record: the responsibility is the one the runner recorded, and a request that names another, or another policy version, is refused;
+2. it reads the site's agent policy live and asks the one `GateRun` for every operation the request names, so a demotion applies at once. The answer records the version the run was decided under
+   (`runPolicyVersion`) and the live one the gate used (`policyVersion`);
+3. it makes the write with its own rights only when every operation is `allowed`; otherwise it writes nothing and returns the gate's answer.
+
+The door writes one record at a time (AppSync stops a resolver after 30 seconds, and a tool may wait on a model) and never writes `SiteDocument` or `SiteDocumentVersion`, which hold the agent
+policy. Only an IAM principal of the site's account may call the field. Spec: `features_backend/agents/runner-least-privilege.feature`.
+
+**The runner does not send its writes to the door yet.** That is a separate change, which must not ship before every site's backend has this field; the runner's role is narrowed after that.
 
 ## The wake queue
 

@@ -706,6 +706,9 @@ retracts its priming example too (`retract_priming_examples`, Cyclotron PR 49).
 
 ## Site cyclotron: a classifier per Section
 
+The rating agent's star suggestion uses the same pattern for Stories, one cyclotron for each site and Story type, with its store and proof in the site's own bucket and a proof against
+held-out person ratings whose agreement is shown beside each suggestion: [story quality suggestions](story-quality-suggestions.md).
+
 One shared cyclotron for the whole site (`siteCyclotron` in the steering config,
 built by `papyrus_content.site_cyclotron`). Every enabled newsroom Section gets a
 binary classifier (`section-fit-<id>`: does this Reference belong in that

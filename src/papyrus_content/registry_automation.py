@@ -11,6 +11,8 @@ from .images.operations import BY_NAME
 _SCALAR = ("string", "integer", "boolean")
 RUN_LIMIT = {"type": "integer", "minimum": 1, "maximum": 10}   # automations.DEFAULT_RUN_LIMIT: the runs the site returns for one automation
 ENTRY = {"entry": {"type": "string", "minLength": 1}}   # one list's settings as a YAML or JSON document
+EMAIL_SETTINGS = {"emailSettings": {"type": "string", "minLength": 1}}   # the site's email look as a YAML or JSON document, for the preview of an issue
+OUTPUT_FILES = {"html": STRING, "plainText": STRING}   # files the command line writes the message to; the hosted tools get the message in the answer
 CHANGES = {"changes": {"type": "string", "minLength": 1}}      # a YAML or JSON document of the settings that are lists and records, not flags
 
 
@@ -19,7 +21,7 @@ def _rule(property_: dict) -> dict:
 
 
 def operation_command(group: str, command: str, name: str, *, only: tuple[str, ...] | None = None, required: tuple[str, ...] | None = None,
-                      extra: dict | None = None) -> RegisteredCommand:
+                      extra: dict | None = None, operator_extra: dict | None = None) -> RegisteredCommand:
     """The command that runs operation ``name``: its scalar inputs become the arguments (``only`` narrows them, ``required`` replaces the table's own list)."""
     item = BY_NAME[name]
     properties = item.input.get("properties", {})
@@ -27,7 +29,7 @@ def operation_command(group: str, command: str, name: str, *, only: tuple[str, .
     needed = [key for key in keep if key in item.input.get("required", ())] if required is None else list(required)
     return RegisteredCommand(group, command, STAFF, "run_operation", {key: _rule(properties[key]) for key in needed},
                              {**{key: _rule(properties[key]) for key in keep if key not in needed}, **(extra or {})},
-                             writes="reads" if item.effect == "read" else "writes", operation=name)
+                             writes="reads" if item.effect == "read" else "writes", operation=name, operator_extra=operator_extra or {})
 
 
 def _cmd(group: str, command: str, handler: str, required: dict | None = None, optional: dict | None = None, writes: str = "reads") -> RegisteredCommand:
@@ -38,7 +40,7 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
     op = lambda command, name, **options: operation_command("announcements", command, name, **options)   # noqa: E731
     return (
         op("scheduled-list", "announcements_scheduled"), op("history-list", "announcements_recent"), op("preview", "announcements_dry_run"),
-        op("deliveries-preview", "announcements_preview"), op("stories-list", "announcements_where"), op("blocked-list", "announcements_blocked"),
+        op("deliveries-preview", "announcements_preview", extra=EMAIL_SETTINGS, operator_extra=OUTPUT_FILES), op("stories-list", "announcements_where"), op("blocked-list", "announcements_blocked"),
         op("explain", "announcements_explain"), op("hashtags-list", "announcements_hashtags"), op("opportunities-search", "announcements_opportunities_search"), op("versions-list", "announcements_versions"),
         op("save-revision", "announcements_draft"), op("candidates-select", "announcements_candidate_choose"), op("pins-update", "announcements_pinned_change"),
         op("unlock", "announcements_unlock"), op("examples-create", "announcements_example"), op("set-preferred-version", "announcements_preferred"),
@@ -48,7 +50,7 @@ def _announcements() -> tuple[RegisteredCommand, ...]:
         op("budget-show", "announcements_account_status"), op("set-budget", "announcements_settings_set", only=("budget", "billingCycleDay"), required=("budget",)),
         op("settings-show", "announcements_settings_show"), op("settings-update", "announcements_settings_set", extra=CHANGES),
         op("settings-check", "announcements_settings_check", extra=CHANGES), op("review-show", "announcements_review_show"), op("set-review", "announcements_review_set"),
-        op("set-delivery-review", "announcements_delivery_review_set"), op("lists-show", "announcements_lists_show"), op("lists-check", "announcements_lists_check", extra=ENTRY),
+        op("set-delivery-review", "announcements_delivery_review_set"), op("lists-show", "announcements_lists_show"), op("lists-check", "announcements_lists_check", extra=ENTRY), op("lists-assemble", "announcements_lists_assemble"),
         op("lists-update", "announcements_lists_update", extra=ENTRY), op("lists-delete", "announcements_lists_delete"), op("connection-show", "announcements_account_connect"),
     )
 

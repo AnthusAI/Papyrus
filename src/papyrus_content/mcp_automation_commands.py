@@ -64,6 +64,16 @@ class StaffAutomationCommands:
             if not isinstance(document, dict):
                 raise tools.InvalidArgument("changes must be a YAML or JSON object of settings.", field="changes")
             arguments = {**document, **arguments}
+        if isinstance(arguments.get("emailSettings"), str):   # the site's email look, given as a YAML or JSON document
+            import yaml
+
+            try:
+                look = yaml.safe_load(arguments["emailSettings"])
+            except yaml.YAMLError:
+                raise tools.InvalidArgument("emailSettings must be a YAML or JSON document.", field="emailSettings") from None
+            if not isinstance(look, dict):
+                raise tools.InvalidArgument("emailSettings must be a YAML or JSON object: siteName, siteUrl, theme and postalAddress.", field="emailSettings")
+            arguments["emailSettings"] = look
         if isinstance(arguments.get("entry"), str):   # one list's settings, given as a YAML or JSON document (a list's entry is an object, not a flag)
             import yaml
 
@@ -84,13 +94,13 @@ class StaffAutomationCommands:
 
     def _operation_handlers(self) -> dict:
         from . import agent_poke_in_handlers, handoff_handlers, rating_handlers
-        from .announcements import edit_handlers, handlers, list_handlers, review_handlers
+        from .announcements import edit_handlers, handlers, list_handlers, list_settings_handlers, review_handlers
 
         def factory():
             return self.client
 
         merged: dict = {}
-        for module in (agent_poke_in_handlers, handlers, list_handlers, edit_handlers, review_handlers, handoff_handlers, rating_handlers):
+        for module in (agent_poke_in_handlers, handlers, list_handlers, list_settings_handlers, edit_handlers, review_handlers, handoff_handlers, rating_handlers):
             # The person's session client may not write Delivery records (PPY-e7a232): the announcements modules send those writes through the write door, as the plain command line does.
             merged.update(module.signed_in_handlers(factory, **({"door": True} if module in (handlers, edit_handlers, review_handlers) else {})))
         return merged

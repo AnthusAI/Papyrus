@@ -25,6 +25,7 @@ export const slackDelivery = defineFunction(
           functionDir: "slack-delivery",
           modules: ["papyrus_newsroom", "papyrus_content"],
           requirements: ["PyYAML>=6.0.2,<7.0.0", "boto3>=1.34.0,<2.0.0"],
+          noDeps: true,
           checkoutExtras(outputDir) {
             execSync(
               `python3 -m pip install -r "${path.join(dirname, "requirements.txt")}" -t "${outputDir}" --no-cache-dir`,

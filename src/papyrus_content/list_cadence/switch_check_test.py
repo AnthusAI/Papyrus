@@ -34,7 +34,7 @@ Backend = StoryRecordsBackend
 
 
 def story(name, stars=4):
-    candidate = Candidate(StoryRef(name, f"{name}-v1", 1), "machines", "article", [], stars, True)
+    candidate = Candidate(StoryRef(name, f"{name}-v1", 1), "machines", "article", [], stars)
     return assembler.Qualified(candidate, name.title(), f"About {name}.", "", f"{ORIGIN}/{name}", "", "2026-11-16T10:00:00Z")
 
 

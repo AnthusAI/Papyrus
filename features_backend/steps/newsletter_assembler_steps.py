@@ -141,14 +141,14 @@ def pauses(context, responsibility, why):
 
 
 def _qualified(row, at):
-    candidate = Candidate(StoryRef(row["story"], f"{row['story']}-v1", 1), "machines", "article", [], int(row["stars"]), True)
+    candidate = Candidate(StoryRef(row["story"], f"{row['story']}-v1", 1), "machines", "article", [], int(row["stars"]))
     return assembler.Qualified(candidate, row["title"], row["dek"], "", f"{ORIGIN}/{row['story']}", "The Story's own words.", at)
 
 
 @given("these Stories have qualified")
 @when("these Stories have qualified")
 def qualified(context):
-    context.asm_qualified = [_qualified(row, row.get("at") or "2026-11-16T10:00:00Z") for row in context.table]
+    context.asm_qualified = [_qualified(row, row.get("at") or "2026-11-17T08:00:00Z") for row in context.table]
 
 
 def _services(context):
@@ -295,3 +295,8 @@ def would_add(context, story, list_id):
 def paused(context):
     decision = context.asm_decisions[-1]
     assert not decision.start and decision.reason_code == "paused" and context.asm_answers[-1] is None and context.asm_asked == [], decision
+
+
+@then('the coming issue needs "{approval}" approval')
+def needs_approval(context, approval):
+    assert _issue_row(context)["approval"] == approval, _issue_row(context)

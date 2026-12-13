@@ -63,9 +63,9 @@ def attempt(context, action):
         return None
 
 
-def list_entry(cadence, *, agent="announce-lists", day=None, time=None, zone=None, stars=3, sections=(), reviewed=False, rung=None, empty=None, working="delivery"):
+def list_entry(cadence, *, agent="announce-lists", day=None, time=None, zone=None, stars=3, sections=(), rung=None, empty=None, working="delivery"):
     entry = {"name": "A list", "cadence": cadence, "rule": {"sections": list(sections), "types": [], "tags": [], "minStars": stars},
-             "requireReviewedSource": reviewed, "workingDocument": working, "template": "roundup", "agent": agent}
+             "workingDocument": working, "template": "roundup", "agent": agent}
     if working == "story":
         entry["issueType"] = "issue"
     if cadence != "each":
@@ -82,8 +82,8 @@ def save(context, who, list_id, entry, reason="Because"):
     context.state = attempt(context, lambda: context.lists.set_list(context.site_id, PEOPLE[who], list_id, entry, reason=reason))
 
 
-def candidate(lineage, stars, section="science", reviewed=False, issue=False):
-    return Candidate(StoryRef(lineage, f"{lineage}-v1", 1), section, "issue" if issue else "article", [], int(stars), reviewed, issue=issue)
+def candidate(lineage, stars, section="science", issue=False):
+    return Candidate(StoryRef(lineage, f"{lineage}-v1", 1), section, "issue" if issue else "article", [], int(stars), issue=issue)
 
 
 def draft(lists, candidates, notes=()):
@@ -152,16 +152,16 @@ def edited_by_hand(context, list_id, stars):
 
 @given("these Stories are in the period")
 def stories(context):
-    context.candidates = [candidate(row["story"], row["stars"], row["section"], row["reviewed"] == "yes") for row in context.table]
+    context.candidates = [candidate(row["story"], row["stars"], row["section"]) for row in context.table]
     context.qualified = {row["story"]: row["qualified"] for row in context.table if "qualified" in context.table.headings}
 
 
 def stories_since(context, scheduled, since):
     """The Stories a reader of the site would hand the run: those that qualified after the list's last sent issue and by the time of the tick. A table with no
-    ``qualified`` column has no times, so every Story is read, and only when the list has never sent."""
+    ``qualified`` column has no times, so every Story is read, and only when the list has never sent (its window is then its own cadence period back)."""
     context.since_seen.append(since)
     if not context.qualified:
-        assert since is None, "the Stories in this period have no qualified times, but the list has sent before"
+        assert since is None or since < scheduled, "the Stories in this period have no qualified times, but the list has sent before"
         return list(context.candidates)
     return [c for c in context.candidates if (since is None or context.qualified[c.story.lineage_id] > since) and context.qualified[c.story.lineage_id] <= scheduled]
 
@@ -173,7 +173,7 @@ def stories_since(context, scheduled, since):
 def given_weekly(context, list_id, day, time, zone, rest):
     own = re.search(r'with its own rung "([^"]*)"', rest)
     empty = re.search(r'its empty period is "([^"]*)"', rest)
-    entry = list_entry("weekly", day=day, time=time, zone=zone, reviewed="requires a reviewed source" in rest, rung=None if own is None or own.group(1) == "-" else own.group(1),
+    entry = list_entry("weekly", day=day, time=time, zone=zone, rung=None if own is None or own.group(1) == "-" else own.group(1),
                        empty=empty.group(1) if empty else None, working="story" if "writes its issue as a Story" in rest else "delivery")
     save(context, "ryan", list_id, entry, "Set up in the scenario")
     assert context.error is None, context.error
@@ -382,7 +382,7 @@ def story_live(context, lineage, stars=None, section=None, issue=False):
 
     def run():
         state = context.lists.read(context.site_id)
-        return run_story_change(candidate(lineage, stars, section, True, issue), state, context.announcements, draft=draft, policy_rung=lambda _: context.policy_rung,
+        return run_story_change(candidate(lineage, stars, section, issue), state, context.announcements, draft=draft, policy_rung=lambda _: context.policy_rung,
                                 account_id=ACCOUNT, by=BY, now=context.now)
 
     context.result = attempt(context, run)
@@ -550,9 +550,9 @@ def looked_since(context, time):
     assert context.since_seen[-1] == time, context.since_seen
 
 
-@then("the run looked for Stories since the list's first issue")
-def looked_since_start(context):
-    assert context.since_seen[-1] is None, context.since_seen
+@then('the run looked for Stories since "{time}", one weekly period before the list\'s first issue')
+def looked_since_a_period_before_the_first_issue(context, time):
+    assert context.since_seen[-1] == time, context.since_seen
 
 
 @then("no email was sent")

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "17786833-cd86-40ba-95bc-23944abfc865",
+  "issue_id": "PPY-ca057230-0c0f-4818-a1c2-d5862d90a47d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T15:23:02.844Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Show the suggestion's track record beside a Story's suggested stars in the editor (needs Ryan's local preview)",
+    "description": "Follow-up of PPY-d1e586. The track record (agreed with your ratings N of M times so far, or no track record yet) is in the suggestion's reason and as trackRecord on the run record and the daily review row. The editor's suggestion beside the rating stores only stars, who, when and the run, so showing it there needs a new place in the console (a layout change, Ryan's local preview first) and either a stored field or a read of the run record. Not started.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-d1e58670-3e44-4e0f-86dd-10aa429d3c7e",
+    "labels": []
+  }
+}

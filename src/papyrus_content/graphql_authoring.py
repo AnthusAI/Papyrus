@@ -552,6 +552,9 @@ INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     # The published head rows with what the rating agent judges, whether a person rated them and whether stars were suggested (src/papyrus_content/rating_agent.py). Same partition as itemsByHeadStage.
     "itemsByHeadStageForRating": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
                                   "fields": "id tenantId lineageId versionState stage status type section title headline deck bodyMarkus sourceLineageId languageGroupId starRating starRatedBy starSuggestion updatedAt"},
+    # The published head rows with who rated each and when, for the quality decision to learn from a site's person ratings (src/papyrus_content/story_quality_cyclotron.py). Same partition as itemsByHeadStage.
+    "itemsByHeadStageForQuality": {"field": "listItemsByHeadStageAndUpdatedAt", "partitionKey": "headStageKey",
+                                   "fields": "id tenantId lineageId versionState stage status type section title headline deck bodyMarkus sourceLineageId languageGroupId starRating starRatedBy starRatedAt updatedAt"},
     # The rows of one old stage partition with what `stories backfill-head-index` needs to pick each lineage's head (the WithKey form once the site has it).
     "itemHeadFieldsByStage": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "fields": HEAD_INDEX_ROW_FIELDS},
     "itemHeadFieldsWithKeyByStage": {"field": "listItemsByStageAndUpdatedAt", "partitionKey": "stage", "fields": f"{HEAD_INDEX_ROW_FIELDS} headStageKey"},

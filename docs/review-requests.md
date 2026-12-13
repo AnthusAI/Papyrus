@@ -111,16 +111,13 @@ papyrus reviews backfill-state-index [--apply]                   # once per site
 
 ## The publish gate
 
-Two rules use `hard_gate` requests as the publish gate; both live in `src/papyrus_content/publish_gate.py` and share one request per version.
+A site whose [publish approval](how-a-publish-flows.md#a-site-can-require-a-persons-approval-to-publish) is `required` (PPY-8c5438) uses `hard_gate` requests as its publish gate: any publish without a signed-in person waits for one. The gate lives in `src/papyrus_content/publish_gate.py` and raises one request per version. An agent is held by this setting exactly as anyone else is; there is no separate rule for a Story that is already published (removed 2026-12-13, the permission design comes later). Requests that the removed rule filed earlier (`rr-publish-` for a live Story's change, `rr-unpublish-` for taking it down) may still be open on a site: nothing files new ones, and the console still carries out a person's approval of one (`require_approved_request`, the `unpublishItem` path), so they can be approved or rejected as before.
 
-- **An agent's change to a live Story, on every site** (Ryan, 2026-12-11). When the caller declared itself an agent (`actorKind` agent: the command line's `PAPYRUS_PROVENANCE`, the hosted tools' provenance, a procedure run) and the Story already has a published version, publishing a new version (a dated correction included), unpublishing, retiring and scheduling a new version are not applied. The answer is `approval-required` with the request's id; nothing public changed. The request's `reason` and `ask` name the Story, the version and what would change (title, blurb, body, picture). A Story's first publish keeps the site's setting below; a translation is exempt (it follows its original, which a person approved, and translations have no human review). There is no site setting for this rule.
-- **A site whose [publish approval](how-a-publish-flows.md#a-site-can-require-a-persons-approval-to-publish) is `required`** (PPY-8c5438): any publish without a signed-in person waits for one.
-
-`publish_item` (and `unpublish_item`, for the first rule) refuses unless the call carries a signed-in person (`approved_by`: the console's Publish and live Save, through the content-actions function's Cognito identity; for an unpublish, a caller that is not an agent) or a person already approved a request for that version. Otherwise it raises one request and stops:
+`publish_item` refuses unless the call carries a signed-in person (`approved_by`: the console's Publish and live Save, through the content-actions function's Cognito identity) or a person already approved a request for that version. Otherwise it raises one request and stops:
 
 | Field | Value |
 |---|---|
-| `id` | `rr-publish-<hash of the item record id and its content hash>` (`rr-unpublish-...` for taking a live version down); a later request about the same version, after one was withdrawn, adds `-2`, `-3`. The gate reads them by id in that order until one is missing; it never lists the requests. |
+| `id` | `rr-publish-<hash of the item record id and its content hash>` (`rr-unpublish-...` for the older requests that asked to take a live version down); a later request about the same version, after one was withdrawn, adds `-2`, `-3`. The gate reads them by id in that order until one is missing; it never lists the requests. |
 | `subject` | `{type: story, id: <lineage id>}`; the item record is a link labelled `version N`. |
 | `mode`, `raisedBy` | `hard_gate`, `publish-gate`. |
 

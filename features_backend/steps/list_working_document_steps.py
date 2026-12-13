@@ -71,7 +71,7 @@ def list_of(context, kind):
 
 def _qualified(row):
     story = row["story"]
-    candidate = Candidate(StoryRef(story, f"{story}-v1", 1), "machines", "article", [], int(row["stars"]), True)
+    candidate = Candidate(StoryRef(story, f"{story}-v1", 1), "machines", "article", [], int(row["stars"]))
     return assembler.Qualified(candidate, story.replace("-", " ").title(), f"About {story}.", "", f"{ORIGIN}/{story}", "The Story's own words.", "2026-11-16T10:00:00Z")
 
 

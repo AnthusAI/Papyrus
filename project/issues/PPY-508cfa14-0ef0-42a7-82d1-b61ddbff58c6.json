@@ -1,0 +1,29 @@
+{
+  "id": "PPY-508cfa14-0ef0-42a7-82d1-b61ddbff58c6",
+  "title": "Concept index: the knowledge-concept-index block, section order, empty states, twin, editions [L]",
+  "description": "Size: L. Depends on: the Stories task and the References task. Scenarios 8 (all), 13 to 16, 10. Read the epic PPY-ad2321 comment \"Design\" first.\n\nThe `knowledge-concept-index` block: one include that draws the whole index of a Concept page, in the right order, with headings and empty states, and its Markdown twin.\n\nInclude line (the wiki sync template writes it, see the template task): `::include{kind=\"block\" name=\"knowledge-concept-index\" key=<entityKey>}`. `key` is the page's `entityKey` front matter (a bare slug for an editor Concept, e.g. `human-oversight`), the same attribute `knowledge-entity` takes.\n\nFiles and shape:\n1. `src/papyrus_content/projection/standard/knowledge_blocks.py`: add `\"knowledge-concept-index\": {\"key\"}` to `BLOCKS`, require `key` in `check()` (as `knowledge-entity` does), and do NOT render it in `_render_block` (it needs entries and ranking, which `knowledge_blocks` cannot see): `render_block` returns \"\" for it, with a comment saying the projector draws it. Add it to `PARTS`-style docs at the top of the module. `entity_keys()` must not count it (it reads no entity file).\n2. `projector.py` `_item_include(self, attributes, source, site, *, wiki_page=False)` (line ~1080): before the generic `knowledge_blocks.render_block` call, `if attributes.get(\"name\") == \"knowledge-concept-index\"`: require `wiki_page` (else `ValueError(f\"{source}: ::include knowledge-concept-index belongs on a wiki page\")`), then return `self._concept_index(site, attributes[\"key\"], source)`. Also handle it in `_preflight_include` (line ~1358: return \"\" after `includes`-style check, like a listing: the publish check must pass a body that uses it) and in `_include` (line ~2918) for symmetry (only reachable on an authored page: raise as above).\n3. `_concept_index(self, site, slug, source) -> str` returns, in this order and nothing else:\n   `<section class=\"papyrus-concept-index\" data-concept=\"{slug}\">` then, only when it has Stories, `<section class=\"papyrus-concept-stories\" aria-labelledby=\"papyrus-concept-stories-h\"><h2 id=\"papyrus-concept-stories-h\">{strings[\"concept.stories\"]}</h2>{stories markup}</section>`, then, only when it has References, the same with `papyrus-concept-references`, id `papyrus-concept-references-h` and `strings[\"concept.references\"]`. The headings are interface strings, not hard-coded English (see the strings task). When there are neither, return a single `<p class=\"papyrus-concept-empty\">{strings[\"concept.empty\"]}</p>` inside the wrapper. Stories first (they are ours), References second (sources).\n   Strings: use the page's language strings the way other generated chrome does (`self._interface_strings`, `components` helpers; find how `page.strings` is built for item pages and use the same lookup; a missing key is a build error naming it, not an English fallback).\n4. Layout rules once per page: Stories and References both call `page.ledger.prominence_style` (the first to draw carries `style_html()`, the second must not repeat it).\n5. The digest of the Concept page (where `self._knowledge.digest(...)` is added, line ~834) gains the Stories' `[item id, version]`, `placed.tiers`, the Reference keys and window pool, and the Concept's strings (so a changed heading redraws).\n6. Markdown twin and `llms-full`: `blocks.twin` keeps knowledge `::include` lines as written (`_kept_include`), so the twin of a Concept page would show the include line. For this block the twin must show links. In `_item_twin(entry, text, canonical)` (line ~2589; called from `item_pages` line ~1465 and the llms-full builder line ~1995, both of which have `site`) replace the include line with: `## {Stories heading}` and `- [Title](absolute url): date` per Story (use `entry_line(entry, self.environment.origin)` as `_include_markdown` does), then `## {References heading}` and the Reference lines `home_page_blocks.render_markdown(..., only_keys=keys)` gives, in ranked order. Thread `site` into `_item_twin` as needed; no other twin changes. A Concept with no index lines drops the include line.\n7. Language editions: the projector of each edition draws its own list (`_entries` is per edition), so `/es/concepts/<slug>/` lists translations only. Heading and empty strings come from that edition's strings file.\n8. Wiki-page-only: `wiki.is_wiki_entry` pages. Non-concept entity pages (`maker--...`) never include it (the template task only writes it for `editor_concept`), and a page without it is byte for byte unchanged.\n\nGherkin: scenarios 8 (no cap), 10, 13, 14, 15, 16. Unit tests for the three states (both, Stories only, neither) and for the preflight path.\nAcceptance: those scenarios pass; `grep -rn \"relatedItems\" src/papyrus_content/projection/standard/projector.py` shows nothing new; the existing `knowledge-entity part=\"related\"` output is unchanged for pages that still use it.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-ad23216f-dc93-4bc5-b03d-00208bf1ae5f",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "PPY-3e8988e0-8dcd-4a30-b24a-d237ef3e7c73",
+      "type": "blocked-by"
+    },
+    {
+      "target": "PPY-95a61c9d-fd13-4ad2-af12-b64c887f39c7",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-13T15:54:27.031977Z",
+  "updated_at": "2026-12-13T15:54:56.262956Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

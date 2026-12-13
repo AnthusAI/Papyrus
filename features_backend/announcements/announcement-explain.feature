@@ -1,7 +1,6 @@
 Feature: "Why was this Story not announced?" is a question, not a row
   `papyrus announcements explain --story X` reads the rules that decide whether a Story is announced and says, for each channel, which one applies: the channel's own rules
-  (off, not published, type or section not announced, below the bar), the floors under every policy (nothing under three stars, a five only from a person), the source rule
-  (a person must have reviewed the Story), and the review policy of the channel. A Story that was announced is told where. The question writes nothing: no row is made for a thing
+  (off, not published, type or section not announced, below the bar), the floors under every policy (nothing under three stars, a five only from a person), and the review policy of the channel. A Story that was announced is told where. The question writes nothing: no row is made for a thing
   that did not happen.
 
   Background:
@@ -49,14 +48,6 @@ Feature: "Why was this Story not announced?" is a question, not a row
     When a person types "papyrus announcements explain --story slow-water"
     Then the explanation names the rule "machine_five" for the channel "x"
     And the explanation for the channel "x" says "a machine never supplies a five"
-
-  Scenario: A Story nobody reviewed, on a publication that announces only reviewed Stories
-    Given the publication announces only Stories a person has reviewed
-    And the Story "slow-water" is published and titled "Slow water" with 4 stars given by "ellie"
-    And the publication announces in "dry_run" mode from 3 stars
-    When a person types "papyrus announcements explain --story slow-water"
-    Then the explanation names the rule "story_not_reviewed" for the channel "x"
-    And the explanation for the channel "x" says "has not been reviewed by a person"
 
   Scenario: An announce agent that is off prepares no Delivery
     Given a publication whose announce agent is at the rung "off"

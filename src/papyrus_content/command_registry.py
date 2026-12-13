@@ -256,6 +256,13 @@ REGISTRY = REGISTRY + _cs_images.COMMANDS + _cs_figures.COMMANDS + _cs_guideline
 from .registry_automation import operation_command  # noqa: E402
 
 REGISTRY = REGISTRY + (operation_command("stories", "rating-suggest", "ratings_suggest"), operation_command("stories", "rating-confirm", "ratings_confirm"))
+# --- the site's quality rubric (PPY-d1e586): the explicit text the star suggestion's Cyclotron decision starts from, for each Story type and for the whole site ---
+REGISTRY = REGISTRY + (
+    _command("stories", "quality-show", STAFF, "quality_rubric_show", {}, {"type": STORY_TYPE}, **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "quality-set-rubric", STAFF, "quality_rubric_set", {"reason": STRING, "expectedCurrentVersionId": STRING},
+             {"text": STRING, "type": STORY_TYPE, "clear": {"type": "boolean"}, "onInstructionOf": STRING, "quote": STRING, "agent": STRING}, **_STORY_NEW),
+)
+# --- end the site's quality rubric ---
 # --- end remaining editorial groups ---
 
 BY_ROUTE = {command.route: command for command in REGISTRY}
@@ -335,6 +342,9 @@ class Verb:
     cli_flags: dict[str, str] = field(default_factory=dict)
     # Names in cli_flags that only point at local files the command line reads (like --body-file): they do not make the caller an operator and are handed to the staff, not the command.
     local_inputs: tuple[str, ...] = ()
+    # Names in local_inputs that name a file the command line WRITES from the answer: name -> the answer's path, as dotted words ("rendering.html"). The hosted tools answer with the
+    # content itself, so they have no such flag; the command line writes the file and the answer says where.
+    local_outputs: dict[str, str] = field(default_factory=dict)
     # An operator CLI-only verb that wraps an existing CLI function, "package.module:function" (relative to papyrus_content, or absolute). It has route="" (no
     # registered command) and lane OPERATOR_WRITE. The CLI passes the words after the verb, unparsed, to the function as a list; it returns an int or None.
     cli_function: str = ""

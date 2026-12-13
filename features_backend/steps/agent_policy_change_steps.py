@@ -155,11 +155,6 @@ def cli_client_of_its_own(context):
     assert context.function_environment["CURATION_CLI_CLIENT_ID"] == CLI_CLIENT
 
 
-@given("the site's stack names no app client of its own for the CLI")
-def no_cli_client(context):
-    context.function_environment.pop("CURATION_CLI_CLIENT_ID")
-
-
 @when('ada, an admin who typed the command in her terminal on the CLI\'s app client, sets "{agent}" to the rung "{rung}" because "{reason}"')
 def person_at_terminal_sets_rung(context, agent, rung, reason):
     set_rung(context, "cli", agent, rung, reason, declared="person")
@@ -173,17 +168,6 @@ def agent_in_cli_session_sets_rung(context, agent, rung, reason):
 @when('a connected agent on the MCP app client, claiming to be a person, sets "{agent}" to the rung "{rung}" because "{reason}"')
 def mcp_agent_claims_person(context, agent, rung, reason):
     set_rung(context, "mcp", agent, rung, reason, declared="person")
-
-
-@when('a script holding ada\'s CLI token and saying nothing about who typed it sets "{agent}" to the rung "{rung}" because "{reason}"')
-def silent_script_sets_rung(context, agent, rung, reason):
-    context.refusal = None
-    request = {"tenantId": TENANT, "op": "set_rung", "responsibility": agent, "rung": rung, "reason": reason, "scope": None}
-    context.review_answer = None
-    event = {"identity": {"groups": ["admin"], "claims": {"sub": "ada-sub", "email": "ada@example.test", "aud": CLI_CLIENT, "token_use": "id"}, "username": "ada"},
-             "arguments": {"input": json.dumps(request)}}
-    answer = handle(event, function_store(context), context.function_environment, TENANT)
-    context.refusal = None if answer.get("ok") else PolicyError(answer["error"], answer["message"])
 
 
 def set_budget(context, who, amount, reason):

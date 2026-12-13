@@ -21,6 +21,7 @@ from .eligibility import verdict
 from .post import tagged_link
 from .records import ATTEMPT_SENT, BLOCKED, attempt_log
 from .rules import OFF, SettingsIncomplete, money
+from .settings import without_retired
 from .x_account import NOT_CONNECTED, AnnouncementError, has_media_permission
 from .x_runner import SpendControl, resume_blocked
 
@@ -71,10 +72,10 @@ def edited_rules(current: list[dict[str, Any]], changes: Mapping[str, Any]) -> l
 def proposed_settings(services: Services, changes: Mapping[str, Any]) -> dict[str, Any]:
     """The whole settings document the changes ask for, not yet checked or saved."""
     document = services.control.settings.read()
-    proposed = dict(document)
+    proposed = without_retired(document)   # a stored retired setting is left behind by the save that follows
     if any(name in changes for name in ("rules", "addRules", "changeRules", "removeRules")):
         proposed["rules"] = edited_rules(document["rules"], changes)
-    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireReviewedSource", "requireNativeImage"):
+    for name in ("mode", "billingCycleDay", "labelConfirmed", "prices", "editWindows", "requireNativeImage"):
         if name in changes:
             proposed[name] = changes[name]
     if "spacing" in changes:

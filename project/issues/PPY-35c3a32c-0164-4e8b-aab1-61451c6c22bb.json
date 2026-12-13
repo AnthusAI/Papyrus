@@ -1,7 +1,7 @@
 {
   "id": "PPY-35c3a32c-0164-4e8b-aab1-61451c6c22bb",
-  "title": "Doubt sources for a contradicted claim and a legal hit; then allow publish_auto; requireReviewedSource per channel",
-  "description": "Left by PPY-36e7c9. (1) A Story-level record of a contradicted claim (the fact-check packet's contradicted count lives on an Assignment's research) and a legal screen (none exists) so the gate can be given those doubts; then remove the publish_auto refusal in agent_policy/floors.py (set-rung, rung board, announcements review_policy.set_review). (2) requireReviewedSource per channel, which needs channel rule objects in the announcement settings (per list already exists; the 93dfcf leftover).",
+  "title": "Doubt sources for a contradicted claim and a legal hit; then allow publish_auto",
+  "description": "Left by PPY-36e7c9. (1) A Story-level record of a contradicted claim (the fact-check packet's contradicted count lives on an Assignment's research) and a legal screen (none exists) so the gate can be given those doubts; then remove the publish_auto refusal in agent_policy/floors.py (set-rung, rung board, announcements review_policy.set_review). (2) Dropped 2026-12-13: requireReviewedSource is removed everywhere (Ryan: the Story checklist is the one place sources are checked), so there is no per-channel version to build.",
   "type": "task",
   "status": "open",
   "priority": 2,

@@ -15,8 +15,8 @@ Feature: An empty period sends nothing and says so
   Scenario: No qualifying item sends nothing and records why
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And these Stories are in the period
-      | story    | stars | section | reviewed |
-      | two-star | 2     | science | yes      |
+      | story    | stars | section |
+      | two-star | 2     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the catalog holds no Announcement
@@ -27,8 +27,8 @@ Feature: An empty period sends nothing and says so
   Scenario: Today shows the reason
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And these Stories are in the period
-      | story    | stars | section | reviewed |
-      | two-star | 2     | science | yes      |
+      | story    | stars | section |
+      | two-star | 2     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then Today for "2026-11-16" in "America/New_York" shows the run of "2026-11-16T09:00:00Z" as "– Nothing to do 1" with the reason "1 no_items_reached_bar"
@@ -36,8 +36,8 @@ Feature: An empty period sends nothing and says so
   Scenario: A period that has an issue is a run that did its work
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And these Stories are in the period
-      | story      | stars | section | reviewed |
-      | slow-water | 4     | science | yes      |
+      | story      | stars | section |
+      | slow-water | 4     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the run tells the runner it did its work
@@ -45,8 +45,8 @@ Feature: An empty period sends nothing and says so
   Scenario: A tick that finds its period already decided has nothing more to do
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And these Stories are in the period
-      | story      | stars | section | reviewed |
-      | slow-water | 4     | science | yes      |
+      | story      | stars | section |
+      | slow-water | 4     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the scheduler fires the entry for the list "weekly" for the time "2026-11-18T09:00:00Z"
     And the runner handles every scheduled message
@@ -56,8 +56,8 @@ Feature: An empty period sends nothing and says so
   Scenario: A list set to draft_only makes the draft and sends nothing by itself
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" and its empty period is "draft_only"
     And these Stories are in the period
-      | story    | stars | section | reviewed |
-      | two-star | 2     | science | yes      |
+      | story    | stars | section |
+      | two-star | 2     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     And the due Announcements are released at "2026-11-16T09:00:00Z"
@@ -71,8 +71,8 @@ Feature: An empty period sends nothing and says so
   Scenario: A draft_only list with items makes its issue as any list does
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" and its empty period is "draft_only"
     And these Stories are in the period
-      | story      | stars | section | reviewed |
-      | slow-water | 4     | science | yes      |
+      | story      | stars | section |
+      | slow-water | 4     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the Announcement "roundup:weekly:2026-W47" is about the Stories "slow-water" and no others
@@ -81,8 +81,8 @@ Feature: An empty period sends nothing and says so
   Scenario: A person's note makes the draft sendable, and the rung decides whether it waits for approval
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" and its empty period is "draft_only"
     And these Stories are in the period
-      | story    | stars | section | reviewed |
-      | two-star | 2     | science | yes      |
+      | story    | stars | section |
+      | two-star | 2     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     And ellie writes "Back next week." into the draft of the list "weekly" for the period of "2026-11-16T09:00:00Z"
@@ -95,8 +95,8 @@ Feature: An empty period sends nothing and says so
     Given the site's agent policy has the lists at the rung "publish_auto"
     And the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" and its empty period is "draft_only"
     And these Stories are in the period
-      | story    | stars | section | reviewed |
-      | two-star | 2     | science | yes      |
+      | story    | stars | section |
+      | two-star | 2     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     And ellie writes "Back next week." into the draft of the list "weekly" for the period of "2026-11-16T09:00:00Z"
@@ -105,8 +105,8 @@ Feature: An empty period sends nothing and says so
   Scenario: An agent's text does not make the period an issue
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" and its empty period is "draft_only"
     And these Stories are in the period
-      | story    | stars | section | reviewed |
-      | two-star | 2     | science | yes      |
+      | story    | stars | section |
+      | two-star | 2     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     And an agent writes "Nothing to report." into the draft of the list "weekly" for the period of "2026-11-16T09:00:00Z"
@@ -122,8 +122,8 @@ Feature: An empty period sends nothing and says so
   Scenario: A person's note written before the tick makes the period an issue
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York"
     And these Stories are in the period
-      | story    | stars | section | reviewed |
-      | two-star | 2     | science | yes      |
+      | story    | stars | section |
+      | two-star | 2     | science |
     And a person ellie wrote the note "Back next week." for the period at "2026-11-14T15:00:00Z"
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
@@ -132,15 +132,15 @@ Feature: An empty period sends nothing and says so
     And the run tells the runner it did its work
     And no email was sent
 
-  Scenario: Below prepare a draft_only list makes no draft
+  Scenario: Below draft a draft_only list makes no draft
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" with its own rung "observe" and its empty period is "draft_only"
     And these Stories are in the period
-      | story    | stars | section | reviewed |
-      | two-star | 2     | science | yes      |
+      | story    | stars | section |
+      | two-star | 2     | science |
     When the scheduler fires the entry for the list "weekly" for the time "2026-11-16T09:00:00Z"
     And the runner handles the next scheduled message
     Then the catalog holds no Announcement
-    And the run says "the rung is below prepare, so nothing is made"
+    And the run says "the rung is below draft, so nothing is made"
 
   Scenario: An empty draft is cancelled when the next period has an issue
     Given the weekly list "weekly" is sent on "monday" at "04:00" in "America/New_York" and its empty period is "draft_only"

@@ -125,6 +125,7 @@ The rating agent is the first core agent. It starts at observe, suggests stars a
 - [At propose the rating agent suggests stars beside a Story's rating](rating-suggestions.feature)
 - [The rating agent suggests stars when a Story is published or a Reference is accepted](rating-suggestion-triggers.feature)
 - [The rating agent is measured against the people who rate](rating-agreement.feature)
+- [The star suggestion is a learned decision for each site and Story type, proven against people's ratings before it suggests](story-quality-cyclotron.feature)
 
 ## The console agent in a live newsroom
 
@@ -134,3 +135,10 @@ These scenarios run against a deployed site and a real model, and only when live
 - [The console agent finds, discusses and rates References](console-agent-live-references.feature)
 - [The console agent carries a Reference through an editor's decision](console-agent-live-reference-curation.feature)
 - [The console agent manages Assignments when a person asks](console-agent-live-assignments.feature)
+
+## The runner reaches writes only through the gate
+
+An agent's record write is sent to the site's gated write door, which asks the site's live policy before it writes (PPY-eece43).
+
+- [An agent's record write is checked by the site's own gate before it is made](runner-least-privilege.feature)
+- [The procedure runner reads a site's lists document and can never change it](runner-reads-lists.feature)

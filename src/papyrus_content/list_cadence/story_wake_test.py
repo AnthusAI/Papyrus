@@ -45,14 +45,14 @@ class Records:
         self.made.append(arguments)
 
 
-LISTS = {"everything": {"name": "All", "cadence": "each", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3}, "requireReviewedSource": False,
+LISTS = {"everything": {"name": "All", "cadence": "each", "rule": {"sections": [], "types": [], "tags": [], "minStars": 3},
                         "workingDocument": "delivery", "template": "roundup", "agent": "announce"}}
-STORY = Candidate(StoryRef("s", "s-v3", 3), "science", "article", [], 4, True)
+STORY = Candidate(StoryRef("s", "s-v3", 3), "science", "article", [], 4)
 
 
 def services(candidate=STORY):
     return worker.Services(state=lambda: ListState(1, {"schemaVersion": 1, "lists": LISTS}), announcements=Records(), read_story=lambda lineage: candidate,
-                           draft=lambda *_: pytest.fail("a run below prepare writes no words"), account_id="acct")
+                           draft=lambda *_: pytest.fail("a run below draft writes no words"), account_id="acct")
 
 
 def test_at_observe_the_tool_makes_nothing_and_says_which_rung_held_it_back():

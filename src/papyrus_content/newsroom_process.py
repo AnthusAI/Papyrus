@@ -123,7 +123,7 @@ STEPS: tuple[Step, ...] = (
     Step("related_content", "copywriting", "Editor or reviewing agent", "Add related associations",
          "papyrus stories links suggest {story}", LIVE, False,
          "Read only: ranked related articles, posts and References from the Story's concepts, other than what the Story already links or cites. Add the good ones as see-also associations "
-         "(papyrus stories related link <lineage> --to <lineage or Reference id>). Then mark this step done with a findings note that says what was linked and what was left out and why "
+         "(papyrus stories related link <lineage> --to <lineage or Reference id>). To link a Story to another Story always does both: work a natural inline hyperlink to the other Story into the body copy, built from its public address (the id address on id-address sites, never a slug), saved as a new draft version, and store the relation with stories related link. Then mark this step done with a findings note that says what was linked and what was left out and why "
          "(papyrus stories steps complete {story} --step related_content --state done --note <findings>), or skipped with a reason.", True),
     Step("illustration", "illustration", "Editor, or an agent following the figures skill", "Illustrate",
          "papyrus stories save-revision-from-files {story} --version-id <version-id> --body-file draft.md --images ./pictures", LIVE, False,

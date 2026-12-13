@@ -64,9 +64,9 @@ class StoryBackend(RecordsBackend):
 class Settings:
     """The site's announcement settings document and X connection, as the site's function serves them."""
 
-    def __init__(self, mode: str = "dry_run", min_stars: int = 3, require_reviewed: bool = False, rules: list | None = None) -> None:
+    def __init__(self, mode: str = "dry_run", min_stars: int = 3, rules: list | None = None) -> None:
         self.document = {"mode": mode, "rules": rules if rules is not None else [{"storyTypes": ["article"], "sections": [], "minStars": min_stars, "effectiveFrom": "2026-11-01T00:00:00Z"}],
-                         "requireReviewedSource": require_reviewed, "budget": 10,
+                         "budget": 10,
                          "billingCycleDay": 1, "prices": {}, "labelConfirmed": True, "pause": {"paused": False}}
 
     def read(self) -> dict:
@@ -119,14 +119,14 @@ def story_is_type(context, lineage, story_type):
 
 @given('the publication announces in "{mode:L}" mode from {stars:d} stars')
 def settings_are(context, mode, stars):
-    context.settings = Settings(mode, stars, context.require_reviewed)
+    context.settings = Settings(mode, stars)
 
 
 @given('the publication announces in "{mode:L}" mode by these rules:')
 def rules_are(context, mode):
     rules = [{"storyTypes": row["types"].split(","), "sections": [part for part in row["sections"].split(",") if part], "minStars": int(row["min stars"]), "effectiveFrom": row["since"]}
              for row in context.table]
-    context.settings = Settings(mode, rules=rules, require_reviewed=context.require_reviewed)
+    context.settings = Settings(mode, rules=rules)
 
 
 @given('the Story "{lineage:L}" went live at "{published:L}" and was rated at "{rated:L}"')
@@ -152,8 +152,7 @@ def story_row(context, lineage, title, version):
 def handlers(context):
     list_handlers._publication = lambda client: "publication"   # the publication's key is read from the site's own record, which these specs do not build
     return list_handlers.signed_in_handlers(client_factory=lambda: context.backend, policy_factory=lambda client: context.policy, clock=lambda: context.now,
-                                            functions=getattr(context, "settings", None) or Settings(),
-                                            stamps=lambda client: context.stamps)
+                                            functions=getattr(context, "settings", None) or Settings())
 
 
 def ask(context, name, arguments):

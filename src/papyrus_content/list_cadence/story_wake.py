@@ -39,6 +39,7 @@ from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 from papyrus_content import story_address
 
 from .alert_text import alert_drafter, alert_facts
+from .roundup_email import message_facts
 from .announce import STORY_PUBLISHED, Candidate, Drafter, Result
 from .store import ListState
 from .wake import run_story_change
@@ -118,9 +119,8 @@ class Services:
     read_story: Callable[[str], Candidate | None]
     draft: Drafter
     account_id: str
-    #: The X part (None: this site's run has none). ``stamps`` reads whether a person reviewed a Story's source.
+    #: The X part (None: this site's run has none).
     x: XServices | None = None
-    stamps: Any = None
     #: The announcement settings document, whose edit windows give each Delivery its release and lock times.
     edit_settings: Callable[[], Mapping[str, Any]] = lambda: {}
     #: The deliver step for X: ``now -> the Deliveries sent`` (``announcements.x_delivery.send_due`` over the site's Broadcaster). None where the site has no X part. It raises
@@ -157,7 +157,6 @@ def checked_announcements(services: "Services", story: str, announced: str | Non
 def read_candidate(client: Any, lineage: str, issue_types: Collection[str] = ()) -> Candidate | None:
     """The Story as a list's rule sees it, read now: the published copy (the pages are made from it) and the rating on the lineage's current record. None when the
     Story is not published. ``issue_types`` are the Story types of the site's issue Stories, which no list announces."""
-    from papyrus_content.announcements.intake import ChecklistReviewStamps
     from papyrus_content.item_front_matter import front_matter
     from papyrus_content.item_language import localization_original
     from papyrus_content.item_stars import effective_rating
@@ -173,7 +172,7 @@ def read_candidate(client: Any, lineage: str, issue_types: Collection[str] = ())
     version = int(published.get("versionNumber") or 1)
     return Candidate(story=StoryRef(lineage, head["id"], version), section=published.get("section") or None, story_type=published.get("type"), issue=published.get("type") in issue_types,
                      tags=tags_of(front_matter(published)), stars=int(effective_rating(head)["stars"]),
-                     reviewed_source=ChecklistReviewStamps(client).reviewed(lineage, version), translation=localization_original(published, getattr(client, "tenant_id", None)) is not None)
+                     translation=localization_original(published, getattr(client, "tenant_id", None)) is not None)
 
 
 def issue_types_of(document: Mapping[str, Any]) -> set[str]:
@@ -202,7 +201,6 @@ def default_services(environ: Mapping[str, str]) -> Services:
     from papyrus_content.announcements.eligibility import load_story
     from papyrus_content.announcements.handlers import ORIGIN_ENV, Functions, x_services
     from papyrus_content.story_address import from_environment
-    from papyrus_content.announcements.intake import ChecklistReviewStamps
 
     def origin() -> str:
         value = (environ.get(ORIGIN_ENV) or "").strip()
@@ -217,7 +215,7 @@ def default_services(environ: Mapping[str, str]) -> Services:
     announcements = Announcements(client, deliveries)
     send_x, send_email = deliver_steps(client, environ, deliveries, announcements, lists=lambda: settings.read(tenant).document["lists"], functions=functions)
     return Services(state=lambda: settings.read(tenant), announcements=announcements, read_story=lambda lineage: read_candidate(client, lineage, issue_types_of(settings.read(tenant).document)), draft=draft,
-                    account_id=tenant, x=x_services(client, environ, model=True, functions=functions), stamps=ChecklistReviewStamps(client), edit_settings=functions.read,
+                    account_id=tenant, x=x_services(client, environ, model=True, functions=functions), edit_settings=functions.read,
                     send_x=send_x, send_email=send_email, invariants=invariant_check(client, deliveries))
 
 
@@ -253,7 +251,11 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     wired = build_runtime(environ) if environ.get("EMAIL_QUEUE_URL") else None
     broadcaster = wired.broadcaster if wired is not None else remote_broadcaster(environ)
     # Email goes to Caducus through the router and delivery log of the site's own notifications function; a site without its email queue has no email channel.
-    email = CaducusEmail(wired.router, wired.log, wired.settings.site_id, alert_facts, lists=lists()) if wired is not None else None
+    email = None
+    if wired is not None:
+        base = f"/{wired.settings.base_path}" if wired.settings.base_path else ""
+        facts_of = message_facts(lists, wired.settings.from_name, wired.settings.site_origin.rstrip("/") + base + "/", alert_facts)   # an issue of a roundup list is read as an issue
+        email = CaducusEmail(wired.router, wired.log, wired.settings.site_id, facts_of, lists=lists())
     send_args = {"site_origin": (environ.get("SITE_ORIGIN") or "").strip(),
                  "addresses": story_address.from_environment(environ),
                  "fetch_page": fetch_page, "fetch_image": fetch_image, "fetch_sitemap": fetch_sitemap}
@@ -325,7 +327,7 @@ def announce_story(story: str, version: str, change: str, what: str = "", stage:
     if change == APPROVED or not story:
         return send_only(services, now)
     request = {"input": {"story": story, "version": version, "change": change, "what": what, "stage": stage or None}}
-    x = XAnnouncer(services.x, services.announcements, run.policy, services.stamps) if services.x is not None else None
+    x = XAnnouncer(services.x, services.announcements, run.policy) if services.x is not None else None
     try:
         result = run_story_wake(request, services.state(), services.announcements, read_story=services.read_story, draft=services.draft,
                                 policy_rung=policy_rung_of(run), account_id=services.account_id, now=now, x=x, edit_settings=services.edit_settings)

@@ -6,13 +6,15 @@ takes effect at the next tick and nothing already decided is touched.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Callable, Mapping, Sequence
 
 from papyrus_content import wake_keys
+from papyrus_content.announcements import records
 from papyrus_content.announcements.decisions import Announcements
 from papyrus_content.images.handlers import Caller
 
-from .periods import read_history
+from .periods import read_history, window_start
 from .announce import Candidate, Drafter, PersonNote, Result, add_note, announce_period, announce_story
 from .store import ListState
 
@@ -42,8 +44,9 @@ def run_list(request: Mapping, state: ListState, announcements: Announcements, *
         raise ListWakeError(f"{list_id} is an every-item list: a clock does not wake it.")
     time = scheduled_time(request)
     history = read_history(announcements.deliveries, account_id, list_id)
-    return announce_period(announcements, list_id, entry, time, candidates_for(list_id, entry, time, history.last_sent_at),
-                           history=history, notes=notes_for(list_id, entry, time, history.last_sent_at), draft=draft, policy_rung=policy_rung(list_id),
+    since = window_start(entry, history, datetime.fromisoformat(records.utc(time).replace("Z", "+00:00")))   # a list that never sent one reads its own period, not the archive
+    return announce_period(announcements, list_id, entry, time, candidates_for(list_id, entry, time, since),
+                           history=history, notes=notes_for(list_id, entry, time, since), draft=draft, policy_rung=policy_rung(list_id),
                            account_id=account_id, by=by, now=now, edit_settings=edit_settings)
 
 
