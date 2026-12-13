@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1d7c870f-9f02-4981-9810-57f808f50752",
+      "author": "home",
+      "text": "Design (Ryan approved option 1): the Section selector's rubric is one short description per Section (title plus the first mission sentence, cut within 200 characters, deterministic, no model call). ContextualDecisionModel no longer prepends the ~15 KB editorial guidance to a selector rubric; effective_rubric is the one place that says what the wrapper adds, and teach, proof and decide all measure and send it, so the request fits the engine's ~32 KB budget with the bounded examples. Why: a ten-Section decide request was ~45 KB (rubric 18 KB, examples 23 KB, target 3 KB) and the proof measured a request ~16 KB smaller than decide sent. PR #2687.",
+      "created_at": "2026-12-13T03:02:11.876348Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T19:07:13.873491Z",
-  "updated_at": "2026-12-12T19:07:13.873613Z",
+  "updated_at": "2026-12-13T03:02:11.876665Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
