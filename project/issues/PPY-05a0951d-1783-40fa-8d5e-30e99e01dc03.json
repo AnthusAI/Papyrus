@@ -10,9 +10,17 @@
   "parent": "PPY-959e413e-13c6-4d29-b429-9ef49d3e7ddc",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "740c45ff-512f-443f-97c8-11457742577f",
+      "author": "home",
+      "text": "From the competitive review 2026-12-13 (Papyrus-worktrees/competitive-lessons.md; Ryan asked for it). Corrections carry forward is a top lesson (Croton.news reintroduced seven corrected errors through automatic rewrites). Proposed: save a fact correction on the revision as was / now / Reference (no new table, like translation corrections); later versions, translations and variations get the list in their context pack; a save containing the old wording is refused; second slice wakes other Stories citing the same Reference. Recommend raising from P3.",
+      "created_at": "2026-12-13T12:33:43.793129Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-11-08T16:58:28.536638Z",
-  "updated_at": "2026-11-08T16:58:28.536666Z",
+  "updated_at": "2026-12-13T12:33:43.793427Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

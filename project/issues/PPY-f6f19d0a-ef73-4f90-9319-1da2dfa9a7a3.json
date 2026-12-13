@@ -17,10 +17,17 @@
       "text": "Implemented in PR 2704: step coverage (Check existing coverage), first on every Story checklist, template version 8, hand-done with a findings note (what the new evidence adds; update, follow-up or new story), required on every site, own next-step hint (stories.next.coverage). Reporting skill and the find, getting-started, write-story and ideas guides updated; kept separate from the trend scan. Specs: features_backend/stories/coverage-check-step.feature. Decision for Ryan: the step is required, so an unpublished in-flight Story gets it open on its next change and it blocks publishing until recorded; published Stories get no item.",
       "created_at": "2026-12-13T11:36:04.062923Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3c2b0ad6-85f3-423c-9c6e-9c0eb697d0de",
+      "author": "home",
+      "text": "Merged to develop 2026-12-13 as #2704 (pitch-stage only, never a publish gate; free-text leads embedded for the topic check). Ships in 6.25.",
+      "created_at": "2026-12-13T12:33:44.135376Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T10:49:16.843760Z",
-  "updated_at": "2026-12-13T11:36:04.063141Z",
+  "updated_at": "2026-12-13T12:33:44.135633Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

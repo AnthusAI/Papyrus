@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "47ece34a-cf3d-4884-8ef9-9e0b05083dee",
+  "issue_id": "PPY-02728c3b-e42c-4703-afd9-c95b1a826bbd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T12:33:43.113Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Coverage lookup follows same-document and same-story relations",
+    "description": "From the competitive review 2026-12-13 (Papyrus-worktrees/competitive-lessons.md; Ryan asked for it). After PPY-6a4b18: the References source expands the lead's Reference one hop over same_document_as and same_story_as, so a Story citing the wire copy is found from the original release. Indexed reads only. Same-event grouping stays a separate job from coverage lookup.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-24fdf421-e5cb-4b83-856c-92a8ac73fd22",
+    "labels": []
+  }
+}

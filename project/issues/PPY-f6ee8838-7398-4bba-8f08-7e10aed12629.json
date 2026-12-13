@@ -17,10 +17,17 @@
       "text": "PR 2704 implements PPY-1ef7bb (papyrus stories coverage) and PPY-f6f19d (checklist step coverage). Acceptance scenario is in features_backend/stories/existing-coverage-lookup.feature: the Stuff lead surfaces Vibe Journalism before the pitch with the Reuters Institute Reference both rest on, and says the topic clusters were NOT CHECKED for free text. Not merged.",
       "created_at": "2026-12-13T11:36:04.193237Z",
       "comment_type": "default"
+    },
+    {
+      "id": "bd92ee50-667c-4e9a-8cd5-9d71d4db2d3b",
+      "author": "home",
+      "text": "Merged to develop 2026-12-13 as #2704 (pitch-stage only, never a publish gate; free-text leads embedded for the topic check). Ships in 6.25.",
+      "created_at": "2026-12-13T12:33:44.325428Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-13T10:49:16.266698Z",
-  "updated_at": "2026-12-13T11:36:04.193450Z",
+  "updated_at": "2026-12-13T12:33:44.325693Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
