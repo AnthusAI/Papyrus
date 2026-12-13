@@ -10,9 +10,17 @@
   "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "28d01476-80b2-4973-b515-429e6b0bef35",
+      "author": "home",
+      "text": "Ryan 2026-12-13: 'provide a text box in the admin somewhere near where you set the mission and policies, where you could specify the rubric for rating the quality explicitly. We would insert that into the Cyclotron rubric ... the Cyclotron would start from that rubric but then build on it to further align it over time.' Design: Papyrus already has the mechanism (src/papyrus_content/editorial_model_context.py: effective_rubric + ContextualDecisionModel). Database editorial guidance is placed ahead of the learned rubric on every decision request ('Current database editorial guidance governs this classifier ... Supplementary learned criteria:'), re-read on each request with its hash in the item identity, so an edit takes effect at once and the optimizer never rewrites it. So: a per-site quality rubric text field next to the mission and policy in the admin, one per story type (falling back to a site-wide one), stored as versioned editorial guidance in the database; the Section's own guidelines added when the Story has a Section; the learned rubric starts empty or as a copy of it and grows from ratings and their comments as supplementary criteria. Reachable from CLI and MCP like the other doctrine fields. The admin field is a layout change, so it needs Ryan's local preview before release.",
+      "created_at": "2026-12-13T14:13:11.536684Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T13:58:42.011574Z",
-  "updated_at": "2026-12-13T13:58:42.011617Z",
+  "updated_at": "2026-12-13T14:13:11.537149Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
