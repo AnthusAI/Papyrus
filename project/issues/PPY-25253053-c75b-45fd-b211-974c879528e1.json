@@ -1,0 +1,20 @@
+{
+  "id": "PPY-25253053-c75b-45fd-b211-974c879528e1",
+  "title": "knowledge-query Lambda fails: No module named 'tiktoken'",
+  "description": "amplify/functions/knowledge-query/requirements.txt is intentionally empty (old note says it falls back to regex token counting), but src/papyrus_knowledge_query/tokens.py now requires tiktoken and fails without it (no fallbacks rule). The semantic corpus query fails on MoM. Ship tiktoken (and its encoding data, offline in Lambda) with the function.",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T10:49:16.458615Z",
+  "updated_at": "2026-12-13T10:49:16.458645Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

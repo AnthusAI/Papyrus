@@ -1,0 +1,20 @@
+{
+  "id": "PPY-1ef7bb57-7253-4bc8-867d-6425f19c4a8d",
+  "title": "Coverage lookup: published Stories and drafts related to a lead",
+  "description": "One read operation (shared op registry, CLI + MCP), e.g. papyrus stories coverage --text/--reference/--url: returns a short ranked list of published Stories and active drafts with links and what each covers (dek/summary), with the evidence for each hit: keyword match, shared References (Story-Reference links), topic cluster (the lead's summary vector placed into the latest finished topic analysis; Stories linked to that cluster's members, any age, any Section). Each source reports checked / not checked (with the error); a failed source never reads as no coverage. Indexes and vector queries, no scans.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T10:49:16.644163Z",
+  "updated_at": "2026-12-13T10:49:16.644193Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
