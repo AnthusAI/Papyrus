@@ -866,7 +866,7 @@ Writing, image and video guidelines.
 | `papyrus guidelines resolve --kind VALUE [--section VALUE] [--language VALUE] [--channel VALUE]` | Show the effective guidelines, with where each field came from. | editorial | MCP and CLI |
 | `papyrus guidelines versions list --kind VALUE [--section VALUE] [--language VALUE]` | List the versions of a kind of guidelines. | editorial | MCP and CLI |
 | `papyrus guidelines versions diff --kind VALUE [--section VALUE] [--language VALUE] [--body TEXT] [--files JSON]` | Show what saving a guideline document would change. | editorial | MCP and CLI |
-| `papyrus guidelines save-revision --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE] [--body TEXT] [--files JSON]` | Save a guideline document as the next version. | editorial | MCP and CLI |
+| `papyrus guidelines save-revision --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE] [--body TEXT] [--files JSON] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Save a guideline document as the next version. | editorial | MCP and CLI |
 | `papyrus guidelines drafts check --body TEXT [--kind VALUE] [--section VALUE] [--language VALUE] [--channel VALUE]` | Check draft text against the site's guideline files. | editorial | MCP and CLI |
 | `papyrus guidelines checks run --body TEXT [--story VALUE] [--section VALUE] [--language VALUE]` | Check draft text against the editorial policies. | editorial | CLI only |
 | `papyrus guidelines rewrites suggest --body TEXT [--finding-id VALUE] [--select VALUE] [--note VALUE] [--story VALUE] [--section VALUE] [--language VALUE]` | Suggest rewrites for one finding or passage. | editorial | CLI only |
@@ -875,7 +875,7 @@ Writing, image and video guidelines.
 | `papyrus guidelines set-languages --revision VALUE [--enable VALUE] [--disable VALUE] [--set-public VALUE] [--set-prefix VALUE] [--set-slug VALUE] [--set-segment VALUE] [--auto on|off] [--auto-automation VALUE] [--auto-publish on|off] [--dry-run]` | Change which languages the site writes in and serves. | editorial | MCP and CLI |
 | `papyrus guidelines files check <dir> <files...> [--scopes VALUE] [--language VALUE]` | Check files on this machine against guideline files in a folder. | editorial | CLI only |
 | `papyrus guidelines files diff <dir> --kind VALUE [--section VALUE] [--language VALUE]` | Show what saving a folder of guideline files would change. | editorial | CLI only |
-| `papyrus guidelines files save-revision <dir> --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE]` | Save a folder of guideline files as the next version. | editorial | CLI only |
+| `papyrus guidelines files save-revision <dir> --kind VALUE --reason VALUE --version-id VALUE [--section VALUE] [--language VALUE] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Save a folder of guideline files as the next version. | editorial | CLI only |
 | `papyrus guidelines files export <dir> --kind VALUE [--section VALUE] [--language VALUE] [--version N]` | Write a kind's guideline files to a folder. | editorial | CLI only |
 | `papyrus guidelines context show [--section VALUE] [--story VALUE] [--assignment VALUE] [--max-characters N] [--with-design-system]` | Read the editorial context pack for a section, Story or assignment. | editorial | MCP and CLI |
 | `papyrus guidelines show-policy-pack [--section VALUE] [--language VALUE] [--output VALUE]` | Print the site's effective policy pack for a desk. | cli | CLI only |

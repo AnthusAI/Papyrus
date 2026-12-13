@@ -391,6 +391,9 @@ Input:
 | `document` | object | yes | The visual style document: a full or partial profile (design section 5.2). |
 | `reason` | string | yes | Why, in plain words. It is recorded with who and when. |
 | `expectedCurrentVersionId` | string | yes | The profile's current version id when you read it. |
+| `onInstructionOf` | string | no | For an agent only: the admin it acts for. In that admin's own signed-in session it is that admin; on the operator lane (--auth iam) it is the person who asked. |
+| `quote` | string | no | For an agent only: that person's own words, recorded with the version. |
+| `agent` | string | no | For an agent only: its name, recorded as the one who saved the version. Left out, the declared provenance names it. |
 
 Result:
 

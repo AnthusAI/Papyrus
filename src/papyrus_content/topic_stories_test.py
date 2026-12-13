@@ -19,7 +19,7 @@ def link(story, role="cited", predicate="uses_evidence"):
 
 
 def topic(topic_id, members):
-    return {"topicId": topic_id, "members": [{"lineageId": lineage, "sourcePublishedAt": day} for lineage, day in members]}
+    return {"topicId": topic_id, "members": [{"lineageId": lineage, "sourcePublishedAt": day, "topicDate": day, "datedBy": "source"} for lineage, day in members]}
 
 
 def test_a_topic_with_linked_stories_is_covered_and_one_without_is_not():

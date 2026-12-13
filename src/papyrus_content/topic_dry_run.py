@@ -3,7 +3,7 @@
 It reads the scope through the topic scope index (``topic_scope.read_scope``), asks the vector index for the metadata of each Reference's summary vector (a batched read by key,
 no vector data), draws the time-even sample (``topic_sample``) and answers with the counts. It reads no Reference text, lists no table and calls no model.
 
-What "ready" means HERE (Ryan's decision on PPY-5e07e7, option A): the Reference is in the scope index (accepted, current, with a source date) and has a summary vector that
+What "ready" means HERE (Ryan's decision on PPY-5e07e7, option A): the Reference is in the scope index (accepted, current; one with no source date is placed by its arrival, Ryan 2026-12-12) and has a summary vector that
 carries summary text, the same definition the fit uses (``summary_text``). The vector writer stores a ``referenceSummaryMessageId`` only when the summary is a canonical summary Message; a
 curation or preview summary (every Reference with no extracted text) has none, so that field is not the test. A Reference with no vector is left out as ``no vector``, one whose vector carries no text as ``no text``. Whether the vector is stale or the text is missing is NOT
 checked here: the fit checks the sampled summaries, drops those, and records the counts and reasons on the run, and that record is the authority.
@@ -69,8 +69,9 @@ def dry_run(client: Any, *, site: str, corpus_id: str | None = None, section_id:
     return {
         "dryRun": True, "site": site, "scope": scope, "sectionId": section_id,
         "period": {"label": period, "from": first, "to": last}, "requestedSample": sample, "seed": chosen_seed,
-        "inScope": len(scope_rows), "ready": len(ready), "leftOut": {reason: count for reason, count in (("no vector", no_vector), ("no text", no_text)) if count},
+        "inScope": len(scope_rows), "ready": len(ready), "placedBy": {"inScope": topic_sample.placed_by(scope_rows), "ready": topic_sample.placed_by(ready), "sampled": topic_sample.placed_by(drawn["rows"])}, "leftOut": {reason: count for reason, count in (("no vector", no_vector), ("no text", no_text)) if count},
         "sampled": sampled, "fraction": round(drawn["fraction"], 6), "perDay": drawn["perDay"],
         "counts": f"of the {sampled} sampled (fraction {drawn['fraction']:.4g} of {len(ready)} ready in scope)",
+        "datePlacement": topic_sample.placement_text(topic_sample.placed_by(drawn["rows"]), sampled),
         "note": CHECKED_AT_FIT + (" The scope holds no more ready References than the sample, so all are taken." if len(ready) <= sample else ""),
     }, document
