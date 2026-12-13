@@ -10,9 +10,17 @@
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "4e62792e-3d5e-47c2-9afa-b4551a85c5d5",
+      "author": "home",
+      "text": "Ryan 2026-12-13: pricing options are not settled — we are still measuring costs as we operate — so the trial decision (free or paid, and how it relates to 'no free tier') waits until those costs are known. Not a question to ask again until the cost measurements are in.",
+      "created_at": "2026-12-13T12:59:13.883033Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T12:57:51.402267Z",
-  "updated_at": "2026-12-13T12:57:51.402298Z",
+  "updated_at": "2026-12-13T12:59:13.883270Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
