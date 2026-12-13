@@ -17,10 +17,17 @@
       "text": "Identity gate now drops every tracking parameter from one list (AnthusAI/Papyrus#1208, on develop, not released). Found from a ?trk= copy of the same page on Machines on Machines. Existing copies stay until PPY-6a4b18 builds reversible same-document relations; identical-URL cases need no agent judgement.",
       "created_at": "2026-11-05T03:53:30.403387Z",
       "comment_type": "default"
+    },
+    {
+      "id": "4fa169e2-519b-46a4-b0b0-3b340e3b981b",
+      "author": "home",
+      "text": "Planned 2026-12-13, not started (Ryan: too much WIP now). Background: Papyrus-worktrees/competitive-lessons.md. Competitive reference for same-event grouping: Pubilot leads with grouping reports of the same incident and labels each item New / Update / Duplicate / skip before writing, with Controlled / Hybrid / Autonomous modes (pubilot.com). Independent Wire pre-clusters by embedding before any model call (github.com/deniz-schwenk/independent-wire). Stuff's pilot treated an updated police release as fresh coverage (WAN-IFRA 2026-12-09).",
+      "created_at": "2026-12-13T12:57:51.728226Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-03T17:06:55.594613Z",
-  "updated_at": "2026-11-05T03:53:44.414747Z",
+  "updated_at": "2026-12-13T12:57:51.728467Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
