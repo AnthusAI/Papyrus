@@ -203,9 +203,11 @@ def papyrus_announce_story(story: str = "", version: str = "", change: str = "",
     decides from the records, never from the wake: one Announcement and one email Delivery for the Story at a rung the site's policy allows, once however many wakes
     arrive. At observe it writes nothing. Never sends. Returns the Story, the lists that carry it and what was decided."""
 
+    from papyrus_content.agent_gate.door_client import writing_for
     from papyrus_content.list_cadence.story_wake import announce_story
 
-    return announce_story(story, version, change, what, stage)
+    with writing_for("announcements_compose", "announcements_deliver"):   # the Announcement and Delivery records it writes go through the site's gated write door
+        return announce_story(story, version, change, what, stage)
 
 
 def papyrus_assemble_issue(story: str = "", version: str = "", change: str = "", what: str = "", stage: str = "") -> dict:
@@ -213,9 +215,11 @@ def papyrus_assemble_issue(story: str = "", version: str = "", change: str = "",
     periodic list whose working document is the Delivery from every Story that qualified since the list's last sent issue, as the records are now. At the rung observe it writes
     nothing. Never approves, locks, releases or sends. Returns what was added, left out and taken out for each list."""
 
+    from papyrus_content.agent_gate.door_client import writing_for
     from papyrus_content.list_cadence.assembler import assemble_issue
 
-    return assemble_issue(story, version, change, what, stage)
+    with writing_for("announcements_assemble_issue"):   # the issue's Delivery and working document go through the site's gated write door
+        return assemble_issue(story, version, change, what, stage)
 
 
 def papyrus_create_story(title: str, section: str, author_label: str, stage: str = "reporting", summary: str = "", based_on_references: str = "",

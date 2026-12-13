@@ -31,10 +31,17 @@
       "text": "PR 1 (door): agentGatedWrite in content-actions, gated client for agent runs, conduct.door on the run record, runner-least-privilege.feature. Role not narrowed. Next: PR 2 (operations for the self-gating agents, post-run stage move), then Ryan decides the role's read scoping (apis/*).",
       "created_at": "2026-12-13T14:33:06.078213Z",
       "comment_type": "default"
+    },
+    {
+      "id": "caf32224-0f72-48ca-933e-e469f63dbdf1",
+      "author": "home",
+      "text": "PR 2: table operations announcements_decide, announcements_deliver, announcements_assemble_issue (prepare); section agent and the engine's post-run stage move write under the door; an agent write under no operation is refused. PR 3 (narrow the role) held for Ryan: the apis/* read scoping and the engine follow-up runs (deliver_due, review_deadline) that write with the runner's role and have no responsibility.",
+      "created_at": "2026-12-13T14:44:28.290664Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-16T22:43:05.579201Z",
-  "updated_at": "2026-12-13T14:33:06.079021Z",
+  "updated_at": "2026-12-13T14:44:28.291120Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

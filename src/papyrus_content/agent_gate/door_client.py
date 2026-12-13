@@ -5,8 +5,9 @@ a run, says which operations of the operation table a write is made under with `
 live policy with the one gate (``door.py``) before it makes the write. The gate's answer for each write is added to the run's conduct log (``story_write_gate``), so the run record shows what the
 site answered, and a write the site did not allow raises as the in-process gate does (``StoryWriteWouldDo`` at the rung observe, ``StoryWriteRefused`` otherwise) with nothing written.
 
-A write outside any ``writing_for`` block is not sent through the door here: until the role is narrowed (the runner's IAM policy, a separate change) it is made directly, as it was before.
-Reads, and fields that are not record writes, are the inner client's, unchanged.
+A write outside any ``writing_for`` block is refused (``UngatedWrite``), because nothing says which operation the gate should be asked about; the one exception is the run's own bookkeeping
+(``BOOKKEEPING_MODELS``: the run record and the review requests the gate itself raises), which is not an agent's work and which the gate cannot gate. Reads, and fields that are not record
+writes, are the inner client's, unchanged.
 """
 from __future__ import annotations
 
@@ -14,13 +15,15 @@ import contextlib
 import contextvars
 import json
 import os
-from typing import Any, Iterator, Mapping
+from typing import Any, Callable, Iterator, Mapping
 
 from . import run_context
 from .gate import GateAnswer, WOULD_DO
-from .story_write_gate import StoryWriteRefused, StoryWriteWouldDo, record_door_write
+from .story_write_gate import StoryWriteRefused, StoryWriteWouldDo, door_entry, record_door_write
 
 DOOR_FIELD = "agentGatedWrite"
+#: The records an agent's run writes as the run itself: its own record, and the review requests the gate raises when a person is needed. No operation of the table covers them.
+BOOKKEEPING_MODELS = ("ProcedureRun", "ReviewRequest")
 MUTATION = "mutation AgentGatedWrite($input: AWSJSON!) { agentGatedWrite(input: $input) }"
 
 _SCOPE: contextvars.ContextVar[tuple[str, ...] | None] = contextvars.ContextVar("papyrus_agent_write_scope", default=None)
@@ -48,6 +51,10 @@ def answer_of(record: Mapping[str, Any]) -> GateAnswer:
                       record.get("rung"), record.get("neededRung"), record.get("policyVersion"), record.get("approvedIn"))
 
 
+class UngatedWrite(RuntimeError):
+    """An agent's run wrote a record outside any ``writing_for`` block, so no operation says what the gate should be asked. Nothing was written."""
+
+
 class DoorError(RuntimeError):
     """The site's door refused the request itself (an unknown run, a protected model): not a gate answer."""
 
@@ -55,9 +62,10 @@ class DoorError(RuntimeError):
 class GatedClient:
     """The authoring client of an agent's run. Everything the inner client does is unchanged except its record writes made inside ``writing_for``."""
 
-    def __init__(self, inner: Any, run_id: str, responsibility: str, policy_version: int, environ: Mapping[str, str] | None = None):
+    def __init__(self, inner: Any, run_id: str, responsibility: str, policy_version: int, environ: Mapping[str, str] | None = None, sink: Callable[[dict[str, Any]], None] | None = None):
+        """``sink`` takes each door answer (as ``record_door_write`` writes it) instead of the run's conduct log: for the engine's own act after the run has ended, when the log is closed."""
         self._inner, self._run_id, self._responsibility, self._policy_version = inner, run_id, responsibility, policy_version
-        self._environ = os.environ if environ is None else environ
+        self._environ, self._sink = (os.environ if environ is None else environ), sink
 
     def __getattr__(self, name: str) -> Any:
         if name.startswith("__") and name.endswith("__"):
@@ -65,10 +73,13 @@ class GatedClient:
         return getattr(self._inner, name)
 
     def _send(self, model: str, verb: str, payload: Mapping[str, Any], condition: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
-        """Send one write through the door. None when no ``writing_for`` block is open (the write is the inner client's own); otherwise the site's answer for a write it made."""
+        """Send one write through the door. None for the run's own bookkeeping (the inner client's own write); otherwise the site's answer for a write it made."""
         operations = current_scope()
         if operations is None:
-            return None
+            if model in BOOKKEEPING_MODELS:
+                return None
+            raise UngatedWrite(f"An agent's run tried to {verb} a {model} outside any gated operation, so the gate was not asked and nothing was written. A tool or agent that writes must say which "
+                               "operation of the operation table it writes under (door_client.writing_for).")
         request = {"runId": self._run_id, "responsibility": self._responsibility, "runPolicyVersion": self._policy_version, "operations": list(operations),
                    "model": model, "verb": verb, "input": dict(payload), **({"condition": dict(condition)} if condition else {}),
                    **({"tenantId": self._inner.tenant_id} if getattr(self._inner, "tenant_id", None) else {})}
@@ -76,7 +87,10 @@ class GatedClient:
         answer = json.loads(raw) if isinstance(raw, str) else (raw or {})
         if not answer.get("ok"):
             raise DoorError(f"The site's gated write door refused the {verb} of a {model} ({answer.get('error') or 'no code'}): {answer.get('message') or 'no reason given'}")
-        record_door_write(answer, operations, model, verb, self._environ)
+        if self._sink is None:
+            record_door_write(answer, operations, model, verb, self._environ)
+        else:
+            self._sink(door_entry(answer, operations, model, verb))
         if answer["performed"]:
             return answer["write"]
         held = next(answer_of(entry) for entry in answer["answers"] if entry["answer"] != "allowed")

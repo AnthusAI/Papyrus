@@ -760,7 +760,16 @@ def finish_story_stage_run(table, trigger: dict, result: dict) -> None:
         from .graphql_authoring import PapyrusGraphQLAuthoringClient
         from .story_triggers import finish_stage_run
 
-        finish_stage_run(PapyrusGraphQLAuthoringClient(), trigger, result, reader=MonitoringReader(table), writer=MonitoringWriter(table),
-                         invoke=agent_wakes.wake_sender())
+        from .agent_gate.door_client import GatedClient
+
+        client = PapyrusGraphQLAuthoringClient()
+        answers: list[dict] = []
+        if result.get("responsibility"):   # an agent's run: the engine's own writes after it are made through the site's gated write door, under the rung the run was decided under
+            client = GatedClient(client, str(result.get("runId") or ""), str(result["responsibility"]), int(result.get("policyVersion") or 0), sink=answers.append)
+        try:
+            finish_stage_run(client, trigger, result, reader=MonitoringReader(table), writer=MonitoringWriter(table), invoke=agent_wakes.wake_sender())
+        finally:
+            if answers:
+                print(json.dumps({"doorWrites": answers, "runId": result.get("runId")}, default=str))
     except Exception as error:
         print(f"story stage run could not be finished: {type(error).__name__}: {error}")

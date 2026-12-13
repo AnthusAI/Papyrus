@@ -134,8 +134,21 @@ The door writes one record at a time (AppSync stops a resolver after 30 seconds,
 Each answer goes in the run's conduct log and on the run record under `output.conduct.door`: model, id, operations, whether it was made and both policy versions, never the words. Only an IAM
 principal of the site's account may call the field. Spec: `features_backend/agents/runner-least-privilege.feature`.
 
+A write made outside any `writing_for` block is refused (`UngatedWrite`): nothing says which operation the gate should be asked about. The one exception is the run's own bookkeeping, `ProcedureRun` and
+`ReviewRequest` (`BOOKKEEPING_MODELS`), which is not an agent's work. The operations the writes are made under:
+
+| Writer | Operations |
+| --- | --- |
+| The Story tools of `tactus_tools` | the tool's own (`STORY_WRITE_OPERATIONS`), and `stories_set_stage` when it is given a stage |
+| Table operations run with a gate run (rating, handoffs, pictures) | the operation itself |
+| The announce agent | `announcements_compose`, `announcements_deliver` (from the rung `prepare`) |
+| The newsletter assembler | `announcements_assemble_issue` (from the rung `prepare`) |
+| The section agent | `references_section_assign` |
+| The engine's move of a Story after a stage run (`finish_story_stage_run`) | `stories_save_version` for the bot's label, `stories_set_stage` for the move and its hop; the answers are printed as `doorWrites` and the run's own `gate` answer stays on the result |
+
 **Release order:** the site backend (which carries the field) goes out before the runner image. A runner that sends a write to a backend without the field fails that write. The role is not narrowed
-by this change; until it is, a write outside a `writing_for` block is still made directly.
+by this change: the runner can still reach every field, so the door is enforced by the client, not yet by IAM. What narrowing would break is written on the pull request that holds it back
+(the engine's own follow-up runs, `deliver_due` and `review_deadline`, have no responsibility and write Deliveries and review requests with the runner's role).
 
 ## The wake queue
 

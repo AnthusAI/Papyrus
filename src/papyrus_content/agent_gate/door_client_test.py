@@ -67,11 +67,29 @@ def test_the_write_condition_and_answer_pass_through(log):
     assert inner.sent[0]["condition"] == {"revision": {"eq": 1}}
 
 
-def test_a_write_outside_any_scope_is_the_inner_clients_own_until_the_role_is_narrowed(log):
+def test_a_write_outside_any_scope_is_refused_and_nothing_is_sent(log):
     environ, _ = log
     inner = Inner()
-    gated(inner, environ).create_record("Item", {"id": "item-1"})
-    assert inner.direct == [("Item", {"id": "item-1"})] and inner.sent == []
+    with pytest.raises(door_client.UngatedWrite, match="outside any gated operation"):
+        gated(inner, environ).create_record("Item", {"id": "item-1"})
+    assert inner.direct == [] and inner.sent == []
+
+
+@pytest.mark.parametrize("model", ["ProcedureRun", "ReviewRequest"])
+def test_the_runs_own_bookkeeping_is_not_the_gates_to_decide(log, model):
+    environ, _ = log
+    inner = Inner()
+    gated(inner, environ).create_record(model, {"id": "x"})
+    assert inner.direct == [(model, {"id": "x"})] and inner.sent == []
+
+
+def test_the_engines_own_act_after_a_run_hands_its_answers_to_a_sink_not_the_closed_log():
+    inner, answers = Inner(), []
+    client = door_client.GatedClient(inner, "run-1", "improve", 5, {}, sink=answers.append)
+    with door_client.writing_for("stories_set_stage"):
+        client.update_record("Item", {"id": "item-1"})
+    assert answers == [{"operations": ["stories_set_stage"], "model": "Item", "verb": "update", "id": "item-1", "performed": True, "answers": ["allowed"],
+                        "policyVersion": 5, "runPolicyVersion": 5}]
 
 
 def test_a_person_process_with_no_run_context_gets_the_plain_client():

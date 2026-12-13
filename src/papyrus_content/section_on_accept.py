@@ -264,7 +264,13 @@ def assign_section(environ: Mapping[str, str] | None = None, services: Services 
     scratch = tempfile.mkdtemp(prefix="site-cyclotron-")
     try:
         steering = derived_steering(tenant_id=tenant, bucket=bucket, local_path=os.path.join(scratch, "store"), optimizer=False)
-        answer = decide_one(services, steering, woken.reference, may_write=may_write)
+        from .agent_gate.door_client import writing_for
+
+        if may_write:
+            with writing_for(OPERATION):   # the Reference's Section is written through the site's gated write door
+                answer = decide_one(services, steering, woken.reference, may_write=may_write)
+        else:
+            answer = decide_one(services, steering, woken.reference, may_write=may_write)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     rung = next((item.rung for item in gate_run.answers if item.rung), None)

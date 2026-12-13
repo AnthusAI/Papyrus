@@ -87,14 +87,18 @@ def record_write(operation: str, arguments: Mapping[str, Any], result: Any, envi
     _append(_log_path(environment, f"the write of {operation}"), "write", agent_run_writes.story_write(operation, arguments, result))
 
 
-def record_door_write(answer: Mapping[str, Any], operations: Any, model: str, verb: str, environ: Mapping[str, str] | None = None) -> None:
+def door_entry(answer: Mapping[str, Any], operations: Any, model: str, verb: str) -> dict[str, Any]:
     """What the site's gated write door answered for one record write (``door.serve``): the record's model and id, never its words, the operations it was made under, whether the site
-    made it, and both policy versions (the run's, and the live one the site's gate used). It goes on the run record under ``conduct.door``."""
-    environment = os.environ if environ is None else environ
+    made it, and both policy versions (the run's, and the live one the site's gate used)."""
     write = answer.get("write") or {}
-    _append(_log_path(environment, f"the site's answer to a {verb} of a {model}"), "door", {
-        "operations": list(operations), "model": model, "verb": verb, "id": write.get("id"), "performed": bool(answer.get("performed")),
-        "answers": [entry["answer"] for entry in answer.get("answers") or []], "policyVersion": answer.get("policyVersion"), "runPolicyVersion": answer.get("runPolicyVersion")})
+    return {"operations": list(operations), "model": model, "verb": verb, "id": write.get("id"), "performed": bool(answer.get("performed")),
+            "answers": [entry["answer"] for entry in answer.get("answers") or []], "policyVersion": answer.get("policyVersion"), "runPolicyVersion": answer.get("runPolicyVersion")}
+
+
+def record_door_write(answer: Mapping[str, Any], operations: Any, model: str, verb: str, environ: Mapping[str, str] | None = None) -> None:
+    """Add ``door_entry`` to the run's conduct log: it goes on the run record under ``conduct.door``."""
+    environment = os.environ if environ is None else environ
+    _append(_log_path(environment, f"the site's answer to a {verb} of a {model}"), "door", door_entry(answer, operations, model, verb))
 
 
 def _lines(log_path: str | Path) -> list[tuple[str, Any]]:

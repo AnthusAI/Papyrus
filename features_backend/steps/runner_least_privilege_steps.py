@@ -9,7 +9,7 @@ from pathlib import Path
 from behave import given, then, when
 
 from papyrus_content.agent_gate import door, door_client, story_write_gate
-from papyrus_content.agent_gate.story_write_gate import StoryWriteRefused
+from papyrus_content.agent_gate.story_write_gate import StoryWriteRefused, StoryWriteWouldDo
 from papyrus_content.agent_policy import PolicyState
 
 WORDS = "words that must not be kept"
@@ -52,9 +52,12 @@ def _write(context, *, as_responsibility, model, operation):
     client = door_client.GatedClient(RunnerClient(context.door_site, context.live), "run-1", as_responsibility, context.run_version,
                                      {story_write_gate.CONDUCT_LOG_KEY: str(context.door_log)})
     context.refused = context.door_error = None
+    context.would_do = False
     try:
         with door_client.writing_for(operation):
             client.create_record(model, {"id": "record-1", "title": WORDS})
+    except StoryWriteWouldDo:
+        context.would_do = True
     except StoryWriteRefused as error:
         context.refused = str(error)
     except door_client.DoorError as error:
@@ -109,3 +112,73 @@ def conduct_lists(context, model, state, operation, live, run):
 @then("the run's conduct holds none of the words that were written")
 def no_words(context):
     assert WORDS not in json.dumps(story_write_gate.conduct_of(context.door_log))
+
+
+@when('the run writes an Item under no operation')
+def write_unscoped_item(context):
+    _unscoped(context, "Item")
+
+
+@when('the run writes a "{model}" under no operation')
+def write_unscoped(context, model):
+    _unscoped(context, model)
+
+
+def _unscoped(context, model):
+    client = RunnerClient(context.door_site, context.live)
+    gated = door_client.GatedClient(client, "run-1", context.responsibility, context.run_version, {story_write_gate.CONDUCT_LOG_KEY: str(context.door_log)})
+    context.ungated, context.direct = None, []
+    client.create_record = lambda m, payload: context.direct.append(m)
+    try:
+        gated.create_record(model, {"id": "record-1"})
+    except door_client.UngatedWrite as error:
+        context.ungated = str(error)
+
+
+@then("the run is told the write was made under no gated operation")
+def told_ungated(context):
+    assert context.ungated and "outside any gated operation" in context.ungated
+
+
+@then("the write was the run's own and the door was not asked")
+def own_write(context):
+    assert context.ungated is None and context.direct == ["ReviewRequest"]
+
+
+@when('the run hands a "{model}" to the door under "{operation}"')
+def write_model_under(context, model, operation):
+    _write(context, as_responsibility=context.responsibility, model=model, operation=operation)
+
+
+@then("the door write was made")
+def write_was_made(context):
+    assert context.door_site.made, context.refused or context.door_error
+
+
+@then("the door write was recorded as what the run would do")
+def write_would_do(context):
+    assert context.door_site.made == [] and context.would_do
+
+
+@then('the door write was refused with "{answer}"')
+def write_refused_with(context, answer):
+    assert context.door_site.made == [] and context.refused and answer in context.refused, context.refused
+
+
+@when("the engine moves the Story's stage after the run, as the runner does")
+def engine_move(context):
+    from papyrus_content.story_triggers import writing_for as _scope   # the scope the engine's move is made under
+
+    answers = []
+    client = door_client.GatedClient(RunnerClient(context.door_site, context.live), "run-1", context.responsibility, context.run_version, {}, sink=answers.append)
+    context.refused = None
+    try:
+        with _scope("stories_set_stage"):
+            client.update_record("Item", {"id": "story-version-1"})
+    except StoryWriteRefused as error:
+        context.refused = str(error)
+
+
+@then('the move was refused with the answer "{answer}"')
+def move_refused(context, answer):
+    assert context.refused and answer in context.refused, context.refused
