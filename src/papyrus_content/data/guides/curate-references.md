@@ -122,7 +122,7 @@ papyrus knowledge concepts merge person--musk --into person--elon-musk --revisio
 ```sh
 papyrus stories references link LINEAGE --reference REFERENCE_ID --role cited --citation-key lemley2026
 papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "Read, not used"
-papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"   # also work an inline hyperlink to OTHER_LINEAGE's public address into the copy (a Story link is both)
+papyrus stories related link LINEAGE --to OTHER_LINEAGE --note "Earlier coverage"   # also work an inline hyperlink to the public address of OTHER_LINEAGE into the copy (a Story link is both)
 papyrus stories references link LINEAGE --reference REFERENCE_ID --role consulted --note "Primary filing"
 ```
 

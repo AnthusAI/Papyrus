@@ -2,7 +2,8 @@ Feature: An issue of a roundup list is mailed as one issue, and can be looked at
   The assembler writes an issue as one block for each Story: the Story's title linked to its own page, then its dek and first paragraph. A list whose template is roundup sends those blocks
   as one email: a subject made from the list, the site and the issue's day, an intro, one entry for each Story and the site's footer, postal address and unsubscribe link. A person's
   lead block before the first entry is the intro. The send and the preview read the words the same way, so what the preview shows is what the send makes. An every-item alert is read as
-  before. Nothing in a preview is sent.
+  before. Nothing in a preview is sent. A Story the assembler found with a cover and four or more stars ends its block with the cover (the site's own rendition, an https address on the
+  site's domain); the first Story of the issue shows it across the email and any other as a small picture beside its words, and a Story with no picture is its words only.
 
   Background:
     Given the weekly list "weekly" named "The weekly" with the template "roundup", sent on Mondays at 04:00 in "America/New_York"
@@ -48,3 +49,16 @@ Feature: An issue of a roundup list is mailed as one issue, and can be looked at
   Scenario: The command line writes the message to the files it is given
     When the Delivery is previewed with the site's email look and the command line is given --html and --plain-text files
     Then the HTML file holds the message's HTML and the plain-text file its text
+
+  Scenario: The lead Story's picture runs across the email and a later Story's is a small one beside its words
+    Given the issue for the Monday "2026-12-14" has these words with pictures
+    When the site's themed renderer renders the event for a reader
+    Then the email's HTML shows "https://machines.example/assets/responsive/assets/a/cover-1366.png" 536 pixels wide with the alt text "A tide gauge at dusk"
+    And the email's HTML shows "https://machines.example/assets/responsive/assets/b/cover-1024.png" 168 pixels wide with the alt text "A tide table"
+    And the email's pictures are images in tables with width and height attributes and no CSS background images
+    And the Story with no picture is its words only
+
+  Scenario: The plain text is the same with or without pictures
+    Given the issue for the Monday "2026-12-14" has these words with pictures
+    When the site's themed renderer renders the event for a reader
+    Then the email's plain text holds no picture address

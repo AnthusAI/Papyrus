@@ -196,3 +196,46 @@ def files_hold(context):
     html, text = context.rt_files
     assert html.read_text(encoding="utf-8") == context.rt_shown["html"] and text.read_text(encoding="utf-8") == context.rt_shown["plainText"]
     assert context.rt_answer["written"] == {"html": str(html), "plainText": str(text)}
+
+
+PICTURE_WORDS = """[Lead story](https://machines.example/article/1/lead) Its dek.
+![A tide gauge at dusk](https://machines.example/assets/responsive/assets/a/cover-1366.png "1366x768")
+
+[Second story](https://machines.example/article/2/second) Its other dek.
+![A tide table](https://machines.example/assets/responsive/assets/b/cover-1024.png "1024x576")
+
+[Plain story](https://machines.example/article/3/plain) No cover here."""
+
+
+@given('the issue for the Monday "{day}" has these words with pictures')
+def picture_words_given(context, day):
+    context.rt_words = PICTURE_WORDS
+    context.rt_row = {"id": "delivery-1", "channel": "email", "audience": ["weekly"], "releaseAt": f"{day}T09:00:00Z", "announcementId": "a1", "version": 1}
+
+
+@then('the email\'s HTML shows "{src}" {width:d} pixels wide with the alt text "{alt}"')
+def mail_picture(context, src, width, alt):
+    import re
+
+    tag = next((found for found in re.findall(r"<img [^>]*>", context.rt_mail.html) if f'src="{src}"' in found), None)
+    assert tag is not None, context.rt_mail.html
+    assert f'alt="{alt}"' in tag and f'width="{width}"' in tag and "height=" in tag, tag
+
+
+@then("the email's pictures are images in tables with width and height attributes and no CSS background images")
+def mail_picture_markup(context):
+    html = context.rt_mail.html
+    assert "background-image" not in html and "url(" not in html and "<picture" not in html
+    assert html.count('<table role="presentation" width="100%"') >= 2
+
+
+@then("the Story with no picture is its words only")
+def mail_plain_story(context):
+    html = context.rt_mail.html
+    assert "No cover here." in html and html.count("<img ") == 2
+
+
+@then("the email's plain text holds no picture address")
+def mail_plain_text(context):
+    text = context.rt_mail.text
+    assert "assets/responsive" not in text and "![" not in text and "SECOND STORY" in text.upper()

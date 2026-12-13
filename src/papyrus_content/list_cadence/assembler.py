@@ -41,6 +41,7 @@ from .alert_text import first_paragraph
 from .announce import APPROVAL_OF_RUNG, BELOW_DRAFT, NO_ITEMS, ROUNDUP, Candidate, effective_rung, email_plan, local_period, qualifies, settings_of
 from .family import next_period_start
 from .periods import read_history, window_start
+from .roundup_picture import PICTURE_STARS, picture_of
 from .settings import PERIODIC
 from .store import ListState
 from .story_issue import issue_title, make_issue
@@ -72,6 +73,7 @@ class Qualified:
     url: str
     source: str
     qualified_at: str
+    picture: str = ""   # the Story's cover as the block's last line (``roundup_picture.picture_of``), or "" when it has none the site can serve
 
     @property
     def lineage(self) -> str:
@@ -119,9 +121,11 @@ class ListRun:
 
 
 def blurb_of(story: Qualified) -> str:
-    """One block (a Delivery's blocks are split at a blank line): the Story's title as a link to its own page, its dek and its first paragraph."""
+    """One block (a Delivery's blocks are split at a blank line): the Story's title as a link to its own page, its dek and its first paragraph, and for a Story of ``PICTURE_STARS`` and up
+    with a cover, the cover as the last line (``roundup_picture``)."""
     words = " ".join(part for part in (story.dek.strip(), story.paragraph.strip()) if part)
-    return f"[{markus_text(story.title)}]({story.url})" + (f" {words}" if words else "")
+    block = f"[{markus_text(story.title)}]({story.url})" + (f" {words}" if words else "")
+    return f"{block}\n{story.picture}" if story.picture and story.candidate.stars >= PICTURE_STARS else block
 
 
 def pick_of(story: Qualified) -> Pick:
@@ -278,7 +282,7 @@ def run_writes(done: Sequence[ListRun]) -> list[dict[str, Any]]:
 
 
 def qualified_stories(rows: Iterable[Mapping[str, Any]], since: str | None, *, candidate_of: Callable[[str], Candidate | None], facts_of: Callable[[str], Any],
-                      origin: str) -> Iterator[Qualified]:
+                      origin: str, picture_of: Callable[..., str] = picture_of) -> Iterator[Qualified]:
     """The Stories that qualified after ``since``. ``rows`` are the published head rows newest first by their last update; a row not updated after ``since`` ends the read, because
     a Story's going live and its rating both update its row. Each Story is read as it is now. A Story whose record gives no time for either is left out: nothing says when it qualified."""
     bound = records.utc(since) if since else None
@@ -299,7 +303,8 @@ def qualified_stories(rows: Iterable[Mapping[str, Any]], since: str | None, *, c
         at = max(times)
         if bound is not None and at <= bound:
             continue
-        yield Qualified(candidate, facts.title, facts.dek, first_paragraph(facts.body), base + facts.path, facts.body, at)
+        picture = picture_of(facts.cover, facts.cover_alt, facts.title, base) if candidate.stars >= PICTURE_STARS and getattr(facts, "cover", "") else ""
+        yield Qualified(candidate, facts.title, facts.dek, first_paragraph(facts.body), base + facts.path, facts.body, at, picture)
 
 
 def default_services(environ: Mapping[str, str]) -> Services:
