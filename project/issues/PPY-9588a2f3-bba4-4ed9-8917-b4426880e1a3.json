@@ -10,9 +10,17 @@
   "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d6fc14ac-749b-435a-805b-7048f9fd8808",
+      "author": "home",
+      "text": "Ryan 2026-12-13 decided option (b): measure the editor wait from when a Reference first became visible in the curation queue, not from createdAt. Same shared logic for every site; no fixed number.",
+      "created_at": "2026-12-13T08:41:44.790262Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T19:06:37.073386Z",
-  "updated_at": "2026-12-12T19:06:37.073429Z",
+  "updated_at": "2026-12-13T08:41:44.790522Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
