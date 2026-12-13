@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b3e5187e-0fda-4141-a38d-a881ed865f29",
+  "issue_id": "PPY-48933be4-9c9d-4e70-9bc9-c95d86952aeb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T12:04:59.635Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "papyrus --auth iam knowledge corpus update-vector-index fails: no AppSync GraphQL provider",
+    "description": "Found 2026-12-13 filling MoM summary vectors: the operator lane's local services have no IAM-signed GraphQL client, so update-vector-index refuses with 'knowledge vector indexing requires an AppSync GraphQL provider'. The router's monitoring_vectors.build_services shape works; the CLI should build the same services on --auth iam.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}
