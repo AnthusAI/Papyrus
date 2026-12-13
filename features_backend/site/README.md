@@ -31,6 +31,7 @@ What a site gets from Papyrus once it declares a site object, and how it is conf
 - [A Story saved with a newsroom section's whole id lists in that section](section-id-topic.feature)
 - [A standard site projected under a base path](projection-base-path.feature)
 - [Images and media of a site projected under a base path](projection-base-path-images.feature)
+- [A Story page of an id site names its pictures by root-absolute URLs](id-page-assets.feature)
 
 ## Story content on the page
 
