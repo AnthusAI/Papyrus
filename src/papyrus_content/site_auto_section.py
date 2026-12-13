@@ -131,8 +131,10 @@ def calibration_from_proof(report: Mapping[str, Any] | None, *, model_identity: 
     learned = learn_threshold(pairs, precision)
     if learned["threshold"] is None:
         learned["reason"] = learned["reason"].replace("editor votes on positive verdicts", "held-out editor Section choices")
+    recall = ((report.get("selector") or {}).get("withTeaching") or {}).get("perSectionRecall")
+    provable = sorted(section_id for section_id, row in recall.items() if row.get("status") == "measured") if isinstance(recall, Mapping) else None
     return {**learned, "heldOut": len(pairs), "proofId": report.get("proofId"), "decisionModel": report.get("decisionModel"),
-            "targetPrecision": precision}
+            "targetPrecision": precision, "provableSections": provable}
 
 
 def reason_text(*, section_title: str, confidence: float, learned: Mapping[str, Any], relation: Mapping[str, Any]) -> str:
@@ -157,7 +159,9 @@ def proposal_for(reference: Mapping[str, Any], relation: Mapping[str, Any], lear
     section = sections_by_id.get(label)
     current = str(reference.get("curationSectionId") or "") or None
     machine_tagged = reference.get("curationSectionActorKind") == CYCLOTRON and current is not None
-    confident = confidence is not None and learned.get("threshold") is not None and confidence >= learned["threshold"]
+    provable = learned.get("provableSections")
+    unprovable = provable is not None and label not in provable   # a Section the proof could not measure (too few editor placements) is never set by the machine
+    confident = (confidence is not None and learned.get("threshold") is not None and confidence >= learned["threshold"] and not unprovable)
     top = sorted(((str(key), float(value)) for key, value in probabilities.items() if isinstance(value, (int, float))), key=lambda pair: -pair[1])[:3]
     base = {"referenceId": reference["id"], "lineageId": reference.get("lineageId") or reference["id"], "title": reference.get("title"),
             "medium": reference.get("medium"), "currentSectionId": current, "suggestedSectionId": label or None,
@@ -169,6 +173,7 @@ def proposal_for(reference: Mapping[str, Any], relation: Mapping[str, Any], lear
         return {**base, "action": "unchanged" if same else "set", "sectionId": label,
                 "reason": reason_text(section_title=base["sectionTitle"] or label, confidence=confidence, learned=learned, relation=relation)}
     why = ("the suggested Section is not an enabled Section" if confident else
+           f"the Section proof could not yet measure {base['sectionTitle'] or label} (too few editor placements)" if unprovable else
            f"below the learned threshold ({confidence:.1%} < {learned['threshold']:.1%})" if confidence is not None else "the decision has no confidence")
     if machine_tagged:
         return {**base, "action": "clear", "sectionId": None,

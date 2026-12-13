@@ -26,6 +26,13 @@ Feature: An accepted Reference gets its Section automatically when the site cycl
     Then "video-b" has no section
     And the result says "video-b" was left without a section because it is below the learned threshold
 
+  Scenario: A Section the proof could not measure is never set automatically
+    Given an approved Section proof that measured Security but could not yet measure Music
+    And an accepted video "video-m" titled "Clearly a music performance by a robot" with no section
+    When the automatic Section pass runs
+    Then "video-m" has no section
+    And the result says "video-m" was left without a section because the proof could not yet measure Music
+
   Scenario: A Section a person set is never overwritten
     Given an approved Section proof whose held-out selector decisions agree with editors when the selector is sure
     And an accepted Reference "video-c" titled "Clearly a security talk" that a person put in "machines-on-machines#art"

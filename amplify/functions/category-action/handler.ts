@@ -739,7 +739,7 @@ async function setReferenceStars(event: Parameters<ReferenceStarsHandler>[0]) {
  *   (`changed: false`, `skipped` says why) when a person set or cleared the section, and refused loudly when the decision does not name that section.
  */
 async function setReferenceSection(event: Parameters<ReferenceSectionHandler>[0]) {
-  if (getIdentitySub(event)) requireEditorGroups(event, "set a section");
+  if (signedInSessionSub(event)) requireEditorGroups(event, "set a section");
   const client = await getDataClient();
   const referenceId = normalizeRequiredString(event.arguments.referenceId, "referenceId");
   const requestedSectionId = normalizeOptionalString(event.arguments.sectionId);
@@ -782,8 +782,8 @@ async function setReferenceSection(event: Parameters<ReferenceSectionHandler>[0]
   }
   const actorKind = curationActorKind(event.identity);
   if (sectionId === previousSectionId && previousKind !== "cyclotron" && (sectionId || previousKind)) return unchanged;
-  const person = getIdentitySub(event)
-    ? (getIdentityLabel(event) ?? getIdentitySub(event) ?? "Papyrus newsroom")
+  const person = signedInSessionSub(event)
+    ? (getIdentityLabel(event) ?? signedInSessionSub(event) ?? "Papyrus newsroom")
     : `Papyrus operator (${normalizeOptionalString(String((event.identity as { userArn?: unknown } | null | undefined)?.userArn ?? "").split("/").pop()) ?? "AWS credentials"})`;
   const actor = withViaNote(person, event, normalizeOptionalString((event.arguments as { agentLabel?: string | null }).agentLabel));
   await requireDataResult(
@@ -3243,6 +3243,16 @@ function deriveShortTitle(value: unknown): string {
 function getIdentitySub(event: CategoryActionEvent): string | null {
   const identity = event.identity as { sub?: unknown; username?: unknown } | null | undefined;
   return normalizeOptionalString(identity?.sub) ?? normalizeOptionalString(identity?.username);
+}
+
+/**
+ * The subject of a signed-in (Cognito) session, or null for IAM credentials. AppSync gives an IAM caller a `username` (its role session id) but no
+ * `sub` and no claims, so `getIdentitySub`'s username fallback must not make an operator or the procedure runner look like a person: the editor-group
+ * check is for sessions, and an IAM caller is authorized by its IAM policy (the same rule `curationActorKind` uses).
+ */
+function signedInSessionSub(event: { identity?: unknown }): string | null {
+  const identity = event.identity as { sub?: unknown; claims?: Record<string, unknown> } | null | undefined;
+  return normalizeOptionalString(identity?.sub as string | null | undefined) ?? normalizeOptionalString(identity?.claims?.sub as string | null | undefined);
 }
 
 function getIdentityLabel(event: CategoryActionEvent): string | null {
