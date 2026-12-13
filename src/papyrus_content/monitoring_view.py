@@ -25,6 +25,7 @@ import logging
 import os
 import re
 
+from .auto_accept_status import status_sk, status_view
 from .staff_groups import STAFF_GROUPS
 
 LOG = logging.getLogger(__name__)
@@ -436,6 +437,13 @@ def _list_rows(store, email_store, routing: _Routing, name: str, start, *, monit
     return items, following, hidden
 
 
+def _auto_accept_rows(store, routing: _Routing, monitor_id: str) -> list[dict]:
+    """One row per selected publication of this monitor: the automatic-acceptance status the router's pass keeps (one point read each; nothing is scanned)."""
+    rule_monitor = (routing.router or {}).get("decisions", "cyclotron") != "cyclotron"
+    return [status_view(monitor_id, publication, None if rule_monitor else store.get(status_sk(publication["publicationId"])), rule_monitor=rule_monitor)
+            for publication in routing.selected if publication.get("publicationId")]
+
+
 def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id: str = MONITOR_ID, email_store=None) -> dict:
     """One monitor's overview, the newest page of each list. `monitoring_site_overview` combines the monitors routed to a site.
 
@@ -461,7 +469,7 @@ def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id:
     if not (routing.config or routing.router or pages["items"] or pages["runs"] or hidden):
         return {**base, "state": "empty", "scope": {"mode": scope, "publicationId": None, "site": None, "canViewAll": is_admin},
                 "feeds": [], "runs": [], "routerRuns": [], "router": None, "usage": None, "items": [],
-                "emailSubmissions": [], "hiddenNotRelevant": 0, "cursors": {}}
+                "emailSubmissions": [], "hiddenNotRelevant": 0, "cursors": {}, "autoAccept": []}
 
     router, own = routing.router, routing.own
     result_scope = {"mode": scope, "publicationId": (own or {}).get("publicationId"), "site": (own or {}).get("site"), "canViewAll": is_admin}
@@ -473,7 +481,7 @@ def monitoring_overview(store, *, groups, site_endpoint, scope, now, monitor_id:
            "runs": pages["runs"], "routerRuns": pages["routerRuns"],
            "router": ({"mode": router.get("mode"), "feedback": (router.get("decisions") or "cyclotron") == "cyclotron", "enabled": router.get("enabled", True) is not False} if router else None),
            "usage": usage, "items": pages["items"], "emailSubmissions": pages["emailSubmissions"], "hiddenNotRelevant": hidden,
-           "cursors": cursors}
+           "cursors": cursors, "autoAccept": _auto_accept_rows(store, routing, monitor_id)}
     if scope == "publication" and not own:
         out["notice"] = "publication_not_routed"
     return out
@@ -509,7 +517,7 @@ def monitoring_site_overview(stores: dict, *, groups, site_endpoint, scope, now)
         out = {**base, "state": "ready" if others else "empty",
                "scope": {"mode": scope, "publicationId": None, "site": None, "canViewAll": is_admin},
                "feeds": [], "runs": [], "routerRuns": [], "router": None, "usage": None, "items": [],
-               "emailSubmissions": [], "hiddenNotRelevant": 0, "otherMonitors": others, "cursors": {}}
+               "emailSubmissions": [], "hiddenNotRelevant": 0, "otherMonitors": others, "cursors": {}, "autoAccept": []}
         if others:
             out["notice"] = "publication_not_routed"
         return out
@@ -526,7 +534,7 @@ def monitoring_site_overview(stores: dict, *, groups, site_endpoint, scope, now)
             "feeds": [f for _, part in parts for f in part["feeds"]],
             **combined,
             "router": next((part["router"] for _, part in parts if part["router"]), None),
-            "usage": usage,
+            "usage": usage, "autoAccept": [row for _, part in parts for row in part["autoAccept"]],
             "hiddenNotRelevant": sum(part["hiddenNotRelevant"] for _, part in parts),
             "cursors": {name: encode_cursor({monitor_id: part["cursors"].get(name) for monitor_id, part in parts}) for name in LISTS},
             "otherMonitors": others}

@@ -540,7 +540,8 @@ ITEM_LANGUAGE_ROW_FIELDS = "id tenantId lineageId versionNumber versionState typ
 LIST_STORY_ROW_FIELDS = ("id tenantId lineageId versionNumber versionState type stage status section slug title headline deck language languageGroupId sourceLineageId "
                          "starRating starRevision starRatedBy updatedAt publishedAt")
 LIST_REFERENCE_ROW_FIELDS = ("id tenantId lineageId versionNumber versionState corpusId title sourceUri medium curationStatus curationSectionId starRating starRatedBy "
-                             "feedArrivalAt createdAt predictedAcceptProbability predictionDecidedAt sourcePublishedAt captureState cardSummary updatedAt")
+                             "feedArrivalAt createdAt predictedAcceptProbability predictionDecidedAt sourcePublishedAt captureState cardSummary updatedAt "
+                             "curationStatusUpdatedBy curationStatusUpdatedAt curationActorKind curationDelegation")
 
 INDEX_DEFINITIONS: dict[str, dict[str, str]] = {
     # A signed-in person's identity by their token's subject, to read their own profile's display name (signed_in_person.py). Global, never tenant-scoped.

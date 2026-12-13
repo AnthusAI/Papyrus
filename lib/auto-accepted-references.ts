@@ -81,6 +81,18 @@ export function autoAcceptedBy(reference: { curationStatusUpdatedBy?: unknown })
 }
 
 /**
+ * What a card or detail pane says about an automatic acceptance: who did it and why, in the router's own stored words
+ * (`curationStatusReason`: "Accepted automatically by the Cyclotron: it was 93.0% sure this is relevant, at or above the bar of 91.0%. ..."),
+ * never rebuilt from other fields. A Reference with no stored reason says so rather than inventing one.
+ */
+export function autoAcceptedWhy(reference: { curationStatusUpdatedBy?: unknown; curationStatusReason?: unknown }): { by: "rule" | "cyclotron"; text: string } {
+  const by = autoAcceptedBy(reference);
+  const reason = String(reference.curationStatusReason ?? "").trim();
+  const who = by === "rule" ? "a monitor's rule" : "the Cyclotron";
+  return { by, text: reason || `Accepted automatically by ${who}. No reason was recorded.` };
+}
+
+/**
  * How sure the Cyclotron was, as a share from 0 to 1, read from the reason it wrote ("it was 95.0% sure this is relevant", written by
  * src/papyrus_content/auto_accept.py). Null for a rule acceptance, which has no confidence, and for any reason in other words. The list
  * prefers the Cyclotron's own current verdict when the page has it; this is for when it has not been read.

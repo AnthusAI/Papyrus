@@ -19,6 +19,14 @@ Feature: The Monitoring page shows the automated research pipeline
     And no browser console errors should occur
 
   @brand-agnostic
+  Scenario: An editor reads the site's automatic-acceptance bar and what would move it
+    Given I open the monitoring newsroom at 1280 by 900
+    Then the monitoring page should show the section "Automatic acceptance"
+    And the monitoring automatic acceptance should say "at 53 votes it reaches 93% (13 more)"
+    And the monitoring automatic acceptance should show the bar "94.0%" and "40" editor votes counted
+    And no browser console errors should occur
+
+  @brand-agnostic
   Scenario: An admin widens the page to the whole shared pipeline
     Given I open the monitoring newsroom at 1280 by 900
     When I choose the whole shared pipeline

@@ -3,16 +3,24 @@
   "title": "Auto-accept status per site in the console and CLI",
   "description": "The receipts hold everything a person needs: votes, best lower bound, threshold or the reason there is none, wait time, accepted count. Show it per site (Monitoring page and papyrus monitors list), with what would move it, for example '173 votes, 54% now, needs 90%'. Today it is only in DynamoDB rows.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "caa8140e-be08-47b3-b80e-f9b5644011a3",
+      "author": "home",
+      "text": "Implemented on branch feat/auto-accept-visibility, for the sliding scale (not the old Wilson text). No scan and no receipt walk: the run receipts (ROUTERUN#time) are mixed across tasks, so each real pass now keeps one status row per publication, AUTOACCEPTSTATUS#<pub> in the monitor partition (overwritten per run, point-read by the view, same pattern as CYCLOTRONSTATUS#; dry runs write nothing). The Monitoring view serves autoAccept rows in monitoringOverview: state active|waiting|off|rule, bar now, editor votes counted, learned wait, since, accepted (last run and total since tracking began), olderPending, unclassifiedVotes, and a sentence for what would move it, e.g. '40 editor votes, bar 94%; at 53 votes it reaches 93% (13 more)' (the next whole percent, from the same formula the pass applies, auto_accept_status.bar_for). Shown in the console Monitoring page (Automatic acceptance card), papyrus monitors list and monitors list over MCP, and papyrus monitors overview. Spec: features_backend/monitoring/monitoring-auto-accept-status.feature, features/newsroom-monitoring.feature. The status row appears after the first real pass on each site (hourly) once released; until then the page says the scale has not run yet.",
+      "created_at": "2026-12-13T08:50:53.165605Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T19:06:36.590130Z",
-  "updated_at": "2026-12-12T19:06:36.590172Z",
+  "updated_at": "2026-12-13T08:50:53.165872Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

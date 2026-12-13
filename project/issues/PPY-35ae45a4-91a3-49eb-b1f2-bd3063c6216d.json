@@ -3,16 +3,24 @@
   "title": "Show automatic acceptance distinctly wherever an acceptance is seen",
   "description": "Stored provenance exists (auto:cyclotron, curationActorKind cyclotron, a reason naming confidence and threshold). Make it visible: the console Reference card and detail ('Accepted automatically by Cyclotron: 93% sure, site threshold 91%'), a filter for automatic versus a person's acceptance, the CLI and MCP references show/list output, and the activity history. Undo is one click and becomes the editor's own vote. Check every path that accepts (auto_accept, the direct-monitor rule acceptance, agents acting for a person) records the right actor kind. Gherkin.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "PPY-1e3f99f4-69db-4510-8924-6decc038c283",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f6f78466-c4db-4ee5-aa4d-90d3f1490e75",
+      "author": "home",
+      "text": "Implemented on branch feat/auto-accept-visibility. Gaps closed (the card badge, the References filter and the activity text already shipped): (1) the detail pane, the list card and the Needs-me detail now write the stored reason as visible text under the Accepted automatically badge (components/auto-accepted-badge.tsx showReason; lib/auto-accepted-references.ts autoAcceptedWhy), in the router's own words, e.g. 'Accepted automatically by the Cyclotron: it was 93.0% sure ... at or above the bar of 91.0%'. The sliding scale replaced the old 'site threshold', so the text says bar. (2) CLI and MCP: references show carries acceptance {decider automatic|person|agent|catalog|unrecorded, automaticBy cyclotron|rule, viaAgent, onInstructionOf, actorKind, by, at} beside curationStatusReason/curationActorKind; references list marks each accepted row the same way without the long reason (reference_vote.acceptance_of, from the recorded actor kind, never a name). (3) Actor-kind audit: auto_accept=cyclotron, accept_by_rule=rule, auto:linked=rule, agent relays = human with delegation (existing TS tests), agent own = agent (existing tests); GAP FOUND AND FIXED: a trusted catalog import that accepts recorded no actor kind, so it read as an unclassified vote; it now records catalog. Specs: features_backend/references/reference-acceptance-shown.feature, features/newsroom-auto-accepted-list.feature (detail pane). Not done: auto:linked acceptances (rule kind) are still not in the console Accepted automatically filter, which queries actors auto:cyclotron/auto:rule only; and old accepted catalog rows stay unrecorded until a backfill.",
+      "created_at": "2026-12-13T08:50:53.020751Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-12T19:06:36.345622Z",
-  "updated_at": "2026-12-12T19:06:36.345674Z",
+  "updated_at": "2026-12-13T08:50:53.021041Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -20,6 +20,16 @@ Then("the monitoring page should show the section {string}", async function (tit
   await panel.getByRole("heading", { name: title }).waitFor({ state: "visible" });
 });
 
+Then("the monitoring automatic acceptance should say {string}", async function (words) {
+  assert.match(await requirePage(this).locator("[data-auto-accept-summary]").first().innerText(), new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+});
+
+Then("the monitoring automatic acceptance should show the bar {string} and {string} editor votes counted", async function (bar, votes) {
+  const card = requirePage(this).locator("[data-monitoring-section='auto-accept']");
+  assert.equal(await card.locator("[data-auto-accept-bar]").first().innerText(), bar);
+  assert.match(await card.innerText(), new RegExp(`Editor votes counted\\s*${votes}\\b`, "i"));
+});
+
 Then("the monitoring queue should list {string} as {string}", async function (title, routing) {
   assert.match(await item(this, title).innerText(), new RegExp(routing));
 });

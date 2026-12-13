@@ -137,6 +137,32 @@ def is_person_vote(reference: Mapping[str, Any] | None) -> bool:
     return vote_standing(reference) == PERSON
 
 
+AUTOMATIC_KINDS = (CYCLOTRON, RULE)
+AUTOMATIC_LABELS = {AUTO_ACTOR: CYCLOTRON, RULE_ACTOR: RULE}   # an old row with no recorded kind whose label is one of the router's own
+
+
+def acceptance_of(reference: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """Who accepted an accepted Reference, in the words every output shares (``references show`` and ``list``, over the command line and MCP). None unless it stands accepted.
+
+    ``decider`` is ``automatic`` (the Cyclotron's confidence or a monitor's fixed rule, named by ``automaticBy``: ``cyclotron`` or ``rule``), ``person`` (a person's own
+    vote, or an agent's on a named person's recorded instruction: ``viaAgent`` is true then), ``agent`` (an agent's own), ``catalog`` (a trusted import) or ``unrecorded``
+    (no actor kind was recorded and the label is not one of the system's own). It comes from the recorded actor kind, never from guessing at a display label; the label
+    is read only where the old row has no kind and the label is exactly one the router writes (``AUTOMATIC_LABELS``)."""
+    if not reference or str(reference.get("curationStatus") or "") != "accepted":
+        return None
+    kind = str(reference.get("curationActorKind") or "").strip()
+    label = str(reference.get("curationStatusUpdatedBy") or "").strip() or None
+    answer: dict[str, Any] = {"decider": "unrecorded", "actorKind": kind or None, "by": label, "at": reference.get("curationStatusUpdatedAt") or None}
+    standing = vote_standing(reference)
+    if kind in AUTOMATIC_KINDS or (not kind and label in AUTOMATIC_LABELS):
+        answer.update(decider="automatic", automaticBy=kind or AUTOMATIC_LABELS[label or ""])
+    elif standing == PERSON:
+        answer.update(decider="person", viaAgent=kind == AGENT, onInstructionOf=person_of_vote(reference) if kind == AGENT else None)
+    elif kind in (AGENT, CATALOG):
+        answer.update(decider=kind)
+    return answer
+
+
 def person_of_vote(reference: Mapping[str, Any]) -> str:
     """Who the person is, for a vote ``is_person_vote`` accepted: the person a delegated agent acted for, else the recorded label."""
     delegation = _delegation_of(reference.get("curationDelegation")) or {}

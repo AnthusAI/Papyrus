@@ -143,6 +143,14 @@ def _reference_entry(row: Mapping[str, Any]) -> dict[str, Any]:
             "prediction": float(prediction) if isinstance(prediction, (int, float)) and not isinstance(prediction, bool) else None}
 
 
+def _acceptance_summary(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Who accepted an accepted row (automatic or a person's, and which), without the long reason: ``references show`` has that."""
+    from .reference_vote import acceptance_of
+
+    found = acceptance_of(row)
+    return None if found is None else {key: found[key] for key in ("decider", "automaticBy", "by", "at") if key in found}
+
+
 def reference_list_page(client: Any, *, status: str | None, since: str | None, sort: str | None, limit: int | None, next_token: str | None,
                         time_zone: str | None = None) -> dict:
     from .editorial_context import hosted_publication
@@ -161,6 +169,6 @@ def reference_list_page(client: Any, *, status: str | None, since: str | None, s
     else:
         index_name, key_value = "referencesByNewsroomFeedForList", global_key(REFERENCE_FEED_KEY, getattr(client, "tenant_id", None))
     rows, token = _page(client, index_name, key_value, _reference_is_listed(client), limit=limit or 20, next_token=next_token, sort_at_least=sort_at_least)
-    references = [search_query.reference_row(_reference_entry(row), 0.0, None) for row in rows]
+    references = [{**search_query.reference_row(_reference_entry(row), 0.0, None), "acceptance": _acceptance_summary(row)} for row in rows]
     return {"references": [{key: value for key, value in reference.items() if key != "score"} for reference in references], "nextToken": token, "sort": sort,
             "index": index_name}

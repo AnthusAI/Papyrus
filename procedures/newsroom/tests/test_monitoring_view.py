@@ -824,3 +824,55 @@ def test_the_report_list_is_for_editors_and_leaks_no_marker():
     assert not any(marker in json.dumps(out) for marker in fx.SECRET_MARKERS)
     refused = mv.handle(status_event(["reader"]), env={"PAPYRUS_GRAPHQL_ENDPOINT": fx.APP_ANTH}, store_factory=fx.only_hn(status_store(with_report(status_row("anth-us")))))
     assert refused["error"] == "forbidden"
+
+
+# --- automatic-acceptance status (PPY-3b3637): one point read per routed publication, never a scan ---------------------------------------
+
+def acceptance_status_row(**changes):
+    from papyrus_content.auto_accept_status import status_row_fields
+    result = {"publicationId": "anth-us", "votes": 40, "threshold": 0.9398, "startBar": 0.98, "floorBar": 0.85, "halfLifeVotes": 75.0, "latencyQuantile": 0.9,
+              "delaySeconds": 172800, "latencySamples": 40, "candidates": 2, "accepted": 1, "olderPending": 7, "unclassifiedVotes": 0, "since": "2026-10-01T00:00:00Z", "reason": None}
+    return {"pk": fx.PK, "sk": "AUTOACCEPTSTATUS#anth-us", **status_row_fields({**result, **changes}, None, checked_at="2026-10-21T02:00:00Z")}
+
+
+def overview_with(extra_rows, endpoint=fx.APP_ANTH, scope="publication"):
+    store = fx.FakeViewStore([*fx.rows(), *extra_rows])
+    reads = []
+    original = store.get
+    store.get = lambda sk: (reads.append(sk), original(sk))[1]
+    out = mv.handle(event(["editor", "admin"] if scope == "all" else ["editor"], scope=scope), env={"PAPYRUS_GRAPHQL_ENDPOINT": endpoint}, store_factory=fx.only_hn(store))
+    return out, reads
+
+
+def test_the_overview_serves_this_sites_auto_accept_status_by_one_point_read():
+    out, reads = overview_with([acceptance_status_row()])
+    [row] = out["autoAccept"]
+    assert (row["state"], row["publicationId"], row["monitorId"], row["votes"], row["bar"], row["accepted"], row["olderPending"]) == ("active", "anth-us", "hn", 40, 0.9398, 1, 7)
+    assert row["next"] == {"target": 0.93, "atVotes": 53, "moreVotes": 13} and "at 53 votes it reaches 93% (13 more)" in row["summary"]
+    assert [sk for sk in reads if sk.startswith("AUTOACCEPTSTATUS#")] == ["AUTOACCEPTSTATUS#anth-us"]
+
+
+def test_a_site_whose_pass_has_not_run_is_told_it_is_waiting_and_another_sites_row_is_never_served():
+    out, _ = overview_with([{**acceptance_status_row(), "sk": "AUTOACCEPTSTATUS#p-apyr-us", "publicationId": "p-apyr-us"}])
+    [row] = out["autoAccept"]
+    assert row["state"] == "waiting" and row["publicationId"] == "anth-us" and "votes" not in row
+
+
+def test_switching_it_off_or_delivering_by_rule_is_said_instead_of_a_bar():
+    rows = fx.rows()
+    router = next(r for r in rows if r["sk"] == "CONFIG#router")
+    router["publications"][0]["autoAccept"] = {"enabled": False}
+    off = mv.handle(event(["editor"]), env={"PAPYRUS_GRAPHQL_ENDPOINT": fx.APP_ANTH}, store_factory=fx.only_hn(fx.FakeViewStore(rows)))
+    assert off["autoAccept"][0]["state"] == "off"
+    router["publications"][0].pop("autoAccept")
+    router["decisions"] = "direct"
+    ruled = mv.handle(event(["editor"]), env={"PAPYRUS_GRAPHQL_ENDPOINT": fx.APP_ANTH}, store_factory=fx.only_hn(fx.FakeViewStore(rows + [acceptance_status_row()])))
+    assert ruled["autoAccept"][0]["state"] == "rule" and "votes" not in ruled["autoAccept"][0]
+
+
+def test_the_whole_pipeline_lists_every_routed_publication_and_an_unrouted_site_has_none():
+    out, reads = overview_with([acceptance_status_row()], scope="all")
+    assert [row["publicationId"] for row in out["autoAccept"]] == ["anth-us", "p-apyr-us", "threat-intelligence"]
+    assert sorted(sk for sk in reads if sk.startswith("AUTOACCEPTSTATUS#")) == ["AUTOACCEPTSTATUS#anth-us", "AUTOACCEPTSTATUS#p-apyr-us", "AUTOACCEPTSTATUS#threat-intelligence"]
+    elsewhere, _ = overview_with([acceptance_status_row()], endpoint="https://nowhere.appsync-api.us-east-1.amazonaws.com/graphql")
+    assert elsewhere["autoAccept"] == []
