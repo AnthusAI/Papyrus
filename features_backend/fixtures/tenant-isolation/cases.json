@@ -7,7 +7,7 @@
     "indexCases": 235,
     "subscriptionCases": 9,
     "operationCases": 154,
-    "functionCases": 82,
+    "functionCases": 84,
     "surfaceCases": 9
   },
   "cases": [
@@ -7290,6 +7290,22 @@
       "operation": "call-scope",
       "probe": "alpha calls updateReaderSettings with settings chosen to reach \"beta\"",
       "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "function:agent-health",
+      "kind": "function",
+      "subject": "agent-health",
+      "operation": "invoke-with-foreign-tenant-input",
+      "probe": "alpha reaches amplify/functions/agent-health (directly or through an operation) with an event naming \"beta\"",
+      "expect": "reads and writes nothing of \"beta\""
+    },
+    {
+      "id": "function:agent-health:iam-without-tenant",
+      "kind": "function",
+      "subject": "agent-health",
+      "operation": "iam-call-without-tenant",
+      "probe": "the platform operator role invokes amplify/functions/agent-health without naming a tenant",
+      "expect": "refused before any read"
     },
     {
       "id": "function:agent-policy",

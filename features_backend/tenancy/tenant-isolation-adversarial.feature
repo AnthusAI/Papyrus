@@ -1014,6 +1014,8 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
 
     Examples: generated from the schema
       | function                    | call                             | outcome                            |
+      | agent-health                | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
+      | agent-health                | iam-call-without-tenant          | refused before any read            |
       | agent-policy                | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |
       | agent-policy                | iam-call-without-tenant          | refused before any read            |
       | alexa/function              | invoke-with-foreign-tenant-input | reads and writes nothing of "beta" |

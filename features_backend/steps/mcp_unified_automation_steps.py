@@ -180,8 +180,8 @@ def research_created(context, story, direction):
     assert context.answer["result"]["assignment"]["itemLineageId"] == story, context.answer
 
 
-@then("the help of the procedures group does not list list-pauses")
-def no_list_pauses(context):
-    call(context, "papyrus", command="procedures --help")
+@then("the help of the announcements group does not list preview")
+def no_preview(context):
+    call(context, "papyrus", command="announcements --help")
     text = context.answer["result"]["text"]
-    assert "runs list" in text and "pauses list" not in text, text
+    assert "history list" in text and "Build the exact post a Story would get" not in text, text
