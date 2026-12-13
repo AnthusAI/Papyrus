@@ -535,6 +535,8 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories rating confirm <id> [--stars N]` | Make a Story's suggested stars your rating. | editorial | MCP and CLI |
 | `papyrus stories quality show [--type VALUE]` | Read the quality rubric for a Story type, or all of the site's rubrics. | editorial | MCP and CLI |
 | `papyrus stories quality set-rubric --reason VALUE --version-id VALUE [--text VALUE] [--type VALUE] [--clear] [--on-instruction-of VALUE] [--quote VALUE] [--agent VALUE]` | Write the quality rubric for a Story type, or for the whole site. | editorial | MCP and CLI |
+| `papyrus stories quality teach [--type VALUE] [--tenant VALUE] [--bucket VALUE] [--json]` | Teach the star suggestion from the ratings people gave. | operator | CLI only |
+| `papyrus stories quality prove --proof-id VALUE [--type VALUE] [--tenant VALUE] [--bucket VALUE] [--apply] [--json] [--folds N]` | Measure the star suggestion against held-out person ratings. | operator | CLI only |
 | `papyrus stories raise-rating-review --day VALUE [--input-file VALUE] [--dry-run]` | Raise the day's one review of suggested ratings. | cli | CLI only |
 | `papyrus stories backfill-reference-links --site VALUE [--json] [--dry-run] [--role consulted|cited|based_on]` | Link each Story to the References it used (operator backfill). | operator | CLI only |
 | `papyrus stories link-references --file VALUE [--json] [--dry-run]` | Link Stories to References in bulk, from the operator lane. | operator | CLI only |

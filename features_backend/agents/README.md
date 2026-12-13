@@ -125,6 +125,7 @@ The rating agent is the first core agent. It starts at observe, suggests stars a
 - [At propose the rating agent suggests stars beside a Story's rating](rating-suggestions.feature)
 - [The rating agent suggests stars when a Story is published or a Reference is accepted](rating-suggestion-triggers.feature)
 - [The rating agent is measured against the people who rate](rating-agreement.feature)
+- [The star suggestion is a learned decision for each site and Story type, proven against people's ratings before it suggests](story-quality-cyclotron.feature)
 
 ## The console agent in a live newsroom
 
