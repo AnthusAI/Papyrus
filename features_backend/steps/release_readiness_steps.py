@@ -106,7 +106,7 @@ def lines_needed(context):
         assert named and named <= known, (step[0], named - known)
 
 
-@then("the page tells the person to record each pass as a comment on PPY-21a2e6 and says a failed line is never recorded as passed")
+@then("the page tells the person to record each pass as a comment on the readiness task and says a failed line is never recorded as passed")
 def how_recorded(context):
     assert 'kbs comment PPY-21a2e6 "R5 PASS' in context.page_text
     assert "is never recorded as passed" in context.page_text
