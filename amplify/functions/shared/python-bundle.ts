@@ -252,7 +252,9 @@ export function bundleFromCheckout(outputDir: string, options: PythonBundleOptio
   );
   for (const moduleName of options.modules) {
     fs.mkdirSync(path.join(outputDir, moduleName), { recursive: true });
-    fs.cpSync(path.join(packageRoot, "src", moduleName), path.join(outputDir, moduleName), { recursive: true });
+    // Bytecode is not source: another process (a test run, a linter) writes it into `src/` at any moment, and an OUTPUT-hashed asset (the bundles with extras) would
+    // take it into its hash, so two synths of the same checkout would name different assets and the cost tag waves' "changes only the stacks the plan counted" check would fail.
+    fs.cpSync(path.join(packageRoot, "src", moduleName), path.join(outputDir, moduleName), { recursive: true, filter: (candidate) => !isBytecodeArtifact(candidate) });
   }
   options.checkoutExtras?.(outputDir);
   copySiteFiles(outputDir, options.siteFiles);
