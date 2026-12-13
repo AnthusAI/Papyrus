@@ -39,6 +39,7 @@ from papyrus_content.run_outcomes import OUTCOME_KEY, REASON_KEY
 from papyrus_content import story_address
 
 from .alert_text import alert_drafter, alert_facts
+from .roundup_email import message_facts
 from .announce import STORY_PUBLISHED, Candidate, Drafter, Result
 from .store import ListState
 from .wake import run_story_change
@@ -253,7 +254,11 @@ def deliver_steps(client: Any, environ: Mapping[str, str], deliveries: Any, anno
     wired = build_runtime(environ) if environ.get("EMAIL_QUEUE_URL") else None
     broadcaster = wired.broadcaster if wired is not None else remote_broadcaster(environ)
     # Email goes to Caducus through the router and delivery log of the site's own notifications function; a site without its email queue has no email channel.
-    email = CaducusEmail(wired.router, wired.log, wired.settings.site_id, alert_facts, lists=lists()) if wired is not None else None
+    email = None
+    if wired is not None:
+        base = f"/{wired.settings.base_path}" if wired.settings.base_path else ""
+        facts_of = message_facts(lists, wired.settings.from_name, wired.settings.site_origin.rstrip("/") + base + "/", alert_facts)   # an issue of a roundup list is read as an issue
+        email = CaducusEmail(wired.router, wired.log, wired.settings.site_id, facts_of, lists=lists())
     send_args = {"site_origin": (environ.get("SITE_ORIGIN") or "").strip(),
                  "addresses": story_address.from_environment(environ),
                  "fetch_page": fetch_page, "fetch_image": fetch_image, "fetch_sitemap": fetch_sitemap}

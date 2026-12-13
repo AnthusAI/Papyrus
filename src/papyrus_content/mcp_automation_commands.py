@@ -64,6 +64,16 @@ class StaffAutomationCommands:
             if not isinstance(document, dict):
                 raise tools.InvalidArgument("changes must be a YAML or JSON object of settings.", field="changes")
             arguments = {**document, **arguments}
+        if isinstance(arguments.get("emailSettings"), str):   # the site's email look, given as a YAML or JSON document
+            import yaml
+
+            try:
+                look = yaml.safe_load(arguments["emailSettings"])
+            except yaml.YAMLError:
+                raise tools.InvalidArgument("emailSettings must be a YAML or JSON document.", field="emailSettings") from None
+            if not isinstance(look, dict):
+                raise tools.InvalidArgument("emailSettings must be a YAML or JSON object: siteName, siteUrl, theme and postalAddress.", field="emailSettings")
+            arguments["emailSettings"] = look
         if isinstance(arguments.get("entry"), str):   # one list's settings, given as a YAML or JSON document (a list's entry is an object, not a flag)
             import yaml
 
