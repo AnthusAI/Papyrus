@@ -115,6 +115,8 @@ def _shown(value: Any) -> str:
 
 #: What a Reference card carries so an agent can call the write tools: ``id`` is the expectedCurrentVersionId, ``updatedAt`` (also ``revision``) is the
 #: expectedRevision, and the Cyclotron's prediction says how likely the newsroom is to accept it (PPY-f02343).
+MAXIMUM_LINEAGE_VERSION_PAGES = 50
+
 REFERENCE_FIELDS = ("id lineageId tenantId versionNumber versionState title sourceUri curationStatus starRating updatedAt "
                     "predictedAcceptProbability predictionDecidedAt curationSectionId captureState "
                     "curationStatusUpdatedBy curationStatusUpdatedAt curationStatusReason curationActorKind curationDelegation")
@@ -359,17 +361,14 @@ class StaffReads(
 
     def reference_get(self, principal: Principal, *, lineageId: str) -> dict:
         self._reference_scope()
-        query = """query CurrentReference($lineageId: ID!, $limit: Int!) {
-          listReferencesByLineageAndVersion(lineageId: $lineageId, limit: $limit) {
+        query = """query CurrentReference($lineageId: ID!, $limit: Int!, $nextToken: String) {
+          listReferencesByLineageAndVersion(lineageId: $lineageId, limit: $limit, nextToken: $nextToken) {
             items { %s }
             nextToken
           }
         }""" % REFERENCE_FIELDS
-        result = self.client.graphql(query, {"lineageId": lineageId, "limit": 100})
-        page = result.get("listReferencesByLineageAndVersion") or {}
-        if page.get("nextToken"):
-            raise ValueError("Reference has too many versions to resolve safely.")
-        rows = [r for r in page.get("items", []) if r and r.get("lineageId") == lineageId and r.get("versionState") == "current"]
+        every_version = self._every_page_of_lineage_versions(query, "listReferencesByLineageAndVersion", lineageId, kind="Reference")
+        rows = [r for r in every_version if r and r.get("lineageId") == lineageId and r.get("versionState") == "current"]
         if len(rows) != 1 or not rows[0].get("updatedAt"):
             raise NotFound(f"Reference {_shown(lineageId)} was not found, or has no single current version.")
         self._reference_belongs(rows[0])
@@ -449,19 +448,29 @@ class StaffReads(
             raise RuntimeError("The site did not confirm the Reference rating.")
         return {"rating": result["setReferenceStars"], **self.reference_get(principal, lineageId=lineage_id)}
 
+    def _every_page_of_lineage_versions(self, operation: str, list_field: str, lineage_id: str, *, kind: str) -> list[dict]:
+        """Every version row of one lineage, following the index's pages: the store ends a page at a size limit, so a lineage with long bodies spans several pages well before it reaches the row limit. Past a fixed number of pages the read is refused rather than left unbounded."""
+        rows: list[dict] = []
+        next_token = None
+        for _ in range(MAXIMUM_LINEAGE_VERSION_PAGES):
+            page = self.client.graphql(operation, {"lineageId": lineage_id, "limit": 100, "nextToken": next_token}).get(list_field) or {}
+            rows.extend(row for row in page.get("items", []) if row)
+            next_token = page.get("nextToken")
+            if not next_token:
+                return rows
+        raise ValueError(f"{kind} has too many versions to resolve safely.")
+
     def _story_versions(self, lineage_id: str, *, ignore_other_tenants: bool = False) -> list[dict]:
         """Every saved version of a Story. A row of another tenant is refused as a mismatch, or with ``ignore_other_tenants`` is left out (so the Story reads as not there)."""
         from .editorial_context import _check_tenant
-        operation = """query StoryVersions($lineageId: ID!, $limit: Int!) {
-          listItemsByLineageAndVersion(lineageId: $lineageId, limit: $limit) {
+        operation = """query StoryVersions($lineageId: ID!, $limit: Int!, $nextToken: String) {
+          listItemsByLineageAndVersion(lineageId: $lineageId, limit: $limit, nextToken: $nextToken) {
             items { id lineageId versionNumber versionState versionCreatedAt versionCreatedBy changeReason updatedAt publishedAt tenantId slug title headline deck byline type section stage status bodyMarkus metadata starRating starRevision starRatedBy starRatedAt }
             nextToken
           }
         }"""
-        page = self.client.graphql(operation, {"lineageId": lineage_id, "limit": 100}).get("listItemsByLineageAndVersion") or {}
-        if page.get("nextToken"):
-            raise ValueError("Story has too many versions to resolve safely.")
-        rows = [row for row in page.get("items", []) if row and row.get("lineageId") == lineage_id]
+        every_version = self._every_page_of_lineage_versions(operation, "listItemsByLineageAndVersion", lineage_id, kind="Story")
+        rows = [row for row in every_version if row and row.get("lineageId") == lineage_id]
         if ignore_other_tenants:
             rows = [row for row in rows if (row.get("tenantId") or None) == (getattr(self.client, "tenant_id", None) or None)]
         for row in rows:

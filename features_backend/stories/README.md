@@ -153,4 +153,5 @@ Added by scripts/generate_feature_chapters.py. Move each entry into the group it
 <!-- generated:chapter-features -->
 - [A review done for one version stays done when a later version changes only pictures](story-done-carry.feature)
 - [Linking one Story to another means an inline hyperlink and a stored relation](link-means-both.feature)
+- [A Story with many long versions is read across every page of its version index](story-versions-span-pages.feature)
 <!-- /generated:chapter-features -->
