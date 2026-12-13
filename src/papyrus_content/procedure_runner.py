@@ -341,12 +341,17 @@ def handoff_of(request: dict) -> dict[str, str] | None:
 
 def run_procedure_request(request: dict, *, client, policy: Gate, execute: Callable[..., dict], seconds_available: float,
                           environment: dict, now: Callable[[], str] = utc_now, workroot: Path | None = None,
-                          run_started: Callable[[str], None] | None = None, receive_count: int = 1,
+                          run_recorded: Callable[[str], None] | None = None, run_started: Callable[[str], None] | None = None, receive_count: int = 1,
                           schedule_continuation: Callable[[dict, str, str], None] | None = None, spend_brake: Any = None,
                           spend_stop: Any = None) -> dict:
     request = validate_request(request)
     started = start_run_record(client, request)   # the record exists, `started`, before any procedure is loaded
     run_id = started["runId"]
+    if run_recorded is not None:
+        try:
+            run_recorded(run_id)   # the record id comes from the wake key, so the trigger row names its run before anything after this can fail (PPY-789531)
+        except Exception:
+            pass
     if request.get("settle") == run_settle.EXPIRED:   # a wake that only closes a run with no outcome (the router asks; run_settle.settle_expired)
         return run_settle.settle_expired(client, run_id, request, now=now)
     attempt = 1
@@ -551,8 +556,16 @@ def is_plain_https_origin(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"https://[A-Za-z0-9.-]+(:[0-9]+)?", value) is not None
 
 
+def name_trigger_run(table, trigger: dict | None, run_id: str) -> None:
+    """Names the run on its trigger row as soon as the run record exists, and changes nothing else on the row: a run that dies before the policy gate leaves a
+    row that still links to its record (PPY-789531). The status stays as it was until the run is past the gate (``record_trigger_run``)."""
+    if table is None or not trigger or not trigger.get("pk") or not trigger.get("sk"):
+        return
+    table.update_item(Key={"pk": trigger["pk"], "sk": trigger["sk"]}, UpdateExpression="SET runId = :r", ExpressionAttributeValues={":r": run_id})
+
+
 def record_trigger_run(table, trigger: dict | None, run_id: str) -> None:
-    """Names the run on its trigger row as soon as it exists, so a run in progress is linked to its automation."""
+    """Marks the row running once the policy gate has let the run begin, so a run in progress is linked to its automation."""
     if table is None or not trigger or not trigger.get("pk") or not trigger.get("sk"):
         return
     table.update_item(Key={"pk": trigger["pk"], "sk": trigger["sk"]},
@@ -680,6 +693,7 @@ def run_wake(event, context):
         result = run_procedure_request(request, client=client, policy=policy, execute=execute_in_child,
                                        seconds_available=seconds_available,
                                        environment=child_environment(request, openai_api_key), workroot=Path("/tmp"),
+                                       run_recorded=lambda run_id: name_trigger_run(table, trigger, run_id),
                                        run_started=lambda run_id: record_trigger_run(table, trigger, run_id),
                                        receive_count=agent_wakes.receive_count(event),
                                        schedule_continuation=continuation_scheduler(request, context), spend_brake=SpendBrake(table),

@@ -63,6 +63,11 @@ are closed with the wake key they were started with. A run that has no row in th
 wake) is not reached by the router; see the open question on PPY-e9f21f. Spec:
 `features_backend/agents/run-expiry.feature`.
 
+**The trigger row names its run as soon as the run record exists (PPY-789531).** The record's id comes from the wake key, so the runner writes `runId` on the
+trigger row right after the record is made and changes nothing else on the row. The row moves to `running` (with `runStartedAt`) only after the policy gate
+lets the run begin. A run that dies in between leaves a row that still names its record, so the Automation page lists the run under the automation and not
+under `Started outside this automation`. Spec: `features_backend/agents/trigger-row-names-run.feature`.
+
 How a deferred item is retried:
 
 * **When a slot frees.** When a run that started ends (it loaded its procedure, whatever came of it), or a dead run is closed as `expired`, the runner
