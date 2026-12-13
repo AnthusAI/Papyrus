@@ -40,7 +40,7 @@ from .intake import QUALITY_FLOOR_STARS
 from .records import EMAIL, RecordError, now_iso
 
 
-EXCLUDED, BELOW_FLOOR, RETIRED = "excluded", "below_floor", "retired"
+EXCLUDED, BELOW_FLOOR, RETIRED, RESTORED = "excluded", "below_floor", "retired", "restored"
 #: Why a Story was left out of a refill, in the words a person reads.
 DUPLICATE_OF = "a duplicate of {story}, which is in the issue"
 DUPLICATE_SENT = "a duplicate of {story}, which an earlier issue sent"
@@ -98,7 +98,9 @@ def block_of(blocks: Sequence[str], url: str) -> int | None:
 
 
 def excluded(removed: Sequence[Mapping[str, Any]], story: str) -> bool:
-    return any(record["story"] == story and record["kind"] == EXCLUDED for record in removed)
+    """Whether a person's removal of the Story stands: the newest record about it says excluded (a later ``restored`` record lifts it; nothing is deleted)."""
+    about = [record for record in removed if record["story"] == story]
+    return bool(about) and about[-1]["kind"] == EXCLUDED
 
 
 def _noticed(blocks: Sequence[str], stories: Mapping[str, str], removed: list[dict[str, Any]], head: Mapping[str, Any] | None) -> list[dict[str, Any]]:
@@ -203,8 +205,10 @@ class Assembly:
                         held_groups[groups[pick.story]] = pick.story
                     removed = [record for record in removed if not (record["story"] == pick.story and record["kind"] == BELOW_FLOOR)]
                     answer.added.append(pick.story)
-            return Composed(texts, kept, head.get("imageKey") if head else None, entry_extra={"stories": stories, "removed": removed},
-                            force=bool(answer.removed) or removed != removed_of(head))
+            # What the refill left out and why is kept with the version (small facts, no words), so the issue shows it beside what it holds. A Story already in a slot is not "left out".
+            left = {story: why for story, why in answer.left_out.items() if why != ALREADY_IN}
+            return Composed(texts, kept, head.get("imageKey") if head else None, entry_extra={"stories": stories, "removed": removed, "leftOut": left},
+                            force=bool(answer.removed) or removed != removed_of(head) or left != dict((head or {}).get("leftOut") or {}))
 
         try:
             answer.saved = self.versions._write(delivery_id, replaces=replaces, by=by, owner=dt.MACHINE, compose=compose, note="refilled", now=now)
@@ -241,11 +245,28 @@ class Assembly:
 
         def change(texts, flags, stories, removed):
             url, index = self._need(texts, stories, story)
+            removed.append({"story": story, "url": url, "kind": EXCLUDED, "by": by, "at": now or now_iso(), "reason": reason,
+                            **({"text": texts[index]} if getattr(self.versions, "keeps_words", False) else {})})   # a Story holds its words, so a restore brings them back; a Delivery's log holds none
             del texts[index], flags[index], stories[url]
-            removed.append({"story": story, "url": url, "kind": EXCLUDED, "by": by, "at": now or now_iso(), "reason": reason})
             return texts, flags
 
         return self._edit(delivery_id, replaces=replaces, by=by, note=f"removed {story}", change=change, now=now)
+
+    def restore(self, delivery_id: str, story: str, *, replaces: int, by: str, now: str | None = None) -> Saved:
+        """An editor brings back a Story a person removed. A new record says it was restored (the removal stays in the history); the entry comes back with the words it had, as the editor's and pinned."""
+        def change(texts, flags, stories, removed):
+            record = next((record for record in reversed(removed) if record["story"] == story), None)
+            if record is None or record["kind"] != EXCLUDED:
+                raise AssemblyRefused(f"{story} was not removed by a person, so there is nothing to restore: the inserter's own rules decide it.")
+            if block_of(texts, record["url"]) is not None:
+                raise AssemblyRefused(f"{story} is already in this issue.")
+            texts.append(record.get("text") or f"[{story}]({record['url']})")
+            flags.append(dt.HUMAN_FLAGS)
+            stories[record["url"]] = story
+            removed.append({"story": story, "url": record["url"], "kind": RESTORED, "by": by, "at": now or now_iso(), "reason": "restored"})
+            return texts, flags
+
+        return self._edit(delivery_id, replaces=replaces, by=by, note=f"restored {story}", change=change, now=now)
 
     def rewrite(self, delivery_id: str, story: str, blurb: str, *, replaces: int, by: str, url: str, source: str = "", links: Sequence[str] = (), now: str | None = None) -> Saved:
         """An editor rewrites a slot's blurb. The new blurb is theirs and pinned, and its links must be the Story's own page or in the Story."""

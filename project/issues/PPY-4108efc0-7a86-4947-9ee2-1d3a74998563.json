@@ -65,10 +65,17 @@
       "text": "Partly done: PRs #2622 (fe1f6b89a) and #2623 (723dfe5aa), merged to develop: issue as Story, working document, floor outranks approval. Left: move approval/schedule/send ledger off the plugin and delete its issue, approval, scheduler and ledger code (needs sends frozen and a LAN preview, Ryan), and the Left out view.",
       "created_at": "2026-12-12T14:58:44.821049Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3d87b28f-7ca6-4426-b858-3f2c15afe9f6",
+      "author": "home",
+      "text": "Ryan approved the layout on the local preview 2026-12-13; #2627 merged to develop.",
+      "created_at": "2026-12-13T14:55:19.948834Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-11-12T12:46:02.872481Z",
-  "updated_at": "2026-12-12T14:58:45.019340Z",
+  "updated_at": "2026-12-13T14:55:19.949199Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
