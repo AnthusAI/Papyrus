@@ -3,7 +3,7 @@
   "title": "Inventory every stored OpenAI key and who reads it",
   "description": "List each key (SSM, Secrets Manager, .env, CI secrets, Cyclotron), the workloads and IAM roles that read it, the OpenAI project it belongs to, and its expiry. Output into this ticket.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -20,8 +20,8 @@
     }
   ],
   "created_at": "2026-12-13T11:45:20.660997Z",
-  "updated_at": "2026-12-13T11:48:32.984713Z",
-  "closed_at": null,
+  "updated_at": "2026-12-13T11:49:12.298506Z",
+  "closed_at": "2026-12-13T11:49:12.298033Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
