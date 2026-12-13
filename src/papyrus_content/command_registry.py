@@ -256,6 +256,13 @@ REGISTRY = REGISTRY + _cs_images.COMMANDS + _cs_figures.COMMANDS + _cs_guideline
 from .registry_automation import operation_command  # noqa: E402
 
 REGISTRY = REGISTRY + (operation_command("stories", "rating-suggest", "ratings_suggest"), operation_command("stories", "rating-confirm", "ratings_confirm"))
+# --- the site's quality rubric (PPY-d1e586): the explicit text the star suggestion's Cyclotron decision starts from, for each Story type and for the whole site ---
+REGISTRY = REGISTRY + (
+    _command("stories", "quality-show", STAFF, "quality_rubric_show", {}, {"type": STORY_TYPE}, **{**_STORY_NEW, "writes": "reads"}),
+    _command("stories", "quality-set-rubric", STAFF, "quality_rubric_set", {"reason": STRING, "expectedCurrentVersionId": STRING},
+             {"text": STRING, "type": STORY_TYPE, "clear": {"type": "boolean"}, "onInstructionOf": STRING, "quote": STRING, "agent": STRING}, **_STORY_NEW),
+)
+# --- end the site's quality rubric ---
 # --- end remaining editorial groups ---
 
 BY_ROUTE = {command.route: command for command in REGISTRY}
