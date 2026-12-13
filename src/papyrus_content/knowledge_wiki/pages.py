@@ -61,7 +61,9 @@ def entity_body(name: str, kind: str, aliases: Sequence[str], description: str |
     text = clean_text(description)
     if not text:
         other = f" Also known as: {', '.join(aliases)}." if aliases else ""
-        text = f"{name} is listed here as a {kind_label(kind).lower()}.{other}"
+        label = kind_label(kind).lower()
+        article = "an" if label[:1] in "aeiou" else "a"
+        text = f"{name} is listed here as {article} {label}.{other}"
     extra = _annotation(annotations)
     if kind_key(kind) == CONCEPT_KIND:
         # A Concept's page is an index (the Stories and References filed under it, drawn by the standard front end), then its neighbours and its trend.

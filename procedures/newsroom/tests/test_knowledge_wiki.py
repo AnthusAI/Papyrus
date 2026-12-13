@@ -172,6 +172,7 @@ def test_a_model_and_a_model_family_are_described_by_their_own_kind_label():
     from papyrus_content.knowledge_wiki.pages import entity_body
 
     assert "Tern 3 is listed here as a model." in entity_body("Tern 3", "model", [], None, "model--tern-3")
+    assert "Human oversight is listed here as an editor concept." in entity_body("Human oversight", "editor-concept", [], None, "editor-concept--human-oversight")
     assert "Tern is listed here as a model family." in entity_body("Tern", "model_family", [], None, "model-family--tern")
 
 
