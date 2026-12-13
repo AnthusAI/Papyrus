@@ -18,7 +18,7 @@ export const UNDECIDED_PROBABILITY = 0.5;
 export const REFERENCE_INDEX_KEY_FIELDS: readonly string[] = [
   "newsroomFeedKey", "createdAt", "importedAt", "lineageId", "versionNumber", "corpusId", "externalItemId", "versionState", "updatedAt", "importRunId",
   "curationStatus", "curationStatusUpdatedAt", "curationStatusKey", "reviewedFeedKey", "discoveredByMonitorId", "feedStateKey", "predictionSortKey",
-  "feedArrivalAt", "starFeedKey", "mediumFeedKey", "contentNeededKey", "topicScopeKey", "sourcePublishedAt", "publicFeedKey", "publicOrderKey",
+  "feedArrivalAt", "starFeedKey", "mediumFeedKey", "contentNeededKey", "topicScopeKey", "topicDate", "sourcePublishedAt", "publicFeedKey", "publicOrderKey",
 ];
 
 /** `row` for a Reference being created, with every null (or undefined) index key attribute left out: absent is how a sparse key is empty. An update keeps its null, which removes the attribute. */
@@ -142,22 +142,44 @@ export function sourceDay(value: string | null | undefined): string | null {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text.slice(0, 10) ? text.slice(0, 10) : null;
 }
 
-export type ReferenceTopicScopeInput = ReferenceFeedKeyInput & { curationSectionId?: string | null; topicScopeKey?: string | null };
+export type ReferenceTopicScopeInput = ReferenceFeedKeyInput & { curationSectionId?: string | null; topicScopeKey?: string | null; topicDate?: string | null; feedArrivalAt?: string | null };
+export type ReferenceTopicScopeFields = { topicScopeKey: string | null; topicDate: string | null };
+export type TopicDateBasis = "source" | "arrival";
+
+/** Which date places a Reference in a topic analysis: "source" when `sourcePublishedAt` begins with an ISO day, else "arrival". Python twin: `topic_date_basis`. */
+export function referenceTopicDateBasis(reference: ReferenceTopicScopeInput): TopicDateBasis {
+  return sourceDay(reference.sourcePublishedAt) === null ? "arrival" : "source";
+}
 
 /**
- * The partition of the topic scope index (PPY-bbb4d0): "<corpusId>#<sectionId>" ("<corpusId>#none" without a Section) for a current, accepted, not archived Reference
- * with a source date (`sourceDay`); null otherwise. Python twin: `topic_scope_key`.
+ * The sort value of the topic scope index (PPY-2bb2a9): the stored `sourcePublishedAt` when it begins with an ISO day (kept as stored), otherwise the arrival instant
+ * (the stored `feedArrivalAt`, else the derived one). Python twin: `topic_date`.
+ */
+export function referenceTopicDate(reference: ReferenceTopicScopeInput): string {
+  if (referenceTopicDateBasis(reference) === "source") return (reference.sourcePublishedAt ?? "").trim();
+  return instant(reference.feedArrivalAt) ?? referenceFeedArrivalAt(reference);
+}
+
+/**
+ * The partition of the topic scope index (PPY-bbb4d0): "<corpusId>#<sectionId>" ("<corpusId>#none" without a Section) for a current, accepted, not archived Reference;
+ * null otherwise. Every such Reference has a topic date, so none is left out for want of a source date. Python twin: `topic_scope_key`.
  */
 export function referenceTopicScopeKey(reference: ReferenceTopicScopeInput): string | null {
   if (reference.versionState && reference.versionState !== "current") return null;
-  if (!reference.corpusId || normalizeReferenceCurationStatus(reference.curationStatus) !== "accepted" || sourceDay(reference.sourcePublishedAt) === null) return null;
+  if (!reference.corpusId || normalizeReferenceCurationStatus(reference.curationStatus) !== "accepted") return null;
   return `${reference.corpusId}#${reference.curationSectionId?.trim() || NO_SECTION}`;
 }
 
-/** `{ topicScopeKey }` for a vote, a Section change or an archive written as a patch; `{}` for a Reference that neither has the key nor will. Python twin: `topic_scope_patch`. */
-export function referenceTopicScopePatch(reference: ReferenceTopicScopeInput, changes: Partial<ReferenceTopicScopeInput> = {}): { topicScopeKey?: string | null } {
-  const wanted = referenceTopicScopeKey({ ...reference, ...changes });
-  return wanted || reference.topicScopeKey ? { topicScopeKey: wanted } : {};
+/** The key and its topic date together, both null when the Reference is in no scope. Python twin: `topic_scope_fields`. */
+export function referenceTopicScopeFields(reference: ReferenceTopicScopeInput): ReferenceTopicScopeFields {
+  const topicScopeKey = referenceTopicScopeKey(reference);
+  return { topicScopeKey, topicDate: topicScopeKey ? referenceTopicDate(reference) : null };
+}
+
+/** `{ topicScopeKey, topicDate }` for a vote, a Section change or an archive written as a patch; `{}` for a Reference that neither has the key nor will. Python twin: `topic_scope_patch`. */
+export function referenceTopicScopePatch(reference: ReferenceTopicScopeInput, changes: Partial<ReferenceTopicScopeInput> = {}): Partial<ReferenceTopicScopeFields> {
+  const wanted = referenceTopicScopeFields({ ...reference, ...changes });
+  return wanted.topicScopeKey || reference.topicScopeKey || reference.topicDate ? wanted : {};
 }
 
 /** A pending row is in the public index only with a stored prediction at or above this. */

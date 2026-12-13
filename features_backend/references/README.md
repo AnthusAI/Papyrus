@@ -102,6 +102,15 @@ Index-only reads, audits and the mail domain checks for email intake.
 - [Topic analysis for a chosen Section and period](topic-analysis.feature)
 - [Topics joined to Stories](topics-joined-to-stories.feature)
 - [Cluster context for the pending pile](topic-cluster-context.feature)
+- [A Reference never stores a NULL for an index key attribute](reference-null-index-keys.feature)
 - [Audit the relevance model against editors' decisions](references-audit.feature)
 - [A sending domain publishes its DKIM records from Git](dkim-records.feature)
 - [Every sending domain publishes DMARC](dmarc-report-record.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A Reference with no source date is placed by its arrival date](topic-date.feature)
+<!-- /generated:chapter-features -->

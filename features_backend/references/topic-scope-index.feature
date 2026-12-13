@@ -27,9 +27,9 @@ Feature: References are read by Section and source date
     When an accepted Reference moves from Security to Policy
     Then it is read under Policy and no longer under Security
 
-  Scenario: A Reference with no source date is in no period
+  Scenario: A Reference with no source date has the key but is not in a source-date period
     Given an accepted Reference with no source date
-    Then it has no key and no period read returns it
+    Then it has the key and the source-date index does not return it
 
   Scenario: A Reference that leaves the accepted state leaves the index
     Given accepted References in Security dated across two years

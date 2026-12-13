@@ -20,7 +20,7 @@ from papyrus_content.reference_feed_keys import feed_keys  # noqa: E402
 from papyrus_content.reference_stars import star_fields  # noqa: E402
 
 CORPUS = "knowledge-corpus-example-site"
-FEED_FIELDS = {"id", "feedStateKey", "feedArrivalAt", "predictedAcceptProbability", "predictionDecidedAt", "predictionSortKey", "starFeedKey"}
+FEED_FIELDS = {"id", "feedStateKey", "feedArrivalAt", "predictedAcceptProbability", "predictionDecidedAt", "predictionSortKey", "starFeedKey", "topicScopeKey", "topicDate"}
 
 
 class Backend:
