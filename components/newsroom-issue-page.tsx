@@ -21,7 +21,7 @@ export function NewsroomIssuePage({ demo, issue }: { demo: boolean; issue: strin
     <NewsroomOpsShell activeTab="announcements" appTitle={SITE_BRAND.appTitle} backHref="/" backLabel={SITE_BRAND.backToHomeLabel} demo={demo} pageTitle="Weekly issue">
       {door ? (
         <IssueStoryPanel door={door} isAdmin={isAdmin} demoControls={demoIssue ? { arrive: demoIssue.arrive, rateDown: demoIssue.rateDown } : undefined} />
-      ) : <p className="issue__why" data-issue-not-served>Name the issue to show: <code>?issue=</code> and the issue Story's id, or <code>?demo=1</code> for the demo.</p>}
+      ) : <p className="issue__why" data-issue-not-served>Name the issue to show: <code>?issue=</code> and the issue Story&apos;s id, or <code>?demo=1</code> for the demo.</p>}
     </NewsroomOpsShell>
   );
 }

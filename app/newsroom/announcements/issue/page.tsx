@@ -1,4 +1,4 @@
-import { NewsroomIssuePage } from "../../../components/newsroom-issue-page";
+import { NewsroomIssuePage } from "../../../../components/newsroom-issue-page";
 
 export const dynamic = "force-dynamic";
 
