@@ -4,6 +4,7 @@ import type { Function as LambdaFunction } from "aws-cdk-lib/aws-lambda";
 import { allowFollowUpTimers } from "../../agents/schedule-group";
 import { setModelKeyParameter } from "../../agents/model-key";
 import { connectToSiteApi } from "../../site-api-access";
+import { allowTopicRunsAccess } from "../search-document/wire";
 
 /**
  * What the function reads and writes with its own role, through the site's own API (`allow.resource(imageService)` in the schema grants query and
@@ -126,6 +127,8 @@ export function wireImageService(backend: any, followUps?: ImageServiceFollowUps
     }),
   );
   lambda.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: IMAGE_SERVICE_LIST_ACTIONS, resources: [bucket.bucketArn] }));
+  // The topics write door (PPY-39cc01) reads a run to check the request and signs an upload address for one `topics/` object; the editor and admin sign-in roles keep read only there.
+  allowTopicRunsAccess(lambda, bucket);
   if (storyWriting) storyWriting(lambda);
   setModelKeyParameter(lambda, corrections.openAiKeyParameter);
   if (corrections.openAiKeyParameter !== undefined) {

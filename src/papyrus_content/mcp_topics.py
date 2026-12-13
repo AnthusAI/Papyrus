@@ -108,6 +108,12 @@ class StaffTopics:
             if self.search_document_not_wired:
                 raise Unavailable("This site's storage bucket is not wired for topic analyses yet.")
             reader = reader_for_cli()
+        from .user_auth_mode import user_auth_requested
+
+        if self.search_store is None and user_auth_requested():   # a signed-in session reads with its own role but may not write topics/: the write goes through the data API's topicsWrite door (PPY-39cc01)
+            from .topic_write_door import DoorStore
+
+            return DoorStore(reader.s3, reader.bucket, self.client)
         return Store(reader.s3, reader.bucket)
 
     def _topic_scope(self, section, period, fromDay, toDay):

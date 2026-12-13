@@ -748,6 +748,15 @@ const schema = a.schema({
     .authorization((allow) => [allow.groups(contentWriteGroups)])
     .handler(functionHandler("contentActions", contentActions)),
 
+  // What the site's vector index says about a Reference's neighbours (src/papyrus_content/reference_neighbours.py): the Sections of its closest editor-filed References,
+  // which the section agent and the Section proof ask. Editors and the runner's IAM role may ask; it writes nothing.
+  referenceNeighbours: a
+    .mutation()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(contentWriteGroups), allow.authenticated("identityPool")])
+    .handler(functionHandler("contentActions", contentActions)),
+
   createReferenceNote: a
     .mutation()
     .arguments({
@@ -2326,6 +2335,7 @@ const schema = a.schema({
       curationShareable: a.boolean(),
       curationDelegation: a.json(),
       curationDecisionRelationId: a.string(),
+      curationNeighbours: a.string(),   // the neighbourhood when a person voted, as JSON (reference-vote-neighbours/v1, src/papyrus_content/reference_neighbours.py); the latest vote's only
       // An editor's optional 1-5 star interest in this Reference: separate from the vote and from relevance (docs/reference-curation-pipeline.md). Latest rating wins; null when unrated.
       starRating: a.integer(),
       starRatedAt: a.datetime(),

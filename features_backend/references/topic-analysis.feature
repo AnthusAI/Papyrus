@@ -62,3 +62,7 @@ Feature: Topic analysis for a chosen Section and period
     And an operator tries to fit the run
     Then no fit starts and the run stays pending with the reason
     And the label calls are counted in the ledger once when a fit does run
+
+  Scenario: The label model is asked for the theme from several documents, not one event
+    When a fit is configured
+    Then the label model is shown 8 documents with the keywords and asked for the theme they share, never one document's event

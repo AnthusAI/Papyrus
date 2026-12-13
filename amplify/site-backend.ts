@@ -1024,6 +1024,15 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
   if (mcpTools) {
     mcpTools.fn.addEnvironment("PAPYRUS_S3_VECTOR_INDEX_ARN", knowledgeVectorIndex.attrIndexArn);
     mcpTools.fn.addToRolePolicy(new PolicyStatement({ actions: ["s3vectors:GetVectors"], resources: [knowledgeVectorIndex.attrIndexArn] }));
+    // `papyrus stories coverage` embeds a free-text lead with the model the summary vectors use, so the tools function reads the site's OpenAI key itself (PPY-1ef7bb):
+    // the one shared parameter, named in the environment; the same one the knowledge-query function is granted. Nothing else of the key's path is granted.
+    const coverageKeyParameter = `/amplify/shared/${amplifyAppId || "papyrus"}/OPENAI_API_KEY`;
+    mcpTools.fn.addEnvironment("PAPYRUS_OPENAI_KEY_PARAMETER", coverageKeyParameter);
+    mcpTools.fn.addEnvironment("PAPYRUS_EMBEDDING_MODEL", knowledgeEmbeddingModel);
+    mcpTools.fn.addToRolePolicy(new PolicyStatement({
+      actions: ["ssm:GetParameter"],
+      resources: [`arn:aws:ssm:${knowledgeVectorsStack.region}:${knowledgeVectorsStack.account}:parameter${coverageKeyParameter}`],
+    }));
   }
   // suggestReferenceLinks runs in content-actions and reads the Reference's stored summary vector, so it needs the index and no OpenAI key.
   contentActionsLambda.addEnvironment("PAPYRUS_S3_VECTOR_INDEX_ARN", knowledgeVectorIndex.attrIndexArn);
@@ -1145,7 +1154,8 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
     });
   wireProposalActions(backend);
   // Announcements are off until the owner turns them on; the parameters and the lease are per site (the brand id names the site).
-  wireAnnouncements(backend, siteBackendIdentity.brandId, [backend.auth.resources.userPoolClient.userPoolClientId], tenancyMode !== "shared" && Boolean(backendTenantId));
+  wireAnnouncements(backend, siteBackendIdentity.brandId, [backend.auth.resources.userPoolClient.userPoolClientId], tenancyMode !== "shared" && Boolean(backendTenantId),
+    prospectusGoogleOnlyClient && featureFlags.cliOnFederationClient ? prospectusGoogleOnlyClient.ref : undefined);
   // Every always-on agent resource is in the one `agents` stack, which the first deploy of a new site leaves out (amplify/agents/stack.ts).
   // The Item change feed (slice B2) reads the Item table's stream, so the stream is switched on with the stack that reads it, never in the first deploy. A dedicated site
   // with a tenant id only: a shared stack's rows carry tenants it does not act for, and the listener index is one site's document.

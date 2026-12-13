@@ -135,7 +135,7 @@ const scenarios: Record<string, () => Promise<void>> = {
         assert.equal(await progress(page, COPYWRITING.lineage).innerText(), "7/16 · 1 skipped", "done and not-applicable over all, then the skipped count");
         assert.equal(await progress(page, COPYWRITING.lineage).locator("svg").count(), 1, "a Lucide icon");
         assert.match(await progress(page, COPYWRITING.lineage).getAttribute("aria-label") ?? "", /Checklist: 7\/16 · 1 skipped/, "the words for a screen reader");
-        assert.equal(await progress(page, IDEA.lineage).innerText(), "0/16", "an idea has done nothing yet");
+        assert.equal(await progress(page, IDEA.lineage).innerText(), "0/17", "an idea has done nothing yet");
         assert.equal(await card(page, COPYWRITING.lineage).locator(".issue-card-owner [data-story-checklist-progress]").count(), 1, "in the card's owner row");
         await shot(page, `card-${mode}-1440-v5`);
         await progress(page, COPYWRITING.lineage).click();

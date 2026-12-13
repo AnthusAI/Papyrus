@@ -2,6 +2,7 @@ import { commitRating, verifiedStoryActor } from "./story-rating-activity";
 import { DynamoDBClient, TransactWriteItemsCommand } from "@aws-sdk/client-dynamodb";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { guardedReferenceDecisionTransaction, isGuardCancellation } from "./reference-lineage-guard";
+import { contentActionsNeighbourAsk, voteNeighbourRecord, votesRecordNeighbours } from "./vote-neighbours";
 import { createHash, randomUUID } from "node:crypto";
 import { getAmplifyDataClientConfig } from "@aws-amplify/backend/function/runtime";
 import { Amplify } from "aws-amplify";
@@ -324,6 +325,18 @@ async function reviewReferenceCuration(
   const actor = delegation ? person : withViaNote(person, event, normalizeOptionalString((event.arguments as { agentLabel?: string | null }).agentLabel));
   const note = writtenReason;
   const decisionRelationId = normalizeOptionalString(event.arguments.decisionRelationId);
+  const voteActorKind = delegation ? "human" : agentCondition ? "agent" : curationActorKind(event.identity);
+  // A person's accept or reject records the neighbourhood it was cast in, computed once, now; a lookup that cannot answer records why and never holds the vote.
+  const neighbours = votesRecordNeighbours(action, voteActorKind)
+    ? await voteNeighbourRecord({
+        lineageId: String(reference.lineageId ?? referenceId),
+        corpusId: normalizeOptionalString(reference.corpusId),
+        tenantId: currentTenantContext().tenantId ?? null,
+        confidence: typeof reference.predictedAcceptProbability === "number" ? reference.predictedAcceptProbability : null,
+        confidenceDecidedAt: normalizeOptionalString(reference.predictionDecidedAt),
+        ask: contentActionsNeighbourAsk(process.env.PAPYRUS_CONTENT_ACTIONS_FUNCTION),
+      })
+    : null;
 
   // The vote is recorded on the Reference itself: its status, who set it and the note, plus the details of the vote.
   // Messages come only from people, so a vote writes no Message and no comment relation.
@@ -339,12 +352,13 @@ async function reviewReferenceCuration(
       ...(sectionId ? { curationSectionUpdatedAt: now, curationSectionUpdatedBy: actor, ...personSectionProvenance(delegation ? "human" : curationActorKind(event.identity)) } : {}),
       ...voteFieldsKeepingSection(referenceVoteFields({
         // MCP decisions are agent decisions; a signed-in CLI or Newsroom session votes as its editor, unless relayed under delegation.
-        actorKind: delegation ? "human" : agentCondition ? "agent" : curationActorKind(event.identity),
+        actorKind: voteActorKind,
         reasonCode,
         sectionId,
         shareable: event.arguments.shareable ?? null,
         delegation,
         decisionRelationId,
+        neighbours,
       }), options.keepSection === true),
       newsroomFeedKey: reference.newsroomFeedKey ?? globalKey(REFERENCE_FEED_KEY, currentTenantContext().tenantId),
       reviewedFeedKey: reviewedFeedKeyForStatus(nextStatus),

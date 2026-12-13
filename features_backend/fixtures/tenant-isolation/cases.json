@@ -6,7 +6,7 @@
     "modelCases": 512,
     "indexCases": 235,
     "subscriptionCases": 9,
-    "operationCases": 152,
+    "operationCases": 154,
     "functionCases": 82,
     "surfaceCases": 9
   },
@@ -6972,6 +6972,14 @@
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
+      "id": "operation:referenceNeighbours",
+      "kind": "operation",
+      "subject": "referenceNeighbours",
+      "operation": "call-scope",
+      "probe": "alpha calls referenceNeighbours with input chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
       "id": "operation:refreshSitePages",
       "kind": "operation",
       "subject": "refreshSitePages",
@@ -7225,6 +7233,14 @@
       "subject": "todayOverview",
       "operation": "call-scope",
       "probe": "alpha calls todayOverview with day, timeZone chosen to reach \"beta\"",
+      "expect": "denied, or returns nothing of \"beta\""
+    },
+    {
+      "id": "operation:topicsWrite",
+      "kind": "operation",
+      "subject": "topicsWrite",
+      "operation": "call-with-foreign-ids",
+      "probe": "alpha calls topicsWrite with \"beta\"'s ids for requestId",
       "expect": "denied, or returns nothing of \"beta\""
     },
     {
@@ -9328,6 +9344,11 @@
     {
       "code": "open-operation",
       "subject": "recordDelegatedStars",
+      "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
+    },
+    {
+      "code": "open-operation",
+      "subject": "referenceNeighbours",
       "note": "callable by private (identity pool) callers, so the handler must scope by the caller's tenant itself"
     },
     {

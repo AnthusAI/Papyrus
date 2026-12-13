@@ -16,6 +16,11 @@ Feature: A Story's next step is a hint with the exact command
       | concepts      | stories.next.checklist-step  | recommended | papyrus stories steps complete story-1 --step concepts              | --note              |
       | review_people | stories.next.review-step     | related     | papyrus stories steps complete story-1 --step review_people         | --on-instruction-of |
 
+  Scenario: An open coverage check points to the lookup before the pitch, not to the generic findings hint
+    Given a Story whose open steps are "coverage"
+    When the answer to "stories create" for the Story is built
+    Then no hint "stories.next.checklist-step" is offered
+
   Scenario Outline: The publish step and the move to the next stage
     Given a Story whose open steps are "<open>"
     When the answer to "stories procedure show" for the Story is built
@@ -23,6 +28,7 @@ Feature: A Story's next step is a hint with the exact command
 
     Examples:
       | open    | id                           | kind        | command                                                                   |
+      | coverage | stories.next.coverage       | recommended | papyrus stories coverage --story story-1                                  |
       | publish | stories.next.request-publish | recommended | papyrus stories request-publish story-1 --version-id story-1-v1           |
       | publish | stories.next.set-stage       | related     | papyrus stories set-stage story-1 --version-id story-1-v1 --revision      |
 

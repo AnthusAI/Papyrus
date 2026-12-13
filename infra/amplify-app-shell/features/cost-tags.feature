@@ -46,6 +46,7 @@ Feature: Every Papyrus stack tags its resources for Prospectus cost accounting
     Given the site backend synthesized with no wave
     When another test, running side by side, writes a file elsewhere in the checkout
     Then the Python Lambda bundles' asset hashes are the same, because they cover only the handler and the modules they copy
+    And that holds for a bundle with extras too: bytecode another process writes into a module's folder (a test run's __pycache__) is not copied into it
     And the first wave still changes only the stacks the plan counted
 
   Scenario: The release is deployed alone, then the cost tags in waves

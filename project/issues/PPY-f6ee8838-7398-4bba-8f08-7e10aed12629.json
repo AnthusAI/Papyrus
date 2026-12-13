@@ -1,0 +1,35 @@
+{
+  "id": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+  "title": "Check existing coverage before pitching a Story",
+  "description": "Ryan 2026-12-13. What happened: researching AI-assisted newsrooms, an agent searched the web before Papyrus and pitched an angle MoM already covered in Vibe Journalism (https://machines-on-machines.anth.us/articles/ai-is-coming-for-journalism/), same Tucson case and Reuters Institute reporting. The new material was narrower (Stuff's system treated an updated police release as a fresh story). The checklist's 'Add related associations' comes after drafting, too late to guide the pitch. A semantic corpus query also failed server-side (No module named 'tiktoken').\n\nDesign (Ryan's words, the why): add a checklist item 'Check existing coverage' before committing to a pitch. Papyrus pulls a short list of relevant published Stories and active drafts, with links and what each already covers. The agent records what the new evidence adds and recommends update, follow-up, or new story. A failed lookup is reported as NOT CHECKED, never as 'no prior coverage'. Start with keyword search and existing Story-Reference links; use the topic model's clusters to find related coverage across sections and wording, including older Stories. Read the actual Stories before deciding what overlaps. Keep this lookup separate from the recent-Reference trend scan: one finds emerging leads, the other checks leads against the full archive. Shared engine logic, every site; CLI and MCP.\n\nAcceptance test: give an agent the Stuff report without naming either MoM article; it surfaces Vibe Journalism before pitching and explains what Stuff adds.",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "b269a095-9786-4582-be24-a8878c030404",
+      "author": "home",
+      "text": "PR 2704 implements PPY-1ef7bb (papyrus stories coverage) and PPY-f6f19d (checklist step coverage). Acceptance scenario is in features_backend/stories/existing-coverage-lookup.feature: the Stuff lead surfaces Vibe Journalism before the pitch with the Reuters Institute Reference both rest on, and says the topic clusters were NOT CHECKED for free text. Not merged.",
+      "created_at": "2026-12-13T11:36:04.193237Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "bd92ee50-667c-4e9a-8cd5-9d71d4db2d3b",
+      "author": "home",
+      "text": "Merged to develop 2026-12-13 as #2704 (pitch-stage only, never a publish gate; free-text leads embedded for the topic check). Ships in 6.25.",
+      "created_at": "2026-12-13T12:33:44.325428Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-13T10:49:16.266698Z",
+  "updated_at": "2026-12-13T12:33:44.325693Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

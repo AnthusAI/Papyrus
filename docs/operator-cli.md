@@ -530,6 +530,7 @@ Stories: read, write, check, link, rate, schedule and publish.
 | `papyrus stories localize-all [--language VALUE] [--procedure VALUE] [--automation VALUE] [--openai-key-parameter VALUE] [--updated-since VALUE] [--updated-before VALUE] [--all-languages] [--publish-clean] [--dry-run] [--json] [--concurrency N] [--ceiling-usd N]` | Translate every published Story that lacks an up-to-date translation. | cli | CLI only |
 | `papyrus stories list [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type VALUE] [--since VALUE] [--include-translations] [--limit N] [--next-token VALUE]` | List Stories newest first. | editorial | MCP and CLI |
 | `papyrus stories search <query...> [--stage idea|assignment|reporting|copywriting|illustration|typesetting|published|held|spiked|retired] [--status VALUE] [--type VALUE] [--section VALUE] [--min-stars N] [--since VALUE] [--include-archived] [--language VALUE] [--sort quality|recent|stars] [--limit N] [--next-token VALUE]` | Find Stories by the words in any text field, best first. | editorial | MCP and CLI |
+| `papyrus stories coverage [<text...>] [--story VALUE] [--reference VALUE] [--url VALUE] [--limit N]` | Check what the newsroom already covers about a lead, before pitching it. | editorial | MCP and CLI |
 | `papyrus stories rating suggest <id> --stars N` | Suggest stars for a Story nobody has rated. | editorial | MCP and CLI |
 | `papyrus stories rating confirm <id> [--stars N]` | Make a Story's suggested stars your rating. | editorial | MCP and CLI |
 | `papyrus stories raise-rating-review --day VALUE [--input-file VALUE] [--dry-run]` | Raise the day's one review of suggested ratings. | cli | CLI only |
@@ -752,6 +753,7 @@ Social announcements.
 | `papyrus announcements preview <story>` | Build the exact post a Story would get, sending nothing. | editorial | CLI only |
 | `papyrus announcements deliveries preview <delivery> [--version N] [--text VALUE] [--language VALUE]` | Show a Delivery's words as its channel will show them. | editorial | MCP and CLI |
 | `papyrus announcements stories list <story>` | Where a Story was announced. | editorial | MCP and CLI |
+| `papyrus announcements opportunities search <reference> --query VALUE [--request-id VALUE]` | Run one X search for a Reference; list the posts and their links. | editorial | CLI only |
 | `papyrus announcements blocked list` | List the Stories that qualified and are waiting. | editorial | MCP and CLI |
 | `papyrus announcements explain [--story VALUE] [--delivery VALUE]` | Why a Story was or was not announced. | editorial | MCP and CLI |
 | `papyrus announcements hashtags list <story>` | List the hashtags a Story's announcement may use. | editorial | MCP and CLI |

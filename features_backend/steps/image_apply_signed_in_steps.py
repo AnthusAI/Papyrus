@@ -558,12 +558,12 @@ def apply_offered(context):
         assert "images apply" in offered and "images unapply" in offered, (tenant, sorted(word for word in offered if word.startswith("images")))
 
 
-@then('the image function\'s role may write only "{media_prefix}" and the candidate prefix')
-def image_function_scope(context, media_prefix):
+@then('the image function\'s role may write only "{media_prefix}", the candidate prefix and "{topics_prefix}" (the topics write door)')
+def image_function_scope(context, media_prefix, topics_prefix):
     image = grants()["image"]
     writes = [statement for statement in image if any(action.startswith("s3:Put") for action in statement["actions"])]
-    assert len(writes) == 2, image
-    assert all(any(prefix in resource for prefix in (media_prefix, "newsroom/payloads/item/")) for statement in writes for resource in statement["resources"]), writes
+    assert len(writes) == 3, image
+    assert all(any(prefix in resource for prefix in (media_prefix, "newsroom/payloads/item/", topics_prefix)) for statement in writes for resource in statement["resources"]), writes
     assert not any("Delete" in action for statement in image for action in statement["actions"]), image
 
 
@@ -571,8 +571,8 @@ def image_function_scope(context, media_prefix):
 def image_function_may_list(context):
     image = grants()["image"]
     listing = [statement for statement in image if "s3:ListBucket" in statement["actions"]]
-    assert len(listing) == 1, image
-    assert not any("/media/" in resource or "/newsroom/" in resource for resource in listing[0]["resources"]), listing
+    assert len(listing) == 2, image   # the bucket for a free key, and the bucket limited to topics/ by a prefix condition (the topics write door)
+    assert not any("/media/" in resource or "/newsroom/" in resource for statement in listing for resource in statement["resources"]), listing
 
 
 @then("the image function's role reads every key apply reads")

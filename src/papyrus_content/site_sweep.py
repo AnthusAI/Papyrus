@@ -478,10 +478,12 @@ def run_decide_site_sections(client, steering_config: Mapping[str, Any], doctrin
             result.decided += 1
         _apply(client, records)
         # The automatic Section of each Reference accepted since the last pass (docs/reference-auto-section.md): the on-accept path.
+        from .reference_neighbours import remote_section_neighbours
         from .site_auto_section import auto_section_in_sweep
         result.auto_section = auto_section_in_sweep(
             client, site, plan, steering_config, corpus_id=corpus_id, sections=sections, now=now,
-            decisions_allowed=None if decisions_allowed is None else max(0, decisions_allowed - result.decided))
+            decisions_allowed=None if decisions_allowed is None else max(0, decisions_allowed - result.decided),
+            neighbours=remote_section_neighbours(client))
         result.decided += result.auto_section.get("decided", 0)
         result.live_agreement = _live_site_agreement(client, plan, corpus_id, enabled_section_ids, now(),
                                                      result.stopped_because)

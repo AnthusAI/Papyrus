@@ -599,6 +599,10 @@ def stories_assign_research(flags: list[str]) -> None:
         raise ValueError("--direction (or --direction-file) is required.")
     client, _ = create_authoring_client()
     story = current_story_version(client, lineage_id)
+    if story.get("stage") == "idea":   # committing the pitch: the coverage check comes first, and it is refused before any Assignment is made
+        from .story_checklist import require_coverage_recorded
+
+        require_coverage_recorded(client, lineage_id)
     from .editorial_context import find_section
     from .section_ids import is_type_shaped
     from .assignments_workflow import create_research_assignment

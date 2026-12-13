@@ -6,7 +6,7 @@ This module only records the facts; no score is made here. The Cyclotron's decis
 The cluster analysis (``topic_analysis``) is fitted on the site's accepted References, because the scope index holds only those. The pending References are not fitted again with them: that would
 be a fit per ingestion, linear in the whole site, and would let pending References move the very clusters that are evidence. Each pending Reference is *placed* into the clusters the fit found:
 
-* a cluster has a centre (the mean of its members' stored summary vectors) and an extent (the cosine of its least similar member to that centre), both taken from its own members;
+* a cluster has a centre (the mean of its members' stored summary vectors) and an extent (the lower Tukey fence of its members' cosines to that centre, never below the least similar member's), both taken from its own members;
 * a pending Reference is inside the nearest cluster whose extent it reaches, otherwise outside every cluster. No hand-set threshold.
 
 The result is one JSON document per analysis run (``topics/context/<runId>.json`` in the site's storage bucket) and a pointer ``topics/context/latest/<scope>.json``. It is computed once and only extended:
@@ -16,13 +16,14 @@ read by the feed-state index and their vectors by key (100 to a request); nothin
 from __future__ import annotations
 
 import math
+import statistics
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Sequence
 
 from . import topic_runs
 from .topic_dry_run import vector_key
 
-CONTEXT_VERSION = 1
+CONTEXT_VERSION = 2
 FEED_INDEX = "referencesByFeedStateAndArrival"
 BATCH = 100
 
@@ -40,11 +41,23 @@ def _cosine(left: Sequence[float], right: Sequence[float]) -> float:
     return sum(a * b for a, b in zip(left, right)) / norm if norm else 0.0
 
 
+def extent_of(similarities: Sequence[float]) -> float:
+    """How far a cluster reaches, from its own members' cosines to its centre: the lower Tukey fence (Q1 - 1.5 x IQR, the standard outlier rule), clipped to the least similar member.
+
+    The least similar member alone (the earlier rule) let one outlier stretch the reach over nearly everything: on Machines on Machines 10,304 of 10,323 pending References fell inside some cluster
+    (PPY-1550df). Members below the fence are outliers of their own cluster and do not set its reach. There is no tunable; a cluster with fewer than two members reaches its least similar member."""
+    lowest = min(similarities)
+    if len(similarities) < 2:
+        return lowest
+    first, _, third = statistics.quantiles(similarities, n=4, method="inclusive")
+    return max(lowest, first - 1.5 * (third - first))
+
+
 def centre_and_extent(vectors: Sequence[Sequence[float]]) -> tuple[list[float], float]:
-    """A cluster's centre (mean of its member vectors) and extent (the cosine of its least similar member to the centre)."""
+    """A cluster's centre (mean of its member vectors) and extent (``extent_of`` its members' cosines to the centre)."""
     size = len(vectors[0])
     centre = [sum(vector[index] for vector in vectors) / len(vectors) for index in range(size)]
-    return centre, min(_cosine(vector, centre) for vector in vectors)
+    return centre, extent_of([_cosine(vector, centre) for vector in vectors])
 
 
 def place(vector: Sequence[float], topics: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -67,6 +80,11 @@ def _read_vectors(read: Callable[[list[str]], Sequence[Mapping[str, Any]]], line
             if data and str(item["key"]) in keys:
                 found[keys[str(item["key"])]] = [float(value) for value in data]
     return found
+
+
+def stored_vectors(read: Callable[[list[str]], Sequence[Mapping[str, Any]]], lineage_ids: Sequence[str]) -> dict[str, list[float]]:
+    """``{reference lineage id: summary vector}`` for the References that have one stored (read by key, 100 to a request); the rest are absent."""
+    return _read_vectors(read, lineage_ids)
 
 
 def cluster_geometry(analysis: Mapping[str, Any], read: Callable[[list[str]], Sequence[Mapping[str, Any]]]) -> list[dict[str, Any]]:
@@ -123,7 +141,7 @@ def context_run(store: topic_runs.Store, run_id: str, *, client: Any, corpus_id:
     if analysis is None or analysis.get("outcome") != "ok" or not analysis["topics"]:
         return {"version": CONTEXT_VERSION, "runId": run_id, "outcome": "no clusters", "note": "The analysis found no clusters (not enough to cluster), so there is nothing to place pending References into."}
     previous = store.get(context_key(run_id))
-    if previous and previous.get("topics"):
+    if previous and previous.get("version") == CONTEXT_VERSION and previous.get("topics"):
         geometry = [{key: topic[key] for key in ("topicId", "label", "centre", "extent", "accepted", "measured")} for topic in previous["topics"]]
         kept = previous["pending"]
     else:

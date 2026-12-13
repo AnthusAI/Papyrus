@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b768b3be-a704-4800-aa61-6f19b34b08fe",
+  "issue_id": "PPY-7279d5e6-74eb-48fa-aa8f-18418edb8251",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T12:33:42.652Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Ideas filed by trend and monitor paths carry a coverage result",
+    "description": "From the competitive review 2026-12-13 (Papyrus-worktrees/competitive-lessons.md; Ryan asked for it). Automated idea paths (ideas choose-for-sections, story triggers) bypass the coverage step and dedupe only by title similarity against recent Stories (ideas/dedupe.py). Run the coverage lookup once when an Idea is filed and store the answer on it; the editor agent's pick reads it. A NOT CHECKED keyword or References source keeps the Idea at the idea stage and raises an operator alert. Stuff's failure was in exactly such an automated path.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+    "labels": []
+  }
+}

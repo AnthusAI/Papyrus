@@ -2711,26 +2711,40 @@ def reference_summarize_batch(
     scan_limit = max(int(scan_limit or 1), 1)
     create_limit = max(int(max_count or 0), 0)
 
+    from papyrus_content.graphql_authoring import create_authoring_client
+
     semantic = _semantic_client()
     doctrine_context = load_publication_doctrine_context()
-    references = list_references_by_corpus(_knowledge_corpus_id(corpus_key), limit=scan_limit)
+    client, _ = create_authoring_client()
+    references = _accepted_references_by_status_index(client, _knowledge_corpus_id(corpus_key), scan_limit)
     candidates: list[dict[str, Any]] = []
     skipped_existing = 0
-    for reference in references:
-        if reference.get("curationStatus") not in {None, "accepted"}:
-            continue
-        existing_metadata = _load_reference_metadata_payload(reference)
-        existing_summary = _normalize_outcome_summary_candidate(existing_metadata.get("summary"))
-        if existing_summary and only_missing and not refresh:
-            skipped_existing += 1
-            continue
-        candidates.append(reference)
-        if create_limit and len(candidates) >= create_limit:
-            break
+    read_summary = only_missing and not refresh   # a refresh or a full rewrite needs no look at what each Reference already holds
+    with ThreadPoolExecutor(max_workers=max_parallel if read_summary else 1) as reader:
+        for start in range(0, len(references), SUMMARY_SCAN_CHUNK):
+            chunk = references[start:start + SUMMARY_SCAN_CHUNK]
+            held = (
+                list(reader.map(
+                    lambda reference: bool(_normalize_outcome_summary_candidate(_load_reference_metadata_payload(reference, client).get("summary"))),
+                    chunk,
+                ))
+                if read_summary
+                else [False] * len(chunk)
+            )
+            for reference, has_summary in zip(chunk, held):
+                if has_summary:
+                    skipped_existing += 1
+                    continue
+                candidates.append(reference)
+                if create_limit and len(candidates) >= create_limit:
+                    break
+            if create_limit and len(candidates) >= create_limit:
+                break
 
     apply_lock = threading.Lock()
 
-    def process_reference(reference: dict[str, Any]) -> dict[str, Any]:
+    def summarize_one(reference: dict[str, Any]) -> dict[str, Any]:
+        source = _resolve_source_text(reference)
         identifier_prepass = _run_identifier_prepass(reference=reference, catalog_entry={})
         if identifier_prepass.get("status") == "failed":
             return {
@@ -2743,7 +2757,6 @@ def reference_summarize_batch(
                 "warnings": [f"identifier prepass failed: {identifier_prepass.get('failureReason') or 'unknown error'}"],
                 "records": [],
             }
-        source = _resolve_source_text(reference)
         generated_result = generate_summary(
             source,
             max_tokens=budget,
@@ -2776,6 +2789,17 @@ def reference_summarize_batch(
                 )
         return {**plan, "apply": False}
 
+    def process_reference(reference: dict[str, Any]) -> dict[str, Any]:
+        """One Reference never ends the run: no source text is a skip with its reason, anything else is a failure with its error."""
+        try:
+            return summarize_one(reference)
+        except SourceTextUnavailable as error:
+            return {"kind": "reference.summary.plan", "action": "skipped", "reason": error.reason, "detail": str(error),
+                    "reference": _reference_summary(reference), "records": [], "apply": False}
+        except Exception as error:  # noqa: BLE001 - recorded against this Reference; the run goes on and exits non-zero
+            return {"kind": "reference.summary.plan", "action": "failed", "reason": type(error).__name__, "failureReason": f"{type(error).__name__}: {error}",
+                    "reference": _reference_summary(reference), "records": [], "apply": False}
+
     applied: list[dict[str, Any]] = []
     if candidates:
         if max_parallel == 1:
@@ -2787,6 +2811,10 @@ def reference_summarize_batch(
                     applied.append(future.result())
 
     applied.sort(key=lambda item: str((item.get("reference") or {}).get("id") or ""))
+    skipped_by_reason = _count_by(item.get("reason") for item in applied if item.get("action") == "skipped")
+    failed_by_reason = _count_by(item.get("reason") or "failed" for item in applied if item.get("action") == "failed")
+    blocked = sum(1 for item in applied if item.get("action") == "blocked")
+    failed = sum(failed_by_reason.values())
     return {
         "kind": "reference.summary.batch",
         "corpusKey": corpus_key,
@@ -2802,11 +2830,33 @@ def reference_summarize_batch(
         "warnings": list(doctrine_context.get("warnings") or []),
         "count": len(applied),
         "created": sum(1 for item in applied if item.get("action") == "create"),
-        "blocked": sum(1 for item in applied if item.get("action") == "blocked"),
-        "failed": sum(1 for item in applied if item.get("action") not in {"create", "noop", "blocked"} and item.get("failureReason")),
+        "skipped": sum(skipped_by_reason.values()),
+        "skippedByReason": skipped_by_reason,
+        "blocked": blocked,
+        "failed": failed,
+        "failedByReason": failed_by_reason,
+        "partialFailure": bool(failed or blocked),
         "noop": sum(1 for item in applied if item.get("action") == "noop"),
         "items": applied,
     }
+
+
+SUMMARY_SCAN_CHUNK = 48   # References whose stored summary is read together, so a corpus is looked at in parallel and a --max-count stops the reading early
+
+
+def _count_by(reasons: Any) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for reason in reasons:
+        counts[str(reason)] = counts.get(str(reason), 0) + 1
+    return dict(sorted(counts.items()))
+
+
+def _accepted_references_by_status_index(client: Any, corpus_id: str, scan_limit: int) -> list[dict[str, Any]]:
+    """The accepted current References of a corpus, read from the curation-status index (one partition), newest first. The corpus listing it replaces
+    read every pending and rejected row as well (11,000 of the 13,000 on Machines on Machines) to throw them away."""
+    rows = [row for row in client.list_by_index("referencesByCurationStatusKey", f"{corpus_id}#accepted") if row.get("versionState") in (None, "current")]
+    rows.sort(key=lambda row: (str(row.get("createdAt") or row.get("importedAt") or ""), str(row.get("id"))), reverse=True)
+    return rows[:max(int(scan_limit or 1), 1)]
 
 
 REFERENCE_LIST_PAGE_SIZE = 100
@@ -3716,7 +3766,7 @@ def _resolve_reference(semantic: PapyrusSemanticClient, reference_id: str) -> di
         raise
 
 
-def _load_reference_metadata_payload(reference: dict[str, Any]) -> dict[str, Any]:
+def _load_reference_metadata_payload(reference: dict[str, Any], client: Any = None) -> dict[str, Any]:
     reference_id = str(reference.get("id") or "").strip()
     if not reference_id:
         return {}
@@ -3724,7 +3774,8 @@ def _load_reference_metadata_payload(reference: dict[str, Any]) -> dict[str, Any
         from papyrus_content.graphql_authoring import create_authoring_client
         from papyrus_content.model_attachments import download_attachment_buffer
 
-        client, _ = create_authoring_client()
+        if client is None:
+            client, _ = create_authoring_client()
         attachments = client.list_by_index("modelAttachmentsByOwnerRoleAndSortKey", reference_id, limit=20)
         metadata_candidates = [
             entry
@@ -3747,6 +3798,12 @@ def _load_reference_metadata_payload(reference: dict[str, Any]) -> dict[str, Any
         return {}
 
 
+class SourceTextUnavailable(RuntimeError):
+    """A Reference has no source text this machine can read. It is a fact about the Reference, not a fault of the run: the batch records it as skipped."""
+
+    reason = "no_source_text"
+
+
 def _resolve_source_text(reference: dict[str, Any], *, source_text: str = "", source_text_file: str = "") -> str:
     if source_text:
         return source_text
@@ -3762,8 +3819,8 @@ def _resolve_source_text(reference: dict[str, Any], *, source_text: str = "", so
         for candidate in candidates:
             if candidate.exists() and candidate.is_file():
                 return candidate.read_text(encoding="utf-8", errors="replace")
-    raise RuntimeError(
-        "Could not resolve source text for reference. Metadata generation requires extracted text; "
+    raise SourceTextUnavailable(
+        f"Could not resolve source text for reference {reference.get('id') or ''}. Metadata generation requires extracted text; "
         "fetch extracted text first or pass --source-text-file."
     )
 

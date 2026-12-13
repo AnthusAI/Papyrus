@@ -105,6 +105,8 @@ class FakeNewsroom:
             # As in DynamoDB: the index is sorted on publishedAt, so a row without one is not in it.
             return copy.deepcopy([row for row in self.items if row.get("publishedAt")
                                   and f"{TENANT}#{row.get('section')}#{'published' if row.get('status') == 'published' else 'draft'}" == key])
+        if index == "itemsByParent":
+            return []   # the Story's checklist items: none in these scenarios
         if index == "messageThreadsByAnchor":
             return copy.deepcopy([row for row in self.threads if row.get("primaryAnchorKey") == key])
         if index == "messagesByThreadAndSequence":
@@ -680,7 +682,7 @@ def step_moved(context, stage):
 
 @then("the Story did not move")
 def step_not_moved(context):
-    assert not [payload for op, model, payload in context.store.writes if model == "Item"]
+    assert not [payload for op, model, payload in context.store.writes if model == "Item" and "stage" in payload]   # the checklist may refresh its own items and summary; the stage is what a move changes
 
 
 @then("the preview wrote no record")

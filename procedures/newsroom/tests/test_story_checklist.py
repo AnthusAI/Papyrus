@@ -33,7 +33,8 @@ def drop_sub_tasks(client) -> None:
 
 
 #: Every live step but Rated, which is not applicable (no item) for a site that has not turned on publishRequiresRating.
-ITEMS_PER_STORY = len(checklist.template_steps()) - 1
+ITEMS_PER_STORY = len(checklist.template_steps()) - 1   # a Story at the idea stage
+ITEMS_PER_PITCHED_STORY = ITEMS_PER_STORY - 1   # past the idea stage: no coverage item, which is about the pitch
 
 
 def lineage_of(client) -> str:
@@ -68,7 +69,7 @@ def test_the_editors_create_story_from_a_reference_makes_a_checklist_with_the_ch
     client = reference_backend()
     result = create_from_reference(client)
     rows = {row["stepKey"]: row for row in checklist.read_steps(client, result["lineageId"])}
-    assert len(rows) == ITEMS_PER_STORY
+    assert len(rows) == ITEMS_PER_PITCHED_STORY and "coverage" not in rows
     assert rows["choose"]["state"] == "done" and rows["choose"]["actorKind"] == "system"   # created at copywriting
     assert rows["review_people"]["state"] == "open"
 
@@ -81,7 +82,7 @@ def test_an_assignment_that_mints_a_story_makes_its_checklist():
     version = build_new_content_item_version(lineage_id="minted-1", title="Minted", summary=None, section_key=None, stage="assignment", actor_label="AI", now="2026-11-07T10:00:00Z")
     client.create_record("Item", version)
     _checklist_for_new_content_item(client, version)
-    assert len(checklist.read_steps(client, "minted-1")) == ITEMS_PER_STORY
+    assert len(checklist.read_steps(client, "minted-1")) == ITEMS_PER_PITCHED_STORY
     _checklist_for_new_content_item(client, None)   # an Assignment on an existing Story mints nothing
 
 
@@ -211,7 +212,7 @@ def test_the_backfill_pages_every_stage_counts_and_writes_nothing_on_a_dry_run()
     original = client.iterate_newest_first
     client.iterate_newest_first = lambda index, key, *, page_size=50: pages.append((index, key, page_size)) or original(index, key, page_size=page_size)
     dry = checklist.backfill(client, apply=False, page_size=10)
-    assert client.write_calls() == [] and dry["stories"] == 2 and dry["created_items"] == 2 * ITEMS_PER_STORY
+    assert client.write_calls() == [] and dry["stories"] == 2 and dry["created_items"] == ITEMS_PER_STORY + ITEMS_PER_PITCHED_STORY
     assert {page[2] for page in pages} == {10} and {page[1] for page in pages} >= {"idea", "reporting", "published"}   # every stage, paged
     applied = checklist.backfill(client, apply=True)
     assert applied["created_items"] == dry["created_items"] and len(sub_tasks(client)) == dry["created_items"]

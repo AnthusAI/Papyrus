@@ -94,6 +94,8 @@ def test_the_minimum_topic_size_scales_with_the_sample_and_the_configuration_nam
     analysis = configuration["bertopic_analysis"]
     assert analysis["embeddings"] == {"path": "v.json", "dimension": 1536} and analysis["parameters"]["min_topic_size"] == 20
     assert analysis["representation_model"]["model"] == "gpt-6-luna" and analysis["umap_model"]["parameters"]["random_state"] == 42
+    label = analysis["representation_model"]
+    assert label["nr_docs"] == 8 and "[KEYWORDS]" in label["prompt_template"] and "[DOCUMENTS]" in label["prompt_template"] and "never one document's event" in label["prompt_template"]
 
 
 def test_the_fit_hands_biblicus_the_stored_vectors_and_embeds_nothing(tmp_path: Path):

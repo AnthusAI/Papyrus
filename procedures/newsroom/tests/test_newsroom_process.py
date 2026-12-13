@@ -42,7 +42,7 @@ def test_held_and_spiked_have_no_next_step():
 
 def test_next_lines_for_an_idea():
     lines = process.next_lines(process.assess(facts("idea")))
-    assert lines[0].split("\t")[:2] == ["next", "choose"]
+    assert lines[0].split("\t")[:2] == ["next", "coverage"]   # the coverage check comes before the choice of the idea (PPY-f6f19d)
 
 
 def test_recorded_version_is_recorded_inferred_from_time_or_unknown():
