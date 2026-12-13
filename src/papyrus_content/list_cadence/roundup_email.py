@@ -10,6 +10,7 @@ the facts of the one event Caducus gets, which the site's themed renderer turns 
 * Each **entry** is the Story's title linked to its own page (``story_public_path``: with id addresses the link is the Story's id address), then the words after the link.
   Entries keep the order of the blocks, which is best rated first as the assembler lays them, so the rating shows as position and no star count is written into the mail
   (the Delivery's words carry none, and no star label is public, Ryan 2026-12-10). A block that is not an entry after the first is a person's note and stays where it is.
+* A Story's **picture** is the last line of its block when the Story has four or more stars and a cover (``roundup_picture``); the first Story of the issue shows it across the card and any other beside its words.
 * A citation marker (``[@source-key]``) in the words is left out of the entry: it points into the Story's own references, which an issue does not carry.
 * The footer, the postal address and the reader's manage and unsubscribe links are the site's mail as for any message (``email_render.render_issue``).
 """
@@ -21,9 +22,13 @@ from datetime import datetime
 from typing import Any, Callable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
+from html import escape
+
 from papyrus_content.email_render import EmailFooter, EmailTheme, RenderedEmail, render_issue
+from papyrus_content.email_render.render import render_body
 from papyrus_content.newsletter.confirmation import markus_text
 
+from .roundup_picture import PICTURE_LINE
 from .settings import PERIODIC
 
 TEMPLATE = "roundup"
@@ -37,15 +42,29 @@ class RoundupError(ValueError):
 
 
 @dataclass(frozen=True)
+class Picture:
+    """A Story's cover as an email draws it: an https address on the site's own domain, its alt text and its pixel size (``roundup_picture``)."""
+
+    src: str
+    alt: str
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
 class Entry:
-    """One block of the issue: a Story (``url`` set) or a person's note (``url`` empty, the title empty and the text the whole block)."""
+    """One block of the issue: a Story (``url`` set) or a person's note (``url`` empty, the title empty and the text the whole block). A Story's block may end with its cover."""
 
     title: str
     url: str
     text: str
+    picture: Picture | None = None
 
-    def as_dict(self) -> dict[str, str]:
-        return {"title": self.title, "url": self.url, "text": self.text}
+    def as_dict(self) -> dict[str, Any]:
+        found: dict[str, Any] = {"title": self.title, "url": self.url, "text": self.text}
+        if self.picture:
+            found["picture"] = {"src": self.picture.src, "alt": self.picture.alt, "width": self.picture.width, "height": self.picture.height}
+        return found
 
 
 @dataclass(frozen=True)
@@ -70,7 +89,12 @@ def parse(words: str) -> Roundup:
     for block in blocks:
         found = ENTRY.match(block)
         if found:
-            entries.append(Entry(_unescape(found["title"]), found["url"], " ".join(CITATION.sub("", found["text"]).split())))
+            text, picture = found["text"], None
+            shown = PICTURE_LINE.search("\n" + text)
+            if shown:
+                picture = Picture(shown["src"], _unescape(shown["alt"]), int(shown["width"]), int(shown["height"]))
+                text = ("\n" + text)[:shown.start()]
+            entries.append(Entry(_unescape(found["title"]), found["url"], " ".join(CITATION.sub("", text).split()), picture))
         elif entries:
             entries.append(Entry("", "", block))
         else:
@@ -143,14 +167,46 @@ def message_facts(lists: Callable[[], Mapping[str, Mapping[str, Any]]], site_nam
 def entries_of(facts: Mapping[str, Any]) -> tuple[str, Roundup]:
     """The intro and the issue a ``roundup`` fact holds, back from the event."""
     issue = facts["roundup"]
-    return str(issue["intro"]), Roundup("", tuple(Entry(str(item["title"]), str(item["url"]), str(item["text"])) for item in issue["entries"]))
+    return str(issue["intro"]), Roundup("", tuple(Entry(str(item["title"]), str(item["url"]), str(item["text"]), _picture(item.get("picture"))) for item in issue["entries"]))
+
+
+def _picture(found: Mapping[str, Any] | None) -> Picture | None:
+    return Picture(str(found["src"]), str(found["alt"]), int(found["width"]), int(found["height"])) if found else None
+
+
+LEAD_WIDTH, THUMB_WIDTH, GAP = 536, 168, 20   # the email's card is 600 wide with 32 pixels each side; a smaller picture sits to the right of its words
+
+
+def _image(picture: Picture, url: str, width: int, *, gap: str = "") -> str:
+    """The picture as an ``<img>`` that every mail client draws: ``width`` and ``height`` attributes, alt text, no background image, linked to the Story's page."""
+    height = max(1, round(width * picture.height / picture.width))
+    return (f'<a href="{escape(url)}" style="text-decoration:none;"><img src="{escape(picture.src)}" alt="{escape(picture.alt)}" width="{width}" height="{height}" '
+            f'style="display:block;border:0;outline:none;text-decoration:none;width:{width}px;max-width:100%;height:auto;{gap}" /></a>')
+
+
+def _entry_html(entry: Entry, lead: bool, theme: EmailTheme, site_url: str) -> tuple[str, str]:
+    """One entry as ``(html, plain text)``: the words are the same as without a picture. The first Story of the issue shows its picture across the card above its title; any other Story
+    shows it as a small picture to the right of its words (a table, so a mail client that ignores float and flex lays it out the same). A Story with no picture is its words only."""
+    markus = markus_of("", Roundup("", (entry,))).strip()
+    words, plain = render_body(markus, theme, site_url)
+    if not entry.picture or not entry.url:
+        return words, plain
+    if lead:
+        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0 0;"><tr><td style="padding:0;">'
+                f'{_image(entry.picture, entry.url, LEAD_WIDTH)}</td></tr></table>{words}'), plain
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+            f'<td valign="top" style="padding:0 {GAP}px 0 0;">{words}</td>'
+            f'<td valign="top" width="{THUMB_WIDTH}" style="width:{THUMB_WIDTH}px;padding:28px 0 0 0;">{_image(entry.picture, entry.url, THUMB_WIDTH)}</td></tr></table>'), plain
 
 
 def render(facts: Mapping[str, Any], *, theme: EmailTheme, site_name: str, site_url: str, manage_url: str, unsubscribe_url: str, postal_address: str | None) -> RenderedEmail:
     """The issue as the site's email: its theme, the footer with the reader's manage and unsubscribe links and the postal address (``render_issue`` refuses without one)."""
     intro, issue = entries_of(facts)
     name = str(facts["roundup"]["listName"])
+    first = next((index for index, item in enumerate(issue.entries) if item.url), None)
+    parts = [render_body(intro, theme, site_url)] + [_entry_html(item, index == first, theme, site_url) for index, item in enumerate(issue.entries)]
+    body = ("\n".join(html for html, _ in parts), "\n\n".join(plain for _, plain in parts if plain.strip()))
     return render_issue(
-        subject=str(facts["title"]), markus=markus_of(intro, issue), theme=theme, preheader=intro, site_url=site_url, list_name=name,
+        subject=str(facts["title"]), markus=markus_of(intro, issue), body=body, theme=theme, preheader=intro, site_url=site_url, list_name=name,
         footer=EmailFooter(site_name=site_name, site_url=site_url, reason=f"You get this because you subscribed to {name} from {site_name}.",
                            manage_url=manage_url, unsubscribe_url=unsubscribe_url, postal_address=postal_address))
