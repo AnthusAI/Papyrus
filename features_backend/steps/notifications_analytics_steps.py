@@ -149,6 +149,7 @@ def submit_weekly(context, form: str) -> None:
         f"""const el = mount({{ "form-id": {json.dumps(form)} }}); await settle();
         byClass(el, "markus-notifications-toggle")[1].click();
         byClass(el, "markus-notifications-input")[0].value = "reader@example.com";
+        byClass(el, "markus-notifications-agree-box")[0].checked = true;
         await el.queryAll("form")[0].listeners.submit({{ preventDefault() {{}} }}); await settle();
         {SUMMARY}""",
     )
@@ -193,6 +194,7 @@ def focus_twice(context) -> None:
         const form = el.queryAll("form")[0];
         form.listeners.focusin({{}}); form.listeners.focusin({{}});
         byClass(el, "markus-notifications-input")[0].value = "reader@example.com";
+        byClass(el, "markus-notifications-agree-box")[0].checked = true;
         await form.listeners.submit({{ preventDefault() {{}} }}); await settle();
         {SUMMARY}""",
     )
@@ -210,6 +212,7 @@ def slow_down(context) -> None:
         f"""const el = mount({{}}); await settle();
         byClass(el, "markus-notifications-toggle")[0].click();
         byClass(el, "markus-notifications-input")[0].value = "reader@example.com";
+        byClass(el, "markus-notifications-agree-box")[0].checked = true;
         await el.queryAll("form")[0].listeners.submit({{ preventDefault() {{}} }}); await settle();
         {SUMMARY}""",
         {STATE: OFFERED_TWO, SUBSCRIBE: {"status": 429, "body": {"status": "slow_down"}}},
