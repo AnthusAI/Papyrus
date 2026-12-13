@@ -164,7 +164,7 @@ Feature: The editorial checklist of a Story
     And the Story's checklist exists
     When I run "stories steps complete" with "story-1 --step outline --state skipped --reason 'Written by hand'"
     And I run "stories steps complete" with "story-1 --step direction --state not_applicable --reason 'From a Reference'"
-    Then the Story card progress reads "2/16 · 1 skipped"
+    Then the Story card progress reads "2/15 · 1 skipped"
     And the Story summary lists "research" among the required steps still open
 
   Scenario: Publishing is refused while a required step is open
@@ -192,7 +192,7 @@ Feature: The editorial checklist of a Story
     Given a Story at the "copywriting" stage
     When the Story is published by an editor
     Then publishing was refused saying "Reviewed for readers"
-    And the Story has 16 checklist items
+    And the Story has 15 checklist items
 
   Scenario: Pages that are not Stories have no checklist and are not held
     Given a Story at the "copywriting" stage
@@ -206,7 +206,7 @@ Feature: The editorial checklist of a Story
     When the full procedure view of the Story is read
     Then the procedure output has an "item" line for "choose" showing "done"
     And the procedure output has an "item" line for "outline" showing "open"
-    And the procedure output mentions "1/16"
+    And the procedure output mentions "1/15"
 
   Scenario: The full view says so when a Story has no checklist yet and writes nothing
     Given a Story at the "reporting" stage

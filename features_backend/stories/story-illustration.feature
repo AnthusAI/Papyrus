@@ -24,13 +24,13 @@ Feature: Illustration is a checklist step and a publish gate
     When the full procedure view of the Story is read
     Then the procedure output has an "item" line for "illustration" showing "open"
     And the procedure output has a "remaining" line for "illustration"
-    And the procedure output mentions "1/16"
-    And the Story card progress reads "1/16"
+    And the procedure output mentions "1/15"
+    And the Story card progress reads "1/15"
 
   Scenario: The newsroom panel and the command line list the same step
     Given a Story at the "reporting" stage
     And the Story's checklist exists
-    Then the stored step "illustration" is a sub-task the newsroom lists as "Illustrate" in position 15 of 16
+    Then the stored step "illustration" is a sub-task the newsroom lists as "Illustrate" in position 14 of 15
     And the Story summary lists "illustration" among the required steps still open
     And every checklist item records template version 8
 

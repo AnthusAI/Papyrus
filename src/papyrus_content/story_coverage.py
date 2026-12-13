@@ -11,7 +11,8 @@ Three sources, each reported as checked or NOT CHECKED with its error. A source 
   References, a Reference or a URL in the corpus is itself the shared Reference, and free text has none, so the References that match its words (accepted, by the same keyword
   ranking) stand in and the evidence says so.
 * ``topics``: the lead's summary vector placed into the latest stored cluster context (``topic_context.place``, the placement the pending pile already uses) and the published
-  Stories linked to that cluster's members. Only a Reference has a stored summary vector, so a Story is placed by the Reference vectors it cites and free text is not checked.
+  Stories linked to that cluster's members. A Reference has a stored summary vector, so a Story is placed by the Reference vectors it cites; free text is embedded with the model
+  the summary vectors use (``lead_embedding``), and when it cannot be embedded the source is NOT CHECKED with the reason.
 
 Pure functions here; ``mcp_coverage.StaffCoverage`` reads the site and calls them. Nothing scans a table and no model is called."""
 from __future__ import annotations
@@ -27,8 +28,6 @@ SOURCES = (KEYWORD, REFERENCES, TOPICS)
 ARCHIVED = ("spiked", "retired")
 MATCHED_SHOWN = 8   # the rarest matched words shown for one hit; the count says how many there were
 
-FREE_TEXT_HAS_NO_VECTOR = ("Free text has no stored summary vector and no embedding is made here. Give --reference or --url (a Reference already in the corpus), or --story "
-                           "(placed by the Reference vectors it cites), to check topic clusters.")
 NO_CONTEXT = ("No cluster context is stored for the publication yet, so topic clusters were not looked at. Run papyrus topics context (it needs a finished analysis; "
               "papyrus topics model starts one).")
 
@@ -78,27 +77,37 @@ def reference_evidence(links: Mapping[str, Sequence[Mapping[str, Any]]], titles:
     return found
 
 
+LEAD_TEXT = "lead text"   # the key of a free-text lead's vector in ``topic_evidence``; every other key is a Reference lineage id
+
+
+def _via(key: str) -> dict[str, str]:
+    return {"via": "the lead's text"} if key == LEAD_TEXT else {"via": f"Reference {key}", "referenceLineageId": key}
+
+
 def topic_evidence(context: Mapping[str, Any], vectors: Mapping[str, Sequence[float]], exclude: set[str]) -> tuple[dict[str, list[dict[str, Any]]], list[dict[str, Any]]]:
     """Place each lead vector into the stored context's clusters; ``({story lineage: [evidence]}, [placement])``.
 
-    A vector inside a cluster (``topic_context.place``: the nearest cluster whose reach it meets) brings that cluster's published Stories; one outside every cluster brings none
-    and says so in its placement, which also names the nearest cluster."""
+    A vector inside a cluster (``topic_context.place``: the nearest cluster whose reach the vector meets) brings that cluster's published Stories; one outside every cluster brings none
+    and says so in its placement, which also names the nearest cluster. A vector whose dimension differs from the clusters' is refused (``ValueError``): a cosine over unequal
+    lengths would silently place it wrong."""
     from .topic_context import place
 
     by_id = {int(topic["topicId"]): topic for topic in context["topics"]}
     found: dict[str, list[dict[str, Any]]] = {}
     placements: list[dict[str, Any]] = []
-    for reference, vector in vectors.items():
+    for key, vector in vectors.items():
+        wrong = next((len(topic["centre"]) for topic in context["topics"] if len(topic["centre"]) != len(vector)), None)
+        if wrong is not None:
+            raise ValueError(f"The lead's vector has {len(vector)} dimensions and the clusters' centres have {wrong}: they were not made with the same embedding model.")
         placed = place(vector, context["topics"])
         topic = by_id.get(placed["topicId"]) if placed["topicId"] is not None else None
-        placements.append({"referenceLineageId": reference, "topicId": placed["topicId"], "label": topic["label"] if topic else None, "similarity": placed["similarity"], "inside": placed["inside"]})
+        placements.append({**_via(key), "topicId": placed["topicId"], "label": topic["label"] if topic else None, "similarity": placed["similarity"], "inside": placed["inside"]})
         if topic is None or not placed["inside"]:
             continue
         for story in topic["stories"]:
             if story["storyLineageId"] in exclude:
                 continue
-            found.setdefault(str(story["storyLineageId"]), []).append({"source": TOPICS, "topicId": topic["topicId"], "label": topic["label"], "similarity": placed["similarity"],
-                                                                      "viaReferenceLineageId": reference})
+            found.setdefault(str(story["storyLineageId"]), []).append({"source": TOPICS, "topicId": topic["topicId"], "label": topic["label"], "similarity": placed["similarity"], **_via(key)})
     return found, placements
 
 

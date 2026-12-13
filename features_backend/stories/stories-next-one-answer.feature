@@ -41,10 +41,10 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And the review step "review_people" is done with the note "Read as a reader would."
     When the full procedure view of the Story is read
     Then the procedure output has a "status" line reading "blocked"
-    And the "remaining" lines are in order "coverage, direction, research, outline, fact_check, copy_edit, review_reader_agents, review_search, review_social, concepts, related_content, illustration, publish"
+    And the "remaining" lines are in order "direction, research, outline, fact_check, copy_edit, review_reader_agents, review_search, review_social, concepts, related_content, illustration, publish"
     And the "status" line counts as many as there are "remaining" lines
-    And the procedure output mentions "3/16"
-    And the procedure output has a "next" line for "coverage"
+    And the procedure output mentions "3/15"
+    And the procedure output has a "next" line for "direction"
 
   Scenario: A review recorded against an earlier version is stale
     Given a Story at the "copywriting" stage
@@ -107,7 +107,7 @@ Feature: "papyrus stories procedure show" gives one answer about what remains
     And every step of the Story is closed
     When the full procedure view of the Story is read
     Then the procedure output has a "status" line reading "complete"
-    And the procedure output mentions "16/16"
+    And the procedure output mentions "15/15"
     And the procedure output has no "remaining" line
     And the procedure output has no "next" line
     And the procedure output has no "lens" line

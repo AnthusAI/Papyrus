@@ -376,6 +376,13 @@ def never_saved(context):
     assert context.created["ok"] is True and _row_of(context)["versionState"] == "draft", context.created
 
 
+def coverage_recorded(context, lineage):
+    """The pitch is committed by the move that follows, so the coverage step is closed first (an idea cannot leave the idea stage with it open)."""
+    from papyrus_content import story_checklist
+
+    story_checklist.set_step(context.world.client, lineage, "coverage", "done", actor={"kind": "person", "label": "Editor"}, note="Checked the archive: nothing overlaps.")
+
+
 @when("the editor reads it, moves it to the next stage and then retitles it")
 def read_move_retitle(context):
     from papyrus_content.command_runner import StaffReads
@@ -386,6 +393,7 @@ def read_move_retitle(context):
 
     lineage, version = context.created["lineageId"], context.created["versionId"]
     context.read = Reading(context.world.client)._story_current(Principal("staff", "cli"), lineageId=lineage)
+    coverage_recorded(context, lineage)
     context.moved = context.world.run("move_stage", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.created["revision"], stage="assignment")
     context.retitled = context.world.run("update", lineageId=lineage, expectedCurrentVersionId=version, expectedRevision=context.moved["revision"], title="Fresh idea, retitled")
 
@@ -423,6 +431,7 @@ def move_then_save(context):
     client, create_record = context.world.client, context.world.client.create_record
     client.create_record = lambda model, payload: create_record(model, {**payload, "updatedAt": payload.get("updatedAt") or NOW})   # the store stamps every row it writes
     context.add_cleanup(lambda: setattr(client, "create_record", create_record))
+    coverage_recorded(context, lineage)
     with mock.patch.object(story_checklist, "sync_quietly", recording), \
             mock.patch("papyrus_content.editorial_commands.check_saved_version_best_effort", return_value={"notChecked": "test"}), \
             mock.patch("papyrus_content.story_triggers.deliver_from_environment"):

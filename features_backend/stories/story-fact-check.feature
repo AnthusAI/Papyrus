@@ -29,13 +29,10 @@ Feature: Every citation is checked before a Story publishes
     Given an Assignment on the Story with a direction
     And the Assignment has a research packet
     And a finished check of the current version with no violation
-    And the Story's checklist exists
-    And the review step "coverage" is done with the note "Checked the archive."
     When the procedure is assessed
     Then the procedure step "fact_check" has the status "live"
     And the procedure step "fact_check" is "not_done"
-    When the full procedure view of the Story is read
-    Then the procedure output has a "next" line for "fact_check"
+    And the next step is "fact_check"
 
   Scenario: The worklist names every cited source and every cited passage
     When the checker asks for the worklist

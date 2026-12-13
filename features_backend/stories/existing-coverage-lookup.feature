@@ -13,7 +13,7 @@ Feature: Check what the newsroom already covers before pitching a lead
     And its evidence names the keywords it shares and the Reuters Institute Reference both rest on
     And the draft about automated news desks is listed and marked as a draft
     And the Story about vegetable gardens is not listed
-    And the topic clusters were NOT CHECKED because free text has no stored summary vector
+    And the topic clusters were NOT CHECKED because no cluster context is stored, and nothing was embedded
 
   Scenario: A Reference in the corpus is placed into a topic cluster and brings older Stories of other wording
     Given a newsroom with a stored cluster context in which a cluster holds "Vibe Journalism" and an older Story "Robots at the metro desk" that shares no word with the lead
@@ -21,6 +21,35 @@ Feature: Check what the newsroom already covers before pitching a lead
     When an agent checks coverage for the Reference "reuters-report"
     Then the topic clusters were checked and the Reference was placed inside the cluster
     And "Robots at the metro desk" is listed with the topic cluster as its only evidence
+
+  Scenario: A free-text lead is embedded like a summary vector and placed into the topic clusters
+    Given a newsroom with a stored cluster context in which a cluster holds "Vibe Journalism" and an older Story "Robots at the metro desk" that shares no word with the lead
+    And the lead's embedding is made by the site's embedding model
+    When an agent checks coverage for the lead "Algorithms drafting overnight bulletins for a regional broadcaster"
+    Then the lead was embedded once with the summary vectors' model and its text
+    And the topic clusters were checked and the lead's text was placed inside the cluster
+    And "Robots at the metro desk" is listed with the topic cluster as its only evidence
+    And the topic source reports the embedding's model, tokens and cost
+
+  Scenario: A lead that cannot be embedded leaves the topic clusters NOT CHECKED with the reason
+    Given a newsroom with a stored cluster context in which a cluster holds "Vibe Journalism" and an older Story "Robots at the metro desk" that shares no word with the lead
+    And the lead's embedding fails with "No OpenAI key is available here to embed the lead"
+    When an agent checks coverage for the lead "Algorithms drafting overnight bulletins for a regional broadcaster"
+    Then the topic clusters were NOT CHECKED and the error says "No OpenAI key is available here to embed the lead"
+    And "Robots at the metro desk" is left out of the list
+
+  Scenario: A lead embedded with another model than the clusters were made with is not placed
+    Given a newsroom with a stored cluster context in which a cluster holds "Vibe Journalism" and an older Story "Robots at the metro desk" that shares no word with the lead
+    And the lead's embedding is made by a model with a different dimension
+    When an agent checks coverage for the lead "Algorithms drafting overnight bulletins for a regional broadcaster"
+    Then the topic clusters were NOT CHECKED and the error says "not made with the same embedding model"
+
+  Scenario: Nothing is embedded, and nothing billed, when no cluster context is stored
+    Given a newsroom that published "Vibe Journalism" about the Tucson newsroom case and the Reuters Institute reporting, and is drafting a Story on automated news desks
+    And the lead's embedding is made by the site's embedding model
+    When an agent checks coverage for the lead "Algorithms drafting overnight bulletins for a regional broadcaster"
+    Then the lead was not embedded
+    And the topic clusters were NOT CHECKED and the error names papyrus topics context
 
   Scenario: An address already in the corpus is the lead
     Given a newsroom that published "Vibe Journalism" about the Tucson newsroom case and the Reuters Institute reporting, and is drafting a Story on automated news desks

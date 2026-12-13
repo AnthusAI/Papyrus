@@ -37,7 +37,7 @@ def test_keyword_evidence_skips_the_lead_story_and_unlistable_stories():
 def test_a_vector_inside_a_cluster_brings_its_stories_and_one_outside_brings_none():
     context = {"topics": [{"topicId": 1, "label": "Automation", "centre": [1.0, 0.0], "extent": 0.9, "stories": [{"storyLineageId": "s1"}, {"storyLineageId": "self"}]}]}
     found, placements = coverage.topic_evidence(context, {"r-in": [0.99, 0.01], "r-out": [0.0, 1.0]}, {"self"})
-    assert list(found) == ["s1"] and found["s1"][0]["viaReferenceLineageId"] == "r-in"
+    assert list(found) == ["s1"] and found["s1"][0]["referenceLineageId"] == "r-in" and found["s1"][0]["via"] == "Reference r-in"
     assert [(p["referenceLineageId"], p["inside"]) for p in placements] == [("r-in", True), ("r-out", False)]
 
 
@@ -70,3 +70,18 @@ def test_a_hit_is_a_draft_until_its_head_is_published_and_covers_prefers_the_dek
     assert draft["published"] is False and draft["covers"] == "The dek"
     assert coverage.hit_row("p", {"title": "T", "status": "published"}, None, [])["published"] is True
     assert coverage.hit_row("x", None, {"title": "From a version", "published": True, "stars": 3}, [])["title"] == "From a version"
+
+
+def test_a_free_text_lead_is_placed_like_a_reference_and_says_it_is_the_text():
+    context = {"topics": [{"topicId": 1, "label": "Automation", "centre": [1.0, 0.0], "extent": 0.9, "stories": [{"storyLineageId": "s1"}]}]}
+    found, placements = coverage.topic_evidence(context, {coverage.LEAD_TEXT: [0.99, 0.01]}, set())
+    assert found["s1"][0]["via"] == "the lead's text" and "referenceLineageId" not in found["s1"][0]
+    assert placements[0]["via"] == "the lead's text" and placements[0]["inside"] is True
+
+
+def test_a_vector_of_another_dimension_is_refused_not_placed():
+    import pytest
+
+    context = {"topics": [{"topicId": 1, "label": "A", "centre": [1.0, 0.0, 0.0], "extent": 0.9, "stories": []}]}
+    with pytest.raises(ValueError, match="2 dimensions and the clusters' centres have 3"):
+        coverage.topic_evidence(context, {coverage.LEAD_TEXT: [1.0, 0.0]}, set())

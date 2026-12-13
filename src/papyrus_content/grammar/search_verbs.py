@@ -33,7 +33,7 @@ VERBS: tuple[Verb, ...] = (
          "--url (an address already in the corpus) or the lead's own words as the text. The answer is a short ranked list (--limit, 8 by default) of published Stories and active drafts of any Section and any age: "
          "each with its link, what it covers (its dek) and the evidence for it: the keywords it shares, the References both rest on (Story-Reference links) and the topic cluster the lead falls in "
          "(the lead's summary vector placed into the latest stored cluster context; run papyrus topics context first). Every source is reported checked or NOT CHECKED with its error: a source that "
-         "could not run says nothing about coverage, so never record no prior coverage when anything is NOT CHECKED. Free text has no stored summary vector, so its topic source is NOT CHECKED. "
+         "could not run says nothing about coverage, so never record no prior coverage when anything is NOT CHECKED. Free text is embedded with the model the summary vectors use (it needs the site's OpenAI key; when it cannot be embedded its topic source is NOT CHECKED with the reason). "
          "Read the Stories it lists (papyrus stories show) before you decide whether the lead adds anything. This checks one lead against the whole archive; it is not the recent-Reference trend scan. Read only.",
          ("papyrus stories coverage 'Stuff treated an updated police release as a fresh story'", "papyrus stories coverage --reference ref-1 --limit 5", "papyrus stories coverage --url https://example.org/report", "papyrus stories coverage --story story-1"),
          positionals=(Positional("text", "text", variadic=True),), flags={"lineageId": "story"}),
@@ -100,7 +100,7 @@ def _evidence_text(item: dict) -> str:
         return f"keywords {', '.join(item['matched'])} ({item['matchedCount']} shared; {round(item['share'] * 100)}% of the lead's distinctive words{'; in its title or dek' if item['inTitleOrDek'] else ''})"
     if item["source"] == "references":
         return f"shares Reference {item.get('referenceTitle') or item['referenceLineageId']} ({item['referenceLineageId']}, {item.get('role') or 'linked'}; {item['how']})"
-    return f"topic cluster {item['label']} (cluster {item['topicId']}, similarity {item['similarity']}, via Reference {item['viaReferenceLineageId']})"
+    return f"topic cluster {item['label']} (cluster {item['topicId']}, similarity {item['similarity']}, via {item['via']})"
 
 
 def _coverage_lines(result: dict, arguments: dict) -> list[str]:
@@ -117,7 +117,9 @@ def _coverage_lines(result: dict, arguments: dict) -> list[str]:
         if state["checked"]:
             detail = f"{state['found']} Stor{'y' if state['found'] == 1 else 'ies'}" + (f"; {state['note']}" if state.get("note") else "")
             if state.get("placements"):
-                detail += "; " + "; ".join(f"Reference {p['referenceLineageId']} " + (f"in cluster {p['label']}" if p["inside"] else "outside every cluster") for p in state["placements"])
+                detail += "; " + "; ".join(f"{p['via']} " + (f"in cluster {p['label']}" if p["inside"] else "outside every cluster") for p in state["placements"])
+            if state.get("embedding"):
+                detail += f"; embedded the lead with {state['embedding']['model']} ({state['embedding']['tokens']} tokens, ${state['embedding']['costUsd']:.6f})"
             lines.append("\t".join(["source", name, "checked", detail]))
         else:
             lines.append("\t".join(["source", name, "NOT CHECKED", state["error"]]))

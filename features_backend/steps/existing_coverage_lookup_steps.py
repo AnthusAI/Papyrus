@@ -55,9 +55,12 @@ class World(SearchSite):
         self.vectors: dict[str, list[float]] = {}
         self.built()
         self.reference_title = "Reuters Institute report"
+        self.lead_embedder = None
+        self.embedded: list[str] = []
 
     def staff(self, groups=("editor",)):
         staff = super().staff(groups)
+        staff.lead_embedder = self.lead_embedder
         staff.vector_data_reader = lambda keys: [{"key": key, "data": {"float32": self.vectors[key]}} for key in keys if key in self.vectors]
         return staff
 
@@ -212,10 +215,10 @@ def _(context):
     assert _hit(context, "Growing tomatoes") is None, context.answer["hits"]
 
 
-@then("the topic clusters were NOT CHECKED because free text has no stored summary vector")
+@then("the topic clusters were NOT CHECKED because no cluster context is stored, and nothing was embedded")
 def _(context):
     topics = context.answer["sources"]["topics"]
-    assert topics["checked"] is False and "no stored summary vector" in topics["error"], topics
+    assert topics["checked"] is False and "papyrus topics context" in topics["error"], topics
     assert "topics" in context.answer["notChecked"] and "NOT CHECKED: topics" in context.answer["summary"], context.answer["summary"]
 
 
@@ -224,7 +227,8 @@ def _(context):
     assert context.error is None, context.error
     topics = context.answer["sources"]["topics"]
     assert topics["checked"] is True and topics["run"] == "topics-1", topics
-    assert topics["placements"] == [{"referenceLineageId": "reuters-report", "topicId": 3, "label": "Automation in newsrooms", "similarity": topics["placements"][0]["similarity"], "inside": True}], topics
+    assert topics["placements"] == [{"via": "Reference reuters-report", "referenceLineageId": "reuters-report", "topicId": 3, "label": "Automation in newsrooms",
+                                     "similarity": topics["placements"][0]["similarity"], "inside": True}], topics
 
 
 @then('"{title}" is listed with the topic cluster as its only evidence')
@@ -286,3 +290,71 @@ def _(context):
 @then("the check is refused, saying finding Stories is for editors and admins")
 def _(context):
     assert context.error is not None and "editors and admins" in str(context.error), (context.answer, context.error)
+
+
+@given("the lead's embedding is made by the site's embedding model")
+def _(context):
+    from papyrus_content.lead_embedding import LeadEmbedding
+
+    world = _world(context)
+
+    def embed(text):
+        world.embedded.append(text)
+        return LeadEmbedding(list(CLUSTER_VECTOR), "text-embedding-3-small", 1_000_000, 0.02)
+
+    world.lead_embedder = embed
+
+
+@given('the lead\'s embedding fails with "{message}"')
+def _(context, message):
+    from papyrus_content.lead_embedding import EmbeddingUnavailable
+
+    def fail(text):
+        raise EmbeddingUnavailable(message)
+
+    _world(context).lead_embedder = fail
+
+
+@given("the lead's embedding is made by a model with a different dimension")
+def _(context):
+    from papyrus_content.lead_embedding import LeadEmbedding
+
+    _world(context).lead_embedder = lambda text: LeadEmbedding([0.1, 0.2, 0.3], "another-model", 5, 0.0)
+
+
+@then("the lead was embedded once with the summary vectors' model and its text")
+def _(context):
+    assert context.error is None, context.error
+    assert _world(context).embedded == ["Algorithms drafting overnight bulletins for a regional broadcaster"], _world(context).embedded
+    assert context.answer["sources"]["topics"]["embedding"]["model"] == "text-embedding-3-small"
+
+
+@then("the topic clusters were checked and the lead's text was placed inside the cluster")
+def _(context):
+    topics = context.answer["sources"]["topics"]
+    assert topics["checked"] is True and topics["withoutVector"] == [], topics
+    assert [(p["via"], p["topicId"], p["inside"]) for p in topics["placements"]] == [("the lead's text", 3, True)], topics
+
+
+@then("the topic source reports the embedding's model, tokens and cost")
+def _(context):
+    assert context.answer["sources"]["topics"]["embedding"] == {"model": "text-embedding-3-small", "tokens": 1_000_000, "costUsd": 0.02}
+
+
+@then("the lead was not embedded")
+def _(context):
+    assert _world(context).embedded == []
+    assert "embedding" not in context.answer["sources"]["topics"]
+
+
+@then('the topic clusters were NOT CHECKED and the error says "{message}"')
+def _(context, message):
+    assert context.error is None, context.error
+    topics = context.answer["sources"]["topics"]
+    assert topics["checked"] is False and message in topics["error"], topics
+    assert "topics" in context.answer["notChecked"] and "do not record no prior coverage" in context.answer["summary"]
+
+
+@then('"{title}" is left out of the list')
+def _(context, title):
+    assert _hit(context, title) is None, context.answer["hits"]

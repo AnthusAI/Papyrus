@@ -17,6 +17,9 @@ def _message(error: Exception) -> str:
 
 
 class StaffCoverage:
+    #: A stand-in for ``lead_embedding.embed_lead`` (tests); None embeds a free-text lead with the site's OpenAI key.
+    lead_embedder = None
+
     def story_coverage(self, principal, *, lineageId=None, reference=None, url=None, text=None, limit=DEFAULT_LIMIT) -> dict:
         from papyrus_knowledge_query.reference_search import query_terms
 
@@ -108,12 +111,10 @@ class StaffCoverage:
                 sources[coverage.REFERENCES] = coverage.not_checked(_message(error))
 
         # --- topic clusters ---
-        if kind == "text":
-            sources[coverage.TOPICS] = coverage.not_checked(coverage.FREE_TEXT_HAS_NO_VECTOR)
-        elif reference_lineages is None:
+        if kind != "text" and reference_lineages is None:
             sources[coverage.TOPICS] = coverage.not_checked(reference_lineages_error)
         else:
-            sources[coverage.TOPICS], clustered = self._coverage_topics(principal, reference_lineages, exclude)
+            sources[coverage.TOPICS], clustered = self._coverage_topics(principal, reference_lineages or [], exclude, text=value if kind == "text" else None)
             for lineage, items in clustered.items():
                 evidence.setdefault(lineage, []).extend(items)
 
@@ -133,24 +134,35 @@ class StaffCoverage:
         except Exception as error:   # noqa: BLE001 - a source that fails is reported NOT CHECKED, never as no coverage
             return None, _message(error)
 
-    def _coverage_topics(self, principal, reference_lineages: list[str], exclude: set[str]):
-        """``(source status, {story lineage: [evidence]})`` from the stored cluster context: the lead's Reference vectors placed into its clusters."""
-        from . import topic_context
+    def _coverage_topics(self, principal, reference_lineages: list[str], exclude: set[str], *, text: str | None = None):
+        """``(source status, {story lineage: [evidence]})`` from the stored cluster context: the lead's vectors placed into its clusters.
+
+        A Reference or a Story is placed by the stored summary vectors of the Reference(s) it is or cites. Free text is embedded here (``lead_embedding``: the model the summary
+        vectors use, the site's OpenAI key, the cost recorded and returned); a lead that cannot be embedded makes the source NOT CHECKED with the reason, never a guess."""
+        from . import lead_embedding, topic_context
         from .mcp_topics import default_vector_data_reader
 
         try:
             context = topic_context.read_context(self._topic_store(principal), None)
             if context is None:
                 return coverage.not_checked(coverage.NO_CONTEXT), {}
-            if not reference_lineages:
-                return coverage.not_checked("The lead cites no Reference, so it has no summary vector to place."), {}
-            vectors = topic_context.stored_vectors(self.vector_data_reader or default_vector_data_reader(), reference_lineages)
-            if not vectors:
-                return coverage.not_checked("None of the lead's References has a stored summary vector yet, so nothing could be placed into a cluster."), {}
+            extra: dict[str, Any] = {}
+            if text is not None:
+                embedded = (self.lead_embedder or lead_embedding.embed_lead)(text)
+                vectors = {coverage.LEAD_TEXT: embedded.vector}
+                extra["embedding"] = {"model": embedded.model, "tokens": embedded.tokens, "costUsd": embedded.cost_usd}
+                without: list[str] = []
+            else:
+                if not reference_lineages:
+                    return coverage.not_checked("The lead cites no Reference, so it has no summary vector to place."), {}
+                vectors = topic_context.stored_vectors(self.vector_data_reader or default_vector_data_reader(), reference_lineages)
+                if not vectors:
+                    return coverage.not_checked("None of the lead's References has a stored summary vector yet, so nothing could be placed into a cluster."), {}
+                without = [lineage for lineage in reference_lineages if lineage not in vectors]
             found, placements = coverage.topic_evidence(context, vectors, exclude)
             return coverage.checked(len(found), run=context["runId"], placedAt=context.get("createdAt"), analysisCreatedAt=context.get("analysisCreatedAt"), placements=placements,
-                                    withoutVector=[lineage for lineage in reference_lineages if lineage not in vectors]), found
-        except Exception as error:   # noqa: BLE001
+                                    withoutVector=without, **extra), found
+        except Exception as error:   # noqa: BLE001 - NOT CHECKED with the reason (an embedding that failed included), never a quiet fallback
             return coverage.not_checked(_message(error)), {}
 
     def _coverage_hits(self, evidence: dict[str, list[dict[str, Any]]], story_entries, limit: int) -> dict[str, Any]:

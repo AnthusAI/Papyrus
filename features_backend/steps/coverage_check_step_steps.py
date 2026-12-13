@@ -5,7 +5,7 @@ from pathlib import Path
 
 import sys
 
-from behave import then
+from behave import then, when
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -59,3 +59,15 @@ def guide_teaches(context, name, command):
 def guide_before_pitch(context, name):
     text = _read("guides", f"{name}.md")
     assert "Before you pitch a lead" in text and "NOT CHECKED" in text and "`coverage` checklist step" in text
+
+
+@when('I run "stories set-stage" for the Story to "{stage}", quoting the version-id and revision it has now')
+def set_stage_quoting_now(context, stage):
+    import json
+    from papyrus_content.story_reporting import latest_story_version
+    from story_checklist_steps import client_of, lineage_of
+    from story_procedure_steps import run_command
+
+    row = latest_story_version(client_of(context), lineage_of(context))
+    revision = json.dumps([row["updatedAt"], row.get("starRevision")], separators=(",", ":"))
+    run_command(context, "stories set-stage", f"{lineage_of(context)} --version-id {row['id']} --revision '{revision}' --stage {stage}")
