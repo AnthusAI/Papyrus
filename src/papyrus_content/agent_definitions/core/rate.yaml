@@ -1,6 +1,6 @@
 schemaVersion: 1
 id: rate
-version: 3
+version: 4
 responsibility: rate
 procedure: rate_items
 wakes:
@@ -12,27 +12,28 @@ serialBy: agent
 paid: true
 safeToRepeat: true
 operations:
-  guidelines_resolve: observe
   ratings_suggest: propose
   ratings_suggestions_review: propose
 tier: bulk
 template:
   trigger: Once a day by its schedule; when a Story's page goes live (its Item record enters the published stage, from the Item change feed, after the site's quiet window); and when a Reference is accepted (from the Reference change feed). All arrive through the site's wake queue; nothing a publish or an acceptance does calls this agent.
-  inputs: On its schedule, the published Stories that have no rating, read newest first from the site's head stage index one page at a time. On a Story's wake, that one Story as it is when the run starts. On a Reference's wake, the Stories whose sources name that Reference (the Story's uses_evidence links, read by the relation index), each as it is when the run starts; a suggestion sits beside a Story's rating, so the Reference itself is given none. Always the site's writing guidelines. The wake says only which Story or Reference it is about; the run re-reads each Story and decides from what it finds.
-  decision: For each published, unrated Story with no suggestion yet (a Story a person rated before the run, or one with a suggestion waiting, is skipped and listed), three stars (the default), four stars (clearly better than the usual item), or a five-star candidate. Every answer is a suggestion for a person; none is ever a rating.
+  inputs: On its schedule, the published Stories that have no rating, read newest first from the site's head stage index one page at a time. On a Story's wake, that one Story as it is when the run starts. On a Reference's wake, the Stories whose sources name that Reference (the Story's uses_evidence links, read by the relation index), each as it is when the run starts; a suggestion sits beside a Story's rating, so the Reference itself is given none. For each Story's type, the site's quality rubric for that type (else its site-wide one), the publication's mission and policy, the Story's Section with its mission, policy, assignment guidance and kill criteria when it has one, and the type's quality proof and taught cyclotron store, both in the site's own bucket. The wake says only which Story or Reference it is about; the run re-reads each Story and decides from what it finds.
+  decision: For each published, unrated Story with no suggestion yet (a Story a person rated before the run, or one with a suggestion waiting, is skipped and listed), the quality decision of the site's cyclotron for the Story's type, which answers three stars (the default), four stars (clearly better than the usual item), or a five-star candidate. It is a learned decision for each site and Story type, taught only from the star ratings and comments of that site's people (never an agent's rating or its own suggestions), judged against the site's own quality rubric for the type, and made only where a proof against held-out person ratings shows it agrees with them at the target. A Story whose type has no proof (too few ratings, a rubric, mission or policy that changed since the proof, a store not yet taught), or whose decision is below the confidence the proof learned, gets no suggestion, and the run lists the Story with that reason. Every answer is a suggestion for a person; none is ever a rating.
   mayWrite:
     - The run record, which lists each Story it looked at, the stars it suggested and why
     - A suggestion of three or four stars, or five for a five-star candidate, beside the rating of a Story nobody has rated, only at a rung that allows suggestions (propose)
+    - The type's cyclotron decisions and its saved store in the site's bucket, only at a rung that allows suggestions (propose); at observe it decides in a throwaway copy and keeps nothing
     - One soft review per day, "N ratings suggested, M five-star candidates", linking each Story, only at a rung that allows suggestions; a wake later that day adds its Story to that review instead of raising another
   mustNever:
     - Assign five stars, or write any rating; a rating is a person's alone
     - Suggest anything but three, four, or five as a candidate
     - Change or replace a rating a person gave, or suggest stars for a Story a person rated
+    - Suggest for a Story type that has no current proof, or below the confidence its proof learned; learn from a rating an agent wrote or from its own suggestions; rewrite the site's quality rubric
     - Publish, unpublish, accept or reject a Story or a Reference
     - Write a suggestion or raise a review at a rung that does not allow it; at observe it writes nothing but its run record
   seenAndReversed: Beside each Story's rating in its editor, on the day's one soft review, and in the run record, which lists every Story with the stars and the reason. A person confirms a suggestion (it becomes their rating), rates other stars, or ignores it.
   records: One run record per wake, with the policy version and rung it ran under, what woke it, the items it looked at, the Stories it skipped and why, and what it decided for each.
   fails: Closed. A failed run rates nothing and ends failed; a run that finds nothing unrated (on a wake, a Story already rated, already suggested, not published now or a translation) ends nothing with the reason nothing_unrated.
-  costAndBound: One call to the bulk-tier model for each unrated Story the run reads (one on a Story's wake; one for each unrated Story based on the Reference on a Reference's wake), inside the site's monthly budget ($10 when the site sets none). No limit on the number of Stories; the run's own deadline ends the reading, and the run says so.
-  measured: How often a person confirms a suggestion and how often they change it, and in which direction. The measure is a later task and has no spec yet.
-  gherkin: [rating-agent-definition.feature, rating-agent.feature, rating-suggestions.feature, rating-suggestion-triggers.feature]
+  costAndBound: One decision of the type's cyclotron for each unrated Story the run reads (one on a Story's wake; one for each unrated Story based on the Reference on a Reference's wake), the cyclotron keeping and never repeating the decision of an unchanged Story, inside the site's monthly budget ($10 when the site sets none). No limit on the number of Stories; the run's own deadline ends the reading, and the run says so.
+  measured: How often a person confirms a suggestion and how often they change it, and in which direction, by Story type and by Section (rating-agreement.feature); and, before any suggestion, each type's proof against held-out person ratings (story-quality-cyclotron.feature).
+  gherkin: [rating-agent-definition.feature, rating-agent.feature, rating-suggestions.feature, rating-suggestion-triggers.feature, story-quality-cyclotron.feature]

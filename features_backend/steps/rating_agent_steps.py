@@ -1,9 +1,8 @@
 """The rating agent through the procedure runner's own entry point (features_backend/agents/rating-agent.feature, rating-suggestions.feature and
 rating-suggestion-triggers.feature).
 
-The runner, the site's policy document, its run records, the shipped procedure file (through Tactus), the tool, the model call (its prompt, schema and usage)
-and the rating write (its handler, with the gate) are the real code. What is stood in for is the world: the site's Story index and Story store, the guidelines
-read, and the model service, which is a scripted transport that answers by Story title. The backend, policy and wake steps are in runner_reads_policy_steps.py.
+The runner, the site's policy document, its run records, the shipped procedure file (through Tactus), the tool and the rating write (its handler, with the gate) are the real code. What is stood in for is the world: the site's Story index and Story store, and the quality
+decision, a scripted judge that answers by Story title (the real decision has its own specification, story-quality-cyclotron.feature). The backend, policy and wake steps are in runner_reads_policy_steps.py.
 
 For the change wakes, the Item and Reference change feeds, the listener index written from the engine's core definitions, the wake gate and its follow-up timers
 are the real code too, over an in-memory queue and scheduler; the quiet-window and queue steps are in wake_gate_steps.py.
@@ -21,10 +20,9 @@ STEPS = Path(__file__).resolve().parent
 if str(STEPS) not in sys.path:
     sys.path.insert(0, str(STEPS))
 
-from papyrus_content import model_usage, procedure_runner as pr, procedure_runner_child, rating_agent, rating_handlers, rating_suggestions, run_outcomes, story_reporting, story_signals
+from papyrus_content import model_usage, procedure_runner as pr, procedure_runner_child, rating_agent, rating_handlers, rating_suggestions, story_reporting, story_signals
 from papyrus_content.agent_gate import run_context
-from papyrus_content.ideas import synthesis
-from papyrus_content.images.handlers import Caller, Outcome, execute
+from papyrus_content.images.handlers import Caller, execute
 
 REPO = Path(__file__).resolve().parents[2]
 PROCEDURE = REPO / "procedures" / "newsroom" / "rate_items.tac"
@@ -96,8 +94,8 @@ def _begin(context):
     context.store, context.writes = {}, []        # the site's Story records: lineage -> {"starRating", "starRatedBy"}; every rating written, in order
     context.reviews = {}                          # the site's ReviewRequest rows, by id
     context.answers, context.fail_all, context.fail_for = {}, False, set()   # what the scripted model says, by Story title
-    context.asked, context.guidelines_seen, context.call_seconds, context.seconds_left = [], [], 0.0, None
-    context.guidelines_text, context.seen_wake_keys = "", []
+    context.asked, context.call_seconds, context.seconds_left = [], 0.0, None
+    context.no_suggestion, context.seen_wake_keys = {}, []
     context.story_rows, context.based_on, context.relation_reads = {}, {}, []   # the Stories a change wake reads: lineage -> row; Reference -> Stories based on it
     context.clock = [0.0]
     site_graphql = context.client.graphql
@@ -127,36 +125,28 @@ def _begin(context):
         context.add_cleanup(setattr, owner, name, original)
 
 
-def _transport(context):
-    def send(url, headers, payload):
-        message = payload["input"]
-        story = json.loads(message.split("Story:\n", 1)[1])
-        title = story["title"]
+def _judge(context):
+    """The quality decision, stood in for: it answers by Story title, as the scripted model did, and reports its call to the run as the real decision does."""
+    def judge(row):
+        title = row["title"]
         context.asked.append(title)
-        context.guidelines_seen.append(message.split("\n\nStory:\n", 1)[0])
         context.clock[0] += context.call_seconds
+        if title in context.no_suggestion:
+            raise rating_agent.NoSuggestion(context.no_suggestion[title], f"No suggestion: {context.no_suggestion[title]}.")
         if context.fail_all or title in context.fail_for:
-            raise synthesis.SynthesisError("The model service answered 500.")
-        answer = {"stars": context.answers[title], "reason": f"One plain sentence about {title}."}
-        return {"output_text": json.dumps(answer), "status": "completed", "usage": {"input_tokens": 120, "output_tokens": 14}}
-    return send
+            raise rating_agent.ModelFailed("model_failed")
+        model_usage.record({"agent": "rate_items", "tier": "bulk", "model": "gpt-6-luna", "provider": "jev", "promptTokens": 120, "completionTokens": 14, "cachedTokens": 0})
+        return {"stars": context.answers[title], "reason": f"One plain sentence about {title}."}
+    return judge
 
 
 def _services(context):
-    handlers = {"guidelines_resolve": _guidelines(context), **rating_handlers.signed_in_handlers(lambda: StoryStore(context))}
+    handlers = rating_handlers.signed_in_handlers(lambda: StoryStore(context))
     client = FakeIndexClient(context)
-    return rating_agent.Services(stories=lambda: rating_agent.published_unrated(client), judge=rating_agent.openai_judge("test-key", "gpt-6-luna", tier="bulk", transport=_transport(context)),
+    return rating_agent.Services(stories=lambda: rating_agent.published_unrated(client), judge=_judge(context),
                                  execute=execute, story=lambda lineage: rating_agent.story_as_it_is(StoryStore(context), lineage),
                                  stories_based_on=lambda reference: rating_agent.stories_based_on(StoryStore(context), reference),
                                  clock=lambda: context.clock[0], handlers=handlers, today=lambda: "2026-11-21")
-
-
-def _guidelines(context):
-    def read(arguments, caller):
-        found = bool(context.guidelines_text)
-        document = {"voice": {"name": "Plain"}, "evidenceRules": [context.guidelines_text]} if found else {}
-        return Outcome({"kind": "writing", "found": found, "document": document, "fieldSources": {}, "layers": [], "warnings": []}, "site")
-    return read
 
 
 @given("the automation is not adopted")
@@ -195,12 +185,6 @@ def imported_translation(context, lineage, source, language):
     context.store[lineage] = {}
 
 
-@given('the site\'s writing guidelines say "{words}"')
-def guidelines(context, words):
-    _begin(context)
-    context.guidelines_text = words
-
-
 @given('a person rates "{lineage}" {stars:d} stars before the run reaches it')
 def rated_meanwhile(context, lineage, stars):
     context.store[lineage] = {"starRating": stars, "starRatedBy": ADMIN_NAME}   # the index row still says unrated: the write finds the person's rating
@@ -222,6 +206,13 @@ def model_fails(context):
 def model_fails_for(context, lineage):
     _begin(context)
     context.fail_for_lineage = lineage
+
+
+@given('the decision makes no suggestion for "{lineage}" because "{code}"')
+def decision_makes_none(context, lineage, code):
+    _begin(context)
+    context.no_suggestion_for_lineage = getattr(context, "no_suggestion_for_lineage", {})
+    context.no_suggestion_for_lineage[lineage] = code
 
 
 @given("the site has no head stage index")
@@ -248,6 +239,8 @@ def _deliver(context, request=None):
     lineage = getattr(context, "fail_for_lineage", None)
     if lineage:
         context.fail_for.update(row["title"] for row in context.index_rows if row["lineageId"] == lineage)
+    for lineage, code in getattr(context, "no_suggestion_for_lineage", {}).items():
+        context.no_suggestion.update({row["title"]: code for row in context.index_rows if row["lineageId"] == lineage})
     context.client.attachments[-1]["body"] = PROCEDURE.read_bytes()
     original_services = rating_agent.default_services
     rating_agent.default_services = lambda environ: _services(context)
@@ -340,6 +333,11 @@ def failed_story(context, lineage, reason):
     assert any(entry["story"] == lineage and entry["reason"] == reason for entry in _result(context)["failed"]), _result(context)["failed"]
 
 
+@then('the run lists "{lineage}" as not suggested because "{code}"')
+def not_suggested(context, lineage, code):
+    assert any(entry["story"] == lineage and entry["code"] == code for entry in _result(context)["not_suggested"]), _result(context)["not_suggested"]
+
+
 @then('the run lists "{lineage}" as left alone because "{reason}"')
 def left_alone(context, lineage, reason):
     assert any(entry["story"] == lineage and entry["reason"] == reason for entry in _result(context)["left_alone"]), _result(context)["left_alone"]
@@ -372,11 +370,6 @@ def stopped(context, reason):
 def model_asked(context, count):
     _begin(context)
     assert len(context.asked) == count, context.asked
-
-
-@then('the model was given the guidelines "{words}"')
-def guidelines_given(context, words):
-    assert context.guidelines_seen and all(words in seen for seen in context.guidelines_seen), context.guidelines_seen
 
 
 @then('the run record stores the gate\'s answer "{answer}" for "{operation}" needing the rung "{needed}"')

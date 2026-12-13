@@ -44,6 +44,22 @@ papyrus stories rating confirm story-1 --stars 4
 papyrus stories raise-rating-review --day 2026-12-08 --input-file suggestions.json --dry-run  # (command line only)
 ```
 
+## What a good Story is: the quality rubric
+
+The star suggestion is not one prompt for the whole site. It is a learned decision for each Story type, and it starts from the rubric the site's people write: one text for each Story type, and one site-wide text for every type that has none of its own. The text is put in front of what the decision learns from people's ratings, and what it learns never rewrites it.
+
+```
+papyrus stories quality show
+papyrus stories quality show --type release
+papyrus stories quality set-rubric --type release --text "A release note names what changed and what it breaks." --reason "First rubric" --version-id none
+papyrus stories quality set-rubric --text "A Story reports something a reader can check." --reason "Site-wide" --version-id VERSION_ID
+papyrus stories quality set-rubric --type release --clear --reason "Use the site-wide one" --version-id VERSION_ID
+```
+
+- `show` prints the rubric that governs a type (its own, else the site-wide one; the scope says which) and the `--version-id` the next `set-rubric` must quote (`none` for the first). A stale one is refused: read it again.
+- Only an admin saves, or an agent acting for one in the admin's signed-in session. The next suggestion for that type uses the new text at once, and the type's proof is stale until it is run again.
+- A type with no proof, too few ratings from people, a rubric that changed since its proof, or a decision that is not sure enough gets no suggestion, and the run lists the Story with the reason. Set a site up with `papyrus --auth iam stories quality teach` and `papyrus --auth iam stories quality prove --proof-id ID --apply` (dry run without `--apply`).
+
 ## Whose decision wins
 
 - A person's rating always wins over a suggestion: none is written beside it, and confirming one needs a person.

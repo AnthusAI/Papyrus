@@ -10,9 +10,17 @@
   "parent": "PPY-d1e58670-3e44-4e0f-86dd-10aa429d3c7e",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "340935bd-d59a-4052-8c82-b2f1775d5f47",
+      "author": "home",
+      "text": "Backend slice in PR (branch feat/quality-decision, stacked on feat/quality-rubric): per-site, per-type Cyclotron decision (teach, proof, gate, decider), rate agent wired to it, agreement by type and Section, Gherkin story-quality-cyclotron.feature. Design note: a 90% target by 95% lower bound needs about 35 agreeing held-out ratings per type before any suggestion.",
+      "created_at": "2026-12-13T15:03:36.139011Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-13T14:22:41.659418Z",
-  "updated_at": "2026-12-13T14:22:41.659451Z",
+  "updated_at": "2026-12-13T15:03:36.139256Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

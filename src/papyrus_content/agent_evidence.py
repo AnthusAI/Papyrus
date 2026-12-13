@@ -38,11 +38,12 @@ RATINGS_REVIEW_PREFIX = "rr-ratings-"   # rating_suggestions.DAILY_REVIEW_PREFIX
 
 @dataclass(frozen=True)
 class Decision:
-    """One thing a person decided about what an agent proposed. ``detail`` is the kind of change (raised, lowered, ...), ``section`` where known."""
+    """One thing a person decided about what an agent proposed. ``detail`` is the kind of change (raised, lowered, ...), ``section`` where known, ``story_type`` for a Story."""
     outcome: str
     at: str | None = None
     detail: str | None = None
     section: str | None = None
+    story_type: str | None = None
 
 
 @dataclass(frozen=True)

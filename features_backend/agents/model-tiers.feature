@@ -25,9 +25,3 @@ Feature: A definition names a model tier and the site's policy names the model
     Then the change is refused as invalid
     And the refusal mentions "model-without-a-price"
     And the policy is version 0
-
-  Scenario: The rating agent's model call uses its tier's model and the run records both
-    Given a site that maps the "bulk" tier to "gpt-6-luna-2026-09-01"
-    When the rating agent judges one Story under that policy
-    Then the model call was made with "gpt-6-luna-2026-09-01"
-    And the run's usage records the tier "bulk" and the model "gpt-6-luna-2026-09-01"
