@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "029e6955-de6d-4c3d-bf1a-8fe08029efdb",
+  "issue_id": "PPY-c5e5e971-78a5-4286-a131-b2206d40e65f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-13T11:42:14.430Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "A person's accept or reject records the neighbourhood it was cast in",
+    "description": "Ryan approved 2026-12-13 (PPY-f41e27): relevance could not be backtested because every person rejection fell in the first week and the features were not kept. Editors will now reject routinely (about 100 rejections needed).\n\nDesign (docs/reference-auto-section.md, 'Neighbour numbers on a vote'): the category-action function, as it records a person's accept or reject (a signed-in session or a delegated relay; never an agent or machine), asks the site's content-actions function once (direct invoke, 4 second latency budget) for the vote's neighbourhood from the site's vectors alone: max similarity to an accepted and to a rejected Reference, similarity-weighted accepted share of the 10 nearest decided References, plus the Cyclotron confidence (predictedAcceptProbability and when it was decided). Stored as JSON in a new Reference field curationNeighbours beside the vote's other details; the latest vote's only, cleared by any other vote. A lookup that fails, times out or has no index records available:false with the reason and never blocks the vote. Scope noted on the record: the index cannot tell a person's decision from a machine's, so neighbours are whoever-decided.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "PPY-2bb2a998-1ac7-45ae-b0b0-83b96f1369c4",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-opus-5-5",
+      "name": "section-neighbours"
+    }
+  }
+}

@@ -15,6 +15,7 @@ The lifecycle, how a source is registered and the one identity rule that keeps t
 - [One identity gate for References](reference-identity.feature)
 - [The curation commands share one grammar](reference-curation-grammar.feature)
 - [A vote is recorded on the Reference, not in a Message](votes-on-the-reference.feature)
+- [A person's accept or reject records the neighbourhood it was cast in, once, so relevance can be backtested later without leakage](vote-neighbour-numbers.feature)
 
 ## Email and reader submissions
 
@@ -65,6 +66,7 @@ Enrichment, prediction and automatic decisions that run before or instead of an 
 - [An acceptance says whether the Cyclotron, a rule or a person made it, in every output](reference-acceptance-shown.feature)
 - [An accepted Reference gets its Section automatically when sure enough](reference-auto-section.feature)
 - [An accepted Reference is given its Section by its site's own cyclotron, once, woken by the accept, the same way on every site](section-on-accept.feature)
+- [A Section is set automatically only when the Reference's closest editor-filed neighbours agree, and the decision is given them as evidence](section-neighbours.feature)
 - [A Section set with more placed choices than the engine primes still proves, taught the way the live cyclotron is taught](section-proof-priming-bound.feature)
 - [The Section selector describes each Section briefly, so its request fits the engine whatever the editorial guidance weighs](section-selector-short-descriptions.feature)
 - [An editor changes only the section of an accepted Reference](reference-set-section.feature)

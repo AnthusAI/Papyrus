@@ -87,6 +87,7 @@ EXCLUDED_REFERENCE_FIELDS = {
     "importRunId": PLUMBING,
     "discoveredByMonitorId": PLUMBING,
     "curationDecisionRelationId": PLUMBING,
+    "curationNeighbours": "editorial provenance: the neighbourhood a person's vote was cast in is private (reference_neighbours.py)",
     "curationSectionUpdatedBy": IDENTITY + " (who set the Section)",
     "curationSectionUpdatedAt": "editorial provenance: when the Section was set is private; the pages treat a machine and a person's Section the same",
     "curationSectionActorKind": "editorial provenance: whether a person or the site cyclotron set the Section is private (docs/reference-auto-section.md)",

@@ -965,6 +965,7 @@ Feature: Every way tenant A could reach tenant B is a generated case, and a gap 
       | recalibrateEditorialPolicies         | denied, or returns nothing of "beta" |
       | recordDelegatedCuration              | denied, or returns nothing of "beta" |
       | recordDelegatedStars                 | denied, or returns nothing of "beta" |
+      | referenceNeighbours                  | denied, or returns nothing of "beta" |
       | refreshSitePages                     | denied, or returns nothing of "beta" |
       | releaseAssignment                    | denied, or returns nothing of "beta" |
       | renameThread                         | denied, or returns nothing of "beta" |
