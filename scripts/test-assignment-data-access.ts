@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -26,7 +27,7 @@ for (const [name, definition] of [
 }
 
 async function verifyGeneratedConfiguration() {
-  const directory = mkdtempSync(join(resolve("."), ".assignment-data-access-"));
+  const directory = mkdtempSync(join(tmpdir(), "assignment-data-access-"));
   const previousContext = process.env.CDK_CONTEXT_JSON;
   try {
     process.env.CDK_CONTEXT_JSON = JSON.stringify({

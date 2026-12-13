@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { packageRoot } from "../functions/shared/python-bundle";
+import { BUNDLE_FINGERPRINT_EXCLUDES, packageRoot } from "../functions/shared/python-bundle";
 
 /**
  * The cli-login release the broker, the approval pages and the `papyrus` CLI all run. One constant feeds every
@@ -56,6 +56,8 @@ export function bundleCliLoginPages(outputDir: string, run?: PipRunner): void {
 
 function localAsset(name: string, extraHash: string, bundle: (outputDir: string) => void): Code {
   return Code.fromAsset(packageRoot, {
+    // CDK fingerprints the whole source directory even with a custom hash; skip what other processes write while a synth runs (see BUNDLE_FINGERPRINT_EXCLUDES).
+    exclude: BUNDLE_FINGERPRINT_EXCLUDES,
     assetHashType: AssetHashType.CUSTOM,
     assetHash: `${name}:${cliLoginRequirement()}:${extraHash}`.replace(/[^a-zA-Z0-9._:=,-]/g, "_"),
     bundling: {
