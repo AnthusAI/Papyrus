@@ -49,7 +49,7 @@ The inventory has two parts. The **agents** are generated: every agent definitio
 - **The decision.** For every every-item list, whether the Story qualifies now (the list's rule and a person's rating of at least three stars) and at which rung the site lets the agent go; and whether the Story qualifies on X (the site's X rules and bar, the same floors, a connected account and the rung). A Story that qualifies on at least one channel gets one Announcement, keyed story-published:<Story>, with one email Delivery for all of the lists that carry it and an X Delivery; a channel that qualifies later, a rating that reached the X bar, adds its Delivery to that Announcement. A Story that qualifies on none gets nothing. An X draft that fails a check is a blocked Delivery with one review request, and is drafted again only when the Story or the guidelines change.
 - **May write.**
   - The run record, which at observe lists what it would announce and why
-  - One Announcement for a Story, with its email Delivery and its X Delivery, only at the rung prepare or above, and only once for each Story and channel however many wakes arrive
+  - One Announcement for a Story, with its email Delivery (from the rung draft up) and its X Delivery (from the rung prepare up), and only once for each Story and channel however many wakes arrive
   - One review request for an X draft that failed a check
 - **Must never.**
   - Announce a Story whose page is not live now, or one rated under three stars
@@ -71,8 +71,8 @@ The inventory has two parts. The **agents** are generated: every agent definitio
 - **The decision.** For each such list, the coming issue is the one for the list's next send time. A Story the list carries (its rule, a person's rating of at least three stars, a reviewed source where the list requires it) and the issue does not already hold, did not drop, and did not repeat from the last issue, is added as one slot, best rated first, with its blurb (the Story's title as a link to its own page, its dek and its first paragraph). A slot an editor rewrote, swapped in or pinned is never changed, and a Story an editor removed is never added back. A slot whose Story is now rated under three stars, or was retired, leaves, even a pinned one. A list whose working document is an issue Story on the board is named and left alone.
 - **May write.**
   - The run record, which at observe lists the slots it would add, with each Story it left out and why
-  - The coming issue's Announcement and its empty email draft, once for each list and period (the once-only key roundup:<list>:<period>), only at the rung prepare or above
-  - One new version of the coming issue's Delivery for each run, naming the version it replaced, only at the rung prepare or above and only while the Delivery can be edited
+  - The coming issue's Announcement and its empty email draft, once for each list and period (the once-only key roundup:<list>:<period>), from the rung draft up
+  - One new version of the coming issue's Delivery for each run, naming the version it replaced, from the rung draft up and only while the Delivery can be edited
 - **Must never.**
   - Change or remove a slot a person rewrote, swapped in or pinned, or add back a Story an editor removed
   - Put a Story rated under three stars in an issue
