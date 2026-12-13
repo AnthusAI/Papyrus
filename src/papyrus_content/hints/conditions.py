@@ -132,9 +132,15 @@ def publish_step_open(facts: Facts) -> dict | None:
     return _open(facts, "publish")
 
 
+def coverage_step_open(facts: Facts) -> dict | None:
+    """The Story's first step, the check of what the newsroom already covers, is still open (PPY-f6f19d)."""
+    found = _open(facts, "coverage")
+    return {"story": found["story"]} if found else None
+
+
 def _first_manual(facts: Facts, person: bool) -> dict | None:
     story = _story(facts)
-    found = next((row for row in (story or {}).get("open") or () if row.get("manual") and bool(row.get("personReview")) == person), None)
+    found = next((row for row in (story or {}).get("open") or () if row.get("manual") and row["key"] != "coverage" and bool(row.get("personReview")) == person), None)   # the coverage step has its own hint
     return {"story": story["lineageId"], "step": found["key"]} if found else None
 
 
@@ -226,6 +232,7 @@ CONDITIONS: dict[str, Callable[[Facts], Any]] = {
     "draft_step_open": draft_step_open,
     "rated_step_open": rated_step_open,
     "publish_step_open": publish_step_open,
+    "coverage_step_open": coverage_step_open,
     "checklist_step_open": checklist_step_open,
     "review_step_open": review_step_open,
     "next_stage_named": next_stage_named,

@@ -263,6 +263,7 @@ from .navigation_commands import StaffNavigation   # CLI front end (PPY-6326a5 s
 from .mcp_reference_curation import StaffReferenceCuration, reference_progress   # references and knowledge (PPY-617c64, PPY-08bb30)
 from .mcp_knowledge import StaffKnowledge
 from .mcp_topics import StaffTopics   # PPY-5e07e7: topics model --dry-run
+from .mcp_coverage import StaffCoverage   # PPY-1ef7bb: stories coverage
 from .mcp_discovery import StaffDiscovery   # PPY-388a28: stories list/search, references list/search
 from .mcp_automation_commands import StaffAutomationCommands   # PPY-50ce3b: procedures, monitors, announcements, assignments create
 from .mcp_story_commands import StaffStoryCommands   # stories group (PPY-617c64, PPY-802c06): the commands that change a Story
@@ -309,6 +310,7 @@ class StaffReads(
     StaffReferenceCuration,
     StaffKnowledge,
     StaffTopics,   # topics model --dry-run (PPY-5e07e7)
+    StaffCoverage,   # what the newsroom already covers about a lead (PPY-1ef7bb)
     StaffDiscovery,   # ranked list and search from the search document (PPY-388a28)
     StaffAutomationCommands,
     StaffImageCommands,
@@ -668,7 +670,7 @@ class StaffReads(
 
     #: The papyrus command (grammar words) that does what a procedure step asks, where there is one; offered only where the site's available commands
     #: include it. Any other step is done by a person or on the Papyrus command line.
-    _STEP_COMMANDS = {"draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories request-publish"}
+    _STEP_COMMANDS = {"coverage": "stories coverage", "draft": "stories save-revision", "rated": "stories set-rating", "publish": "stories request-publish"}
 
     def story_procedure_show(self, principal: Principal, *, lineageId: str, verbose: bool = False) -> dict:
         from .item_stars import item_stars

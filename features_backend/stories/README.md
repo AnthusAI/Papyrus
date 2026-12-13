@@ -28,6 +28,8 @@ One ordered list of steps and one stored checklist per Story record what was don
 - [The editorial checklist of a Story](story-checklist.feature)
 - [next-steps gives one answer about what remains](stories-next-one-answer.feature)
 - [A skipped step keeps the version it was skipped for](story-skip-carry.feature)
+- [Check what the newsroom already covers before pitching a lead](existing-coverage-lookup.feature)
+- [Every Story's checklist starts with checking what the newsroom already covers](coverage-check-step.feature)
 
 ## Commands and the board
 

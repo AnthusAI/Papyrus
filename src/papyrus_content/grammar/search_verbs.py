@@ -3,7 +3,7 @@
 This module has VERBS only (no GROUP): the verbs belong to the stories and references groups, which other modules own. All four read the site's search
 document (``papyrus_content.search_document``); none scans a table.
 """
-from ..command_registry import PAGE_HELP, QUERY, Verb
+from ..command_registry import PAGE_HELP, QUERY, Positional, Verb
 from ..story_reference_list import REFERENCE_LIST_HELP, STORY_LIST_HELP
 
 _STORY_HELP = ("By default human star ratings and freshness count together: a Story loses half its freshness every 7 days, and Stories rated 1 or 2 stars come "
@@ -28,6 +28,15 @@ VERBS: tuple[Verb, ...] = (
          "Find Stories by the words in their title, headline, dek, subtitle, blurb, address or text, best first. " + _FOUND + _STORY_HELP,
          ("papyrus stories search budget --sort recent", 'papyrus stories search "school board" --include-archived --language es-419'),
          positionals=(QUERY,)),
+    Verb("stories:coverage", "stories", "coverage", "Discover", "Check what the newsroom already covers about a lead, before pitching it.",
+         "Before a pitch is committed, ask what the newsroom has already published or is drafting about a lead. Give exactly one lead: --story (a Story's lineage id or slug), --reference (a Reference id), "
+         "--url (an address already in the corpus) or the lead's own words as the text. The answer is a short ranked list (--limit, 8 by default) of published Stories and active drafts of any Section and any age: "
+         "each with its link, what it covers (its dek) and the evidence for it: the keywords it shares, the References both rest on (Story-Reference links) and the topic cluster the lead falls in "
+         "(the lead's summary vector placed into the latest stored cluster context; run papyrus topics context first). Every source is reported checked or NOT CHECKED with its error: a source that "
+         "could not run says nothing about coverage, so never record no prior coverage when anything is NOT CHECKED. Free text is embedded with the model the summary vectors use (it needs the site's OpenAI key; when it cannot be embedded its topic source is NOT CHECKED with the reason). "
+         "Read the Stories it lists (papyrus stories show) before you decide whether the lead adds anything. This checks one lead against the whole archive; it is not the recent-Reference trend scan. Read only.",
+         ("papyrus stories coverage 'Stuff treated an updated police release as a fresh story'", "papyrus stories coverage --reference ref-1 --limit 5", "papyrus stories coverage --url https://example.org/report", "papyrus stories coverage --story story-1"),
+         positionals=(Positional("text", "text", variadic=True),), flags={"lineageId": "story"}),
     Verb("references:list", "references", "list", "Discover", "List References newest first.",
          "List References newest first, read from the table indexes. " + REFERENCE_LIST_HELP + " --since takes today (from the start of the site's day), a date (2026-12-01) or a span (7d, 36h, 2w). " + PAGE_HELP
          + _REFERENCE_BACKEND_HELP,
@@ -86,4 +95,39 @@ def _footer(result: dict, shown: int) -> str:
     return count + (f"; more: add --next-token {result['nextToken']}" if result.get("nextToken") else "")
 
 
-TEXT_RENDERERS = {"stories list": _story_lines, "stories search": _story_lines, "references list": _reference_lines, "references search": _reference_lines}
+def _evidence_text(item: dict) -> str:
+    if item["source"] == "keyword":
+        return f"keywords {', '.join(item['matched'])} ({item['matchedCount']} shared; {round(item['share'] * 100)}% of the lead's distinctive words{'; in its title or dek' if item['inTitleOrDek'] else ''})"
+    if item["source"] == "references":
+        return f"shares Reference {item.get('referenceTitle') or item['referenceLineageId']} ({item['referenceLineageId']}, {item.get('role') or 'linked'}; {item['how']})"
+    return f"topic cluster {item['label']} (cluster {item['topicId']}, similarity {item['similarity']}, via {item['via']})"
+
+
+def _coverage_lines(result: dict, arguments: dict) -> list[str]:
+    lead = result["lead"]
+    lines = ["\t".join(["stories", "coverage", "lead", lead["kind"], str(lead.get("title") or ""), str(lead.get("lineageId") or ""), f"{lead['words']} words"]),
+             "\t".join(["stories", "coverage", "summary", result["summary"]])]
+    for number, row in enumerate(result["hits"], 1):
+        where = "published" if row["published"] else f"draft ({row['stage']})"
+        lines.append("\t".join(["hit", str(number), where, f"{row['stars']} stars" if row.get("stars") else "unrated", str(row["title"] or ""), str(row["lineageId"]), row.get("console") or row["show"]]))
+        if row.get("covers"):
+            lines.append("\t".join(["covers", str(row["covers"])]))
+        lines.extend("\t".join(["evidence", _evidence_text(item)]) for item in row["evidence"])
+    for name, state in result["sources"].items():
+        if state["checked"]:
+            detail = f"{state['found']} Stor{'y' if state['found'] == 1 else 'ies'}" + (f"; {state['note']}" if state.get("note") else "")
+            if state.get("placements"):
+                detail += "; " + "; ".join(f"{p['via']} " + (f"in cluster {p['label']}" if p["inside"] else "outside every cluster") for p in state["placements"])
+            if state.get("embedding"):
+                detail += f"; embedded the lead with {state['embedding']['model']} ({state['embedding']['tokens']} tokens, ${state['embedding']['costUsd']:.6f})"
+            lines.append("\t".join(["source", name, "checked", detail]))
+        else:
+            lines.append("\t".join(["source", name, "NOT CHECKED", state["error"]]))
+    if result["total"] > len(result["hits"]):
+        lines.append("\t".join(["stories", "coverage", f"{result['total']} related Stories; the {len(result['hits'])} best are shown, --limit shows more"]))
+    if result.get("consoleNote"):
+        lines.append("\t".join(["stories", "coverage", "console links unavailable", result["consoleNote"]]))
+    return lines
+
+
+TEXT_RENDERERS = {"stories coverage": _coverage_lines, "stories list": _story_lines, "stories search": _story_lines, "references list": _reference_lines, "references search": _reference_lines}

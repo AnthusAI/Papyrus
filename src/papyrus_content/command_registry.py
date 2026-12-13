@@ -117,6 +117,7 @@ REGISTRY: tuple[RegisteredCommand, ...] = (
     _command("topics", "show", STAFF, "topics_show", {"id": STRING}, _TOPIC_SCOPE),
     _command("topics", "members", STAFF, "topics_members", {"id": STRING}, {**_TOPIC_SCOPE, **PAGE}),
     _command("stories", "search", STAFF, "story_search", {"query": STRING}, STORY_DISCOVERY),
+    _command("stories", "coverage", STAFF, "story_coverage", {}, {**LINEAGE, "reference": STRING, "url": STRING, "text": STRING, "limit": LIMIT}, **{**_STORY_NEW, "writes": "reads"}),
     _command("stories", "show", STAFF, "story_get", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "bucket": {"type": "string", "enum": ["day", "week", "none"]}}),
     _command("stories", "versions-list", STAFF, "story_versions_list", LINEAGE),
     _command("stories", "preview-show", STAFF, "story_preview_show", LINEAGE, {"version": {"type": "integer", "minimum": 1}, "full": {"type": "boolean"}}),

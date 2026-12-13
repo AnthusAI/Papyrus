@@ -1,6 +1,6 @@
 # Ideas
 
-Turn recent References into story ideas and choose which ones become Stories.
+Turn recent References into story ideas and choose which ones become Stories. These steps find emerging leads among recent References; before you commit to a lead, check it against the whole archive with `papyrus stories coverage` (`papyrus guide find`), which is a separate question.
 
 ### Digest recent References and synthesize ideas
 **Lane:** both in the code (`ideas` accepts a `papyrus login` (command line only) session); `generate-from-digest` needs a model key (`OPENAI_API_KEY`) and files the ideas it makes, with no `--dry-run`. Not run on the editor lane.

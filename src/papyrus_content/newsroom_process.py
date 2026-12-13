@@ -32,6 +32,9 @@ PICTURE_STEPS = frozenset({"illustration"})
 STALE = "stale"
 CLOSED_STATES = (DONE, SKIPPED, NOT_APPLICABLE)
 
+COVERAGE_KEY = "coverage"
+#: The stages a Story moves to when its pitch is committed: leaving the idea stage for one of these needs the coverage step closed (story_checklist.require_coverage_recorded).
+PITCH_COMMITTED_STAGES = ("assignment", "reporting", "copywriting", "illustration", "typesetting")
 OUTLINE_KEY = "outline"
 EDITOR_REVIEW_KEY = "editorReview"
 STAGES_AT_OR_AFTER_COPYWRITING = ("copywriting", "illustration", "typesetting", "published")
@@ -43,7 +46,7 @@ STAGES_WITHOUT_NEXT_STEP = ("spiked", "held", "published")
 ADDED_AFTER_PUBLISH_KEYS = ("fact_check", "illustration", "rated")
 
 #: The version of this template. Raise it whenever a step is added, removed or changes its status, so each checklist item records the template it came from.
-TEMPLATE_VERSION = 7
+TEMPLATE_VERSION = 8
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,11 @@ class Step:
 
 
 STEPS: tuple[Step, ...] = (
+    Step("coverage", "idea", "Editor agent, reporter or a person", "Check existing coverage",
+         "papyrus stories coverage --story {story}", LIVE, True,
+         "Before the pitch or the research is committed, run the lookup on the lead (papyrus stories coverage: its text, --reference, --url or --story) and read the Stories it lists. Then mark this step done with a "
+         "findings note: what the new evidence adds, and one recommendation, update, follow-up or new story. A source reported NOT CHECKED is recorded as not checked, never as no prior coverage "
+         "(papyrus stories steps complete {story} --step coverage --state done --note <findings>), or skipped with a reason. Only a Story at the idea stage has this step, and it cannot leave the idea stage until the step is closed; it never blocks publishing.", True),
     Step("choose", "idea", "Editor agent or a person", "Choose the idea", "papyrus ideas choose-for-sections --section <section>", LIVE, False,
          "The editor agent picks few, under a rate limit. A person can pick by hand with stories assign-research, or undo a pick by moving the Story back."),
     Step("direction", "assignment", "Editor", "Give the research direction",
@@ -402,6 +410,8 @@ def _state_of(step: Step, facts: dict[str, Any]) -> str:
         return rating_evidence(facts.get("rating"))[0]
     if step.key == "publish":
         return DONE if stage == "published" else NOT_DONE
+    if step.key == COVERAGE_KEY:
+        return NOT_DONE if stage == "idea" else NOT_APPLICABLE   # about the pitch: a Story past the idea stage has no item for it and never gets one
     if step.manual:
         return NOT_DONE   # no record proves a lens review; the Story's stored checklist says whether a person or agent did it
     return UNKNOWN

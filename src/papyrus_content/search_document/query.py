@@ -86,6 +86,15 @@ def _reference_passes(entry: Mapping[str, Any], filters: Mapping[str, Any], cuto
     return cutoff is None or ranking.moment(entry) >= cutoff
 
 
+def listable_story(entry: Mapping[str, Any], primary_language: str) -> bool:
+    """Whether ``stories search`` with no filter would list the Story: not spiked or retired, an original in the site's main language."""
+    return _story_passes(entry, {}, primary_language, None)
+
+
+def accepted_reference(entry: Mapping[str, Any]) -> bool:
+    return _reference_passes(entry, {"status": "accepted"}, None)
+
+
 def story_row(entry: Mapping[str, Any], score: float, matched: list[str] | None) -> dict[str, Any]:
     row = {"kind": "story", **{name: entry.get(name) for name in ("lineageId", "id", "title", "headline", "dek", "blurb", "slug", "section", "type", "stage",
                                                                      "status", "language", "sourceLineageId", "starRating")},
