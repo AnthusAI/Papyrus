@@ -71,8 +71,8 @@ def setup(context, *, pending, pending_vectors, relations=None, versions=None):
     import papyrus_content.editorial_context as editorial
 
     original = editorial.hosted_publication
-    context.add_cleanup(lambda: setattr(editorial, "hosted_publication", original))  # a later feature in this process must find the real function
-    editorial.hosted_publication = lambda client, *args, **kwargs: {"key": "s", "corpusId": "corpus"}
+    context.add_cleanup(lambda: setattr(editorial, "hosted_publication", original))   # a patch that outlived its scenario broke every later one that reads the publication
+    editorial.hosted_publication = lambda client, *arguments, **options: {"key": "s", "corpusId": "corpus"}
     bucket = Bucket()
     store = topic_runs.Store(bucket, "b")
     members = [("a1", [1.0, 0.0]), ("a2", [0.9, 0.1]), ("a3", [0.95, 0.05])]

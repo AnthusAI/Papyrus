@@ -17,7 +17,6 @@ holds aggregate numbers only: no item text, no explanations and no reviewer name
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
@@ -27,8 +26,7 @@ from .priming_proof import (CROSS_VALIDATION_SET_VERSION, DEFAULT_FOLD_COUNT, _a
                             reviewed_reference_item_without_the_editor_note, run_priming_proof,
                             teaching_examples_from_reviews, verify_cross_validation_set)
 from .section_teaching_selection import request_fits_engine_budget, select_bounded_teaching
-from .site_classifier_set import definition_with_classifiers
-from .site_cyclotron import (SECTION_FIT_POSITIVE_LABEL, build_site_cyclotron, enabled_sections_in_order,
+from .site_cyclotron import (SECTION_FIT_POSITIVE_LABEL, build_site_cyclotron, enabled_sections_in_order, plan_for_one_classifier,
                              is_section_selector_classifier_id, section_fit_classifier_id)
 from .site_sweep import SECTION_DOES_NOT_FIT_LABEL, _human_section_references, human_labels_for_section
 
@@ -108,12 +106,6 @@ def freeze_section_folds(labeled_references: Sequence[tuple[Mapping[str, Any], s
     cross_validation_set["fingerprint"] = cross_validation_fingerprint(cross_validation_set)
     verify_cross_validation_set(cross_validation_set)
     return cross_validation_set
-
-
-def plan_for_one_classifier(plan, classifier_id: str):
-    specification = next(spec for spec in plan.definition.classifiers if spec.id == classifier_id)
-    return replace(plan, definition=definition_with_classifiers(plan.definition, [specification]),
-                   seed_rubrics={key: value for key, value in plan.seed_rubrics.items() if key == classifier_id})
 
 
 def bounded_fold_teaching_examples(fold: Mapping[str, Any], section_of_item: Mapping[str, str], classifier_plan) -> list[Any]:
@@ -243,7 +235,7 @@ def run_section_proof(placed_references: Sequence[tuple[Mapping[str, Any], str]]
     ran_at = ran_at or _now()
     ordered_sections = enabled_sections_in_order(sections)
     enabled_section_ids = [str(section["id"]) for section in ordered_sections]
-    plan = build_site_cyclotron(steering_config, sections)
+    plan = build_site_cyclotron(steering_config, sections, include_fit=not selector_only)
     placed_by_section = {section_id: sum(1 for _reference, placed in placed_references if placed == section_id)
                          for section_id in enabled_section_ids}
     section_id_by_fit_classifier = {section_fit_classifier_id(identifier): identifier for identifier in enabled_section_ids}
