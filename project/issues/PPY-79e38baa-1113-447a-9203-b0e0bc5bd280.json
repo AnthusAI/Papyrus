@@ -1,0 +1,20 @@
+{
+  "id": "PPY-79e38baa-1113-447a-9203-b0e0bc5bd280",
+  "title": "Coverage lookup errors when a search is broken",
+  "description": "Ryan 2026-12-13: 'we shouldn't overplan that, we should just produce an error if the search is broken.' Replace the NOT CHECKED reporting: if any coverage source fails (keyword search, shared References, topic clusters, the lead's embedding), papyrus stories coverage fails with that error and the coverage step cannot be completed from it. A site with no topic analysis yet simply has no cluster source to search (not an error). Remove the NOT CHECKED wording from the command, the step guidance, the reporting skill, docs and Gherkin.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-f6ee8838-7398-4bba-8f08-7e10aed12629",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T12:42:44.286638Z",
+  "updated_at": "2026-12-13T12:42:44.286676Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
