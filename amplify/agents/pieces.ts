@@ -1,3 +1,4 @@
+import { agentHealthPiece, type AgentHealthSource } from "./alarms";
 import { changeFeedsPiece, type ChangeFeedsSource } from "./change-feeds";
 import { itemChangeFeedPiece, type ItemChangeFeedSource } from "./item-change-feed";
 import type { AgentPiece } from "./stack";
@@ -5,7 +6,7 @@ import { scheduleGroupPiece } from "./schedule-group";
 import { wakeQueuePiece } from "./wake-queue";
 
 /** What a site's backend gives the pieces that read its own resources. A piece whose source is absent is not added (a shared stack acts for no one tenant). */
-export type AgentPieceSources = { itemChangeFeed?: ItemChangeFeedSource; changeFeeds?: ChangeFeedsSource };
+export type AgentPieceSources = { itemChangeFeed?: ItemChangeFeedSource; changeFeeds?: ChangeFeedsSource; health?: AgentHealthSource };
 
 /**
  * The agent pieces a site's `agents` stack holds. Each slice of docs/design/always-on-agents-architecture.md adds its
@@ -19,5 +20,6 @@ export function agentPieces(brandId: string, sources: AgentPieceSources = {}): r
     scheduleGroupPiece(brandId),
     ...(sources.itemChangeFeed ? [itemChangeFeedPiece(brandId, sources.itemChangeFeed)] : []),
     ...(sources.changeFeeds ? [changeFeedsPiece(brandId, sources.changeFeeds)] : []),
+    ...(sources.health ? [agentHealthPiece(brandId, sources.health)] : []),
   ];
 }

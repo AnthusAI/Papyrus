@@ -115,6 +115,33 @@ alarms:
     impact: That Story did not publish at its time; the newsroom shows it as Overdue.
     next: Read the message in the site's ScheduledPublishingDeadLetterQueue for the Story, fix the cause, then publish the Story from the newsroom (or reschedule it) and delete the message.
 
+  # Agent alarms (PPY-45ef76): one each (the construct name follows its piece's name in the alarm's name, hence the [A-Za-z0-9]*), with the runbook line from src/papyrus_content/agent_alarms.py (a test holds this block against that list).
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*WakeDeadLetterAlarm.*$'
+    product: papyrus
+    what: "A wake the runner could not run after its second delivery is waiting in the site's agent wake dead-letter queue."
+    impact: "That agent work did not run. Nothing was lost: the message holds the wake, and the run record names what happened to it."
+    next: "Read the message in the site's agent wakes dead-letter queue and the run record its wake key names (`papyrus procedures runs show`), fix the cause, then wake the agent again for the subject with `papyrus procedures wake AGENT --subject VALUE --reason TEXT`. Do not purge the queue."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*UnknownRunAlarm.*$'
+    product: papyrus
+    what: "An agent run started and recorded no result, and no second delivery of its wake is left to settle it."
+    impact: "Whatever that run was doing may or may not have happened. Today lists it as Outcome unknown; the same agent's later runs are not held back."
+    next: "Open the run in Today or with `papyrus procedures runs show`, read what it wrote (its conduct lists every write by name and id), and settle it with `papyrus procedures acknowledge-run --run RUN` once you know whether the work happened."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*FeedLagAlarm.*$'
+    product: papyrus
+    what: "A change feed (the Item feed or the feed for References, reviews, Messages, translations and Deliveries) is reading its stream more than 15 minutes behind."
+    impact: "Agents woken by a change hear of it late. Nothing is lost while the stream keeps its records (24 hours), and the overdue check finds the work a late wake missed."
+    next: "Read the feed function's log group for the failing record (a poison record blocks its shard until its retries end), fix the cause, and watch the iterator age fall. Do not delete the stream mapping."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*BudgetReachedAlarm.*$'
+    product: papyrus
+    what: "The site's AI budget for the cycle was reached, and paid agent work is waiting for the next cycle."
+    impact: "Paid agent runs wait and keep their wakes; free checks, reading, editing and serving continue. They run, in the order they arrived, when the cycle turns."
+    next: "Read the cycle's one flag on Today. To run the waiting work now an admin raises the budget in the newsroom (Administration, Automation, AI budget); otherwise nothing is needed."
+  - pattern: '^amplify-(?P<site>[a-z0-9]+)-.*-[A-Za-z0-9]*DroppedTickAlarm.*$'
+    product: papyrus
+    what: "An agent's schedule tick was dropped before it reached the wake queue."
+    impact: "That tick's work did not start; the next tick is unaffected, and a skipped tick is never replayed."
+    next: "Check the schedule group against the applied definitions (`papyrus procedures sync-schedules --brand VALUE --check`), fix what refused the tick (the queue or the scheduler role), then wake the agent by hand if the work is due."
+
   # --- the Prospectus CLI login broker (owned by the Prospectus session) ---
   - pattern: '^prospectus-cli-broker-StartCeilingAlarm.*$'
     product: prospectus
