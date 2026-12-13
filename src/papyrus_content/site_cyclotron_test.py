@@ -2,7 +2,7 @@ import pytest
 
 from papyrus_content.relevance_cyclotron import normalize_relevance_cyclotron_config
 from papyrus_content.site_cyclotron import (build_site_cyclotron, section_selector_classifier_id, normalize_site_cyclotron_config,
-                                            section_fit_classifier_id)
+                                            section_fit_classifier_id, plan_for_one_classifier)
 
 RELEVANCE_BLOCK = normalize_relevance_cyclotron_config({
     "cyclotronId": "ti-relevance", "decisionModel": {"provider": "jev", "model": "jev-1.13.0"}})
@@ -20,19 +20,23 @@ def steering(site_overrides=None):
             "siteCyclotron": normalize_site_cyclotron_config(site_overrides or {}, RELEVANCE_BLOCK)}
 
 
-def test_the_site_cyclotron_has_a_fit_classifier_per_enabled_section_and_one_selector():
+def test_the_site_cyclotron_holds_the_section_selector_alone_and_the_fit_classifiers_only_for_the_proof():
     sections = [section("cloud", order=2), section("mission", order=1), section("retired", order=3, enabled=False)]
     plan = build_site_cyclotron(steering(), sections)
-    ids = [spec.id for spec in plan.definition.classifiers]
-    assert ids == [section_fit_classifier_id("mission"), section_fit_classifier_id("cloud"), section_selector_classifier_id(["mission", "cloud"])]
-    selector = plan.definition.classifiers[-1]
-    assert selector.labels == ("cloud", "mission")
-    assert selector.positive_label is None
-    assert plan.definition.classifiers[0].positive_label == "fits"
+    selector_id = section_selector_classifier_id(["mission", "cloud"])
+    assert [spec.id for spec in plan.definition.classifiers] == [selector_id]
+    assert plan.definition.classifiers[0].labels == ("cloud", "mission")
+    assert plan.definition.classifiers[0].positive_label is None
+    assert set(plan.seed_rubrics) == {selector_id}
+    proving = build_site_cyclotron(steering(), sections, include_fit=True)
+    ids = [spec.id for spec in proving.definition.classifiers]
+    assert ids == [section_fit_classifier_id("mission"), section_fit_classifier_id("cloud"), selector_id]
+    assert proving.definition.classifiers[0].positive_label == "fits"
+    assert plan_for_one_classifier(proving, selector_id).definition.classifiers == plan.definition.classifiers
 
 
 def test_each_classifier_is_seeded_from_the_section_curation_text():
-    plan = build_site_cyclotron(steering(), [section("cloud", order=1), section("mission", order=2)])
+    plan = build_site_cyclotron(steering(), [section("cloud", order=1), section("mission", order=2)], include_fit=True)
     assert "Mission of cloud" in plan.seed_rubrics[section_fit_classifier_id("cloud")]
     assert "Reject when: Reject filler for cloud" in plan.seed_rubrics[section_fit_classifier_id("cloud")]
     assert "- mission: Mission. Mission of mission" in plan.seed_rubrics[section_selector_classifier_id(["mission", "cloud"])]

@@ -425,6 +425,28 @@ def test_a_vote_through_chat_moves_a_video_between_the_medium_lists(action, stat
     assert update["input"]["contentNeededKey"] == (key.format(c=corpus_id).replace("#video#", "#video#needs_content#") if key else None)
 
 
+def test_a_superseded_version_loses_its_topic_date_and_the_new_version_keeps_the_arrival_date():
+    from .catalog import build_reference_catalog_registration_records
+    from .records import apply_record_changes, build_record_changes
+
+    corpus_id, corpus = corpus_of("alpha-site")
+    client = Memory(corpus_id)
+    catalog = {"items": [{"item_id": "item-1", "title": "First", "source_uri": "https://example.org/undated", "ingestion_rationale": "Because."}]}
+
+    def register(title: str, at: str) -> None:
+        catalog["items"][0]["title"] = title
+        plan = build_reference_catalog_registration_records(catalog, {"corpusConfig": corpus, "corpusId": corpus_id, "status": "accepted", "importedAt": at})
+        with mock.patch("papyrus_content.records.upload_attachment_body"):
+            apply_record_changes(client, build_record_changes(client, plan["records"]))
+
+    register("First", "2026-11-01T00:00:00Z")
+    register("Retitled", "2026-11-02T00:00:00Z")
+    versions = {row["versionNumber"]: row for row in client.references()}
+    assert versions[1]["versionState"] == "superseded" and versions[1]["topicScopeKey"] is None and versions[1]["topicDate"] is None
+    assert versions[2]["topicScopeKey"] == f"{corpus_id}#none"
+    assert versions[2]["topicDate"] == versions[1]["feedArrivalAt"] == versions[2]["feedArrivalAt"]   # no source date: placed by the arrival the first version had
+
+
 def test_a_new_version_of_a_video_keeps_it_in_its_list_and_the_old_version_leaves_it():
     from .catalog import build_reference_catalog_registration_records
     from .records import apply_record_changes, build_record_changes

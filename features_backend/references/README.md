@@ -106,3 +106,12 @@ Index-only reads, audits and the mail domain checks for email intake.
 - [Audit the relevance model against editors' decisions](references-audit.feature)
 - [A sending domain publishes its DKIM records from Git](dkim-records.feature)
 - [Every sending domain publishes DMARC](dmarc-report-record.feature)
+
+## Not yet placed in the reading order
+
+Added by scripts/generate_feature_chapters.py. Move each entry into the group it belongs to, and say in your own words what it specifies.
+
+<!-- generated:chapter-features -->
+- [A Reference with no source date is placed by its arrival date](topic-date.feature)
+- [The Section decide path asks the engine for the Section selector alone, so a site with many Sections decides within the engine's request budget](section-decide-request-budget.feature)
+<!-- /generated:chapter-features -->

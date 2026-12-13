@@ -29,7 +29,7 @@ import {
   type DelegationStore,
 } from "../shared/curation-delegation-flow";
 import { rejectionReasonCodeForWrittenReason } from "../../../lib/reference-policy";
-import { referenceContentNeededKey, referenceFeedArrivalAt, referenceFeedKeys, referenceFeedStateKey, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, referenceTopicScopeKey, referenceTopicScopePatch, starFeedKeyFor, withoutNullIndexKeys } from "../../../lib/reference-feed-keys";
+import { referenceContentNeededKey, referenceFeedArrivalAt, referenceFeedKeys, referenceFeedStateKey, referenceMediumFeedKey, referenceMediumKeyPatch, referencePublicFeedKeys, referencePublicKeyPatch, referenceTopicScopeFields, referenceTopicScopePatch, starFeedKeyFor, withoutNullIndexKeys } from "../../../lib/reference-feed-keys";
 import { claimGroups, hasEditorRights } from "../../../lib/staff-groups";
 import {
   classifyCurationCaller,
@@ -1539,16 +1539,18 @@ async function moveReferenceCorpus(event: Parameters<MoveReferenceCorpusHandler>
         ...(current.mediumFeedKey ? { mediumFeedKey: null } : {}),   // nor in a medium list
         ...(current.contentNeededKey ? { contentNeededKey: null } : {}),   // nor in the list of videos waiting for content
         ...(current.publicFeedKey ? { publicFeedKey: null, publicOrderKey: null } : {}),   // nor in the public index
-        ...(current.topicScopeKey ? { topicScopeKey: null } : {}),   // nor in a topic scope
+        ...(current.topicScopeKey || current.topicDate ? { topicScopeKey: null, topicDate: null } : {}),   // nor in a topic scope
         updatedAt: now,
       }),
       "supersede current Reference version",
     );
   }
 
-  const movedTopicScopeKey = referenceTopicScopeKey({
+  const movedTopicScope = referenceTopicScopeFields({
     id: nextReferenceId, corpusId: targetCorpusId, curationStatus, versionState: "current",
     curationSectionId: normalizeOptionalString(current.curationSectionId), sourcePublishedAt: normalizeOptionalString(current.sourcePublishedAt),
+    feedArrivalAt: normalizeOptionalString(current.feedArrivalAt), createdAt: normalizeOptionalString(current.createdAt) ?? now,
+    importedAt: normalizeOptionalString(current.importedAt), retrievedAt: normalizeOptionalString(current.retrievedAt),
   });
   const movedPublicKeys = referencePublicFeedKeys({
     id: nextReferenceId,
@@ -1634,7 +1636,7 @@ async function moveReferenceCorpus(event: Parameters<MoveReferenceCorpusHandler>
         sourcePublishedAt: normalizeOptionalString(current.sourcePublishedAt),
       }),
       ...(current.medium ? { mediumFeedKey: referenceMediumFeedKey({ id: nextReferenceId, corpusId: targetCorpusId, curationStatus, versionState: "current", medium: current.medium }) } : {}),
-      ...(movedTopicScopeKey ? { topicScopeKey: movedTopicScopeKey } : {}),   // sparse too: the Section and source date carry, the corpus is the target's
+      ...(movedTopicScope.topicScopeKey ? movedTopicScope : {}),   // sparse too: the Section and the topic date carry, the corpus is the target's
       ...(movedPublicKeys.publicFeedKey ? movedPublicKeys : {}),   // sparse too: no explicit null on a new row
       ...(movedContentKey ? { contentNeededKey: movedContentKey } : {}),   // never an explicit null on a new row: that is not a missing index key attribute
       updatedAt: now,

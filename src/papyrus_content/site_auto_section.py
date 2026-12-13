@@ -254,6 +254,9 @@ class AutoSectionResult:
                 "stoppedBecause": self.stopped_because, "warnings": self.warnings, "watermark": self.watermark}
 
 
+RUN_REQUEST_CEILING = "run decision request ceiling reached"
+
+
 def auto_section_phase(client, site, plan, *, references: Sequence[Mapping[str, Any]], learned: Mapping[str, Any],
                        sections: Sequence[Mapping[str, Any]], result: AutoSectionResult, now: Callable[[], str],
                        decisions_allowed: int | None) -> None:
@@ -278,6 +281,14 @@ def auto_section_phase(client, site, plan, *, references: Sequence[Mapping[str, 
             except ValueError as error:
                 result.warnings.append(f"{reference['lineageId']}: {error}")
                 continue
+            except RuntimeError as error:
+                if str(error) != RUN_REQUEST_CEILING:
+                    raise
+                # The engine's own ceiling on the model requests of one run (maxRequestsPerSweep). Stop cleanly: what was decided is kept, the watermark does not move,
+                # and the next pass carries on without repeating a decision or a write.
+                result.stopped_because = "run request ceiling"
+                result.warnings.append(f"{plan.definition.id} reached the engine's ceiling of {plan.max_requests} model requests for one run; the next pass carries on.")
+                break
             records = site_decision_records(
                 reference, decision.to_json(), cyclotron_id=plan.definition.id, classifier_questions=site.questions,
                 classifier_labels=site.labels, classifier_positive_labels=site.positive_labels, now=now(),

@@ -4,7 +4,7 @@
     "models": 74,
     "globalModels": 3,
     "modelCases": 512,
-    "indexCases": 234,
+    "indexCases": 235,
     "subscriptionCases": 9,
     "operationCases": 152,
     "functionCases": 82,
@@ -5532,6 +5532,14 @@
       "expect": "returns nothing of \"beta\""
     },
     {
+      "id": "index:listReferencesByTopicScopeAndTopicDate",
+      "kind": "index",
+      "subject": "listReferencesByTopicScopeAndTopicDate",
+      "operation": "list-by-index-at-foreign-key",
+      "probe": "alpha calls listReferencesByTopicScopeAndTopicDate on Reference with topicScopeKey at one of \"beta\"'s keys",
+      "expect": "returns nothing of \"beta\""
+    },
+    {
       "id": "index:listReferenceAttachmentsByTenant",
       "kind": "index",
       "subject": "listReferenceAttachmentsByTenant",
@@ -8755,6 +8763,11 @@
     {
       "code": "index-not-tenant-prefixed",
       "subject": "listReferencesByTopicScopeAndSourcePublishedAt",
+      "note": "partition key topicScopeKey on Reference is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
+    },
+    {
+      "code": "index-not-tenant-prefixed",
+      "subject": "listReferencesByTopicScopeAndTopicDate",
       "note": "partition key topicScopeKey on Reference is shared across tenants: lists post-filter and pages come back short (spike PPY-f4d892)"
     },
     {
