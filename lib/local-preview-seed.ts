@@ -66,6 +66,7 @@ const PREVIEW_STORY_STARS: Readonly<Record<string, number>> = {
 
 /** The template, as the preview shows it: the live steps of the Story procedure (src/papyrus_content/newsroom_process.py), in order. */
 export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; command: string; required: boolean }[] = [
+  { key: "coverage", title: "Check existing coverage", command: "papyrus stories coverage --story {story}", required: true },
   { key: "choose", title: "Choose the idea", command: "papyrus ideas choose-for-sections --section <section>", required: true },
   { key: "direction", title: "Give the research direction", command: "papyrus stories assign-research --story {story} --direction-file direction.md", required: true },
   { key: "research", title: "Research the Story", command: "papyrus assignments research-multi <assignment id>", required: true },
@@ -84,7 +85,7 @@ export const PREVIEW_CHECKLIST_TEMPLATE: readonly { key: string; title: string; 
   { key: "publish", title: "Publish the Story", command: "papyrus stories publish --id <item id>", required: false },
 ];
 /** Mirrors TEMPLATE_VERSION in src/papyrus_content/newsroom_process.py; scripts/test-story-checklist.ts checks the two agree. */
-export const PREVIEW_CHECKLIST_TEMPLATE_VERSION = 7;
+export const PREVIEW_CHECKLIST_TEMPLATE_VERSION = 8;
 const PREVIEW_CHECKLIST_EVIDENCE_SOURCES: Record<string, string> = {
   choose: "the Story's stage", direction: "the research direction", research: "the research packet", outline: "the outline", draft: "the draft version",
   fact_check: "the citation check", copy_edit: "the copy-edit check", illustration: "the approved cover", rated: "the editor's star rating", publish: "publishing",
@@ -108,7 +109,7 @@ function previewNotesFor(lineageId: string, key: string): StoryStepNote[] {
 function previewChecklistFor(stageKey: string, headlineIndex: number, lineageId: string): StoryStepRecord[] {
   const stageOrder = ["idea", "assignment", "reporting", "copywriting", "illustration", "typesetting", "published"];
   const reached = Math.max(0, stageOrder.indexOf(stageKey));
-  const doneBy = (key: string): number => ({ choose: 1, direction: 1, research: 2, outline: 2, draft: 3, fact_check: 3, copy_edit: 3, concepts: 6, related_content: 6, illustration: 6, rated: 6, publish: 6 } as Record<string, number>)[key] ?? 99;
+  const doneBy = (key: string): number => ({ coverage: 1, choose: 1, direction: 1, research: 2, outline: 2, draft: 3, fact_check: 3, copy_edit: 3, concepts: 6, related_content: 6, illustration: 6, rated: 6, publish: 6 } as Record<string, number>)[key] ?? 99;
   return PREVIEW_CHECKLIST_TEMPLATE.map((entry, index): StoryStepRecord => {
     const base = {
       id: `step-${lineageId}-${entry.key}`, storyLineageId: lineageId, stepKey: entry.key, stepOrder: index, templateVersion: PREVIEW_CHECKLIST_TEMPLATE_VERSION,

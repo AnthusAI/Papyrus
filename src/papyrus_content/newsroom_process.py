@@ -40,10 +40,10 @@ STAGES_WITHOUT_NEXT_STEP = ("spiked", "held", "published")
 
 #: Steps added after Stories were already published. A published Story that has no item for one is a record of what happened before the step existed, so it is
 #: never listed as remaining; a revision of it (not published as such) gets the step like any draft.
-ADDED_AFTER_PUBLISH_KEYS = ("fact_check", "illustration", "rated")
+ADDED_AFTER_PUBLISH_KEYS = ("fact_check", "illustration", "rated", "coverage")
 
 #: The version of this template. Raise it whenever a step is added, removed or changes its status, so each checklist item records the template it came from.
-TEMPLATE_VERSION = 7
+TEMPLATE_VERSION = 8
 
 
 @dataclass(frozen=True)
@@ -63,6 +63,11 @@ class Step:
 
 
 STEPS: tuple[Step, ...] = (
+    Step("coverage", "idea", "Editor agent, reporter or a person", "Check existing coverage",
+         "papyrus stories coverage --story {story}", LIVE, False,
+         "Before the pitch or the research is committed, run the lookup on the lead (papyrus stories coverage: its text, --reference, --url or --story) and read the Stories it lists. Then mark this step done with a "
+         "findings note: what the new evidence adds, and one recommendation, update, follow-up or new story. A source reported NOT CHECKED is recorded as not checked, never as no prior coverage "
+         "(papyrus stories steps complete {story} --step coverage --state done --note <findings>), or skipped with a reason.", True),
     Step("choose", "idea", "Editor agent or a person", "Choose the idea", "papyrus ideas choose-for-sections --section <section>", LIVE, False,
          "The editor agent picks few, under a rate limit. A person can pick by hand with stories assign-research, or undo a pick by moving the Story back."),
     Step("direction", "assignment", "Editor", "Give the research direction",

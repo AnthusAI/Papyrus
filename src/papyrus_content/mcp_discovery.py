@@ -126,10 +126,9 @@ class StaffDiscovery:
         return self._discover(principal, "references", query, dict(status=status, section=section, minStars=minStars, minPrediction=minPrediction, since=since),
                               sort, limit, nextToken)
 
-    def _discover(self, principal, kind: str, query: str | None, filters: dict, sort: str, limit: int | None, next_token: str | None) -> dict:
-        from .editorial_context import find_section
-        from .command_runner import InvalidArgument, SearchNotBuilt
-        from .search_document.query import discover
+    def _search_store(self, principal, kind: str):
+        """The search document's reader, checked: staff only on the hosted path, the document is wired and built. Raises ``SearchNotBuilt`` and ``ToolForbidden``."""
+        from .command_runner import SearchNotBuilt
         from .search_document.store import reader_for_cli
 
         store = self.search_store   # the hosted tools function sets it (its environment's reader) and the caller's groups
@@ -143,15 +142,23 @@ class StaffDiscovery:
             # A shared stack's document is the caller's tenant's own (search_document.document_prefix), built from rows routed by their tenant-prefixed
             # feed keys, so its References are that tenant's whatever the rows' own keys say; elsewhere the backend must show it owns them.
             self._reference_scope()
-        if filters.get("language") is not None:
-            if not isinstance(filters["language"], str) or not filters["language"].strip():
-                raise InvalidArgument("Invalid argument: language.", field="language")
-            filters["language"] = filters["language"].strip()
         if store.built() is None:
             tenant = getattr(store, "tenant", None) if is_shared_stack() else None
             if tenant:
                 raise SearchNotBuilt(f"Search is not built for this publication yet; an operator runs papyrus system search-document rebuild --tenant {tenant} --write.")
             raise SearchNotBuilt("Search is not built on this site yet; an operator runs papyrus system search-document rebuild --write.")
+        return store
+
+    def _discover(self, principal, kind: str, query: str | None, filters: dict, sort: str, limit: int | None, next_token: str | None) -> dict:
+        from .editorial_context import find_section
+        from .command_runner import InvalidArgument
+        from .search_document.query import discover
+
+        store = self._search_store(principal, kind)
+        if filters.get("language") is not None:
+            if not isinstance(filters["language"], str) or not filters["language"].strip():
+                raise InvalidArgument("Invalid argument: language.", field="language")
+            filters["language"] = filters["language"].strip()
         if filters.get("section"):
             section = find_section(self.client, filters["section"])
             if not section:

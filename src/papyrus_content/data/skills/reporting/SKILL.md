@@ -41,6 +41,22 @@ papyrus references create https://example.org/source --title "Source title" --ra
 
 Read back the resulting Reference id and lineage. Do not fabricate a Reference id or silently accept a pending source; follow the publication's intake policy before promoting it to evidence. Record the registration command in the handoff.
 
+## Check existing coverage before you pitch
+
+Before you pitch a lead, create its Story or assign research, ask Papyrus what the newsroom already has on it. Searching the web first does not replace this: Papyrus holds what we have published and are drafting, and a pitch that repeats it wastes the research. The first step of every Story's checklist is `coverage` ("Check existing coverage"); do it before the research is committed, and keep it separate from the trend scan (`papyrus ideas generate-from-trends` (command line only) finds emerging leads among recent References; this checks one lead against the whole archive).
+
+```bash
+papyrus stories coverage "the lead in your own words"     # or --reference REFERENCE_ID, --url ADDRESS_ALREADY_IN_THE_CORPUS, --story LINEAGE
+```
+
+1. Run it with the lead as you would pitch it. Do not name the Stories you expect to find; the lookup finds them by words, shared References and topic clusters.
+2. Read the Stories it lists with `papyrus stories show LINEAGE` (and open their console links); the list and the deks only point at them. Decide from what they actually say, not from their titles.
+3. Check `sources`. A source marked `NOT CHECKED` (with its error) did not look: you may not conclude there is no prior coverage. Say which sources were not checked, try the missing ones (a free-text lead can be given as `--reference` or `--url` once it is in the corpus; `papyrus topics context` stores the cluster context) and, if one still cannot run, record that as not checked in your note.
+4. Record the finding on the Story: `papyrus stories steps complete LINEAGE --step coverage --state done --note "FINDINGS"`. The note says what your new evidence adds beyond what the overlapping Stories already cover, and **one recommendation: update** (revise that Story), **follow-up** (a new Story building on it) **or new story**. Skip the step only with a reason (`--state skipped --reason "why"`).
+5. Pitch only after that. A pitch that names the overlapping Story and says what is new in it is the standard.
+
+Run it before `papyrus stories create`: with a lead that has no Story yet, the lookup takes the lead's text, and you record the finding on the checklist right after the Story exists. Details and the answer's shape: `docs/story-coverage.md`.
+
 ## Reporting sequence
 
 The order of the steps for a Story, who does each and what comes next is defined once, in the Story procedure. Run `papyrus stories procedure show LINEAGE` to see it for this Story; the outline is the editor's step and comes after the research. Every Story has a checklist made from it: record a step you skip or find not applicable with `papyrus stories steps complete LINEAGE --step KEY --state skipped|not_applicable --reason "why"` (a skip without a reason is refused), and a review step is done only with a findings note. An open required step blocks publishing. Trust the `status` and `remaining` lines of `stories procedure show`: they come from the stored checklist, and a review or copy edit recorded against an earlier version reads `STALE: recorded against vN, story is now vM` and stays in `remaining` until you record it again (`stories steps complete --state done --note ...`) for the current version. Save the final version first, then run the reviews, so they are not stale.

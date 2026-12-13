@@ -65,6 +65,18 @@ papyrus knowledge proposals reject concept:person--ada-lovelace --revision 2026-
 
 A proposal is `concept:<node key>`, `relation:<relation id>` or `cluster:<proposal id>`. `show` prints the evidence: how many mentions are confirmed, and which Stories and References mention the concept. Approving a concept confirms the mentions found for it. A stale `--revision` is refused: read it again. An agent's decision is recorded as `ai`. `knowledge concepts merge DUPLICATE --into KEY --revision R` merges a duplicate and needs operator credentials (`papyrus --auth iam`).
 
+### Check what we already cover (before you pitch)
+**Lane:** both. Read only. Run it **before** you create a Story, assign research or pitch a lead, and do not skip it because you searched the web first.
+
+```sh
+papyrus stories coverage "Stuff's system treated an updated police release as a fresh story"   # the lead in your own words
+papyrus stories coverage --reference REFERENCE_ID                                                # a Reference already in the corpus
+papyrus stories coverage --url https://example.org/the-report                                    # a page already in the corpus
+papyrus stories coverage --story LINEAGE --limit 15 --json                                      # a Story, by its text and the References it cites
+```
+
+Give exactly one lead. It answers with a short ranked list of published Stories and active drafts of any Section and any age: each with its console link, what it already covers (its dek) and the evidence for it (words it shares, References both rest on, the topic cluster the lead falls in). **Every source is `checked` or `NOT CHECKED` with its error.** A source that could not run says nothing about whether we covered this: never record "no prior coverage" while anything is NOT CHECKED (free text has no summary vector, so its topic source is always NOT CHECKED; give `--reference`, `--url` or `--story` for that check, and run `papyrus topics context` if no cluster context is stored). Then read the Stories it lists (`papyrus stories show LINEAGE`) before you decide what overlaps; the list is a pointer. Record the outcome on the Story's `coverage` step with a findings note: what your new evidence adds, and one recommendation (update an existing Story, a follow-up, or a new story). This is not the recent-Reference trend scan: that finds emerging leads, this checks one lead against the whole archive.
+
 ### Suggested links for a Story
 **Lane:** both. Read only.
 

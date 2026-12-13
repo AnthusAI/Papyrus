@@ -128,8 +128,10 @@ Feature: One definition of the Story procedure
     Given a Story at the "reporting" stage
     And an Assignment on the Story with a direction
     And the Assignment has a research packet
-    When the procedure is assessed
-    Then the next step is "outline"
+    And the Story's checklist exists
+    And the review step "coverage" is done with the note "Checked the archive."
+    When the full procedure view of the Story is read
+    Then the procedure output has a "next" line for "outline"
 
   Scenario: Next after the draft is the fact check
     Given a Story at the "copywriting" stage
@@ -137,8 +139,10 @@ Feature: One definition of the Story procedure
     And the Assignment has a research packet
     And the current version is number 3 and the outline marker is on version 2
     And a finished check of the current version with no violation
-    When the procedure is assessed
-    Then the next step is "fact_check"
+    And the Story's checklist exists
+    And the review step "coverage" is done with the note "Checked the archive."
+    When the full procedure view of the Story is read
+    Then the procedure output has a "next" line for "fact_check"
 
   Scenario: The four review lenses are live steps that no record proves
     Given a Story at the "copywriting" stage
@@ -170,8 +174,8 @@ Feature: One definition of the Story procedure
   Scenario: Stories next-steps prints every step with its state and then what comes next
     Given a Story at the "idea" stage
     When I run "stories procedure show" with "story-1"
-    Then the procedure output has a step line for each of the 18 steps
-    And the procedure output has a "next" line for "choose"
+    Then the procedure output has a step line for each of the 19 steps
+    And the procedure output has a "next" line for "coverage"
 
   Scenario: A step that is off or not built says so instead of offering a command
     Given a Story at the "copywriting" stage
@@ -186,8 +190,16 @@ Feature: One definition of the Story procedure
 
   Scenario: Assigning research reminds the writer
     Given a Story at the "idea" stage
+    And the Story's checklist exists
+    And the review step "coverage" is done with the note "Checked the archive."
     When I run "stories assign-research" with "--story story-1 --direction Look-into-the-board"
     Then the procedure output has a "next" line for "research"
+
+  Scenario: Assigning research before the coverage check was recorded says the check was skipped
+    Given a Story at the "idea" stage
+    When I run "stories assign-research" with "--story story-1 --direction Look-into-the-board"
+    Then the procedure output has a "next" line for "coverage"
+    And the procedure output has a line starting "skipped" for "coverage"
 
   Scenario: Research on an Assignment that works on a Story reminds the writer
     Given a Story at the "assignment" stage

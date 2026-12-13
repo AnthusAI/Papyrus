@@ -4,6 +4,8 @@ Specifications: [the ideas chapter](../features_backend/ideas/README.md) lists t
 
 > **Cited Trends** is the name for the trend-story path below: ideas about what is rising or cooling in the weekly Knowledge Map, with every sentence cited and checked by code, filed as AI ideas in the Idea column of the Stories board for people to steer. See [feature-names.md](feature-names.md#cited-trends).
 
+> **Before a lead is pitched,** check it against the whole archive with [`papyrus stories coverage`](story-coverage.md): the pipeline below finds emerging leads among recent References, and that lookup (the first step of every Story's checklist) asks a different question, what we have already published or are drafting about this one.
+
 `papyrus ideas write-digest` and `papyrus ideas generate-from-digest` turn a site's recent references into private story ideas. This is the first
 version of PPY-8ffc18: a digest and a synthesis, run by hand against the cloud CMS. `papyrus ideas generate-from-trends` adds the trend-story path
 ([below](#trend-stories)). Scheduling comes later. Executable specs: `features_backend/ideas/idea-pipeline.feature`,

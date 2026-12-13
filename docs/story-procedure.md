@@ -8,6 +8,7 @@ One definition of how a Story moves through the newsroom. The command line reads
 
 | Step | Stage | Who | Command | Status |
 | --- | --- | --- | --- | --- |
+| coverage | idea | Editor agent, reporter or a person | `papyrus stories coverage --story LINEAGE` (or the lead's text, `--reference`, `--url`), read the Stories it lists, then `papyrus stories steps complete LINEAGE --step coverage --state done --note FINDINGS` | live, by hand, required |
 | choose | idea | Editor agent or a person | `papyrus ideas choose-for-sections --section SECTION` | live |
 | direction | assignment | Editor | `papyrus stories assign-research --story LINEAGE --direction-file direction.md` | live |
 | research | reporting | Reporter | `papyrus assignments research-multi ASSIGNMENT_ID` | live |
@@ -27,11 +28,26 @@ One definition of how a Story moves through the newsroom. The command line reads
 | typesetting | typesetting | Editor | none yet | not built, optional |
 | publish | published | A person | `papyrus stories publish --id ITEM_ID` | live |
 
+The `coverage` step comes first, before the pitch or the research is committed (template version 8, PPY-f6f19d, epic PPY-f6ee88). See [The Coverage step](#the-coverage-step).
+
 The `concepts` and `related_content` steps come after the four review lenses and before publishing (template version 4). Both are required like the reviews: done with a findings note (the Concepts added and those left out; what was linked and what was left out and why), skipped with a reason, or not applicable with a reason. No Story command creates a Concept: make a missing one from a Reference (`references link --reference ID --concept NAME --create`) or in the newsroom.
 
 The `fact_check` step comes after the draft and before the copy edit (template version 7). See [The Fact-check step](#the-fact-check-step).
 
 The `illustration` step comes after `related_content` and before publishing (template version 5). See [The Illustration step](#the-illustration-step). The `rated` step follows it (template version 6). See [The Rated step](#the-rated-step). The illustration and typesetting stages are described in [story-illustration-typesetting.md](story-illustration-typesetting.md).
+
+## The Coverage step
+
+Added in template version 8 after an agent pitched an angle that Machines on Machines had already covered in "Vibe Journalism" (the same Tucson case and Reuters Institute reporting; the new material, Stuff's system treating an updated police release as a fresh story, was narrower). The related-content step comes after drafting, too late to guide a pitch, and a semantic corpus query had failed on the server. This step puts the question first: **what do we already have on this lead?** It is live and required on every site, a hand-done step like the review lenses (done needs a findings note), placed before `choose`, `direction` and `research` so it is the first thing an unpitched Story shows.
+
+- **Run the lookup.** `papyrus stories coverage` takes exactly one lead: the lead's own words (the text, for a lead that has no Story yet: run it before `stories create`), `--reference ID`, `--url ADDRESS` (a page already in the corpus) or `--story LINEAGE`. It returns a short ranked list (`--limit`, 8 by default) of published Stories and active drafts of any Section and any age, with a link, what each covers (its dek) and the evidence for it. See [Coverage lookup](story-coverage.md) for the answer's shape, the three sources and what each needs.
+- **Read the Stories.** The list is a pointer. Open the ones that overlap (`papyrus stories show LINEAGE`) and read what they actually say before deciding what overlaps.
+- **Record the findings.** `papyrus stories steps complete LINEAGE --step coverage --state done --note FINDINGS`. The note says what the new evidence adds beyond what is already covered, and one recommendation: **update** (revise an existing Story), **follow-up** (a new Story that builds on one) or **new story**. A step with an empty note is refused.
+- **NOT CHECKED is recorded as not checked.** Every source in the answer is `checked` or `NOT CHECKED` with its error. A source that failed or could not run (free text has no summary vector; no cluster context is stored yet; the search document is not built) is written in the note as not checked, with its error. It is never recorded as "no prior coverage". Skipping the step needs a reason.
+- **Not the trend scan.** The recent-Reference trend scan (`papyrus ideas generate-from-trends`, [idea pipeline](idea-pipeline.md)) finds emerging leads among new References. This step takes one lead and checks it against the whole archive. Neither replaces the other.
+- **Where it bites.** Nothing refuses a pitch while the step is open: the step is first in the list and the reminder printed after `papyrus stories assign-research` lists it as skipped when it is still open. Like every required hand-done step it is a publish gate, so a Story with the step open does not publish. A published Story gets no item for it (`ADDED_AFTER_PUBLISH_KEYS`); an unpublished one gets it open the next time it changes (`papyrus stories backfill-checklists` adds it to all of them at once).
+
+Specs: `features_backend/stories/existing-coverage-lookup.feature` (the lookup) and `features_backend/stories/coverage-check-step.feature` (the step).
 
 ## The Fact-check step
 
