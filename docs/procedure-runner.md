@@ -107,7 +107,7 @@ For each request, the runner does these steps:
      guideline and instruction document it read (no text). A definition that is not registered on the automation, or a context that cannot be read, fails the run with the
      reason `context_unreadable` and runs nothing; a site's `agent-additions` that names a base rule fails it with `base_rule_removed`. Spec:
      `features_backend/agents/agent-context-load.feature`.
-   The runner's role gains `s3:GetObject` on `tenants/*/site/agents/*` (the policy bodies). **Before enforcement reaches a site**, adopt
+   The runner's role gains `s3:GetObject` on `tenants/*/site/agents/*` (the policy bodies). It also reads `tenants/*/site/lists/*` (the site's lists document, which the announce agent and the roundup assembler read; read only, PPY-0bb72a; spec `features_backend/agents/runner-reads-lists.feature`). **Before enforcement reaches a site**, adopt
    its automations and write their policy lines: see [releasing](releasing.md#enforcing-the-agent-policy-on-a-site).
 8. When the request came from a trigger, it writes the run's id (`runId`) on the trigger's row in the monitoring table as soon as the run record exists, so a run
    that dies before the policy gate still leaves a row that names it (PPY-789531). The row moves to `running` once the policy gate lets the run begin, and the
