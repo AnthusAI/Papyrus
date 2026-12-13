@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from ..knowledge_snapshot.keys import kind_label, slug as slugify
+from ..knowledge_snapshot.keys import kind_key, kind_label, slug as slugify
 from ..wiki_stamp import REVIEW_KEY, SUPERSEDED_KEY, UPDATED_KEY
 
 KIND_ENTITY = "entity"
@@ -22,6 +22,8 @@ KIND_SUBTOPIC = "subtopic"
 PRESERVED_KEYS = ("pin", "annotations", SUPERSEDED_KEY)
 STAMP_KEYS = (REVIEW_KEY, UPDATED_KEY)
 BLOCK = '::include{{kind="block" name="knowledge-entity" key="{key}" part="{part}"{extra}}}'
+INDEX_BLOCK = '::include{{kind="block" name="knowledge-concept-index" key="{key}"}}'
+CONCEPT_KIND = "editor_concept"
 LISTING = '::include{{kind="listing"{sections} tags="{tags}" count="{count}"}}'
 
 
@@ -61,6 +63,15 @@ def entity_body(name: str, kind: str, aliases: Sequence[str], description: str |
         other = f" Also known as: {', '.join(aliases)}." if aliases else ""
         text = f"{name} is listed here as a {kind_label(kind).lower()}.{other}"
     extra = _annotation(annotations)
+    if kind_key(kind) == CONCEPT_KIND:
+        # A Concept's page is an index (the Stories and References filed under it, drawn by the standard front end), then its neighbours and its trend.
+        return (
+            f"# {name}\n\n"
+            f"{text}\n\n"
+            f"{INDEX_BLOCK.format(key=key)}\n\n"
+            f"{BLOCK.format(key=key, part='neighbourhood', extra='')}\n\n"
+            f"{BLOCK.format(key=key, part='trend', extra=extra)}\n"
+        )
     return (
         f"# {name}\n\n"
         f"{text}\n\n"

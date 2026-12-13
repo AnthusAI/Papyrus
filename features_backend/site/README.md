@@ -54,6 +54,7 @@ How authors write bodies and what readers see in them.
 - [A generated image has no credit line](generated-image-credit.feature)
 - [A cited Story never links to a missing source list, and a site chooses how sources are linked](citation-links.feature)
 - [A page keeps readers on the site: citations, concepts and related Stories](surfable-site.feature)
+- [A Concept page indexes the Stories and References filed under it](concept-page-index.feature)
 
 ## Markdown twins and page actions
 

@@ -206,7 +206,7 @@ _FLAGS: dict[str, tuple] = {
     "signals report-trends": (_options(text="corpus-key date category category-key topic coverage-key sections run-id input", whole="since-days limit", switch="json"), ("corpus-key",)),
     "wiki sync": (_options(text="public-kinds vocabulary section topics-section beats-config beats-category-set topics-url topic-sections run-id tenant amplify-outputs reference-documents monitor-records beat-href",
                            switch="apply no-topics json", positive="subtopic-min-items items-per-topic", parallel=WORKERS), ()),
-    "wiki publish": (_options(text="page actor-name on section tenant amplify-outputs rebuild-app-id rebuild-branch", switch="all-drafts apply no-trigger json", actor=_choice("ai", "human")), ("actor",),
+    "wiki publish": (_options(text="page actor-name on section tenant amplify-outputs rebuild-app-id rebuild-branch", switch="all-drafts apply no-trigger json keep-stamps", actor=_choice("ai", "human")), ("actor",),
                      (Positional("page", "page"),)),
     "proposals name-cluster": (_options(text=f"uid name {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("uid", "name", "actor")),
     "concepts rename": (_options(text=f"key name {ACTOR_NAMES} amplify-outputs", switch="dry-run"), ("key", "name", "actor")),

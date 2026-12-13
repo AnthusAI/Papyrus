@@ -183,20 +183,27 @@ def _in_any_section(record: Mapping, value: str, labels: Mapping[str, str]) -> b
     return any(_in_section(record, section, labels) for section in _section_values(value))
 
 
-def candidates_of(document: Mapping | None, attributes: Mapping, section_labels: Mapping[str, str] | None = None, as_of: date | None = None) -> list[Mapping[str, Any]]:
+def candidates_of(
+    document: Mapping | None, attributes: Mapping, section_labels: Mapping[str, str] | None = None, as_of: date | None = None, only_keys: frozenset[str] | None = None,
+) -> list[Mapping[str, Any]]:
     """Every Reference an include's selection could place, in the order it places them: no ledger, no count. Worked out once per snapshot document,
-    selection, filter and day, like :func:`ordered`; the caller gets its own copy."""
+    selection, filter and day, like :func:`ordered`; the caller gets its own copy.
+
+    ``only_keys`` (not an include attribute: a Concept page's index passes the keys of the References tagged with it) keeps only those records, after the
+    ordering, so the order is the one the whole snapshot gives them and a Reference that is not in the snapshot (not accepted, below the floor) is simply absent."""
     records = (document or {}).get("references") or []
     bucket = attributes.get("bucket")
     labels = section_labels or {}
     day = (as_of or utc_today()) if bucket else as_of
     key = ("candidates", id(records), len(records), attributes["select"], bucket, day, attributes.get("medium"), attributes.get("image"), attributes.get("minStars"),
-           attributes.get("section"), labels.get(attributes.get("section") or "", ""))
+           attributes.get("section"), labels.get(attributes.get("section") or "", ""), only_keys)
     found = _ordered_cache.get(key)
     if found is not None and found[0] is records:
         _ordered_cache.move_to_end(key)
         return list(found[1])
     result = _candidates(records, attributes, labels, as_of)
+    if only_keys is not None:
+        result = [record for record in result if record["key"] in only_keys]
     _ordered_cache[key] = (records, result)
     while len(_ordered_cache) > ORDERED_CACHE_SIZE:
         _ordered_cache.popitem(last=False)
@@ -230,9 +237,10 @@ def select_references(
     default_count: int = DEFAULT_COUNT,
     section_labels: Mapping[str, str] | None = None,
     as_of: date | None = None,
+    only_keys: frozenset[str] | None = None,
 ) -> list[Mapping[str, Any]]:
     """The References one include places: its ordering, minus what the page already shows, up to ``count``; each one is claimed in the ledger."""
-    candidates = candidates_of(document, attributes, section_labels, as_of)
+    candidates = candidates_of(document, attributes, section_labels, as_of, only_keys)
     count = int(attributes["count"]) if "count" in attributes else default_count
     chosen: list[Mapping[str, Any]] = []
     for record in candidates:
@@ -253,11 +261,12 @@ def render(
     paged_list: lists.PagedList | None = None,
     as_of: date | None = None,
     prominence: ProminenceSettings | None = None,
+    only_keys: frozenset[str] | None = None,
 ) -> str:
     ledger.home_page_used = True
     if paged_list is not None:
         return render_paged(attributes, ledger, paged_list, asset_href)
-    chosen = select_references(source_doc, attributes, ledger, count_of({}, settings), section_labels, as_of)
+    chosen = select_references(source_doc, attributes, ledger, count_of({}, settings), section_labels, as_of, only_keys)
     if asset_href is not None:   # an image of ours is a site path ("/assets/..."); under urls.basePath it lives below the base path
         chosen = [{**record, "image": asset_href(record["image"])} if _text(record, "image").startswith("/") else record for record in chosen]
     empty = attributes.get("empty", "")
@@ -375,6 +384,7 @@ def render_markdown(
     absolute: Callable[[str], str] = lambda path: path,
     paged_list: lists.PagedList | None = None,
     as_of: date | None = None,
+    only_keys: frozenset[str] | None = None,
 ) -> str:
     """What :func:`render` places, for the Markdown twin: an optional heading and one list item per Reference, a title linked to its source.
 
@@ -385,7 +395,7 @@ def render_markdown(
         for reference in chosen:
             ledger.claim(LEDGER_PREFIX + reference["key"])
     else:
-        chosen = select_references(source_doc, attributes, ledger, count_of({}, settings), section_labels, as_of)
+        chosen = select_references(source_doc, attributes, ledger, count_of({}, settings), section_labels, as_of, only_keys)
     if not chosen:
         return attributes.get("empty", "")
     lines = [f"## {attributes['heading']}", ""] if attributes.get("heading") else []
