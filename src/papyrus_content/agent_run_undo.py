@@ -143,7 +143,7 @@ def _listed_only(context: Context, write: Mapping[str, Any]) -> Reversal:
 
 REVERSALS: dict[str, Callable[[Context, Mapping[str, Any]], Reversal]] = {
     writes.RATING_SUGGESTION: _suggestion, writes.RATING_REVIEW: _review, writes.DELIVERY_CREATED: _delivery, writes.DELIVERY_SENT: _sent,
-    writes.NOT_REVERSIBLE: _listed_only, writes.UNRECORDED: _listed_only,
+    writes.STORY_WRITE: _listed_only, writes.NOT_REVERSIBLE: _listed_only, writes.UNRECORDED: _listed_only,
 }
 assert set(REVERSALS) == set(writes.KINDS), "every kind of write says how it is undone, or that it cannot be"
 

@@ -154,7 +154,7 @@ class StaffAutomationCommands:
         return {"runs": (item.get("runs") or [])[:limit or DEFAULT_RUN_LIMIT], "outsideRuns": item.get("outsideRuns") or [], "outsideNotice": item.get("outsideNotice")}
 
     def procedure_run_get(self, principal, *, run: str) -> dict:
-        from . import agent_poke_in, agent_run_undo, automations
+        from . import agent_poke_in, agent_run_conduct, agent_run_undo, automations
         from .agent_run_writes import says
         from .tenancy import rows_for_tenant
 
@@ -163,11 +163,12 @@ class StaffAutomationCommands:
         if row is None or not rows_for_tenant("ProcedureRun", getattr(self.client, "tenant_id", None), [row]):
             raise tools.NotFound(f"Run {tools._shown(run)} was not found.")
         entry = automations.run_entry({"runId": run, "startedAt": row.get("startedAt"), "requestedBy": row.get("requestedBy")}, row)
+        conduct = agent_run_conduct.of_run(row)   # what it asked, what the gate answered, what it wrote and would have written: the proof of conduct (PPY-e0c85a)
         try:
             written = [{"kind": write["kind"], "id": write["id"], "operation": write["operation"], "says": says(write)} for write in agent_run_undo.recorded_writes(row)]
-            return {"run": {**entry, "writes": written, "writesNote": None}}
+            return {"run": {**entry, "writes": written, "writesNote": None, "conduct": conduct}}
         except agent_poke_in.PokeInError as error:
-            return {"run": {**entry, "writes": None, "writesNote": error.message}}
+            return {"run": {**entry, "writes": None, "writesNote": error.message, "conduct": conduct}}
 
     def procedure_start(self, principal, *, id: str, input: dict | None = None, dryRun: bool = False) -> dict:
         from . import agent_wakes, automations

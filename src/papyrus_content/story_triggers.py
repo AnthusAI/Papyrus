@@ -244,6 +244,8 @@ def finish_stage_run(client, trigger: dict[str, Any], result: dict[str, Any], *,
     from .agent_gate.story_write_gate import ask_for_finished_run
 
     answer = ask_for_finished_run(result, "stories_set_stage")   # the engine's own move is limited by the rung the run was decided under
+    if answer is not None and answer.answer == "would_do":   # the rung observe, the dry run: the move is recorded as what the run would do, nobody is asked, nothing is flagged
+        return {"status": "stayed", "version": version, "reason": answer.reason, "gate": answer.as_record(), "wouldDo": {"operation": answer.operation, "story": story, "stage": target}, **extra}
     if answer is not None and not answer.allowed:
         raise_run_flag(client, story=story, automation_id=automation_id, key=key,
                        reason=f"{automation_id} finished on {stage} but the story was not moved to {target}: {answer.reason} ({answer.answer})")

@@ -1242,6 +1242,10 @@ export function defineSiteBackend(papyrusSite: PapyrusSite, options: DefineSiteB
               bucketArn: storageBucket.bucketArn,
               openAiKeyParameter: site.agents?.openAiKeyParameter,
             },
+      // The unknown-run check and the budget alarm read this one site's own runs and metric; a shared stack acts for no one tenant, so it has neither (`feedsRun`).
+      health: !feedsRun
+        ? undefined
+        : { graphqlUrl: backend.data.resources.cfnResources.cfnGraphqlApi.attrGraphQlUrl as string, apiId: backend.data.resources.graphqlApi.apiId as string },
     }),
     bootstrapStage,
   );

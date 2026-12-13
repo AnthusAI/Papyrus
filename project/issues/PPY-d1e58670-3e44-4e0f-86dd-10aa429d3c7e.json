@@ -1,0 +1,20 @@
+{
+  "id": "PPY-d1e58670-3e44-4e0f-86dd-10aa429d3c7e",
+  "title": "Story quality suggestions learned per site and story type, with Section context",
+  "description": "Ryan 2026-12-13 (on M3, the rate agent): 'We need to think about how we do that. Different publications will have different ideas of what is good quality.' and 'it needs to not just be per site but also per story type, since a site can have very different kinds of stories where the quality is judged on different elements. And with context about the section, if there is one, including its guidelines, so that alignment with those guidelines can be factored into the quality rating.'\n\nToday: the rate agent makes one bulk-tier model call per Story against the site's writing guidelines; it learns nothing from people's ratings, and no Cyclotron is involved. Relevance uses the shared Cyclotron (learned data in the Cyclotron account); Sections use a per-site site cyclotron (store and proof in the site's bucket).\n\nProposed design: a Cyclotron decision for the star suggestion (three, four, or five-star candidate), one classifier per site AND story type (article, post, a site's own types such as Shipped's release), so each kind is judged on its own elements. The decision's context carries the Story's Section, when it has one, with that Section's mission, policy, assignment guidance and kill criteria, so alignment with the Section's guidelines counts. Rubric seeded from the site's editorial policy, writing guidelines and the type's own guidance, then learned from that site's ratings and the comments people leave with them (decision elements found by the optimizer, not hand-written). Learned data stored in the site's own bucket with the newsroom data, like the site cyclotron. Measured against held-out ratings per type before it suggests; agreement reported by type and Section. Open for Ryan: whether relevance should move to the same per-site storage.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "PPY-a3fceb9c-2a88-4875-8e66-42d33025422f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-13T13:58:42.011574Z",
+  "updated_at": "2026-12-13T13:58:42.011617Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

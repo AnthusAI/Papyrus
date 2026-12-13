@@ -596,7 +596,7 @@ Procedures, their runs and agents.
 | `papyrus procedures list` | List the site's procedures with their last run. | editorial | MCP and CLI |
 | `papyrus procedures show <id>` | Read one procedure. | editorial | MCP and CLI |
 | `papyrus procedures runs list <id> [--limit N]` | List a procedure's recent runs. | editorial | MCP and CLI |
-| `papyrus procedures runs show <run>` | Read one run, with what it wrote. | editorial | MCP and CLI |
+| `papyrus procedures runs show <run>` | Read one run, with what it wrote and its conduct. | editorial | MCP and CLI |
 | `papyrus procedures pauses list` | Show what is paused on the site. | editorial | MCP and CLI |
 | `papyrus procedures runbook show [<id>]` | Show an agent's runbook, or list the site's agents. | editorial | MCP and CLI |
 | `papyrus procedures evidence show <id> [--all-rungs]` | Show the evidence for raising an agent's rung. | editorial | MCP and CLI |

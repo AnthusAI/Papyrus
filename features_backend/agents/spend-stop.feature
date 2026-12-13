@@ -36,6 +36,11 @@ Feature: At the budget, paid agent work waits and says so
     And the admins have exactly one budget flag, "rr-budget-week-2026-11-16", saying the waiting work runs at "2026-11-23T00:00:00Z"
     And the cycle's one timer carries the wake "rate|schedule|2026-11-20T08:30:00Z" and is due at "2026-11-23T00:00:00Z"
 
+  Scenario: The budget alarm's metric line is printed once for the cycle, as the flag is raised once
+    When the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrives
+    And the paid wake "rate|schedule|2026-11-19T08:30:00Z" arrives
+    Then the runner printed 1 budget-reached metric line for the site "alpha" and the cycle starting "2026-11-16"
+
   Scenario: The next cycle runs the waiting wakes in the order they arrived
     Given the paid wake "rate|schedule|2026-11-18T08:30:00Z" arrived and waited
     And the paid wake "rate|schedule|2026-11-19T08:30:00Z" arrived and waited

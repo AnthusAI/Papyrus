@@ -43,6 +43,20 @@ On 2026-12-11 Machines on Machines' listing rebuilds failed for about five and a
 
 **What it cannot see.** A Story whose own build failed and left the queue is seen only through the dead-letter alarm when its retries run out. Sites in other AWS accounts get the alarms, but no listener hears them there. The alarms reach a site with its next Papyrus pin bump and release; the catalog's triage notes ship with the next `papyrus-monitoring` release (`OperatorCodeKey` only).
 
+## Agent alarms: an agent that stalls (PPY-45ef76)
+
+Every site with agents has these alarms in its own `agents` stack (`amplify/agents/`). None has an action; the listener hears each and says what the catalog (`infra/monitoring/alarm-catalog.yaml`) holds for it. The runbook line each alarm names (what broke, what stops, the first thing to do) is one list in the engine, `src/papyrus_content/agent_alarms.py`, and `features_backend/agents/agent-alarms.feature` holds the catalog, the list and the synthesised templates together, so an alarm with no line, or a line with no alarm, fails the build.
+
+| Alarm (construct name) | Fires when | Clears when |
+| --- | --- | --- |
+| `WakeDeadLetterAlarm` | a wake waits in the site's wake dead-letter queue (the one every agent shares; a wake lands there only after its second delivery) | the queue is empty |
+| `UnknownRunAlarm` | a run is still unknown and unacknowledged 32 minutes after it started: the queue's limits (960 seconds, twice) are used up, so no second delivery can settle it. A schedule asks the health function every 15 minutes (`amplify/functions/agent-health`, the sparse attention index read by key) | the run is settled or acknowledged |
+| `FeedLagAlarm` | a change feed's iterator age is 15 minutes or more, the longest one wake may run, so the feed and not a long run is behind; one on the Item feed's function and one on the other tables' | the age falls |
+| `BudgetReachedAlarm` | the runner raised the cycle's one budget flag: it prints one metric line (`Papyrus/Agents`, `BudgetReached`, dimension `Site`) when the flag is first made, so it raises once for each cycle | an hour with no new line |
+| `DroppedTickAlarm` | a schedule in the site's agent schedule group dropped a tick | the next period without a drop |
+
+The shared tier has no agent resources yet (a shared stack acts for no one tenant), so it has no agent alarm; its pieces bring theirs. The 32 minutes is `overdue.WAKE_SETTLES_AFTER_SECONDS`, the same figure the Overdue check uses; the 15 minutes is the runner's own timeout. Nothing is created by hand: the alarms, the function and its schedule are in the stack's code, and the catalog reaches the listener with the next release of `papyrus-monitoring`.
+
 ## What deploys, in what order
 
 **Required first on a new AWS account:** a person runs the one-time approver setup (`infra/pipeline/bootstrap.sh --account <12-digit account id> --approver-only`, then `infra/pipeline/create-environment.sh`) so the release has roles to deploy with. After any change to `infra/pipeline/papyrus-stack-pipeline.yaml` the `role-stack-deploy` workflow plans it, checks it automatically and applies it; nobody applies it by hand ([why and how](../infra/pipeline/README.md#changing-the-pipeline-roles-merge-and-the-automatic-check-applies)).

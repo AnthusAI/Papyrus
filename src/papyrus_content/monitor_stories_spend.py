@@ -158,7 +158,7 @@ class MonitorStoriesSpend:
         if stop is None:
             return None, site
         if stop.reason_code == spend_brake.BUDGET_REACHED:
-            spend_stop.raise_cycle_flag(client, stop)
+            spend_stop.raise_cycle_flag(client, stop, site=str(publication.get("publicationId") or ""))
         return PaidWorkStop(stop.reason_code, stop.reason, stop.due_at), site
 
     def count(self, client: Any, site: SitePolicy, spend: RunSpend) -> dict[str, Any] | None:

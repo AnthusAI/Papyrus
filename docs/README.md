@@ -187,7 +187,8 @@ The specifications are grouped into 18 product areas, and each area has a chapte
 - [scheduled-publishing.md](scheduled-publishing.md): pinning a version of a Story to a time; the states, the time zone rules and the commands.
 - [follow-up-timers.md](follow-up-timers.md): a record that waits names the time it waits for, and a timer puts one wake on the site's queue.
 - [notifications.md](notifications.md): the `notifications` plugin: subscriptions, cadence, preferences and the mail of each published story.
-- [operator-alerts.md](operator-alerts.md): CloudWatch alarms as triage-ready email.
+- [operator-alerts.md](operator-alerts.md): CloudWatch alarms as triage-ready email, including the agents' alarms.
+- [always-on-release-readiness.md](always-on-release-readiness.md): what must be true, and the order, before each Always-on agent or channel is turned on (PPY-21a2e6).
 - [region-aware-consent.md](region-aware-consent.md): showing the cookie notice only to visitors who need it.
 
 ## Ratings, ranking and the home page

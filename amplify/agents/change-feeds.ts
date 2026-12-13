@@ -4,6 +4,7 @@ import type { ITable } from "aws-cdk-lib/aws-dynamodb";
 import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { Architecture, CfnEventSourceMapping, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import type { Construct } from "constructs";
+import { addFeedLagAlarm } from "./alarms";
 import { pythonLambdaCode } from "../functions/shared/python-bundle";
 import { connectToSiteApi } from "../site-api-access";
 import { assertLiteralResourceName, sanitizeAwsName } from "../site-backend-names";
@@ -135,6 +136,7 @@ export function changeFeedsPiece(brandId: string, source: ChangeFeedsSource): Ag
         ),
       });
       connectToSiteApi(feed, source.graphqlUrl);
+      addFeedLagAlarm(scope, feed, brandId);
       feed.addEnvironment("PAPYRUS_AGENT_PUBLICATION_ID", brandId);
       feed.addEnvironment("PAPYRUS_TENANT_ID", source.tenantId);
       feed.addEnvironment("PAPYRUS_SITE_BUCKET", source.bucketName);

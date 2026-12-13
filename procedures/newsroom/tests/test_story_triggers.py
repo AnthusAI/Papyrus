@@ -401,9 +401,12 @@ def finish_under_rung(rung):
 
 
 def test_the_engines_move_after_a_bot_run_is_limited_by_the_rung_the_run_was_decided_under():
-    world, result = finish_under_rung("observe")
+    world, result = finish_under_rung("propose")
     assert result["status"] == "stayed" and result["gate"]["operation"] == "stories_set_stage" and result["gate"]["answer"] == "human_required"
     assert world.stage() == "copywriting"
+    world, result = finish_under_rung("observe")
+    assert result["status"] == "stayed" and result["gate"]["answer"] == "would_do" and result["wouldDo"]["operation"] == "stories_set_stage"
+    assert world.stage() == "copywriting" and world.reviews() == [], "the dry run raises no flag"
     world, result = finish_under_rung("draft")
     assert result["status"] == "moved" and world.stage() == "typesetting"
 

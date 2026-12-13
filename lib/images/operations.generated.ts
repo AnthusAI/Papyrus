@@ -117,6 +117,7 @@ export type ImageErrorCode =
   | "not_implemented"
   | "not_authorized"
   | "human_required"
+  | "would_do"
   | "blocked"
   | "set_needs_person"
   | "not_found"

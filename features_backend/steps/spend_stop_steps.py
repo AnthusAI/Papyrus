@@ -110,8 +110,14 @@ def deliver(context, request):
     brake = SpendBrake(context.ledger, default_budget=Decimal("100"), clock=lambda: utc(context.clock))
     stop = spend_stop.SpendStop(timers=lambda _request: context.timers, send=context.send, now=lambda: context.clock)
     gate = PolicyGate(context.client, policy=context.policy, tenant_id=TENANT)
-    context.result = pr.run_procedure_request(request, client=context.client, policy=gate, execute=execute, seconds_available=900, environment={},
-                                              spend_brake=brake, spend_stop=stop)
+    import contextlib
+    import io
+
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        context.result = pr.run_procedure_request(request, client=context.client, policy=gate, execute=execute, seconds_available=900, environment={},
+                                                  spend_brake=brake, spend_stop=stop)
+    context.metric_lines = [*getattr(context, "metric_lines", []), *(json.loads(line) for line in printed.getvalue().splitlines() if line.startswith("{") and '"_aws"' in line)]
 
 
 @given('a site whose "{agent}" agent is at the rung "{rung}" with a budget of {amount:d} dollars a week')
@@ -337,3 +343,14 @@ def schema_accepts(context):
     assert len(verdicts) == len(requests), run.stderr[-2000:] or run.stdout[-2000:]
     rejected = [verdict for verdict in verdicts if verdict["problems"]]
     assert not rejected, "the schema refuses: " + json.dumps(rejected, indent=2)
+
+
+@then('the runner printed {count:d} budget-reached metric line for the site "{site}" and the cycle starting "{cycle}"')
+@then('the runner printed {count:d} budget-reached metric lines for the site "{site}" and the cycle starting "{cycle}"')
+def budget_metric(context, count, site, cycle):
+    lines = [line for line in context.metric_lines if "BudgetReached" in line]
+    assert len(lines) == count, context.metric_lines
+    for line in lines:
+        directive = line["_aws"]["CloudWatchMetrics"][0]
+        assert directive["Namespace"] == "Papyrus/Agents" and directive["Dimensions"] == [["Site"]] and directive["Metrics"] == [{"Name": "BudgetReached", "Unit": "Count"}], directive
+        assert line["Site"] == site and line["BudgetReached"] == 1 and line["budget"]["cycleStart"].startswith(cycle), line

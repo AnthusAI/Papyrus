@@ -3,6 +3,7 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import { Effect, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { Architecture, CfnEventSourceMapping, Function as LambdaFunction, Runtime } from "aws-cdk-lib/aws-lambda";
 import type { Construct } from "constructs";
+import { addFeedLagAlarm } from "./alarms";
 import { pythonLambdaCode } from "../functions/shared/python-bundle";
 import { allowStoryActivityAppend, allowStoryOwnerResolution } from "../data/story-activity";
 import { connectToSiteApi } from "../site-api-access";
@@ -131,6 +132,7 @@ export function itemChangeFeedPiece(brandId: string, source: ItemChangeFeedSourc
       feed.addEnvironment("PAPYRUS_AWS_ACCOUNT_ID", stack.account);
       feed.addEnvironment("PAPYRUS_AWS_PARTITION", stack.partition);
       feed.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: STREAM_READ_ACTIONS, resources: [source.streamArn] }));
+      addFeedLagAlarm(scope, feed, brandId);
       new CfnEventSourceMapping(scope, "ItemStreamMapping", {
         eventSourceArn: source.streamArn,
         functionName: feed.functionArn,
